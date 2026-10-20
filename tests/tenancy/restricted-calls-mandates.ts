@@ -10,7 +10,7 @@ import {
   CARRIAGE_GROUPS,
   CARRIAGE_UPDATES,
 } from './restricted-calls-carriage.ts';
-import { SITE_EXECUTES, SITE_GROUPS, SITE_UPDATES } from './restricted-calls-sites.ts';
+import { SITE_EXECUTES, SITE_GRANTS, SITE_GROUPS, SITE_UPDATES } from './restricted-calls-sites.ts';
 import { CLIENT_RECORD_EXECUTES, CLIENT_RECORD_GROUPS } from './restricted-calls-client-records.ts';
 import { EXTERNAL_ID_GROUPS } from './restricted-calls-external-ids.ts';
 import {
@@ -82,6 +82,7 @@ export const PART_GRANTS: readonly { readonly from: string; readonly line: strin
   ...MANDATE_GRANTS,
   ...TRACE_GRANTS,
   ...SIGN_IN_GRANTS,
+  ...SITE_GRANTS,
 ];
 
 /**
