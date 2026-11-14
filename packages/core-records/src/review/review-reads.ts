@@ -101,20 +101,8 @@ export async function readCoveredReview(
   );
   const captures = await capturesOf(tx, reviewId);
   const decisions = await decisionsOf(tx, reviewId);
-  const media =
-    review.kind === 'media' ? await mediaOf(tx, reviewId) : new Map<string, MediaView>();
-  const views = revisions.map((revision) =>
-    withMedia(
-      {
-        revisionId: revision.id,
-        number: revision.number,
-        digest: revision.digest,
-        captures: captures.get(revision.id) ?? [],
-        decision: decisions.get(revision.id) ?? null,
-      },
-      media.get(revision.id),
-    ),
-  );
+  const media = review.kind === 'media' ? await mediaOf(tx, reviewId) : undefined;
+  const views = revisionViews(revisions, captures, decisions, media);
   const notes = await notesOf(tx, { reviewId, taskId: review.task_id }, views);
   const changeRequests = await readChangeRequests(tx, reviewId);
   if (!(await stillCovered(tx, covering, reviewId))) return undefined;
@@ -148,6 +136,26 @@ async function notesOf(
 
 const withMedia = (view: RevisionView, media: MediaView | undefined): RevisionView =>
   media === undefined ? view : { ...view, media };
+
+/** Each revision with its captures by width and, on a media review, its media. */
+const revisionViews = (
+  revisions: readonly { readonly id: string; readonly number: number; readonly digest: string }[],
+  captures: Awaited<ReturnType<typeof capturesOf>>,
+  decisions: Awaited<ReturnType<typeof decisionsOf>>,
+  media: ReadonlyMap<string, MediaView> | undefined,
+): RevisionView[] =>
+  revisions.map((revision) =>
+    withMedia(
+      {
+        revisionId: revision.id,
+        number: revision.number,
+        digest: revision.digest,
+        captures: captures.get(revision.id) ?? [],
+        decision: decisions.get(revision.id) ?? null,
+      },
+      media?.get(revision.id),
+    ),
+  );
 
 interface MediaRow {
   readonly id: string;
