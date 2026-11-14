@@ -56,7 +56,7 @@ function PinRow(props: {
   const lost = carry?.lost === true;
   return (
     <ListRow
-      look="record"
+      look="page"
       lead={
         <span className="marker" data-pin-row={number} data-pin-lost={lost ? '' : undefined}>
           {number}
@@ -109,7 +109,7 @@ export function PinList(props: {
           look="inline"
         />
       ) : (
-        <ul>
+        <ul data-pin-list>
           {listed.map(([number, pin]) => (
             <PinRow
               key={pin.commentId}
