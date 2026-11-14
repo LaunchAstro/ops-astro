@@ -41,7 +41,7 @@ export const SITE_GROUPS: readonly (readonly [string, string])[] = [
   // C35-X (20261115113000): a decision and Astra's review of a revision, written once.
   ['si', 'review_decisions'],
   ['si', 'review_astra_reviews'],
-  // C35 (#2018, 20261028190000): a closed capture pool review, installation-wide, written once
+  // C35 (#2018, 20261114050000): a closed capture pool review, installation-wide, written once
   // and never changed or removed; its column grants are in `SITE_GRANTS`.
   ['si', 'ops.capture_pool_reviews'],
 ];
@@ -51,11 +51,11 @@ export const SITE_GRANTS: readonly { readonly from: string; readonly line: strin
   'pool_version',
   'review',
 ].map((column) => ({
-  from: '20261028190000',
+  from: '20261114050000',
   line: `ops_astro_app SELECT ops.capture_pool_reviews.${column}`,
 }));
 
-/** Installation-wide tables under row security. C35 (#2018, 20261028190000). */
+/** Installation-wide tables under row security. C35 (#2018, 20261114050000). */
 const SITE_ROW_SECURED: ReadonlySet<string> = new Set(['ops.capture_pool_reviews']);
 
 /**
