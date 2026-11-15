@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { mintDelegation } from '../../packages/core-records/src/authority/delegations.ts';
+import type { Action } from '../../packages/core-records/src/authority/grants.ts';
 import type { Member } from './fixture.ts';
 import type { AgentWorld } from './agent-fixture.ts';
 
@@ -17,8 +18,9 @@ export const idOf = (answer: CommandResult, field: string): string => {
 };
 
 /**
- * A delegation for one task carrying `collections` x write, as the runtime mints one: asked of the
- * person's business-wide grants, or, `onTheTask`, of what they hold on that task alone.
+ * A delegation for one task carrying `collections` x `actions` (write unless named), as the runtime
+ * mints one: asked of the person's business-wide grants, or, `onTheTask`, of what they hold on
+ * that task alone.
  */
 export async function mintDocsDelegation(
   world: AgentWorld,
@@ -26,6 +28,7 @@ export async function mintDocsDelegation(
   taskId: string,
   collections: readonly string[],
   onTheTask = false,
+  actions: readonly Action[] = ['write'],
 ): Promise<{ readonly credential: string; readonly id: string }> {
   return await world.db.app.withBusiness(world.business, async (tx) => {
     const minted = await mintDelegation(tx, {
@@ -34,7 +37,7 @@ export async function mintDocsDelegation(
       mintedByActorId: person.actorId,
       purpose: `docs_${randomUUID().replaceAll('-', '')}`,
       collections: [...collections],
-      actions: ['write'],
+      actions: [...actions],
       purposeScope: { kind: 'record', id: taskId },
       expiresAt: new Date(Date.now() + 3_600_000),
       ...(onTheTask ? { holders: [{ kind: 'person' as const, id: person.personId }] } : {}),
