@@ -119,6 +119,7 @@ export const PINNED_OPERATIONS = {
   'onboarding.step_result': 'identifier',
   'operations.change_installation_mode': 'target-free',
   'operations.read': 'target-free',
+  'operations.record_capture_pool_review': 'target-free',
   'operations.record_gate_item': 'target-free',
   'person.list': 'target-free',
   'preference.dismiss_tip': 'target-free',
