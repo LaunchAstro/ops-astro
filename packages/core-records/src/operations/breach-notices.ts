@@ -151,56 +151,85 @@ function othersOut(input: BreachNoticeInput): (person: NoticeRecipient) => Scrub
  * letters beside it.
  */
 const foldLetter = (char: string): string => char.toLowerCase().toUpperCase().toLowerCase();
-const folded = (text: string): string[] => Array.from(text.normalize('NFC'), foldLetter);
+
+/**
+ * `text` composed (NFC), each code point folded on its own, decomposed (NFD)
+ * and the folds laid end to end as code points (`units`), with the index in
+ * `chars` each unit came from (`from`), so a letter whose case form is longer
+ * (ǰ, J̌) or composes differently (ΐ, Ϊ́) matches across the difference, and a
+ * match maps back to whole letters of the text.
+ */
+interface Folded {
+  readonly chars: readonly string[];
+  readonly units: readonly string[];
+  readonly from: readonly number[];
+}
+
+function foldText(text: string): Folded {
+  const chars = Array.from(text.normalize('NFC'));
+  const units: string[] = [];
+  const from: number[] = [];
+  for (const [at, char] of chars.entries()) {
+    for (const unit of foldLetter(char).normalize('NFD')) {
+      units.push(unit);
+      from.push(at);
+    }
+  }
+  return { chars, units, from };
+}
+
+const folded = (text: string): readonly string[] => foldText(text).units;
 
 /** A folded word as one string, its code points kept apart. */
 const key = (word: readonly string[]): string => word.join('\u0000');
 
 /**
  * `text` (composed, NFC) split on whole-word, any-case matches of `words`
- * (each a name's folded code points, longest first), each match kept as its
- * own piece at an odd index, as a split on a pattern with one group gives. A
- * scan, not a pattern built from the names. It walks code points, not UTF-16
- * units, and compares one code point at a time, so a letter whose lower case
- * is longer (İ) or one outside the basic plane neither hides a name nor reads
- * as a word boundary.
+ * (each a name's folded units, longest first), each match kept as its own
+ * piece at an odd index, as a split on a pattern with one group gives. A scan,
+ * not a pattern built from the names. It compares folded units, and a match
+ * starts and ends on whole letters of the text, so no case form, length change
+ * or letter outside the basic plane hides a name or reads as a word boundary.
  */
 function splitOnNames(text: string, words: readonly (readonly string[])[]): string[] {
-  const chars = Array.from(text.normalize('NFC'));
+  const fold = foldText(text);
+  const { chars, from } = fold;
   const pieces: string[] = [];
-  let from = 0;
-  let at = 0;
-  while (at < chars.length) {
-    const word =
-      at > 0 && WORD_CHAR.test(chars[at - 1] ?? '') ? undefined : nameAt(chars, at, words);
+  let start = 0;
+  let unit = 0;
+  while (unit < fold.units.length) {
+    const at = from[unit] ?? 0;
+    const opens = (unit === 0 || from[unit - 1] !== at) && !WORD_CHAR.test(chars[at - 1] ?? '');
+    const word = opens ? nameAt(fold, unit, words) : undefined;
     if (word === undefined) {
-      at += 1;
+      unit += 1;
       continue;
     }
-    pieces.push(chars.slice(from, at).join(''), chars.slice(at, at + word.length).join(''));
-    at += word.length;
-    from = at;
+    const end = (from[unit + word.length - 1] ?? at) + 1;
+    pieces.push(chars.slice(start, at).join(''), chars.slice(at, end).join(''));
+    start = end;
+    unit += word.length;
   }
-  pieces.push(chars.slice(from).join(''));
+  pieces.push(chars.slice(start).join(''));
   return pieces;
 }
 
-/** The longest of `words` that `chars` holds at `at` as a whole word, in any case. */
+/** The longest of `words` the folded text holds from `unit`, ending on a whole letter that ends a word. */
 function nameAt(
-  chars: readonly string[],
-  at: number,
+  { chars, units, from }: Folded,
+  unit: number,
   words: readonly (readonly string[])[],
 ): readonly string[] | undefined {
-  return words.find(
-    (word) =>
-      word.every((char, n) => sameLetter(chars[at + n], char)) &&
-      !WORD_CHAR.test(chars[at + word.length] ?? ''),
-  );
+  return words.find((word) => {
+    const last = unit + word.length - 1;
+    const closes = last + 1 === units.length || from[last + 1] !== from[last];
+    return (
+      word.every((letter, n) => units[unit + n] === letter) &&
+      closes &&
+      !WORD_CHAR.test(chars[(from[last] ?? 0) + 1] ?? '')
+    );
+  });
 }
-
-/** A text's code point against a folded name's, in any case. */
-const sameLetter = (char: string | undefined, letter: string): boolean =>
-  char !== undefined && foldLetter(char) === letter;
 
 /**
  * The notices, the OAIC's first and then one per person in the order given,
