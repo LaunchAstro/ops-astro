@@ -105,7 +105,7 @@ describe('the agent CLI refuses and prints docs lines', () => {
     ).toBe('ok docs.update_page pageId P-1 version 3');
   });
 
-  it('docs list and docs read send the two Docs reads, naming the task with --task (#2522)', () => {
+  it('docs list and docs read send the two Docs reads, naming the task with --task', () => {
     expect(sent(['docs', 'list', '--task', 'T-1'])).toStrictEqual({
       command: 'docs.tree',
       body: { taskId: 'T-1' },
