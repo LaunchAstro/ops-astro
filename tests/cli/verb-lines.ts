@@ -21,6 +21,8 @@ export const SMALLEST_LINE: Readonly<Record<string, readonly string[]>> = {
   'docs folder': ['docs', 'folder', '--name', 'Synthetic folder'],
   'docs page': ['docs', 'page', '--folder', 'F-1', '--title', 'Synthetic', '--text', 'Note'],
   'docs update': ['docs', 'update', 'P-1', '--version', '1', '--text', 'Note'],
+  'docs list': ['docs', 'list'],
+  'docs read': ['docs', 'read', 'P-1'],
   'task block': ['task', 'block', 'T-1', '--revision', '1', '--blocked-by', 'T-2'],
   'task claim': ['task', 'claim', 'T-1', '--revision', '1'],
   'task resolve': ['task', 'resolve', 'T-1', '--revision', '1', '--answer', 'A', '--gist', 'G'],
