@@ -132,16 +132,16 @@ describe('breach notices drafted from the runbook template: names in any script'
   });
 });
 
-describe('breach notices drafted from the runbook template: one sense of the same name', () => {
-  const draftFor = (other: { name: string; address: string }, text: string) =>
-    draftBreachNotices(RUNBOOK, {
-      incident: incidentOf(text, new Date('2026-10-12T01:00:00Z')),
-      oaic: OAIC,
-      people: [ALEX, other],
-      containment: 'The link was withdrawn.',
-      steps: 'Watch for odd mail.',
-    });
+const draftFor = (other: { name: string; address: string }, text: string) =>
+  draftBreachNotices(RUNBOOK, {
+    incident: incidentOf(text, new Date('2026-10-12T01:00:00Z')),
+    oaic: OAIC,
+    people: [ALEX, other],
+    containment: 'The link was withdrawn.',
+    steps: 'Watch for odd mail.',
+  });
 
+describe('breach notices drafted from the runbook template: one sense of the same name', () => {
   it('a name written in capitals with a final sigma is still taken out', () => {
     const alex = draftFor(
       { name: 'Νίκος', address: 'nikos@example.test' },
@@ -157,6 +157,23 @@ describe('breach notices drafted from the runbook template: one sense of the sam
       'ΟΣ received the invoice.',
     )?.[2];
     expect(own?.body).toContain('ΟΣ received the invoice.');
+  });
+});
+
+describe('breach notices drafted from the runbook template: case forms of another length', () => {
+  it('a letter whose capital is two code points matches it, whichever way round', () => {
+    const pairs: readonly (readonly [string, string])[] = [
+      ['\u01F0ane', 'J\u030CANE'],
+      ['J\u030Cane', '\u01F0ANE'],
+      ['\u0149ko', '\u02BCNKO'],
+    ];
+    for (const [name, text] of pairs) {
+      const alex = draftFor(
+        { name, address: 'jane@example.test' },
+        `${text} received the invoice.`,
+      )?.[1];
+      expect(alex?.body, name).toContain('another person received the invoice.');
+    }
   });
 
   it('a sharp s and its capital fold together, whichever way round', () => {
