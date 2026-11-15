@@ -38,6 +38,16 @@ export async function writeStands(tx: TenantQuery, subjects: readonly Subject[])
   return await coveredAt(tx, covering, null);
 }
 
+/**
+ * The caller's `docs:read` held for the transaction and asked now, at business scope (#2522): an
+ * agent reads with its delegating person's grants, so it never reads more than they do.
+ */
+export async function readStands(tx: TenantQuery, subjects: readonly Subject[]): Promise<boolean> {
+  const covering: Covering = { subjects, collection: DOCS_COLLECTION, action: 'read' };
+  await holdCoveringGrants(tx, covering);
+  return await coveredAt(tx, covering, null);
+}
+
 async function folderHere(tx: TenantQuery, folderId: string): Promise<boolean> {
   if (!isUuid(folderId)) return false;
   // No row lock: no folder is ever deleted, and the insert's foreign key key-share locks the
