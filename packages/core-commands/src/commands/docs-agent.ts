@@ -53,7 +53,7 @@ type DocsAgentName = Extract<
 export interface DocsAgentRow {
   readonly authority: 'record';
   readonly subjectTask: 'task';
-  readonly replay: 'reauthorise';
+  readonly replay: 'reauthorise' | 'serveAgain';
   readonly operands: () => NoOperands;
   readonly serve: (
     tx: TenantQuery,
@@ -105,10 +105,10 @@ type Serve = (
   taskId: string,
 ) => Promise<HandlerOutcome>;
 
-const docsRow = (serve: Serve): DocsAgentRow => ({
+const docsRow = (serve: Serve, replay: DocsAgentRow['replay']): DocsAgentRow => ({
   authority: 'record',
   subjectTask: 'task',
-  replay: 'reauthorise',
+  replay,
   // Nothing refused before the delegation answers: a body naming no task, or one that is not
   // an identifier, is checked on no task and refused DELEGATION_OUT_OF_PURPOSE, as a foreign
   // and a fabricated one are (`namedTaskId`).
@@ -131,14 +131,20 @@ const writeRow = (write: Write): DocsAgentRow =>
       agent: { taskId, delegationId: delegation.id },
     };
     return await write(tx, writer, request);
-  });
+  }, 'reauthorise');
 
-/** A read, once the delegating person's `docs:read` stands at business scope. */
+/**
+ * A read, once the delegating person's `docs:read` stands at business scope. Served again on
+ * replay, never released as stored: the stored answer may predate a client on the task or a
+ * narrowed grant, which a fresh read refuses (S2541-1).
+ */
 const readRow = (read: (tx: TenantQuery, request: AgentRequest) => Promise<HandlerOutcome>) =>
-  docsRow(async (tx, { request }, delegation) =>
-    (await readStands(tx, await delegatingSubjects(tx, delegation)))
-      ? await read(tx, request)
-      : NOT_GRANTED,
+  docsRow(
+    async (tx, { request }, delegation) =>
+      (await readStands(tx, await delegatingSubjects(tx, delegation)))
+        ? await read(tx, request)
+        : NOT_GRANTED,
+    'serveAgain',
   );
 
 export const docsAgentRows = <T>(
