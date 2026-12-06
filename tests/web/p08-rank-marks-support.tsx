@@ -12,7 +12,13 @@ const SIDE_READS = new Set([
   '/session/person',
   '/task/execution',
 ]);
-const READS = new Set(['/preference/read', '/client/list', '/person/list', '/task/queue']);
+const READS = new Set([
+  '/preference/read',
+  '/client/list',
+  '/person/list',
+  '/task/mentionable',
+  '/task/queue',
+]);
 type Scores = { impact: number | null; confidence: number | null; ease: number | null };
 type Mode = 'known' | 'lost-before' | 'lost-after';
 class MarksServer {

@@ -43,7 +43,8 @@ export function serving(
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const where = String(url);
     if (where.endsWith('/task/read')) return Promise.resolve(json({ ok: true, task: task(over) }));
-    if (where.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons }));
+    if (where.endsWith('/person/list') || where.endsWith('/task/mentionable'))
+      return Promise.resolve(json({ ok: true, persons }));
     // The drawer's planning allowance (AW-04): none to show here.
     if (where.endsWith('/conversation/allowance'))
       return Promise.resolve(json({ refused: true, code: 'NOT_FOUND', names: [], fixes: [] }, 404));

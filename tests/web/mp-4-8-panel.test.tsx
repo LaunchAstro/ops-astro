@@ -51,7 +51,8 @@ function serving(over: Readonly<Record<string, unknown>> = {}): {
   const sent: Sent[] = [];
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const where = String(url);
-    if (where.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
+    if (where.endsWith('/person/list') || where.endsWith('/task/mentionable'))
+      return Promise.resolve(json({ ok: true, persons: [] }));
     if (where.endsWith('/task/queue')) {
       return Promise.resolve(json({ ok: true, queue: [], alerts: [], outages: [] }));
     }

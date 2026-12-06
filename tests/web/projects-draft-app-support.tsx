@@ -32,6 +32,7 @@ export function draftReply(request: Sent): Response {
     case '/client/list':
       return response({ ok: true, clients: [] });
     case '/person/list':
+    case '/task/mentionable':
       return response({ ok: true, persons: [] });
     case '/task/queue':
       return response({ ok: true, queue: [], alerts: [], outages: [] });

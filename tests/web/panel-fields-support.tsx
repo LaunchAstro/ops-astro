@@ -40,7 +40,7 @@ export function serving(
   const sent: Sent[] = [];
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const where = String(url);
-    if (where.endsWith('/person/list')) {
+    if (where.endsWith('/person/list') || where.endsWith('/task/mentionable')) {
       return Promise.resolve(json({ ok: true, persons: PEOPLE }));
     }
     if (where.endsWith('/task/queue')) {
