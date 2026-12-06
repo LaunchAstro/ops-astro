@@ -9,6 +9,7 @@ import { COMMAND_SURFACE, TASK_STAGES } from '../../packages/core-wire/src/index
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { CANARY, alpha, as, clientA, clientStander, owner, revisionOf } from './duplicate-world.ts';
+import { CLIENT_KINDS } from './duplicate-kinds-clients.ts';
 import { DOCS_DECLARED } from './duplicate-kinds-docs.ts';
 import { REVIEW_DECLARED } from './duplicate-kinds-review.ts';
 import { TAG_KINDS } from './duplicate-kinds-tags.ts';
@@ -195,10 +196,7 @@ export const DECLARED: Readonly<
   'record.create': { carry: 'not carried', plant: 'a client of the business, not task content' },
   'onboarding.start': { carry: 'not carried', plant: 'lays new tasks out, not task content' },
   'onboarding.step_result': { carry: 'not carried', plant: 'needs an onboarding step task' },
-  'client.set_privacy': { carry: 'not carried', plant: "a client's settings, not task content" },
-  'client.bind_site': { carry: 'not carried', plant: "a client's site, not task content" },
-  'client.archive': { carry: 'not carried', plant: 'a client set aside, not task content' },
-  'client.unarchive': { carry: 'not carried', plant: 'a client brought back, not task content' },
+  ...CLIENT_KINDS,
   'preference.save': { carry: 'not carried', plant: 'a person’s setting' },
   'preference.dismiss_tip': { carry: 'not carried', plant: 'a person’s setting' },
   'settings.set_money_step_up': { carry: 'not carried', plant: 'a business setting' },

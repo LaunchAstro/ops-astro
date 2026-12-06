@@ -8,6 +8,7 @@ import type { SetupCommandName } from './surface-setup.ts';
 import type { SiteCommandName } from './surface-site-names.ts';
 import type { SectionCommandName } from './surface-section-names.ts';
 import type { BinCommandName } from './surface-bin-names.ts';
+import type { ClientCommandName } from './surface-client-names.ts';
 
 export type CommandName =
   // The contract's nine.
@@ -136,13 +137,8 @@ export type CommandName =
   | 'record.create'
   | 'onboarding.start'
   | 'onboarding.step_result'
-  // C60: a client's privacy settings, on its record.
-  | 'client.set_privacy'
-  // #2209: a client set aside and brought back.
-  | 'client.archive'
-  | 'client.unarchive'
-  // #2316: a client's site and its pages, bound by an operator.
-  | 'client.bind_site'
+  // C60's privacy settings, #2316's site, #2209's archive.
+  | ClientCommandName
   | 'access.grant'
   | 'access.revoke'
   | 'access.end'

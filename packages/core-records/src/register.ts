@@ -511,24 +511,6 @@ const ROWS_HEAD = [
     source: 'C32 CS-2.15',
   },
   {
-    code: 'CLIENT_HAS_OPEN_TASKS',
-    status: 409,
-    meaning: 'The client has open tasks, so it cannot be archived',
-    source: '#2209',
-  },
-  {
-    code: 'CLIENT_ALREADY_ARCHIVED',
-    status: 409,
-    meaning: 'The client is archived already',
-    source: '#2209',
-  },
-  {
-    code: 'CLIENT_NOT_ARCHIVED',
-    status: 409,
-    meaning: 'The client is not archived',
-    source: '#2209',
-  },
-  {
     code: 'TRASH_SUBTREE_CHANGED',
     status: 409,
     meaning: 'The task has records under it the trash did not name',

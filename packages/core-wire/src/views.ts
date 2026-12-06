@@ -28,12 +28,7 @@ import type { AttemptView, TaskLedgerView } from './views-agent.ts';
 import type { CommentPin } from './views-review.ts';
 import type { CheckView, RunPinView, RunReadView, RunScopeView } from './views-run.ts';
 import type { InboxConversation } from './views-chat.ts';
-import type {
-  ClientPrivacyView,
-  ClientRecordView,
-  ClientView,
-  TaskClientFacts,
-} from './views-client.ts';
+import type { ClientPrivacyView, ClientView, TaskClientFacts } from './views-client.ts';
 import type { RankView, TaskScoreFacts } from './views-rank.ts';
 import type { TaskMapLink } from './views-map.ts';
 import type { TaskStateView, PersonView, TaskRunView, TaskSummary } from './views-task.ts';
@@ -44,7 +39,6 @@ export type { TaskStateView, PersonView, TaskRunView, TaskSummary } from './view
 export type {
   ClientListResult,
   ClientPrivacyView,
-  ClientRecordView,
   ClientView,
   TaskClientSummary,
   TaskClientFacts,
@@ -945,8 +939,8 @@ export interface AccessReadResult {
   readonly team: readonly AccessPerson[];
   readonly clients: readonly AccessPerson[];
   readonly agents: readonly AccessAgent[];
-  /** The business's client records, which a `party` scope in a preview names. */
-  readonly clientRecords: readonly ClientRecordView[];
+  /** The business's client records, which a `party` scope names; archived ones marked (#2209). */
+  readonly clientRecords: readonly (ClientView & { readonly archived?: true })[];
   /** Each client record's privacy settings (C60), in the same order. */
   readonly clientPrivacy: readonly ClientPrivacyView[];
 }

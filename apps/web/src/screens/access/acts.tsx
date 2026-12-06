@@ -14,7 +14,7 @@ import {
   type PersonView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { PreviewAccess } from './preview.tsx';
-import { scopeWords } from './rows.tsx';
+import { offeredClients, scopeWords } from './rows.tsx';
 
 const WHOLE_BUSINESS = '';
 
@@ -53,10 +53,7 @@ export function GiveAccess(props: {
   const chosen = people.find((person) => person.personId === holder);
   const over = [
     { value: WHOLE_BUSINESS, label: 'The whole business' },
-    // An archived client is named on its grants but never offered (#2209).
-    ...props.result.clientRecords
-      .filter((each) => each.archived !== true)
-      .map((each) => ({ value: each.clientId, label: each.name })),
+    ...offeredClients(props.result),
   ];
   const give = (event: FormEvent): void => {
     event.preventDefault();

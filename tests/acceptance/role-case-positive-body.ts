@@ -202,16 +202,6 @@ export function createPositiveBody(
       // #2316: `operations:manage`, the operator's: a client made for the case, its site bound.
       case 'client.bind_site':
         return { body: { clientId: await madeClient(context), ...siteBody() } };
-      // #2209: `record:manage`: a client made for the case archived, or archived first and brought back.
-      case 'client.archive':
-        return { body: { clientId: await madeClient(context) } };
-      case 'client.unarchive': {
-        const clientId = await madeClient(context);
-        const archived = await context.asPerson('client.archive', { clientId });
-        if (archived.code !== 'ok')
-          throw new Error(`matrix: client.archive refused ${archived.code}`);
-        return { body: { clientId } };
-      }
       case 'inbox.seen': {
         // The caller's own item: a proposal raises a decision item for every
         // decide holder, the admin among them, read back from their inbox.

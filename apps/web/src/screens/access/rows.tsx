@@ -14,6 +14,14 @@ import type {
   PersonView,
 } from '../../../../../packages/core-wire/src/index.ts';
 
+/** The clients a picker offers: an archived one is named on its rows but never offered (#2209). */
+export const offeredClients = (
+  result: AccessReadResult,
+): readonly { readonly value: string; readonly label: string }[] =>
+  result.clientRecords
+    .filter((each) => each.archived !== true)
+    .map((each) => ({ value: each.clientId, label: each.name }));
+
 /** What a permission reaches, in words; a client only by the read's own record. */
 export function scopeWords(
   scope: AccessPermission['scope'],

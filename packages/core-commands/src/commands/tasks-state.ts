@@ -27,7 +27,7 @@
 
 import {
   gatePending,
-  isClientLinkable,
+  isClientLive,
   readFieldDefinitions,
   isLive,
   isRecordsRefusal,
@@ -138,7 +138,7 @@ async function refuseClientNotHere(
 ): Promise<CommandRefusal | undefined> {
   const client = fields['client'];
   if (typeof client !== 'string') return undefined;
-  if (await isClientLinkable(tx, client.toLowerCase())) return undefined;
+  if (await isClientLive(tx, client.toLowerCase())) return undefined;
   return refuseCommand(
     'NOT_FOUND',
     ['client'],

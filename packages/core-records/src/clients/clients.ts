@@ -158,7 +158,7 @@ export async function isClientHere(tx: TenantQuery, clientId: string): Promise<b
  * it counts the link this transaction makes, and a link waiting on an archive
  * sees it archived.
  */
-export async function isClientLinkable(tx: TenantQuery, clientId: string): Promise<boolean> {
+export async function isClientLive(tx: TenantQuery, clientId: string): Promise<boolean> {
   const rows = await tx.query<{ readonly id: string }>(
     `select id from public.clients
       where business_id = $1 and id = $2::uuid and archived_at is null for share`,
@@ -188,7 +188,7 @@ async function openTasksOf(tx: TenantQuery, clientId: string): Promise<number> {
  * Archive a client of this business, refused while a task is open for it:
  * live, and in a state neither completed nor cancelled. The client's row is
  * locked first, so a task linked to it after the count waits and then sees it
- * archived (`isClientLinkable`).
+ * archived (`isClientLive`).
  */
 export async function archiveClient(
   tx: TenantQuery,
