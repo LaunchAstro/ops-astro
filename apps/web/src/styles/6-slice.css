@@ -488,6 +488,15 @@
   }
 }
 
+/* The Review workspace's pin list on a phone (#2224): a pin's text keeps the row's
+   width, and its audience label (with a lost pin's flags) goes under the text, not beside it. */
+@media (width <= 640px) {
+  [data-pin-list] > .lrow > .lrow__main,
+  [data-pin-list] > .lrow > .lrow__trail {
+    grid-column: 2 / -1;
+  }
+}
+
 /* C2 presence (SH-15, DS-COMP-1): who else is on this page, as the kit's
    AvatarStack (overlapping circles, each named); hidden at 640 and under. */
 .presence-strip {
