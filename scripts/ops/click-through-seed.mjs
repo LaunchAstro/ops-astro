@@ -8,7 +8,8 @@
 // never a task, and the acceptance cases depend on that. This is the second,
 // separate step a staging reset runs after it, so the owner has something to
 // click: tasks across three made-up clients in each state, an untitled task,
-// a worker's proposal waiting for approval, finished work, a run parked at
+// a worker's proposal waiting for approval, a started task's first proposal
+// in review and one proposal cancelled (#2256), finished work, a run parked at
 // its spending cap, two runs whose outcome nobody knows yet, a helper the
 // agent handed part of its work to, Ada's question to the agent with its
 // reply kept, for the side panel, and a Wayfinder map with its tickets,

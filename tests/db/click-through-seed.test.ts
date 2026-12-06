@@ -61,6 +61,7 @@ describe.skipIf(serverUrl === undefined)('SR-1 click-through seed', () => {
 
   taskCases();
   runCases();
+  boardStateCases();
   rerunCases();
   crossingCases();
   snapshotCases();
@@ -175,6 +176,29 @@ function unknownAndHelperCases() {
       [await taskId(world, 'Collect quotes for printing')],
     );
     expect(children).toEqual([{ kind: 'agent', other: true }]);
+  });
+}
+
+// #2256 (MOCK1721): the two board states staging was left without.
+function boardStateCases() {
+  it('in review: a started task whose first proposal waits for a person, undecided', async () => {
+    const id = await taskId(world, 'Approve the new price list');
+    expect((await readTask(world, id)).state?.machineCategory).toBe('started');
+    const versions = (await pendingFor(world)).filter((g) => g.taskId === id).map((g) => g.version);
+    // Pending, so no one has decided it: one version, the first.
+    expect(versions).toEqual([1]);
+  });
+
+  it('cancelled: a proposal stopped by task.cancel, with its reason, nothing left to decide', async () => {
+    const id = await taskId(world, 'Book the conference stand');
+    const lineages = await world.db.admin.execute(
+      'select state, terminal_reason from public.proposal_lineages where task_id = $1',
+      [id],
+    );
+    expect(lineages).toEqual([
+      { state: 'cancelled', terminal_reason: 'the stand was booked another way' },
+    ]);
+    expect((await pendingFor(world)).filter((gate) => gate.taskId === id)).toEqual([]);
   });
 }
 

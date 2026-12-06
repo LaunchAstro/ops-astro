@@ -24,9 +24,11 @@ import { askTheAgent, CHAT_TITLE, chatState } from './click-through-chat.mjs';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import {
+  cancelled,
   dispatched,
   finished,
   handToHelper,
+  inReview,
   reviewWaiting,
   stopAtCap,
   sweepLost,
@@ -81,6 +83,18 @@ const WAITING = `select ${RUN} and exists (select from public.gates g
     join public.proposal_versions v on v.business_id = g.business_id and v.id = g.version_id
    where g.business_id = $2 and g.run_id = run.id and g.state = 'pending' and v.version = 2
      and g.expires_at > clock_timestamp())`;
+// #2256: in review is a started task whose first proposal waits, undecided;
+// cancelled is a proposal stopped by `task.cancel`.
+const IN_REVIEW = `select from public.records r
+    join public.records s on s.business_id = r.business_id and s.id = r.uuid_1
+   where r.business_id = $2 and r.id = $1 and s.txt_2 = 'started' and exists (
+     select from public.gates g
+       join public.proposal_versions v on v.business_id = g.business_id and v.id = g.version_id
+       join public.proposal_lineages l on l.business_id = v.business_id and l.id = v.lineage_id
+      where g.business_id = $2 and l.task_id = $1 and g.state = 'pending' and v.version = 1
+        and g.expires_at > clock_timestamp())`;
+const CANCELLED = `select from public.proposal_lineages l
+   where l.business_id = $2 and l.task_id = $1 and l.state = 'cancelled'`;
 const ENDED = {
   finished: `select ${RUN} and run.state = 'handed_back' and exists (select from
     public.handback_reports h where h.business_id = $2 and h.run_id = run.id
@@ -112,6 +126,8 @@ function items(w, lost) {
     { title: null, ended: null, build: () => task(w, { description: UNTITLED_NOTE }, null, ADMIN) },
     run('Demonstration task: draft the client update', WAITING, (id) => reviewWaiting(w, id)),
     run('Revise the brochure copy', WAITING, (id) => reviewWaiting(w, id)),
+    run('Approve the new price list', IN_REVIEW, (id) => inReview(w, id)),
+    run('Book the conference stand', CANCELLED, (id) => cancelled(w, id)),
     run('Summarise the meeting notes', ENDED.finished, (id) => finished(w, id)),
     run('Research venue options', ENDED.capped, (id) => stopAtCap(w, id)),
     run('Post the event reminder', ENDED.unknown, async (id) => lost.push(await dispatched(w, id))),
