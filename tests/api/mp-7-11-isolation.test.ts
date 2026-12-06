@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // MP-7-11 isolation for the tab row's operations (conversation.list,
-// conversation.rename, conversation.set_scope), through the real boundary
+// conversation.rename, conversation.set_scope, and #2209 C's
+// conversation.archive and conversation.unarchive), through the real boundary
 // and a fresh Postgres. The crossings, each with its status checked and no
 // body carrying the conversation's title, page, id or canary, refusals
 // included: another business (the same login in Bravo, answered as a made-up
@@ -27,14 +28,22 @@ import {
 
 const serverUrl = databaseUrlFromEnvironment();
 
-const OPERATIONS = ['conversation.list', 'conversation.rename', 'conversation.set_scope'] as const;
+const WRITES = [
+  'conversation.rename',
+  'conversation.set_scope',
+  'conversation.archive',
+  'conversation.unarchive',
+] as const;
+const OPERATIONS = ['conversation.list', ...WRITES] as const;
 
 const bodyFor = (name: (typeof OPERATIONS)[number], id: string): Record<string, unknown> =>
   name === 'conversation.list'
     ? {}
     : name === 'conversation.rename'
       ? { conversationId: id, title: 'Taken over' }
-      : { conversationId: id, page: { address: '/elsewhere', shows: 'Elsewhere' } };
+      : name === 'conversation.set_scope'
+        ? { conversationId: id, page: { address: '/elsewhere', shows: 'Elsewhere' } }
+        : { conversationId: id };
 
 // eslint-disable-next-line max-lines-per-function -- one world of two businesses, every crossing on it
 describe.skipIf(serverUrl === undefined)('MP-7-11 isolation', () => {
@@ -62,11 +71,14 @@ describe.skipIf(serverUrl === undefined)('MP-7-11 isolation', () => {
     for (const value of foreign()) expect(text).not.toContain(value);
   };
   const unchanged = async (): Promise<void> => {
-    const rows = await w.fixture.db.admin.execute<{ title: string; page_address: string }>(
-      `select title, page_address from public.conversations where id = $1`,
-      [conversationId],
-    );
-    expect(rows[0]).toEqual({ title, page_address: page.address });
+    const rows = await w.fixture.db.admin.execute<{
+      title: string;
+      page_address: string;
+      archived_at: Date | null;
+    }>(`select title, page_address, archived_at from public.conversations where id = $1`, [
+      conversationId,
+    ]);
+    expect(rows[0]).toEqual({ title, page_address: page.address, archived_at: null });
   };
 
   beforeAll(async () => {
@@ -113,9 +125,9 @@ describe.skipIf(serverUrl === undefined)('MP-7-11 isolation', () => {
     expect(JSON.stringify(own.body)).toContain(conversationId);
   });
 
-  it('MP-7-11 isolation: another business renames and scopes nothing, answered exactly as a made-up id, and audited', async () => {
+  it('MP-7-11 isolation: another business renames, scopes and archives nothing, answered exactly as a made-up id, and audited', async () => {
     const token = authorised(await tokenFor(both.presented.subject));
-    for (const name of ['conversation.rename', 'conversation.set_scope'] as const) {
+    for (const name of WRITES) {
       const path = `/api/b/bravo/conversation/${name.split('.')[1] ?? ''}`;
       // eslint-disable-next-line no-await-in-loop -- one crossing at a time
       const across = await post(
@@ -140,11 +152,10 @@ describe.skipIf(serverUrl === undefined)('MP-7-11 isolation', () => {
     carriesNothing(list);
     const audited = await w.count(
       `select count(*) as n from public.audit_events a join public.businesses b on b.id = a.business_id
-        where b.key = 'bravo' and a.command in ('conversation.rename', 'conversation.set_scope')
-          and a.outcome = 'refused'`,
-      [],
+        where b.key = 'bravo' and a.command = any ($1::text[]) and a.outcome = 'refused'`,
+      [WRITES],
     );
-    expect(audited).toBe(4);
+    expect(audited).toBe(2 * WRITES.length);
     await unchanged();
   });
 
