@@ -5,8 +5,12 @@
 
 import type { CommandName } from './command-names.ts';
 
-/** The one operand kind these use, a narrowing of `write-operands.ts`'s `Operand`. */
-type Spec = Readonly<Record<string, 'any'>>;
+/**
+ * The operand kinds these use, a narrowing of `write-operands.ts`'s `Operand`. Archive's and
+ * unarchive's thread is `id`, as `chat.leave`'s is: their one operand, so a request without it
+ * is refused for its shape before the handler, not answered as a thread not found.
+ */
+type Spec = Readonly<Record<string, 'any' | 'id'>>;
 
 export const CONVERSATION_OPERANDS: Readonly<Partial<Record<CommandName, Spec>>> = {
   'conversation.start': {
@@ -21,6 +25,6 @@ export const CONVERSATION_OPERANDS: Readonly<Partial<Record<CommandName, Spec>>>
   'conversation.rename': { conversationId: 'any', title: 'any' },
   'conversation.set_scope': { conversationId: 'any', page: 'any' },
   'conversation.set_model': { conversationId: 'any', model: 'any' },
-  'conversation.archive': { conversationId: 'any' },
-  'conversation.unarchive': { conversationId: 'any' },
+  'conversation.archive': { conversationId: 'id' },
+  'conversation.unarchive': { conversationId: 'id' },
 };

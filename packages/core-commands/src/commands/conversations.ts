@@ -233,7 +233,9 @@ async function lockedForMessage(
   conversationId: string,
 ): Promise<CommandRefusal | { readonly scope: string | null; readonly address: string | null }> {
   // The row lock orders this message against the wrap-up and the purge, which
-  // take the same lock: a message never lands in a body being purged.
+  // take the same lock: a message never lands in a body being purged. The race
+  // tests wait on this select's text ('body_purged_at, scope_record_id from
+  // conversations'), so archived_at leads the column list.
   const rows = await tx.query<{
     readonly owner_actor_id: string;
     readonly body_purged_at: Date | null;
@@ -241,8 +243,7 @@ async function lockedForMessage(
     readonly page_address: string | null;
     readonly archived_at: Date | null;
   }>(
-    `select owner_actor_id, page_address, body_purged_at, scope_record_id, archived_at
-       from conversations
+    `select archived_at, owner_actor_id, page_address, body_purged_at, scope_record_id from conversations
       where business_id = $1 and id = $2
       for update`,
     [tx.businessId, conversationId],
