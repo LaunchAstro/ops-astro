@@ -59,6 +59,7 @@ export const PINNED_SHAPE = {
   'task.search': { spine: true, subject: false, authority: 'holds-any-grant' },
   'task.ledger': { spine: true, subject: false, authority: 'declared' },
   'team.list': { spine: false, subject: false, authority: 'declared' },
+  'time.mine': { spine: false, subject: false, authority: 'self' },
   'time.running': { spine: false, subject: false, authority: 'self' },
   'trace.read': { spine: true, subject: true, authority: 'declared' },
 };

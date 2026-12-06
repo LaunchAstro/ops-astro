@@ -68,6 +68,8 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['docs.tree', {}],
   // The reader's own to-dos (MP-7-1).
   ['task.todos', {}],
+  // The reader's own time in one week (#2535): a window, naming no task.
+  ['time.mine', { since: '2026-11-30T00:00:00.000Z', until: '2026-12-07T00:00:00.000Z' }],
   ['task.search', { query: 'brochure' }],
   // The maps the reader may read (WF-3): the list names no map.
   ['map.list', {}],

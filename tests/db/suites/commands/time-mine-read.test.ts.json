@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#2535: time.mine answers the caller's own time entries in one window across every task, a running timer as running; an entry on a task the caller can no longer read, or a purged task's detached entry, keeps its minutes and carries no task (no title, key or id); an outsider reads a shared task's title but never its key; another person's and another business's entries are never in it, the window is half-open, and a caller holding no grant is refused"
+}

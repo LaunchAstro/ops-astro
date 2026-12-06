@@ -851,6 +851,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'team.list',
   'time.delete',
   'time.log',
+  'time.mine',
   'time.running',
   'time.set_note',
   'time.start',

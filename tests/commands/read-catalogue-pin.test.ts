@@ -74,6 +74,7 @@ const PINNED_IDENTIFIERS = {
   // A teammate or a client (MP-7-2), one at a time.
   'task.todos': ['person', 'client'],
   'team.list': [],
+  'time.mine': [],
   // #636: the caller's own running timer; it names no task.
   'time.running': [],
   'trace.read': ['recordId'],
@@ -255,6 +256,10 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   // #2493: the tree takes nothing; a page is named by its id, which none of these bodies carries.
   'docs.tree': BODIES.map(() => null),
   'docs.page': unsent('pageId', 'Send pageId as the page.'),
+  'time.mine': unsent(
+    'since',
+    'Send since and until as ISO date-times with a zone, since before until, at most eight days apart.',
+  ),
 };
 
 /** The refusal without its `refused` flag, or null. */
