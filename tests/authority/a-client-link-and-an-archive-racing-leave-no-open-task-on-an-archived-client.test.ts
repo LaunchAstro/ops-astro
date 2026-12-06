@@ -58,11 +58,15 @@ describe.skipIf(serverUrl === undefined)('a client link and an archive at once',
     const archive = as('/client/archive', { operationId: randomUUID(), clientId: client });
     await blockedIn(harness.world.db.admin, 'for update', -1);
     // The link's own write, in the transaction that read the client for share.
+    // Through `data`, as task.set_party writes it: the slot trigger rebuilds
+    // every slot from `data`, so a slot column written directly never lands.
     await held.letGo(async (tx) => {
-      await tx.query(
-        `update public.records set ${CLIENT} = $3::uuid where business_id = $1 and id = $2`,
+      const linked = await tx.query<{ readonly client: string | null }>(
+        `update public.records set data = jsonb_set(data, '{client}', to_jsonb($3::text))
+          where business_id = $1 and id = $2 returning ${CLIENT}::text as client`,
         [tx.businessId, task.id, client],
       );
+      expect(linked, 'the link landed').toEqual([{ client }]);
     });
     const answer = await archive;
     expect(outcome(answer)).toEqual({ status: 409, code: 'CLIENT_HAS_OPEN_TASKS' });
