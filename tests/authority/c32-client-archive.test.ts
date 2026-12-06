@@ -58,6 +58,17 @@ const onAccess = async (clientId: string): Promise<Record<string, unknown> | und
     >[]
   ).find((c) => c['clientId'] === clientId);
 
+/** How many records a business holds, live or trashed: a refusal leaves it unchanged. */
+const recordsOf = async (businessId: string): Promise<number> =>
+  Number(
+    (
+      await harness.world.db.admin.execute<{ n: string }>(
+        'select count(*)::text as n from public.records where business_id = $1',
+        [businessId],
+      )
+    )[0]?.n,
+  );
+
 /** A fresh task of alpha's linked to `client`, at its revision after the link. */
 const linkedTask = async (client: string, title: string) => {
   const task = await harness.freshTask(title);
@@ -148,6 +159,40 @@ describe.skipIf(serverUrl === undefined)('a client archived and brought back', (
       [harness.world.alpha, task.id],
     );
     expect(stored).toEqual([{ client: null }]);
+  });
+
+  it('no onboarding starts on an archived client: onboarding.start answers NOT_FOUND and lays out nothing', async () => {
+    const client = await createClient(`Gone Clinic ${randomUUID().slice(0, 6)}`);
+    expect(outcome(await archive(client))).toEqual({ status: 200, code: 'ok' });
+    const before = await recordsOf(harness.world.alpha);
+    const answer = await harness.asPerson('onboarding.start', {
+      operationId: randomUUID(),
+      clientId: client,
+      templateKey: 'standard',
+    });
+    expect(outcome(answer)).toEqual({ status: 404, code: 'NOT_FOUND' });
+    expect(await recordsOf(harness.world.alpha)).toBe(before);
+  });
+
+  it('no subtask takes an archived client from its parent: task.create answers NOT_FOUND on client and writes nothing', async () => {
+    const client = await createClient(`Done Clinic ${randomUUID().slice(0, 6)}`);
+    const parent = await linkedTask(client, 'a finished parent');
+    const completed = await harness.asPerson('task.complete', {
+      operationId: randomUUID(),
+      recordId: parent.id,
+      expectedRevision: parent.revision,
+    });
+    expect(outcome(completed), 'complete').toEqual({ status: 200, code: 'ok' });
+    expect(outcome(await archive(client))).toEqual({ status: 200, code: 'ok' });
+    const before = await recordsOf(harness.world.alpha);
+    const answer = await harness.asPerson('task.create', {
+      operationId: randomUUID(),
+      parentId: parent.id,
+      fields: { title: 'a subtask of a closed client' },
+    });
+    expect(outcome(answer)).toEqual({ status: 404, code: 'NOT_FOUND' });
+    expect(answer.body['names']).toEqual(['client']);
+    expect(await recordsOf(harness.world.alpha)).toBe(before);
   });
 
   it('archiving twice, or unarchiving a live client, is refused by name', async () => {
