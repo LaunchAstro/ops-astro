@@ -297,3 +297,4 @@ export type { ReviewListResult, WidthDifference } from './views-review.ts';
 export type { DeleteRequestView } from './views-delete-request.ts';
 export type { TaskBinResult, TaskBinRow } from './views-bin.ts';
 export type { DocsPageResult, DocsTreeResult } from './views-docs.ts';
+export type { TimeRunningResult } from './time-running.ts';

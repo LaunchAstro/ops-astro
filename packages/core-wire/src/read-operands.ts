@@ -86,6 +86,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   'task.receipt': { attemptId: 'id' },
   'session.person': NONE,
   'preference.read': NONE,
+  'time.running': NONE,
   'agent.mine': NONE,
   'access.read': NONE,
   'invitation.list': NONE,

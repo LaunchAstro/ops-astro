@@ -717,6 +717,10 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   // A person's own preferences (MP-2-11a): the caller's row only, no grant
   // asked. No agent reaches either row yet.
   read('preference.read', PREFERENCE_COLLECTION, { authorisedOn: 'self', audited: false }),
+  // The caller's own running timer (#636): their own entry, on whatever task,
+  // so a timer on a task they can no longer read is still found and stopped.
+  // No grant on the task is asked, and nothing of the task is answered.
+  read('time.running', TIME_COLLECTION, { authorisedOn: 'self' }),
   declare('preference.save', 'write', {
     collection: PREFERENCE_COLLECTION,
     targetsExistingRecord: false,

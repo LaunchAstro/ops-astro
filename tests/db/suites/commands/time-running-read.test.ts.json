@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#636: time.running answers the caller's own running timer by its entry's fields alone (task id, entry id, start), found and stoppable after task:read is lost, never the task's title; another person's, a client reader's and another business's timers are never in it, and a caller holding no grant is refused"
+}

@@ -9,6 +9,7 @@ import type {
   TimerState,
   TimerTask,
 } from './task-timer-types.ts';
+import { refusedAsRunning, runningElsewhere, unheld } from './task-timer-recover.ts';
 export type { TimerState, TimerTask } from './task-timer-types.ts';
 
 interface ReadFlight {
@@ -94,6 +95,15 @@ export class TaskTimer {
     if (binding.running === null) return;
     this.begin('time.stop', binding.task, binding.running.entryId);
   };
+  readonly recover = async (): Promise<void> => {
+    const [transport, version] = [this.client, this.version];
+    if (!this.ownerOn() || !unheld(this.state)) return;
+    const binding = await runningElsewhere(transport);
+    if (binding === null || transport !== this.client || version !== this.version) return;
+    if (!unheld(this.state)) return;
+    this.put({ ...this.state, binding, attempt: null });
+    void this.read(binding.task.id, () => transport === this.client).catch(() => null);
+  };
   /** A known refusal is registered under its id, so only a new id is judged afresh. Like begin(), a retry outdates reads already in flight. */
   readonly retry = (): void => {
     const attempt = this.state.attempt;
@@ -131,9 +141,8 @@ export class TaskTimer {
     this.dispatchVersion += 1;
     void this.answer(attempt, this.dispatchVersion);
   }
-  private async answer(sent: Attempt, dispatchVersion: number): Promise<void> {
+  private async answer(attempt: Attempt, dispatchVersion: number): Promise<void> {
     const transport = this.client;
-    const attempt = sent;
     let outcome: Settlement<CommandOutcome>;
     try {
       outcome = settle(
@@ -166,6 +175,7 @@ export class TaskTimer {
       // person is, so Stop waiting is judged against its timer as it is.
       if (attempt.uncertain && outcome.kind !== 'unknown')
         void this.read(current.task.id, () => transport === this.client);
+      else if (refusedAsRunning(attempt, outcome)) void this.recover();
       return;
     }
     const detail = outcome.value.detail ?? {};

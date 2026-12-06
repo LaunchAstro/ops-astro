@@ -89,7 +89,7 @@ describe('the surface as a table', () => {
 });
 
 describe('the surface as a table', () => {
-  it('declares the fifty-four reads as reads, and everything else as a write', () => {
+  it('declares the fifty-five reads as reads, and everything else as a write', () => {
     expect([...READS].toSorted()).toStrictEqual(DECLARED_READS);
     for (const command of COMMAND_SURFACE) {
       expect(command.kind === 'read', command.name).toBe(READS.includes(command.name));
@@ -103,10 +103,9 @@ describe('the surface as a table', () => {
   });
 
   it('gives every declaration the collection its authority is checked against', () => {
-    // The collection used to be written into `prepareCommand` as `'task'`,
-    // which was true while every operation was a task operation. A caller
-    // holding `manage` on tasks would have been handed the preset planner and
-    // both settings commands for free the moment one was not.
+    // The collection used to be written into `prepareCommand` as `'task'`, which was true while
+    // every operation was a task operation. A caller holding `manage` on tasks would have been
+    // handed the preset planner and both settings commands for free the moment one was not.
     const collections = new Map(
       COMMAND_SURFACE.map((command) => [command.name, command.collection]),
     );

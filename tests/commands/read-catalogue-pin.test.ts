@@ -76,6 +76,8 @@ const PINNED_IDENTIFIERS = {
   // A teammate or a client (MP-7-2), one at a time.
   'task.todos': ['person', 'client'],
   'team.list': [],
+  // #636: the caller's own running timer; it names no task.
+  'time.running': [],
   'trace.read': ['recordId'],
 };
 
@@ -227,6 +229,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   })),
   'session.person': BODIES.map(() => null),
   'preference.read': BODIES.map(() => null),
+  'time.running': BODIES.map(() => null),
   'agent.mine': BODIES.map(() => null),
   'task.search': BODIES.map(() => QUERY),
   'access.read': BODIES.map(() => null),
@@ -263,7 +266,7 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same fifty reads', () => {
+  it('names the same fifty-one reads', () => {
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 

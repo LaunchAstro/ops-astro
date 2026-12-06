@@ -850,6 +850,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'team.list',
   'time.delete',
   'time.log',
+  'time.running',
   'time.set_note',
   'time.start',
   'time.stop',
@@ -1552,7 +1553,7 @@ describe('the per-command tables at 06ab232', () => {
     expect(seen).toStrictEqual(PINNED_UNTARGETED_IDENTIFIERS);
   });
 
-  it('exempts the same one hundred and forty-four from an expected revision', () => {
+  it('exempts the same one hundred and forty-five from an expected revision', () => {
     expect([...NEEDS_NO_EXPECTED_REVISION].toSorted()).toStrictEqual(
       PINNED_NEEDS_NO_EXPECTED_REVISION,
     );
