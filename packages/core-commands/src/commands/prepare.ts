@@ -56,6 +56,7 @@ import type {
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { refused, type Refused } from './outcome.ts';
 import { REVIEW_TARGET_LOOKUPS } from './review-lookups.ts';
+import { revokesAsManager } from './credential-door.ts';
 import { deploymentCarrier, readTaskSpine, type CommandContext, type TaskRow } from './context.ts';
 import {
   admitsSelfWrite,
@@ -608,6 +609,7 @@ async function askCovered(
   const authorised = await checkAuthority(tx, subjectsOf(session), asked);
   if (authorised.ok) return {};
   if (await decidesAcrossTheClient(tx, session, declaration, asked)) return {};
+  if (await revokesAsManager(tx, session, declaration)) return {};
   const map = await coveringMap(tx, request, declaration);
   const again =
     map === undefined

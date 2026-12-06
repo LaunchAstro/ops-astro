@@ -803,12 +803,12 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
       return { ok: true, clients };
     },
   },
-  // #1837. Own agent credentials under `credential:write`, everyone's with `access:manage` too.
+  // #1837. Everyone's under `access:manage`, own under `credential:write`; asked by the read.
   'credential.list': {
     identifiers: [],
     parse: NONE,
     spine: false,
-    authority: 'declared',
+    authority: 'holds-any-grant',
     outsiderNotFound: false,
     serve: async (tx, session) => await listCredentials(tx, session),
   },

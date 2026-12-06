@@ -50,12 +50,20 @@ const LIVES = [
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The capabilities read's answer when it holds `credential:write`, else null. */
-const holderOf = (state: ReadState<CapabilitiesResult>): CapabilitiesResult | null =>
-  state.outcome === 'ready' &&
-  state.value.grants.some((grant) => grant.collection === 'credential' && grant.action === 'write')
-    ? state.value
-    : null;
+/**
+ * Who the section is for: a holder of `credential:write`, who makes one, or of
+ * `access:manage`, who lists and revokes every person's (S2561-2). Null for
+ * anyone else. The server judges both again (`credential.list`, `.revoke`).
+ */
+function holderOf(
+  state: ReadState<CapabilitiesResult>,
+): { readonly personId: string; readonly makes: boolean } | null {
+  if (state.outcome !== 'ready') return null;
+  const holds = (collection: string, action: string): boolean =>
+    state.value.grants.some((grant) => grant.collection === collection && grant.action === action);
+  const makes = holds('credential', 'write');
+  return makes || holds('access', 'manage') ? { personId: state.value.personId, makes } : null;
+}
 
 type Issue = {
   readonly scope: typeof TASK_ONLY;
@@ -204,7 +212,7 @@ function MakeForm(props: {
   );
 }
 
-/** Drawn only for a session whose capabilities hold `credential:write`. */
+/** Drawn only for a session whose capabilities hold `credential:write` or `access:manage`. */
 export function AgentCredential(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
@@ -212,7 +220,14 @@ export function AgentCredential(props: {
 }): ReactElement | null {
   const holder = holderOf(props.capabilities);
   if (holder === null) return null;
-  return <Section client={props.client} grantKey={props.grantKey} personId={holder.personId} />;
+  return (
+    <Section
+      client={props.client}
+      grantKey={props.grantKey}
+      personId={holder.personId}
+      makes={holder.makes}
+    />
+  );
 }
 
 function Section(props: {
@@ -220,6 +235,8 @@ function Section(props: {
   readonly grantKey: string;
   /** The signed-in person (`session.capabilities`), whose rows name no person. */
   readonly personId: string;
+  /** Holds `credential:write`, so the form that makes one is drawn. */
+  readonly makes: boolean;
 }): ReactElement {
   const { state, reload } = useCredentialList(props.client, props.grantKey);
   const { busy, outcome, secret, hide, revoked, make, revoke } = useCredentials(
@@ -243,7 +260,7 @@ function Section(props: {
             busy={busy}
             onRevoke={(one) => void revoke(one)}
           />
-          <MakeForm busy={busy} onMake={make} />
+          {props.makes ? <MakeForm busy={busy} onMake={make} /> : null}
         </Card>
       </div>
     </section>
