@@ -759,6 +759,9 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
       untargetedIdentifiers: ['entryId'],
     }),
   ),
+  // The caller's own entries in a window, on whatever task (#2535): no grant on a task is asked;
+  // each entry names its task only while the caller may still read it. No agent reaches it.
+  read('time.mine', TIME_COLLECTION, { authorisedOn: 'self' }),
 
   ...TAG_SURFACE,
   // A person's own agents (Assign to AI), in their own file.

@@ -87,7 +87,7 @@ function realFields(fields: readonly number[]): boolean {
  * anything else, an impossible date or time included: nothing here rolls a
  * field over into the next one, so a refusal is the only way past a bad one.
  */
-function instant(value: unknown): number {
+export function instant(value: unknown): number {
   const found = typeof value === 'string' ? ZONED.exec(value) : null;
   if (found === null) return Number.NaN;
   const [, ...parts] = found;

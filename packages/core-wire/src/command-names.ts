@@ -213,14 +213,14 @@ export type CommandName =
   // strictly less, and the helper hands its result back. Both agents only.
   | 'run.delegate_child'
   | 'run.child_handback'
-  // Time tracking (MP-4-6): a person's own time entries on a task, under
-  // `time:write`. None names the task's revision: a time entry is a row
-  // beside the task, not a write to it.
+  // Time tracking (MP-4-6): a person's own time entries on a task, under `time:write`, none naming
+  // the task's revision (an entry is a row beside it); `time.mine` (#2535) reads them, any task.
   | 'time.start'
   | 'time.stop'
   | 'time.log'
   | 'time.set_note'
   | 'time.delete'
+  | 'time.mine'
   // Tags (MP-4-11, #2209): `tag:write` names one, `tag:manage` archives one.
   | 'tag.create'
   | 'tag.archive'

@@ -76,6 +76,8 @@ export const READ_NAMES = [
   'tag.list',
   // The reader's own to-dos, the Projects dock panel's list (MP-7-1).
   'task.todos',
+  // The reader's own time entries in one week, the Projects page's My time tab (#2535).
+  'time.mine',
   // Search over what the caller may read (C1); the ⌘K surface is C1b's.
   'task.search',
   // Who is signed in, for the person menu (C23).

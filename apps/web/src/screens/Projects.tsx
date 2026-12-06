@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom';
 import { ProjectBoard, type ProjectsProps } from './projects/ProjectBoard.tsx';
 import { WorkLog } from './projects/WorkLog.tsx';
 import { DeletedTasks } from './projects/DeletedTasks.tsx';
+import { MyTime } from './projects/MyTime.tsx';
 import { ProjectsTabs } from './projects/ProjectsTabs.tsx';
 import { TABS, useProjectsTab } from './projects/tab-address.ts';
 import { useProjectBoardAddress } from './projects/board-address.ts';
@@ -51,6 +52,11 @@ export function Projects(props: ProjectsProps): ReactElement {
       <TabPanel name="projects" tab="deleted" selected={tab}>
         {tab === 'deleted' ? (
           <DeletedTasks client={props.client} grantKey={props.grantKey} />
+        ) : null}
+      </TabPanel>
+      <TabPanel name="projects" tab="mytime" selected={tab}>
+        {tab === 'mytime' ? (
+          <MyTime client={props.client} grantKey={props.grantKey} navigate={props.navigate} />
         ) : null}
       </TabPanel>
     </div>

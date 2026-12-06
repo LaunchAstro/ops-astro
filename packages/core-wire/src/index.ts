@@ -166,6 +166,7 @@ export type {
   TaskTimeView,
   TimeEntryView,
 } from './views.ts';
+export type * from './time-mine.ts';
 // the team conversation reads' answers (C71-D)
 // #1694's correction reads, straight from their module: `views.ts` is at its line cap.
 export type {
