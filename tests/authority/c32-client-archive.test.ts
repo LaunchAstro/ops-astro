@@ -17,7 +17,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { serverUrl } from '../acceptance/world.ts';
+import { DELEGATION_HEADER } from '../../packages/core-wire/src/surface.ts';
+import { agentPath, bearer, call, serverUrl } from '../acceptance/world.ts';
 import {
   as,
   clientToken,
@@ -166,8 +167,14 @@ describe.skipIf(serverUrl === undefined)('a client archived and brought back', (
     expect(outcome(mia)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
     const outsider = await archive(client, clientToken);
     expect(outcome(outsider)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
-    const agent = await archive(client, credential);
-    expect(outcome(agent)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
+    // The agent on its pickup's delegation, as an agent calls: archive is outside every delegation.
+    const agent = await call(
+      harness.world.api,
+      agentPath('alpha', '/client/archive'),
+      { operationId: randomUUID(), clientId: client },
+      { ...bearer(harness.world.agent.token), [DELEGATION_HEADER]: credential },
+    );
+    expect(outcome(agent)).toEqual({ status: 403, code: 'DELEGATION_EXCLUDES_OPERATION' });
     expect(await rowsOf(harness.world.alpha)).toEqual(before);
     expect(await listed()).toContain(client);
   });
