@@ -138,6 +138,7 @@ try {
       'run',
       'tests/api/c40-password-set-revocation.test.ts',
       'tests/api/c40-password-set-provider.test.ts',
+      'tests/access/login-provision-provider.test.ts',
     ],
     {
       stdio: 'inherit',
