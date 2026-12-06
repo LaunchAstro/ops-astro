@@ -29,7 +29,8 @@ import { as, createClient, harness, outcome, useClientsWorld } from './c32-clien
 useClientsWorld();
 
 const CLIENT = slotOf(TASK_SPINE, 'client');
-const appUrl = (): string => String(process.env['DATABASE_URL']);
+// The world's own fresh database, the one its API serves; never the run's base URL.
+const appUrl = (): string => harness.world.db.appUrl;
 
 const clientOf = async (taskId: string): Promise<string | null> => {
   const rows = await harness.world.db.admin.execute<{ readonly client: string | null }>(
