@@ -204,8 +204,6 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'conversation.rename': writing(client('conversations')),
   'conversation.set_scope': writing(client('conversations')),
   'conversation.set_model': writing(client('conversations')),
-  'conversation.archive': writing(client('conversations')),
-  'conversation.unarchive': writing(client('conversations')),
   'model.call': MODEL_CALL_EFFECTS,
   'run.end': RUN_END_EFFECTS,
   // AW-05: the two answers at the budget stop, and MP-6-2's state revised.

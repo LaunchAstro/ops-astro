@@ -67,7 +67,6 @@ import { writeOffOnTask } from './budget-write-off.ts';
 import { setPlanningCap } from './budget-planning-cap.ts';
 import { messageConversation, startConversation } from './conversations.ts';
 import { renameConversation, setConversationScope, setModel } from './conversation-tabs.ts';
-import { archiveConversation, unarchiveConversation } from './conversation-archive.ts';
 import { refuseChildWorkAsPerson } from './child-work-person.ts';
 import { refuseModelCallAsPerson, refuseRunEndAsPerson } from './model-call-person.ts';
 import { endOnRun, topUpOnRun } from './run-answers.ts';
@@ -229,9 +228,6 @@ const HANDLERS: { readonly [K in WriteName]: Handler<K> } = {
   'conversation.rename': renameConversation,
   'conversation.set_scope': setConversationScope,
   'conversation.set_model': setModel,
-  // #2209 C: a thread off the tab row and back, the owner's alone.
-  'conversation.archive': archiveConversation,
-  'conversation.unarchive': unarchiveConversation,
   // AW-01 and #1623 R1: the run's worker's, on the agent prefix only.
   'model.call': refuseModelCallAsPerson,
   'run.end': refuseRunEndAsPerson,

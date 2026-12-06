@@ -40,6 +40,7 @@ import { REVIEW_SURFACE } from './surface-review.ts';
 import { DOCS_SURFACE } from './surface-docs.ts';
 import { CLIENT_ARCHIVE_SURFACE } from './surface-clients.ts';
 import { TAG_SURFACE } from './surface-tags.ts';
+import { CONVERSATION_TAB_SURFACE } from './surface-conversation-tabs.ts';
 import { declare, read, TASK_COLLECTION } from './surface-builders.ts';
 
 export type { CommandName } from './command-names.ts';
@@ -306,36 +307,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   // Its rule asks `conversation:write`, as the list's does, so the catalogue
   // names that one (API-1).
   read('conversation.allowance', CONVERSATION_COLLECTION, { authority: ['conversation:write'] }),
-  declare('conversation.rename', 'write', {
-    collection: CONVERSATION_COLLECTION,
-    targetsExistingRecord: false,
-    untargetedIdentifiers: ['conversationId'],
-  }),
-  declare('conversation.set_scope', 'write', {
-    collection: CONVERSATION_COLLECTION,
-    targetsExistingRecord: false,
-    untargetedIdentifiers: ['conversationId'],
-  }),
-  // CS-7.30: the drawer's model picker, under the list's rule (the owner's own, holding
-  // `conversation:write`; API-1 names that grant). Only its own audit event; no agent entry.
-  read('conversation.models', CONVERSATION_COLLECTION, { authority: ['conversation:write'] }),
-  declare('conversation.set_model', 'write', {
-    collection: CONVERSATION_COLLECTION,
-    targetsExistingRecord: false,
-    untargetedIdentifiers: ['conversationId'],
-  }),
-  // #2209 C: a thread off the tab row and back, under the rename's rule (the
-  // owner's own, `conversation:write`). Each audited; no agent entry.
-  declare('conversation.archive', 'write', {
-    collection: CONVERSATION_COLLECTION,
-    targetsExistingRecord: false,
-    untargetedIdentifiers: ['conversationId'],
-  }),
-  declare('conversation.unarchive', 'write', {
-    collection: CONVERSATION_COLLECTION,
-    targetsExistingRecord: false,
-    untargetedIdentifiers: ['conversationId'],
-  }),
+  ...CONVERSATION_TAB_SURFACE,
 
   // Neither settings command names a record. The setting is chosen by the
   // command, so a body carrying a `recordId` is a body the caller believes was

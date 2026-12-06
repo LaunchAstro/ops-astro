@@ -197,9 +197,6 @@ export type CommandName =
   // CS-7.30: the models a conversation may run on, and the one it runs on.
   | 'conversation.models'
   | 'conversation.set_model'
-  // #2209 C: a thread off the tab row and back, its owner's alone.
-  | 'conversation.archive'
-  | 'conversation.unarchive'
   // One priced model call, made by the lease holder through the credential
   // broker (AW-01). The grant is the run's delegation, one of the six facts
   // the broker verifies from rows; no person grant carries it. run.end: its stop (#1623 R1).

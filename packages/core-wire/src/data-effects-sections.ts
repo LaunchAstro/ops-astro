@@ -1,12 +1,25 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // S0-5: the section blocks spread into `COMMAND_EFFECTS` (`data-effects.ts`, at its line cap): the
-// review workspace's (C35, C57) and Docs' (#2493), each in its own file.
+// review workspace's (C35, C57) and Docs' (#2493), each in its own file, and a side-chat
+// thread's archive (#2209 C), written like the tab row's other writes.
 
 import { REVIEW_EFFECTS } from './data-effects-review.ts';
 import { DOCS_EFFECTS } from './data-effects-docs.ts';
+import { client, writing, type DataEffects } from './data-effects-types.ts';
+import type { ConversationArchiveCommandName } from './surface-section-names.ts';
 
-export const SECTION_EFFECTS: typeof REVIEW_EFFECTS & typeof DOCS_EFFECTS = {
+const CONVERSATION_ARCHIVE_EFFECTS: {
+  readonly [Name in ConversationArchiveCommandName]: DataEffects;
+} = {
+  'conversation.archive': writing(client('conversations')),
+  'conversation.unarchive': writing(client('conversations')),
+};
+
+export const SECTION_EFFECTS: typeof REVIEW_EFFECTS &
+  typeof DOCS_EFFECTS &
+  typeof CONVERSATION_ARCHIVE_EFFECTS = {
   ...REVIEW_EFFECTS,
   ...DOCS_EFFECTS,
+  ...CONVERSATION_ARCHIVE_EFFECTS,
 };

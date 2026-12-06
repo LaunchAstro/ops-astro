@@ -226,13 +226,12 @@ const BODY_INVALID: CommandRefusal = refuseCommand(
   [`Send the message as body, 1 to ${BODY_LIMIT} characters.`],
 );
 
-export async function messageConversation(
+/** The thread a message goes to, locked: its task scope and page, or why it takes none. */
+async function lockedForMessage(
   tx: TenantQuery,
   context: CommandContext,
-  fields: MessageFields,
-): Promise<HandlerOutcome> {
-  if (!bounded(fields.body, BODY_LIMIT)) return refused(BODY_INVALID);
-  if (!isIdentifier(fields.conversationId)) return refused(refuseNotFound());
+  conversationId: string,
+): Promise<CommandRefusal | { readonly scope: string | null; readonly address: string | null }> {
   // The row lock orders this message against the wrap-up and the purge, which
   // take the same lock: a message never lands in a body being purged.
   const rows = await tx.query<{
@@ -246,15 +245,27 @@ export async function messageConversation(
        from conversations
       where business_id = $1 and id = $2
       for update`,
-    [tx.businessId, fields.conversationId],
+    [tx.businessId, conversationId],
   );
   const conversation = rows[0];
-  if (conversation === undefined) return refused(refuseNotFound());
-  if (conversation.owner_actor_id !== context.session.actorId) return refused(NOT_YOURS);
-  if (conversation.body_purged_at !== null) return refused(PURGED);
-  if (conversation.archived_at !== null) return refused(ARCHIVED);
-  const { scope_record_id: scope, page_address: address } = conversation;
-  const pageRefused = await waitsFirst(tx, context.session, await pageTaskOf(tx, scope, address));
+  if (conversation === undefined) return refuseNotFound();
+  if (conversation.owner_actor_id !== context.session.actorId) return NOT_YOURS;
+  if (conversation.body_purged_at !== null) return PURGED;
+  if (conversation.archived_at !== null) return ARCHIVED;
+  return { scope: conversation.scope_record_id, address: conversation.page_address };
+}
+
+export async function messageConversation(
+  tx: TenantQuery,
+  context: CommandContext,
+  fields: MessageFields,
+): Promise<HandlerOutcome> {
+  if (!bounded(fields.body, BODY_LIMIT)) return refused(BODY_INVALID);
+  if (!isIdentifier(fields.conversationId)) return refused(refuseNotFound());
+  const locked = await lockedForMessage(tx, context, fields.conversationId);
+  if (isCommandRefusal(locked)) return refused(locked);
+  const page = await pageTaskOf(tx, locked.scope, locked.address);
+  const pageRefused = await waitsFirst(tx, context.session, page);
   const messageId = randomUUID();
   // Stamped after the row lock, so messages list in the order kept (#444).
   // The grant the door asked is asked again at that clock: one that lapsed
