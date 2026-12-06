@@ -49,6 +49,7 @@ export const DECLARED_READS: string[] = [
   'task.board',
   'task.execution',
   'task.ledger',
+  'task.mentionable',
   'task.queue',
   'task.read',
   'task.receipt',

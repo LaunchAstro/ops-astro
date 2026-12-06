@@ -24,7 +24,8 @@ function changing(
   let current = task(first);
   const fetch = ((url: string | URL) => {
     const at = String(url);
-    if (at.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
+    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
+      return Promise.resolve(json({ ok: true, persons: [] }));
     if (at.endsWith('/task/read')) return Promise.resolve(json({ ok: true, task: current }));
     if (at.endsWith('/task/complete') || at.endsWith('/task/comment')) {
       current = task({ ...after, revision: 5 });

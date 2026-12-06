@@ -121,6 +121,9 @@ const scopeDenied = (): Response =>
     403,
   );
 
+/** The people reads: the assignee's `person.list` and the mention picker's `task.mentionable`. */
+const peopleRead = (at: string) => at.endsWith('/person/list') || at.endsWith('/task/mentionable');
+
 /**
  * The stand-in API and identity provider.
  *
@@ -152,7 +155,7 @@ function server(options: { readonly reads?: 'ok' | 'ended' | 'scope' } = {}) {
     }
     const framed = frame(at);
     if (framed !== undefined) return framed;
-    if (at.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: PEOPLE }));
+    if (peopleRead(at)) return Promise.resolve(json({ ok: true, persons: PEOPLE }));
     if (at.endsWith('/task/read') || at.endsWith('/task/board')) {
       if (reads === 'ended') return Promise.resolve(unknownLogin());
       if (reads === 'scope') return Promise.resolve(scopeDenied());
@@ -321,7 +324,7 @@ function byBearer(): {
   /** The token the session cookie holds now. */
   readonly cookie: () => string;
 } {
-  let deliver: ((response: Response) => void) | null = null;
+  const deliver: ((response: Response) => void)[] = [];
   // The browser's cookie jar: the session cookie each call carries is the one
   // held when it left, and signing in again replaces it (S0-6c).
   let cookie = OLD_TOKEN;
@@ -352,13 +355,14 @@ function byBearer(): {
     // A live join is answered as a read is on either cookie: the stream opens (C4).
     if (at.includes('/live?')) return Promise.resolve(new Response(new ReadableStream()));
     if (at.endsWith('/task/read')) return Promise.resolve(json({ ok: true, task: TASK }));
-    if (at.endsWith('/person/list')) {
-      // The old token's people read never comes back on its own. The test
-      // holds it, signs in again, and only then lets the 401 arrive.
+    if (peopleRead(at)) {
+      // The old token's people reads (the assignee's and the mention picker's)
+      // never come back on their own. The test holds them, signs in again, and
+      // only then lets the 401s arrive.
       if (!stale) return Promise.resolve(json({ ok: true, persons: PEOPLE }));
       return Promise.resolve(
         new Promise<Response>((resolve) => {
-          deliver = resolve;
+          deliver.push(resolve);
         }),
       );
     }
@@ -371,8 +375,8 @@ function byBearer(): {
     fetch,
     cookie: () => cookie,
     deliverTheDelayedRefusal: () => {
-      if (deliver === null) throw new Error('no old-token read was in flight');
-      deliver(unknownLogin());
+      if (deliver.length === 0) throw new Error('no old-token read was in flight');
+      for (const one of deliver.splice(0)) one(unknownLogin());
     },
   };
 }
@@ -389,7 +393,7 @@ describe('a refusal that belongs to a session which is already over', () => {
     await settle();
     await settle();
     // Two calls are now out on the hour-old token: the task read, answered,
-    // and the people read, which the stand-in is holding.
+    // and the people reads, which the stand-in is holding.
     expect(view.text()).toContain('Wire the board to the API');
 
     // The first refusal: the mutation. This is the one that puts the person on
@@ -406,7 +410,7 @@ describe('a refusal that belongs to a session which is already over', () => {
     expect(seen.at(-1)).toBe('/task/TSK-1');
     expect(view.text()).toContain('Wire the board to the API');
 
-    // And now the hour-old people read is answered, long after the token it
+    // And now the hour-old people reads are answered, long after the token it
     // carried stopped being anybody's session.
     api.deliverTheDelayedRefusal();
     await settle();
@@ -462,7 +466,7 @@ function perBusiness(): typeof globalThis.fetch {
     const task = { ...TASK, title: `The ${business} task called TSK-1` };
     const framed = frame(at);
     if (framed !== undefined) return framed;
-    if (at.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: PEOPLE }));
+    if (peopleRead(at)) return Promise.resolve(json({ ok: true, persons: PEOPLE }));
     if (at.endsWith('/task/read')) return Promise.resolve(json({ ok: true, task }));
     if (at.endsWith('/task/board')) {
       return Promise.resolve(json({ ok: true, tasks: [boardRow(task)] }));

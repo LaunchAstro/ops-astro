@@ -57,7 +57,7 @@ function server() {
 
   const fetch = (async (url: string | URL) => {
     const at = String(url);
-    if (at.endsWith('/person/list')) return json({ ok: true, persons: [] });
+    if (/\/(person\/list|task\/mentionable)$/u.test(at)) return json({ ok: true, persons: [] });
     if (at.includes('/live?')) {
       joins.push(at);
       return new Response(

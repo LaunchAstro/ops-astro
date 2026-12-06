@@ -95,6 +95,7 @@ export class CreateServer {
       case '/client/list':
         return json({ ok: true, clients: [] });
       case '/person/list':
+      case '/task/mentionable':
         return json({ ok: true, persons: [] });
       case '/tag/list':
         return json({ ok: true, tags: [] });

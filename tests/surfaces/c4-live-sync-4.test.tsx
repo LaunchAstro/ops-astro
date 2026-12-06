@@ -55,7 +55,7 @@ function server() {
   const encoder = new TextEncoder();
   let stream: ReadableStreamDefaultController<Uint8Array> | null = null;
   const route = (at: string, body: string): Response => {
-    if (at.endsWith('/person/list')) return json({ ok: true, persons: PEOPLE });
+    if (/\/(person\/list|task\/mentionable)$/u.test(at)) return json({ ok: true, persons: PEOPLE });
     if (at.includes('/live?'))
       return new Response(
         new ReadableStream<Uint8Array>({

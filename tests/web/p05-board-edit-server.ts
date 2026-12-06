@@ -105,6 +105,7 @@ export class BoardEditServer {
     }
     if (path === '/person/list')
       return this.peopleDenied ? refused('SCOPE_NOT_GRANTED') : json({ ok: true, persons: [] });
+    if (path === '/task/mentionable') return json({ ok: true, persons: [] });
     const shell = shellRead(path);
     if (shell !== null) return shell;
     this.unexpected.push(pathname);

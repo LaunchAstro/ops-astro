@@ -85,7 +85,8 @@ function server(options: { readonly refuseComment?: boolean } = {}) {
   const fetch = (async (url: string | URL, init?: RequestInit) => {
     const at = String(url);
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
-    if (at.endsWith('/person/list')) return json({ ok: true, persons: [] });
+    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
+      return json({ ok: true, persons: [] });
     if (at.endsWith('/task/read')) return json({ ok: true, task });
     if (at.endsWith('/task/comment')) {
       posted.push(body);

@@ -26,7 +26,8 @@ function conversationServer() {
   const posts: Record<string, unknown>[] = [];
   const answers = ['lost', 'refused', 'ok', 'ok'];
   const fetch: typeof globalThis.fetch = (url, init) => {
-    if (String(url).endsWith('/person/list')) return Promise.resolve(response(PEOPLE));
+    if (String(url).endsWith('/person/list') || String(url).endsWith('/task/mentionable'))
+      return Promise.resolve(response(PEOPLE));
     posts.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
     const answer = answers[posts.length - 1];
     if (answer === 'lost') return Promise.reject(new TypeError('Failed to fetch'));

@@ -15,6 +15,7 @@ export const READS = [
   '/preference/read',
   '/client/list',
   '/person/list',
+  '/task/mentionable',
   '/task/queue',
   '/task/read',
   '/task/board',

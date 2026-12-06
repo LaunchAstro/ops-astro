@@ -53,7 +53,8 @@ export function conversing(...threads: readonly (readonly unknown[])[]): {
   let reads = 0;
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
-    if (at.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
+    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
+      return Promise.resolve(json({ ok: true, persons: [] }));
     // Main's page also reads the queue (T3e2 outages) and the run (T2a), and
     // joins the task's live channel (T2f); none is a command the thread sent.
     if (at.endsWith('/task/queue')) {

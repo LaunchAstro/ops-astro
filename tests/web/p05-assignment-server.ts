@@ -130,6 +130,10 @@ class AssignmentServer {
         return this.#vocabularyDenied
           ? refused('SCOPE_NOT_GRANTED')
           : json({ ok: true, persons: PEOPLE });
+      case '/task/mentionable':
+        return this.#readDenied
+          ? refused('SCOPE_NOT_GRANTED')
+          : json({ ok: true, persons: PEOPLE });
       case '/task/board':
         return this.#board();
       case '/task/read':

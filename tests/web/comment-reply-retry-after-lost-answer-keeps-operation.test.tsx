@@ -15,7 +15,8 @@ it('reselecting the same reply after a lost response retries the original operat
   const stored = new Map<string, Record<string, unknown>>();
   const requests: Record<string, unknown>[] = [];
   const fetch: typeof globalThis.fetch = async (url, init) => {
-    if (String(url).endsWith('/person/list')) return json({ ok: true, persons: [] });
+    if (String(url).endsWith('/person/list') || String(url).endsWith('/task/mentionable'))
+      return json({ ok: true, persons: [] });
     if (!String(url).endsWith('/task/comment')) throw new Error(`Unrouted request: ${String(url)}`);
     const body = JSON.parse(String(init?.body)) as Record<string, unknown>;
     requests.push(body);

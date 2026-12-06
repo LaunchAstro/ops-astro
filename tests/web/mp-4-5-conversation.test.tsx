@@ -53,7 +53,8 @@ function recording(): { readonly client: OperationsClient; readonly sent: unknow
   const sent: unknown[] = [];
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
-    if (at.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
+    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
+      return Promise.resolve(json({ ok: true, persons: [] }));
     if (at.endsWith('/task/read')) return Promise.resolve(json({ ok: true, task: task() }));
     if (at.endsWith('/task/comment')) {
       sent.push(JSON.parse(typeof init?.body === 'string' ? init.body : '{}'));

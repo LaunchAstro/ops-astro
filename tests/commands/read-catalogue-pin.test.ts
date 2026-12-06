@@ -1,16 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The per-read facts, pinned as they stood at 06ab232.
-//
-// Written before the read facts were folded into one typed catalogue (thermo review b483399, H3),
-// and green before and after. Identifiers and whether an outsider is told NOT_FOUND are pinned by
-// literal, and each operand check by the exact refusal it gives each body, so a refactor that
-// moved, loosened or reworded a check fails here first. Since the catalogue landed, each fact is
-// read off the read's row, with the row's spine, subject and authority mode pinned beside them.
-// The refusal order is pinned by `tests/acceptance/identifier-timing` and `identifier-negatives`.
-//
-// This suite moves the database counter by zero, so it is a unit suite and
-// must not be named in `tests/db/named-suites.json`.
+// The per-read facts, pinned as they stood at 06ab232. Written before the read facts were folded
+// into one typed catalogue (thermo review b483399, H3), and green before and after. Identifiers and
+// whether an outsider is told NOT_FOUND are pinned by literal, and each operand check by the exact
+// refusal it gives each body, so a refactor that moved, loosened or reworded a check fails here
+// first. Since the catalogue landed, each fact is read off the read's row, with the row's spine,
+// subject and authority mode pinned beside them. The refusal order is pinned by
+// `tests/acceptance/identifier-timing` and `identifier-negatives`. This suite moves the database
+// counter by zero, so it is a unit suite and must not be named in `tests/db/named-suites.json`.
 
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
@@ -69,6 +66,7 @@ const PINNED_IDENTIFIERS = {
   'task.board': ['board', 'person', 'client'],
   'task.execution': ['recordId'],
   'task.ledger': [],
+  'task.mentionable': ['recordId'],
   'task.queue': [],
   'task.read': ['recordId'],
   'task.receipt': ['attemptId'],
@@ -93,6 +91,7 @@ const PINNED_OUTSIDER_NOT_FOUND = [
   'task.board',
   'task.execution',
   'task.ledger',
+  'task.mentionable',
   'task.read',
   'task.receipt',
   'team.list',
@@ -169,6 +168,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'task.board': [BOARD, BOARD, BOARD, null, null, BOARD, BOARD, BOARD, BOARD, BOARD, BOARD],
   // T2a: `task.read`'s recordId check; an absent cursor is the start.
   'task.execution': BODIES.map(([name]) => (name === 'recordId string' ? null : RECORD_ID)),
+  'task.mentionable': BODIES.map(([name]) => (name === 'recordId string' ? null : RECORD_ID)),
   // AW-13 readers: the task, as `task.execution` takes it.
   'trace.read': BODIES.map(([name]) => (name === 'recordId string' ? null : RECORD_ID)),
   // T2c2: the receipt is named by its attempt, which none of these bodies carries.
@@ -266,7 +266,7 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same fifty-one reads', () => {
+  it('names the same fifty-two reads', () => {
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 
@@ -274,7 +274,7 @@ describe('the per-read facts at 06ab232', () => {
     expect({ ...READ_IDENTIFIERS }).toStrictEqual(PINNED_IDENTIFIERS);
   });
 
-  it('tells an outsider NOT_FOUND on the same twelve', () => {
+  it('tells an outsider NOT_FOUND on the same thirteen', () => {
     expect([...OUTSIDER_NOT_FOUND].toSorted()).toStrictEqual(PINNED_OUTSIDER_NOT_FOUND);
   });
 

@@ -155,6 +155,7 @@ const asMia = ((url: string | URL) => {
     '/session/person': { ok: true, person: { name: 'Mia Hart' } },
     '/task/read': { ok: true, task: task({ time: MIAS_TIME }) },
     '/person/list': { ok: true, persons: PEOPLE },
+    '/task/mentionable': { ok: true, persons: PEOPLE },
     '/preference/read': { ok: true, preferences: {} },
     '/task/queue': { ok: true, queue: [], alerts: [], outages: [] },
     '/task/board': { ok: true, tasks: [] },

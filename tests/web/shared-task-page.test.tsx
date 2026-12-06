@@ -59,7 +59,8 @@ function server(first: unknown) {
     const at = String(url);
     calls.push(at.slice(at.lastIndexOf('/b/alpha/') + 9));
     if (at.endsWith('/task/read')) return Promise.resolve(json(answer.body, answer.status));
-    if (at.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
+    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
+      return Promise.resolve(json({ ok: true, persons: [] }));
     return Promise.reject(new Error(`unrouted ${at}`));
   }) as unknown as typeof globalThis.fetch;
   return {
