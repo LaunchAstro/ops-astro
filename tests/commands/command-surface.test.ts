@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The surface, checked against the model rather than against itself.
-//
-// Minimum contract 5.3's fourth assertion is the one this file exists for: "for each protected
-// field, the owning operation named in `owning_operation` exists and is reachable through an
-// endpoint. A protected field whose owning operation does not exist is a field nobody can change."
-// The names are in `field_defs`, written per business at install time, so the check reads the
-// installed model and not a list in a module, which is why T1e put the classification in the data.
+// The surface, checked against the model rather than against itself. Minimum contract 5.3's fourth
+// assertion is the one this file exists for: "for each protected field, the owning operation named
+// in `owning_operation` exists and is reachable through an endpoint. A protected field whose owning
+// operation does not exist is a field nobody can change." The names are in `field_defs`, written
+// per business at install time, so the check reads the installed model and not a list in a module,
+// which is why T1e put the classification in the data.
 //
 // It is also what settles the count. The contract names nine commands and the split is titled
 // after them; the seeded task type names ten owning operations. Nine is not enough for the model

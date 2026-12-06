@@ -68,7 +68,9 @@ describe('agent credentials made earlier, on Settings ▸ Access', () => {
     expect(view.find('[data-credential="cred-noah"]')?.textContent).toContain('Noah North');
     expect(view.find('[data-credential="cred-earlier"]')?.textContent).not.toContain('Ada Alpha');
   });
+});
 
+describe('an agent credential revoked on Settings ▸ Access', () => {
   it('revokes one made earlier by its id, then reads the list again and it is gone', async () => {
     let live = [ADAS, NOAHS];
     const api = server(
@@ -95,7 +97,9 @@ describe('agent credentials made earlier, on Settings ▸ Access', () => {
     expect(view.find('[data-credential="cred-noah"]')).toBeNull();
     expect(view.find('[data-credential="cred-earlier"]')).not.toBeNull();
   });
+});
 
+describe('a credential made on Settings ▸ Access', () => {
   it('reads the list again after making one, so the new one is listed', async () => {
     let live: readonly unknown[] = [];
     const made = { ...ADAS, credentialId: 'cred-new', purpose: 'A new one' };
