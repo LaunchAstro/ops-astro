@@ -122,6 +122,57 @@ async function twoSettlesAtOnceAskOnce(): Promise<void> {
   }
 }
 
+/** A promise and the call that settles it, for ordering two connections by hand. */
+function latch(): { readonly done: Promise<void>; readonly open: () => void } {
+  const opened: (() => void)[] = [];
+  const done = new Promise<void>((resolve) => {
+    opened.push(resolve);
+  });
+  return {
+    done,
+    open: () => {
+      for (const resolve of opened) resolve();
+    },
+  };
+}
+
+/**
+ * Another settle's claim, held open on its own connection, is skipped and never
+ * waited on: the claim reads its row `for update skip locked`. Without the skip,
+ * this settle would wait for the holder, then claim the row it has just claimed.
+ */
+async function aRowAnotherSettleHoldsIsSkipped(): Promise<void> {
+  const owed = await accepted();
+  const holder = connect(w.db.appUrl);
+  try {
+    const { calls, provider } = fake();
+    const locked = latch();
+    const released = latch();
+    const holding = holder.withBusiness(w.alpha, async (tx) => {
+      await tx.query('select id from public.login_provisions where id = $1 for update', [owed.id]);
+      locked.open();
+      await released.done;
+      await tx.query(
+        `update public.login_provisions set tries = tries + 1, updated_at = clock_timestamp()
+          where id = $1`,
+        [owed.id],
+      );
+    });
+    await locked.done;
+    const settling = settle(provider, [owed.id]);
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 500);
+    });
+    released.open();
+    await holding;
+    expect(await settling).toMatchObject({ attempted: 0, settled: 0, owed: 1 });
+    expect(calls).toHaveLength(0);
+    expect(await stateOf(owed.id)).toEqual({ state: 'owed', tries: 1 });
+  } finally {
+    await holder.close();
+  }
+}
+
 async function lateAnswerLeavesAStampedRow(): Promise<void> {
   const owed = await accepted();
   const late = fake([{ ok: true, value: 'taken' }], 2500);
@@ -180,6 +231,10 @@ describe.skipIf(noDatabase)("#1734 an accepted invitation's login is made at the
   it(
     '#1734 settle: two settles at once, on two connections, ask the provider once',
     twoSettlesAtOnceAskOnce,
+  );
+  it(
+    '#1734 settle: a row another settle holds is skipped, never waited on',
+    aRowAnotherSettleHoldsIsSkipped,
   );
   it(
     '#1734 settle: an answer arriving after another settle stamped the row changes nothing',
