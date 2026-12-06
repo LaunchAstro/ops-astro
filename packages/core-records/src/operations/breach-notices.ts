@@ -50,8 +50,12 @@ const businessDay = new Intl.DateTimeFormat('en-CA', {
 /** What stands in a person's notice for any other affected person. */
 const SOMEONE_ELSE = 'another person';
 
-/** A letter, its mark or a digit: a name matches only where neither side holds one. */
-const WORD_CHAR = /[\p{L}\p{M}\p{N}]/u;
+/**
+ * A letter (with its marks), a digit or a stray mark, by the first code point
+ * of the grapheme beside a name: a name matches only where neither side is
+ * one. Marks inside an emoji or on a space do not join it to a word.
+ */
+const WORD_CHAR = /^[\p{L}\p{M}\p{N}]/u;
 
 /** The text's letters, each with the marks that belong to it (grapheme clusters). */
 const letters = new Intl.Segmenter('en', { granularity: 'grapheme' });
