@@ -197,3 +197,65 @@ live('a page that is not this business’s answers NOT_FOUND, as a made-up one d
   });
   expect(codeOf(answer)).toBe('NOT_FOUND');
 });
+
+/** The same read sent twice under one operation id: the second is a replay of the first. */
+const readOnce = (name: (typeof READS)[number], taskId: string, held: string) => {
+  const operationId = randomUUID();
+  return async () =>
+    await world.asAgent(
+      { command: name, ...(name === 'docs.page' ? { pageId } : {}), taskId, operationId },
+      held,
+    );
+};
+
+live(
+  'a read replayed after its task came to hold a client is refused CLIENT_MODEL_USE_OFF, naming nothing (S2541-1)',
+  async () => {
+    const task = await world.pickUp(decider, 'a task that gains a client');
+    const held = await mintDocsDelegation(world, decider, task.taskId, ['docs'], false, ['read']);
+    const sends = READS.map((name) => readOnce(name, task.taskId, held.credential));
+    for (const send of sends) {
+      // eslint-disable-next-line no-await-in-loop -- each first answer checked on its own
+      expect(names(await send())).toBe(true);
+    }
+    await world.db.admin.execute(
+      `update public.records set uuid_7 = $2::uuid,
+          data = data || jsonb_build_object('client', $2::text) where id = $1`,
+      [task.taskId, randomUUID()],
+    );
+    for (const [i, send] of sends.entries()) {
+      // eslint-disable-next-line no-await-in-loop -- each replay checked on its own
+      const again = await send();
+      expect(codeOf(again), READS[i]).toBe('CLIENT_MODEL_USE_OFF');
+      expect(names(again), READS[i]).toBe(false);
+    }
+  },
+);
+
+live(
+  'a read replayed after its person lost business docs:read is refused SCOPE_NOT_GRANTED, naming nothing (S2541-1)',
+  async () => {
+    const lapsing = await world.decider('lapsing');
+    let grantId = '';
+    await world.db.app.withBusiness(world.business, async (tx) => {
+      grantId = await grantTo(tx, lapsing, 'read', WHOLE, false, 'docs');
+    });
+    const task = await world.pickUp(lapsing, 'a lapsing person’s task');
+    await world.db.app.withBusiness(world.business, async (tx) => {
+      await grantTo(tx, lapsing, 'read', { kind: 'record', id: task.taskId }, false, 'docs');
+    });
+    const held = await mintDocsDelegation(world, lapsing, task.taskId, ['docs'], true, ['read']);
+    const sends = READS.map((name) => readOnce(name, task.taskId, held.credential));
+    for (const send of sends) {
+      // eslint-disable-next-line no-await-in-loop -- each first answer checked on its own
+      expect(names(await send())).toBe(true);
+    }
+    await world.revokeGrant(grantId);
+    for (const [i, send] of sends.entries()) {
+      // eslint-disable-next-line no-await-in-loop -- each replay checked on its own
+      const again = await send();
+      expect(codeOf(again), READS[i]).toBe('SCOPE_NOT_GRANTED');
+      expect(names(again), READS[i]).toBe(false);
+    }
+  },
+);
