@@ -20,17 +20,8 @@ import { GRANTABLE_KEYS, isGrantableKey } from '../../packages/core-wire/src/per
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
-import * as tagStore from '../../packages/core-records/src/tasks/tags.ts';
-import type { TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
+import { addTaskTag, archiveTag } from '../../packages/core-records/src/tasks/tags.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
-
-// Red step only: the store's archive is not written yet (#2209).
-const { addTaskTag } = tagStore;
-const archiveTag = (
-  tagStore as unknown as {
-    archiveTag: (tx: TenantQuery, input: { tagId: string; actorId: string }) => Promise<string>;
-  }
-).archiveTag;
 import { hold, waitingOn } from '../support/lock-waits.ts';
 import { grantTo, type Member } from './fixture.ts';
 import { WHOLE, outcomeOf, timeWorld, type TimeWorld } from './time-world.ts';
@@ -103,7 +94,7 @@ const row = (name: string) => {
   return [found?.kind, found?.collection, found?.action, found?.authorisedOn, found?.agent];
 };
 
-describe('#2209 tag archive is declared under a new tag:manage key', () => {
+describe('tag archive is declared under a new tag:manage key', () => {
   it('tag.archive and tag.unarchive are tag:manage on the business, never an agent’s', () => {
     expect(row('tag.archive')).toStrictEqual(['write', 'tag', 'manage', 'business', 'never']);
     expect(row('tag.unarchive')).toStrictEqual(['write', 'tag', 'manage', 'business', 'never']);
@@ -118,7 +109,7 @@ describe('#2209 tag archive is declared under a new tag:manage key', () => {
   });
 });
 
-live('#2209 a tag archived and brought back', () => {
+live('a tag archived and brought back', () => {
   it('an archived tag leaves tag.list, a task carrying it keeps it, and unarchive brings it back', async () => {
     const tag = await newTag('Archive me');
     const task = await w.fresh(w.alpha, w.ada, 'carries it');
@@ -257,8 +248,9 @@ live('#2209 a tag archived and brought back', () => {
       });
       let add: Promise<string> = Promise.resolve('not started');
       try {
-        add = adder.withBusiness(w.alpha, async (tx) =>
-          addTaskTag(tx, { taskId: task, tagId: tag, actorId: w.ada.actorId }),
+        add = adder.withBusiness(
+          w.alpha,
+          async (tx) => await addTaskTag(tx, { taskId: task, tagId: tag, actorId: w.ada.actorId }),
         );
         await waitingOn(w.db.admin, 'transactionid', 'from public.tags');
       } finally {

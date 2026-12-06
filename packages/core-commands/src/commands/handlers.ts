@@ -73,7 +73,7 @@ import { refuseModelCallAsPerson, refuseRunEndAsPerson } from './model-call-pers
 import { endOnRun, topUpOnRun } from './run-answers.ts';
 import { reviseStateOnRun } from './run-state.ts';
 import { deleteEntry, logTimeEntry, setEntryNote, startTime, stopTime } from './tasks-time.ts';
-import { addTagToTask, createTagNamed, removeTagFromTask } from './tasks-tags.ts';
+import { TAG_HANDLERS } from './handlers-tags.ts';
 import { makeAgent, renameOwnAgent } from './agents.ts';
 import { endOwnSession } from './session-end.ts';
 import { dismissOwnTip, saveOwnPreference } from './preference-save.ts';
@@ -251,13 +251,7 @@ const HANDLERS: { readonly [K in WriteName]: Handler<K> } = {
   'time.set_note': (tx, context, request) =>
     setEntryNote(tx, context, request.entryId, request.note),
   'time.delete': (tx, context, request) => deleteEntry(tx, context, request.entryId),
-  // MP-4-11. The envelope asked `tag:write` of the business for a new tag and
-  // `task:write` of the task for adding and removing.
-  'tag.create': (tx, context, request) => createTagNamed(tx, context, request.name),
-  'task.add_tag': (tx, context, request) =>
-    addTagToTask(tx, context, request.recordId, request.tagId),
-  'task.remove_tag': (tx, context, request) =>
-    removeTagFromTask(tx, context, request.recordId, request.tagId),
+  ...TAG_HANDLERS,
   // A person's own agent (Assign to AI); no grant was asked.
   'agent.create': (tx, context, request) => makeAgent(tx, context, request.name),
   'agent.rename': (tx, context, request) =>

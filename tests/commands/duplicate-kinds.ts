@@ -10,6 +10,7 @@ import { isCommandRefusal } from '../../packages/core-commands/src/commands/refu
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { CANARY, alpha, as, clientA, clientStander, owner, revisionOf } from './duplicate-world.ts';
 import { REVIEW_DECLARED } from './duplicate-kinds-review.ts';
+import { TAG_KINDS } from './duplicate-kinds-tags.ts';
 
 export type Carry = 'carried' | 'name only' | 'not carried';
 type Plant = (taskId: string) => Promise<CommandResult>;
@@ -131,7 +132,7 @@ export const DECLARED: Readonly<
       await as(alpha, owner, { command: 'time.log', taskId, duration: '30m', note: CANARY }),
   },
   'tag.create': { carry: 'not carried', plant: tagged },
-  'task.add_tag': { carry: 'not carried', plant: 'planted by the tag.create row, which adds it' },
+  ...TAG_KINDS,
   'task.complete': { carry: 'not carried', plant: 'ends the old task; task.start plants state' },
   'task.reopen': { carry: 'not carried', plant: 'needs a completed task; state as task.start' },
   'task.set_state': { carry: 'not carried', plant: 'state, planted by task.start' },
@@ -172,7 +173,6 @@ export const DECLARED: Readonly<
   'time.stop': { carry: 'not carried', plant: 'a running entry; time.log plants time' },
   'time.set_note': { carry: 'not carried', plant: 'a note on time; time.log plants one' },
   'time.delete': { carry: 'not carried', plant: 'removes time' },
-  'task.remove_tag': { carry: 'not carried', plant: 'removes a tag' },
   'inbox.seen': { carry: 'not carried', plant: 'the reader’s own stamp, not the task' },
   'notifications.set_channel': { carry: 'not carried', plant: 'a person’s setting' },
   'settings.set_four_eyes_threshold': { carry: 'not carried', plant: 'a business setting' },

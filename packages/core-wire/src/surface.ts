@@ -38,6 +38,7 @@ import { SITE_SURFACE } from './surface-site.ts';
 import { LAUNCH_SURFACE } from './surface-launch.ts';
 import { REVIEW_SURFACE } from './surface-review.ts';
 import { DOCS_SURFACE } from './surface-docs.ts';
+import { TAG_SURFACE } from './surface-tags.ts';
 import { declare, read, TASK_COLLECTION } from './surface-builders.ts';
 
 export type { CommandName } from './command-names.ts';
@@ -61,7 +62,6 @@ const CUSTODY_COLLECTION = 'custody';
 const MANDATE_COLLECTION = 'mandate';
 const CONVERSATION_COLLECTION = 'conversation';
 const TIME_COLLECTION = 'time';
-const TAG_COLLECTION = 'tag';
 const SPEND_COLLECTION = 'spend';
 const ACCOUNT_COLLECTION = 'account';
 const PREFERENCE_COLLECTION = 'preference';
@@ -769,26 +769,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     }),
   ),
 
-  // Tags (MP-4-11, CS-4.19 to CS-4.21). A new tag is `tag:write` on the
-  // business; adding and removing are `task:write` on the task named in
-  // `recordId`; the vocabulary is `task:read` on the business, so a reader
-  // held to one client's records is not shown the business's tags. The key
-  // catalogue lets an agent hold these inside its delegation; the agent path
-  // does not serve them yet, so they are `never` here until it does, as the
-  // time commands are.
-  declare('tag.create', 'write', {
-    collection: TAG_COLLECTION,
-    targetsExistingRecord: false,
-    untargetedIdentifiers: [],
-  }),
-  ...(['task.add_tag', 'task.remove_tag'] as const).map((name) =>
-    declare(name, 'write', {
-      targetsExistingRecord: false,
-      authorisedOn: 'record',
-      untargetedIdentifiers: ['recordId', 'tagId'],
-    }),
-  ),
-  read('tag.list', TASK_COLLECTION),
+  ...TAG_SURFACE,
   // A person's own agents (Assign to AI), in their own file.
   ...OWN_AGENT_SURFACE,
   read('task.todos', TASK_COLLECTION),

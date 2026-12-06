@@ -254,6 +254,8 @@ export const WRITE_OPERANDS: Readonly<Partial<Record<CommandName, OperandSpec>>>
   'time.set_note': { entryId: 'id', note: 'any' },
   'time.delete': { entryId: 'id' },
   'tag.create': { name: 'any' },
+  'tag.archive': { tagId: 'id' },
+  'tag.unarchive': { tagId: 'id' },
   'task.add_tag': { recordId: 'id', tagId: 'id' },
   'task.remove_tag': { recordId: 'id', tagId: 'id' },
   'session.end': {},

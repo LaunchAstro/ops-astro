@@ -34,6 +34,7 @@ export {
 } from './time.ts';
 export {
   addTaskTag,
+  archiveTag,
   createTag,
   listTags,
   removeTaskTag,
@@ -41,5 +42,6 @@ export {
   tagNameOf,
   tagsOfTask,
   tagsOfTasks,
+  unarchiveTag,
   type Tag,
 } from './tags.ts';

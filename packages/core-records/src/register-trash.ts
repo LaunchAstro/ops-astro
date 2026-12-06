@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The refusal register's bin rows (specification 14.3, #2345), split out of
-// `register.ts` to keep it under the product file limit. `register.ts`
-// spreads them last.
+// The refusal register's bin rows (specification 14.3, #2345) and the tag
+// archive's (#2209), split out of `register.ts` to keep it under the product
+// file limit. `register.ts` spreads them last.
 
 export const TRASH_ROWS = [
   {
@@ -36,5 +36,18 @@ export const TRASH_ROWS = [
     status: 409,
     meaning: 'The task has no open request to delete it: answered, or lapsed after seven days',
     source: '#2351',
+  },
+  // #2209: a tag of the vocabulary set aside and brought back.
+  {
+    code: 'TAG_ARCHIVED',
+    status: 409,
+    meaning: 'The tag is archived; unarchive it to use it again',
+    source: '#2209',
+  },
+  {
+    code: 'TAG_NOT_ARCHIVED',
+    status: 409,
+    meaning: 'The tag is not archived',
+    source: '#2209',
   },
 ] as const;

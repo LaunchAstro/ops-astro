@@ -22,6 +22,7 @@ import { C80_REQUEST, seedLiveCorrection } from './c80-bodies.ts';
 import { LANDING, seedForeignPicture, seedForeignReview } from './c35-bodies.ts';
 import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
+import { seedForeignTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -494,6 +495,10 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     // MP-4-11: the task names what is tagged.
     byAda('task.add_tag', 'recordId', f.task.id, (recordId) => ({ recordId, tagId: TAG }));
     byAda('task.remove_tag', 'recordId', f.task.id, (recordId) => ({ recordId, tagId: TAG }));
+    // #2209: bravo's tag named in an alpha archive, and in an alpha unarchive.
+    const foreignTag = await seedForeignTag(w.h.world.db.admin, w.h.world.bravo, f.admin);
+    byAda('tag.archive', 'tagId', foreignTag, (tagId) => ({ tagId }));
+    byAda('tag.unarchive', 'tagId', foreignTag, (tagId) => ({ tagId }));
     // Docs (#2493): bravo's folder and page, each NOT_FOUND as a fabricated one is.
     const docs = await seedForeignDocs(w.h.world.db.admin, w.h.world.bravo, f.admin);
     byAda('docs.create_folder', 'parentId', docs.folderId, (parentId) => ({ name: 't', parentId }));
@@ -769,11 +774,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 143 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 145 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(143);
-    expect(names).toHaveLength(143);
+    expect(new Set(names).size, 'distinct operations').toBe(145);
+    expect(names).toHaveLength(145);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

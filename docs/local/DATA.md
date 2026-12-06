@@ -334,7 +334,10 @@ A task's tags are not a field. The business's vocabulary is `tags` (one name
 per business whatever its case, a unique index on the lower-cased name) and
 the tags a task carries are rows of `task_tags`, keyed by the task and the
 tag (0081, MP-4-11): written by `tag.create`, `task.add_tag` and
-`task.remove_tag`, read on `task.read` and by `tag.list`.
+`task.remove_tag`, read on `task.read` and by `tag.list`. A tag is never
+deleted: `tag.archive` sets `archived_at` and `archived_by_actor_id` together
+and `tag.unarchive` clears both (20261206080500, #2209). `tag.list` leaves an
+archived tag out and no task takes it; a task carrying it keeps it.
 
 Docs are three tables of the business's own (20261115002300, #2493):
 `docs_folders` (a tree; the parent is named by the tenant pair, one name per

@@ -52,6 +52,10 @@ export function createPositiveBody(
     const tabled = await tableBody(declaration.name, context);
     if (tabled !== undefined) return tabled;
     if (isChatName(declaration.name)) return await chatBody(declaration.name, context);
+    // The tag commands and the vocabulary read (MP-4-11, #2209): `tag-recipes.ts`.
+    const tagged = tags[declaration.name as keyof typeof tags] as
+      (() => Promise<Prepared>) | undefined;
+    if (tagged !== undefined) return await tagged();
     switch (declaration.name) {
       case 'task.update':
         return { body: { ...(await target()), fields: { title: 'edited by the admin' } } };
@@ -277,11 +281,6 @@ export function createPositiveBody(
       case 'time.set_note':
       case 'time.delete':
         return await time[declaration.name]();
-      case 'tag.create':
-      case 'task.add_tag':
-      case 'task.remove_tag':
-      case 'tag.list':
-        return await tags[declaration.name]();
       case 'task.heartbeat':
       case 'task.dispatch':
       case 'task.check':

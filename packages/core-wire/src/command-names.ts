@@ -224,10 +224,10 @@ export type CommandName =
   | 'time.log'
   | 'time.set_note'
   | 'time.delete'
-  // Tags (MP-4-11): a name in the business's vocabulary under `tag:write`,
-  // and a task's tags under `task:write` on the task. Neither names the
-  // task's revision: a tag is a row beside the task, not a write to it.
+  // Tags (MP-4-11, #2209): `tag:write` names one, `tag:manage` archives one.
   | 'tag.create'
+  | 'tag.archive'
+  | 'tag.unarchive'
   | 'task.add_tag'
   | 'task.remove_tag'
   | 'tag.list'

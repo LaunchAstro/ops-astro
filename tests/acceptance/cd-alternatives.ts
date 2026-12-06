@@ -104,6 +104,9 @@ export const IDENTIFIER_BEARING: Readonly<
   'time.delete': ['entryId', 'time'],
   'task.add_tag': ['recordId', 'tag'],
   'task.remove_tag': ['recordId', 'tag'],
+  // #2209: a tag archived or brought back, by itself.
+  'tag.archive': ['tagId', 'tag'],
+  'tag.unarchive': ['tagId', 'tag'],
   'docs.create_folder': ['parentId', 'docs'],
   'docs.create_page': ['folderId', 'docs'],
   'docs.update_page': ['pageId', 'docs'],

@@ -21,6 +21,7 @@ import { C80_REQUEST, seedLiveCorrection } from './c80-bodies.ts';
 import { LANDING, seedAskedRevision, seedForeignPicture, seedForeignReview } from './c35-bodies.ts';
 import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
+import { seedForeignTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -665,6 +666,13 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
       const onTag = (recordId: string) => ({ recordId, tagId: TAG });
       for (const op of ['task.add_tag', 'task.remove_tag'] as const) {
         const { operand, forms } = pair('recordId', w.foreign.task.id, onTag);
+        // eslint-disable-next-line no-await-in-loop
+        await refuses(op, operand, ada, 'NOT_FOUND', forms);
+      }
+      // #2209: bravo's tag named in an alpha archive and unarchive.
+      const foreignTag = await seedForeignTag(w.h.world.db.admin, w.h.world.bravo, w.foreign.admin);
+      for (const op of ['tag.archive', 'tag.unarchive'] as const) {
+        const { operand, forms } = pair('tagId', foreignTag, (tagId) => ({ tagId }));
         // eslint-disable-next-line no-await-in-loop
         await refuses(op, operand, ada, 'NOT_FOUND', forms);
       }

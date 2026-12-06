@@ -133,12 +133,14 @@ export const ADMIN_COLLECTIONS: readonly string[] = [
  * Time tracking (MP-4-6) asks `time:write`, the owner's and administrators'
  * and a member's where granted; no agent reaches the `time.*` commands yet.
  * Tags (MP-4-11) ask `tag:write` for a new name in the vocabulary, the
- * owner's and administrators' and a member's where granted.
+ * owner's and administrators' and a member's where granted, and `tag:manage`
+ * to archive one or bring it back (#2209), the owner's and administrators'.
  */
 export const ADMIN_EXTRA_PAIRS: readonly (readonly [string, Action])[] = [
   ['access', 'share'],
   ['time', 'write'],
   ['tag', 'write'],
+  ['tag', 'manage'],
   // Team conversations (C71-D): a direct message and the conversation reads.
   ['chat', 'comment'],
   // Group conversations (C71-G): renaming one and changing its members.

@@ -185,8 +185,7 @@ describe.skipIf(serverUrl === undefined)(
         { command: 'tag.create', name: 'agent made' },
         { command: 'task.add_tag', recordId: picked.taskId, tagId: secret },
         { command: 'task.remove_tag', recordId: picked.taskId, tagId: own },
-        { command: 'tag.archive', tagId: secret },
-        { command: 'tag.unarchive', tagId: own },
+        ...['tag.archive', 'tag.unarchive'].map((command) => ({ command, tagId: secret })),
       ]) {
         // eslint-disable-next-line no-await-in-loop -- each refusal checked on its own
         const answer = await world.asAgent(
@@ -202,15 +201,11 @@ describe.skipIf(serverUrl === undefined)(
       );
       expect(rows.map((row) => row.tag_id)).toStrictEqual([own]);
       const made = await world.db.admin.execute(
-        `select 1 from public.tags where business_id = $1 and name = 'agent made'`,
+        `select 1 from public.tags
+          where business_id = $1 and (name = 'agent made' or archived_at is not null)`,
         [world.business],
       );
       expect(made).toHaveLength(0);
-      const archived = await world.db.admin.execute(
-        `select 1 from public.tags where business_id = $1 and archived_at is not null`,
-        [world.business],
-      );
-      expect(archived).toHaveLength(0);
     });
   },
 );
