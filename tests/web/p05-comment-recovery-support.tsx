@@ -34,7 +34,8 @@ export function world() {
   let revoked = false;
   let revision = 4;
   const reply = (sent: Sent): Promise<Response> => {
-    if (sent.path === '/person/list') return Promise.resolve(response(PEOPLE));
+    if (sent.path === '/person/list' || sent.path === '/task/mentionable')
+      return Promise.resolve(response(PEOPLE));
     if (sent.path === '/task/read')
       return Promise.resolve(
         response({ ok: true, task: { ...item, revision, comments: [parent] } }),
