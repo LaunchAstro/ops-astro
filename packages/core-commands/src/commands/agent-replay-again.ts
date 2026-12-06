@@ -63,10 +63,12 @@ const reauthorised: Again = async (tx, call, operation, stored) => {
   return resolved.ok ? await replayOwnWork(tx, call.request, resolved.value) : resolved.refusal;
 };
 
-/** Each replay's judgement after its last wait; one not named asks nothing again. */
+/**
+ * Each replay's judgement after its last wait; one not named asks nothing
+ * again. A row served again is judged by its serve (`agent-replay.ts`).
+ */
 export const JUDGED_AGAIN: Partial<Record<AgentOperation['replay'], Again>> = {
   reauthorise: reauthorised,
-  serveAgain: reauthorised,
   childPickup: reauthorised,
   correctionRequest: reauthorised,
   pickup: async (tx, call, _operation, stored) => {

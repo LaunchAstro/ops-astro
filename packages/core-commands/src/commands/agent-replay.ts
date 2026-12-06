@@ -13,7 +13,7 @@ import {
 } from '../../../core-records/src/index.ts';
 import type { TenantQuery, VerifiedSubject } from '../../../core-records/src/index.ts';
 import { delegationCredentialKeys } from '../../../core-runtime/src/index.ts';
-import { refuseCommand } from './refusal.ts';
+import { isCommandRefusal, refuseCommand, type CommandRefusal } from './refusal.ts';
 import type { CommandHandle, CommandResult } from './register-store.ts';
 import { authorise } from './agent-authority.ts';
 import { isOperandRefusal, type AgentOperation, type TypedOperation } from './agent-operations.ts';
@@ -91,7 +91,7 @@ export function replaying(
     released = stored;
     return await releaseReplay(tx, callOf(request), operation, stored, presented);
   };
-  const again = JUDGED_AGAIN[operation.replay];
+  const again = operation.replay === 'serveAgain' ? servedAgain : JUDGED_AGAIN[operation.replay];
   if (again === undefined) return { release };
   const lastCheck = async (request: IdentifiedRequest) =>
     released && (await again(tx, callOf(request), operation, released));
@@ -117,6 +117,22 @@ async function serveAgain<O extends object>(
   const served = await authorised.run(operands);
   if (isRefused(served)) return served.refusal;
   return { command: call.request.command, ...served };
+}
+
+/**
+ * A row served again on replay answers to its whole serve after the replay's
+ * audit wait too, not to authority on its task alone: a Docs read's
+ * business-scope `docs:read` can run out in that wait while the task's own
+ * grant stands. Served again for the rights held now; a refusal takes the
+ * event back.
+ */
+async function servedAgain(
+  tx: TenantQuery,
+  call: AgentCall,
+  operation: AgentOperation,
+): Promise<CommandRefusal | undefined> {
+  const served = await operation.open(async (row) => await serveAgain(tx, call, row));
+  return isCommandRefusal(served) ? served : undefined;
 }
 
 /**
