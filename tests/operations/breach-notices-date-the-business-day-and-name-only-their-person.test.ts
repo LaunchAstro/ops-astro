@@ -198,3 +198,29 @@ describe('breach notices drafted from the runbook template: case forms of anothe
     expect(alex?.body).toContain('another person received the invoice.');
   });
 });
+
+describe('breach notices drafted from the runbook template: accents that belong to a letter', () => {
+  it('a name followed by a vowel sign or a shadda is part of a longer word and stays (S2563-1)', () => {
+    const pairs: readonly (readonly [string, string])[] = [
+      ['अम', 'अमृता'],
+      ['علي', 'عليّان'],
+    ];
+    for (const [name, word] of pairs) {
+      const alex = draftFor(
+        { name, address: 'word@example.test' },
+        `${word} received the invoice.`,
+      )?.[1];
+      expect(alex?.body, name).toContain(`${word} received the invoice.`);
+    }
+  });
+
+  it('accents a capital gains or loses in lower case still match in any order (S2563-2)', () => {
+    for (const name of ['\u0130\u0327pek', 'I\u0327\u0307pek', 'J\u030C\u0323ane']) {
+      const alex = draftFor(
+        { name, address: 'accent@example.test' },
+        `${name.toLowerCase()} received the invoice.`,
+      )?.[1];
+      expect(alex?.body, name).toContain('another person received the invoice.');
+    }
+  });
+});
