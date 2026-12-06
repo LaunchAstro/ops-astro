@@ -109,7 +109,7 @@ describe('S0-5 effect metadata names each table once', () => {
   });
 });
 
-describe('Docs rows hold a task id (#2524), so each docs write is client-scoped', () => {
+describe('Docs rows hold a task id, so each docs write is client-scoped', () => {
   it('every docs write declares docs_folders, docs_pages and docs_page_versions at client scope and is client-data', () => {
     const DOCS: ReadonlySet<string> = new Set(['docs_folders', 'docs_pages', 'docs_page_versions']);
     const declaring = Object.entries(COMMAND_EFFECTS).filter(([, effects]) =>
