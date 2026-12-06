@@ -126,16 +126,13 @@ async function badInputSendsNothing(): Promise<void> {
   expect(sent).toHaveLength(0);
 }
 
-describe("#1734 GoTrue makes an accepted invitation's login under our id", () => {
+describe("GoTrue makes an accepted invitation's login under our id", () => {
+  it('create: POST /admin/users with our id and the confirmed address is made', madeUnderOurId);
   it(
-    '#1734 create: POST /admin/users with our id and the confirmed address is made',
-    madeUnderOurId,
-  );
-  it(
-    '#1734 create: a repeat after a lost answer reads our id back and is made',
+    'create: a repeat after a lost answer reads our id back and is made',
     repeatAfterLostAnswerIsDone,
   );
-  it('#1734 create: the address under another id is taken, never made', anotherIdHoldsTheAddress);
-  it('#1734 create: every hostile answer is a fault naming none of its words', hostileNeverDone);
-  it('#1734 create: a malformed id or address sends nothing', badInputSendsNothing);
+  it('create: the address under another id is taken, never made', anotherIdHoldsTheAddress);
+  it('create: every hostile answer is a fault naming none of its words', hostileNeverDone);
+  it('create: a malformed id or address sends nothing', badInputSendsNothing);
 });

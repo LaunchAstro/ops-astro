@@ -218,34 +218,34 @@ async function endingsLoopSettlesEveryBusiness(): Promise<void> {
   expect(owed.n).toBe(0);
 }
 
-describe.skipIf(noDatabase)("#1734 an accepted invitation's login is made at the provider", () => {
+describe.skipIf(noDatabase)("an accepted invitation's login is made at the provider", () => {
   it(
-    "#1734 settle: made is done, under the accept's subject and address, asked once",
+    "settle: made is done, under the accept's subject and address, asked once",
     madeIsDoneAndAskedOnce,
   );
-  it('#1734 settle: the address under another id is held and never asked again', takenIsHeld);
+  it('settle: the address under another id is held and never asked again', takenIsHeld);
   it(
-    '#1734 settle: a fault stays owed and is asked again only once its claim lapses',
+    'settle: a fault stays owed and is asked again only once its claim lapses',
     faultStaysOwedUntilItsClaimLapses,
   );
   it(
-    '#1734 settle: two settles at once, on two connections, ask the provider once',
+    'settle: two settles at once, on two connections, ask the provider once',
     twoSettlesAtOnceAskOnce,
   );
   it(
-    '#1734 settle: a row another settle holds is skipped, never waited on',
+    'settle: a row another settle holds is skipped, never waited on',
     aRowAnotherSettleHoldsIsSkipped,
   );
   it(
-    '#1734 settle: an answer arriving after another settle stamped the row changes nothing',
+    'settle: an answer arriving after another settle stamped the row changes nothing',
     lateAnswerLeavesAStampedRow,
   );
   it(
-    "#1734 settle: one business's settle never reads or claims another's row",
+    "settle: one business's settle never reads or claims another's row",
     oneBusinessNeverSettlesAnother,
   );
   it(
-    "#1734 settle: the endings loop's pass settles every business's owed logins",
+    "settle: the endings loop's pass settles every business's owed logins",
     endingsLoopSettlesEveryBusiness,
   );
 });

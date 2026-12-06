@@ -99,9 +99,9 @@ async function madeAtTheRealProvider(): Promise<void> {
   expect(await providerUser(alpha.subject)).toMatchObject({ id: alpha.subject });
 }
 
-describe.skipIf(noDatabase || issuer === undefined)('#1734 at the real login provider', () => {
+describe.skipIf(noDatabase || issuer === undefined)('at the real login provider', () => {
   it(
-    "#1734 provider: the endings pass makes alpha's login under its subject, confirmed; bravo's same address is held",
+    "provider: the endings pass makes alpha's login under its subject, confirmed; bravo's same address is held",
     madeAtTheRealProvider,
   );
 });
