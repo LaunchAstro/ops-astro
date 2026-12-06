@@ -62,6 +62,22 @@ describe('agent credentials made earlier, on Settings ▸ Access', () => {
     expect(view.find('[data-credential="cred-earlier"] [data-act="revoke"] button')).not.toBeNull();
   });
 
+  it('names each one’s scope, so a read-only one is told apart from one that writes', async () => {
+    const readOnly = {
+      ...ADAS,
+      credentialId: 'cred-read',
+      scope: [{ collection: 'task', action: 'read' }],
+    };
+    const api = server([json(access([ADA]))], undefined, ISSUER, [], () => [ADAS, readOnly]);
+    const view = await open(api.fetch);
+    expect(view.find('[data-credential="cred-earlier"]')?.textContent).toContain(
+      'task:read, task:write',
+    );
+    const row = view.find('[data-credential="cred-read"]')?.textContent;
+    expect(row).toContain('task:read');
+    expect(row).not.toContain('task:write');
+  });
+
   it('names whose each one is when it is another person’s', async () => {
     const api = server([json(access([ADA]))], undefined, ISSUER, [], () => [ADAS, NOAHS]);
     const view = await open(api.fetch);
