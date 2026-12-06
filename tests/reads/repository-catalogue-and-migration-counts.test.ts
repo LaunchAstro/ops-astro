@@ -23,7 +23,7 @@ it('the exported catalogue contains the 217 operations covered by the audit matr
   expect(COMMAND_SURFACE).toHaveLength(217);
 });
 
-it('the timing matrix covers 149 identifier-bearing operations', () => {
+it('the timing matrix covers 150 identifier-bearing operations', () => {
   const targetFree = new Set(TARGET_FREE.map(([name]) => name));
-  expect(COMMAND_SURFACE.filter((entry) => !targetFree.has(entry.name))).toHaveLength(149);
+  expect(COMMAND_SURFACE.filter((entry) => !targetFree.has(entry.name))).toHaveLength(150);
 });
