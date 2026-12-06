@@ -110,10 +110,11 @@ describe('agent credential on Settings ▸ Access', () => {
     expect(view.find('[data-access="credential"]')?.textContent).toContain('task:write');
   });
 
-  it('offers no credential control to a session without credential:write', async () => {
+  it('offers no Make agent credential to a session without credential:write', async () => {
     const api = world([() => json(ISSUED)], MANAGE_ONLY);
     const view = await open(api.fetch);
-    expect(view.find('[data-access="credential"]')).toBeNull();
+    expect(view.find('[data-access="credential"] [data-act="make"]')).toBeNull();
+    expect(view.find('[data-access="credential"] [data-field="purpose"]')).toBeNull();
     expect(view.text()).not.toContain('Make agent credential');
   });
 });

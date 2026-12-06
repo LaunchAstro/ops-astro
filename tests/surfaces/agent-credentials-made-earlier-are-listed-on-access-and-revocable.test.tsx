@@ -6,13 +6,16 @@
 // was opened, can be revoked here. Each row shows its purpose and expiry, and
 // for a holder of `access:manage` whose it is, with Revoke credential.
 // Revoking one sends `credential.revoke` by its id and reads the list again,
-// as does making one. No secret is in the list. The world is
+// as does making one. A holder of `access:manage` without `credential:write`
+// sees the list and revokes from it, with no Make agent credential; a session
+// holding neither key sees no section. No secret is in the list. The world is
 // `access-screen-world.tsx`'s.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   ADA,
   MANAGE_ONLY,
+  SHARE_ONLY,
   access,
   json,
   open,
@@ -141,5 +144,37 @@ describe('a credential made on Settings ▸ Access', () => {
     await settle();
     expect(api.credentialReads).toHaveLength(2);
     expect(view.find('[data-credential="cred-new"]')?.textContent).toContain('A new one');
+  });
+});
+
+describe('a holder of access:manage without credential:write, on Settings ▸ Access', () => {
+  it('sees every listed credential with Revoke credential, revokes one, and has no Make agent credential', async () => {
+    let live = [ADAS, NOAHS];
+    const api = server(
+      [json(access([ADA]))],
+      () => {
+        live = live.filter((one) => one.credentialId !== 'cred-noah');
+        return json({ recordId: 'cred-noah', revision: 2 });
+      },
+      MANAGE_ONLY,
+      [],
+      () => live,
+    );
+    const view = await open(api.fetch);
+    expect(api.credentialReads).toEqual(['/api/b/alpha/credential/list']);
+    expect(view.find('[data-credential="cred-noah"]')?.textContent).toContain('Noah North');
+    expect(view.find('[data-access="credential"] [data-act="make"]')).toBeNull();
+    await view.click('[data-credential="cred-noah"] [data-act="revoke"] button');
+    await settle();
+    await settle();
+    expect(revokes(api)).toHaveLength(1);
+    expect(view.find('[data-credential="cred-noah"]')).toBeNull();
+  });
+
+  it('a session holding neither key sees no credential section and reads no list', async () => {
+    const api = server([json(access([ADA]))], undefined, SHARE_ONLY, [], () => [ADAS]);
+    const view = await open(api.fetch);
+    expect(view.find('[data-access="credential"]')).toBeNull();
+    expect(api.credentialReads).toEqual([]);
   });
 });
