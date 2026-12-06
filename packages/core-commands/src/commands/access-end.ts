@@ -29,6 +29,7 @@ import {
 import type { BusinessId, Database, TenantQuery } from '../../../core-records/src/index.ts';
 import { claimNextEnding, endingsOwed, lockEnding, type OwedEnding } from './access-end-claim.ts';
 import type { ProviderAnswer, ProviderFault } from './account-factor-provider.ts';
+import type { LoginMaker } from './login-provision-settle.ts';
 import { endPersonAuthority, lockAccessAsManager } from './authority-controls.ts';
 import type { CommandContext } from './context.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
@@ -41,7 +42,7 @@ import type { CommandRequest } from './requests.ts';
  * the login so it cannot sign in again. Each is keyed by the provider's own
  * subject and is safe to ask twice.
  */
-export interface LoginProvider {
+export interface LoginProvider extends LoginMaker {
   endSessions(subject: string): Promise<ProviderAnswer<void>>;
   deactivate(subject: string): Promise<ProviderAnswer<void>>;
   /**
