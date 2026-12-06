@@ -201,6 +201,7 @@ const OPERANDS = {
   'live_correction.list': {},
   'live_correction.receipts': { correctionId: 'c' },
   'review.read': { reviewId: 'r' },
+  'review.list': {},
   'review.picture': { pictureId: 'r' },
   'docs.page': { pageId: 'p' },
   'privacy.draft_breach_notices': {
