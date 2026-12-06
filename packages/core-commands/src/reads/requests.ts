@@ -37,6 +37,7 @@ import type {
   ClientListResult,
   CapabilitiesResult,
   SessionPersonResult,
+  TimeRunningResult,
   OperationsReadResult,
   InboxCountResult,
   InboxReadResult,
@@ -114,9 +115,8 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   /** The business's tag vocabulary (MP-4-11). */
   readonly 'tag.list': NoOperands;
   /**
-   * The reader's own open tasks (MP-7-1); or, scoped (MP-7-2), a teammate's
-   * open tasks (`person`) or every open task under a client (`client`). One
-   * scope at a time.
+   * The reader's own open tasks (MP-7-1); or, scoped (MP-7-2), a teammate's open tasks (`person`)
+   * or every open task under a client (`client`). One scope at a time.
    */
   readonly 'task.todos': { readonly person?: string; readonly client?: string };
   /** The words to find among the tasks the caller may read (C1). */
@@ -197,6 +197,7 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   readonly 'session.person': NoOperands;
   /** The caller's own saved preferences (MP-2-11a). */
   readonly 'preference.read': NoOperands;
+  readonly 'time.running': NoOperands;
   readonly 'agent.mine': NoOperands;
   /** Who may do what here: Team, Clients and Agents with their previews (C32). */
   readonly 'access.read': NoOperands;
@@ -269,6 +270,7 @@ export type ReadResult =
   | ConversationListResult
   | SessionPersonResult
   | { readonly ok: true; readonly preferences: Readonly<Record<string, unknown>> }
+  | TimeRunningResult
   | AgentMineResult
   | AccessReadResult
   | ClientListResult

@@ -27,6 +27,7 @@ import { TAG_EFFECTS } from './data-effects-tags.ts';
 import { MODEL_CALL_EFFECTS, RUN_END_EFFECTS, STOP } from './data-effects-runs.ts';
 import { SECTION_EFFECTS } from './data-effects-sections.ts';
 import { DELETE_REQUEST_EFFECTS } from './data-effects-delete-request.ts';
+import { TIME_EFFECTS } from './data-effects-time.ts';
 export type {
   ClassedEffects,
   DataClass,
@@ -114,12 +115,8 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'task.queue': READ,
   // The reader's own to-dos (MP-7-1) and the tag vocabulary (MP-4-11).
   'task.todos': READ,
-  // Time entries (MP-4-6) hold the task's id.
-  'time.start': writing(client('time_entries')),
-  'time.stop': writing(client('time_entries')),
-  'time.log': writing(client('time_entries')),
-  'time.set_note': writing(client('time_entries')),
-  'time.delete': writing(client('time_entries')),
+  // Time entries (MP-4-6) hold the task's id; `time.running` (#636) reads the caller's own.
+  ...TIME_EFFECTS,
   ...TAG_EFFECTS,
   // A person's own agent (Assign to AI): an actor of the business.
   'agent.create': writing(business('actors')),

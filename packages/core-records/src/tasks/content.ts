@@ -32,6 +32,7 @@ export {
   type TaskTime,
   type TimeEntry,
 } from './time.ts';
+export { readOwnRunningTimer, type OwnRunningTimer } from './time-running.ts';
 export {
   addTaskTag,
   archiveTag,

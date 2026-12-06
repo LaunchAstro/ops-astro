@@ -110,13 +110,11 @@ export type CommandName =
   | 'settings.set_priority_stages'
   // C55: the breach runbook's day-0 record, `privacy incident recorded`.
   | 'privacy.record_incident'
-  // C81: the legal documents' versions, drafted, approved as those exact
-  // bytes, and published.
+  // C81: the legal documents' versions, drafted, approved as those exact bytes, and published.
   | 'legal.draft_version'
   | 'legal.approve_version'
   | 'legal.publish_version'
-  // API-2: an agent credential, issued and revoked by a person on their own
-  // account.
+  // API-2: an agent credential, issued and revoked by a person on their own account.
   | 'credential.issue'
   | 'credential.revoke'
   // C81: the overseas-services register the privacy policy reads.
@@ -243,6 +241,8 @@ export type CommandName =
   | 'session.end'
   // The one preference store (MP-2-11a): the caller's own keys.
   | 'preference.read'
+  // The caller's own running timer, by its entry's fields alone (#636).
+  | 'time.running'
   | 'preference.save'
   | 'preference.dismiss_tip'
   // The inbox inside Tasks (INB-1d): the caller's own items and owed count,
