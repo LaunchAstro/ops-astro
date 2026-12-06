@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Client archive (#2209): client.archive and client.unarchive under record:manage hide a client from client.list and the Access picker and bring it back, audited; a client with open tasks is refused with the count; no task links to an archived client; another person, the client, an agent and another business are refused and change nothing."
+}
