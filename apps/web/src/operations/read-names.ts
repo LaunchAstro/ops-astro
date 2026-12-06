@@ -87,6 +87,8 @@ export const READ_NAMES = [
   // Settings ▸ Access (C32), under `access:manage` on the server.
   'access.read',
   'client.list',
+  // Settings ▸ Access's agent credentials (#1837), under `credential:write`.
+  'credential.list',
   // The operations view (C55), under `operations:read` on the server.
   'operations.read',
   // The breach drill's notices (C81), under `privacy:manage` on the server.

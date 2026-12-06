@@ -138,8 +138,7 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'preset.plan': READ,
   'settings.read': READ,
   'session.capabilities': READ,
-  // The person menu (C23): the caller's own name; and the sign-out, which
-  // writes only its audit event (the browser ends the credential itself).
+  // The person menu (C23), and the sign-out: only its audit event; the browser ends the credential.
   'session.person': READ,
   'session.end': READ,
   // The caller's own preferences (MP-2-11a), a row of their own in the business.
@@ -178,6 +177,7 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'operations.change_installation_mode': writing(business('ops.installation')),
   'credential.issue': CREDENTIAL,
   'credential.revoke': CREDENTIAL,
+  'credential.list': READ,
   // Custody (C31): a set may store a client's credential (a clientId), so it
   // is client data and waits on the first-client gate, as a task that may
   // name no client does. A clear gives no one anything, as a share revoked.

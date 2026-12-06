@@ -425,6 +425,8 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     targetsExistingRecord: false,
     untargetedIdentifiers: ['credentialId'],
   }),
+  // #1837: the caller's own live credentials, every person's for `access:manage`.
+  read('credential.list', 'credential', { action: 'write' }),
 
   // C32: the client record, the tracked action `record created (client)`
   // under `record:write`, never an agent's. C41's one record-create command

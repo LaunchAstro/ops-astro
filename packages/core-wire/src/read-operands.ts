@@ -88,6 +88,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   'preference.read': NONE,
   'agent.mine': NONE,
   'access.read': NONE,
+  'credential.list': NONE,
   'invitation.list': NONE,
   'client.list': NONE,
   'operations.read': NONE,

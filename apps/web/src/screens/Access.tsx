@@ -57,7 +57,7 @@ import {
   GiveAccess,
   type Revoking,
 } from './access/acts.tsx';
-import { AgentCredential, holdsCredentialWrite } from './access/credential.tsx';
+import { AgentCredential } from './access/credential.tsx';
 import { holdsAccess, InviteMember, type Invitation } from './access/invite.tsx';
 import { Invitations, type InvitationAct } from './access/invitations.tsx';
 import { ClientPrivacy } from './access/privacy.tsx';
@@ -278,7 +278,7 @@ export function AccessScreen(props: AccessScreenProps): ReactElement {
           </div>
         )}
       </RecordState>
-      {holdsCredentialWrite(capabilities.state) ? <AgentCredential client={client} /> : null}
+      <AgentCredential client={client} grantKey={grantKey} capabilities={capabilities.state} />
       {holdsAccess(capabilities.state, 'share') ? (
         <InviteSection
           client={client}
