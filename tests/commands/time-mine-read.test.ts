@@ -46,7 +46,7 @@ afterAll(async () => {
   await w?.db.drop();
 });
 
-describe.skipIf(serverUrl === undefined)('#2535 time.mine answers the own week', () => {
+describe.skipIf(serverUrl === undefined)('time.mine answers the own week', () => {
   it(
     'answers each own entry with its task, a running timer as running, and nobody else’s',
     withTimerCleanup(
@@ -91,7 +91,7 @@ describe.skipIf(serverUrl === undefined)('#2535 time.mine answers the own week',
   );
 });
 
-describe.skipIf(serverUrl === undefined)('#2535 time.mine keeps to its window', () => {
+describe.skipIf(serverUrl === undefined)('time.mine keeps to its window', () => {
   it('reads from since, up to and not including until, and leaves out a deleted entry', async () => {
     const span = week(1);
     const task = await w.fresh(w.alpha, w.ada, `${CANARY}-bounds`);
@@ -116,7 +116,7 @@ describe.skipIf(serverUrl === undefined)('#2535 time.mine keeps to its window', 
   });
 });
 
-describe.skipIf(serverUrl === undefined)('#2535 time.mine after task:read is lost', () => {
+describe.skipIf(serverUrl === undefined)('time.mine after task:read is lost', () => {
   it('an entry on a task the reader can no longer read keeps its minutes and carries no task', async () => {
     const span = week(2);
     const lost = await w.fresh(w.alpha, w.ada, `${CANARY}-lost`);
@@ -148,7 +148,7 @@ describe.skipIf(serverUrl === undefined)('#2535 time.mine after task:read is los
   });
 });
 
-describe.skipIf(serverUrl === undefined)('#2535 time.mine after a purge', () => {
+describe.skipIf(serverUrl === undefined)('time.mine after a purge', () => {
   it('a purged task’s detached entry keeps its minutes and carries no task', async () => {
     const span = week(3);
     const task = await w.fresh(w.alpha, w.ada, `${CANARY}-purged`);
@@ -165,33 +165,62 @@ describe.skipIf(serverUrl === undefined)('#2535 time.mine after a purge', () => 
   });
 });
 
-describe.skipIf(serverUrl === undefined)(
-  '#2535 time.mine for a person outside the business',
-  () => {
-    it('reads the shared task’s title, never its key, and nothing of a task not shared', async () => {
-      const span = week(4);
-      const shared = await w.fresh(w.alpha, w.ada, `${CANARY}-shared`);
-      const unshared = await w.fresh(w.alpha, w.ada, `${CANARY}-unshared`);
-      await w.db.app.withBusiness(w.alpha, async (tx) => {
-        await grantTo(tx, w.ada, 'share');
-      });
-      const outsider = await shareWithClient(w.db.app, w.alpha, w.ada, shared);
-      // An outsider holds no `time:write`; their entries are written as rows.
-      const onShared = await rowAt(w, w.alpha, outsider, shared, into(span, 1));
-      const onUnshared = await rowAt(w, w.alpha, outsider, unshared, into(span, 2));
+describe.skipIf(serverUrl === undefined)('time.mine after a task goes to the bin', () => {
+  it('an entry on a deleted task, still attached, keeps its minutes and carries no task', async () => {
+    const span = week(7);
+    const binned = await w.fresh(w.alpha, w.ada, `${CANARY}-binned`);
+    const entry = await logAt(w, w.alpha, w.ada, binned, into(span, 1), { duration: '15m' });
+    const [row] = await w.db.admin.execute<{ readonly revision: string }>(
+      `select revision::text as revision from public.records where business_id = $1 and id = $2`,
+      [w.alpha, binned],
+    );
+    // Ada still holds read on it: only the deletion hides it, and the entry stays attached.
+    expect(
+      outcomeOf(
+        await w.as(w.alpha, w.ada, {
+          command: 'task.delete',
+          recordId: binned,
+          expectedRevision: Number(row?.revision),
+        }),
+      ),
+    ).toStrictEqual({ applied: true });
+    const attached = await w.db.admin.execute<{ readonly task: string | null }>(
+      `select task_id::text as task from public.time_entries where id = $1`,
+      [entry],
+    );
+    expect(attached).toStrictEqual([{ task: binned }]);
 
-      const seen = await mine(w, w.alpha, outsider, span);
-      const entries = entriesOf(seen.answer);
-      expect(idsOf(seen.answer)).toStrictEqual([onShared, onUnshared]);
-      expect(entries[0]?.task).toStrictEqual({ id: shared, key: null, title: `${CANARY}-shared` });
-      expect(entries[1]?.task).toBeNull();
-      for (const marker of [`${CANARY}-unshared`, unshared])
-        expect(seen.body).not.toContain(marker);
+    const seen = await mine(w, w.alpha, w.ada, span);
+    expect(entriesOf(seen.answer)).toStrictEqual([
+      expect.objectContaining({ id: entry, minutes: 15, task: null }),
+    ]);
+    for (const marker of [`${CANARY}-binned`, binned]) expect(seen.body).not.toContain(marker);
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('time.mine for a person outside the business', () => {
+  it('reads the shared task’s title, never its key, and nothing of a task not shared', async () => {
+    const span = week(4);
+    const shared = await w.fresh(w.alpha, w.ada, `${CANARY}-shared`);
+    const unshared = await w.fresh(w.alpha, w.ada, `${CANARY}-unshared`);
+    await w.db.app.withBusiness(w.alpha, async (tx) => {
+      await grantTo(tx, w.ada, 'share');
     });
-  },
-);
+    const outsider = await shareWithClient(w.db.app, w.alpha, w.ada, shared);
+    // An outsider holds no `time:write`; their entries are written as rows.
+    const onShared = await rowAt(w, w.alpha, outsider, shared, into(span, 1));
+    const onUnshared = await rowAt(w, w.alpha, outsider, unshared, into(span, 2));
 
-describe.skipIf(serverUrl === undefined)('#2535 time.mine crosses no business', () => {
+    const seen = await mine(w, w.alpha, outsider, span);
+    const entries = entriesOf(seen.answer);
+    expect(idsOf(seen.answer)).toStrictEqual([onShared, onUnshared]);
+    expect(entries[0]?.task).toStrictEqual({ id: shared, key: null, title: `${CANARY}-shared` });
+    expect(entries[1]?.task).toBeNull();
+    for (const marker of [`${CANARY}-unshared`, unshared]) expect(seen.body).not.toContain(marker);
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('time.mine crosses no business', () => {
   it('another business’s entries are never in it, read from either side', async () => {
     const span = week(5);
     const ours = await w.fresh(w.alpha, w.ada, `${CANARY}-alpha`);
@@ -213,7 +242,7 @@ describe.skipIf(serverUrl === undefined)('#2535 time.mine crosses no business', 
   });
 });
 
-describe.skipIf(serverUrl === undefined)('#2535 time.mine without a grant', () => {
+describe.skipIf(serverUrl === undefined)('time.mine without a grant', () => {
   it('a person holding no grant at all is refused, and sent nothing', async () => {
     const nobody = await enrol(w.db.app, w.alpha, 'no-grant');
     const seen = await mine(w, w.alpha, nobody, week(6));

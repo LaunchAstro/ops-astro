@@ -25,7 +25,7 @@ const refusedOn = (body: Readonly<Record<string, unknown>>): unknown => {
 
 const refusal = (name: string) => ({ code: 'FIELD_VALUE_INVALID', names: [name], fixes: [FIX] });
 
-describe('#2535 time.mine takes one local week', () => {
+describe('time.mine takes one local week', () => {
   it('takes a week given in the reader’s own zone, as the instants it names', () => {
     const parsed = parse({
       since: '2026-11-30T00:00:00+10:00',
