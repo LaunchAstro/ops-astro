@@ -35,7 +35,7 @@ const conversationOf = (answer: Answer): Record<string, unknown> => {
 };
 
 // eslint-disable-next-line max-lines-per-function -- one world, the archive's whole life on it
-describe.skipIf(serverUrl === undefined)('#2209 C side-chat thread archive', () => {
+describe.skipIf(serverUrl === undefined)('side-chat thread archive', () => {
   let w: ConversationWorld;
 
   const archive = async (conversationId: string): Promise<Answer> =>

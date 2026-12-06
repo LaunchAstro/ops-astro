@@ -1324,6 +1324,8 @@ MP-7-11 adds the assistant panel's tab row, under the same rule
 | `conversation.set_scope` | `/conversation/set_scope` | `operationId`, `conversationId`, `page` (`{"address":<path>,"shows":<label>}` or `null`)    | `conversation:write`, and the caller is the owner                                                                     | `SCOPE_NOT_GRANTED` 403, `NOT_FOUND` 404, `TRANSITION_NOT_PERMITTED` (body purged), `FIELD_VALUE_INVALID` 422 (page)                   |
 | `conversation.models`    | `/conversation/models`    | `conversationId?` (absent or `null`: the empty drawer)                                      | `conversation:write`; a named conversation is the caller's own                                                        | `NOT_FOUND` 404 (a client, not theirs, another business), `SCOPE_NOT_GRANTED` 403 (no `conversation:write`), `FIELD_VALUE_INVALID` 422 |
 | `conversation.set_model` | `/conversation/set_model` | `operationId`, `conversationId`, `model` (an offered model's id, or `null` for the default) | `conversation:write`, and the caller is the owner                                                                     | `SCOPE_NOT_GRANTED` 403, `NOT_FOUND` 404, `TRANSITION_NOT_PERMITTED` (body purged), `FIELD_VALUE_INVALID` 422 (model not offered)      |
+| `conversation.archive`   | `/conversation/archive`   | `operationId`, `conversationId`                                                             | `conversation:write`, and the caller is the owner                                                                     | `SCOPE_NOT_GRANTED` 403, `NOT_FOUND` 404, `TRANSITION_NOT_PERMITTED` (already archived)                                                |
+| `conversation.unarchive` | `/conversation/unarchive` | `operationId`, `conversationId`                                                             | `conversation:write`, and the caller is the owner                                                                     | `SCOPE_NOT_GRANTED` 403, `NOT_FOUND` 404, `TRANSITION_NOT_PERMITTED` (not archived)                                                    |
 
 `conversation.allowance` (AW-04, U10) is the drawer's allowance line:
 `{ ok: true, allowance: { set, currency, limitMinor, leftMinor, conversation: { spentMinor, heldMinor } } }`,
@@ -1346,6 +1348,16 @@ only, so the title and the page are stored on the conversation and nowhere
 else. Each attempt writes the command's own one audit event (with the
 payload's digest) and no other: this is what the ticket's "not audited" means
 here, as for MP-6-2.
+
+`conversation.archive` and `conversation.unarchive` take a thread off the tab
+row and put it back (#2209 C), the owner's alone. `conversation.list` leaves
+out an archived thread; its address still opens it, `conversation.read` shows
+when it was archived (`archivedAt`, null while on the row), and nothing of it
+is removed. While archived it takes no message, title, page or model
+(`TRANSITION_NOT_PERMITTED`, naming the archive); a purged thread is archived
+and brought back all the same. Asking for the state it is in already is
+refused and writes nothing. Neither moves the last activity, and each answers
+the conversation's id and address only.
 
 `conversation.models` and `conversation.set_model` are the drawer's model
 picker (CS-7.30). The read answers `{ ok: true, models, chosen }`: each model
@@ -1888,6 +1900,8 @@ The five support controls, with their owning functions:
 | `conversation.set_scope` | `/api/b/:key/conversation/set_scope`    | refused `DELEGATION_EXCLUDES_OPERATION` | `setConversationScope` (`commands/conversation-tabs.ts`)                                                                                                                              |
 | `conversation.models`    | `/api/b/:key/conversation/models`       | refused `DELEGATION_EXCLUDES_OPERATION` | `readConversationModels` (`reads/conversation-models.ts`)                                                                                                                             |
 | `conversation.set_model` | `/api/b/:key/conversation/set_model`    | refused `DELEGATION_EXCLUDES_OPERATION` | `setModel` (`commands/conversation-tabs.ts`)                                                                                                                                          |
+| `conversation.archive`   | `/api/b/:key/conversation/archive`      | refused `DELEGATION_EXCLUDES_OPERATION` | `archiveConversation` (`commands/conversation-archive.ts`)                                                                                                                            |
+| `conversation.unarchive` | `/api/b/:key/conversation/unarchive`    | refused `DELEGATION_EXCLUDES_OPERATION` | `unarchiveConversation` (`commands/conversation-archive.ts`)                                                                                                                          |
 
 The others. `runAgentCommand` (`commands/agent-envelope.ts`) refuses a
 name outside `AGENT_SURFACE` before it reads anything else. Each name the agent

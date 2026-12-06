@@ -259,6 +259,7 @@ export const AGENT_READS: {
       createdAt: '2026-09-25T04:00:00.000Z',
       lastActivityAt: '2026-09-25T04:10:00.000Z',
       bodyPurgedAt: null,
+      archivedAt: null,
     },
     messages: [
       {

@@ -210,6 +210,16 @@ export const PURGED: CommandRefusal = refuseCommand(
   ],
 );
 
+/** #2209 C: an archived thread takes nothing new until its owner brings it back. */
+export const ARCHIVED: CommandRefusal = refuseCommand(
+  'TRANSITION_NOT_PERMITTED',
+  [],
+  [
+    'This conversation is archived; it takes no message, title, page or model while it is.',
+    'Unarchive it first (conversation.unarchive), or start a new conversation.',
+  ],
+);
+
 const BODY_INVALID: CommandRefusal = refuseCommand(
   'FIELD_VALUE_INVALID',
   ['body'],
@@ -230,8 +240,10 @@ export async function messageConversation(
     readonly body_purged_at: Date | null;
     readonly scope_record_id: string | null;
     readonly page_address: string | null;
+    readonly archived_at: Date | null;
   }>(
-    `select owner_actor_id, page_address, body_purged_at, scope_record_id from conversations
+    `select owner_actor_id, page_address, body_purged_at, scope_record_id, archived_at
+       from conversations
       where business_id = $1 and id = $2
       for update`,
     [tx.businessId, fields.conversationId],
@@ -240,6 +252,7 @@ export async function messageConversation(
   if (conversation === undefined) return refused(refuseNotFound());
   if (conversation.owner_actor_id !== context.session.actorId) return refused(NOT_YOURS);
   if (conversation.body_purged_at !== null) return refused(PURGED);
+  if (conversation.archived_at !== null) return refused(ARCHIVED);
   const { scope_record_id: scope, page_address: address } = conversation;
   const pageRefused = await waitsFirst(tx, context.session, await pageTaskOf(tx, scope, address));
   const messageId = randomUUID();

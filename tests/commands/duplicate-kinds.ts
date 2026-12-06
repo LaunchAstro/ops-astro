@@ -217,6 +217,8 @@ export const DECLARED: Readonly<
   'conversation.rename': { carry: 'not carried', plant: 'needs a conversation' },
   'conversation.set_scope': { carry: 'not carried', plant: 'needs a conversation' },
   'conversation.set_model': { carry: 'not carried', plant: 'needs a conversation' },
+  'conversation.archive': { carry: 'not carried', plant: 'needs a conversation' },
+  'conversation.unarchive': { carry: 'not carried', plant: 'needs a conversation' },
   'task.check': { carry: 'not carried', plant: 'needs a lease' },
   'model.call': { carry: 'not carried', plant: 'needs a lease' },
   // The worker's own stop (#1623 R1): an outcome on the attempt, never task content.

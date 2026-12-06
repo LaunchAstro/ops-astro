@@ -39,6 +39,7 @@ const LIVE: ConversationReadResult = {
     createdAt: '2026-09-20T01:00:00.000Z',
     lastActivityAt: '2026-09-20T01:05:00.000Z',
     bodyPurgedAt: null,
+    archivedAt: null,
   },
   messages: [
     {

@@ -68,6 +68,7 @@ interface ConversationRow {
   readonly created_at: Date;
   readonly last_activity_at: Date;
   readonly body_purged_at: Date | null;
+  readonly archived_at: Date | null;
 }
 
 interface MessageRow {
@@ -153,6 +154,7 @@ function conversationView(
     createdAt: row.created_at.toISOString(),
     lastActivityAt: row.last_activity_at.toISOString(),
     bodyPurgedAt: row.body_purged_at?.toISOString() ?? null,
+    archivedAt: row.archived_at?.toISOString() ?? null,
   };
 }
 
@@ -168,7 +170,7 @@ async function served(
      select id, ${TITLE}, case when ${SHOWN} then subject end as subject,
             case when ${SHOWN} then scope_kind end as scope_kind,
             case when ${SHOWN} then scope_record_id end as scope_record_id,
-            page_address, page_shows, created_at, last_activity_at, body_purged_at
+            page_address, page_shows, created_at, last_activity_at, body_purged_at, archived_at
        from conversations where business_id = $1 and id = $2`,
     [tx.businessId, conversationId, ...reader(session)],
   );
@@ -255,7 +257,8 @@ const LIST_LIMIT = 50;
 
 /**
  * `conversation.list`: the caller's own conversations for the tab row
- * (MP-7-11, CS-7.32), newest activity first, at most fifty. The owner filter
+ * (MP-7-11, CS-7.32), newest activity first, at most fifty, leaving out the
+ * ones they archived (#2209 C). The owner filter
  * is in the statement: a read-any grant reads a conversation at its address
  * and never lists another person's. A caller who no longer holds
  * `conversation:write` is refused as the read refuses them, and a caller
@@ -271,7 +274,7 @@ export async function listConversations(
   >(
     `${EFFECTIVE_GRANTS}
      select id, ${TITLE}, last_activity_at, body_purged_at from conversations
-      where business_id = $1 and owner_actor_id = $2
+      where business_id = $1 and owner_actor_id = $2 and archived_at is null
       order by last_activity_at desc, id
       limit ${String(LIST_LIMIT)}`,
     [tx.businessId, session.actorId, ...reader(session)],

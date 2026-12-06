@@ -23,6 +23,7 @@ import { subjectsOf, type TenantQuery } from '../../../core-records/src/index.ts
 import { checkAuthorityAt, lockedInstant } from '../../../core-runtime/src/index.ts';
 import type { CommandContext } from './context.ts';
 import {
+  ARCHIVED,
   bounded,
   conversationAddress,
   NOT_YOURS,
@@ -35,7 +36,13 @@ import { PAGE_INVALID, pageOf } from './conversation-page.ts';
 import { keepModel, MODEL_NOT_OFFERED } from './conversation-model.ts';
 import { isIdentifier } from './operands.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
-import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
+import { isCommandRefusal, refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
+
+/** What the owner's lock found: the thread's two states the writes ask about. */
+export interface OwnedThread {
+  readonly purged: boolean;
+  readonly archived: boolean;
+}
 
 /**
  * The caller's own conversation, locked: the row lock `conversation.message`,
@@ -43,19 +50,20 @@ import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts
  * purged. Another business's and a made-up id are the same `NOT_FOUND`. The
  * grant the door asked is asked again at the clock after the lock, as
  * `conversation.message` asks it: one that lapsed while this waited no longer
- * counts.
+ * counts. The owner and the grant are asked before either state is told.
  */
-export async function ownedForUpdate(
+export async function lockOwn(
   tx: TenantQuery,
   context: CommandContext,
   conversationId: unknown,
-): Promise<CommandRefusal | undefined> {
+): Promise<CommandRefusal | OwnedThread> {
   if (!isIdentifier(conversationId)) return refuseNotFound();
   const rows = await tx.query<{
     readonly owner_actor_id: string;
     readonly body_purged_at: Date | null;
+    readonly archived_at: Date | null;
   }>(
-    `select owner_actor_id, body_purged_at from conversations
+    `select owner_actor_id, body_purged_at, archived_at from conversations
       where business_id = $1 and id = $2
       for update`,
     [tx.businessId, conversationId],
@@ -63,14 +71,29 @@ export async function ownedForUpdate(
   const conversation = rows[0];
   if (conversation === undefined) return refuseNotFound();
   if (conversation.owner_actor_id !== context.session.actorId) return NOT_YOURS;
-  if (conversation.body_purged_at !== null) return PURGED;
   const still = await checkAuthorityAt(
     tx,
     subjectsOf(context.session),
     OWN_WRITE,
     await lockedInstant(tx),
   );
-  return still.ok ? undefined : still.refusal;
+  if (!still.ok) return still.refusal;
+  return {
+    purged: conversation.body_purged_at !== null,
+    archived: conversation.archived_at !== null,
+  };
+}
+
+/** The owner's lock for a write to the tab: refused once purged, or while archived (#2209 C). */
+export async function ownedForUpdate(
+  tx: TenantQuery,
+  context: CommandContext,
+  conversationId: unknown,
+): Promise<CommandRefusal | undefined> {
+  const own = await lockOwn(tx, context, conversationId);
+  if (isCommandRefusal(own)) return own;
+  if (own.purged) return PURGED;
+  return own.archived ? ARCHIVED : undefined;
 }
 
 export interface RenameFields {

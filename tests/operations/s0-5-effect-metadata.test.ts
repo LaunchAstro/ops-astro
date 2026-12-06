@@ -155,6 +155,8 @@ const EXACT: ReadonlySet<string> = new Set([
   'conversation.rename',
   'conversation.set_scope',
   'conversation.set_model',
+  'conversation.archive',
+  'conversation.unarchive',
   'run.top_up',
   'run.end_at_budget_stop',
   'run.revise_state',

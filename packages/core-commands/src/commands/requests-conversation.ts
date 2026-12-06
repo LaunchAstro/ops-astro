@@ -35,4 +35,8 @@ export type ConversationRequest =
       readonly command: 'conversation.set_model';
       readonly conversationId: unknown;
       readonly model: unknown;
+    } & Envelope)
+  | ({
+      readonly command: 'conversation.archive' | 'conversation.unarchive';
+      readonly conversationId: unknown;
     } & Envelope);

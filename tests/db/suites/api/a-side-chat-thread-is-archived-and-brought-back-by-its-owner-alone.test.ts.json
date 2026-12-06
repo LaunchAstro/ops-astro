@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "a side-chat thread its owner archives leaves the tab row and stays whole at its address, takes no message, title, page or model until unarchived, is archived even once purged, and a repeat is refused naming its state"
+}
