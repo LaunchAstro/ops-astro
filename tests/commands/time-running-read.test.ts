@@ -48,7 +48,7 @@ async function running(business: BusinessId, member: Member) {
 const runningOf = (answer: unknown): unknown =>
   isCommandRefusal(answer as never) ? answer : (answer as { running: unknown }).running;
 
-describe.skipIf(serverUrl === undefined)('#636 time.running answers the own timer', () => {
+describe.skipIf(serverUrl === undefined)('time.running answers the own timer', () => {
   it('answers no timer, then the running one by its entry’s own fields, then none once stopped', async () => {
     const task = await w.fresh(w.alpha, w.ada, CANARY);
     expect(runningOf((await running(w.alpha, w.ada)).answer)).toBeNull();
@@ -65,7 +65,7 @@ describe.skipIf(serverUrl === undefined)('#636 time.running answers the own time
   });
 });
 
-describe.skipIf(serverUrl === undefined)('#636 time.running after task:read is lost', () => {
+describe.skipIf(serverUrl === undefined)('time.running after task:read is lost', () => {
   it('after task:read is lost the timer is still found, nothing of the task is sent, and Stop ends it', async () => {
     const task = await w.fresh(w.alpha, w.ada, CANARY);
     const grantId = await w.db.app.withBusiness(
@@ -96,7 +96,7 @@ describe.skipIf(serverUrl === undefined)('#636 time.running after task:read is l
   });
 });
 
-describe.skipIf(serverUrl === undefined)('#636 time.running crosses no boundary', () => {
+describe.skipIf(serverUrl === undefined)('time.running crosses no boundary', () => {
   it('another person’s, another client reader’s and another business’s timers are never in it', async () => {
     const shared = await w.fresh(w.alpha, w.ada, CANARY);
     const clientTask = await w.fresh(w.alpha, w.ada, `${CANARY}-client`);
@@ -137,7 +137,7 @@ describe.skipIf(serverUrl === undefined)('#636 time.running crosses no boundary'
   });
 });
 
-describe.skipIf(serverUrl === undefined)('#636 time.running without a grant', () => {
+describe.skipIf(serverUrl === undefined)('time.running without a grant', () => {
   it('a person holding no grant at all is refused, and sent nothing', async () => {
     const nobody = await enrol(w.db.app, w.alpha, 'no-grant');
     const seen = await running(w.alpha, nobody);
