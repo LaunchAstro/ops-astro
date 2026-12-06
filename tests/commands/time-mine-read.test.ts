@@ -192,7 +192,7 @@ describe.skipIf(serverUrl === undefined)('time.mine after a task goes to the bin
       `select task_id::text as task from public.time_entries where id = $1`,
       [entry],
     );
-    expect(attached).toStrictEqual([{ task: binned }]);
+    expect(attached.map((left) => left.task)).toStrictEqual([binned]);
 
     const seen = await mine(w, w.alpha, w.ada, span);
     expect(entriesOf(seen.answer)).toStrictEqual([
