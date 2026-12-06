@@ -6,7 +6,8 @@
 // only, sees its secret once, and revokes it by its id. The secret reaches no
 // outcome line, no storage and no console, and leaves the page when hidden or
 // when the business changes. A retry after a lost answer replays the first
-// issue's operation id and body. The world is `access-screen-world.tsx`'s.
+// issue's operation id and body. The credential made is listed by
+// `credential.list` once issued (#1837). The world is `access-screen-world.tsx`'s.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AccessScreen } from '../../apps/web/src/screens/Access.tsx';
@@ -53,16 +54,30 @@ const ISSUED = {
   },
 };
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** `credential.list`'s row for the credential made, once an issue was answered. */
+const LISTED = {
+  credentialId: 'cred-1',
+  purpose: 'Add tasks from the CLI',
+  scope: ISSUED.detail.scope,
+  issuedAt: '2026-10-18T00:00:00.000Z',
+  expiresAt: ISSUED.detail.expiresAt,
+  person: { personId: ADA.personId, name: ADA.name },
+};
 
 /** The world's server, its commands answered in turn by `answers` (the last repeats). */
 function world(answers: readonly (() => Response | Promise<Response>)[], grants = ISSUER) {
   let sent = 0;
-  const write = () => {
+  let made = false;
+  const write = async () => {
     const answer = answers[Math.min(sent, answers.length - 1)];
     sent += 1;
-    return answer === undefined ? json({ recordId: 'r', revision: 1 }) : answer();
+    const response = answer === undefined ? json({ recordId: 'r', revision: 1 }) : await answer();
+    made ||= response.ok && sent === 1;
+    return response;
   };
-  return server([json(access([ADA]))], write, grants);
+  // Listed in alpha alone, the business it was made in.
+  const listed = (url: string) => (made && url.startsWith('/api/b/alpha/') ? [LISTED] : []);
+  return server([json(access([ADA]))], write, grants, [], listed);
 }
 
 const issues = (api: ReturnType<typeof server>) =>

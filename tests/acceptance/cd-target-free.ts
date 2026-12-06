@@ -155,4 +155,6 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   // Assign to AI: the caller makes an agent of their own, and lists their own.
   ['agent.create', { name: 'An agent made while bravo is watched' }],
   ['agent.mine', {}],
+  // #1837: the caller's own agent credentials, which names no record.
+  ['credential.list', {}],
 ];

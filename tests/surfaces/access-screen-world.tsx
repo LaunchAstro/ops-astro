@@ -105,15 +105,19 @@ const manages = (grants: readonly { readonly collection: string; readonly action
  * A stand-in API: `reads` answers `access.read` in turn (the last one repeats)
  * and, as the server does, refuses it to grants without `access:manage`;
  * `write` answers every command, and `session.capabilities` answers `grants`.
+ * `credentials` answers each `credential.list` read by its URL (#1837), counted in
+ * `credentialReads`, and none of them in `calls`.
  */
 export function server(
   reads: readonly Response[],
   write: () => Response | Promise<Response> = () => json({ recordId: 'r', revision: 1 }),
   grants: readonly { readonly collection: string; readonly action: string }[] = MANAGE_ONLY,
   invitations: readonly unknown[] = [],
+  credentials: (url: string) => readonly unknown[] = () => [],
 ) {
   const calls: Call[] = [];
   const lists: string[] = [];
+  const credentialReads: string[] = [];
   let read = 0;
   const answers = manages(grants) ? reads : [refusal('SCOPE_NOT_GRANTED', 403)];
   const fetch = ((url: string | URL, init?: RequestInit) => {
@@ -132,6 +136,10 @@ export function server(
     if (at.endsWith('/invitation/list')) {
       lists.push(at);
       return Promise.resolve(json({ ok: true, invitations }));
+    }
+    if (at.endsWith('/credential/list')) {
+      credentialReads.push(at);
+      return Promise.resolve(json({ ok: true, credentials: credentials(at) }));
     }
     if (at.endsWith('/session/capabilities')) {
       return Promise.resolve(
@@ -153,6 +161,7 @@ export function server(
     fetch,
     calls,
     lists,
+    credentialReads,
     commands: () => calls.filter((call) => !call.url.endsWith('/access/read')),
   };
 }

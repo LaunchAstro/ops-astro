@@ -103,6 +103,7 @@ const DECLARED_READS = [
   'conversation.list',
   'conversation.models',
   'conversation.read',
+  'credential.list',
   'definition.attribution',
   'finance.agent_costs',
   'finance.skill_costs',

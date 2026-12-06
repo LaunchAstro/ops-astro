@@ -692,6 +692,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'conversation.set_scope',
   'conversation.start',
   'credential.issue',
+  'credential.list',
   'credential.revoke',
   'definition.attribution',
   'definition.release',
@@ -1492,7 +1493,7 @@ describe('the per-command tables at 06ab232', () => {
     expect(seen).toStrictEqual(PINNED_UNTARGETED_IDENTIFIERS);
   });
 
-  it('exempts the same one hundred and forty-four from an expected revision', () => {
+  it('exempts the same one hundred and forty-five from an expected revision', () => {
     expect([...NEEDS_NO_EXPECTED_REVISION].toSorted()).toStrictEqual(
       PINNED_NEEDS_NO_EXPECTED_REVISION,
     );
