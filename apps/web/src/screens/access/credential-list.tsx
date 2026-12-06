@@ -3,10 +3,11 @@
 // Settings ▸ Access's agent credentials as `credential.list` answers them
 // (#1837): the caller's own live ones, or every person's for a holder of
 // `access:manage`, so one made before this page was opened can be revoked
-// here, by its id. Each row says what it is for and until when, and whose it
-// is when it is not the caller's. The list holds no secret: the server never
-// sends one. It is read under the session's grant key, so a business or person
-// switch starts a new read and drops the rows drawn for the last one.
+// here, by its id. Each row says what it is for, what it may do (its scope)
+// and until when, and whose it is when it is not the caller's. The list holds
+// no secret: the server never sends one. It is read under the session's grant
+// key, so a business or person switch starts a new read and drops the rows
+// drawn for the last one.
 
 import type { ReactElement } from 'react';
 import { Button, Chip } from '@launchastro/ui';
@@ -41,6 +42,7 @@ function Row(props: {
     <div className="setrow" data-credential={one.credentialId}>
       <span>
         {one.purpose}
+        {` · ${one.scope.map((key) => `${key.collection}:${key.action}`).join(', ')}`}
         {` · until ${new Date(one.expiresAt).toLocaleString()}`}
         {whose}
       </span>
