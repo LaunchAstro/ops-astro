@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 const read = (path: string): string =>
   readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8');
 
-describe('#1968 P-32 says the task name open delay and the second click', () => {
+describe('P-32 says the task name open delay and the second click', () => {
   it('P-32 names ProjectName.tsx OPEN_DELAY_MS and a second click renaming', () => {
     const delay = /const OPEN_DELAY_MS = (\d+);/u.exec(
       read('packages/ui/src/surfaces/ProjectName.tsx'),
