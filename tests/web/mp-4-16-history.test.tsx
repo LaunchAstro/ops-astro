@@ -126,7 +126,8 @@ describe('MP-4-16 a change on the page appears at once', () => {
     let history: unknown[] = HISTORY;
     const fetch = ((url: string | URL) => {
       const where = String(url);
-      if (where.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
+      if (where.endsWith('/person/list') || where.endsWith('/task/mentionable'))
+        return Promise.resolve(json({ ok: true, persons: [] }));
       if (where.endsWith('/task/read')) {
         return Promise.resolve(json({ ok: true, task: task({ history }) }));
       }

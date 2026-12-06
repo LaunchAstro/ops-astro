@@ -57,7 +57,8 @@ function api(initiallyRunning = false) {
       running = false;
       return json({ recordId: null, revision: null });
     }
-    if (path.endsWith('/person/list')) return json({ ok: true, persons: [] });
+    if (path.endsWith('/person/list') || path.endsWith('/task/mentionable'))
+      return json({ ok: true, persons: [] });
     if (path.endsWith('/client/list')) return json({ ok: true, clients: [] });
     if (path.endsWith('/task/board')) return json({ ok: true, tasks: [] });
     if (path.endsWith('/preference/read')) return json({ ok: true, preferences: {} });

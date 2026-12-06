@@ -132,7 +132,8 @@ function server(options: ServerOptions = {}) {
     const said = (what: string): void => {
       (answers[operation] ??= []).push(what);
     };
-    if (operation === 'person/list') return Promise.resolve(json({ ok: true, persons: [] }));
+    if (operation === 'person/list' || operation === 'task/mentionable')
+      return Promise.resolve(json({ ok: true, persons: [] }));
     if (operation === 'task/read') return Promise.resolve(json({ ok: true, task }));
 
     const id = String(body['operationId']);

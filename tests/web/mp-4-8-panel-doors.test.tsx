@@ -38,7 +38,8 @@ function server(): { readonly fetch: typeof globalThis.fetch; readonly reads: ()
   let reads = 0;
   const fetch = ((url: string | URL) => {
     const where = String(url);
-    if (where.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
+    if (where.endsWith('/person/list') || where.endsWith('/task/mentionable'))
+      return Promise.resolve(json({ ok: true, persons: [] }));
     if (where.endsWith('/task/queue')) {
       return Promise.resolve(json({ ok: true, queue: [], alerts: [], outages: [] }));
     }

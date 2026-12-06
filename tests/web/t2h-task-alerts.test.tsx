@@ -47,7 +47,8 @@ function page(extra: Record<string, unknown>) {
   const fetch = (async (url: string | URL) => {
     const at = String(url);
     if (at.endsWith('/task/read')) return json({ ok: true, task });
-    if (at.endsWith('/person/list')) return json({ ok: true, persons: [] });
+    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
+      return json({ ok: true, persons: [] });
     throw new Error(`unrouted ${at}`);
   }) as unknown as typeof globalThis.fetch;
   return (

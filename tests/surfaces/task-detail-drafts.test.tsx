@@ -116,7 +116,8 @@ function server(options: { readonly denyReads?: boolean } = {}) {
     const at = String(url);
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
 
-    if (at.endsWith('/person/list')) return json({ ok: true, persons: PEOPLE });
+    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
+      return json({ ok: true, persons: PEOPLE });
 
     if (at.endsWith('/task/read')) {
       reads.push(String(body['recordId']));

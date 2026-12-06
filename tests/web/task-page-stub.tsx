@@ -88,7 +88,8 @@ export type Answers = Readonly<Record<string, { body: unknown; status?: number }
 export function server(answers: Answers): OperationsClient {
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
-    if (at.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
+    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
+      return Promise.resolve(json({ ok: true, persons: [] }));
     if (at.endsWith('/task/execution'))
       return Promise.resolve(
         json({

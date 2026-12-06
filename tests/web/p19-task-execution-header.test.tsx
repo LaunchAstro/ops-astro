@@ -48,7 +48,8 @@ async function scene(
   const calls: unknown[] = [];
   const fetch: typeof globalThis.fetch = async (url, init) => {
     const at = String(url);
-    if (at.endsWith('/person/list')) return answer({ ok: true, persons: [] });
+    if (at.endsWith('/person/list') || at.endsWith('/task/mentionable'))
+      return answer({ ok: true, persons: [] });
     if (at.endsWith('/task/read')) return answer({ ok: true, task: task(over) });
     if (at.endsWith('/task/execution')) {
       calls.push(JSON.parse(typeof init?.body === 'string' ? init.body : '{}'));

@@ -56,7 +56,8 @@ function clientFor(category: 'unstarted' | 'started' | 'completed'): OperationsC
   };
   const fetch = (async (url: string | URL) => {
     const at = String(url);
-    if (at.endsWith('person/list')) return json({ ok: true, persons: [] });
+    if (at.endsWith('person/list') || at.endsWith('task/mentionable'))
+      return json({ ok: true, persons: [] });
     if (at.endsWith('task/read')) return json({ ok: true, task });
     throw new Error(`unrouted ${at}`);
   }) as unknown as typeof globalThis.fetch;

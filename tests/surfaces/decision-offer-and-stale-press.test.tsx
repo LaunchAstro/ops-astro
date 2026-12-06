@@ -131,7 +131,8 @@ function server(options: ServerOptions = {}) {
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     const operation = at.slice(at.lastIndexOf('/', at.lastIndexOf('/') - 1) + 1);
     calls.push(operation);
-    if (operation === 'person/list') return json({ ok: true, persons: [] });
+    if (operation === 'person/list' || operation === 'task/mentionable')
+      return json({ ok: true, persons: [] });
     if (operation === 'task/read') {
       const held = readGate;
       readGate = null;

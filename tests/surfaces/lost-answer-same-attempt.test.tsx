@@ -135,7 +135,8 @@ function server(options: ServerOptions = {}) {
     const operation = at.slice(at.lastIndexOf('/', at.lastIndexOf('/') - 1) + 1);
     (sent[operation] ??= []).push(body);
     const index = (sent[operation]?.length ?? 1) - 1;
-    if (operation === 'person/list') return Promise.resolve(json({ ok: true, persons: [] }));
+    if (operation === 'person/list' || operation === 'task/mentionable')
+      return Promise.resolve(json({ ok: true, persons: [] }));
     if (operation === 'task/read') return Promise.resolve(json({ ok: true, task }));
     if (operation === 'task/propose' || operation === 'task/comment') {
       const reply = answer(operation === 'task/propose' ? options.propose : options.comment, index);
