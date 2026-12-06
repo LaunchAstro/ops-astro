@@ -197,6 +197,8 @@ export const DECLARED: Readonly<
   'onboarding.step_result': { carry: 'not carried', plant: 'needs an onboarding step task' },
   'client.set_privacy': { carry: 'not carried', plant: "a client's settings, not task content" },
   'client.bind_site': { carry: 'not carried', plant: "a client's site, not task content" },
+  'client.archive': { carry: 'not carried', plant: 'a client set aside, not task content' },
+  'client.unarchive': { carry: 'not carried', plant: 'a client brought back, not task content' },
   'preference.save': { carry: 'not carried', plant: 'a person’s setting' },
   'preference.dismiss_tip': { carry: 'not carried', plant: 'a person’s setting' },
   'settings.set_money_step_up': { carry: 'not carried', plant: 'a business setting' },

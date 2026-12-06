@@ -67,9 +67,13 @@ export {
   CLIENT_NAME_MOST,
   createClient,
   isClientHere,
+  isClientLinkable,
+  archiveClient,
+  unarchiveClient,
   listAllClients,
   type AccessDecision,
   type ClientRow,
+  type ClientRecordRow,
 } from './clients/clients.ts';
 export {
   checkClientEditRun,

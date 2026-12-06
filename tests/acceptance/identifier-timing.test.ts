@@ -568,6 +568,9 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     }));
     // #2316: bravo's client named in an alpha site binding.
     byAda('client.bind_site', 'clientId', f.clientId, (clientId) => ({ clientId, ...siteBody() }));
+    // #2209: bravo's client named in an alpha archive, and in an alpha unarchive.
+    byAda('client.archive', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('client.unarchive', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('delegation.revoke', 'delegationId', f.picked.delegationId, (delegationId) => ({
       delegationId,
     }));

@@ -3,7 +3,11 @@
 // The client record (C32, CS-2.15; migration 0055). A client is an
 // organisation the business works for: the party a party-scoped grant names
 // and a task's `client` link points at. It is written once by `client.create`
-// and never deleted.
+// and never deleted; `client.archive` sets it aside and `client.unarchive`
+// brings it back (#2209). An archived client is left out of `client.list`,
+// marked archived on the Access read so its pickers skip it while its grants
+// and privacy rows still name it, and no task is linked to it; every task and
+// grant naming it keeps reading it.
 //
 // Who may see which client is the grants' answer, asked inside the query: a
 // caller with any live grant over the whole business sees every client, and a
@@ -13,6 +17,10 @@
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { EFFECTIVE, type Subject } from '../authority/grants.ts';
+import { slotOf, TASK_SPINE } from '../tasks/spine.ts';
+
+const CLIENT = slotOf(TASK_SPINE, 'client');
+const STATE = slotOf(TASK_SPINE, 'state');
 
 /** Returned, never thrown: the value, or the register's one refusal. */
 export type AccessDecision<T> =
@@ -22,6 +30,11 @@ export type AccessDecision<T> =
 export interface ClientRow {
   readonly clientId: string;
   readonly name: string;
+}
+
+/** A client on the Access read: archived ones marked, so they are named but never offered. */
+export interface ClientRecordRow extends ClientRow {
+  readonly archived?: true;
 }
 
 /** The longest name the table holds (`clients_name_present`). */
@@ -61,12 +74,15 @@ export async function createClient(
   return { ok: true, value: made.id };
 }
 
-/** Every client of this business, for a holder of `access:manage`. */
-export async function listAllClients(tx: TenantQuery): Promise<readonly ClientRow[]> {
-  return await tx.query<ClientRow>(
-    `select id as "clientId", name from public.clients
+/** Every client of this business, archived ones marked, for a holder of `access:manage`. */
+export async function listAllClients(tx: TenantQuery): Promise<readonly ClientRecordRow[]> {
+  const rows = await tx.query<ClientRow & { readonly archived: boolean }>(
+    `select id as "clientId", name, archived_at is not null as archived from public.clients
       where business_id = $1 order by lower(name), id`,
     [tx.businessId],
+  );
+  return rows.map(({ clientId, name, archived }) =>
+    archived ? { clientId, name, archived: true } : { clientId, name },
   );
 }
 
@@ -77,11 +93,14 @@ export async function listAllClients(tx: TenantQuery): Promise<readonly ClientRo
  * check's own expression, so a revoked or expired grant, or one cut from a
  * revoked parent, reaches nothing. `among`, when given, asks only of those
  * clients, so the read follows the caller's list and not the business's size.
+ * `liveOnly` leaves archived clients out, for a list to pick from; a task's
+ * own client is read whether archived or not.
  */
 export async function clientsReached(
   tx: TenantQuery,
   subjects: readonly Subject[],
   among: readonly string[] | null = null,
+  liveOnly = false,
 ): Promise<readonly ClientRow[] | null> {
   // An agent credential's subject is held within named keys, and no key names
   // a client list, so it reaches none.
@@ -103,6 +122,7 @@ export async function clientsReached(
        left join public.clients c
          on c.business_id = $1
         and ($4::uuid[] is null or c.id = any($4::uuid[]))
+        and (not $5::boolean or c.archived_at is null)
         and exists (select 1 from mine m
                      where m.scope_kind = 'business'
                         or (m.scope_kind = 'party' and m.scope_id = c.id))
@@ -112,6 +132,7 @@ export async function clientsReached(
       asked.map((subject) => subject.kind),
       asked.map((subject) => subject.id),
       among,
+      liveOnly,
     ],
   );
   if (rows[0]?.held !== true) return null;
@@ -129,4 +150,116 @@ export async function isClientHere(tx: TenantQuery, clientId: string): Promise<b
     [tx.businessId, clientId],
   );
   return rows.length === 1;
+}
+
+/**
+ * Whether a task may be linked to this client now: a client of this business
+ * that is not archived. The row is read `for share`, so an archive waiting on
+ * it counts the link this transaction makes, and a link waiting on an archive
+ * sees it archived.
+ */
+export async function isClientLinkable(tx: TenantQuery, clientId: string): Promise<boolean> {
+  const rows = await tx.query<{ readonly id: string }>(
+    `select id from public.clients
+      where business_id = $1 and id = $2::uuid and archived_at is null for share`,
+    [tx.businessId, clientId],
+  );
+  return rows.length === 1;
+}
+
+const notFound = (): CommandRefusal =>
+  refuseCommand('NOT_FOUND', ['clientId'], ['No client of this business carries that identifier.']);
+
+/** The client's open tasks: live, in a state neither completed nor cancelled. */
+async function openTasksOf(tx: TenantQuery, clientId: string): Promise<number> {
+  const open = await tx.query<{ readonly n: string }>(
+    `select count(*)::text as n from public.records r
+       join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
+       left join public.records s on s.business_id = r.business_id and s.id = r.${STATE}
+      where r.business_id = $1 and t.key = 'task' and r.${CLIENT} = $2::uuid
+        and r.deleted_at is null
+        and coalesce(s.data ->> 'machine_category', '') not in ('completed', 'cancelled')`,
+    [tx.businessId, clientId],
+  );
+  return Number(open[0]?.n ?? 0);
+}
+
+/**
+ * Archive a client of this business, refused while a task is open for it:
+ * live, and in a state neither completed nor cancelled. The client's row is
+ * locked first, so a task linked to it after the count waits and then sees it
+ * archived (`isClientLinkable`).
+ */
+export async function archiveClient(
+  tx: TenantQuery,
+  clientId: string,
+  actorId: string,
+): Promise<AccessDecision<string>> {
+  const rows = await tx.query<{ readonly archived: boolean }>(
+    `select archived_at is not null as archived from public.clients
+      where business_id = $1 and id = $2::uuid for update`,
+    [tx.businessId, clientId],
+  );
+  const row = rows[0];
+  if (row === undefined) return { ok: false, refusal: notFound() };
+  if (row.archived) {
+    return {
+      ok: false,
+      refusal: refuseCommand(
+        'CLIENT_ALREADY_ARCHIVED',
+        ['clientId'],
+        ['This client is archived already.', 'Send client.unarchive to bring it back.'],
+      ),
+    };
+  }
+  const count = await openTasksOf(tx, clientId);
+  if (count > 0) {
+    return {
+      ok: false,
+      refusal: refuseCommand(
+        'CLIENT_HAS_OPEN_TASKS',
+        ['clientId'],
+        [
+          `This client has ${String(count)} open ${count === 1 ? 'task' : 'tasks'}.`,
+          'Complete, cancel or trash them, or link them to another client, first.',
+        ],
+      ),
+    };
+  }
+  await tx.query(
+    `update public.clients set archived_at = now(), archived_by_actor_id = $3
+      where business_id = $1 and id = $2::uuid`,
+    [tx.businessId, clientId, actorId],
+  );
+  return { ok: true, value: clientId };
+}
+
+/** Bring an archived client of this business back to its lists. */
+export async function unarchiveClient(
+  tx: TenantQuery,
+  clientId: string,
+): Promise<AccessDecision<string>> {
+  const rows = await tx.query<{ readonly archived: boolean }>(
+    `select archived_at is not null as archived from public.clients
+      where business_id = $1 and id = $2::uuid for update`,
+    [tx.businessId, clientId],
+  );
+  const row = rows[0];
+  if (row === undefined) return { ok: false, refusal: notFound() };
+  if (!row.archived) {
+    return {
+      ok: false,
+      refusal: refuseCommand(
+        'CLIENT_NOT_ARCHIVED',
+        ['clientId'],
+        ['This client is not archived.', 'Read client.list for the clients this business has.'],
+      ),
+    };
+  }
+  await tx.query(
+    `update public.clients set archived_at = null, archived_by_actor_id = null
+      where business_id = $1 and id = $2::uuid`,
+    [tx.businessId, clientId],
+  );
+  return { ok: true, value: clientId };
 }

@@ -158,10 +158,10 @@ function ChangePrivacy(props: {
   readonly onSet: (body: Readonly<Record<string, unknown>>, name: string) => void;
 }): ReactElement {
   const form = usePrivacyForm(props.result);
-  const clients = props.result.clientRecords.map((each) => ({
-    value: each.clientId,
-    label: each.name,
-  }));
+  // An archived client keeps its row below but is never offered here (#2209).
+  const clients = props.result.clientRecords
+    .filter((each) => each.archived !== true)
+    .map((each) => ({ value: each.clientId, label: each.name }));
   const save = (event: FormEvent): void => {
     event.preventDefault();
     const name = clients.find((each) => each.value === form.clientId)?.label;

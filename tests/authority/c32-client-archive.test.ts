@@ -2,8 +2,9 @@
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // A client archived and brought back (#2209): `client.archive` hides a client
-// of this business from `client.list` and from Settings ▸ Access's client
-// picker, and `client.unarchive` undoes it. Both are tracked actions under
+// of this business from `client.list` and marks it archived on the Access
+// read (whose pickers skip it, `tests/surfaces/an-archived-client-is-named-on-
+// access-but-never-offered.test.tsx`), and `client.unarchive` undoes both. Both are tracked actions under
 // `record:manage`, never an agent's. A client with an open task (live, in a
 // state that is neither completed nor cancelled) is refused with the count,
 // and nothing new links a task to an archived client.
@@ -47,12 +48,14 @@ const listed = async (token = harness.world.ada.token, key = 'alpha'): Promise<s
   expect(answer.status, 'client.list').toBe(200);
   return (answer.body['clients'] as readonly { clientId: string }[]).map((c) => c.clientId);
 };
-const picked = async (): Promise<string[]> =>
+/** The client as the Access read carries it: still named, and marked when archived. */
+const onAccess = async (clientId: string): Promise<Record<string, unknown> | undefined> =>
   (
-    (await previewOf(String(harness.world.ada.personId))).clientRecords as readonly {
-      clientId: string;
-    }[]
-  ).map((c) => c.clientId);
+    (await previewOf(String(harness.world.ada.personId))).clientRecords as readonly Record<
+      string,
+      unknown
+    >[]
+  ).find((c) => c['clientId'] === clientId);
 
 /** A fresh task of alpha's linked to `client`, at its revision after the link. */
 const linkedTask = async (client: string, title: string) => {
@@ -67,19 +70,21 @@ const linkedTask = async (client: string, title: string) => {
   return { id: task.id, revision: Number(detailOf(linked)['revision'] ?? linked.body['revision']) };
 };
 
-describe.skipIf(serverUrl === undefined)('client archive (#2209)', () => {
-  it('an archived client leaves client.list and the Access picker, and unarchive brings it back', async () => {
-    const client = await createClient(`Archive Clinic ${randomUUID().slice(0, 6)}`);
+describe.skipIf(serverUrl === undefined)('a client archived and brought back', () => {
+  it('an archived client leaves client.list and is marked on the Access read, and unarchive brings it back', async () => {
+    const name = `Archive Clinic ${randomUUID().slice(0, 6)}`;
+    const client = await createClient(name);
     expect(await listed()).toContain(client);
+    expect(await onAccess(client)).toEqual({ clientId: client, name });
     const done = await archive(client);
     expect(outcome(done)).toEqual({ status: 200, code: 'ok' });
     expect(detailOf(done)['clientId']).toBe(client);
     expect(await listed()).not.toContain(client);
-    expect(await picked()).not.toContain(client);
+    expect(await onAccess(client)).toEqual({ clientId: client, name, archived: true });
     const back = await unarchive(client);
     expect(outcome(back)).toEqual({ status: 200, code: 'ok' });
     expect(await listed()).toContain(client);
-    expect(await picked()).toContain(client);
+    expect(await onAccess(client)).toEqual({ clientId: client, name });
   });
 
   it('each is audited as its own tracked action with the actor', async () => {

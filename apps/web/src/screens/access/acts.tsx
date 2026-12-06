@@ -53,7 +53,10 @@ export function GiveAccess(props: {
   const chosen = people.find((person) => person.personId === holder);
   const over = [
     { value: WHOLE_BUSINESS, label: 'The whole business' },
-    ...props.result.clientRecords.map((each) => ({ value: each.clientId, label: each.name })),
+    // An archived client is named on its grants but never offered (#2209).
+    ...props.result.clientRecords
+      .filter((each) => each.archived !== true)
+      .map((each) => ({ value: each.clientId, label: each.name })),
   ];
   const give = (event: FormEvent): void => {
     event.preventDefault();

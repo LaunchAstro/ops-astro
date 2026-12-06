@@ -10,6 +10,14 @@ export interface ClientView {
   readonly name: string;
 }
 
+/**
+ * A client on the Access read (#2209): an archived one is marked, so a grant
+ * or privacy row over it is still named while no picker offers it.
+ */
+export interface ClientRecordView extends ClientView {
+  readonly archived?: true;
+}
+
 /** The owning task read's client metadata, under the current client grants. */
 export type TaskClientSummary =
   | { readonly kind: 'none' }

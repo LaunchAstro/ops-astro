@@ -797,7 +797,8 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
     authority: 'holds-any-grant',
     outsiderNotFound: false,
     async serve(tx, session) {
-      const clients = await clientsReached(tx, subjectsOf(session));
+      // An archived client is left out: this is the list a client is picked from (#2209).
+      const clients = await clientsReached(tx, subjectsOf(session), null, true);
       if (clients === null) return NO_GRANT_AT_ALL;
       return { ok: true, clients };
     },
