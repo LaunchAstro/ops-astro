@@ -3790,8 +3790,9 @@ none, sets `clients.archived_at` and `archived_by_actor_id`; with any it is
 client leaves `client.list`; `access.read` still carries it, marked
 `archived: true`, and Settings ▸ Access offers it in neither picker; a task
 already linked to it still names it. No task is linked to an archived client:
-a client-field write and `task.duplicate` answer it as `NOT_FOUND`, as they do
-a made-up client. `client.unarchive` clears both columns. Archiving an archived
+a client-field write, `task.duplicate` and `onboarding.start` answer it as
+`NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
+linked to it is `NOT_FOUND` on `client` (a subtask carries its parent's client). `client.unarchive` clears both columns. Archiving an archived
 client is `CLIENT_ALREADY_ARCHIVED` 409 and unarchiving a live one
 `CLIENT_NOT_ARCHIVED` 409. A client of another business answers as a made-up
 one. A client is never deleted.
