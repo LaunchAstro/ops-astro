@@ -4,6 +4,7 @@
 
 import { StyledSelect } from '@launchastro/ui';
 import type { ReactElement } from 'react';
+import { DraftField } from './DraftField.tsx';
 
 export interface Choice {
   readonly id: string;
@@ -21,10 +22,7 @@ export function Select(props: {
   readonly onFocus?: () => void;
 }): ReactElement {
   return (
-    <div className="field">
-      <label className="tf__k" htmlFor={props.id}>
-        {props.label}
-      </label>
+    <DraftField id={props.id} label={props.label}>
       <StyledSelect
         id={props.id}
         className="input"
@@ -42,6 +40,6 @@ export function Select(props: {
           </option>
         ))}
       </StyledSelect>
-    </div>
+    </DraftField>
   );
 }

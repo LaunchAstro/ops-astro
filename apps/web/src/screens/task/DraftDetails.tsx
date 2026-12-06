@@ -27,6 +27,7 @@ import {
   type TaskBoardResult,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import { DraftField } from './DraftField.tsx';
 import type { TaskDraft } from './task-draft.ts';
 import { Select, type Choice } from './DraftSelect.tsx';
 
@@ -94,10 +95,7 @@ function Words(
   },
 ): ReactElement {
   return (
-    <div className="field">
-      <label className="tf__k" htmlFor={props.id}>
-        {props.label}
-      </label>
+    <DraftField id={props.id} label={props.label}>
       <textarea
         id={props.id}
         className="input"
@@ -107,7 +105,7 @@ function Words(
           props.put({ [props.field]: event.target.value });
         }}
       />
-    </div>
+    </DraftField>
   );
 }
 
