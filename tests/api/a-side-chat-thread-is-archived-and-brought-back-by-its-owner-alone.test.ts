@@ -85,8 +85,12 @@ describe.skipIf(serverUrl === undefined)('side-chat thread archive', () => {
     const id = await started(w, w.owner, { body: 'bring me back' });
     const newer = await started(w, w.owner, { body: 'busier since' });
     // The two activities set apart by an hour, so the row's order is theirs alone.
+    // Its start moves back with it: activity never precedes creation
+    // (conversations_activity_after_creation).
     await w.fixture.db.admin.execute(
-      `update public.conversations set last_activity_at = now() - interval '2 hours' where id = $1`,
+      `update public.conversations
+          set created_at = now() - interval '3 hours', last_activity_at = now() - interval '2 hours'
+        where id = $1`,
       [id],
     );
     const activity = (await stored(id))['last_activity_at'];
