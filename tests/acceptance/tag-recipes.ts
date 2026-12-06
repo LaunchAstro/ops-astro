@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The positive control recipes for the three tag commands and the vocabulary
-// read (MP-4-11), kept beside `role-case-positive-body.ts`, which places them
+// The positive control recipes for the tag commands and the vocabulary read
+// (MP-4-11, and #2209's archive and unarchive), kept beside `role-case-positive-body.ts`, which places them
 // in its table.
 //
 // A harness, not a suite: nothing here runs on its own.
@@ -18,7 +18,8 @@ interface TagContext {
 
 type Prepared = { readonly body: Record<string, unknown> };
 
-type TagCommand = 'tag.create' | 'task.add_tag' | 'task.remove_tag' | 'tag.list';
+type TagCommand =
+  'tag.create' | 'task.add_tag' | 'task.remove_tag' | 'tag.list' | 'tag.archive' | 'tag.unarchive';
 
 /** A fresh name each call: the vocabulary takes a name once. */
 const freshName = (): string => `tag ${randomUUID().slice(0, 8)}`;
@@ -46,5 +47,26 @@ export function tagRecipes(
       return { body };
     },
     'tag.list': () => Promise.resolve({ body: {} }),
+    'tag.archive': async () => ({ body: { tagId: await tag() } }),
+    'tag.unarchive': async () => {
+      const body = { tagId: await tag() };
+      const archived = await context.asPerson('tag.archive', body);
+      if (archived.code !== 'ok') throw new Error(`matrix: tag.archive refused ${archived.code}`);
+      return { body };
+    },
   };
+}
+
+/** A tag of another business, written as its own admin would have (#2209's crossings). */
+export async function seedForeignTag(
+  admin: { execute(sql: string, values: readonly unknown[]): Promise<unknown> },
+  business: string,
+  by: { readonly actorId: string | null },
+): Promise<string> {
+  const tagId = randomUUID();
+  await admin.execute(
+    `insert into public.tags (business_id, id, name, actor_id) values ($1, $2, $3, $4)`,
+    [business, tagId, freshName(), by.actorId],
+  );
+  return tagId;
 }

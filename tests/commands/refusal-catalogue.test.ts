@@ -238,6 +238,8 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['TASK_NOT_DELETABLE', 409, 'caller'],
   ['DELETE_REQUEST_PENDING', 409, 'caller'],
   ['DELETE_REQUEST_NOT_PENDING', 409, 'caller'],
+  ['TAG_ARCHIVED', 409, 'caller'],
+  ['TAG_NOT_ARCHIVED', 409, 'caller'],
 ];
 
 /**

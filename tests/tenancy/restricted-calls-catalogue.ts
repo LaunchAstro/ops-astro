@@ -62,6 +62,12 @@ const COLUMN_UPDATES: readonly {
     from: '20261003000423',
     columns: ['handles_health', 'model_egress', 'model_providers', 'no_agent_edits'],
   },
+  // #2209: a tag archived and brought back, by `tag.archive` and `tag.unarchive`.
+  {
+    table: 'public.tags',
+    from: '20261206080500',
+    columns: ['archived_at', 'archived_by_actor_id'],
+  },
 ];
 
 /**

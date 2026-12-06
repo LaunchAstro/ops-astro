@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Tags (MP-4-11, CS-4.20, CS-4.21): the three tag commands over the tag store
-// (`core-records/src/tasks/tags.ts`).
+// Tags (MP-4-11, CS-4.20, CS-4.21; #2209): the tag commands over the tag
+// store (`core-records/src/tasks/tags.ts`).
 //
 // - `tag.create`: the envelope has asked `tag:write` of the business. A name
 //   the business already has, in any case, is `UNIQUE_VALUE_TAKEN`.
@@ -11,17 +11,24 @@
 //   vocabulary is `NOT_FOUND` on `tagId`, the answer a tag that does not exist
 //   gets, so a refusal never says whether another business has it. Both answer
 //   with the task, so the audit event's subject is the task: a tag on it, or
-//   one taken off, is the task's content to the client lock (S0-5).
+//   one taken off, is the task's content to the client lock (S0-5). An
+//   archived tag is `TAG_ARCHIVED` to an add; it still comes off a task.
+// - `tag.archive` and `tag.unarchive` (#2209): the envelope has asked
+//   `tag:manage` of the business, a person's key only. An archived tag leaves
+//   the vocabulary `tag.list` reads and no task takes it; unarchive brings it
+//   back. A tag of another business, or none, is `NOT_FOUND` on `tagId`.
 //
 // Choosing a tag is always one of these commands: typed text is never a tag
 // until it is created or chosen.
 
 import {
   addTaskTag,
+  archiveTag,
   createTag,
   removeTaskTag,
   TAG_NAME_LIMIT,
   tagNameOf,
+  unarchiveTag,
 } from '../../../core-records/src/index.ts';
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import { refuseCommand } from './refusal.ts';
@@ -36,6 +43,9 @@ const NO_TASK = refused(
 );
 const NO_TAG = refused(
   refuseCommand('NOT_FOUND', ['tagId'], ['No tag of this business carries that identifier.']),
+);
+const ARCHIVED = refused(
+  refuseCommand('TAG_ARCHIVED', ['tagId'], ['This tag is archived. Unarchive it to use it again.']),
 );
 
 /** `tag.create`: a new name in the business's vocabulary. */
@@ -60,7 +70,11 @@ export async function createTagNamed(
       refuseCommand(
         'UNIQUE_VALUE_TAKEN',
         ['name'],
-        ['This business already has that tag. Choose it from the list instead.'],
+        [
+          made.archived
+            ? 'This business has that tag archived. Unarchive it to use it again.'
+            : 'This business already has that tag. Choose it from the list instead.',
+        ],
       ),
     );
   }
@@ -79,6 +93,7 @@ export async function addTagToTask(
   const added = await addTaskTag(tx, { taskId, tagId, actorId: context.session.actorId });
   if (added === 'no-task') return NO_TASK;
   if (added === 'no-tag') return NO_TAG;
+  if (added === 'archived') return ARCHIVED;
   if (added === 'carried') {
     return refused(
       refuseCommand('UNIQUE_VALUE_TAKEN', ['tagId'], ['This task already carries that tag.']),
@@ -100,4 +115,30 @@ export async function removeTagFromTask(
   if (removed === 'no-task') return NO_TASK;
   if (removed === 'not-carried') return NO_TAG;
   return applied(taskId, null, { tagId });
+}
+
+/** `tag.archive`: the tag set aside; tasks carrying it keep it. */
+export async function archiveTagNamed(
+  tx: TenantQuery,
+  context: TagContext,
+  tagId: string,
+): Promise<HandlerOutcome> {
+  const done = await archiveTag(tx, { tagId, actorId: context.session.actorId });
+  if (done === 'no-tag') return NO_TAG;
+  if (done === 'already') return ARCHIVED;
+  return applied(null, null, { tagId });
+}
+
+/** `tag.unarchive`: the tag back in the vocabulary. */
+export async function unarchiveTagNamed(
+  tx: TenantQuery,
+  _context: TagContext,
+  tagId: string,
+): Promise<HandlerOutcome> {
+  const done = await unarchiveTag(tx, { tagId });
+  if (done === 'no-tag') return NO_TAG;
+  if (done === 'not-archived') {
+    return refused(refuseCommand('TAG_NOT_ARCHIVED', ['tagId'], ['This tag is not archived.']));
+  }
+  return applied(null, null, { tagId });
 }

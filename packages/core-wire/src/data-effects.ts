@@ -22,6 +22,7 @@ import { WAYFINDER_EFFECTS } from './data-effects-wayfinder.ts';
 import { INVITATION_EFFECTS } from './data-effects-invitations.ts';
 import { LIVE_CORRECTION_EFFECTS } from './data-effects-live-correction.ts';
 import { LAUNCH_EFFECTS } from './data-effects-launch.ts';
+import { TAG_EFFECTS } from './data-effects-tags.ts';
 import { MODEL_CALL_EFFECTS, RUN_END_EFFECTS, STOP } from './data-effects-runs.ts';
 import { SECTION_EFFECTS } from './data-effects-sections.ts';
 import { DELETE_REQUEST_EFFECTS } from './data-effects-delete-request.ts';
@@ -112,17 +113,13 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'task.queue': READ,
   // The reader's own to-dos (MP-7-1) and the tag vocabulary (MP-4-11).
   'task.todos': READ,
-  'tag.list': READ,
   // Time entries (MP-4-6) hold the task's id.
   'time.start': writing(client('time_entries')),
   'time.stop': writing(client('time_entries')),
   'time.log': writing(client('time_entries')),
   'time.set_note': writing(client('time_entries')),
   'time.delete': writing(client('time_entries')),
-  // A name in the business's vocabulary, and a task's tags (MP-4-11).
-  'tag.create': writing(business('tags')),
-  'task.add_tag': writing(client('task_tags')),
-  'task.remove_tag': writing(client('task_tags')),
+  ...TAG_EFFECTS,
   // A person's own agent (Assign to AI): an actor of the business.
   'agent.create': writing(business('actors')),
   'agent.rename': writing(business('actors')),

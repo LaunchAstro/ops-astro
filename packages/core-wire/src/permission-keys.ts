@@ -6,6 +6,7 @@
 // catalogue does not list (the reads' `task:read`, `person:read`,
 // `settings:read`, `session:read`, and `preset:manage`), and `agent:assign`:
 // directing every agent of the business, not only one's own (Assign to AI).
+// `tag:manage` archives and unarchives a tag of the vocabulary (#2209).
 // A key added to the catalogue is added here in the same change.
 //
 // Three keys are self-scoped, so they are never granted. Every signed-in person
@@ -49,7 +50,7 @@ const CATALOGUE: Readonly<Record<string, readonly string[]>> = {
   settings: ['decide', 'manage', 'read', 'write'],
   skill: ['decide', 'manage', 'read', 'write'],
   spend: ['decide'],
-  tag: ['write'],
+  tag: ['manage', 'write'],
   task: ['assign', 'comment', 'decide', 'manage', 'read', 'share', 'write'],
   time: ['write'],
 };

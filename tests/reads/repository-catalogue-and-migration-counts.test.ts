@@ -19,11 +19,11 @@ it('the carriage upgrade contains four migrations in its reserved interval', () 
   expect(carriage).toHaveLength(4);
 });
 
-it('the exported catalogue contains the 209 operations covered by the audit matrix', () => {
-  expect(COMMAND_SURFACE).toHaveLength(209);
+it('the exported catalogue contains the 211 operations covered by the audit matrix', () => {
+  expect(COMMAND_SURFACE).toHaveLength(211);
 });
 
-it('the timing matrix covers 143 identifier-bearing operations', () => {
+it('the timing matrix covers 145 identifier-bearing operations', () => {
   const targetFree = new Set(TARGET_FREE.map(([name]) => name));
-  expect(COMMAND_SURFACE.filter((entry) => !targetFree.has(entry.name))).toHaveLength(143);
+  expect(COMMAND_SURFACE.filter((entry) => !targetFree.has(entry.name))).toHaveLength(145);
 });

@@ -75,8 +75,10 @@ export const GRANTS_BY_ROLE: Readonly<
     // Time tracking (MP-4-6) asks `time:write`: the owner's and
     // administrators', and a member's only where granted.
     ['time', 'write'],
-    // Tags (MP-4-11) ask `tag:write` for a new name in the vocabulary.
+    // Tags (MP-4-11) ask `tag:write` for a new name in the vocabulary, and
+    // `tag:manage` to archive one or bring it back (#2209).
     ['tag', 'write'],
+    ['tag', 'manage'],
     // Settings ▸ Access (C32): the owner and administrators hold
     // `access:manage` on install (the key catalogue's default holders).
     ['access', 'manage'],

@@ -77,6 +77,10 @@
 // in each table that lists it, and a person handler that refuses.
 // The nineteenth is #2523's `task.trash` handing on its optional
 // `onlyRecords` to `trashTask`; nothing else moved.
+// The twentieth is #2209's `tag.archive` and `tag.unarchive`: untargeted
+// person writes under `tag:manage` that no agent reaches, one row each in the
+// tables that list every write, every untargeted one or every operation with
+// no expected revision.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -382,6 +386,8 @@ vi.mock('../../packages/core-commands/src/commands/tasks-tags.ts', async (origin
   createTagNamed: recorder('createTagNamed'),
   addTagToTask: recorder('addTagToTask'),
   removeTagFromTask: recorder('removeTagFromTask'),
+  archiveTagNamed: recorder('archiveTagNamed'),
+  unarchiveTagNamed: recorder('unarchiveTagNamed'),
 }));
 vi.mock('../../packages/core-commands/src/commands/agents.ts', async (original) => ({
   ...(await original<object>()),
@@ -636,6 +642,8 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'task.restart': ['recordId', 'lineageId'],
   'task.restore': ['batchId'],
   'tag.create': [],
+  'tag.archive': ['tagId'],
+  'tag.unarchive': ['tagId'],
   'docs.create_folder': ['parentId', 'taskId'],
   'docs.create_page': ['folderId', 'taskId'],
   'docs.update_page': ['pageId', 'folderId', 'taskId'],
@@ -791,8 +799,10 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'settings.set_priority_stages',
   'settings.set_retention_window',
   'settings.set_single_operator',
+  'tag.archive',
   'tag.create',
   'tag.list',
+  'tag.unarchive',
   'task.accept_plan',
   'task.add_tag',
   'task.bin',
@@ -1240,6 +1250,8 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'time.set_note', operationId: 'op', entryId: 'e-note', note: 'n-note' },
   { command: 'time.delete', operationId: 'op', entryId: 'e-delete' },
   { command: 'tag.create', operationId: 'op', name: 'n-tag' },
+  { command: 'tag.archive', operationId: 'op', tagId: 'g-archive' },
+  { command: 'tag.unarchive', operationId: 'op', tagId: 'g-unarchive' },
   { command: 'docs.create_folder', operationId: 'op', name: 'n-folder' },
   { command: 'docs.create_page', operationId: 'op', folderId: 'f-page', title: 't', body: 'b' },
   { command: 'docs.update_page', operationId: 'op', pageId: 'p-update', expectedVersion: 1 },
@@ -1449,6 +1461,8 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'time.set_note': ['setEntryNote', 'e-note', 'n-note'],
   'time.delete': ['deleteEntry', 'e-delete'],
   'tag.create': ['createTagNamed', 'n-tag'],
+  'tag.archive': ['archiveTagNamed', 'g-archive'],
+  'tag.unarchive': ['unarchiveTagNamed', 'g-unarchive'],
   'docs.create_folder': ['fileDocsFolder', 'request'],
   'docs.create_page': ['fileDocsPage', 'request'],
   'docs.update_page': ['reviseDocsPage', 'request'],
