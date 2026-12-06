@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- 20261206075000 client archive (#2209): a client of the business set aside
+-- 20261206081000 client archive (#2209): a client of the business set aside
 -- and brought back, by `client.archive` and `client.unarchive` under
 -- `record:manage`. An archived client is kept whole, its tasks and grants
 -- untouched, left out of `client.list` and marked archived on the Access
