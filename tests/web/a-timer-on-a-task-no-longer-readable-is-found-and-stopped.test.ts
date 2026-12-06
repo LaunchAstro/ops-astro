@@ -65,7 +65,7 @@ function controller(answer: (path: string) => Response | Promise<Response>) {
     new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch }),
     () => true,
   );
-  return { timer, sent };
+  return { timer, sent, fetch };
 }
 
 it('finds the own timer on a task no longer readable, by its id alone, and Stop sends its exact entry', async () => {
@@ -154,4 +154,67 @@ it('an answer that arrives after a Start began cannot replace the new binding', 
   await flush();
   expect(timer.snapshot().binding?.task.id).toBe(ID);
   expect(timer.snapshot().binding?.running?.entryId).toBe('entry-b');
+});
+
+it('an answer that arrives after a Start and its Stop cannot bring the stopped timer back', async () => {
+  let release = noRelease;
+  const { timer, sent } = controller((path) => {
+    if (path.endsWith('/time/running'))
+      return new Promise<Response>((resolve) => {
+        release = resolve;
+      });
+    if (path.endsWith('/time/start'))
+      return json({
+        recordId: null,
+        revision: null,
+        detail: { entryId: 'entry-b', startedAt: START },
+      });
+    return json({ recordId: null, revision: null, detail: { entryId: 'entry-b', minutes: 1 } });
+  });
+  const recovering = timer.recover();
+  timer.start({ id: ID });
+  await flush();
+  timer.stop();
+  await flush();
+  expect(timer.snapshot().binding).toBeNull();
+  release(running(OTHER));
+  await recovering;
+  await flush();
+  expect(timer.snapshot().binding).toBeNull();
+  expect(sent.filter((one) => one.path.endsWith('/task/read'))).toHaveLength(0);
+});
+
+it('an answer that arrives after a new sign-in cannot bind the timer', async () => {
+  let release = noRelease;
+  const { timer, fetch } = controller((path) =>
+    path.endsWith('/time/running')
+      ? new Promise<Response>((resolve) => {
+          release = resolve;
+        })
+      : denied(),
+  );
+  const recovering = timer.recover();
+  timer.rebind(new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch }));
+  release(running(OTHER));
+  await recovering;
+  await flush();
+  expect(timer.snapshot().binding).toBeNull();
+});
+
+it('holds nothing of the task but its id while the label read is still unanswered', async () => {
+  let release = noRelease;
+  const { timer } = controller((path) =>
+    path.endsWith('/time/running')
+      ? running(ID)
+      : new Promise<Response>((resolve) => {
+          release = resolve;
+        }),
+  );
+  await timer.recover();
+  await flush();
+  const bound = { task: { id: ID }, running: { entryId: 'entry-a', startedAt: START } };
+  expect(timer.snapshot().binding).toStrictEqual(bound);
+  release(denied());
+  await flush();
+  expect(timer.snapshot().binding).toStrictEqual(bound);
 });
