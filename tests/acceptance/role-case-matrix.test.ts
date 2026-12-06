@@ -79,6 +79,9 @@ const INBOX_SELF: ReadonlySet<string> = new Set([
   'notifications.set_channel',
 ]);
 
+/** The caller's own time reads: the running timer (#636) and the week's entries (#2535). */
+const OWN_TIME_READS: ReadonlySet<string> = new Set(['time.running', 'time.mine']);
+
 /**
  * The team conversation rows that ask the caller's own membership first: the
  * read marker (C71-D) and a group's rename, members and leave (C71-G); and an
@@ -354,11 +357,11 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           except(caller.name, 'e-no-grant', declaration.name, chatOwn);
           continue;
         }
-        if (declaration.name === 'time.running' && grants !== undefined) {
-          // The caller's own running timer (#636): self-scoped, and like
-          // `session.capabilities` and `time.stop` it asks a live grant of any
-          // kind. `noah`, holding nothing, is refused; a member holding any
-          // grant is served their own timer, which names nobody else.
+        if (OWN_TIME_READS.has(declaration.name) && grants !== undefined) {
+          // The caller's own running timer (#636) and own time entries (#2535):
+          // self-scoped, and like `session.capabilities` they ask a live grant
+          // of any kind. `noah`, holding nothing, is refused; a member holding
+          // any grant is served their own, which names nobody else.
           // eslint-disable-next-line no-await-in-loop
           const own = await call(
             harness.world.api,
