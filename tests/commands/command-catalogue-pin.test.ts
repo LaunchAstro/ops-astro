@@ -121,6 +121,11 @@ vi.mock('../../packages/core-commands/src/commands/conversation-tabs.ts', async 
   setConversationScope: recorder('setConversationScope'),
   setModel: recorder('setModel'),
 }));
+vi.mock('../../packages/core-commands/src/commands/conversation-archive.ts', async (original) => ({
+  ...(await original<object>()),
+  archiveConversation: recorder('archiveConversation'),
+  unarchiveConversation: recorder('unarchiveConversation'),
+}));
 vi.mock('../../packages/core-commands/src/commands/session-end.ts', async (original) => ({
   ...(await original<object>()),
   endOwnSession: recorder('endOwnSession'),
@@ -563,9 +568,11 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'client.archive': ['clientId'],
   'client.unarchive': ['clientId'],
   'conversation.message': ['conversationId'],
+  'conversation.archive': ['conversationId'],
   'conversation.rename': ['conversationId'],
   'conversation.set_model': ['conversationId'],
   'conversation.set_scope': ['conversationId'],
+  'conversation.unarchive': ['conversationId'],
   'conversation.start': [],
   'delegation.revoke': [],
   'credential.issue': [],
@@ -706,6 +713,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'connection.signal',
   'connector.repair',
   'conversation.allowance',
+  'conversation.archive',
   'conversation.list',
   'conversation.message',
   'conversation.models',
@@ -714,6 +722,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'conversation.set_model',
   'conversation.set_scope',
   'conversation.start',
+  'conversation.unarchive',
   'credential.issue',
   'credential.revoke',
   'definition.attribution',
@@ -1226,6 +1235,8 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'conversation.rename', operationId: 'op', conversationId: 'c', title: 'Renamed' },
   { command: 'conversation.set_scope', operationId: 'op', conversationId: 'c', page: null },
   { command: 'conversation.set_model', operationId: 'op', conversationId: 'c', model: null },
+  { command: 'conversation.archive', operationId: 'op', conversationId: 'c' },
+  { command: 'conversation.unarchive', operationId: 'op', conversationId: 'c' },
   { command: 'model.call', operationId: 'op' },
   { command: 'run.end', operationId: 'op' },
   {
@@ -1461,6 +1472,8 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'conversation.rename': ['renameConversation', 'request'],
   'conversation.set_scope': ['setConversationScope', 'request'],
   'conversation.set_model': ['setModel', 'request'],
+  'conversation.archive': ['archiveConversation', 'request'],
+  'conversation.unarchive': ['unarchiveConversation', 'request'],
   'model.call': ['refuseModelCallAsPerson', 'request'],
   'run.end': ['refuseRunEndAsPerson', 'request'],
   'run.top_up': ['topUpOnRun', 'request'],

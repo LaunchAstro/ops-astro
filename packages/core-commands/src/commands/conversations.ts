@@ -210,11 +210,51 @@ export const PURGED: CommandRefusal = refuseCommand(
   ],
 );
 
+/** #2209 C: an archived thread takes nothing new until its owner brings it back. */
+export const ARCHIVED: CommandRefusal = refuseCommand(
+  'TRANSITION_NOT_PERMITTED',
+  [],
+  [
+    'This conversation is archived; it takes no message, title, page or model while it is.',
+    'Unarchive it first (conversation.unarchive), or start a new conversation.',
+  ],
+);
+
 const BODY_INVALID: CommandRefusal = refuseCommand(
   'FIELD_VALUE_INVALID',
   ['body'],
   [`Send the message as body, 1 to ${BODY_LIMIT} characters.`],
 );
+
+/** The thread a message goes to, locked: its task scope and page, or why it takes none. */
+async function lockedForMessage(
+  tx: TenantQuery,
+  context: CommandContext,
+  conversationId: string,
+): Promise<CommandRefusal | { readonly scope: string | null; readonly address: string | null }> {
+  // The row lock orders this message against the wrap-up and the purge, which
+  // take the same lock: a message never lands in a body being purged. The race
+  // tests wait on this select's text ('body_purged_at, scope_record_id from
+  // conversations'), so archived_at leads the column list.
+  const rows = await tx.query<{
+    readonly owner_actor_id: string;
+    readonly body_purged_at: Date | null;
+    readonly scope_record_id: string | null;
+    readonly page_address: string | null;
+    readonly archived_at: Date | null;
+  }>(
+    `select archived_at, owner_actor_id, page_address, body_purged_at, scope_record_id from conversations
+      where business_id = $1 and id = $2
+      for update`,
+    [tx.businessId, conversationId],
+  );
+  const conversation = rows[0];
+  if (conversation === undefined) return refuseNotFound();
+  if (conversation.owner_actor_id !== context.session.actorId) return NOT_YOURS;
+  if (conversation.body_purged_at !== null) return PURGED;
+  if (conversation.archived_at !== null) return ARCHIVED;
+  return { scope: conversation.scope_record_id, address: conversation.page_address };
+}
 
 export async function messageConversation(
   tx: TenantQuery,
@@ -223,25 +263,10 @@ export async function messageConversation(
 ): Promise<HandlerOutcome> {
   if (!bounded(fields.body, BODY_LIMIT)) return refused(BODY_INVALID);
   if (!isIdentifier(fields.conversationId)) return refused(refuseNotFound());
-  // The row lock orders this message against the wrap-up and the purge, which
-  // take the same lock: a message never lands in a body being purged.
-  const rows = await tx.query<{
-    readonly owner_actor_id: string;
-    readonly body_purged_at: Date | null;
-    readonly scope_record_id: string | null;
-    readonly page_address: string | null;
-  }>(
-    `select owner_actor_id, page_address, body_purged_at, scope_record_id from conversations
-      where business_id = $1 and id = $2
-      for update`,
-    [tx.businessId, fields.conversationId],
-  );
-  const conversation = rows[0];
-  if (conversation === undefined) return refused(refuseNotFound());
-  if (conversation.owner_actor_id !== context.session.actorId) return refused(NOT_YOURS);
-  if (conversation.body_purged_at !== null) return refused(PURGED);
-  const { scope_record_id: scope, page_address: address } = conversation;
-  const pageRefused = await waitsFirst(tx, context.session, await pageTaskOf(tx, scope, address));
+  const locked = await lockedForMessage(tx, context, fields.conversationId);
+  if (isCommandRefusal(locked)) return refused(locked);
+  const page = await pageTaskOf(tx, locked.scope, locked.address);
+  const pageRefused = await waitsFirst(tx, context.session, page);
   const messageId = randomUUID();
   // Stamped after the row lock, so messages list in the order kept (#444).
   // The grant the door asked is asked again at that clock: one that lapsed

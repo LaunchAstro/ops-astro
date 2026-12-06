@@ -147,6 +147,8 @@ export interface ConversationReadResult {
     readonly createdAt: string;
     readonly lastActivityAt: string;
     readonly bodyPurgedAt: string | null;
+    /** Off the tab row since (#2209 C), or null while it is on it. */
+    readonly archivedAt: string | null;
   };
   /** The body, or null once it has purged: the address then answers the wrap-up. */
   readonly messages: readonly ConversationMessageView[] | null;

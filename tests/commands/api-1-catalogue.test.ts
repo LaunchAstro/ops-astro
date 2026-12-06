@@ -36,6 +36,7 @@ const HANDLER_FILES = [
   'handlers-delete-request.ts',
   'handlers-clients.ts',
   'handlers-tags.ts',
+  'handlers-sections.ts',
 ];
 const NAMESPACES = new Set(COMMAND_SURFACE.map((one) => one.name.split('.')[0] as string));
 

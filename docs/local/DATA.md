@@ -1080,6 +1080,13 @@ any call; the call records the model the answer named (`model_calls.model_id`).
 The table's grants already cover it, and the purge keeps it, as it keeps the
 title and the page.
 
+`conversations.archived_at` (#2209 C) is when its owner took the thread off
+the tab row with `conversation.archive`, null while it is on it;
+`conversation.unarchive` clears it. `conversation.list` leaves out a thread
+where it is set, and the message, rename, page and model writes refuse one.
+Nothing else reads it: the read at its address, the wrap-up and the purge
+treat an archived thread as before, and the purge keeps the column.
+
 ## A client's site (20261013051839, C80)
 
 `party_sites` holds one row per client whose website a live correction may

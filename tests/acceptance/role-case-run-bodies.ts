@@ -4,6 +4,7 @@
 // conversation, beside role-case-positive-body.ts to keep that file
 // under the line limit. Moved whole from its switch: same bodies, same order.
 
+import { randomUUID } from 'node:crypto';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { REPLAY_MODEL_WINDOW } from '../../packages/core-connectors/src/index.ts';
 import { ownConversation } from './foreign-conversation.ts';
@@ -31,6 +32,8 @@ type ConversationCommand = Extract<
   | 'conversation.set_scope'
   | 'conversation.models'
   | 'conversation.set_model'
+  | 'conversation.archive'
+  | 'conversation.unarchive'
 >;
 
 /** The admin's own conversation's commands (AW-03, MP-7-11, CS-7.30): `conversationBody`'s. */
@@ -44,6 +47,8 @@ const CONVERSATION_COMMANDS: readonly ConversationCommand[] = [
   'conversation.set_scope',
   'conversation.models',
   'conversation.set_model',
+  'conversation.archive',
+  'conversation.unarchive',
 ];
 
 export const isConversationCommand = (name: string): name is ConversationCommand =>
@@ -75,6 +80,19 @@ export async function leaseBody(name: LeaseCommand, context: BodyContext): Promi
       return { body: { attemptId: applied.attemptId } };
     }
   }
+}
+
+/** A conversation of the admin's own, archived, for `conversation.unarchive`'s positive body. */
+async function archivedConversation(context: BodyContext): Promise<string> {
+  const conversationId = await ownConversation(context);
+  const archived = await context.asPerson('conversation.archive', {
+    operationId: randomUUID(),
+    conversationId,
+  });
+  if (archived.status !== 200) {
+    throw new Error(`matrix: conversation.archive answered ${String(archived.status)}`);
+  }
+  return conversationId;
 }
 
 export async function conversationBody(
@@ -114,5 +132,10 @@ export async function conversationBody(
       return {
         body: { conversationId: await ownConversation(context), model: REPLAY_MODEL_WINDOW.model },
       };
+    // #2209 C: a thread off the tab row, and an archived one back on it.
+    case 'conversation.archive':
+      return { body: { conversationId: await ownConversation(context) } };
+    case 'conversation.unarchive':
+      return { body: { conversationId: await archivedConversation(context) } };
   }
 }

@@ -480,6 +480,9 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       conversationId,
       model: null,
     }));
+    for (const op of ['conversation.archive', 'conversation.unarchive'] as const) {
+      byAda(op, 'conversationId', conversation, (conversationId) => ({ conversationId }));
+    }
     // C39-T: bravo's pending invitation, resent or revoked from alpha.
     const invitation = await foreignInvitation(w.h.world.db.admin, w.h.world.bravo);
     for (const op of ['invitation.resend', 'invitation.revoke'] as const) {
@@ -777,11 +780,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 147 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 149 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(147);
-    expect(names).toHaveLength(147);
+    expect(new Set(names).size, 'distinct operations').toBe(149);
+    expect(names).toHaveLength(149);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

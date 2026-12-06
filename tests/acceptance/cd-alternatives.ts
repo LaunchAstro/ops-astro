@@ -94,6 +94,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'conversation.set_scope': ['conversationId', 'conversation'],
   'conversation.models': ['conversationId', 'conversation'],
   'conversation.set_model': ['conversationId', 'conversation'],
+  'conversation.archive': ['conversationId', 'conversation'],
+  'conversation.unarchive': ['conversationId', 'conversation'],
   'run.top_up': ['runId and recordId', 'control'],
   'run.end_at_budget_stop': ['runId and recordId', 'control'],
   'run.revise_state': ['runId and recordId', 'control'],
