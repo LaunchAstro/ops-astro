@@ -939,8 +939,8 @@ export interface AccessReadResult {
   readonly team: readonly AccessPerson[];
   readonly clients: readonly AccessPerson[];
   readonly agents: readonly AccessAgent[];
-  /** The business's client records, which a `party` scope in a preview names. */
-  readonly clientRecords: readonly ClientView[];
+  /** The business's client records, which a `party` scope names; archived ones marked (#2209). */
+  readonly clientRecords: readonly (ClientView & { readonly archived?: true })[];
   /** Each client record's privacy settings (C60), in the same order. */
   readonly clientPrivacy: readonly ClientPrivacyView[];
 }

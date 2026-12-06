@@ -17,6 +17,7 @@ import { C35_NAMES, c35PositiveBody } from './c35-bodies.ts';
 import { docsBody } from './docs-recipes.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { invitationBody, isInvitation } from './role-case-invitation-bodies.ts';
+import { archiveBody } from './role-case-access-bodies.ts';
 
 type Body = { readonly body: Readonly<Record<string, unknown>> } | undefined;
 
@@ -69,6 +70,8 @@ export async function tableBody(name: CommandName, context: BodyContext): Promis
     return { body: { connectionId: (await context.brokenConnection?.()) ?? randomUUID() } };
   }
   if (MANDATE_COMMANDS.has(name)) return await mandateBody(name, context);
+  const archive = await archiveBody(name, context);
+  if (archive !== undefined) return archive;
   // #2345: the admin deletes a fresh task with no history.
   if (name === 'task.delete') {
     const task = await context.freshTask('a task for task.delete');

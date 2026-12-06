@@ -13,7 +13,13 @@
 // The business needs no rule of its own here: every lookup is filtered by the
 // business the session set, so another business's parent is not found.
 
-import { checkAuthority, slotOf, subjectsOf, TASK_SPINE } from '../../../core-records/src/index.ts';
+import {
+  checkAuthority,
+  isClientLive,
+  slotOf,
+  subjectsOf,
+  TASK_SPINE,
+} from '../../../core-records/src/index.ts';
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import { isRefused, refused, type HandlerOutcome } from './outcome.ts';
@@ -46,6 +52,30 @@ export async function clientOf(
     [tx.businessId, taskTypeId, taskId, trashed],
   );
   return rows[0]?.client ?? null;
+}
+
+/**
+ * The client a new subtask carries: its parent's, or a refusal when that
+ * client is archived (#2209), which nothing new is linked to, as
+ * `task.set_party` refuses. Never dropped instead: a subtask without its
+ * parent's client would be read by other people than its parent. Read
+ * `for share`, so an archive waiting on the client counts this subtask.
+ */
+export async function inheritedClient(
+  tx: TenantQuery,
+  taskTypeId: string,
+  parentId: string,
+): Promise<string | null | CommandRefusal> {
+  const client = await clientOf(tx, taskTypeId, parentId);
+  if (client === null || (await isClientLive(tx, client))) return client;
+  return refuseCommand(
+    'NOT_FOUND',
+    ['client'],
+    [
+      "The parent task's client is archived, and nothing new is linked to an archived client.",
+      'Unarchive the client with client.unarchive, or create the task under another parent.',
+    ],
+  );
 }
 
 /**

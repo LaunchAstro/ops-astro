@@ -38,6 +38,7 @@ import { SITE_SURFACE } from './surface-site.ts';
 import { LAUNCH_SURFACE } from './surface-launch.ts';
 import { REVIEW_SURFACE } from './surface-review.ts';
 import { DOCS_SURFACE } from './surface-docs.ts';
+import { CLIENT_ARCHIVE_SURFACE } from './surface-clients.ts';
 import { TAG_SURFACE } from './surface-tags.ts';
 import { declare, read, TASK_COLLECTION } from './surface-builders.ts';
 
@@ -482,6 +483,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     authorisedOn: 'target',
     untargetedIdentifiers: ['clientId'],
   }),
+  ...CLIENT_ARCHIVE_SURFACE,
 
   // Custody (C31). `custody:manage` for all three, never an agent (the key
   // catalogue: owner and administrators). The list is asked per row by the

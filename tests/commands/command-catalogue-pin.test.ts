@@ -365,6 +365,10 @@ vi.mock('../../packages/core-commands/src/commands/site-bind-write.ts', async (o
   ...(await original<object>()),
   bindClientSite: recorder('bindClientSite'),
 }));
+vi.mock('../../packages/core-commands/src/commands/client-archive.ts', async (original) => ({
+  ...(await original<object>()),
+  setClientArchived: recorder('setClientArchived'),
+}));
 vi.mock('../../packages/core-commands/src/commands/access-end.ts', async (original) => ({
   ...(await original<object>()),
   endAccessOnSettings: recorder('endAccessOnSettings'),
@@ -556,6 +560,8 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'onboarding.step_result': ['recordId'],
   'client.set_privacy': ['clientId'],
   'client.bind_site': ['clientId'],
+  'client.archive': ['clientId'],
+  'client.unarchive': ['clientId'],
   'conversation.message': ['conversationId'],
   'conversation.rename': ['conversationId'],
   'conversation.set_model': ['conversationId'],
@@ -689,10 +695,12 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'chat.send_direct',
   'chat.send_group',
   'chat.start_group',
+  'client.archive',
   'client.bind_site',
   'client.create',
   'client.list',
   'client.set_privacy',
+  'client.unarchive',
   'connection.fleet',
   'connection.graduation',
   'connection.signal',
@@ -1059,6 +1067,8 @@ const REQUESTS: readonly CommandRequest[] = [
     project: 'project',
     pages: [],
   },
+  { command: 'client.archive', operationId: 'op', clientId: 'client' },
+  { command: 'client.unarchive', operationId: 'op', clientId: 'client' },
   {
     command: 'access.grant',
     operationId: 'op',
@@ -1383,6 +1393,8 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'onboarding.step_result': ['recordStepResult', 'request'],
   'client.set_privacy': ['setClientPrivacy', 'request'],
   'client.bind_site': ['bindClientSite', 'request'],
+  'client.archive': ['setClientArchived', 'request'],
+  'client.unarchive': ['setClientArchived', 'request'],
   'access.grant': ['grantOnAccess', 'request'],
   'access.revoke': ['revokeGrantOnAccess', 'grant'],
   'access.end': ['endAccessOnSettings', 'request'],

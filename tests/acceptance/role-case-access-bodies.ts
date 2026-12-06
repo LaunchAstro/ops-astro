@@ -13,6 +13,7 @@ import {
 } from '../../packages/core-records/src/index.ts';
 import type { Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { enrol } from '../commands/fixture.ts';
+import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 
 type AccessCommand =
@@ -65,6 +66,23 @@ export async function madeClient(context: BodyContext): Promise<string> {
   const made = await context.asPerson('client.create', { name: nextClientName() });
   if (made.code !== 'ok') throw new Error(`matrix: client.create refused ${made.code}`);
   return String((made.body['detail'] as Record<string, unknown>)['clientId']);
+}
+
+/**
+ * #2209: `record:manage`, the admin's: a client made for the case archived,
+ * or archived first and brought back. Undefined for any other command.
+ */
+export async function archiveBody(
+  name: CommandName,
+  context: BodyContext,
+): Promise<Prepared | undefined> {
+  if (name !== 'client.archive' && name !== 'client.unarchive') return undefined;
+  const clientId = await madeClient(context);
+  if (name === 'client.unarchive') {
+    const archived = await context.asPerson('client.archive', { clientId });
+    if (archived.code !== 'ok') throw new Error(`matrix: client.archive refused ${archived.code}`);
+  }
+  return { body: { clientId } };
 }
 
 /** #2316: a site of its own each time, so no bind meets another's repository, project or page. */

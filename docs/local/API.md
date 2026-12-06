@@ -3778,6 +3778,25 @@ other holder. A client of another business answers as a made-up one, as
 only on the site it is configured for, and captures no client page until the
 capture pool's reviews are recorded.
 
+### Archiving a client (#2209)
+
+`client.archive` and `client.unarchive` take `{ operationId, clientId }` under
+`record:manage` over the whole business (a grant held at one client does not
+reach it), never an agent's, and answer `{ clientId }`. Each is its own tracked
+action, audited with the actor. `client.archive` locks the client's row, counts
+its open tasks (live, in a state neither completed nor cancelled) and, with
+none, sets `clients.archived_at` and `archived_by_actor_id`; with any it is
+`CLIENT_HAS_OPEN_TASKS` 409 naming the count, and writes nothing. An archived
+client leaves `client.list`; `access.read` still carries it, marked
+`archived: true`, and Settings ▸ Access offers it in neither picker; a task
+already linked to it still names it. No task is linked to an archived client:
+a client-field write, `task.duplicate` and `onboarding.start` answer it as
+`NOT_FOUND`, as they do a made-up client, and `task.create` under a parent
+linked to it is `NOT_FOUND` on `client` (a subtask carries its parent's client). `client.unarchive` clears both columns. Archiving an archived
+client is `CLIENT_ALREADY_ARCHIVED` 409 and unarchiving a live one
+`CLIENT_NOT_ARCHIVED` 409. A client of another business answers as a made-up
+one. A client is never deleted.
+
 ### Ending a person's access (C58)
 
 `access.end` takes `{ operationId, holderId }` under `access:manage`, never an

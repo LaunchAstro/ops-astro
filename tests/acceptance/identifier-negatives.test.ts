@@ -509,6 +509,9 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
       ],
       // #2316: bravo's client named in an alpha site binding.
       ['client.bind_site', pair('clientId', client, (clientId) => ({ clientId, ...siteBody() }))],
+      // #2209: bravo's client named in an alpha archive and unarchive.
+      ['client.archive', pair('clientId', client, (clientId) => ({ clientId }))],
+      ['client.unarchive', pair('clientId', client, (clientId) => ({ clientId }))],
     ];
   };
 

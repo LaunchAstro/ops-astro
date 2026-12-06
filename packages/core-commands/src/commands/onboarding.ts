@@ -11,7 +11,7 @@ import {
   failStep,
   insertStepTask,
   insertSteps,
-  isClientHere,
+  isClientLive,
   isUuid,
   lockStepOfTask,
   ONBOARDING_TEMPLATES,
@@ -67,8 +67,9 @@ async function checkStart(
       ? ONBOARDING_TEMPLATES[request.templateKey]
       : undefined;
   if (template === undefined) return invalid('templateKey');
-  // Another business's client is hidden by RLS, so it answers as a made-up id does.
-  if (!isUuid(request.clientId) || !(await isClientHere(tx, request.clientId))) {
+  // Another business's client is hidden by RLS, so it answers as a made-up id
+  // does; an archived one (#2209) too, read `for share` so an archive waits.
+  if (!isUuid(request.clientId) || !(await isClientLive(tx, request.clientId))) {
     return refused(refuseNotFound());
   }
   if (!(await holdsTaskWrite(tx, context.session))) {

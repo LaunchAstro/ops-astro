@@ -43,8 +43,7 @@ import { changeInstallationMode, recordGateItem } from './gate-write.ts';
 import { createClientRecord, grantOnAccess } from './access-write.ts';
 import { recordStepResult, startOnboarding } from './onboarding.ts';
 import { createRecord } from './record-create.ts';
-import { setClientPrivacy } from './client-privacy-write.ts';
-import { bindClientSite } from './site-bind-write.ts';
+import { CLIENT_HANDLERS } from './handlers-clients.ts';
 import { endAccessOnSettings } from './access-end.ts';
 import { resetFactorOnSettings } from './factor-reset.ts';
 import { decideOnGate } from './tasks-decide.ts';
@@ -186,8 +185,7 @@ const HANDLERS: { readonly [K in WriteName]: Handler<K> } = {
   'record.create': (tx, context, request) => createRecord(tx, context, request),
   'onboarding.start': (tx, context, request) => startOnboarding(tx, context, request),
   'onboarding.step_result': (tx, context, request) => recordStepResult(tx, context, request),
-  'client.set_privacy': setClientPrivacy,
-  'client.bind_site': bindClientSite,
+  ...CLIENT_HANDLERS,
   'access.grant': grantOnAccess,
   'access.revoke': (tx, context, request) => revokeGrantOnAccess(tx, context, request.grantId),
   'access.end': endAccessOnSettings,

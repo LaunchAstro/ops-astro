@@ -44,7 +44,7 @@ import { isCommandRefusal, refuseCommand, refuseNotFound, type CommandRefusal } 
 import { refuseWrongValueType } from './values.ts';
 import { isInProductLink } from '../../../core-wire/src/index.ts';
 import { applied, appliedWrite, refused, type HandlerOutcome } from './outcome.ts';
-import { clientOf, lockedClientOf } from './tasks-party.ts';
+import { inheritedClient, lockedClientOf } from './tasks-party.ts';
 import { AGENT_ASSIGN_FIELDS, oneKind, outsideAgentReach } from './tasks-agent.ts';
 import { writeOwnedFields, type FieldWriteContext } from './tasks-state.ts';
 import type { CommandContext } from './context.ts';
@@ -216,8 +216,10 @@ export async function createTask(
   const stateId = named?.id ?? initialStateId(context.spine.states);
 
   // A subtask carries its parent's client (MP-4-4): the placement above has
-  // already found the parent live in this business.
-  const client = parentId === null ? null : await clientOf(tx, context.spine.taskTypeId, parentId);
+  // already found the parent live in this business. An archived one refuses.
+  const client =
+    parentId === null ? null : await inheritedClient(tx, context.spine.taskTypeId, parentId);
+  if (client !== null && typeof client !== 'string') return refused(client);
 
   const id = randomUUID();
   const data: Record<string, unknown> = {

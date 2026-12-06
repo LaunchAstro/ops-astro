@@ -16,6 +16,7 @@ import {
   TASK,
 } from './data-effects-shapes.ts';
 import { ONBOARDING_EFFECTS } from './data-effects-onboarding.ts';
+import { CLIENT_EFFECTS } from './data-effects-clients.ts';
 import { AUTOMATION_EFFECTS } from './data-effects-automations.ts';
 import { CHAT_EFFECTS } from './data-effects-chat.ts';
 import { WAYFINDER_EFFECTS } from './data-effects-wayfinder.ts';
@@ -193,8 +194,7 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'graduation.demote': writing(client('standing_mandates', 'graduation_classes')),
   'client.create': writing(client('clients')),
   ...ONBOARDING_EFFECTS,
-  'client.set_privacy': writing(client('clients')),
-  'client.bind_site': writing(client('party_sites', 'party_site_pages')),
+  ...CLIENT_EFFECTS,
   // SL12 (batch 3a join, BATCH3-INTEG): a conversation can hold a task's
   // content once scoped to it, so its rows count as client-scoped.
   'gate.pending': READ,

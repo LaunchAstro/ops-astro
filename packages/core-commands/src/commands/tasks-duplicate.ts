@@ -28,7 +28,7 @@
 import {
   clientsReached,
   deriveSource,
-  isClientHere,
+  isClientLive,
   isRecordsRefusal,
   isUuid,
   nextTaskKey,
@@ -156,7 +156,7 @@ async function namingFields(
  * The old task's type and client, read under a share lock so it cannot be
  * purged while the link to it is written. Live only: a trashed task is
  * answered as a missing one. So is any task when the chosen client is not one
- * of this business's, another business's and a made-up id alike.
+ * of this business's and live: another's, a made-up id, an archived one (#2209).
  */
 async function readOld(
   tx: TenantQuery,
@@ -171,7 +171,7 @@ async function readOld(
     [tx.businessId, taskTypeId, oldId],
   );
   const row = rows[0];
-  if (row === undefined || (chosen !== null && !(await isClientHere(tx, chosen)))) return undefined;
+  if (row === undefined || (chosen !== null && !(await isClientLive(tx, chosen)))) return undefined;
   return { typeId: row.type_id, client: row.client };
 }
 

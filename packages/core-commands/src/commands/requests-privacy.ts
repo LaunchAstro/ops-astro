@@ -77,6 +77,7 @@ export type PrivacyRequest<E> =
   // C32: the client record and Settings ▸ Access, each field checked by the
   // handler in its own words (`access-write.ts`).
   | ({ readonly command: 'client.create'; readonly name: unknown } & E)
+  | ({ readonly command: 'client.archive' | 'client.unarchive'; readonly clientId: string } & E)
   | ({
       readonly command: 'access.grant';
       readonly holderId: unknown;

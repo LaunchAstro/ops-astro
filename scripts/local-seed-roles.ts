@@ -93,6 +93,9 @@ export const GRANTS_BY_ROLE: Readonly<
     ['credential', 'write'],
     // The client record (C32): the owner and administrators make clients.
     ['record', 'write'],
+    // Archiving a client (#2209) asks `record:manage`, the owner's and
+    // administrators' in the key catalogue (CAPABILITY-SLICES.md), never an agent's.
+    ['record', 'manage'],
     // The four-eyes threshold is a money action (MP-2-11, owner line 71):
     // `spend:decide`, so C59's step-up judges it. Client sign-off and the
     // step-up switch stay `settings:manage` above.

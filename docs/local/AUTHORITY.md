@@ -908,7 +908,10 @@ active membership, over the whole business or over one client of it
 privacy settings (`client.set_privacy`, C60) is `privacy:manage`, asked at that
 client's party scope, never an agent's. Binding a client's site and pages
 (`client.bind_site`, #2316) is `operations:manage`, the operator's key, asked
-at that client's party scope the same way, never an agent's.
+at that client's party scope the same way, never an agent's. Archiving a client
+and bringing it back (`client.archive`, `client.unarchive`, #2209) is
+`record:manage` over the whole business, the owner's and the administrators'
+key, never an agent's: a grant held at one client does not reach it.
 
 Settings ▸ Access also makes an agent credential (API-2, owner check U18) for a
 session holding `credential:write`: `credential.issue` with task access only,

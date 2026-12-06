@@ -62,15 +62,7 @@ export {
   otherManagers,
   type AccessGrant,
 } from './authority/access.ts';
-export {
-  clientsReached,
-  CLIENT_NAME_MOST,
-  createClient,
-  isClientHere,
-  listAllClients,
-  type AccessDecision,
-  type ClientRow,
-} from './clients/clients.ts';
+export * from './clients/clients.ts';
 export {
   checkClientEditRun,
   checkClientModelUse,

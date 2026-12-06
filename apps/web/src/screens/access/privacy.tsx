@@ -13,6 +13,7 @@ import type {
   AccessReadResult,
   ClientPrivacyView,
 } from '../../../../../packages/core-wire/src/index.ts';
+import { offeredClients } from './rows.tsx';
 
 /** The providers this screen offers; the command line and API take the whole list. */
 const PROVIDERS = [
@@ -158,10 +159,7 @@ function ChangePrivacy(props: {
   readonly onSet: (body: Readonly<Record<string, unknown>>, name: string) => void;
 }): ReactElement {
   const form = usePrivacyForm(props.result);
-  const clients = props.result.clientRecords.map((each) => ({
-    value: each.clientId,
-    label: each.name,
-  }));
+  const clients = offeredClients(props.result);
   const save = (event: FormEvent): void => {
     event.preventDefault();
     const name = clients.find((each) => each.value === form.clientId)?.label;

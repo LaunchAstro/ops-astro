@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// A client's own writes by name, joined into `CommandName` in
+// `command-names.ts`, which is at its line cap: C60's privacy settings,
+// #2316's site and pages bound by an operator, and #2209's archive.
+
+export type ClientCommandName =
+  'client.set_privacy' | 'client.bind_site' | 'client.archive' | 'client.unarchive';

@@ -27,7 +27,7 @@
 
 import {
   gatePending,
-  isClientHere,
+  isClientLive,
   readFieldDefinitions,
   isLive,
   isRecordsRefusal,
@@ -129,7 +129,8 @@ async function refusePersonNotHere(
  * Refuse a client link that names no client of this business (C32). The link
  * is the party a party-scoped grant resolves against, so a task pointing at
  * another business's client, or at none, is a task whose audience nobody can
- * read off it. `NOT_FOUND` for both, as for a person link.
+ * read off it. `NOT_FOUND` for both, as for a person link, and for an
+ * archived client (#2209), which nothing new is linked to.
  */
 async function refuseClientNotHere(
   tx: TenantQuery,
@@ -137,7 +138,7 @@ async function refuseClientNotHere(
 ): Promise<CommandRefusal | undefined> {
   const client = fields['client'];
   if (typeof client !== 'string') return undefined;
-  if (await isClientHere(tx, client.toLowerCase())) return undefined;
+  if (await isClientLive(tx, client.toLowerCase())) return undefined;
   return refuseCommand(
     'NOT_FOUND',
     ['client'],

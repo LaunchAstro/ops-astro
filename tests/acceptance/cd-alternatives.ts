@@ -124,6 +124,9 @@ export const IDENTIFIER_BEARING: Readonly<
   'client.set_privacy': ['clientId', 'control'],
   // #2316: a client's site and pages, by its client.
   'client.bind_site': ['clientId', 'control'],
+  // #2209: a client archived or brought back, by its client.
+  'client.archive': ['clientId', 'control'],
+  'client.unarchive': ['clientId', 'control'],
   'task.duplicate': ['recordId', 'duplicate'],
   'inbox.seen': ['itemId', 'control'],
   // C33: a version and an activation, and a definition to release on.

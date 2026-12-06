@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Client archive race (#2209): a link holding the client for share makes the archive wait and count it (CLIENT_HAS_OPEN_TASKS); an archive holding it for update makes the link wait and refuse NOT_FOUND. No open task is left on an archived client."
+}
