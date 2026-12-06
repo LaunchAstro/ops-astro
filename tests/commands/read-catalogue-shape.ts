@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// `read-catalogue-pin.test.ts`'s pinned shape of each read, moved whole from
-// that file to keep it under the line limit.
+// `read-catalogue-pin.test.ts`'s pinned shape of each read and the reads an
+// outsider is told NOT_FOUND, each moved whole from that file to keep it under
+// the line limit.
 
 /** How each read reaches its answer: spine, a resolved subject, and how authority is asked. */
 export const PINNED_SHAPE = {
@@ -59,6 +60,26 @@ export const PINNED_SHAPE = {
   'task.search': { spine: true, subject: false, authority: 'holds-any-grant' },
   'task.ledger': { spine: true, subject: false, authority: 'declared' },
   'team.list': { spine: false, subject: false, authority: 'declared' },
+  'time.mine': { spine: false, subject: false, authority: 'self' },
   'time.running': { spine: false, subject: false, authority: 'self' },
   'trace.read': { spine: true, subject: true, authority: 'declared' },
 };
+
+// MP-7-10: `team.list` is staff only; a client is told NOT_FOUND. So are
+// C71-D's two conversation reads, and the bin (#2346).
+export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
+  'chat.conversations',
+  'chat.messages',
+  'map.frontier',
+  'map.list',
+  'map.view',
+  'task.bin',
+  'task.board',
+  'task.execution',
+  'task.ledger',
+  'task.mentionable',
+  'task.read',
+  'task.receipt',
+  'team.list',
+  'trace.read',
+];

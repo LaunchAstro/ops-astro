@@ -46,3 +46,9 @@ export {
   unarchiveTag,
   type Tag,
 } from './tags.ts';
+export {
+  OWN_TIME_LIMIT,
+  readOwnTimeEntries,
+  type OwnTimeEntry,
+  type OwnTimeReader,
+} from './time-mine.ts';

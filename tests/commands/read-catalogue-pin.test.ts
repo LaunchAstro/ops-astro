@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
 import { READ_CATALOGUE, type ReadName } from '../../packages/core-commands/src/reads/catalogue.ts';
-import { PINNED_SHAPE } from './read-catalogue-shape.ts';
+import { PINNED_OUTSIDER_NOT_FOUND, PINNED_SHAPE } from './read-catalogue-shape.ts';
 
 const rows = Object.entries(READ_CATALOGUE) as [ReadName, (typeof READ_CATALOGUE)[ReadName]][];
 const READ_IDENTIFIERS = Object.fromEntries(rows.map(([name, row]) => [name, row.identifiers]));
@@ -74,29 +74,11 @@ const PINNED_IDENTIFIERS = {
   // A teammate or a client (MP-7-2), one at a time.
   'task.todos': ['person', 'client'],
   'team.list': [],
+  'time.mine': [],
   // #636: the caller's own running timer; it names no task.
   'time.running': [],
   'trace.read': ['recordId'],
 };
-
-// MP-7-10: `team.list` is staff only; a client is told NOT_FOUND. So are
-// C71-D's two conversation reads, and the bin (#2346).
-const PINNED_OUTSIDER_NOT_FOUND = [
-  'chat.conversations',
-  'chat.messages',
-  'map.frontier',
-  'map.list',
-  'map.view',
-  'task.bin',
-  'task.board',
-  'task.execution',
-  'task.ledger',
-  'task.mentionable',
-  'task.read',
-  'task.receipt',
-  'team.list',
-  'trace.read',
-];
 
 const BODIES: readonly (readonly [string, Readonly<Record<string, unknown>>])[] = [
   ['empty', {}],
@@ -255,6 +237,10 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   // #2493: the tree takes nothing; a page is named by its id, which none of these bodies carries.
   'docs.tree': BODIES.map(() => null),
   'docs.page': unsent('pageId', 'Send pageId as the page.'),
+  'time.mine': unsent(
+    'since',
+    'Send since and until as ISO date-times with a zone, since before until, at most eight days apart.',
+  ),
 };
 
 /** The refusal without its `refused` flag, or null. */
@@ -266,7 +252,8 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same fifty-two reads', () => {
+  it('names the same fifty-seven reads', () => {
+    expect(READS).toHaveLength(57);
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 

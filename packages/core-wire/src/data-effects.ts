@@ -122,10 +122,10 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'agent.create': writing(business('actors')),
   'agent.rename': writing(business('actors')),
   'agent.mine': READ,
-  // Search (C1): finds what the caller may read, and stores nothing.
+  // Search (C1), the activity ledger's audit events (MP-8-4) and own time (#2535): read only.
   'task.search': READ,
-  // The activity ledger (MP-8-4): reads audit events, writes nothing.
   'task.ledger': READ,
+  'time.mine': READ,
   'task.execution': READ,
   'person.list': READ,
   'task.mentionable': READ,

@@ -82,6 +82,8 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   'connection.graduation': NONE,
   'finance.skill_costs': NONE,
   'finance.agent_costs': { from: 'text', to: 'text' },
+  // The caller's own time in a window of at most eight days (#2535).
+  'time.mine': { since: 'text', until: 'text' },
   'settings.read': NONE,
   'session.capabilities': NONE,
   'task.receipt': { attemptId: 'id' },

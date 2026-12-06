@@ -63,6 +63,7 @@ import { SERVER_HIT_LIMIT, searchTasks, wordsOf } from './search.ts';
 import { parseBreachNotices, readBreachNotices, readOperations } from './operations.ts';
 import { countOwed, readInbox, readUnattendedInbox } from './inbox.ts';
 import { listInvitations } from './invitations.ts';
+import { TIME_MINE_READS } from './time-mine.ts';
 import { CORRECTION_READS } from './live-correction.ts';
 import { REVIEW_READS } from './review.ts';
 import { BIN_READS } from './bin.ts';
@@ -950,6 +951,8 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
         : { ok: true, trace: { taskId: recordId, ...trace } };
     },
   },
+  // #2535: the caller's own time entries in a window, each naming a task they may still read.
+  ...TIME_MINE_READS,
   // C80 and #1694: a correction's decision, the list and a correction's receipts.
   ...CORRECTION_READS,
   // C35 (#2011): a review with its revisions and captures, and a landed picture.

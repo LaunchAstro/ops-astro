@@ -82,6 +82,8 @@ export const FIXED_BODIES: Readonly<Partial<Record<CommandName, Body>>> = {
   'settings.set_priority_stages': { value: ['sales'] },
   // The agents' cost log (MP-14-6) takes its period.
   'finance.agent_costs': { from: '2026-01-01T00:00:00.000Z', to: '2100-01-01T00:00:00.000Z' },
+  // The caller's own time in one week (#2535); the admin holds a live grant.
+  'time.mine': { since: '2026-11-30T00:00:00.000Z', until: '2026-12-07T00:00:00.000Z' },
   // Assign to AI: every member makes an agent of their own, named.
   'agent.create': { name: 'The caller’s agent' },
 };
@@ -94,6 +96,7 @@ const READ_OPERANDS: ReadonlySet<CommandName> = new Set<CommandName>([
   'preset.plan',
   'definition.attribution',
   'finance.agent_costs',
+  'time.mine',
 ]);
 
 /**

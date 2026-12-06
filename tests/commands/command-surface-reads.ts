@@ -56,6 +56,7 @@ export const DECLARED_READS: string[] = [
   'task.search',
   'task.todos',
   'team.list',
+  'time.mine',
   'time.running',
   'trace.read',
 ];

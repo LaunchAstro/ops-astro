@@ -41,6 +41,9 @@ const BY_NAME: Readonly<Record<string, unknown>> = {
   digest: 'a'.repeat(64),
   from: '2026-01-01T00:00:00Z',
   to: '2026-02-01T00:00:00Z',
+  // `time.mine`'s week (#2535): at most eight days.
+  since: '2026-01-04T14:00:00Z',
+  until: '2026-01-11T14:00:00Z',
   fields: [],
   oaic: RECIPIENT,
   people: [RECIPIENT],
