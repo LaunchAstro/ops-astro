@@ -12,6 +12,7 @@
 // database, and the shipped command line. The crossings (another business,
 // person, client and an agent) are in `mp-7-11-isolation.test.ts`.
 
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import type { Answer } from './fixture.ts';
@@ -132,8 +133,9 @@ describe.skipIf(serverUrl === undefined)('side-chat thread archive', () => {
   it('a thread whose body was purged is archived and brought back all the same', async () => {
     const id = await started(w, w.owner, { body: 'purged before the removal' });
     await w.fixture.db.admin.execute(
-      `update public.conversations set body_purged_at = now() where id = $1`,
-      [id],
+      `update public.conversations set body_purged_at = now(), purge_operation_id = $2
+        where id = $1`,
+      [id, randomUUID()],
     );
     expect(detail(await archive(id))['conversationId']).toBe(id);
     expect(await listed(w, w.owner)).not.toContain(id);
