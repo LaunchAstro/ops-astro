@@ -50,8 +50,11 @@ const businessDay = new Intl.DateTimeFormat('en-CA', {
 /** What stands in a person's notice for any other affected person. */
 const SOMEONE_ELSE = 'another person';
 
-/** A letter or digit: a name matches only where neither side is one. */
-const WORD_CHAR = /[\p{L}\p{N}]/u;
+/** A letter, its mark or a digit: a name matches only where neither side holds one. */
+const WORD_CHAR = /[\p{L}\p{M}\p{N}]/u;
+
+/** The text's letters, each with the marks that belong to it (grapheme clusters). */
+const letters = new Intl.Segmenter('en', { granularity: 'grapheme' });
 
 const TEMPLATE_HEADING = /^##\s+template:\s*notice to affected people\s*$/iu;
 const PLACEHOLDER = /`<([^`<>]*)>`/gu;
@@ -145,19 +148,21 @@ function othersOut(input: BreachNoticeInput): (person: NoticeRecipient) => Scrub
 
 /**
  * One fold for the match and the own-name check alike: the text composed
- * (NFC), then each code point lower-, upper- and lower-cased on its own, so Σ,
- * σ and ς fold together, as do ß and ẞ and every other letter with its case
- * forms (checked over every letter Unicode has), and no fold depends on the
- * letters beside it.
+ * (NFC), then each letter with its marks lower-, upper- and lower-cased on its
+ * own, so Σ, σ and ς fold together, as do ß and ẞ and every other letter with
+ * its case forms (checked over every letter Unicode has), and no fold depends
+ * on the letters beside it.
  */
 const foldLetter = (char: string): string => char.toLowerCase().toUpperCase().toLowerCase();
 
 /**
- * `text` composed (NFC), each code point folded on its own, decomposed (NFD)
- * and the folds laid end to end as code points (`units`), with the index in
- * `chars` each unit came from (`from`), so a letter whose case form is longer
- * (ǰ, J̌) or composes differently (ΐ, Ϊ́) matches across the difference, and a
- * match maps back to whole letters of the text.
+ * `text` composed (NFC) and split into letters with their marks (`chars`),
+ * each folded on its own and decomposed (NFD), which puts its marks in one
+ * order however case moved them (İ̧, J̣̌), and the folds laid end to end as
+ * code points (`units`), with the index in `chars` each unit came from
+ * (`from`), so a letter whose case form is longer (ǰ, J̌) or composes
+ * differently (ΐ, Ϊ́) matches across the difference, and a match maps back to
+ * whole letters of the text, never a letter without its marks.
  */
 interface Folded {
   readonly chars: readonly string[];
@@ -166,7 +171,7 @@ interface Folded {
 }
 
 function foldText(text: string): Folded {
-  const chars = Array.from(text.normalize('NFC'));
+  const chars = Array.from(letters.segment(text.normalize('NFC')), (part) => part.segment);
   const units: string[] = [];
   const from: number[] = [];
   for (const [at, char] of chars.entries()) {
