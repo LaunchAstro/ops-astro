@@ -174,7 +174,11 @@ describe.skipIf(serverUrl === undefined)('time.mine after a task goes to the bin
       `select revision::text as revision from public.records where business_id = $1 and id = $2`,
       [w.alpha, binned],
     );
-    // Ada still holds read on it: only the deletion hides it, and the entry stays attached.
+    // Binning asks task:decide, which the time world does not grant; Ada gets it on
+    // this record alone. She still holds read on it: only the deletion hides it.
+    await w.db.app.withBusiness(w.alpha, async (tx) => {
+      await grantTo(tx, w.ada, 'decide', { kind: 'record', id: binned });
+    });
     expect(
       outcomeOf(
         await w.as(w.alpha, w.ada, {
