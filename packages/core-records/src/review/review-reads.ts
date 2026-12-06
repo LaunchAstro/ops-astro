@@ -20,6 +20,7 @@ import { readCarried, type CarriedPinView } from './carries.ts';
 import { DATABASE_STORAGE } from './storage.ts';
 import { readChangeRequests, type ChangeRequestView } from './change-requests.ts';
 import { decisionsOf, type DecisionView } from './decisions.ts';
+import { mediaOf, type MediaView } from './media-view.ts';
 
 export interface CaptureView {
   readonly width: CaptureWidth;
@@ -36,6 +37,8 @@ export interface RevisionView {
   readonly captures: readonly CaptureView[];
   /** Its approval on its exact digest, or null: undecided. */
   readonly decision: DecisionView | null;
+  /** A media review's revisions only. */
+  readonly media?: MediaView;
 }
 
 export interface ReviewView extends Omit<Review, 'id' | 'revisionCount'> {
@@ -87,13 +90,8 @@ export async function readCoveredReview(
   );
   const captures = await capturesOf(tx, reviewId);
   const decisions = await decisionsOf(tx, reviewId);
-  const views = revisions.map((revision) => ({
-    revisionId: revision.id,
-    number: revision.number,
-    digest: revision.digest,
-    captures: captures.get(revision.id) ?? [],
-    decision: decisions.get(revision.id) ?? null,
-  }));
+  const media = review.kind === 'media' ? await mediaOf(tx, reviewId) : undefined;
+  const views = revisionViews(revisions, captures, decisions, media);
   const notes = await notesOf(tx, { reviewId, taskId: review.task_id }, views);
   const changeRequests = await readChangeRequests(tx, reviewId);
   if (!(await stillCovered(tx, covering, reviewId))) return undefined;
@@ -124,6 +122,29 @@ async function notesOf(
     ...(await readCarried(tx, held, views.at(-1) ?? null)),
   };
 }
+
+const withMedia = (view: RevisionView, media: MediaView | undefined): RevisionView =>
+  media === undefined ? view : { ...view, media };
+
+/** Each revision with its captures by width and, on a media review, its media. */
+const revisionViews = (
+  revisions: readonly { readonly id: string; readonly number: number; readonly digest: string }[],
+  captures: Awaited<ReturnType<typeof capturesOf>>,
+  decisions: Awaited<ReturnType<typeof decisionsOf>>,
+  media: ReadonlyMap<string, MediaView> | undefined,
+): RevisionView[] =>
+  revisions.map((revision) =>
+    withMedia(
+      {
+        revisionId: revision.id,
+        number: revision.number,
+        digest: revision.digest,
+        captures: captures.get(revision.id) ?? [],
+        decision: decisions.get(revision.id) ?? null,
+      },
+      media?.get(revision.id),
+    ),
+  );
 
 /** Every capture of the review's revisions, widest first, by the revision it is of. */
 async function capturesOf(
@@ -162,9 +183,10 @@ async function capturesOf(
 
 /**
  * Whether the caller's grant still covers the review at its holder, in a statement of its own.
- * Asked after the read's last part, so a grant revoked or expired meanwhile reads nothing.
+ * Asked after a read's last part or a lock wait, so a grant revoked or expired meanwhile covers
+ * nothing.
  */
-async function stillCovered(
+export async function stillCovered(
   tx: TenantQuery,
   covering: Covering,
   reviewId: string,

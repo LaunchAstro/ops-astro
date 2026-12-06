@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "C73 upload calls: parts, completion and abandon whose review grant ends while they wait on the asset lock of a landing scan answer NOT_FOUND, not UPLOAD_NOT_OPEN, and ask the store nothing (S2484-4)."
+}
