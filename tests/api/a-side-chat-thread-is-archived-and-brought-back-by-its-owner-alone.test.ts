@@ -83,10 +83,29 @@ describe.skipIf(serverUrl === undefined)('side-chat thread archive', () => {
 
   it('unarchive puts the thread back on the tab row in its activity order', async () => {
     const id = await started(w, w.owner, { body: 'bring me back' });
+    const newer = await started(w, w.owner, { body: 'busier since' });
+    // The two activities set apart by an hour, so the row's order is theirs alone.
+    await w.fixture.db.admin.execute(
+      `update public.conversations set last_activity_at = now() - interval '2 hours' where id = $1`,
+      [id],
+    );
+    const activity = (await stored(id))['last_activity_at'];
+    const order = async (): Promise<readonly [number, number]> => {
+      const tabs = await listed(w, w.owner);
+      return [tabs.indexOf(newer), tabs.indexOf(id)];
+    };
+    const [newerAt, idAt] = await order();
+    expect(newerAt).toBeLessThan(idAt);
     await archive(id);
     expect(await listed(w, w.owner)).not.toContain(id);
     expect(detail(await unarchive(id))).toEqual({ conversationId: id, address: `/agent/${id}` });
-    expect(await listed(w, w.owner)).toContain(id);
+    // Back where its own activity places it: after the busier thread, not on top as new.
+    expect(await order()).toEqual([newerAt, idAt]);
+    expect((await stored(id))['last_activity_at']).toEqual(activity);
+    // And the busier one, archived and brought back, returns ahead of it.
+    await archive(newer);
+    expect(detail(await unarchive(newer))['conversationId']).toBe(newer);
+    expect(await order()).toEqual([newerAt, idAt]);
     expect((await stored(id))['archived_at']).toBeNull();
     const shown = conversationOf(await w.as(w.owner, 'conversation.read', { conversationId: id }));
     expect(shown['archivedAt']).toBeNull();

@@ -186,7 +186,11 @@ describe.skipIf(serverUrl === undefined)('MP-7-11 isolation', () => {
     for (const name of OPERATIONS) {
       // eslint-disable-next-line no-await-in-loop -- one crossing at a time
       const answer = await w.as(client, name, bodyFor(name, conversationId));
-      expect([403, 404]).toContain(answer.status);
+      // #2209 C: a client holds no membership, so the door's R4 stops archive and unarchive
+      // before their handler (`prepare.ts`, `admitsSelfWrite`).
+      if (name === 'conversation.archive' || name === 'conversation.unarchive')
+        expect([answer.status, answer.body['code']], name).toEqual([403, 'SCOPE_NOT_GRANTED']);
+      else expect([403, 404]).toContain(answer.status);
       carriesNothing(answer);
     }
     await unchanged();

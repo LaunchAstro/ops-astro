@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A model reply to a question asked before its side-chat thread was archived, kept after the archive committed, lands on the thread and the thread stays archived and off the tab row until its owner brings it back. Judged on a real migrated database through the API, with the exchange paused at the reply's lock."
+}
