@@ -166,7 +166,6 @@ export type {
   TaskTimeView,
   TimeEntryView,
 } from './views.ts';
-export type * from './time-mine.ts';
 // the team conversation reads' answers (C71-D)
 // #1694's correction reads, straight from their module: `views.ts` is at its line cap.
 export type {
@@ -298,4 +297,4 @@ export type { ReviewListResult, WidthDifference } from './views-review.ts';
 export type { DeleteRequestView } from './views-delete-request.ts';
 export type { TaskBinResult, TaskBinRow } from './views-bin.ts';
 export type { DocsPageResult, DocsTreeResult } from './views-docs.ts';
-export type { TimeRunningResult } from './time-running.ts';
+export type * from './time-reads.ts';
