@@ -9,16 +9,11 @@
 // answer settles is the one it sent.
 
 import { StyledSelect } from '@launchastro/ui';
-import {
-  useState,
-  type KeyboardEvent,
-  type ReactElement,
-  type ReactNode,
-  type RefObject,
-} from 'react';
+import { useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
 import { TASK_CATEGORIES } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { DraftDetails } from './DraftDetails.tsx';
+import { DraftField } from './DraftField.tsx';
 import { DraftOwner } from './DraftOwner.tsx';
 import { DraftTime } from './DraftTimer.tsx';
 import { ESTIMATE_CHOICES, estimateWords } from './estimates.ts';
@@ -46,26 +41,11 @@ export function DraftFields(props: DraftFieldsProps): ReactElement {
   );
 }
 
-function Field(props: {
-  readonly id: string;
-  readonly label: string;
-  readonly children: ReactNode;
-}): ReactElement {
-  return (
-    <div className="field">
-      <label className="tf__k" htmlFor={props.id}>
-        {props.label}
-      </label>
-      {props.children}
-    </div>
-  );
-}
-
 /** The task's own fields: the name, due and estimate go out with `task.create`. */
 function DraftFacts({ draft, put, name, locked }: DraftFieldsProps): ReactElement {
   return (
     <>
-      <Field id="panel-draft-name" label="Name">
+      <DraftField id="panel-draft-name" label="Name">
         <input
           ref={name}
           id="panel-draft-name"
@@ -78,8 +58,8 @@ function DraftFacts({ draft, put, name, locked }: DraftFieldsProps): ReactElemen
             put({ title: event.target.value });
           }}
         />
-      </Field>
-      <Field id="panel-draft-due" label="Due">
+      </DraftField>
+      <DraftField id="panel-draft-due" label="Due">
         <input
           id="panel-draft-due"
           className="input"
@@ -90,8 +70,8 @@ function DraftFacts({ draft, put, name, locked }: DraftFieldsProps): ReactElemen
             put({ due: event.target.value === '' ? null : event.target.value });
           }}
         />
-      </Field>
-      <Field id="panel-draft-estimate" label="Estimate">
+      </DraftField>
+      <DraftField id="panel-draft-estimate" label="Estimate">
         <StyledSelect
           id="panel-draft-estimate"
           className="input"
@@ -108,7 +88,7 @@ function DraftFacts({ draft, put, name, locked }: DraftFieldsProps): ReactElemen
             </option>
           ))}
         </StyledSelect>
-      </Field>
+      </DraftField>
     </>
   );
 }
@@ -122,7 +102,7 @@ function DraftGuesses({
 }: Omit<DraftFieldsProps, 'name'>): ReactElement {
   return (
     <>
-      <Field id="panel-draft-category" label="Category">
+      <DraftField id="panel-draft-category" label="Category">
         <StyledSelect
           id="panel-draft-category"
           className="input"
@@ -139,7 +119,7 @@ function DraftGuesses({
             </option>
           ))}
         </StyledSelect>
-      </Field>
+      </DraftField>
       <DraftOwner client={client} draft={draft} put={put} locked={locked} />
     </>
   );
@@ -170,7 +150,7 @@ function DraftParts({ draft, put, locked }: DraftFieldsProps): ReactElement {
         }}
       />
       <DraftTime draft={draft} put={put} locked={locked} />
-      <Field id="panel-draft-note" label="Note">
+      <DraftField id="panel-draft-note" label="Note">
         <textarea
           id="panel-draft-note"
           className="input"
@@ -180,7 +160,7 @@ function DraftParts({ draft, put, locked }: DraftFieldsProps): ReactElement {
             put({ note: event.target.value });
           }}
         />
-      </Field>
+      </DraftField>
     </>
   );
 }
@@ -208,7 +188,7 @@ function ListField(props: ListFieldProps): ReactElement {
     if (wanted !== '' && !held) props.onItems([...props.items, wanted]);
   };
   return (
-    <Field id={props.id} label={props.label}>
+    <DraftField id={props.id} label={props.label}>
       <ul className="sb__steps">
         {props.items.map((item) => (
           <ListItem key={item} {...props} item={item} />
@@ -225,7 +205,7 @@ function ListField(props: ListFieldProps): ReactElement {
         }}
         onKeyDown={add}
       />
-    </Field>
+    </DraftField>
   );
 }
 

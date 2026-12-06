@@ -2,6 +2,7 @@
 // A recovered draft may retain elapsed time and Stop. Fresh timing requires a filed task.
 
 import type { ReactElement } from 'react';
+import { DraftField } from './DraftField.tsx';
 import { useTaskTimerSelection } from './task-timer-selection.tsx';
 import { stopTimer, timedMinutes, type TaskDraft } from './task-draft.ts';
 import { minutesText } from './time-format.ts';
@@ -65,10 +66,7 @@ export function DraftTime(props: {
   return (
     <>
       <DraftTimer draft={draft} put={put} locked={locked} />
-      <div className="field">
-        <label className="tf__k" htmlFor="panel-draft-time">
-          Time spent
-        </label>
+      <DraftField id="panel-draft-time" label="Time spent">
         <input
           id="panel-draft-time"
           className="input"
@@ -80,7 +78,7 @@ export function DraftTime(props: {
             put({ time: event.target.value });
           }}
         />
-      </div>
+      </DraftField>
     </>
   );
 }
