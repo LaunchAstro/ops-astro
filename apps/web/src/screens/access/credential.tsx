@@ -9,25 +9,29 @@
 //
 // The secret is in the issue answer alone. It is drawn once, in a read-only
 // field, until the person hides it or the page goes; it is in no outcome
-// line, no storage and no log. What stays is the credential's id, purpose and
-// expiry, so it can be revoked while the page is open. `access.read` lists no
-// agent credential, so one made earlier is revoked from the command line.
+// line, no storage and no log. The credentials themselves are listed from
+// `credential.list` (`credential-list.tsx`, #1837), read again after each
+// issue or revocation, so one made earlier is revoked here too.
 //
 // One operation id and one body per intent, held until an answer arrives, so
 // a retry after a lost answer replays the first issue (which derives the same
 // secret again) instead of making a second credential. A revocation holds its
 // operation id the same way, so its retry replays the revocation made; an
 // answer that it is revoked already (`CREDENTIAL_ALREADY_REVOKED`) shows it
-// revoked too, and either drops the secret. A business or person
-// switch answers the capabilities read loading, so the section unmounts and
-// the secret, the list and any answer still out go with it.
+// revoked too and reads the list again, and either drops the secret. A
+// business or person switch answers the capabilities read loading, so the
+// section unmounts and the secret, the list and any answer still out go with it.
 
 import { useRef, useState, type FormEvent, type ReactElement } from 'react';
-import { Button, Card, Chip, Select, TextField } from '@launchastro/ui';
+import { Button, Card, Select, TextField } from '@launchastro/ui';
 import type { ReadState } from '../../data/authorised-read.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import type { SubmitResult } from '../../records/submit.ts';
-import type { CapabilitiesResult } from '../../../../../packages/core-wire/src/index.ts';
+import type {
+  AgentCredentialView,
+  CapabilitiesResult,
+} from '../../../../../packages/core-wire/src/index.ts';
+import { CredentialRows, useCredentialList } from './credential-list.tsx';
 import { useAct } from './use-act.tsx';
 
 /** Task access only: never decide, share, manage or a money key (`credential-write.ts`). */
@@ -46,16 +50,12 @@ const LIVES = [
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const holdsCredentialWrite = (state: ReadState<CapabilitiesResult>): boolean =>
+/** The capabilities read's answer when it holds `credential:write`, else null. */
+const holderOf = (state: ReadState<CapabilitiesResult>): CapabilitiesResult | null =>
   state.outcome === 'ready' &&
-  state.value.grants.some((grant) => grant.collection === 'credential' && grant.action === 'write');
-
-interface Made {
-  readonly credentialId: string;
-  readonly purpose: string;
-  readonly expiresAt: string;
-  readonly revoked: boolean;
-}
+  state.value.grants.some((grant) => grant.collection === 'credential' && grant.action === 'write')
+    ? state.value
+    : null;
 
 type Issue = {
   readonly scope: typeof TASK_ONLY;
@@ -63,14 +63,12 @@ type Issue = {
   readonly expiresAt: string;
 };
 
-/** The issue answer's credential and secret, or null when it names neither. */
-function issuedOf(result: SubmitResult, purpose: string): { made: Made; secret: string } | null {
+/** The issue answer's secret, or null when it names no credential and secret. */
+function secretOf(result: SubmitResult): string | null {
   if (!('ok' in result)) return null;
-  const detail = result.value.detail ?? {};
-  const { credentialId, expiresAt, credential } = detail;
+  const { credentialId, credential } = result.value.detail ?? {};
   if (typeof credentialId !== 'string' || typeof credential !== 'string') return null;
-  const at = typeof expiresAt === 'string' ? expiresAt : '';
-  return { made: { credentialId, purpose, expiresAt: at, revoked: false }, secret: credential };
+  return credential;
 }
 
 /** One operation id and body per intent, kept until an answer arrives. */
@@ -137,63 +135,36 @@ function Secret(props: { readonly secret: string; readonly onHide: () => void })
   );
 }
 
-function MadeRow(props: {
-  readonly made: Made;
-  readonly busy: boolean;
-  readonly onRevoke: () => void;
-}): ReactElement {
-  const { made } = props;
-  const until =
-    made.expiresAt === '' ? '' : ` · until ${new Date(made.expiresAt).toLocaleString()}`;
-  return (
-    <div className="setrow" data-credential={made.credentialId}>
-      <span>
-        {made.purpose}
-        {until}
-      </span>
-      {made.revoked ? (
-        <Chip>Revoked</Chip>
-      ) : (
-        <span data-act="revoke">
-          <Button onClick={props.onRevoke} disabled={props.busy}>
-            Revoke credential
-          </Button>
-        </span>
-      )}
-    </div>
-  );
-}
-
-/** The section's acts: the issue, the secret it answered, and what was made, each revocable. */
-function useCredentials(client: OperationsClient) {
-  const { act, busy, outcome } = useAct(() => null);
+/**
+ * The section's acts: the issue, the secret it answered, and the revocations
+ * applied here, each followed by the list read again (`reload`).
+ */
+function useCredentials(client: OperationsClient, reload: () => void) {
+  const { act, busy, outcome } = useAct(reload);
   const issue = useIssue(client);
   const revoking = useRevoke(client);
   const [secret, setSecret] = useState<string | null>(null);
-  const [made, setMade] = useState<readonly Made[]>([]);
+  const [revoked, setRevoked] = useState<ReadonlySet<string>>(new Set());
   /** True once the issue answered a credential, so the form may clear what was sent. */
   const make = async (purpose: string, days: string): Promise<boolean> => {
     const result = await act(issue(purpose, days), `Made an agent credential for ${purpose}.`);
-    const issued = result === null ? null : issuedOf(result, purpose);
-    if (issued === null) return false;
-    setSecret(issued.secret);
-    setMade((was) => [...was, issued.made]);
+    const made = result === null ? null : secretOf(result);
+    if (made === null) return false;
+    setSecret(made);
     return true;
   };
-  const revoke = async (one: Made): Promise<void> => {
+  const revoke = async (one: AgentCredentialView): Promise<void> => {
     const result = await act(
       revoking(one.credentialId),
       `Revoked the agent credential for ${one.purpose}. Its next command is refused.`,
     );
     if (result === null || !revokedBy(result)) return;
+    // `useAct` reads the list again after a success; a revoked-already refusal asks it here.
+    if (!('ok' in result)) reload();
     setSecret(null);
-    setMade((was) =>
-      was.map((each) =>
-        each.credentialId === one.credentialId ? { ...each, revoked: true } : each,
-      ),
-    );
+    setRevoked((was) => new Set([...was, one.credentialId]));
   };
-  return { busy, outcome, secret, hide: () => setSecret(null), made, make, revoke };
+  return { busy, outcome, secret, hide: () => setSecret(null), revoked, make, revoke };
 }
 
 function MakeForm(props: {
@@ -233,8 +204,28 @@ function MakeForm(props: {
   );
 }
 
-export function AgentCredential(props: { readonly client: OperationsClient }): ReactElement {
-  const { busy, outcome, secret, hide, made, make, revoke } = useCredentials(props.client);
+/** Drawn only for a session whose capabilities hold `credential:write`. */
+export function AgentCredential(props: {
+  readonly client: OperationsClient;
+  readonly grantKey: string;
+  readonly capabilities: ReadState<CapabilitiesResult>;
+}): ReactElement | null {
+  const holder = holderOf(props.capabilities);
+  if (holder === null) return null;
+  return <Section client={props.client} grantKey={props.grantKey} personId={holder.personId} />;
+}
+
+function Section(props: {
+  readonly client: OperationsClient;
+  readonly grantKey: string;
+  /** The signed-in person (`session.capabilities`), whose rows name no person. */
+  readonly personId: string;
+}): ReactElement {
+  const { state, reload } = useCredentialList(props.client, props.grantKey);
+  const { busy, outcome, secret, hide, revoked, make, revoke } = useCredentials(
+    props.client,
+    reload,
+  );
   return (
     <section className="sec" data-access-section="credential">
       {outcome}
@@ -244,16 +235,14 @@ export function AgentCredential(props: { readonly client: OperationsClient }): R
           sub="For an agent of yours on the command line or the API: task:read and task:write over the whole business, nothing else"
         >
           {secret === null ? null : <Secret secret={secret} onHide={hide} />}
-          <div className="set">
-            {made.map((each) => (
-              <MadeRow
-                key={each.credentialId}
-                made={each}
-                busy={busy}
-                onRevoke={() => void revoke(each)}
-              />
-            ))}
-          </div>
+          <CredentialRows
+            state={state}
+            reload={reload}
+            personId={props.personId}
+            revoked={revoked}
+            busy={busy}
+            onRevoke={(one) => void revoke(one)}
+          />
           <MakeForm busy={busy} onMake={make} />
         </Card>
       </div>

@@ -114,10 +114,10 @@ export type CommandName =
   | 'legal.draft_version'
   | 'legal.approve_version'
   | 'legal.publish_version'
-  // API-2: an agent credential, issued and revoked by a person on their own
-  // account.
+  // API-2: a person's own agent credentials, issued, revoked and listed (#1837).
   | 'credential.issue'
   | 'credential.revoke'
+  | 'credential.list'
   // C81: the overseas-services register the privacy policy reads.
   | 'privacy.set_overseas_service'
   // C81: the data-class register the privacy policy reads.

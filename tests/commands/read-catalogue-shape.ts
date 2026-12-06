@@ -24,6 +24,7 @@ export const PINNED_SHAPE = {
   'conversation.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'conversation.models': { spine: false, subject: false, authority: 'holds-any-grant' },
   'conversation.read': { spine: false, subject: false, authority: 'holds-any-grant' },
+  'credential.list': { spine: false, subject: false, authority: 'declared' },
   'definition.attribution': { spine: true, subject: false, authority: 'holds-any-grant' },
   'docs.page': { spine: false, subject: false, authority: 'declared' },
   'docs.tree': { spine: false, subject: false, authority: 'declared' },

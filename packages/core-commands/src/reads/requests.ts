@@ -31,6 +31,7 @@ import type { CostPeriodOperands } from './agent-costs.ts';
 import type {
   AttributionResult,
   AccessReadResult,
+  CredentialListResult,
   ChatConversationsResult,
   ChatMessagesResult,
   BreachNoticesResult,
@@ -73,8 +74,7 @@ import type { TaskExecution } from './execution.ts';
 import type { ReadSpan, Receipt } from '../../../core-runtime/src/index.ts';
 import type { BoardPage, Leveled, Paging } from './detail.ts';
 
-// The result types live in `views.ts`, which the clients import; the server's
-// own modules keep importing them from here.
+// The result types live in `views.ts`, which the clients import; the server imports them here.
 export type {
   CommentView,
   HistoryEntry,
@@ -200,6 +200,7 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   readonly 'agent.mine': NoOperands;
   /** Who may do what here: Team, Clients and Agents with their previews (C32). */
   readonly 'access.read': NoOperands;
+  readonly 'credential.list': NoOperands;
   readonly 'client.list': NoOperands;
   /** What needs the operator's eye (C55), with the runbook a link pins, both or neither. */
   readonly 'operations.read': Partial<Record<'runbookVersion' | 'runbookDigest', string>>;
@@ -271,6 +272,7 @@ export type ReadResult =
   | { readonly ok: true; readonly preferences: Readonly<Record<string, unknown>> }
   | AgentMineResult
   | AccessReadResult
+  | CredentialListResult
   | ClientListResult
   | OperationsReadResult
   | BreachNoticesResult

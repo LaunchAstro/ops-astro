@@ -36,6 +36,7 @@ const PINNED_IDENTIFIERS = {
   'conversation.list': [],
   'conversation.models': ['conversationId'],
   'conversation.read': ['conversationId'],
+  'credential.list': [],
   'definition.attribution': [],
   'docs.page': ['pageId'],
   'docs.tree': [],
@@ -213,6 +214,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   })),
   'session.capabilities': BODIES.map(() => null),
   'conversation.read': BODIES.map(() => null),
+  'credential.list': BODIES.map(() => null),
   'conversation.list': BODIES.map(() => null),
   // AW-04: an absent conversation is the empty drawer; the id is checked after the door.
   'conversation.allowance': BODIES.map(() => null),

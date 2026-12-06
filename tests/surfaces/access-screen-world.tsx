@@ -101,37 +101,50 @@ export const SHARE_ONLY = [{ collection: 'access', action: 'share' }];
 const manages = (grants: readonly { readonly collection: string; readonly action: string }[]) =>
   grants.some((each) => each.collection === 'access' && each.action === 'manage');
 
+/** The frame's own reads, none of them this screen's call; undefined for any other URL. */
+function frameAnswer(at: string): Response | undefined {
+  // The frame's person menu (C23) asks who is signed in, and the frame reads
+  // the person's appearance (MP-2-11).
+  if (at.endsWith('/session/person')) return json({ ok: true, person: {} });
+  if (at.endsWith('/preference/read')) return json({ ok: true, preferences: {} });
+  // The dock bell's owed count (MP-7-3) and its board topic are the frame's too.
+  if (at.endsWith('/inbox/count')) return json({ ok: true, owed: 0 });
+  // As is the Team tab's unread (C71).
+  if (at.endsWith('/chat/conversations')) return json({ ok: true, conversations: [] });
+  if (at.includes('/live?')) return new Response(null, { status: 503 });
+  return undefined;
+}
+
 /**
  * A stand-in API: `reads` answers `access.read` in turn (the last one repeats)
  * and, as the server does, refuses it to grants without `access:manage`;
  * `write` answers every command, and `session.capabilities` answers `grants`.
+ * `credentials` answers each `credential.list` read by its URL (#1837), counted in
+ * `credentialReads`, and none of them in `calls`.
  */
 export function server(
   reads: readonly Response[],
   write: () => Response | Promise<Response> = () => json({ recordId: 'r', revision: 1 }),
   grants: readonly { readonly collection: string; readonly action: string }[] = MANAGE_ONLY,
   invitations: readonly unknown[] = [],
+  credentials: (url: string) => readonly unknown[] = () => [],
 ) {
   const calls: Call[] = [];
   const lists: string[] = [];
+  const credentialReads: string[] = [];
   let read = 0;
   const answers = manages(grants) ? reads : [refusal('SCOPE_NOT_GRANTED', 403)];
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
-    // The frame's person menu (C23) asks who is signed in, and the frame reads
-    // the person's appearance (MP-2-11); neither is this screen's call.
-    if (at.endsWith('/session/person')) return Promise.resolve(json({ ok: true, person: {} }));
-    if (at.endsWith('/preference/read'))
-      return Promise.resolve(json({ ok: true, preferences: {} }));
-    // The dock bell's owed count (MP-7-3) and its board topic are the frame's too.
-    if (at.endsWith('/inbox/count')) return Promise.resolve(json({ ok: true, owed: 0 }));
-    // As is the Team tab's unread (C71).
-    if (at.endsWith('/chat/conversations'))
-      return Promise.resolve(json({ ok: true, conversations: [] }));
-    if (at.includes('/live?')) return Promise.resolve(new Response(null, { status: 503 }));
+    const frame = frameAnswer(at);
+    if (frame !== undefined) return Promise.resolve(frame);
     if (at.endsWith('/invitation/list')) {
       lists.push(at);
       return Promise.resolve(json({ ok: true, invitations }));
+    }
+    if (at.endsWith('/credential/list')) {
+      credentialReads.push(at);
+      return Promise.resolve(json({ ok: true, credentials: credentials(at) }));
     }
     if (at.endsWith('/session/capabilities')) {
       return Promise.resolve(
@@ -153,6 +166,7 @@ export function server(
     fetch,
     calls,
     lists,
+    credentialReads,
     commands: () => calls.filter((call) => !call.url.endsWith('/access/read')),
   };
 }
