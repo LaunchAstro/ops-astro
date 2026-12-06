@@ -9,6 +9,7 @@ import { COMMAND_SURFACE, TASK_STAGES } from '../../packages/core-wire/src/index
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
 import { CANARY, alpha, as, clientA, clientStander, owner, revisionOf } from './duplicate-world.ts';
+import { DOCS_DECLARED } from './duplicate-kinds-docs.ts';
 import { REVIEW_DECLARED } from './duplicate-kinds-review.ts';
 import { TAG_KINDS } from './duplicate-kinds-tags.ts';
 
@@ -266,6 +267,8 @@ export const DECLARED: Readonly<
   'live_correction.record_review': { carry: 'not carried', plant: 'needs a requested correction' },
   // The review section's kinds (C35, C57), each carried by none (`duplicate-kinds-review.ts`).
   ...REVIEW_DECLARED,
+  // The docs section's kinds (#2524), each carried by none (`duplicate-kinds-docs.ts`).
+  ...DOCS_DECLARED,
 };
 
 /** The carried name fields: each gets its canary and its old-client-name case. */
