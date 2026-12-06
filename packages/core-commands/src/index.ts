@@ -161,3 +161,7 @@ export {
   type SettleReport,
 } from './commands/access-end.ts';
 export { FACTOR_RESET_CLAIM_SECONDS, settleFactorResets } from './commands/factor-reset-settle.ts';
+export {
+  LOGIN_PROVISION_CLAIM_SECONDS,
+  settleLoginProvisions,
+} from './commands/login-provision-settle.ts';

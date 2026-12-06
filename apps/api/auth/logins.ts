@@ -3,7 +3,12 @@
 // The sign-in provider's calls for a login whose access has ended (C58): end
 // every session the login has, and deactivate the login so it cannot sign in
 // again. And C59's admin removal of one factor, an owner's reset of a lost
-// authenticator: `DELETE /admin/users/<id>/factors/<factor id>`.
+// authenticator: `DELETE /admin/users/<id>/factors/<factor id>`. And #1734's
+// login for an accepted invitation, made under our own id:
+// `POST /admin/users`, the address confirmed, since the accept's link proved
+// it. A repeat after a lost answer meets GoTrue's 422 `email_exists`; the user
+// read back by our id (`GET /admin/users/<id>`) with the same address is made.
+// The address under another id is `taken`: never ours, so never mailed.
 //
 // Both are GoTrue's `PUT /admin/users/<id>` with a ban of 100 years, under the
 // admin API's key (`SUPABASE_SERVICE_KEY`, sent as the bearer and as
@@ -55,7 +60,7 @@ const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 type Sent =
   | { readonly status: number; readonly text: string }
-  | { readonly fault: ProviderFault; readonly gone?: 'user' | 'factor' };
+  | { readonly fault: ProviderFault; readonly gone?: 'user' | 'factor'; readonly exists?: true };
 
 interface Destination {
   readonly base: URL;
@@ -102,12 +107,37 @@ export function createGoTrueLogins(options: GoTrueLoginOptions): LoginProvider {
     }
     return namedBack(sent.text, factorId);
   };
-  return { endSessions: ban, deactivate: ban, deleteFactor };
+  // #1734: an accepted invitation's login, under our id. User answers carry metadata, as the ban's.
+  const userTo = { ...to, maxBytes: options.maxBytes ?? USER_MAX_BYTES };
+  const createUser = async (subject: string, email: string) =>
+    isUserId(subject) && isAddress(email)
+      ? await makeUser(userTo, await options.adminKey(), subject, email)
+      : ({ ok: false, fault: 'refused' } as const);
+  return { endSessions: ban, deactivate: ban, deleteFactor, createUser };
+}
+
+/** Make the user under `subject`; on `email_exists`, read our id back to tell a repeat from another's. */
+async function makeUser(
+  to: Destination,
+  key: string,
+  subject: string,
+  email: string,
+): Promise<ProviderAnswer<'made' | 'taken'>> {
+  const body = { id: subject, email, email_confirm: true };
+  const made = await call(to, 'POST', '/admin/users', key, body);
+  if (!('fault' in made)) return userAnswer(made.text, subject, email, 'malformed');
+  if (made.exists !== true) return { ok: false, fault: made.fault };
+  // The address is held: by our id after a lost answer, or by another.
+  const read = await call(to, 'GET', `/admin/users/${subject}`, key);
+  if ('fault' in read) {
+    return read.gone === 'user' ? { ok: true, value: 'taken' } : { ok: false, fault: read.fault };
+  }
+  return userAnswer(read.text, subject, email, 'taken');
 }
 
 async function call(
   to: Destination,
-  method: 'PUT' | 'DELETE',
+  method: 'PUT' | 'DELETE' | 'POST' | 'GET',
   path: string,
   key: string,
   body?: Readonly<Record<string, unknown>>,
@@ -146,10 +176,8 @@ async function call(
   }
   const read = await readBounded(response, to.maxBytes, to.timeoutMs);
   if ('fault' in read) return { fault: read.fault };
-  if (response.status === 404) {
-    const gone = notFound(read.text);
-    if (gone !== undefined) return { fault: 'refused', gone };
-  }
+  const named = namedRefusal(response.status, read.text);
+  if (named !== undefined) return named;
   if (response.status >= 400 && response.status < 500) return { fault: 'refused' };
   if (!response.ok) return { fault: 'unreachable' };
   return { status: response.status, text: read.text };
@@ -188,19 +216,59 @@ function namedBack(text: string, factorId: string): ProviderAnswer<void> {
   return named === factorId ? { ok: true, value: undefined } : { ok: false, fault: 'malformed' };
 }
 
+/**
+ * A user answer naming `subject`: made when its address is `email` (GoTrue keeps addresses in
+ * lower case), `other` when it names another address. Anything else is malformed.
+ */
+function userAnswer(
+  text: string,
+  subject: string,
+  email: string,
+  other: 'taken' | 'malformed',
+): ProviderAnswer<'made' | 'taken'> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return { ok: false, fault: 'malformed' };
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { ok: false, fault: 'malformed' };
+  }
+  const { id, email: named } = parsed as Readonly<Record<string, unknown>>;
+  if (id !== subject || typeof named !== 'string') return { ok: false, fault: 'malformed' };
+  if (named.toLowerCase() === email.toLowerCase()) return { ok: true, value: 'made' };
+  return other === 'taken' ? { ok: true, value: 'taken' } : { ok: false, fault: 'malformed' };
+}
+
 /** GoTrue's error codes for a 404 that names what is gone, and nothing looser. */
 const GONE: Readonly<Record<string, 'user' | 'factor'>> = {
   user_not_found: 'user',
   mfa_factor_not_found: 'factor',
 };
 
+/** A 404 naming what is gone, or #1734's 422 naming the address held; else nothing. */
+function namedRefusal(status: number, text: string): Sent | undefined {
+  const gone = status === 404 ? notFound(text) : undefined;
+  if (gone !== undefined) return { fault: 'refused', gone };
+  return status === 422 && errorCode(text) === 'email_exists'
+    ? { fault: 'refused', exists: true }
+    : undefined;
+}
+
 /** What a 404's body names gone: the user or the factor, by its exact code; else nothing. */
 function notFound(text: string): 'user' | 'factor' | undefined {
+  const code = errorCode(text);
+  return code !== undefined && Object.hasOwn(GONE, code) ? GONE[code] : undefined;
+}
+
+/** An error answer's `error_code`, when it is a string; else nothing. */
+function errorCode(text: string): string | undefined {
   try {
     const parsed: unknown = JSON.parse(text);
     if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
     const code = (parsed as Readonly<Record<string, unknown>>)['error_code'];
-    return typeof code === 'string' && Object.hasOwn(GONE, code) ? GONE[code] : undefined;
+    return typeof code === 'string' ? code : undefined;
   } catch {
     return undefined;
   }
@@ -209,4 +277,9 @@ function notFound(text: string): 'user' | 'factor' | undefined {
 /** GoTrue's user and factor ids: a UUID, and nothing else is sent as one. */
 function isUserId(value: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(value);
+}
+
+/** An address as an invitation holds one: one `@` with text either side, no space, 254 at most. */
+function isAddress(value: string): boolean {
+  return value.length <= 254 && /^[^\s@]+@[^\s@]+$/u.test(value);
 }

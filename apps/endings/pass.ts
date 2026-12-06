@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // C58's endings loop, one pass and its settings (ORCH46 ruling B, ORCH47),
-// and C59's factor resets beside the endings (ORCH65-Q3).
+// C59's factor resets beside the endings (ORCH65-Q3), and #1734's logins owed
+// for accepted invitations.
 // It runs on the environment's machine, beside the forwarder, and is the only
 // hosted process that holds the provider's admin key. The owner's login reads
 // across businesses (business ids with an owed ending, and whether a login is
@@ -17,6 +18,7 @@ import {
 import {
   settleAccessEndings,
   settleFactorResets,
+  settleLoginProvisions,
   type LoginProvider,
 } from '../../packages/core-commands/src/index.ts';
 import { providerAdminKey } from '../api/auth/provider-logins.ts';
@@ -156,7 +158,36 @@ export async function retryFactorResets(
 }
 
 /**
- * The endings loop's pass: the access endings, then the factor resets. A
+ * #1734: one pass over the logins accepted invitations owe, as over the
+ * resets: the owner's connection reads the business ids with a login owed and
+ * nothing else; each business's rows are claimed, made and stamped on the
+ * application connection, inside the business.
+ */
+export async function retryLoginProvisions(
+  admin: AdminConnection,
+  database: Database,
+  logins: LoginProvider,
+  claimSeconds?: number,
+): Promise<PassCount> {
+  const rows = await admin.execute<{ readonly business_id: string }>(
+    "select distinct business_id from public.login_provisions where state = 'owed'",
+  );
+  let owed = 0;
+  let faults = 0;
+  for (const row of rows) {
+    if (!isBusinessId(row.business_id)) continue;
+    const options = claimSeconds === undefined ? {} : { claimSeconds };
+    // eslint-disable-next-line no-await-in-loop -- one business at a time, each under its own tenancy
+    const report = await settleLoginProvisions(database, row.business_id, logins, options);
+    owed += report.owed;
+    faults += report.faults;
+  }
+  return { owed, faults };
+}
+
+/**
+ * The endings loop's pass: the access endings, the factor resets, then the
+ * logins owed for accepted invitations. A
  * fault on any step it asked, or an ending's login lock not taken in time,
  * fails the pass (`--once` exits 1).
  */
@@ -168,5 +199,9 @@ export async function retryOwedSteps(
 ): Promise<PassCount> {
   const endings = await accessEndingsPass(admin, database, logins, claimSeconds);
   const resets = await retryFactorResets(admin, database, logins, claimSeconds);
-  return { owed: endings.owed + resets.owed, faults: endings.faults + resets.faults };
+  const provisions = await retryLoginProvisions(admin, database, logins, claimSeconds);
+  return {
+    owed: endings.owed + resets.owed + provisions.owed,
+    faults: endings.faults + resets.faults + provisions.faults,
+  };
 }

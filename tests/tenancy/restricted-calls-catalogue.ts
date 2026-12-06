@@ -25,6 +25,12 @@ const COLUMN_UPDATES: readonly {
   // C40B and C39-T: a reset or an enrolment token is spent by `spent_at` alone.
   { table: 'public.password_reset_tokens', from: '20261005144947', columns: ['spent_at'] },
   { table: 'public.enrolment_tokens', from: '20261013053949', columns: ['spent_at'] },
+  // #1734: the endings loop's settle claims a row and stamps its answer.
+  {
+    table: 'public.login_provisions',
+    from: '20261206085000',
+    columns: ['state', 'tries', 'updated_at'],
+  },
   // C33: an activation's setting, pin and switch, each change by a person.
   {
     table: 'public.activations',
