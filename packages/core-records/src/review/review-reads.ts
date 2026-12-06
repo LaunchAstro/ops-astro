@@ -171,18 +171,14 @@ interface MediaRow {
   readonly probe_timescale: string;
 }
 
-const WHY_NOT_PLAYABLE = {
-  quarantined: 'quarantined',
-  failed: 'scan_failed',
-  passed: null,
-} as const;
+const WHY_NOT = { quarantined: 'quarantined', failed: 'scan_failed', passed: null } as const;
 
 /** A completed asset as the read says it: playable once passed, else why not. */
 const mediaViewOf = (row: MediaRow): MediaView => ({
   assetId: row.id,
   kind: row.kind,
   playable: row.scan_state === 'passed',
-  why: row.refusal ?? (row.scan_state === null ? null : WHY_NOT_PLAYABLE[row.scan_state]),
+  why: row.refusal ?? (row.scan_state === null ? null : WHY_NOT[row.scan_state]),
   // The probe's columns are all set or none (`review_media_assets_probe_whole`).
   probe:
     row.probe_codec === null
