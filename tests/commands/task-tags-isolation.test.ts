@@ -3,7 +3,8 @@
 // MP-4-11 isolation for the tag commands, the vocabulary and `task.read`'s
 // tags: another business, another client in the same business, and another
 // person's agent under a live delegation, each with a canary tag that never
-// reaches an answer, refusals included.
+// reaches an answer, refusals included. The agent reaches neither archive
+// command (#2209), though the person behind it holds `tag:manage`.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -143,6 +144,8 @@ async function agentWithTags() {
   const decider = await world.decider('decider');
   await world.db.app.withBusiness(world.business, async (tx) => {
     await grantTo(tx, decider, 'write', WHOLE, false, 'tag');
+    // #2209: the person behind the agent may archive tags; the agent never may.
+    await grantTo(tx, decider, 'manage', WHOLE, false, 'tag');
   });
   const picked = await world.pickUp(decider, 'the agent’s task');
   const as = async (body: Record<string, unknown>) =>
@@ -182,6 +185,8 @@ describe.skipIf(serverUrl === undefined)(
         { command: 'tag.create', name: 'agent made' },
         { command: 'task.add_tag', recordId: picked.taskId, tagId: secret },
         { command: 'task.remove_tag', recordId: picked.taskId, tagId: own },
+        { command: 'tag.archive', tagId: secret },
+        { command: 'tag.unarchive', tagId: own },
       ]) {
         // eslint-disable-next-line no-await-in-loop -- each refusal checked on its own
         const answer = await world.asAgent(
@@ -201,6 +206,11 @@ describe.skipIf(serverUrl === undefined)(
         [world.business],
       );
       expect(made).toHaveLength(0);
+      const archived = await world.db.admin.execute(
+        `select 1 from public.tags where business_id = $1 and archived_at is not null`,
+        [world.business],
+      );
+      expect(archived).toHaveLength(0);
     });
   },
 );
