@@ -7,6 +7,7 @@
 export * from './reviews.ts';
 export * from './captures.ts';
 export * from './review-reads.ts';
+export type { MediaView } from './media-view.ts';
 export * from './storage.ts';
 export * from './pins.ts';
 export * from './carries.ts';
