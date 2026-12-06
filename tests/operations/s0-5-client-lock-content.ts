@@ -62,6 +62,12 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   // #1623 R1: the worker's own stop, agent-only like `model.call`.
   'run.end':
     'the agent prefix only (the person path refuses it), under a lease: the task already has content',
+  // #2550: a Docs row names the task an agent filed it under (#2524) and is no content on it.
+  'docs.create_folder': "a Docs folder, the business's own, beside tasks",
+  'docs.create_page': "a Docs page and its first version, the business's own, beside tasks",
+  'docs.update_page': "a Docs page's next version, the business's own, beside tasks",
+  'docs.rename_folder': "a Docs folder's own name",
+  'docs.move_folder': "a Docs folder's place in the tree",
 };
 
 export const CONTENT: readonly CommandDeclaration[] = COMMAND_SURFACE.filter(
