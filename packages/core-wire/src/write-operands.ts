@@ -10,6 +10,7 @@ import { CHAT_OPERANDS } from './write-operands-chat.ts';
 import { LIVE_CORRECTION_OPERANDS } from './surface-live-correction.ts';
 import { REVIEW_OPERANDS } from './write-operands-review.ts';
 import { DOCS_OPERANDS } from './write-operands-docs.ts';
+import { CLIENT_OPERANDS } from './write-operands-clients.ts';
 import { SETUP_OPERANDS } from './surface-setup.ts';
 import { WAYFINDER_OPERANDS } from './surface-wayfinder.ts';
 /**
@@ -164,30 +165,11 @@ export const WRITE_OPERANDS: Readonly<Partial<Record<CommandName, OperandSpec>>>
   },
   'operations.record_gate_item': { item: 'any', evidence: 'any', statement: 'any?' },
   'operations.change_installation_mode': { mode: 'any' },
-  'client.create': { name: 'any' },
-  'client.archive': { clientId: 'id' },
-  'client.unarchive': { clientId: 'id' },
+  ...CLIENT_OPERANDS,
   // Type and outcome are checked by value in the command; `recordId` is `any` so a missing one is refused by name.
   'record.create': { type: 'any', fields: 'map' },
   'onboarding.start': { clientId: 'id', templateKey: 'any' },
   'onboarding.step_result': { recordId: 'any', outcome: 'any', result: 'any' },
-  'client.set_privacy': {
-    clientId: 'id',
-    modelEgress: 'any',
-    providers: 'any',
-    handlesHealth: 'any',
-    noAgentEdits: 'any',
-    requestedBy: 'any?',
-    requestedOn: 'any?',
-    requestLink: 'any?',
-  },
-  'client.bind_site': {
-    clientId: 'id',
-    repository: 'any',
-    defaultBranch: 'any',
-    project: 'any',
-    pages: 'any',
-  },
   'access.grant': { holderId: 'id', collection: 'any', action: 'any', clientId: 'id?|null' },
   'access.revoke': { grantId: 'id' },
   'access.end': { holderId: 'id' },

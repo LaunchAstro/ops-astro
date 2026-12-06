@@ -8,6 +8,9 @@
 import { type AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import { OCCURRENCE_ROLE, PART_GRANTS, PART_UPDATES } from './restricted-calls-cases.ts';
 
+// The two columns an archive sets and clears together (#2209: tags, clients).
+const ARCHIVED = ['archived_at', 'archived_by_actor_id'];
+
 /**
  * Update granted column by column: the table, the columns, and the first migration that
  * grants them; a table a later migration grants more columns on has a row for each. Every
@@ -62,18 +65,9 @@ const COLUMN_UPDATES: readonly {
     from: '20261003000423',
     columns: ['handles_health', 'model_egress', 'model_providers', 'no_agent_edits'],
   },
-  // #2209: a tag archived and brought back, by `tag.archive` and `tag.unarchive`.
-  {
-    table: 'public.tags',
-    from: '20261206080500',
-    columns: ['archived_at', 'archived_by_actor_id'],
-  },
-  // #2209: a client archived and brought back, by `client.archive` and `client.unarchive` alone.
-  {
-    table: 'public.clients',
-    from: '20261206081000',
-    columns: ['archived_at', 'archived_by_actor_id'],
-  },
+  // #2209: a tag, then a client, archived and brought back, by its own archive and unarchive alone.
+  { table: 'public.tags', from: '20261206080500', columns: ARCHIVED },
+  { table: 'public.clients', from: '20261206081000', columns: ARCHIVED },
 ];
 
 /**
