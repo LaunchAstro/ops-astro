@@ -2,13 +2,12 @@
 //
 // Made-up answers for the width-and-theme harness (UI-POLISH).
 //
-// The harness serves the app with its API at a dead port, so every data
-// screen used to be photographed on its "could not be read" state: no
-// sideways scroll proven on an error, nothing about the look. These answers
-// let each screen draw rows. They are typed against the wire contract's own
-// read shapes, so a changed read fails the typecheck here rather than drawing
-// a screen from a shape the API no longer sends. Test side only: the page
-// asks the same addresses it asks the real API; nothing here is a back end.
+// The harness serves the app with its API at a dead port, so every data screen used to be
+// photographed on its "could not be read" state: no sideways scroll proven on an error, nothing
+// about the look. These answers let each screen draw rows. They are typed against the wire
+// contract's own read shapes, so a changed read fails the typecheck here rather than drawing a
+// screen from a shape the API no longer sends. Test side only: the page asks the same addresses it
+// asks the real API; nothing here is a back end.
 //
 // The rows (made-up-rows.ts) follow the pinned mockup's Projects board, so a capture reads
 // against the mockup's page. Every name and client is made up.
@@ -31,7 +30,6 @@ import type {
   TaskSearchResult,
   TaskTodosResult,
   TeamListResult,
-  TimeRunningResult,
 } from '../../packages/core-wire/src/index.ts';
 import type { BrowserContext } from 'playwright';
 import type { ReadName } from '../../apps/web/src/operations/read-names.ts';
@@ -47,6 +45,7 @@ import { EXECUTION, RECEIPT } from './made-up-data.ts';
 import { DETAIL, LEDGER, STATE, TAGS, TASKS, TODOS } from './made-up-rows.ts';
 import { REVIEW_READS, pictureOf } from './made-up-review.ts';
 import { SECRET_LIST } from './made-up-secrets.ts';
+import { TIME_READS } from './made-up-time.ts';
 import { WAYFINDER_READS } from './made-up-wayfinder.ts';
 
 export { TASKS } from './made-up-rows.ts';
@@ -93,8 +92,6 @@ const READS = {
     ok: true,
     preferences: { 'tips.dismissed': { 'agency:settings#one': 1, 'agency:settings#two': 1 } },
   },
-  // The person's own running timer (#636): none, so the timer bar draws idle.
-  'time.running': { ok: true, running: null } satisfies TimeRunningResult,
   // The person's own agents (Assign to AI): one, so Settings draws a row to rename.
   'agent.mine': {
     ok: true,
@@ -188,8 +185,7 @@ const READS = {
       conversation: { spentMinor: 940, heldMinor: 200 },
     },
   } satisfies AllowanceResult,
-  // The business's clients (C32), as the task's client field and the to-dos'
-  // client scope ask them.
+  // The business's clients (C32), as the task's client field and the to-dos' client scope ask them.
   'client.list': { ok: true, clients: [HARBOUR, MERIDIAN] } satisfies ClientListResult,
   'chat.conversations': CONVERSATIONS,
   // Answered by the conversation asked for (below); this is the direct one's.
@@ -206,6 +202,7 @@ const READS = {
   ...WAYFINDER_READS,
   ...BIN_READS,
   ...DOCS_READS,
+  ...TIME_READS,
 } as const satisfies Partial<Record<ReadName, unknown>>;
 
 /** The reads the harness answers; a read missing here draws its "could not be read" state. */
