@@ -19,8 +19,8 @@ it('the carriage upgrade contains four migrations in its reserved interval', () 
   expect(carriage).toHaveLength(4);
 });
 
-it('the exported catalogue contains the 217 operations covered by the audit matrix', () => {
-  expect(COMMAND_SURFACE).toHaveLength(217);
+it('the exported catalogue contains the 218 operations covered by the audit matrix', () => {
+  expect(COMMAND_SURFACE).toHaveLength(218);
 });
 
 it('the timing matrix covers 150 identifier-bearing operations', () => {
