@@ -15,7 +15,7 @@ const row = (name: string) => {
 };
 
 describe('docs commands are declared', () => {
-  it('each docs write is docs:write on the business; an agent files the three under its task (#2519) and moves none', () => {
+  it('each docs write is docs:write on the business; an agent files the three under its task and moves none', () => {
     for (const [name, agent] of [
       ['docs.create_folder', 'delegated'],
       ['docs.create_page', 'delegated'],
