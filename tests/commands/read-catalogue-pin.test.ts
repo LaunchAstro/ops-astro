@@ -12,7 +12,7 @@
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
 import { READ_CATALOGUE, type ReadName } from '../../packages/core-commands/src/reads/catalogue.ts';
-import { PINNED_SHAPE } from './read-catalogue-shape.ts';
+import { PINNED_OUTSIDER_NOT_FOUND, PINNED_SHAPE } from './read-catalogue-shape.ts';
 
 const rows = Object.entries(READ_CATALOGUE) as [ReadName, (typeof READ_CATALOGUE)[ReadName]][];
 const READ_IDENTIFIERS = Object.fromEntries(rows.map(([name, row]) => [name, row.identifiers]));
@@ -79,25 +79,6 @@ const PINNED_IDENTIFIERS = {
   'time.running': [],
   'trace.read': ['recordId'],
 };
-
-// MP-7-10: `team.list` is staff only; a client is told NOT_FOUND. So are
-// C71-D's two conversation reads, and the bin (#2346).
-const PINNED_OUTSIDER_NOT_FOUND = [
-  'chat.conversations',
-  'chat.messages',
-  'map.frontier',
-  'map.list',
-  'map.view',
-  'task.bin',
-  'task.board',
-  'task.execution',
-  'task.ledger',
-  'task.mentionable',
-  'task.read',
-  'task.receipt',
-  'team.list',
-  'trace.read',
-];
 
 const BODIES: readonly (readonly [string, Readonly<Record<string, unknown>>])[] = [
   ['empty', {}],
