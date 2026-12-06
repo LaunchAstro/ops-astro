@@ -81,7 +81,7 @@ export const SITE_UPDATES = [
   // quarantined with its probe until a scan's verdict lands.
   {
     table: 'public.review_media_assets',
-    from: '20261115140000',
+    from: '20261206090000',
     columns: [
       'probe_codec',
       'probe_duration',

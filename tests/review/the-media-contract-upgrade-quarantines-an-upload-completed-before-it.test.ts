@@ -14,7 +14,7 @@ import { digestOf, mediaCalls } from './media-world.ts';
 import { PNG_BYTES } from './media-fixtures.ts';
 import { splitStatements } from '../../packages/core-records/src/tenancy/statements.ts';
 
-const MIGRATION = 'migrations/20261115140000_review_media_contract.sql';
+const MIGRATION = 'migrations/20261206090000_review_media_contract.sql';
 const CONTRACT_COLUMNS = [
   'refusal',
   'scan_state',
