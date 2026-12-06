@@ -224,3 +224,18 @@ describe('breach notices drafted from the runbook template: accents that belong 
     }
   });
 });
+
+describe('breach notices drafted from the runbook template: what stands beside a name', () => {
+  it('an emoji or a mark on a space beside a name still ends the word (S2563-3)', () => {
+    const flag = '\u{1F3F3}\uFE0F\u200D\u{1F308}';
+    const cases: readonly (readonly [string, string])[] = [
+      [`Sam${flag} received it.`, `another person${flag} received it.`],
+      [`${flag}Sam received it.`, `${flag}another person received it.`],
+      ['Sam \u0301Jones received it.', 'another person \u0301Jones received it.'],
+    ];
+    for (const [text, expected] of cases) {
+      const alex = draftFor({ name: 'Sam', address: 'sam@example.test' }, text)?.[1];
+      expect(alex?.body, text).toContain(expected);
+    }
+  });
+});
