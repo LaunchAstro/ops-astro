@@ -59,6 +59,8 @@ const WRITES = new Set([
   'conversation.rename',
   'conversation.set_scope',
   'conversation.set_model',
+  'conversation.archive',
+  'conversation.unarchive',
   'task.create',
 ]);
 
