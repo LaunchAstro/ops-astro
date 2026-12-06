@@ -13,6 +13,7 @@ import type { Covering } from '../site/covering.ts';
 import { addRevision, lockCoveredReview, type Review, type ReviewWriter } from './reviews.ts';
 import type { ObjectTransfers, StoredPart } from './storage.ts';
 import { admitCompleted, HostileStoreAnswer, type Admission } from './upload-contract.ts';
+import { stillCovered } from './review-reads.ts';
 import {
   mediaRefusal,
   MOST_PARTS_SIGNED,
@@ -39,8 +40,9 @@ interface AssetRow {
 
 /**
  * A started upload whose review the caller's grant covers at its holder: the review locked and
- * judged first (`lockCoveredReview`), then the asset row locked. Absent, in another business, not
- * covered, or no longer started: one refusal each, naming nothing of the upload.
+ * judged first (`lockCoveredReview`), then the asset row locked and the grant asked again after
+ * that lock's wait. Absent, in another business, not covered, or no longer started: one refusal
+ * each, naming nothing of the upload.
  */
 async function lockStartedUpload(
   tx: TenantQuery,
@@ -62,7 +64,10 @@ async function lockStartedUpload(
         for update`,
     [tx.businessId, assetId, review.id],
   );
-  if (asset === undefined) return mediaRefusal('NOT_FOUND');
+  // The asset lock can wait on a landing scan: the grant is asked again after that wait, so one
+  // that ended meanwhile learns nothing of the upload's state and reaches no store call.
+  if (asset === undefined || !(await stillCovered(tx, covering, review.id)))
+    return mediaRefusal('NOT_FOUND');
   if (asset.state !== 'started') return mediaRefusal('UPLOAD_NOT_OPEN');
   return { review, asset };
 }
