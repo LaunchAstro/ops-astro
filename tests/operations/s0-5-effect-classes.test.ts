@@ -108,3 +108,28 @@ describe('S0-5 effect metadata names each table once', () => {
     expect(repeated).toEqual([]);
   });
 });
+
+describe('Docs rows hold a task id (#2524), so each docs write is client-scoped', () => {
+  it('every docs write declares docs_folders, docs_pages and docs_page_versions at client scope and is client-data', () => {
+    const DOCS: ReadonlySet<string> = new Set(['docs_folders', 'docs_pages', 'docs_page_versions']);
+    const declaring = Object.entries(COMMAND_EFFECTS).filter(([, effects]) =>
+      effects.writes.some(({ kind }) => DOCS.has(kind)),
+    );
+    expect(declaring.map(([name]) => name).toSorted()).toStrictEqual([
+      'docs.create_folder',
+      'docs.create_page',
+      'docs.move_folder',
+      'docs.rename_folder',
+      'docs.update_page',
+    ]);
+    const narrower = declaring.flatMap(([name, effects]) =>
+      effects.writes
+        .filter(({ kind, scope }) => DOCS.has(kind) && scope !== 'client')
+        .map(({ kind }) => `${name} ${kind}`),
+    );
+    const notClientData = declaring
+      .filter(([, effects]) => classOf(effects) !== 'client-data')
+      .map(([name]) => name);
+    expect({ narrower, notClientData }).toStrictEqual({ narrower: [], notClientData: [] });
+  });
+});
