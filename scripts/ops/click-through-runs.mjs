@@ -30,7 +30,18 @@ function purpose(w) {
  * server's default lease unless `leaseSeconds` names one.
  */
 async function working(w, id, step = COMPOSE, ceiling = 2_000, leaseSeconds) {
-  const proposal = await w.as(w.admin, {
+  const proposal = await propose(w, id, step, ceiling);
+  const approved = await approve(w, proposal.gateId, proposal.versionId);
+  return await w.asAgent(undefined, {
+    command: 'task.pickup',
+    reservationId: approved.reservationId,
+    ...(leaseSeconds === undefined ? {} : { leaseSeconds }),
+  });
+}
+
+/** The admin's proposal on the task, waiting for a person until decided. */
+async function propose(w, id, step = COMPOSE, ceiling = 2_000) {
+  return await w.as(w.admin, {
     command: 'task.propose',
     recordId: id,
     expectedRevision: await w.revision(id),
@@ -39,12 +50,6 @@ async function working(w, id, step = COMPOSE, ceiling = 2_000, leaseSeconds) {
     currency: 'AUD',
     payload: { instruction: 'a made-up piece of work for the click-through' },
     step,
-  });
-  const approved = await approve(w, proposal.gateId, proposal.versionId);
-  return await w.asAgent(undefined, {
-    command: 'task.pickup',
-    reservationId: approved.reservationId,
-    ...(leaseSeconds === undefined ? {} : { leaseSeconds }),
   });
 }
 
@@ -77,6 +82,30 @@ function handBack(w, picked, successor) {
 /** Version 1 approved, the worker's version 2 waiting for a person. */
 export async function reviewWaiting(w, id) {
   await handBack(w, await working(w, id), EFFECT);
+}
+
+/** In review (#2256): the task started, its first proposal waiting, undecided. */
+export async function inReview(w, id) {
+  await w.as(w.admin, {
+    command: 'task.start',
+    recordId: id,
+    expectedRevision: await w.revision(id),
+  });
+  await propose(w, id);
+}
+
+/** Why the cancelled item's proposal was stopped, kept as its lineage's reason. */
+const CANCEL_REASON = 'the stand was booked another way';
+
+/** Cancelled (#2256): a proposal stopped by `task.cancel` before anyone decided it. */
+export async function cancelled(w, id) {
+  const proposal = await propose(w, id);
+  await w.as(w.admin, {
+    command: 'task.cancel',
+    recordId: id,
+    lineageId: proposal.lineageId,
+    reason: CANCEL_REASON,
+  });
 }
 
 /** Stopped at its ceiling as the broker stops it: the run waits for a person. */
