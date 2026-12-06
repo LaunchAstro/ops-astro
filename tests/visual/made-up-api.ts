@@ -31,6 +31,7 @@ import type {
   TaskSearchResult,
   TaskTodosResult,
   TeamListResult,
+  TimeRunningResult,
 } from '../../packages/core-wire/src/index.ts';
 import type { BrowserContext } from 'playwright';
 import type { ReadName } from '../../apps/web/src/operations/read-names.ts';
@@ -92,6 +93,8 @@ const READS = {
     ok: true,
     preferences: { 'tips.dismissed': { 'agency:settings#one': 1, 'agency:settings#two': 1 } },
   },
+  // The person's own running timer (#636): none, so the timer bar draws idle.
+  'time.running': { ok: true, running: null } satisfies TimeRunningResult,
   // The person's own agents (Assign to AI): one, so Settings draws a row to rename.
   'agent.mine': {
     ok: true,
