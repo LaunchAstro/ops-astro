@@ -136,10 +136,15 @@ function latch(): { readonly done: Promise<void>; readonly open: () => void } {
   };
 }
 
+/** How long the holder keeps its lock while waiting for the settle to answer. */
+const HOLD_MS = 10_000;
+
 /**
  * Another settle's claim, held open on its own connection, is skipped and never
- * waited on: the claim reads its row `for update skip locked`. Without the skip,
- * this settle would wait for the holder, then claim the row it has just claimed.
+ * waited on: the claim reads its row `for update skip locked`. The holder keeps
+ * its lock until the settle has answered, so a settle that waited for the lock
+ * would still be pending when the hold runs out. Without the lock at all, the
+ * settle would claim the row and ask the provider.
  */
 async function aRowAnotherSettleHoldsIsSkipped(): Promise<void> {
   const owed = await accepted();
@@ -160,11 +165,21 @@ async function aRowAnotherSettleHoldsIsSkipped(): Promise<void> {
     });
     await locked.done;
     const settling = settle(provider, [owed.id]);
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 500);
-    });
-    released.open();
+    let whileHeld: 'answered' | 'still waiting';
+    try {
+      whileHeld = await Promise.race([
+        settling.then(() => 'answered' as const),
+        new Promise<'still waiting'>((resolve) => {
+          setTimeout(() => {
+            resolve('still waiting');
+          }, HOLD_MS);
+        }),
+      ]);
+    } finally {
+      released.open();
+    }
     await holding;
+    expect(whileHeld).toBe('answered');
     expect(await settling).toMatchObject({ attempted: 0, settled: 0, owed: 1 });
     expect(calls).toHaveLength(0);
     expect(await stateOf(owed.id)).toEqual({ state: 'owed', tries: 1 });
