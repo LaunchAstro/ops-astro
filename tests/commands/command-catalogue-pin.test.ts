@@ -863,9 +863,11 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
 ];
 
 const PINNED_AGENT_SURFACE = [
-  // The three Docs writes, on the task the agent names in taskId (#2519).
+  // The three Docs writes and two reads, on the task the agent names in taskId (#2519, #2522).
   'docs.create_folder',
   'docs.create_page',
+  'docs.page',
+  'docs.tree',
   'docs.update_page',
   'live_correction.request',
   'model.call',
@@ -1566,7 +1568,7 @@ describe('the per-command tables at 06ab232', () => {
     );
   });
 
-  it('lets an agent reach the same thirty-one, three of them before a pickup', () => {
+  it('lets an agent reach the same thirty-three, three of them before a pickup', () => {
     expect(agentReach(['delegated', 'before-pickup'])).toStrictEqual(PINNED_AGENT_SURFACE);
     expect(agentReach(['before-pickup'])).toStrictEqual(PINNED_BEFORE_PICKUP);
     expect([...AGENT_SURFACE].toSorted()).toStrictEqual(PINNED_AGENT_SURFACE);

@@ -28,6 +28,7 @@ export const DOCS_SURFACE: readonly CommandDeclaration[] = [
   declare('docs.rename_folder', 'write', ON_THE_BUSINESS(['folderId'])),
   declare('docs.move_folder', 'write', ON_THE_BUSINESS(['folderId', 'parentId'])),
   // The reads are `docs:read` on the business (#2493 piece 2): a grant at one client reads none.
-  read('docs.tree', DOCS_COLLECTION),
-  read('docs.page', DOCS_COLLECTION),
+  // An agent reads them as it writes (#2522), naming its task in `taskId` (`docs-agent.ts`).
+  read('docs.tree', DOCS_COLLECTION, { agent: 'delegated' }),
+  read('docs.page', DOCS_COLLECTION, { agent: 'delegated' }),
 ];

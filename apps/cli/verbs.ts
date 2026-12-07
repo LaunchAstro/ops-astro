@@ -249,6 +249,22 @@ export const VERB_TABLE: readonly VerbRow[] = [
       ...optional('taskId', maybe(flags, 'task')),
     }),
   },
+  // Its reads (#2522): the tree's folders and titles, and one page's Markdown.
+  {
+    verb: 'docs list',
+    command: 'docs.tree',
+    usage: '[--task <id>] [--json]',
+    body: (_id, flags) => ({ ...optional('taskId', maybe(flags, 'task')) }),
+  },
+  {
+    verb: 'docs read',
+    command: 'docs.page',
+    usage: '<page id> [--task <id>] [--json]',
+    body: (id, flags) => {
+      if (id === undefined) throw new UsageError('name the page by its id');
+      return { pageId: id, ...optional('taskId', maybe(flags, 'task')) };
+    },
+  },
   {
     verb: 'docs update',
     command: 'docs.update_page',

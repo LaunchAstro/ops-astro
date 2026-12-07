@@ -85,9 +85,10 @@ const row = (name: string) => {
 };
 
 describe('docs reads are declared', () => {
-  it('docs.tree and docs.page are docs:read on the business, for people until the agent path', () => {
-    expect(row('docs.tree')).toStrictEqual(['read', 'docs', 'read', 'business', 'never']);
-    expect(row('docs.page')).toStrictEqual(['read', 'docs', 'read', 'business', 'never']);
+  it('docs.tree and docs.page are docs:read on the business, and an agent reaches them under its delegation', () => {
+    // A person's read is asked on the business; an agent's names its task (`docs-agent.ts`).
+    expect(row('docs.tree')).toStrictEqual(['read', 'docs', 'read', 'business', 'delegated']);
+    expect(row('docs.page')).toStrictEqual(['read', 'docs', 'read', 'business', 'delegated']);
   });
 });
 

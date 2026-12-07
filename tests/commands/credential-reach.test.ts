@@ -16,3 +16,12 @@ it('API-2 reach: no decide, share or manage row is in an agent credential reach'
   expect(personal).toContain('task.decide');
   expect(personal.filter((name) => CREDENTIAL_REACH.has(name))).toEqual([]);
 });
+
+// An agent reads Docs only under its task's delegation (#2522), where the task is named, a task
+// holding a client is refused and the person's business docs:read is asked. A standing credential
+// names no task, so ticking docs:read on one must not reach either read.
+it('API-2 reach: an agent credential never reaches the Docs reads', () => {
+  expect(['docs.tree', 'docs.page'].filter((name) => CREDENTIAL_REACH.has(name as never))).toEqual(
+    [],
+  );
+});

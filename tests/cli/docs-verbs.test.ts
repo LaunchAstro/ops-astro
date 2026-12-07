@@ -104,4 +104,21 @@ describe('the agent CLI refuses and prints docs lines', () => {
       writeLine('docs.update_page', { recordId: null, detail: { pageId: 'P-1', version: 3 } }),
     ).toBe('ok docs.update_page pageId P-1 version 3');
   });
+
+  it('docs list and docs read send the two Docs reads, naming the task with --task', () => {
+    expect(sent(['docs', 'list', '--task', 'T-1'])).toStrictEqual({
+      command: 'docs.tree',
+      body: { taskId: 'T-1' },
+    });
+    expect(sent(['docs', 'list'])).toStrictEqual({ command: 'docs.tree', body: {} });
+    expect(sent(['docs', 'read', 'P-1', '--task', 'T-1'])).toStrictEqual({
+      command: 'docs.page',
+      body: { pageId: 'P-1', taskId: 'T-1' },
+    });
+    const prepared = prepare(['docs', 'read'], true);
+    expect('exit' in prepared ? prepared.exit : 0).toBe(2);
+    for (const name of ['docs.tree', 'docs.page']) {
+      expect(COMMAND_SURFACE.find((each) => each.name === name)?.agent, name).toBe('delegated');
+    }
+  });
 });

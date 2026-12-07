@@ -21,27 +21,39 @@
 //
 // The folder or version row names the task and the delegation (20261115112100), and the applied
 // audit event names the task as its subject.
+//
+// The reads (#2522) are reached the same way: `docs.tree` and `docs.page` name the task, the
+// delegation carries `docs`, the delegating person's `docs:read` is asked at business scope, and
+// a client's task is refused before anything is read (director, round events 13:56:52Z): the
+// business's Docs can hold other clients' material, which an agent on a client's work must not
+// carry in.
 
-import { delegatingSubjects, isUuid } from '../../../core-records/src/index.ts';
+import {
+  delegatingSubjects,
+  isUuid,
+  readDocsPage,
+  readDocsTree,
+  readStands,
+} from '../../../core-records/src/index.ts';
 import type { Delegation, DocsWriter, TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandName } from '../../../core-wire/src/index.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
-import { fileDocsFolderAs, fileDocsPageAs, reviseDocsPageAs } from './docs.ts';
+import { NOT_GRANTED, fileDocsFolderAs, fileDocsPageAs, reviseDocsPageAs } from './docs.ts';
 import { invalid } from './operands.ts';
-import { isRefused, refused, type HandlerOutcome } from './outcome.ts';
-import { refuseCommand } from './refusal.ts';
+import { applied, isRefused, refused, type HandlerOutcome } from './outcome.ts';
+import { refuseCommand, refuseNotFound } from './refusal.ts';
 import type { CommandRequest } from './requests.ts';
 
 type DocsAgentName = Extract<
   CommandName,
-  'docs.create_folder' | 'docs.create_page' | 'docs.update_page'
+  'docs.create_folder' | 'docs.create_page' | 'docs.update_page' | 'docs.tree' | 'docs.page'
 >;
 
 /** A Docs row: checked on the task its body names, and served on that task alone. */
 export interface DocsAgentRow {
   readonly authority: 'record';
   readonly subjectTask: 'task';
-  readonly replay: 'reauthorise';
+  readonly replay: 'reauthorise' | 'serveAgain';
   readonly operands: () => NoOperands;
   readonly serve: (
     tx: TenantQuery,
@@ -85,27 +97,55 @@ type Write = (
 ) => Promise<HandlerOutcome>;
 type Of<K extends DocsAgentName> = CommandRequest & { readonly command: K };
 
-const docsRow = (write: Write): DocsAgentRow => ({
+/** What a Docs row does once its task is named, held and shown to hold no client. */
+type Serve = (
+  tx: TenantQuery,
+  call: AgentCall,
+  delegation: Delegation,
+  taskId: string,
+) => Promise<HandlerOutcome>;
+
+const docsRow = (serve: Serve, replay: DocsAgentRow['replay']): DocsAgentRow => ({
   authority: 'record',
   subjectTask: 'task',
-  replay: 'reauthorise',
+  replay,
   // Nothing refused before the delegation answers: a body naming no task, or one that is not
   // an identifier, is checked on no task and refused DELEGATION_OUT_OF_PURPOSE, as a foreign
   // and a fabricated one are (`namedTaskId`).
   operands: () => ({}),
-  serve: async (tx, { session, request }, _operands, delegation, taskId) => {
+  serve: async (tx, call, _operands, delegation, taskId) => {
     // The check was made on this task (`namedTaskId`), never the body read again.
     if (taskId === undefined || !isUuid(taskId)) return NAME_THE_TASK;
     if (await holdsClient(tx, taskId)) return CLIENT_TASK;
+    const outcome = await serve(tx, call, delegation, taskId);
+    return isRefused(outcome) ? outcome : { ...outcome, auditSubjectId: taskId };
+  },
+});
+
+/** A write, as the delegating person, the row naming its task and delegation. */
+const writeRow = (write: Write): DocsAgentRow =>
+  docsRow(async (tx, { session, request }, delegation, taskId) => {
     const writer: DocsWriter = {
       actorId: session.actorId,
       subjects: await delegatingSubjects(tx, delegation),
       agent: { taskId, delegationId: delegation.id },
     };
-    const outcome = await write(tx, writer, request);
-    return isRefused(outcome) ? outcome : { ...outcome, auditSubjectId: taskId };
-  },
-});
+    return await write(tx, writer, request);
+  }, 'reauthorise');
+
+/**
+ * A read, once the delegating person's `docs:read` stands at business scope. Served again on
+ * replay, never released as stored: the stored answer may predate a client on the task or a
+ * narrowed grant, which a fresh read refuses (S2541-1).
+ */
+const readRow = (read: (tx: TenantQuery, request: AgentRequest) => Promise<HandlerOutcome>) =>
+  docsRow(
+    async (tx, { request }, delegation) =>
+      (await readStands(tx, await delegatingSubjects(tx, delegation)))
+        ? await read(tx, request)
+        : NOT_GRANTED,
+    'serveAgain',
+  );
 
 export const docsAgentRows = <T>(
   close: (typed: DocsAgentRow) => T,
@@ -114,7 +154,7 @@ export const docsAgentRows = <T>(
   [
     'docs.create_folder',
     close(
-      docsRow(
+      writeRow(
         async (tx, writer, request) =>
           await fileDocsFolderAs(tx, writer, request as unknown as Of<'docs.create_folder'>),
       ),
@@ -123,7 +163,7 @@ export const docsAgentRows = <T>(
   [
     'docs.create_page',
     close(
-      docsRow(
+      writeRow(
         async (tx, writer, request) =>
           await fileDocsPageAs(tx, writer, request as unknown as Of<'docs.create_page'>),
       ),
@@ -132,10 +172,23 @@ export const docsAgentRows = <T>(
   [
     'docs.update_page',
     close(
-      docsRow(
+      writeRow(
         async (tx, writer, request) =>
           await reviseDocsPageAs(tx, writer, request as unknown as Of<'docs.update_page'>),
       ),
+    ),
+  ],
+  ['docs.tree', close(readRow(async (tx) => applied(null, null, { ...(await readDocsTree(tx)) })))],
+  [
+    'docs.page',
+    close(
+      readRow(async (tx, request) => {
+        const pageId = request['pageId'];
+        const document = typeof pageId === 'string' ? await readDocsPage(tx, pageId) : undefined;
+        return document === undefined
+          ? refused(refuseNotFound())
+          : applied(null, null, { document });
+      }),
     ),
   ],
 ];
