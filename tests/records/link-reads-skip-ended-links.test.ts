@@ -90,6 +90,18 @@ const KEEPS: readonly (readonly [string, string])[] = [
     'a join that keeps ended links',
     'select r.id from records r join record_links l on l.to_record_id = r.id',
   ],
+  [
+    'a read of ended contact links',
+    "select l.id from record_links l where l.link_type = 'contact' and l.ended_at is not null",
+  ],
+  [
+    'a read that only selects ended_at',
+    "select l.ended_at from record_links l where l.link_type = 'contact'",
+  ],
+  [
+    'a read that keeps ended links through an or',
+    "select l.id from record_links l where l.link_type = 'contact' and (l.ended_at is null or l.role = 'Owner')",
+  ],
 ];
 
 const SKIPS: readonly (readonly [string, string])[] = [

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "a client's contacts at their edges: a teammate made while a card edit waits is refused once the lock comes; a teammate never listed; an address another source holds becomes the card's when typed; a trashed card not linked back; a link-back role checked by name before any lock"
+}
