@@ -188,7 +188,7 @@ it('through the step-up, the task page stays drawn, the top-up sends on the new 
   expect(landed.slice(first).filter((frame) => frame.text.includes(EARLIER))).toEqual([]);
 });
 
-it('#2636: the resend’s answer, waiting on a second person, is still said once the new session’s task lands', async () => {
+it('the resend’s answer, waiting on a second person, is still said once the new session’s task lands', async () => {
   const server = api('awaiting_second');
   const { view, sessions } = await onTheTask(server);
   await view.type('[data-section="agent"] [data-stop="amount"]', '2.50');
