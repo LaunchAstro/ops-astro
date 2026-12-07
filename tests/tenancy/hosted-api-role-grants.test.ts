@@ -157,19 +157,54 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
     }
   });
 
-  // A grant the revokes by name do not reach still stops the migration: planted,
-  // then rolled back whatever the migration does.
-  it('fails the revoke where an API role inherits a role granted a public table', async () => {
-    const reader = `planted_api_reader_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+  // A grant the revokes by name do not reach still stops the migration: planted
+  // on a role (R) an API role is a member of, then rolled back whatever the
+  // migration does. A membership an API role may only SET counts as much as one
+  // it inherits.
+  it.each([
+    [
+      'inherits, granted a public table',
+      'grant select, truncate on public.businesses to R; grant R to anon',
+    ],
+    [
+      'may only set, granted a public table',
+      'grant select, truncate on public.businesses to R; grant R to service_role with inherit false, set true',
+    ],
+    [
+      'inherits, granted one column of a public table',
+      'grant select (id) on public.businesses to R; grant R to anon',
+    ],
+    [
+      'inherits, granted a public foreign table',
+      `create foreign data wrapper R_fdw; create server R_srv foreign data wrapper R_fdw;
+       create foreign table public.R_ft (id int) server R_srv;
+       grant select on public.R_ft to R; grant R to anon`,
+    ],
+  ])('fails the revoke where an API role %s', async (_, plant) => {
+    const role = `planted_api_reader_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     await expect(
       db.admin.transaction(async (execute) => {
-        await execute(`create role ${reader} nologin;
-                       grant select, truncate on public.businesses to ${reader};
-                       grant ${reader} to anon`);
+        await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
         await execute(readFileSync(REVOKE, 'utf8'));
         throw new Error('the migration ran');
       }),
     ).rejects.toThrow(/an API role is still named on a public table, sequence or function/u);
+  });
+
+  it('revokes a public procedure from the API roles', async () => {
+    const procedure = `public.planted_api_proc_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute(`create procedure ${procedure}() language sql as $$ select 1 $$;
+                       revoke execute on procedure ${procedure}() from public;
+                       grant execute on procedure ${procedure}() to anon`);
+        await execute(readFileSync(REVOKE, 'utf8'));
+        const [row] = await execute<{ held: boolean }>(
+          `select has_function_privilege('anon', '${procedure}()', 'execute') as held`,
+        );
+        throw new Error(`the migration ran; anon holds it: ${String(row?.held)}`);
+      }),
+    ).rejects.toThrow('the migration ran; anon holds it: false');
   });
 
   it('keeps both Realtime receive checks running for authenticated', async () => {
