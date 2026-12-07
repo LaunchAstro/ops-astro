@@ -241,6 +241,24 @@ describe.skipIf(serverUrl === undefined)('#2657: public security definers, hoste
     expect(live).toBe(true);
   });
 
+  // Sol S2661-1: where the API roles do not exist (plain Postgres, the self-hosted
+  // server) the revoke does nothing and its closing check passes. They are the
+  // cluster's roles, made by this suite, so the migration's own text is run again
+  // here with each role named as one that exists nowhere; on this catalogue the
+  // planner asks the privilege before the role's existence.
+  it('runs the revoke clean naming only API roles that do not exist', async () => {
+    const absent = `absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const text = readFileSync(
+      new URL('../../migrations/20261207200000_definer_api_roles_revoke.sql', import.meta.url),
+      'utf8',
+    )
+      .replaceAll("'anon'", `'${absent}_anon'`)
+      .replaceAll("'authenticated'", `'${absent}_authenticated'`)
+      .replaceAll("'service_role'", `'${absent}_service_role'`);
+    expect(text).not.toMatch(/'(anon|authenticated|service_role)'/u);
+    await expect(db.admin.execute(text)).resolves.toBeDefined();
+  });
+
   it("answers the broker's fair share count as the broker's role", async () => {
     const [row] = await db.admin.transaction(async (execute) => {
       await execute('set local role ops_astro_broker');
