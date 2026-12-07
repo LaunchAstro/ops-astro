@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "access ended or a short grant issued while a task check runs is seen before the live token is signed: the mint is refused, or capped at the grant's expiry"
+}
