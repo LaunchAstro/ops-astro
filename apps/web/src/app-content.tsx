@@ -56,6 +56,13 @@ export function drawContent(props: {
   }
 }
 
+/** Who the frame belongs to: the timer's owner, the address in hand and the provider session. */
+type FrameOwner = Parameters<typeof timerFrame>[0] & {
+  readonly path: string;
+  /** The provider session the grant key does not name: a new one starts the kept reads afresh. */
+  readonly sessionId: string | undefined;
+};
+
 /**
  * The command custodians outlive page, panel and ordinary authorised rereads.
  * With site data blocked there is no tab storage: they keep recovery in memory,
@@ -63,7 +70,7 @@ export function drawContent(props: {
  * (#2596).
  */
 export function frameCustody(
-  owner: Parameters<typeof timerFrame>[0] & { readonly path: string },
+  owner: FrameOwner,
   active: boolean,
   select: (() => void) | null,
   children: ReactElement,
@@ -105,7 +112,7 @@ export function frameCustody(
     </AssignmentProvider>,
   );
   return (
-    <KeptPages grantKey={owner.grantKey} path={owner.path}>
+    <KeptPages grantKey={owner.grantKey} sessionId={owner.sessionId} path={owner.path}>
       {framed}
     </KeptPages>
   );

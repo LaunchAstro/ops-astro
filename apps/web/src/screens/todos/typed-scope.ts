@@ -49,6 +49,8 @@ export function useTodoVocabulary(
       grantKey,
       run: () => (listsPeople ? client.read('person.list', {}) : Promise.resolve(PEOPLE_NOT_HELD)),
       deps: [client, listsPeople],
+      // The refusal made here for a person without the key is not the server's: it empties nothing kept.
+      keep: listsPeople ? 'todos person.list' : undefined,
     },
     'floor-only',
   );
@@ -58,22 +60,31 @@ export function useTodoVocabulary(
       grantKey,
       run: () => client.read('client.list', {}),
       deps: [client],
+      keep: 'todos client.list',
     },
     'floor-only',
   );
   useRereadOn(changes, people.reload);
   useRereadOn(changes, clients.reload);
-  return useVocabularyPair(people, clients);
+  return useVocabularyPair(people, clients, listsPeople);
 }
 
+/**
+ * Without `person:read` the people list is refused from the first render: its
+ * read's state is not waited on, so the vocabulary is never pending on it.
+ */
 function useVocabularyPair(
   people: ReturnType<typeof useBoardProjectionRead<PersonListResult>>,
   clients: ReturnType<typeof useBoardProjectionRead<ClientListResult>>,
+  listsPeople: boolean,
 ) {
-  const pair = useRef({ people: people.state, clients: clients.state, version: 0 });
-  if (pair.current.people !== people.state || pair.current.clients !== clients.state)
+  const asked = listsPeople ? people.state.outcome : 'denied';
+  // A people list not asked has no state to follow: its read does not move the version.
+  const heard = listsPeople ? people.state : null;
+  const pair = useRef({ people: heard, clients: clients.state, version: 0 });
+  if (pair.current.people !== heard || pair.current.clients !== clients.state)
     pair.current = {
-      people: people.state,
+      people: heard,
       clients: clients.state,
       version: pair.current.version + 1,
     };
@@ -82,20 +93,21 @@ function useVocabularyPair(
     clients.refresh();
   }, [people.refresh, clients.refresh]);
   const pending =
-    !people.own ||
+    (listsPeople && !people.own) ||
     !clients.own ||
-    people.state.outcome === 'loading' ||
+    asked === 'loading' ||
     clients.state.outcome === 'loading';
   return {
     refresh,
     version: pair.current.version,
     recovering:
-      people.state.outcome === 'loading' ||
-      people.state.outcome === 'unavailable' ||
+      asked === 'loading' ||
+      asked === 'unavailable' ||
       clients.state.outcome === 'loading' ||
       clients.state.outcome === 'unavailable',
     pending,
-    people: !pending && people.state.outcome === 'ready' ? people.state.value.persons : [],
+    people:
+      listsPeople && !pending && people.state.outcome === 'ready' ? people.state.value.persons : [],
     clients: !pending && clients.state.outcome === 'ready' ? clients.state.value.clients : [],
   };
 }

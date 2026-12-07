@@ -95,7 +95,13 @@ export interface AuthorisedReadOptions<T> {
   /** Called with every accepted state. The screen re-renders from this. */
   readonly onState: (state: ReadState<T>) => void;
   /** An authorised collection with no rows is `empty`, not `ready` and not a failure. */
-  readonly isEmpty?: EmptinessTest<T>;
+  readonly isEmpty?: EmptinessTest<T> | undefined;
+  /**
+   * A kept answer to open with instead of a first read's (`kept-reads.ts`,
+   * #2596): drawn as it settled, and read again quietly, with no `loading`
+   * between it and the next answer. It must be this grant's and settled.
+   */
+  readonly from?: ReadState<T> | undefined;
 }
 
 /**
@@ -112,14 +118,39 @@ export class AuthorisedRead<T> {
   /** No response minted before this may be accepted. Raised by a denial. */
   #floor = 0;
   #state: ReadState<T>;
+  /** Holding a kept answer no read of this projection has answered yet. */
+  #quiet: boolean;
 
   constructor(options: AuthorisedReadOptions<T>) {
     this.#options = options;
-    this.#state = initialState<T>(options.grantKey);
+    const from = options.from;
+    this.#quiet =
+      (from?.outcome === 'ready' || from?.outcome === 'empty') &&
+      from.grantKey === options.grantKey;
+    this.#state = this.#quiet && from !== undefined ? from : initialState<T>(options.grantKey);
+  }
+
+  /**
+   * Drop what this projection holds, as a refusal elsewhere under the grant
+   * asks (`kept-reads.ts`): it draws as a first read, and every response minted
+   * before now is refused entry, as after a denial.
+   */
+  withdraw(): void {
+    this.#floor = this.#generation;
+    this.#quiet = false;
+    this.#publish(initialState<T>(this.#options.grantKey));
   }
 
   get state(): ReadState<T> {
     return this.#state;
+  }
+
+  /**
+   * Whether a read is in flight: `loading`, or a kept answer read again quietly
+   * that no read has answered yet (the rollup floor waits on either, #2596).
+   */
+  get reading(): boolean {
+    return this.#state.outcome === 'loading' || this.#quiet;
   }
 
   /**
@@ -140,7 +171,7 @@ export class AuthorisedRead<T> {
   /** The generation a caller must hand back with the result it awaited. */
   begin(): number {
     this.#generation += 1;
-    if (this.#state.outcome !== 'loading') {
+    if (this.#state.outcome !== 'loading' && !this.#quiet) {
       // The previous answer stays while the next one is in flight. A denial or
       // an outage has already dropped it, so from those this is null.
       this.#publish({
@@ -219,6 +250,7 @@ export class AuthorisedRead<T> {
   }
 
   #publish(state: ReadState<T>): void {
+    this.#quiet = false;
     this.#state = state;
     this.#options.onState(state);
   }
