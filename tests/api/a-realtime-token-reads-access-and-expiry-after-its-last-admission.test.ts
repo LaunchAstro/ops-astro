@@ -7,9 +7,9 @@
 // - access ended while it runs refuses the whole mint, board included;
 // - a short grant issued while it runs caps the token;
 // - a grant that admitted the task and expired while the mint ran leaves no
-//   token (red at a77ceb6: a fresh 300 s token);
+//   token (red at 2e6c882: a fresh 300 s token);
 // - a login remapped to another person while it runs refuses the mint, so no
-//   token's `sub` lists another person's topic (red at a77ceb6).
+//   token's `sub` lists another person's topic (red at 2e6c882).
 
 import { setTimeout as sleep } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
