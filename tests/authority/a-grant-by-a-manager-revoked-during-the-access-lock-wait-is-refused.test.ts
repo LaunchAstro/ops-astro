@@ -141,3 +141,27 @@ it('giving a grant by a manager revoked during the access lock wait is refused, 
     await world.close();
   }
 });
+
+// #2559: the staff preset waits on the same lock and asks the same right again under it.
+it('giving staff access by a manager revoked during the access lock wait is refused, and gives none of the six', async () => {
+  const world = await createWorld('accesslockpreset');
+  try {
+    const raced = await raceNoah(
+      world,
+      () =>
+        ({
+          command: 'access.grant_preset',
+          operationId: randomUUID(),
+          holderId: String(world.mia.personId),
+          preset: 'staff',
+        }) as unknown as CommandRequest,
+    );
+    expect(raced).toEqual({
+      code: 'SCOPE_NOT_GRANTED',
+      expected: raced.expected,
+      after: raced.expected,
+    });
+  } finally {
+    await world.close();
+  }
+});
