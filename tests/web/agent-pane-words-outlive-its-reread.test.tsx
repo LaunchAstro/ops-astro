@@ -246,7 +246,7 @@ it('another task draws none of them, and coming back draws none either', async (
   expect(view.text()).not.toContain(TOP_UP_WAITS);
 });
 
-it('a refused read of the task drops them', async () => {
+it('a refused read of the task drops them, and the next answer draws none', async () => {
   const server = api(waits('awaiting_second'));
   const { view } = await onTheTask(server);
   await topUp(view);
@@ -254,5 +254,10 @@ it('a refused read of the task drops them', async () => {
   expect(view.text()).toContain(TOP_UP_WAITS);
   await view.click('[data-refresh="task"]');
   await server.release(true);
+  expect(view.text()).not.toContain(TOP_UP_WAITS);
+  // Read again and answered: the pane is drawn again, without the dropped words.
+  await view.click('[data-refresh="task"]');
+  await server.release();
+  expect(view.host.querySelector(PANE)).not.toBeNull();
   expect(view.text()).not.toContain(TOP_UP_WAITS);
 });
