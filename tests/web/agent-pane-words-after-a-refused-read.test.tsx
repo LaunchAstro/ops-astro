@@ -77,3 +77,29 @@ it('a write begun after the refused read is answered again is still said', async
   await server.release();
   expect(paneText(view)).toContain(TOP_UP_WAITS);
 });
+
+it('words said before a refusal React never draws are not drawn after it, in any frame', async () => {
+  const server = api();
+  const { view, frames } = await onTheTask(server);
+  await topUp(view);
+  await server.answer(0, waits('awaiting_second'));
+  await server.release();
+  expect(paneText(view)).toContain(TOP_UP_WAITS);
+  const before = frames.length;
+  const refresh = (): void =>
+    view.host.querySelector<HTMLButtonElement>('[data-refresh="task"]')?.click();
+  await act(async () => {
+    refresh();
+    await ticks(50);
+    // The read is refused and taken in, then read again and answered, before React draws either.
+    server.raw.release(true);
+    await ticks(50);
+    refresh();
+    await ticks(50);
+    server.raw.release();
+    await ticks(50);
+  });
+  await server.release();
+  expect(view.text()).toContain('The stopped task');
+  expect(frames.slice(before).filter((frame) => frame.includes(TOP_UP_WAITS))).toEqual([]);
+});
