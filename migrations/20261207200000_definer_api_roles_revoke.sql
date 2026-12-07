@@ -15,7 +15,8 @@
 -- `public` from now on, so a later definer starts with no API-role grant;
 -- `tests/tenancy/hosted-definer-grants.test.ts` fails on any that has one.
 -- Plain Postgres and the self-hosted server have none of these roles, and the
--- block does nothing there.
+-- block does nothing there. Any API role left holding execute on a public
+-- definer (a revoke that only warned) fails the migration.
 
 do $$
 declare
@@ -46,5 +47,19 @@ begin
       end if;
     end if;
   end loop;
+  -- A revoke a role may not make only warns: stop here instead of leaving a grant behind.
+  if exists (
+    select 1
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
+           unnest(array['anon', 'authenticated', 'service_role']) as r(api_role)
+     where n.nspname = 'public' and p.prosecdef
+       and exists (select 1 from pg_roles where rolname = r.api_role)
+       and has_function_privilege(r.api_role, p.oid, 'execute')
+       and not (r.api_role = 'authenticated'
+                and p.oid in ('public.ops_carry_may_join(text)'::regprocedure,
+                              'public.ops_live_may_receive(text)'::regprocedure))
+  ) then
+    raise exception 'an API role still holds execute on a public security definer';
+  end if;
 end;
 $$;
