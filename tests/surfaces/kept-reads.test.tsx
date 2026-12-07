@@ -8,6 +8,7 @@
 // @vitest-environment jsdom
 import { act, StrictMode, type ReactElement } from 'react';
 import { afterEach, expect, it } from 'vitest';
+import { AuthorisedRead } from '../../apps/web/src/data/authorised-read.ts';
 import { useRead } from '../../apps/web/src/data/use-read.ts';
 import {
   KEPT_ANSWERS_MAX,
@@ -327,4 +328,34 @@ it('a key refused again before it answers withdraws nothing more, so a page cann
   // Another key's first refusal withdraws too.
   store.keep('inbox', denied);
   expect(withdrawn).toBe(3);
+});
+
+it('a withdrawn projection refuses every answer minted before it, read again or not', () => {
+  const states: string[] = [];
+  const read = new AuthorisedRead<Rows>({
+    grantKey: 'alpha:ada:0',
+    onState: (state) => states.push(state.outcome),
+    from: settled('alpha:ada:0'),
+  });
+  const before = read.begin();
+  read.withdraw();
+  expect(read.state.outcome).toBe('loading');
+  expect(read.accept(before, { ok: true, value: { rows: ['PRE-WITHDRAW'] } }, 'alpha:ada:0')).toBe(
+    false,
+  );
+  expect(read.state.outcome).toBe('loading');
+  expect(states).toEqual(['loading']);
+});
+
+it('a projection opens with a kept answer only of its own grant', () => {
+  const read = new AuthorisedRead<Rows>({
+    grantKey: 'bravo:ada:0',
+    onState: () => {},
+    from: settled('alpha:ada:0'),
+  });
+  expect(read.state.outcome).toBe('loading');
+  expect(read.reading).toBe(true);
+  read.begin();
+  expect(read.state.outcome).toBe('loading');
+  expect(read.state.outcome === 'loading' && read.state.previous).toBeNull();
 });
