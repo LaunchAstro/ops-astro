@@ -12,6 +12,7 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parseAst } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { importGraph, ROOT } from '../support/import-graph.ts';
 
@@ -39,7 +40,39 @@ const READERS: Readonly<Record<string, string>> = {
     "the fixture's clone fallback, which proves the container runs the DATABASE_URL server before it creates anything",
 };
 
-const REFUSES_AT_TOP = /^refuseWithoutFixtureContainer\(\);$/mu;
+const REFUSE = 'refuseWithoutFixtureContainer';
+const SHARED = /\/support\/fixture-container\.ts$/u;
+
+/**
+ * Whether a suite runs the shared refusal when it loads: imported from the
+ * shared module and called as a statement of the module itself, read from its
+ * syntax tree, so a call in a comment, a string or a function is none (Sol's
+ * S2665-1 on 164367d).
+ */
+function refusesAtTop(source: string): boolean {
+  const { body } = parseAst(source, { lang: 'ts' });
+  const imported = body.some(
+    (node) =>
+      node.type === 'ImportDeclaration' &&
+      SHARED.test(String(node.source.value)) &&
+      node.specifiers.some(
+        (one) =>
+          one.type === 'ImportSpecifier' &&
+          one.local.name === REFUSE &&
+          ('name' in one.imported ? one.imported.name : one.imported.value) === REFUSE,
+      ),
+  );
+  return (
+    imported &&
+    body.some(
+      (node) =>
+        node.type === 'ExpressionStatement' &&
+        node.expression.type === 'CallExpression' &&
+        node.expression.callee.type === 'Identifier' &&
+        node.expression.callee.name === REFUSE,
+    )
+  );
+}
 const textOf = (file: string): string => readFileSync(join(ROOT, file), 'utf8');
 
 /** What is wrong with one suite, given the modules it runs (itself first) and their text. */
@@ -53,11 +86,12 @@ function problems(
     .filter((module) => module !== suite && text(module).includes(NAME))
     .flatMap((module) => {
       if (!(module in READERS)) return [`${suite} reaches ${module}, which names ${NAME}`];
-      if (REFUSES_AT_TOP.test(text(suite))) return [];
+      if (refusesAtTop(text(suite))) return [];
       return [`${suite} reaches ${module} but does not refuse at its top`];
     });
 }
 
+const SUITE_AT = 'tests/x/planted-refusal.test.ts';
 const runsOf = (suite: string): string[] => [suite, ...importGraph(suite).files];
 const checked = listed.filter((suite) => !(suite in EXEMPT));
 
@@ -69,7 +103,7 @@ describe('container suites name their container through one check', () => {
   it('holds S0-5 to it: it reaches the shared module and refuses at its top', () => {
     const suite = 'tests/operations/s0-5-lock-order.test.ts';
     expect(runsOf(suite)).toContain('tests/support/fixture-container.ts');
-    expect(textOf(suite)).toMatch(REFUSES_AT_TOP);
+    expect(refusesAtTop(textOf(suite))).toBe(true);
   });
 
   it('follows imports: a suite that names nothing itself still reaches snapshot.ts', () => {
@@ -117,13 +151,36 @@ describe('the check, on planted suites', () => {
       `${SUITE} reaches ${HELPER}, which names ${NAME}`,
     ]);
   });
+});
 
-  it('refuses a suite reaching a named reader without refusing at its top', () => {
-    const runs = [SUITE, 'tests/support/fixture-container.ts'];
-    const text = (file: string) => (file === SUITE ? 'fixtureContainer();' : NAME);
-    expect(problems(SUITE, runs, text)).toHaveLength(1);
-    const refusing = (file: string) =>
-      file === SUITE ? 'refuseWithoutFixtureContainer();\nfixtureContainer();' : NAME;
-    expect(problems(SUITE, runs, refusing)).toEqual([]);
+describe('the refusal is a statement the suite runs when it loads', () => {
+  const IMPORT =
+    'import { refuseWithoutFixtureContainer } from "../support/fixture-container.ts";\n';
+  const CALL = 'refuseWithoutFixtureContainer();\n';
+
+  it('passes the call imported from the shared module and made at the top', () => {
+    expect(refusesAtTop(`${IMPORT}${CALL}fixtureContainer();`)).toBe(true);
+  });
+
+  it.each([
+    ['in a block comment', `${IMPORT}/*\n${CALL}*/`],
+    ['in a line comment', `${IMPORT}// ${CALL}`],
+    ['in a template string', `${IMPORT}const t = \`\n${CALL}\`;`],
+    ['in a function never called', `${IMPORT}function later() {\n${CALL}}`],
+    [
+      'imported from elsewhere',
+      `import { refuseWithoutFixtureContainer } from "./other.ts";\n${CALL}`,
+    ],
+    ['called but never imported', CALL],
+  ])('refuses one %s', (_where, source) => {
+    expect(refusesAtTop(source)).toBe(false);
+  });
+
+  it('refuses a suite reaching a named reader without it, and passes one with it', () => {
+    const runs = [SUITE_AT, 'tests/support/fixture-container.ts'];
+    const without = (file: string) => (file === SUITE_AT ? 'fixtureContainer();' : NAME);
+    const withIt = (file: string) => (file === SUITE_AT ? `${IMPORT}${CALL}` : NAME);
+    expect(problems(SUITE_AT, runs, without)).toHaveLength(1);
+    expect(problems(SUITE_AT, runs, withIt)).toEqual([]);
   });
 });
