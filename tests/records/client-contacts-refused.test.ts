@@ -174,29 +174,26 @@ async function foreignAndTeam(): Promise<void> {
   expect([await footprint(), await footprint(theWorld().bravo)]).toEqual(before);
 }
 
-describe.skipIf(serverUrl === undefined)(
-  '#2644 client contacts refused in the records package',
-  () => {
-    beforeAll(async () => {
-      useWorld(await openWorld());
-    }, 120_000);
-    afterAll(async () => {
-      await theWorld()?.db.drop();
-    });
+describe.skipIf(serverUrl === undefined)('client contacts refused in the records package', () => {
+  beforeAll(async () => {
+    useWorld(await openWorld());
+  }, 120_000);
+  afterAll(async () => {
+    await theWorld()?.db.drop();
+  });
 
-    it('a save from a stale revision is refused and writes nothing', staleRefused);
-    it('a contact of one client is never reached through another', throughOtherClient);
-    it(
-      'an email already on another person is a new observation, never a merge',
-      sharedEmailNotMerged,
-    );
-    it(
-      'an archived client refuses; an agent is refused where no agent edits is on',
-      archivedAndAgent,
-    );
-    it(
-      "another business's client and a teammate are NOT_FOUND and nothing is written",
-      foreignAndTeam,
-    );
-  },
-);
+  it('a save from a stale revision is refused and writes nothing', staleRefused);
+  it('a contact of one client is never reached through another', throughOtherClient);
+  it(
+    'an email already on another person is a new observation, never a merge',
+    sharedEmailNotMerged,
+  );
+  it(
+    'an archived client refuses; an agent is refused where no agent edits is on',
+    archivedAndAgent,
+  );
+  it(
+    "another business's client and a teammate are NOT_FOUND and nothing is written",
+    foreignAndTeam,
+  );
+});

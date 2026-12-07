@@ -192,7 +192,7 @@ async function endKeepsPerson(): Promise<void> {
   expect(await footprint()).toEqual(before);
 }
 
-describe.skipIf(serverUrl === undefined)('#2644 client contacts in the records package', () => {
+describe.skipIf(serverUrl === undefined)('client contacts in the records package', () => {
   beforeAll(async () => {
     useWorld(await openWorld());
   }, 120_000);
