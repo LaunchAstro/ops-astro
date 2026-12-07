@@ -6,7 +6,8 @@
 // `useDockPanel` holds the panel's state for the application: the host a
 // screen opens rows through, and what the dock draws.
 
-import { useCallback, type ReactElement } from 'react';
+import { useCallback, useState, type ReactElement } from 'react';
+import { Empty } from '@launchastro/ui';
 import { pathTo } from '../../routes.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import type { Session } from '../../session/token.ts';
@@ -14,6 +15,7 @@ import { DraftPanel } from './DraftPanel.tsx';
 import { TaskPanel } from './Panel.tsx';
 import { scopeOf, useTaskPanel, type TaskPanelState } from './panel-host.ts';
 import type { PageContext } from './task-prefill.ts';
+import { readLast } from './last-task.ts';
 
 interface DockPanelProps {
   readonly client: OperationsClient;
@@ -34,28 +36,40 @@ export function useDockPanel(props: DockPanelProps): {
     readonly close: () => boolean;
     /** A draft filed from the page or a door (DN-02); null signed out. */
     readonly file: ((page: PageContext) => void) | null;
+    /** The rail's Task tab: the last task opened, or the plain line (#2588). */
+    readonly reopen: () => void;
   };
 } {
   const { grantKey, session, storage } = props;
-  const taskPanel = useTaskPanel({
-    key: grantKey,
-    person: session === null ? null : `${session.businessKey}:${session.email}`,
-    storage,
-  });
+  const person = session === null ? null : `${session.businessKey}:${session.email}`;
+  const taskPanel = useTaskPanel({ key: grantKey, person, storage });
   const { opening, draft, openDraft } = taskPanel;
   const file = useCallback((page: PageContext) => openDraft(scopeOf(page)), [openDraft]);
+  // The Task tab with no task ever opened shows one plain line, for this owner only.
+  const [noneFor, setNoneFor] = useState<string | null>(null);
+  const none = noneFor === grantKey && opening === null && draft === null;
+  const reopen = (): void => {
+    const last = readLast(storage, person);
+    if (last === null) setNoneFor(grantKey);
+    else taskPanel.host.open(last.taskKey, last.door, last.tab ?? undefined);
+  };
+  const close = (): boolean => {
+    setNoneFor(null);
+    return taskPanel.close();
+  };
   return {
     host: taskPanel.host,
     panel: {
-      open: session !== null && (opening !== null || draft !== null),
-      body: <DockPanel {...props} taskPanel={taskPanel} />,
+      open: session !== null && (opening !== null || draft !== null || none),
+      body: <DockPanel {...props} taskPanel={taskPanel} none={none} />,
       door:
         opening === null
           ? pathTo('agency:projects-board')
           : pathTo('agency:task-detail', { key: opening.taskKey }),
       beside: taskPanel.beside,
-      close: taskPanel.close,
+      close,
       file: session === null ? null : file,
+      reopen,
     },
   };
 }
@@ -66,6 +80,7 @@ function DockPanel(props: {
   readonly session: Session | null;
   readonly storage: Storage | null;
   readonly taskPanel: TaskPanelState;
+  readonly none: boolean;
 }): ReactElement | null {
   const { client, grantKey, session, taskPanel } = props;
   if (session === null) return null;
@@ -87,7 +102,7 @@ function DockPanel(props: {
       />
     );
   }
-  if (taskPanel.opening === null) return null;
+  if (taskPanel.opening === null) return props.none ? NO_TASK_YET : null;
   return (
     <TaskPanel
       key={`${grantKey}\u0000${taskPanel.opening.taskKey}\u0000${taskPanel.opening.door}\u0000${taskPanel.opening.tab ?? ''}`}
@@ -108,3 +123,13 @@ function DockPanel(props: {
     />
   );
 }
+
+/** The Task tab before any task was opened here (#2588). */
+const NO_TASK_YET = (
+  <div className="stack" data-task-none>
+    <Empty
+      title="You haven't opened a task yet."
+      description="Open one from Tasks and it will be here."
+    />
+  </div>
+);

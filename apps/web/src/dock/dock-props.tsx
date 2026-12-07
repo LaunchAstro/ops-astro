@@ -6,7 +6,7 @@
 // followed inside a panel walks the panel, not the page.
 
 import type { MouseEvent, ReactNode } from 'react';
-import type { DockPanel, DockProps, ShellProps } from '@launchastro/ui';
+import { Empty, type DockPanel, type DockProps, type ShellProps } from '@launchastro/ui';
 import { gateOf, type Gate } from '../route-gate.ts';
 import { matchRoute, pathTo } from '../routes.ts';
 import { PANELS, dockTabs, isPanelId, type PanelId, type PanelRegistry } from '../panels.ts';
@@ -134,7 +134,6 @@ export function dockProps(input: DockInput): DockProps {
       input.task,
       dock.state.open.includes('task'),
     ),
-    input.agent ?? null,
     dock.state.open.includes('ai'),
   );
   // An id from a press is one of the tabs drawn, or nothing.
@@ -157,6 +156,9 @@ export function dockProps(input: DockInput): DockProps {
     ...dockPresses(input, byId),
   };
 }
+
+/** The Agent tab is always on the rail (#2588); where no drawer can be drawn, it says so plainly. */
+const AGENT_AWAY = <Empty title="The agent isn't available on this page." />;
 
 /** The To-dos panel's head New (DP-02): a new-task draft filed from the page (MP-4-13). */
 const newTaskOn = (id: PanelId, task: TaskDock | null): Pick<DockPanel, 'onNew'> => {
@@ -183,7 +185,7 @@ function dockPanels(input: DockInput): readonly DockPanel[] {
       scrollTop: dock.history.restored.scroll[id],
     };
     if (id === 'task') return input.task === null ? [] : [taskPanelOf(input.task, walked)];
-    if (id === 'ai') return agent === null ? [] : [agentPanelOf(agent, walked)];
+    if (id === 'ai') return [agentPanelOf(agent ?? AGENT_AWAY, walked)];
     if (panel === undefined) return [];
     const place = dock.state.places[id];
     const door = screenAt(place) === null ? pathTo(panel.route) : (place ?? pathTo(panel.route));
@@ -213,7 +215,9 @@ function dockPresses(input: DockInput, byId: (id: string) => PanelId | null): Pr
   return {
     onTab: (id, shift) => {
       const panel = byId(id);
-      if (panel !== null) dock.change((state) => press(state, panel, shift));
+      // The Task tab with nothing open brings back the last task (#2588).
+      if (panel === 'task' && input.task?.open !== true) input.task?.reopen?.();
+      else if (panel !== null) dock.change((state) => press(state, panel, shift));
     },
     onClose: (id) => {
       const panel = byId(id);

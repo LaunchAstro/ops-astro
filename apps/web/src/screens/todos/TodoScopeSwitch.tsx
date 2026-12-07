@@ -26,7 +26,7 @@ export function TodoScopeSwitch(props: TodoScopeSwitchProps): ReactElement {
     <div className="todos__scope">
       <Choice
         id="todos-person"
-        label="Whose to-dos"
+        label="Whose tasks"
         none="Mine"
         value={scope.kind === 'person' ? scope.personId : ''}
         options={persons.map((person) => ({ value: person.personId, label: person.name }))}

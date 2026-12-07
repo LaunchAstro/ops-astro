@@ -47,9 +47,9 @@ export const readKeyOf = (scope: TodoScope): string => JSON.stringify(bodyOf(sco
 /** The scope in words, or null for the reader's own list. */
 export function wordsOf(scope: TodoScope): string | null {
   if (scope.kind === 'mine') return null;
-  if (scope.kind === 'person') return `${scope.name}’s to-dos`;
+  if (scope.kind === 'person') return `${scope.name}’s tasks`;
   return [
-    `${scope.name}’s to-dos`,
+    `${scope.name}’s tasks`,
     ...(scope.waiting === true ? ['with messages waiting on us'] : []),
     ...(scope.family === undefined ? [] : [`route family ${scope.family}`]),
   ].join(', ');

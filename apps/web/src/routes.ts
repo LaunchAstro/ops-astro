@@ -185,7 +185,7 @@ export const ROUTES = {
   'agency:todos': {
     namespace: 'agency',
     path: '/todos',
-    title: 'My to-dos',
+    title: 'My tasks',
     surface: 'none',
     authenticated: true,
   },

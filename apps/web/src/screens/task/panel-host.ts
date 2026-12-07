@@ -35,6 +35,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { dropOtherDrafts } from './task-draft.ts';
+import { useLastTask } from './last-task.ts';
 import { prefillOf, type PageContext } from './task-prefill.ts';
 import type { DraftScope } from './DraftPanel.tsx';
 import type { PanelOpening } from './Panel.tsx';
@@ -202,6 +203,7 @@ export function useTaskPanel(owner: PanelOwner): TaskPanelState {
   const [draft, setDraft] = useState<DraftScope | null>(null);
   const [draftKey, setDraftKey] = useState(0);
   const { creating, hold } = useOwner(owner, setOpening, setDraft);
+  useLastTask(owner.storage, owner.person, opening);
   const [beside, setBeside] = useState(false);
   const returnTo = useRef<HTMLElement | null>(null);
   const [changes, setChanges] = useState(0);

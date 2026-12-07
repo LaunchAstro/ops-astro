@@ -83,7 +83,7 @@ function SearchBox(props: TodoToolsProps): ReactElement {
         type="search"
         autoComplete="off"
         placeholder={PLACEHOLDER}
-        aria-label={`Search my to-dos: ${PLACEHOLDER}`}
+        aria-label={`Search my tasks: ${PLACEHOLDER}`}
         value={props.query}
         onChange={(event) => {
           props.onQuery(event.target.value);
