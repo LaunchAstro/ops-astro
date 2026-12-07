@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#2644: a client's contacts in the records package: no login made, one main under concurrent moves, identifiers retired not overwritten, a contact never reached through another client, archived and no-agent-edits clients refused, another business NOT_FOUND"
+}

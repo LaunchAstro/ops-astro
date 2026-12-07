@@ -1,0 +1,66 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// One contact of one client, found and locked: the live `contact` link from
+// the client's record to the person's record, and the person's record. Taken
+// after the client's row lock, so the order is always client, link, person.
+// A person on the team (a membership, a login or an actor) is never a contact
+// this reaches, whatever links say: a card edit never renames a teammate or
+// retires an address they sign in with.
+
+import type { TenantQuery } from '../tenancy/database.ts';
+
+/** True of a `people` row aliased `p` with no membership, login or actor in this business. */
+export const NOT_A_MEMBER = `not exists (select 1 from public.memberships m
+                                where m.business_id = p.business_id and m.person_id = p.id)
+       and not exists (select 1 from public.person_logins pl
+                        where pl.business_id = p.business_id and pl.person_id = p.id)
+       and not exists (select 1 from public.actors a
+                        where a.business_id = p.business_id and a.person_id = p.id)`;
+
+export interface LockedContact {
+  readonly linkId: string;
+  readonly isMain: boolean;
+  readonly role: string | null;
+  readonly name: string;
+  readonly revision: number;
+  readonly data: Readonly<Record<string, unknown>>;
+}
+
+/** The client's live link to this person and the person's record, locked; or undefined. */
+export async function lockContact(
+  tx: TenantQuery,
+  clientId: string,
+  personId: string,
+): Promise<LockedContact | undefined> {
+  const [row] = await tx.query<{
+    readonly link_id: string;
+    readonly is_main: boolean;
+    readonly role: string | null;
+    readonly name: string;
+    readonly revision: string;
+    readonly data: Readonly<Record<string, unknown>>;
+  }>(
+    `select l.id::text as link_id, l.is_main, l.role, p.display_name as name,
+            r.revision::text as revision, r.data
+       from public.record_links l
+       join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
+       join public.records r on r.business_id = l.business_id and r.id = l.to_record_id
+        and r.deleted_at is null
+       join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
+        and t.key = 'person'
+      where l.business_id = $1 and l.link_type = 'contact' and l.from_record_id = $2::uuid
+        and l.to_record_id = $3::uuid and l.ended_at is null and ${NOT_A_MEMBER}
+      for update of l, r`,
+    [tx.businessId, clientId, personId],
+  );
+  return row === undefined
+    ? undefined
+    : {
+        linkId: row.link_id,
+        isMain: row.is_main,
+        role: row.role,
+        name: row.name,
+        revision: Number(row.revision),
+        data: row.data,
+      };
+}
