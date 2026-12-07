@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// MP-7-11, the drawer's asking half: chips, the input, the ask seam's citation,
+// MP-7-11, the drawer's asking half: the input, the ask seam's citation,
 // answers citing what they read, a failed reply, and a client's question that
 // must send nothing while its material waits on a local model.
 /* eslint-disable unicorn/prefer-dom-node-dataset -- each assertion reads its data- attribute by the DOM name */
@@ -17,16 +17,6 @@ afterEach(unmountAll);
 
 // eslint-disable-next-line max-lines-per-function -- the asking half, each part drawn
 describe('MP-7-11 drawer: asking', () => {
-  it('MP-7-11 suggestion chips and MP-7-11 suggested question', async () => {
-    const page = await drawer();
-    expect(page.all('.aip__chip').map((chip) => chip.textContent)).toStrictEqual([
-      "What's going on here?",
-      'What should I look at first?',
-    ]);
-    await page.click('.aip__chip');
-    expect(heardOf(page, 'send')).toStrictEqual([['1', "What's going on here?"]]);
-  });
-
   it('asks from the input; Enter sends, an empty input does nothing', async () => {
     const page = await drawer();
     expect(page.find('[data-assistant="input"]')?.getAttribute('placeholder')).toBe(
@@ -44,7 +34,7 @@ describe('MP-7-11 drawer: asking', () => {
 
   it('MP-7-11 local model needed in plain words: a client question sends nothing', async () => {
     const page = await drawer({
-      subject: { label: 'Meridian Physio', placeholder: 'Ask about this client…', chips: ['Why?'] },
+      subject: { label: 'Meridian Physio', placeholder: 'Ask about this client…' },
       offer: {
         models: [],
         waiting:
@@ -59,7 +49,6 @@ describe('MP-7-11 drawer: asking', () => {
     await page.type('[data-assistant="input"]', 'How is Meridian going?');
     await press(page, '[data-assistant="input"]', 'Enter');
     await page.click('[data-assistant="send"]');
-    await page.click('.aip__chip');
     expect(heardOf(page, 'send')).toStrictEqual([]);
     expect(page.find('[data-assistant="not-sent"]')?.textContent).toBe(
       'Nothing was sent: this client’s material waits on a local model.',

@@ -48,22 +48,10 @@ describe('MP-7-11 subject by route and scope', () => {
       expect(subject.kind).toBe('page');
       expect(subject.clientId).toBeNull();
       expect(subject.placeholder).not.toMatch(/client/iu);
-      // The drawer is a plain chat: no suggested questions on any page.
-      expect(subject.chips).toStrictEqual([]);
     }
     expect(subjectFor({ route: 'agency:settings', client: null, task: null }).label).toBe(
       'Settings',
     );
-  });
-
-  it('no subject offers suggested questions: client and task pages are a plain chat too', () => {
-    const task = { id: 't-1', title: 'Fix the gutter', clientId: MERIDIAN.id };
-    for (const scope of [
-      { client: MERIDIAN, task: null },
-      { client: null, task },
-    ]) {
-      expect(subjectFor({ route: 'agency:projects-board', ...scope }).chips).toStrictEqual([]);
-    }
   });
 
   it('a client in scope is the subject, and its placeholder says so', () => {

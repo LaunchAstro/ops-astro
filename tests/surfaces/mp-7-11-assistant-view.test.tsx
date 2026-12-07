@@ -208,7 +208,6 @@ describe('MP-7-11 egress off', () => {
       'waits on a local model',
     );
     await press(page, '[data-assistant="input"]', 'Enter');
-    await page.click('.aip__chip');
     await settle();
     expect(sent).toStrictEqual([]);
     expect(page.find('[data-assistant="not-sent"]')).not.toBeNull();

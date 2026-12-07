@@ -2,14 +2,14 @@
 //
 // AW-04 (U10; U7-SCORE's fourth fork): the drawer's allowance line, named
 // the AI chat budget since paid chat replies hold against it (#1508).
-// From before the first message it says what is left of the business's
-// budget; once the tab's conversation has started, it adds that
-// conversation's own spend and what is still held for it. It reads
-// `conversation.allowance`, the team's only, since the budget is the
-// business's. It is read again each time a reply settles in the tab, so the
-// figures follow the spend. A refused or unavailable read draws no line: the
-// line informs, and the broker's own check under the cap is what refuses a
-// reply.
+// The Agent tab is a plain chat, so the line shows only when the business's
+// budget is nearly used (a tenth or less left) or used up; with budget to
+// spare it draws nothing. It reads `conversation.allowance`, the team's
+// only, since the budget is the business's. It is read again each time a
+// reply settles in the tab, so the line comes as soon as the spend runs the
+// budget low. A refused or unavailable read draws no line: the line informs,
+// and the broker's own check under the cap is what refuses a reply, in its
+// own words in the tab.
 
 import { useEffect, useState, type ReactElement } from 'react';
 import type {
@@ -37,11 +37,14 @@ interface Held {
 const money = (minor: number, currency: string): string =>
   `${currency} ${(minor / 100).toFixed(2)}`;
 
-function words(allowance: PlanningAllowanceView, started: boolean): string {
-  const { currency, conversation } = allowance;
-  const left = `AI chat budget: ${money(allowance.leftMinor, currency)} left of ${money(allowance.limitMinor, currency)}.`;
-  if (!started) return left;
-  return `${left} This conversation: ${money(conversation.spentMinor, currency)} spent, ${money(conversation.heldMinor, currency)} held.`;
+/** The line's words when the budget is low or used up; null while there is budget to spare. */
+function words(allowance: PlanningAllowanceView): string | null {
+  const { currency, leftMinor, limitMinor } = allowance;
+  if (leftMinor <= 0) {
+    return "The AI chat budget is used up, so the agent can't answer until it is raised.";
+  }
+  if (leftMinor * 10 > limitMinor) return null;
+  return `The AI chat budget is nearly used: ${money(leftMinor, currency)} left of ${money(limitMinor, currency)}.`;
 }
 
 export function AllowanceLine(props: AllowanceLineProps): ReactElement | null {
@@ -67,10 +70,11 @@ export function AllowanceLine(props: AllowanceLineProps): ReactElement | null {
   }, [client, conversationId, settled]);
   const own = held?.client === client && held.conversationId === conversationId;
   const allowance = own ? held.allowance : null;
-  if (allowance === null) return null;
+  const line = allowance === null ? null : words(allowance);
+  if (line === null) return null;
   return (
     <p className="aip__msg aip__msg--note" data-assistant="allowance">
-      {words(allowance, conversationId !== null)}
+      {line}
     </p>
   );
 }

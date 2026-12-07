@@ -763,7 +763,7 @@ Each fresh lane listed the capabilities it found with no roadmap row or decision
 | DOCK | C-3 | Phone strip and stacked sheet | planned: MP-3-3 |
 | DOCK | C-4 | Forward in dock history | planned: MP-3-5 |
 | DOCK | C-5 | Model picker limited by model egress | planned: MP-7-11; the picker is kept, limited by model egress (owner answer 7) |
-| DOCK | C-6 | Suggested questions from the page | planned: MP-7-11 |
+| DOCK | C-6 | Suggested questions from the page | removed: the owner asked for a plain blank Agent tab (ops-astro#2589, 7 December 2026) |
 | DOCK | C-7 | Projects panel filtered list | planned: MP-7-1, MP-7-2 |
 | DOCK | C-8 | Docs panel per-client filter | planned: MP-7-6 |
 | DOCK | C-9 | CRM sync now | planned: MP-7-7, as live data with no headline sync (CS-7.3) |

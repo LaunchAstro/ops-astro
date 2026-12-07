@@ -136,12 +136,6 @@ select.aip__hmodel:hover:not(:disabled) {
   text-transform: var(--type-caption-case);
   color: var(--text-muted);
 }
-.aip__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-  padding: 0 var(--s-5) var(--s-3);
-}
 .aip__chip {
   padding: 0.3rem 0.6rem;
   border: 1px solid var(--border);

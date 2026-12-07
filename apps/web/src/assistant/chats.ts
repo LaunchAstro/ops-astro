@@ -60,7 +60,6 @@ export interface AskEntry {
   readonly scope: StandingScope;
 }
 
-export const FRESH_NOTE = 'Fresh conversation — nothing carried over.';
 export const TAB_TITLE_LIMIT = 40;
 
 const NO_SCOPE: StandingScope = { client: null, task: null };
@@ -87,8 +86,8 @@ export const initial = (): AssistantState => ({
 });
 
 export function fresh(state: AssistantState): AssistantState {
-  const note: AssistantMessage = { id: 'fresh', role: 'note', body: FRESH_NOTE, cites: [] };
-  const chat = blank(state.next, [note], state.scope);
+  // A new tab is a blank chat: nothing carried over, and no note saying so.
+  const chat = blank(state.next, [], state.scope);
   return {
     ...state,
     chats: [...state.chats, chat],
