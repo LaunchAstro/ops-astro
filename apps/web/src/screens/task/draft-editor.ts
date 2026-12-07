@@ -57,12 +57,12 @@ function openedDraft(props: DraftEditorProps): Opened {
 
 /**
  * The creator as assignee, shown on the fresh draft but not kept: it is kept
- * with the person's first edit, or at once if it answers after that edit
- * (S2621-1). Once Create has been sent, nothing changes.
+ * with the person's first edit, or at once if it answers once the draft is
+ * kept, by an edit or a name typed at the door (S2621-1). Once Create has been
+ * sent, nothing changes.
  */
 function useGuess(props: DraftEditorProps, draft: TaskDraft, setDraft: (next: TaskDraft) => void) {
   const begun = useRef(false);
-  const edited = useRef(false);
   const latest = useRef(draft);
   latest.current = draft;
   const prefill = (next: Partial<TaskDraft>): void => {
@@ -70,9 +70,11 @@ function useGuess(props: DraftEditorProps, draft: TaskDraft, setDraft: (next: Ta
     const merged = { ...latest.current, ...next };
     latest.current = merged;
     setDraft(merged);
-    if (edited.current) keepDraft(props.storage, props.person, merged);
+    // Kept once the draft is: after the person's first edit or a name typed at the door.
+    if (readDraft(props.storage, props.person) !== null)
+      keepDraft(props.storage, props.person, merged);
   };
-  return { begun, edited, prefill };
+  return { begun, prefill };
 }
 
 /** On open, the name focused; a name typed at the door is kept like any edit. */
@@ -92,7 +94,7 @@ export function useKeptDraft(props: DraftEditorProps) {
   const { storage, person } = props;
   const [opened] = useState(() => openedDraft(props));
   const [draft, setDraft] = useState<TaskDraft>(opened.draft);
-  const { begun, edited, prefill } = useGuess(props, draft, setDraft);
+  const { begun, prefill } = useGuess(props, draft, setDraft);
   // The create's identity, kept across an unknown outcome and a remount until settled or cancelled.
   const [attempt, setAttempt] = useState<Attempt | null>(() => readAttempt(storage, person));
   const name = useOnOpen(props, draft, attempt);
@@ -100,7 +102,6 @@ export function useKeptDraft(props: DraftEditorProps) {
     // A Create with no answer yet holds the draft as it sent it (U112).
     if (attempt !== null) return;
     const merged = { ...draft, ...next };
-    edited.current = true;
     setDraft(merged);
     setAttempt(null);
     keepDraft(storage, person, merged);
