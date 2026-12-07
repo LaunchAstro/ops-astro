@@ -39,6 +39,7 @@ import { LAUNCH_SURFACE } from './surface-launch.ts';
 import { REVIEW_SURFACE } from './surface-review.ts';
 import { DOCS_SURFACE } from './surface-docs.ts';
 import { CLIENT_ARCHIVE_SURFACE } from './surface-clients.ts';
+import { RECORD_SURFACE } from './surface-records.ts';
 import { TAG_SURFACE } from './surface-tags.ts';
 import { CONVERSATION_TAB_SURFACE } from './surface-conversation-tabs.ts';
 import { declare, read, TASK_COLLECTION } from './surface-builders.ts';
@@ -79,7 +80,6 @@ const ASKED_OF_LEASE = {
 } as const;
 const GROUP_MANAGER =
   'a member of the group, then its creator or a holder of chat:manage (C71-G); else NOT_FOUND or SCOPE_NOT_GRANTED';
-const RECORD_WRITE = { collection: 'record', targetsExistingRecord: false } as const;
 
 export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   // An agent credential's under its person's business-wide `task:write`
@@ -412,23 +412,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['credentialId'],
   }),
 
-  // C32: the client record, the tracked action `record created (client)`
-  // under `record:write`, never an agent's. C41's one record-create command
-  // takes it over (RC-13).
-  declare('client.create', 'write', {
-    collection: 'record',
-    targetsExistingRecord: false,
-    untargetedIdentifiers: [],
-  }),
-  // C41-A (RC-13): `record:write` business-wide; the start and a step result ask `task:write` too.
-  declare('record.create', 'write', { ...RECORD_WRITE, untargetedIdentifiers: [] }),
-  declare('onboarding.start', 'write', { ...RECORD_WRITE, untargetedIdentifiers: ['clientId'] }),
-  declare('onboarding.step_result', 'write', {
-    targetsExistingRecord: false,
-    authorisedOn: 'target',
-    untargetedIdentifiers: ['recordId'],
-    agent: 'delegated',
-  }),
+  ...RECORD_SURFACE,
   // C32: the tracked action `grant changed` on Settings ▸ Access, under
   // `access:manage` (the owner and administrators), never an agent's. A grant
   // names a person of the business and a client of it, or the whole business;
