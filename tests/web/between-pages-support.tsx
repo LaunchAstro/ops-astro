@@ -50,6 +50,14 @@ interface ServerState {
   refused: number;
   /** Other reads held open, by the end of their path. */
   hold: Set<string>;
+  /** The keys `session.capabilities` answers, or null to leave them unknown. */
+  grants: readonly Grant[] | null;
+}
+
+/** One key the session holds, as `session.capabilities` answers it. */
+export interface Grant {
+  readonly collection: string;
+  readonly action: string;
 }
 
 /** The board as the server answers it: held open, refused (at once or after 35 s), or the person's own. */
@@ -72,13 +80,14 @@ async function board(state: ServerState): Promise<Response> {
 }
 
 /** The API: whoever signed in last reads their own board; the board can be held or refused. */
-function server() {
+function server(grants: readonly Grant[] | null) {
   const state: ServerState = {
     person: 'ada',
     board: 'answer',
     held: 0,
     refused: 0,
     hold: new Set<string>(),
+    grants,
   };
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
@@ -92,6 +101,8 @@ function server() {
       return json({ ok: true });
     }
     if (url === `${SESSION_PATH}/end`) return json({ ok: true });
+    if (url.endsWith('/session/capabilities') && state.grants !== null)
+      return json({ ok: true, personId: 'p-ada', businessKey: 'alpha', grants: state.grants });
     if ([...state.hold].some((end) => url.endsWith(end)))
       return await new Promise<Response>(() => {});
     if (url.endsWith('/task/todos'))
@@ -126,8 +137,12 @@ export async function lands(): Promise<void> {
   }
 }
 
-export async function signedInAsAda(start = '/projects/', strict = false) {
-  const api = server();
+export async function signedInAsAda(
+  start = '/projects/',
+  strict = false,
+  grants: readonly Grant[] | null = null,
+) {
+  const api = server(grants);
   const sessions = new SessionStore(null);
   sessions.set({ businessKey: 'alpha', email: 'ada@alpha.local' });
   let go: ((path: string) => void) | null = null;
