@@ -35,15 +35,25 @@
 // out is `DELEGATION_EXPIRED`, withdrawn or handed back `DELEGATION_REVOKED`,
 // each named at the child's next call because every call walks to the parent.
 //
+// A delegation never carries a key no agent may hold (#2649): never `decide`,
+// `share` or `manage`, a money key, or a catalogue key no agent holds, the
+// rule an agent credential keeps (`agentMayHold`, agent-credentials.ts). A
+// mint asking any such pair of its collections times actions is
+// `DELEGATION_WIDENS` before a grant is read, whatever its person holds, and
+// a child mint is a mint. Every call asks the rule again, so a row written
+// before it answers `DELEGATION_OUT_OF_PURPOSE` on such a key.
+//
 // The intersection is the whole mechanism. `effectiveGrants` is asked, inside
 // the serving transaction, what the *person* holds right now; the delegation
 // only ever narrows that. So revoking the person's grant collapses the agent's
 // authority on its next call, and no code path can widen it, because no code
 // path here reads a permission the delegation stored.
 
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
+import { agentMayHold } from './agent-credentials.ts';
+import { digestOf } from './credential-digest.ts';
 import {
   configuredCredentialKeys,
   DERIVED_SCHEME,
@@ -89,6 +99,25 @@ const withinCeiling = (collection: string, action: string): boolean =>
 
 const ceilingWords = (collection: string): string =>
   `${collection} carries ${(CEILING[collection] ?? []).join(' and ')} only`;
+
+/** The first pair of these within the ceiling that no agent may hold, as `collection:action`. */
+function keyNoAgentHolds(
+  collections: readonly string[],
+  actions: readonly string[],
+): string | undefined {
+  for (const collection of collections) {
+    const key = actions
+      .filter((action) => withinCeiling(collection, action))
+      .map((action) => `${collection}:${action}`)
+      .find((pair) => !agentMayHold(pair));
+    if (key !== undefined) return key;
+  }
+  return undefined;
+}
+
+const NO_AGENT_KEY_FIX =
+  'An agent never holds decide, share or manage, a money key, or a key the catalogue gives no ' +
+  'agent: a person does that work, or narrow the purpose.';
 
 /**
  * The one resource a delegation was minted for.
@@ -198,9 +227,7 @@ function refuse(
 const decideRefused = (): DelegationDecision<never> =>
   refuse('DELEGATION_EXCLUDES_DECISION', 'a delegation never carries decide', DECISION_FIX);
 
-export function digestOf(credential: string): string {
-  return createHash('sha256').update(credential, 'utf8').digest('hex');
-}
+export { digestOf } from './credential-digest.ts';
 
 function delegationOf(row: DelegationRow): Delegation {
   return {
@@ -239,6 +266,11 @@ export async function mintDelegation(
   // reaching this line without a key is a fault in whoever called it.
   if (!keys.ok) throw new Error(`delegations: no delegation credential key: ${keys.problem}`);
   if (request.actions.includes('decide')) return decideRefused();
+  // Before any grant is read: the rule is the agent's, not the person's.
+  const forbidden = keyNoAgentHolds(request.collections, request.actions);
+  if (forbidden !== undefined) {
+    return refuse('DELEGATION_WIDENS', `no agent holds ${forbidden}`, NO_AGENT_KEY_FIX);
+  }
 
   const holders = request.holders ?? [{ kind: 'person', id: request.delegatePersonId }];
   const scope: Scope =
@@ -882,6 +914,15 @@ export async function checkDelegatedAuthority(
       'DELEGATION_EXCLUDES_DECISION',
       `the purpose ${delegation.purpose} does not carry decide, and no purpose does`,
       DECISION_FIX,
+    );
+  }
+  // A row minted before #2649 may name such a key; it reaches nothing on it.
+  const key = `${request.collection}:${request.action}`;
+  if (!agentMayHold(key)) {
+    return refuse(
+      'DELEGATION_OUT_OF_PURPOSE',
+      `no purpose reaches ${key} for an agent`,
+      NO_AGENT_KEY_FIX,
     );
   }
   if (!delegation.collections.includes(request.collection)) {
