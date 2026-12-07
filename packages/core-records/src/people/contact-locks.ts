@@ -26,6 +26,21 @@ export interface LockedContact {
   readonly data: Readonly<Record<string, unknown>>;
 }
 
+/**
+ * The team check again, once the locks are held. The locking statement read
+ * memberships, logins and actors from its snapshot before it waited; under
+ * read committed this next statement reads them as committed now, so a
+ * person who joined the team while the write waited is not reached.
+ */
+async function stillOutsideTheTeam(tx: TenantQuery, personId: string): Promise<boolean> {
+  const [row] = await tx.query<{ readonly outside: boolean }>(
+    `select ${NOT_A_MEMBER} as outside from public.people p
+      where p.business_id = $1 and p.id = $2::uuid`,
+    [tx.businessId, personId],
+  );
+  return row?.outside === true;
+}
+
 /** The client's live link to this person and the person's record, locked; or undefined. */
 export async function lockContact(
   tx: TenantQuery,
@@ -53,14 +68,13 @@ export async function lockContact(
       for update of l, r`,
     [tx.businessId, clientId, personId],
   );
-  return row === undefined
-    ? undefined
-    : {
-        linkId: row.link_id,
-        isMain: row.is_main,
-        role: row.role,
-        name: row.name,
-        revision: Number(row.revision),
-        data: row.data,
-      };
+  if (row === undefined || !(await stillOutsideTheTeam(tx, personId))) return undefined;
+  return {
+    linkId: row.link_id,
+    isMain: row.is_main,
+    role: row.role,
+    name: row.name,
+    revision: Number(row.revision),
+    data: row.data,
+  };
 }

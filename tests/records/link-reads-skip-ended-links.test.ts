@@ -2,8 +2,10 @@
 //
 // Once a command can end a link (a contact removed from a client), every read
 // of record_links must leave ended links out. A read does that in one of two
-// ways: it says so (`ended_at`), or it reads only link types the schema never
-// lets end. The schema's check `record_links_only_contact_ends` lets only a
+// ways: it asks for `ended_at is null`, or it reads only link types the
+// schema never lets end; either way with no `or` that could let one back in.
+// A read that wants history (an ended link brought back) says so in its own
+// text: `-- reads ended links on purpose: <why>`. The schema's check `record_links_only_contact_ends` lets only a
 // contact link end, so a read of `blocks` or `duplicated_from` links (the task
 // reads, the map frontier and its stored functions) never meets an ended one.
 // This reads every query in the product source and the migrations and names
@@ -32,9 +34,20 @@ function statementAt(text: string, at: number): string {
   return text.slice(before + 1, after);
 }
 
-/** True when the statement leaves ended links out, by saying so or by type. */
+const LIVE_ONLY = /\bended_at\s+is\s+null\b/iu;
+const ANY_OR = /\bor\b/iu;
+/** A read that wants ended links (history) says so in its own text, with why. */
+const ON_PURPOSE = /--\s*reads ended links on purpose:\s*\S/u;
+
+/**
+ * True when the statement leaves ended links out: it asks for `ended_at is
+ * null`, or reads only link types that never end, with no `or` that could
+ * let an ended link back in; or it says it reads ended links on purpose.
+ */
 function skipsEnded(statement: string): boolean {
-  if (/\bended_at\b/u.test(statement)) return true;
+  if (ON_PURPOSE.test(statement)) return true;
+  if (ANY_OR.test(statement)) return false;
+  if (LIVE_ONLY.test(statement)) return true;
   const types = [...statement.matchAll(TYPE_LITERAL)].map((match) => match[1]);
   return types.length > 0 && !types.includes(ENDING_TYPE);
 }
@@ -114,6 +127,10 @@ const SKIPS: readonly (readonly [string, string])[] = [
     "select l.id from record_links l where l.link_type = 'contact' and l.ended_at is null",
   ],
   ['a purge', 'delete from record_links where business_id = $1'],
+  [
+    'a history read that says why',
+    "select l.role from record_links l -- reads ended links on purpose: the link brought back\n where l.link_type = 'contact' and l.ended_at is not null",
+  ],
 ];
 
 describe('every read of record links leaves ended links out', () => {

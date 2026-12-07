@@ -5,11 +5,14 @@
 // The card's configurable lines are drawn from the person type's field
 // definitions, in their order, with each line's label, so a preset's extra
 // person field shows with no code change (RC-1, RC-21). An archived client's
-// contacts read; nothing here writes. Ended links are history and not listed.
+// contacts read; nothing here writes. Ended links are history and not listed,
+// and neither is a teammate or a record that is not a person's card: the list
+// shows only whom the card writes can reach (`contact-locks.ts`).
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import { BY_HAND, CONTACT_LINK } from './contacts.ts';
 import { PERSON_FIELDS, PERSON_TYPE_KEY } from './person-type.ts';
+import { NOT_A_MEMBER } from './contact-locks.ts';
 
 export interface ContactLineView {
   readonly key: string;
@@ -80,10 +83,12 @@ export async function listContacts(
        join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
        join public.records r on r.business_id = l.business_id and r.id = l.to_record_id
         and r.deleted_at is null
+       join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
+        and t.key = $5
       where l.business_id = $1 and l.link_type = $2 and l.from_record_id = $3::uuid
-        and l.ended_at is null
+        and l.ended_at is null and ${NOT_A_MEMBER}
       order by l.is_main desc, l.started_at, l.id`,
-    [tx.businessId, CONTACT_LINK, clientId, BY_HAND],
+    [tx.businessId, CONTACT_LINK, clientId, BY_HAND, PERSON_TYPE_KEY],
   );
   const lines = await personLines(tx);
   return rows.map((row) => ({

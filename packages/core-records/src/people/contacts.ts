@@ -31,6 +31,7 @@ import {
   type CheckedLine,
   type CheckedLines,
   type ContactLine,
+  checkLine,
 } from './contact-values.ts';
 import { lockContact, NOT_A_MEMBER, type LockedContact } from './contact-locks.ts';
 
@@ -104,7 +105,13 @@ const dataOf = (lines: CheckedLines): Record<string, string> =>
     }),
   );
 
-/** One observation of an address, or the same address seen again (and un-retired). */
+/**
+ * One observation of an address typed on the card. The same address already
+ * on this person, from any source, is the one row the schema keeps for it:
+ * it is seen again by hand, so it takes this source and comes out of
+ * retirement, the last observation's source winning as in
+ * `identifier-resolution.ts`. Its review state is never touched here.
+ */
 async function observe(
   tx: TenantQuery,
   personId: string,
@@ -119,6 +126,7 @@ async function observe(
      values ($1, gen_random_uuid(), $2::uuid, $3, $4, $5, $6)
      on conflict (business_id, person_id, kind, value) do update
        set observed_value = excluded.observed_value, last_observed_at = now(),
+           source_system = excluded.source_system, source_id = null,
            retired_at = null, retired_by_actor_id = null`,
     [tx.businessId, personId, kind, checked.normal, checked.value, BY_HAND],
   );
@@ -238,12 +246,16 @@ export async function setMainContact(
 /**
  * Link a person back to this client after their link was ended: the only
  * person `record.link` reaches is one this same client held before, so a
- * person of another client is never brought in by id.
+ * person of another client is never brought in by id. That person's card must
+ * still be a live person record, not in the trash. A role sent is checked
+ * before anything is locked, and refused by name like any card line.
  */
 export async function relinkContact(
   tx: TenantQuery,
-  link: ContactEnd & { readonly role: string | null | undefined },
+  link: ContactEnd & { readonly role: unknown },
 ): Promise<Refused | { readonly ok: true; readonly changed: boolean }> {
+  const role = link.role === undefined ? undefined : checkLine('role', link.role);
+  if (role !== undefined && 'refused' in role) return refusing(role);
   const locked = await lockClient(tx, link);
   if (locked !== undefined) return locked;
   if ((await lockContact(tx, link.clientId, link.personId)) !== undefined) {
@@ -251,11 +263,16 @@ export async function relinkContact(
   }
   const [before] = await tx.query<{ readonly role: string | null }>(
     `select l.role from public.record_links l
+       -- reads ended links on purpose: the ended link this client brings back
        join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
+       join public.records r on r.business_id = l.business_id and r.id = l.to_record_id
+        and r.deleted_at is null
+       join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
+        and t.key = $5
       where l.business_id = $1 and l.link_type = $2 and l.from_record_id = $3::uuid
         and l.to_record_id = $4::uuid and l.ended_at is not null and ${NOT_A_MEMBER}
       order by l.ended_at desc limit 1`,
-    [tx.businessId, CONTACT_LINK, link.clientId, link.personId],
+    [tx.businessId, CONTACT_LINK, link.clientId, link.personId, PERSON_TYPE_KEY],
   );
   if (before === undefined) return noContact();
   await tx.query(
@@ -266,7 +283,7 @@ export async function relinkContact(
       CONTACT_LINK,
       link.clientId,
       link.personId,
-      link.role === undefined ? before.role : link.role,
+      role === undefined ? before.role : role.value,
     ],
   );
   return { ok: true, changed: true };

@@ -82,7 +82,8 @@ const isLine = (key: string): key is ContactLine =>
 const invalid = (key: string, fix: string): CommandRefusal =>
   refuseCommand('FIELD_VALUE_INVALID', [key], [fix]);
 
-function checkLine(key: ContactLine, sent: unknown): CheckedLine | CommandRefusal {
+/** One line checked, or its refusal naming it with the fix. */
+export function checkLine(key: ContactLine, sent: unknown): CheckedLine | CommandRefusal {
   const rule = RULES[key];
   if (sent === null || (typeof sent === 'string' && sent.trim() === '')) {
     return key === 'name' ? invalid(key, rule.fix) : { value: null, normal: null };
