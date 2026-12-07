@@ -33,6 +33,7 @@ import { lineageBody } from './role-case-lineage-bodies.ts';
 import { chatBody, isChatName } from './role-case-chat-bodies.ts';
 import { onboardingBody } from './role-case-onboarding.ts';
 import { launchBody } from './role-case-launch-body.ts';
+import { stateBody } from './role-case-state-bodies.ts';
 
 export function createPositiveBody(
   context: BodyContext,
@@ -60,6 +61,8 @@ export function createPositiveBody(
       case 'task.update':
         return { body: { ...(await target()), fields: { title: 'edited by the admin' } } };
       case 'task.start':
+      case 'task.set_state':
+        return await stateBody(declaration.name, context);
       case 'task.complete':
       case 'task.trash':
         return { body: await target() };
@@ -77,23 +80,6 @@ export function createPositiveBody(
             expectedRevision: Number(done.body['revision']),
             reason: 'the admin reopens it',
           },
-        };
-      }
-      case 'task.set_state': {
-        // A state id is the business's own, so it is read off a fresh task's
-        // own read: the first of its states that it is not in and that is not
-        // completed (only task.complete reaches those). Whichever state a new
-        // task starts in (Active since #2582), the move is a real one.
-        const task = await context.freshTask('a task to move to another state');
-        const read = await context.asPerson('task.read', { recordId: task.id });
-        const current = (read.body['task'] as { state: { id: string } | null }).state;
-        const states = read.body['states'] as readonly { id: string; machineCategory: string }[];
-        const other = states.find(
-          (state) => state.machineCategory !== 'completed' && state.id !== current?.id,
-        );
-        if (other === undefined) return { exception: 'task.read names no other open state' };
-        return {
-          body: { recordId: task.id, expectedRevision: task.revision, stateId: other.id },
         };
       }
       case 'task.duplicate': {
