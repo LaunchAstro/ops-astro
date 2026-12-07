@@ -14,11 +14,13 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AuthorisedRead, initialState, type ReadState } from './authorised-read.ts';
+import { useKept } from './kept-reads.ts';
 import { dropsAnswer } from './read-breaks.ts';
-import { FLOOR_MS, type LiveRead } from './live.ts';
+import type { LiveRead } from './live.ts';
 import type { RollupFloor } from './rollup-floor.ts';
 import { isRefusal, isUnavailable, type CallResult } from '../operations/client.ts';
 import { useFollow } from './use-follow.ts';
+import { useRollup } from './use-rollup.ts';
 
 /**
  * What a run answers when it gave up because the tab was hidden: nothing
@@ -50,6 +52,8 @@ export interface UseReadOptions<T> {
    * a run that bounds its own time, so a read slower than the floor still lands.
    */
   readonly coalesce?: boolean;
+  /** Keep its answers under this name for the grant (`kept-reads.ts`, #2596): the read and its dependencies. */
+  readonly keep?: string;
 }
 
 export interface UseReadResult<T> {
@@ -119,7 +123,8 @@ async function offer<T>(
 }
 
 export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
-  const [held, setState] = useState<ReadState<T>>(() => opened<T>(options.grantKey));
+  const kept = useKept<T>(options.grantKey, options.keep);
+  const [held, setState] = useState<ReadState<T>>(() => kept.seed ?? opened<T>(options.grantKey));
   const [breaks, setBreaks] = useState(0);
   const breaksRef = useRef(options.breaks ?? dropsAnswer);
   breaksRef.current = options.breaks ?? dropsAnswer;
@@ -137,8 +142,8 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   const liveRef = useRef(false);
   /** When the rollup floor first found the read in flight waiting; cleared by every re-read. */
   const waitedFrom = useRef<number | null>(null);
-  /** The grant and dependencies the projection in `readRef` was built for. */
-  const built = useRef<readonly unknown[]>([]);
+  /** The grant and dependencies the projection in `readRef` was built for; a kept answer's are this render's. */
+  const built = useRef<readonly unknown[]>(kept.seed === null ? [] : [grantKey, ...options.deps]);
   /** The read in flight, until it ends, and its generation; and the generation `land` retired. */
   const flight = useRef<Promise<void> | null>(null);
   const started = useRef(0);
@@ -206,20 +211,22 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   );
 
   useEffect(() => {
+    const keep = kept.keeper();
     const onState = (next: ReadState<T>): void => {
       if (next.outcome === 'denied' || next.outcome === 'unavailable') failures.current += 1;
+      keep(next);
       setState(next);
       if (breaksRef.current(next)) setBreaks((count) => count + 1);
     };
-    const projection = new AuthorisedRead<T>(
-      isEmpty === undefined ? { grantKey, onState } : { grantKey, onState, isEmpty },
-    );
+    const from = kept.from(grantKey);
+    const projection = new AuthorisedRead<T>({ grantKey, onState, isEmpty, from });
     readRef.current = projection;
     built.current = [grantKey, ...options.deps];
-    liveRef.current = false;
+    // A kept answer stays drawn while it is read again, as through a live change.
+    liveRef.current = projection.state === from;
     waitedFrom.current = null;
     displaced.current = null;
-    opening.add(projection.state);
+    if (projection.state !== from) opening.add(projection.state);
     setState(projection.state);
     start(projection);
     return () => {
@@ -255,43 +262,6 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
     live: own && liveRef.current && state.outcome === 'loading',
     breaks,
   };
-}
-
-/**
- * How long a read in flight is waited for before a floor tick asks again:
- * three floors, less half of one, so a tick that runs a little early still
- * counts as the fourth.
- */
-const ROLLUP_PATIENCE_MS = 3 * FLOOR_MS - FLOOR_MS / 2;
-
-/**
- * Re-read on the rollup floor (C4 CS-1.2). A tick waits for the read in flight
- * rather than superseding it: a newer read would retire its answer, so reads
- * slower than the floor would never land. Reads have no transport timeout, so
- * a read still in flight `ROLLUP_PATIENCE_MS` after a tick first found it is
- * superseded, and a revoke still draws. The wait is time on the monotonic
- * clock, so tab-shows do not shorten it, and every re-read (`waitedFrom` is
- * cleared by `reread`) starts it again. With no projection to wait on (a
- * coalescing read, whose reload does its own waiting) every tick reloads.
- */
-function useRollup<T>(
-  rollup: RollupFloor | undefined,
-  readRef: { readonly current: AuthorisedRead<T> | null } | null,
-  waitedFrom: { current: number | null },
-  reload: () => void,
-): void {
-  useEffect(
-    () =>
-      rollup?.follow(() => {
-        if (readRef?.current?.state.outcome === 'loading') {
-          const now = performance.now();
-          waitedFrom.current ??= now;
-          if (now - waitedFrom.current < ROLLUP_PATIENCE_MS) return;
-        }
-        reload();
-      }),
-    [rollup, readRef, waitedFrom, reload],
-  );
 }
 
 /** Whether two dependency lists match, compared the way React compares them. */

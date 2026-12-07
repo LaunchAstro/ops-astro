@@ -292,5 +292,6 @@ export function App(props: AppProps): ReactElement {
       </TaskPinsProvider>
     </StepUpProviders>
   );
-  return frameCustody(screen, session !== null, searchable ? search.open : null, framed);
+  const owner = { ...screen, path: here };
+  return frameCustody(owner, session !== null, searchable ? search.open : null, framed);
 }

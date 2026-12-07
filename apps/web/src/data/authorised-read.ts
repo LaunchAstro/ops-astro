@@ -95,7 +95,13 @@ export interface AuthorisedReadOptions<T> {
   /** Called with every accepted state. The screen re-renders from this. */
   readonly onState: (state: ReadState<T>) => void;
   /** An authorised collection with no rows is `empty`, not `ready` and not a failure. */
-  readonly isEmpty?: EmptinessTest<T>;
+  readonly isEmpty?: EmptinessTest<T> | undefined;
+  /**
+   * The state to open with instead of a first read's: a kept answer's
+   * (`kept-reads.ts`, #2596), a read in flight holding its previous answer.
+   * It must be this grant's.
+   */
+  readonly from?: ReadState<T> | undefined;
 }
 
 /**
@@ -115,7 +121,11 @@ export class AuthorisedRead<T> {
 
   constructor(options: AuthorisedReadOptions<T>) {
     this.#options = options;
-    this.#state = initialState<T>(options.grantKey);
+    const from = options.from;
+    this.#state =
+      from?.outcome === 'loading' && from.grantKey === options.grantKey
+        ? from
+        : initialState<T>(options.grantKey);
   }
 
   get state(): ReadState<T> {

@@ -111,6 +111,8 @@ function ProjectBoardRead(
     run: () => client.read<TaskBoardResult>('task.board', boardBody(props.scope)),
     isEmpty: (value) => value.tasks.length === 0,
     deps: [client],
+    // Drawn at once when Tasks is come back to (#2596): the same view's board only.
+    keep: `task.board ${JSON.stringify(boardBody(props.scope))}`,
   });
   const { state, reload, refresh } = read;
   // A change made in the panel is the board's next read, as it is the task page's.

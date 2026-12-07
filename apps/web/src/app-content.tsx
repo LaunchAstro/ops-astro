@@ -9,6 +9,7 @@ import { AssignmentProvider } from './screens/task/assignment-context.tsx';
 import { CommentCustodyProvider } from './screens/task/comment-custody-context.tsx';
 import { ScoresCustodyProvider } from './screens/task/scores-custody-context.tsx';
 import { timerFrame } from './screens/task/task-timer-context.tsx';
+import { KeptPages } from './shell/kept-pages.tsx';
 import { gateOf } from './route-gate.ts';
 import type { RouteMatch } from './routes.ts';
 import type { PageMatch } from './manifest.ts';
@@ -58,15 +59,16 @@ export function drawContent(props: {
 /**
  * The command custodians outlive page, panel and ordinary authorised rereads.
  * With site data blocked there is no tab storage: they keep recovery in memory,
- * and one line says so.
+ * and one line says so. Read answers and scroll are kept between pages for the
+ * grant (#2596).
  */
 export function frameCustody(
-  owner: Parameters<typeof timerFrame>[0],
+  owner: Parameters<typeof timerFrame>[0] & { readonly path: string },
   active: boolean,
   select: (() => void) | null,
   children: ReactElement,
 ): ReactElement {
-  return timerFrame(
+  const framed = timerFrame(
     owner,
     active,
     select,
@@ -101,5 +103,10 @@ export function frameCustody(
         </ScoresCustodyProvider>
       </CommentCustodyProvider>
     </AssignmentProvider>,
+  );
+  return (
+    <KeptPages grantKey={owner.grantKey} path={owner.path}>
+      {framed}
+    </KeptPages>
   );
 }
