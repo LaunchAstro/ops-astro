@@ -51,11 +51,11 @@ begin
   if exists (
     select 1
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace,
-           unnest(array['anon', 'authenticated', 'service_role']) as r(api_role)
+           pg_roles r
      where n.nspname = 'public' and p.prosecdef
-       and exists (select 1 from pg_roles where rolname = r.api_role)
-       and has_function_privilege(r.api_role, p.oid, 'execute')
-       and not (r.api_role = 'authenticated'
+       and r.rolname in ('anon', 'authenticated', 'service_role')
+       and has_function_privilege(r.oid, p.oid, 'execute')
+       and not (r.rolname = 'authenticated'
                 and p.oid in ('public.ops_carry_may_join(text)'::regprocedure,
                               'public.ops_live_may_receive(text)'::regprocedure))
   ) then
