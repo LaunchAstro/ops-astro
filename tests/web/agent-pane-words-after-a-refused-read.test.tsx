@@ -1,0 +1,64 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// @vitest-environment jsdom
+//
+// #2636, Sol's S2640-1: a refused read of the task retires every Agent pane
+// write begun before it. A write still out when the read is refused draws
+// nothing once it answers, whether the refused page was drawn before the
+// answer came or React never drew it (the refusal, the late answer and the
+// read again it starts all landing in one batch). Checked in every frame React
+// commits.
+
+import { act } from 'react';
+import { afterEach, expect, it } from 'vitest';
+import {
+  api,
+  onTheTask,
+  PANE,
+  paneText,
+  TOP_UP_WAITS,
+  topUp,
+  unmountAll,
+  waits,
+} from './agent-pane-words-support.tsx';
+
+afterEach(unmountAll);
+
+/** Lets `n` promise jobs run, so a fetch and what follows its answer settle without React committing. */
+const ticks = (n: number): Promise<void> =>
+  n === 0 ? Promise.resolve() : Promise.resolve().then(async () => await ticks(n - 1));
+
+it('a write still out when the refused page was drawn draws nothing once it answers, in any frame', async () => {
+  const server = api();
+  const { view, frames } = await onTheTask(server);
+  await topUp(view);
+  await view.click('[data-refresh="task"]');
+  await server.release(true);
+  expect(view.host.querySelector(PANE)).toBeNull();
+  const refused = frames.length;
+  // The top-up answers after the refusal; the reread it starts is answered.
+  await server.answer(0, waits('awaiting_second'));
+  await server.release();
+  expect(view.text()).toContain('The stopped task');
+  expect(paneText(view)).not.toContain(TOP_UP_WAITS);
+  expect(frames.slice(refused).filter((frame) => frame.includes(TOP_UP_WAITS))).toEqual([]);
+});
+
+it('a write answered in the batch that refuses the task read draws nothing, in any frame', async () => {
+  const server = api();
+  const { view, frames } = await onTheTask(server);
+  await topUp(view);
+  const before = frames.length;
+  await act(async () => {
+    view.host.querySelector<HTMLButtonElement>('[data-refresh="task"]')?.click();
+    await ticks(50);
+    expect(server.waiting()).toBe(1);
+    // The refusal is taken in, then the top-up answers, before React draws either.
+    server.raw.release(true);
+    await ticks(50);
+    server.raw.answer(0, waits('awaiting_second'));
+    await ticks(50);
+  });
+  await server.release();
+  expect(view.text()).toContain('The stopped task');
+  expect(frames.slice(before).filter((frame) => frame.includes(TOP_UP_WAITS))).toEqual([]);
+});
