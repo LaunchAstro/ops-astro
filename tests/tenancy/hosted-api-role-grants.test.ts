@@ -64,8 +64,7 @@ const API_ROLE_GRANTS = `
           union all
           select p.oid::regprocedure::text, coalesce(p.proacl, acldefault('f', p.proowner))
             from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-           where n.nspname = 'public'
-             and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')) o,
+           where n.nspname = 'public') o,
          aclexplode(o.acl) a
    where pg_get_userbyid(a.grantee) in ('anon', 'authenticated', 'service_role')
    group by 1 order by 1`;
