@@ -172,7 +172,7 @@ async function triggerRows(read: Read): Promise<ReadonlyMap<string, TriggerRow>>
   // column, with no condition, calling a function that runs as its caller.
   const rows = await read<TriggerRow>(
     `select g.tgname, n2.nspname || '.' || p.proname as fn,
-            encode(g.tgargs, 'escape') as args, md5(p.prosrc) as body
+            encode(g.tgargs, 'hex') as args, md5(p.prosrc) as body
        from pg_trigger g
        join pg_class t on t.oid = g.tgrelid
        join pg_namespace n on n.oid = t.relnamespace
@@ -186,14 +186,18 @@ async function triggerRows(read: Read): Promise<ReadonlyMap<string, TriggerRow>>
   return new Map(rows.map((row) => [row.tgname, row]));
 }
 
-/** `tgargs` holds each argument followed by a NUL, which `escape` prints as \000. */
-const argumentsOf = (args: string): readonly string[] =>
-  args.split('\\000').filter((arg) => arg !== '');
+/**
+ * `tgargs` as Postgres stores it: each argument followed by a NUL. Compared as
+ * bytes, so one argument holding the names joined by commas, an extra
+ * argument or a different order never reads as the named list.
+ */
+const storedArguments = (args: readonly string[]): string =>
+  Buffer.from(args.map((arg) => `${arg}\0`).join(''), 'utf8').toString('hex');
 
 function triggerHolds(each: TriggerRule, row: TriggerRow | undefined): boolean {
   if (row === undefined || row.fn !== each.fn) return false;
   if (row.body !== each.body) return false;
-  return argumentsOf(row.args).join(',') === each.arguments.join(',');
+  return row.args === storedArguments(each.arguments);
 }
 
 async function triggerRules(read: Read): Promise<readonly Finding[]> {
