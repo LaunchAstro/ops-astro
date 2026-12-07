@@ -87,7 +87,8 @@ export interface CommentsProps {
   /**
    * The task's history, which names each actor this reader may see (#2580).
    * A comment carries its author's actor id, not a person id, so this is where
-   * its name comes from.
+   * its name comes from. The history leaves out comments, so an author who has
+   * only commented is not named here and keeps the plain fallback.
    */
   readonly history?: readonly HistoryEntry[];
   readonly recordId: string;
