@@ -45,6 +45,7 @@ const retitle = (task: string, title: string) =>
 describe.skipIf(serverUrl === undefined)(
   '#1277 hosted live signals: who may hear',
   { timeout: 60_000 },
+  // eslint-disable-next-line max-lines-per-function -- one suite over shared databases
   () => {
     beforeAll(async () => {
       hosted = await createRealtimeDatabase('live_publish_hear');

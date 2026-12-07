@@ -40,6 +40,7 @@ const retitle = (task: string, title: string) =>
 describe.skipIf(serverUrl === undefined)(
   '#1277 hosted live signals: what is sent',
   { timeout: 60_000 },
+  // eslint-disable-next-line max-lines-per-function -- one suite over shared databases
   () => {
     beforeAll(async () => {
       hosted = await createRealtimeDatabase('live_publish_sent');
@@ -196,58 +197,62 @@ describe.skipIf(serverUrl === undefined)(
         ['an actor login', 'actor_logins'],
         ['an access ending', 'access_endings'],
         ['an ended session', 'ended_sessions'],
-      ])("%s changing tells that person's topic to mint again", async (_name, store) => {
-        const person = alpha.ben;
-        const sql: Record<string, readonly [string, readonly unknown[]]> = {
-          grants: [
-            `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind,
+      ])(
+        "%s changing tells that person's topic to mint again",
+        // eslint-disable-next-line max-lines-per-function -- one table of eight stores' writes
+        async (_name, store) => {
+          const person = alpha.ben;
+          const sql: Record<string, readonly [string, readonly unknown[]]> = {
+            grants: [
+              `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind,
              collection, action, can_delegate, may_permit_delegation, granted_by_actor_id)
            values ($1, gen_random_uuid(), 'person', $2, 'business', 'task', 'read', false, false, $3)`,
-            [alpha.id, person.person, alpha.ada.actor],
-          ],
-          'grants-actor': [
-            `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind,
+              [alpha.id, person.person, alpha.ada.actor],
+            ],
+            'grants-actor': [
+              `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind,
              collection, action, can_delegate, may_permit_delegation, granted_by_actor_id)
            values ($1, gen_random_uuid(), 'actor', $2, 'business', 'task', 'read', false, false, $3)`,
-            [alpha.id, person.actor, alpha.ada.actor],
-          ],
-          memberships: [
-            'update public.memberships set role_key = role_key where person_id = $1',
-            [person.person],
-          ],
-          actors: [
-            'update public.actors set display_name = display_name where id = $1',
-            [person.actor],
-          ],
-          person_logins: [
-            'update public.person_logins set active = active where person_id = $1',
-            [person.person],
-          ],
-          actor_logins: [
-            `with login as (
+              [alpha.id, person.actor, alpha.ada.actor],
+            ],
+            memberships: [
+              'update public.memberships set role_key = role_key where person_id = $1',
+              [person.person],
+            ],
+            actors: [
+              'update public.actors set display_name = display_name where id = $1',
+              [person.actor],
+            ],
+            person_logins: [
+              'update public.person_logins set active = active where person_id = $1',
+              [person.person],
+            ],
+            actor_logins: [
+              `with login as (
              insert into public.logins (business_id, id, provider, subject)
              values ($1, gen_random_uuid(), 'supabase', gen_random_uuid()::text) returning id)
            insert into public.actor_logins (business_id, id, login_id, actor_id, active, linked_by_actor_id)
            select $1, gen_random_uuid(), login.id, $2, true, $3 from login`,
-            [alpha.id, person.actor, alpha.ada.actor],
-          ],
-          access_endings: [
-            `insert into public.access_endings (business_id, id, person_id, login_id, ended_by_actor_id)
+              [alpha.id, person.actor, alpha.ada.actor],
+            ],
+            access_endings: [
+              `insert into public.access_endings (business_id, id, person_id, login_id, ended_by_actor_id)
            values ($1, gen_random_uuid(), $2, $3, $4)`,
-            [alpha.id, person.person, person.login, alpha.ada.actor],
-          ],
-          ended_sessions: [
-            `insert into public.ended_sessions (business_id, id, person_id, session_id, reason)
+              [alpha.id, person.person, person.login, alpha.ada.actor],
+            ],
+            ended_sessions: [
+              `insert into public.ended_sessions (business_id, id, person_id, session_id, reason)
            values ($1, gen_random_uuid(), $2, gen_random_uuid(), 'sign_out')`,
-            [alpha.id, person.person],
-          ],
-        };
-        const [text, params] = sql[store] ?? ['', []];
-        await hosted.admin.execute(text, params);
-        expect(said(await signals(hosted.admin))).toContain(
-          `access ${topicOf(alpha.id, 'person', person.person)}`,
-        );
-      });
+              [alpha.id, person.person],
+            ],
+          };
+          const [text, params] = sql[store] ?? ['', []];
+          await hosted.admin.execute(text, params);
+          expect(said(await signals(hosted.admin))).toContain(
+            `access ${topicOf(alpha.id, 'person', person.person)}`,
+          );
+        },
+      );
     });
   },
 );

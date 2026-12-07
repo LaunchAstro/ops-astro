@@ -98,6 +98,7 @@ function storesRead(files: readonly string[]): string[] {
   return [...stores];
 }
 
+// eslint-disable-next-line max-lines-per-function -- one suite over the stores and the migration
 describe('#1277 the stores hosted access is read from', () => {
   it('every store an access check names is classed', () => {
     const unclassed = storesRead(READERS).filter((table) => !(table in CLASSED));
