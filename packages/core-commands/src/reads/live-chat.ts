@@ -27,7 +27,7 @@ import {
 import type { AdmissionAt } from './execute.ts';
 
 /** The conversations of these the session's person may hear now, in one statement. */
-async function heard(
+export async function heard(
   tx: TenantQuery,
   session: Session,
   conversationIds: readonly string[] | 'any',

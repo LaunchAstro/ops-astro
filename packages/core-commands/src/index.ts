@@ -84,7 +84,12 @@ export {
 } from './reads/execute.ts';
 export { boardReach, joinLiveBoard, shownInbox } from './reads/live-join.ts';
 export { admitConversations, hearsConversation } from './reads/live-chat.ts';
-export { liveStanding, type LiveStanding } from './reads/live-realtime.ts';
+export {
+  liveAdmissions,
+  type LiveAdmitted,
+  type LiveAsk,
+  type TaskAdmission,
+} from './reads/live-realtime.ts';
 export { isReadName } from './reads/catalogue.ts';
 export {
   HEALTH_STALE_SECONDS,

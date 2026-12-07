@@ -232,7 +232,7 @@ export interface ApiConfig {
    */
   readonly live?: Omit<LiveOptions, 'admit'> & { readonly admit?: ReadAdmitter };
   /** #1277: the Realtime token's signing key and address; absent, the mint route is not mounted. */
-  readonly liveRealtime?: { readonly minting: LiveMinting; readonly admit?: ReadAdmitter };
+  readonly liveRealtime?: { readonly minting: LiveMinting };
   /** The email provider's delivery hook (AW-07b); absent, the hook route is not mounted. */
   readonly mailHook?: MailHookOptions;
   /** The login provider's Send Email hook (C39-T); absent, the hook route is not mounted. */
@@ -398,12 +398,7 @@ export function composeApi(config: ApiConfig): ComposedApi {
         : { live: { ...config.live, admit: config.live.admit ?? admitReads } }),
       ...(config.liveRealtime === undefined
         ? {}
-        : {
-            liveRealtime: {
-              minting: config.liveRealtime.minting,
-              admit: config.liveRealtime.admit ?? admitReads,
-            },
-          }),
+        : { liveRealtime: { minting: config.liveRealtime.minting } }),
       ...(config.executeModelCall === undefined
         ? {}
         : { executeModelCall: config.executeModelCall }),

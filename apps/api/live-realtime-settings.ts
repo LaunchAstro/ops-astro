@@ -39,8 +39,27 @@ export interface LiveRealtimeSettings {
 
 /** An id as Supabase gives a key: no spaces, no punctuation beyond `.`, `_` and `-`. */
 const KEY_ID = /^[A-Za-z0-9._-]{8,128}$/u;
-const REALTIME_URL = /^wss:\/\/[^/\s]+\/realtime\/v1$/u;
 const B64URL = /^[A-Za-z0-9_-]+$/u;
+
+/** A `wss://<host>/realtime/v1` address as the URL parser reads it back: no credentials, query or fragment. */
+function isRealtimeUrl(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  return (
+    url.href === raw &&
+    url.protocol === 'wss:' &&
+    url.hostname !== '' &&
+    url.username === '' &&
+    url.password === '' &&
+    url.pathname === '/realtime/v1' &&
+    url.search === '' &&
+    url.hash === ''
+  );
+}
 
 function privateKeyOf(raw: string): JsonWebKey | undefined {
   let parsed: unknown;
@@ -90,7 +109,7 @@ export function liveRealtimeSettings(settings: Settings): LiveRealtimeSettings {
     throw new Error(`${LIVE_SIGNING_KEY_SETTING}'s own kid must be ${LIVE_KEY_ID_SETTING}`);
   }
   const url = settings['SUPABASE_REALTIME_URL'] ?? '';
-  if (!REALTIME_URL.test(url)) {
+  if (!isRealtimeUrl(url)) {
     throw new Error("SUPABASE_REALTIME_URL must be the project's wss://…/realtime/v1 address");
   }
   const apiKey = settings['SUPABASE_PUBLISHABLE_KEY'] ?? '';

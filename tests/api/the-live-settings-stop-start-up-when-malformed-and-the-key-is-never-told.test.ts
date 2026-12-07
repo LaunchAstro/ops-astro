@@ -48,6 +48,9 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       ['LIVE_REALTIME_KEY_ID', { LIVE_REALTIME_KEY_ID: `bad id ${TEST_ONLY_MARKER}` }],
       ['LIVE_REALTIME_KEY_ID', { LIVE_REALTIME_KEY_ID: '' }],
       ['SUPABASE_REALTIME_URL', { SUPABASE_REALTIME_URL: `http://${TEST_ONLY_MARKER}` }],
+      ['SUPABASE_REALTIME_URL', { SUPABASE_REALTIME_URL: 'wss://example.test:abc/realtime/v1' }],
+      ['SUPABASE_REALTIME_URL', { SUPABASE_REALTIME_URL: 'wss://user@example.test/realtime/v1' }],
+      ['SUPABASE_REALTIME_URL', { SUPABASE_REALTIME_URL: 'wss://example.test/realtime/v1?x=1' }],
       ['SUPABASE_PUBLISHABLE_KEY', { SUPABASE_PUBLISHABLE_KEY: '' }],
     ])('a malformed or missing %s stops start-up, named, its value never told', (name, over) => {
       const problem = startUp(over);
