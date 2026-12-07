@@ -244,7 +244,7 @@ describe('C36 address refusals', () => {
       refusal('SCOPE_NOT_GRANTED', 'Only the person who held this conversation can open it.'),
     );
     expect(page.find('[data-outcome="denied"]')).not.toBeNull();
-    expect(page.find('[data-outcome="denied"]')?.getAttribute('data-refusal')).toBe(
+    expect((page.find('[data-outcome="denied"]') as HTMLElement | null)?.dataset['refusal']).toBe(
       'SCOPE_NOT_GRANTED',
     );
     expect(page.text()).toContain('Ask an administrator');

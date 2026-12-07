@@ -107,9 +107,8 @@ export function App(props: AppProps): ReactElement {
   );
   const grantKey = grantKeyOf(session);
   const bare = here.split(/[?#]/u)[0] ?? here;
-  // The client face offers no agency menu, so it asks for no keys (MP-2-4).
-  const agencyFace = pageAt(bare)?.page.namespace !== 'portal';
-  const held = useHeldKeys(client, session !== null && agencyFace);
+  // The keys the agency menu is offered by (#2579); the client face asks for none (MP-2-4).
+  const held = useHeldKeys(client, session !== null && pageAt(bare)?.page.namespace !== 'portal');
   const { match, at, refused, rail, tabs, identity, face } = frameAt(
     bare,
     session?.businessKey ?? null,
