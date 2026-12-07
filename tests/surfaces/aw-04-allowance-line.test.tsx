@@ -21,15 +21,23 @@ interface Asked {
   readonly body: Readonly<Record<string, unknown>>;
 }
 
+const NO_SPEND = { spentMinor: 0, heldMinor: 0 };
+
 const allowance = (
   leftMinor: number,
-  conversation = { spentMinor: 0, heldMinor: 0 },
+  conversation?: { spentMinor: number; heldMinor: number },
   limitMinor = 5_000,
 ) => ({
   ok: true,
   value: {
     ok: true,
-    allowance: { set: false, currency: 'AUD', limitMinor, leftMinor, conversation },
+    allowance: {
+      set: false,
+      currency: 'AUD',
+      limitMinor,
+      leftMinor,
+      conversation: conversation ?? NO_SPEND,
+    },
   },
 });
 
@@ -95,7 +103,9 @@ describe('AW-04 planning allowance read: the drawer', () => {
     expect(page.all('[data-message-role]')).toHaveLength(0);
     expect(page.text()).not.toContain('Fresh conversation');
   });
+});
 
+describe('AW-04 planning allowance read: the line only when the budget runs low', () => {
   it('with a tenth or less left, one plain line says the budget is nearly used', async () => {
     const { page } = await drawer(() => allowance(500));
     expect(page.all('[data-assistant="allowance"]')).toHaveLength(1);
@@ -116,7 +126,9 @@ describe('AW-04 planning allowance read: the drawer', () => {
       await unmountAll();
     }
   });
+});
 
+describe('AW-04 planning allowance read: a read that does not answer', () => {
   it('AW-04 planning allowance read: a refused or unavailable read draws no line and no figure', async () => {
     for (const answer of [
       { refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: ['no live grant covers it'] },
