@@ -53,7 +53,7 @@ export interface UseReadOptions<T> {
    */
   readonly coalesce?: boolean;
   /** Keep its answers under this name for the grant (`kept-reads.ts`, #2596): the read and its dependencies. */
-  readonly keep?: string;
+  readonly keep?: string | undefined;
 }
 
 export interface UseReadResult<T> {

@@ -49,7 +49,8 @@ export function useTodoVocabulary(
       grantKey,
       run: () => (listsPeople ? client.read('person.list', {}) : Promise.resolve(PEOPLE_NOT_HELD)),
       deps: [client, listsPeople],
-      keep: 'todos person.list',
+      // The refusal made here for a person without the key is not the server's: it empties nothing kept.
+      keep: listsPeople ? 'todos person.list' : undefined,
     },
     'floor-only',
   );
