@@ -5,12 +5,14 @@ import { describe, expect, it } from 'vitest';
 import { markMadeUp } from '../../scripts/ops/made-up-only.ts';
 import { createApiFixture } from '../api/fixture.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { fixtureContainer, refuseWithoutFixtureContainer } from '../support/fixture-container.ts';
+
+refuseWithoutFixtureContainer();
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)('complete staging archive restore', () => {
   it('restores a guarded staging archive with its guard triggers intact', async () => {
     const fixture = await createApiFixture('guardarchive');
-    const container = process.env['FIXTURE_PG_CONTAINER'];
-    if (!container) throw new Error('the isolated source container must be named');
+    const container = fixtureContainer();
     const target = `review_guard_${randomBytes(5).toString('hex')}`;
     const docker = (args: string[], input?: Buffer) =>
       spawnSync('docker', ['exec', ...(input ? ['-i'] : []), container, ...args], {

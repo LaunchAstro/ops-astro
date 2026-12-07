@@ -31,8 +31,11 @@ import { COMMAND_SURFACE, type CommandDeclaration } from '../../packages/core-wi
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { createSourceMutant } from '../support/source-mutant.ts';
+import { fixtureContainer, refuseWithoutFixtureContainer } from '../support/fixture-container.ts';
 import { observe, type Observed } from '../tenancy/statement-capture-cases.ts';
 import { newClient, setPartyBody, useHarness } from './s0-5-client-lock-world.ts';
+
+refuseWithoutFixtureContainer();
 
 if (serverUrl === undefined) {
   console.warn('operations/s0-5-lock-order: DATABASE_URL is unset, so nothing below ran.');
@@ -160,7 +163,20 @@ async function plantedFaults(): Promise<string[]> {
   }
 }
 
-const CONTAINER = process.env['FIXTURE_PG_CONTAINER'] ?? '';
+/** `docker exec` arguments for psql, as the superuser, on `db` in the fixture's container. */
+const psqlIn = (db: string): string[] => [
+  'exec',
+  '-i',
+  fixtureContainer(),
+  'psql',
+  '-U',
+  'postgres',
+  '-d',
+  db,
+  '-v',
+  'ON_ERROR_STOP=1',
+  '-q',
+];
 
 /**
  * A content write (an applied history event on the task) in a separate
@@ -175,11 +191,7 @@ async function raced(order: 'before the lock' | 'under the lock'): Promise<[stri
   const [{ db }] = (await harness.world.db.admin.execute<{ db: string }>(
     'select current_database() as db',
   )) as [{ db: string }];
-  const writer = spawn(
-    'docker',
-    ['exec', '-i', CONTAINER, 'psql', '-U', 'postgres', '-d', db, '-v', 'ON_ERROR_STOP=1', '-q'],
-    { stdio: ['pipe', 'ignore', 'pipe'] },
-  );
+  const writer = spawn('docker', psqlIn(db), { stdio: ['pipe', 'ignore', 'pipe'] });
   let said = '';
   writer.stderr.on('data', (chunk: Buffer) => {
     said += chunk.toString();

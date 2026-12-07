@@ -7,12 +7,14 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import { createEmptyDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { fixtureContainer, refuseWithoutFixtureContainer } from '../support/fixture-container.ts';
+
+refuseWithoutFixtureContainer();
 
 it('a group granted after the existing-login check cannot be handed out with fresh credentials', async () => {
   const serverUrl = databaseUrlFromEnvironment();
-  const container = process.env['FIXTURE_PG_CONTAINER'];
-  if (serverUrl === undefined || container === undefined)
-    throw new Error('an isolated Postgres container is required');
+  if (serverUrl === undefined) throw new Error('an isolated Postgres container is required');
+  const container = fixtureContainer();
   const db = await createEmptyDatabase({ part: 'ow066race' });
   const scratch = mkdtempSync(join(tmpdir(), 'ow066-race-'));
   const staging = 'abcdefghijabcdefghij';
