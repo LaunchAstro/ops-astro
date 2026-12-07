@@ -43,6 +43,7 @@ const HARBOUR_RECORD: RecordGetResult = {
       { key: 'monthly_value', label: 'Monthly value', format: 'money', value: 1500 },
     ],
   },
+  contacts: [],
 };
 
 /** The client reads the harness answers. */

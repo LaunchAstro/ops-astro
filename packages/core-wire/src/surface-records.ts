@@ -9,6 +9,15 @@ import { declare, read } from './surface-builders.ts';
 
 const RECORD_WRITE = { collection: 'record', targetsExistingRecord: false } as const;
 
+/** A write asked of one client (party scope), an agent's only under its delegation. */
+const CLIENT_TARGET = (untargetedIdentifiers: readonly string[]) =>
+  ({
+    ...RECORD_WRITE,
+    authorisedOn: 'target',
+    untargetedIdentifiers,
+    agent: 'delegated',
+  }) as const;
+
 export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   // C32: the client record, the tracked action `record created (client)`
   // under `record:write`, never an agent's. C41's one record-create command
@@ -19,7 +28,15 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: [],
   }),
   // C41-A (RC-13): `record:write` business-wide; the start and a step result ask `task:write` too.
-  declare('record.create', 'write', { ...RECORD_WRITE, untargetedIdentifiers: [] }),
+  // #2644: a person, a contact of the client named in `clientRecordId`, is asked of that client
+  // (party scope), and an agent reaches it only under a delegation minted for that client's
+  // record; a body naming no client is asked of the business, as before, and never an agent's.
+  declare('record.create', 'write', {
+    ...RECORD_WRITE,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['clientRecordId'],
+    agent: 'delegated',
+  }),
   declare('onboarding.start', 'write', { ...RECORD_WRITE, untargetedIdentifiers: ['clientId'] }),
   declare('onboarding.step_result', 'write', {
     targetsExistingRecord: false,
@@ -31,14 +48,15 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   // scope), so a grant held at one client reaches that client alone. The
   // handler locks the client and its record and compares `expectedRevision`.
   // An agent reaches it only under a delegation minted for that client's
-  // record, and never on a client with "no agent edits" on.
-  declare('record.update', 'write', {
-    collection: 'record',
-    targetsExistingRecord: false,
-    authorisedOn: 'target',
-    untargetedIdentifiers: ['recordId'],
-    agent: 'delegated',
-  }),
+  // record, and never on a client with "no agent edits" on. #2644: a
+  // contact's card, the person as `recordId`, is asked of the client named in
+  // `clientRecordId`, and the person must be that client's contact.
+  declare('record.update', 'write', CLIENT_TARGET(['recordId', 'clientRecordId'])),
+  // #2644: a client's contact links, each asked of the client record (`recordId`), the
+  // person (`contactRecordId`) that client's contact or, to link back, one it held before.
+  declare('record.link', 'write', CLIENT_TARGET(['recordId', 'contactRecordId'])),
+  declare('record.unlink', 'write', CLIENT_TARGET(['recordId', 'contactRecordId'])),
+  declare('record.set_main_contact', 'write', CLIENT_TARGET(['recordId', 'contactRecordId'])),
   // #2642: a client's record in its type's layout, for a caller whose grants
   // reach that client (as `client.list` answers), never an agent's. Like
   // `client.list` it asks no one collection at the door (`holds-any-grant`).

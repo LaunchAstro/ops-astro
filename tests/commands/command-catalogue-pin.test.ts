@@ -87,6 +87,13 @@
 // its request; one row each in the tables that list every write, every
 // untargeted one, every agent operation or every operation with no expected
 // revision, beside the `record.get` read.
+// The twenty-second is #2644's contacts: `record.create` and `record.update`
+// of a person name the client in `clientRecordId`, and the three link writes
+// (`record.link`, `record.unlink`, `record.set_main_contact`) name the client
+// record in `recordId` and the person in `contactRecordId`; each an agent
+// reaches inside a delegation minted for that client's record, none compares
+// a revision of its own but `record.update`, and the link writes go to their
+// own handlers with the request.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -385,6 +392,12 @@ vi.mock('../../packages/core-commands/src/commands/record-update.ts', async (ori
   ...(await original<object>()),
   updateRecord: recorder('updateRecord'),
 }));
+vi.mock('../../packages/core-commands/src/commands/contact-handlers.ts', async (original) => ({
+  ...(await original<object>()),
+  recordLink: recorder('recordLink'),
+  recordUnlink: recorder('recordUnlink'),
+  recordSetMainContact: recorder('recordSetMainContact'),
+}));
 vi.mock('../../packages/core-commands/src/commands/access-end.ts', async (original) => ({
   ...(await original<object>()),
   endAccessOnSettings: recorder('endAccessOnSettings'),
@@ -572,14 +585,17 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'access.grant_preset': ['holderId'],
   'access.revoke': ['grantId'],
   'client.create': [],
-  'record.create': [],
+  'record.create': ['clientRecordId'],
   'onboarding.start': ['clientId'],
   'onboarding.step_result': ['recordId'],
   'client.set_privacy': ['clientId'],
   'client.bind_site': ['clientId'],
   'client.archive': ['clientId'],
   'client.unarchive': ['clientId'],
-  'record.update': ['recordId'],
+  'record.update': ['recordId', 'clientRecordId'],
+  'record.link': ['recordId', 'contactRecordId'],
+  'record.unlink': ['recordId', 'contactRecordId'],
+  'record.set_main_contact': ['recordId', 'contactRecordId'],
   'conversation.message': ['conversationId'],
   'conversation.archive': ['conversationId'],
   'conversation.rename': ['conversationId'],
@@ -797,6 +813,9 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'privacy.set_overseas_service',
   'record.create',
   'record.get',
+  'record.link',
+  'record.set_main_contact',
+  'record.unlink',
   'record.update',
   'review.capture',
   'review.capture_claim',
@@ -885,6 +904,10 @@ const PINNED_AGENT_SURFACE = [
   'live_correction.request',
   'model.call',
   'onboarding.step_result',
+  'record.create',
+  'record.link',
+  'record.set_main_contact',
+  'record.unlink',
   'record.update',
   'review.capture',
   'review.capture_claim',
@@ -1088,6 +1111,9 @@ const REQUESTS: readonly CommandRequest[] = [
     expectedRevision: 1,
     fields: { tier: 't' },
   },
+  { command: 'record.link', operationId: 'op', recordId: 'r', contactRecordId: 'p' },
+  { command: 'record.unlink', operationId: 'op', recordId: 'r', contactRecordId: 'p' },
+  { command: 'record.set_main_contact', operationId: 'op', recordId: 'r', contactRecordId: 'p' },
   {
     command: 'client.set_privacy',
     operationId: 'op',
@@ -1438,6 +1464,9 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'client.archive': ['setClientArchived', 'request'],
   'client.unarchive': ['setClientArchived', 'request'],
   'record.update': ['updateRecord', 'request'],
+  'record.link': ['recordLink', 'request'],
+  'record.unlink': ['recordUnlink', 'request'],
+  'record.set_main_contact': ['recordSetMainContact', 'request'],
   'access.grant': ['grantOnAccess', 'request'],
   'access.grant_preset': ['grantPresetOnAccess', 'request'],
   'access.revoke': ['revokeGrantOnAccess', 'grant'],
@@ -1584,13 +1613,13 @@ describe('the per-command tables at 06ab232', () => {
     expect(seen).toStrictEqual(PINNED_UNTARGETED_IDENTIFIERS);
   });
 
-  it('exempts the same one hundred and forty-six from an expected revision', () => {
+  it('exempts the same one hundred and forty-nine from an expected revision', () => {
     expect([...NEEDS_NO_EXPECTED_REVISION].toSorted()).toStrictEqual(
       PINNED_NEEDS_NO_EXPECTED_REVISION,
     );
   });
 
-  it('lets an agent reach the same thirty-three, three of them before a pickup', () => {
+  it('lets an agent reach the same thirty-seven, three of them before a pickup', () => {
     expect(agentReach(['delegated', 'before-pickup'])).toStrictEqual(PINNED_AGENT_SURFACE);
     expect(agentReach(['before-pickup'])).toStrictEqual(PINNED_BEFORE_PICKUP);
     expect([...AGENT_SURFACE].toSorted()).toStrictEqual(PINNED_AGENT_SURFACE);

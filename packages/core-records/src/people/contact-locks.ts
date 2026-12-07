@@ -81,3 +81,25 @@ export async function lockContact(
     data: row.data,
   };
 }
+
+/**
+ * Whether the person is this client's contact (or, with `ended`, ever was), read
+ * without a lock: the door's question before any handler, asked again under
+ * the locks by the write itself. A teammate never is.
+ */
+export async function isContactOf(
+  tx: TenantQuery,
+  clientId: string,
+  personId: string,
+  ended: boolean,
+): Promise<boolean> {
+  const rows = await tx.query(
+    `select 1 from public.record_links l
+       join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
+      where l.business_id = $1 and l.link_type = 'contact' and l.from_record_id = $2::uuid
+        and l.to_record_id = $3::uuid and (l.ended_at is null or $4) and ${NOT_A_MEMBER}
+      limit 1`,
+    [tx.businessId, clientId, personId, ended],
+  );
+  return rows.length > 0;
+}

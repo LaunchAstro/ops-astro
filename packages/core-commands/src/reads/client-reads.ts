@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The client book and one client's record (C32, #2642), spread into
+// The client book and one client's record (C32, #2642) with its contacts (#2644), spread into
 // `READ_CATALOGUE` (moved out of `catalogue.ts` for its line cap).
 //
 // Both ask no one collection at the door (`holds-any-grant`): a caller with
@@ -14,6 +14,7 @@
 import {
   clientsReached,
   isUuid,
+  listContacts,
   readClientRecord,
   subjectsOf,
 } from '../../../core-records/src/index.ts';
@@ -74,7 +75,9 @@ export const CLIENT_READS: {
       if (reached === null) return NO_GRANT_AT_ALL;
       if (reached.length === 0) return refuseNotFound();
       const record = await readClientRecord(tx, recordId);
-      return record === undefined ? refuseNotFound() : { ok: true, record };
+      if (record === undefined) return refuseNotFound();
+      // #2644: its live contacts, read by the same reach as the record.
+      return { ok: true, record, contacts: await listContacts(tx, recordId) };
     },
   },
 };

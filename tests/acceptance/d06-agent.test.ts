@@ -61,7 +61,8 @@ const toneOn = (taskId: string) =>
 // In `AGENT_SURFACE`, not the pickup agent's: decide (j), create (API-2), the take, C35 (no
 // `review`), a request to delete (#2351), which an agent credential makes as it creates,
 // C57's filing (no `proposal`, refused CLIENT_MODEL_USE_OFF inside one) and its task making,
-// which needs an approved request on the leased task (tests/review, #2117).
+// which needs an approved request on the leased task (tests/review, #2117), and a client's
+// contacts (#2644), whose delegation is the client record's, never a pickup's.
 const AGENT_EXCLUDED_BY_DESIGN: ReadonlySet<CommandName> = new Set([
   ...(['task.decide', 'task.create', 'task.request_delete', 'task.take_launch'] as const),
   ...(['review.open', 'review.capture', 'review.pin_comment', 'review.propose_change'] as const),
@@ -72,6 +73,8 @@ const AGENT_EXCLUDED_BY_DESIGN: ReadonlySet<CommandName> = new Set([
   // #2642: a client's facts change only under a delegation for that client record; the hold's
   // pickup delegation is its task's.
   'record.update',
+  // #2644: a client's contacts, reached only under a delegation minted for that client's record.
+  ...(['record.create', 'record.link', 'record.unlink', 'record.set_main_contact'] as const),
 ]);
 const cells = AGENT_OPERATIONS.flatMap((operation) =>
   TOP_LEVEL_FIELDS.map((key) => ({ operation, key })),

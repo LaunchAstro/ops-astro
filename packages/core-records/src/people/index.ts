@@ -21,3 +21,4 @@ export {
 } from './contacts.ts';
 export { updateContact, type LineChange } from './contact-update.ts';
 export { listContacts, type ContactLineView, type ContactView } from './contact-reads.ts';
+export { isContactOf } from './contact-locks.ts';

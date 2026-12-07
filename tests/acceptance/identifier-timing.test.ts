@@ -61,6 +61,8 @@ interface Cell {
 const WARM_UP_PAIRS = 5;
 /** Pairs measured per operation, each arm one sample per pair. */
 const PAIRS = 30;
+/** A person who is nobody's contact: the link writes name it beside a client. */
+const NO_CONTACT = randomUUID();
 /**
  * Two tests, and a pair of distributions is flagged only when both fail:
  *
@@ -586,6 +588,15 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       expectedRevision: 1,
       fields: { tier: 'G' },
     }));
+    // #2644: bravo's client named in an alpha contact add, and in each link write.
+    byAda('record.create', 'clientRecordId', f.clientId, (clientRecordId) => ({
+      type: 'person',
+      clientRecordId,
+      fields: { name: 'A timed contact' },
+    }));
+    for (const op of ['record.link', 'record.unlink', 'record.set_main_contact'] as const) {
+      byAda(op, 'recordId', f.clientId, (recordId) => ({ recordId, contactRecordId: NO_CONTACT }));
+    }
     byAda('delegation.revoke', 'delegationId', f.picked.delegationId, (delegationId) => ({
       delegationId,
     }));
@@ -792,17 +803,17 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 153 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 157 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(153);
-    expect(names).toHaveLength(153);
+    expect(new Set(names).size, 'distinct operations').toBe(157);
+    expect(names).toHaveLength(157);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();
     expect(
       names.toSorted(),
-      'every declaration outside the sixty-three target-free ones',
+      'every declaration outside the sixty-two target-free ones',
     ).toStrictEqual(bearing);
     const outside: string[] = [];
     for (const cell of table) {

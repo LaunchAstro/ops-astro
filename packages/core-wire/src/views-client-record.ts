@@ -48,7 +48,29 @@ export interface ClientRecordView {
   readonly fields: readonly RecordFieldView[];
 }
 
+/**
+ * #2644: one live contact of the client, the main one first: their card's
+ * lines in the person type's order, and the revision `record.update` of the
+ * person sends back as `expectedRevision`.
+ */
+export interface RecordContactView {
+  readonly personId: string;
+  readonly name: string;
+  readonly role: string | null;
+  readonly isMain: boolean;
+  readonly email: string | null;
+  readonly phone: string | null;
+  readonly lines: readonly {
+    readonly key: string;
+    readonly label: string;
+    readonly value: string | null;
+  }[];
+  readonly revision: number;
+  readonly startedAt: string;
+}
+
 export interface RecordGetResult {
   readonly ok: true;
   readonly record: ClientRecordView;
+  readonly contacts: readonly RecordContactView[];
 }

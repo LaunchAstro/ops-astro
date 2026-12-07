@@ -17,11 +17,12 @@ import { recordIdOperand } from './agent-operands.ts';
 import { refused, type HandlerOutcome, type Refused } from './outcome.ts';
 import { refuseNotFound } from './refusal.ts';
 import { updateRecordAs } from './record-update.ts';
+import { changeContactAsAgent } from './contact-agent.ts';
 
 /** The row `agent-operations.ts` serves `record.update` by. */
 export const RECORD_UPDATE: {
   readonly authority: 'record';
-  readonly subjectTask: 'record';
+  readonly subjectTask: 'client';
   readonly replay: 'reauthorise';
   readonly operands: (request: AgentRequest) => NoOperands | Refused;
   readonly serve: (
@@ -33,12 +34,17 @@ export const RECORD_UPDATE: {
   ) => Promise<HandlerOutcome>;
 } = {
   authority: 'record',
-  subjectTask: 'record',
+  // #2644: checked on `clientRecordId` when the body names one (a contact's card), else `recordId`.
+  subjectTask: 'client',
   replay: 'reauthorise',
   operands: recordIdOperand(() => refuseNotFound(['recordId'])),
   // The record the delegation was checked on is the record written: never the body read again.
-  serve: async (tx, { session, request }, _operands, _delegation, recordId) => {
+  serve: async (tx, call, _operands, _delegation, recordId) => {
+    const { session, request } = call;
     if (recordId === undefined) return refused(refuseNotFound(['recordId']));
+    if (request['clientRecordId'] !== undefined) {
+      return await changeContactAsAgent(tx, call, recordId);
+    }
     const asked = {
       operationId: String(request.operationId),
       recordId,

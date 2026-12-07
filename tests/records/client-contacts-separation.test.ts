@@ -191,6 +191,38 @@ describe.skipIf(serverUrl === undefined)("who may reach a client's contacts", ()
     expect((await linksOf(unheld.id)).map((link) => link.main)).toEqual([false]);
   });
 
+  it('a grant at one client never makes a client: record.create naming a client record makes a person only', async () => {
+    const held = await freshClient('Grant Holder Clinic');
+    await grantTiaAt(held.id);
+    const before = await stored();
+    const clientsBefore = await harness.world.db.admin.execute(
+      'select count(*)::int as n from public.clients',
+    );
+    for (const type of ['client', 'task', undefined]) {
+      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
+      const refused = await send(
+        [
+          '/record/create',
+          { type, clientRecordId: held.id, fields: { name: 'A client through a client' } },
+        ],
+        { token: tiaToken },
+      );
+      expect(outcome(refused), String(type)).toEqual({
+        status: 422,
+        code: 'FIELD_VALUE_INVALID',
+      });
+    }
+    // Without a client named, the add is asked of the business, which Tia does not hold.
+    const bare = await send(['/record/create', { type: 'client', fields: { name: 'Bare' } }], {
+      token: tiaToken,
+    });
+    expect(outcome(bare)).toEqual(NOT_GRANTED);
+    expect(await stored()).toEqual(before);
+    expect(
+      await harness.world.db.admin.execute('select count(*)::int as n from public.clients'),
+    ).toEqual(clientsBefore);
+  });
+
   it('record.update of a client record is as before: a contact field or a person is never reached by it', async () => {
     const client = await freshClient('Plain Client Record');
     const personId = await addTo(client.id, { name: 'Pat Person' });

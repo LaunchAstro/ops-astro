@@ -73,6 +73,7 @@ async function joinedWhileWaiting(): Promise<void> {
       async (tx) =>
         await updateContact(tx, {
           ...call(clientId),
+          operationId: randomUUID(),
           personId,
           expectedRevision: 1,
           lines: change,
@@ -82,7 +83,10 @@ async function joinedWhileWaiting(): Promise<void> {
     await inAlpha(async (tx) => await insertMembership(tx, personId));
     const before = await footprint();
     await holder.letGo();
-    expect(await changing).toMatchObject({ ok: false, refusal: { code: 'NOT_FOUND' } });
+    expect(await changing).toMatchObject({
+      ok: false,
+      refusal: { code: 'CONTACT_NOT_OF_THIS_CLIENT' },
+    });
     expect(await footprint()).toEqual(before);
     expect(await stored(personId)).toEqual([{ display_name: 'Before', revision: 1 }]);
   } finally {
@@ -122,6 +126,7 @@ async function joinWaitsForTheEdit(): Promise<void> {
       async (tx) =>
         await updateContact(tx, {
           ...call(clientId),
+          operationId: randomUUID(),
           personId,
           expectedRevision: 1,
           lines: change,
@@ -165,7 +170,13 @@ async function otherSourceTyped(): Promise<void> {
   const change = lines({ email: 'next@example.test' }, false);
   const saved = await inAlpha(
     async (tx) =>
-      await updateContact(tx, { ...call(clientId), personId, expectedRevision: 1, lines: change }),
+      await updateContact(tx, {
+        ...call(clientId),
+        operationId: randomUUID(),
+        personId,
+        expectedRevision: 1,
+        lines: change,
+      }),
   );
   expect(saved).toMatchObject({ ok: true, revision: 2 });
   const [card] = await inAlpha(async (tx) => await listContacts(tx, clientId));
@@ -189,7 +200,7 @@ async function trashedNotRelinked(): Promise<void> {
   const linked = await inAlpha(
     async (tx) => await relinkContact(tx, { ...call(clientId), personId, role: undefined }),
   );
-  expect(linked).toMatchObject({ ok: false, refusal: { code: 'NOT_FOUND' } });
+  expect(linked).toMatchObject({ ok: false, refusal: { code: 'CONTACT_NOT_OF_THIS_CLIENT' } });
   expect(await footprint()).toEqual(before);
 }
 

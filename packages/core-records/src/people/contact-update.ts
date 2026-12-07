@@ -34,6 +34,8 @@ export interface ContactChange extends ContactCall {
   readonly personId: string;
   readonly expectedRevision: unknown;
   readonly lines: CheckedLines;
+  /** The command's, kept on each changed line's old and new value. */
+  readonly operationId: string;
 }
 
 export interface LineChange {
@@ -143,6 +145,31 @@ async function writeCard(
   return written?.revision;
 }
 
+/** Each changed line's old and new value at the person record's new revision. */
+async function keepChanges(
+  tx: TenantQuery,
+  change: ContactChange,
+  changes: readonly LineChange[],
+  revision: number,
+): Promise<void> {
+  await tx.query(
+    `insert into public.record_field_changes
+       (business_id, record_id, field_key, old_value, new_value, revision, actor_id, operation_id)
+     select $1, $2::uuid, c.key, to_jsonb(c.old), to_jsonb(c.new), $6, $7, $8
+       from unnest($3::text[], $4::text[], $5::text[]) as c(key, old, new)`,
+    [
+      tx.businessId,
+      change.personId,
+      changes.map((each) => each.key),
+      changes.map((each) => each.from),
+      changes.map((each) => each.to),
+      revision,
+      change.actorId,
+      change.operationId,
+    ],
+  );
+}
+
 /** Change a contact's card as one version, or nothing; refused on a stale revision. */
 export async function updateContact(
   tx: TenantQuery,
@@ -167,5 +194,6 @@ export async function updateContact(
   await writeIdentity(tx, change, contact, changes);
   const revision = await writeCard(tx, change, changes);
   if (revision === undefined) return noContact();
+  await keepChanges(tx, change, changes, revision);
   return { ok: true, revision, changed: changes };
 }

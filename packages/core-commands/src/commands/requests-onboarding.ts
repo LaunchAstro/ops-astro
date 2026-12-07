@@ -6,6 +6,8 @@ export type OnboardingRequest<Envelope> =
   | ({
       readonly command: 'record.create';
       readonly type?: unknown;
+      readonly clientRecordId?: string;
+      readonly main?: unknown;
       readonly fields: Readonly<Record<string, unknown>>;
     } & Envelope)
   | ({

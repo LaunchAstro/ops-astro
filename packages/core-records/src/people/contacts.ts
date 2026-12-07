@@ -51,7 +51,13 @@ const refusing = (refusal: CommandRefusal): Refused => ({ ok: false, refusal });
 
 /** A person this client does not reach: one answer for absent, foreign, ended and team. */
 export const noContact = (): Refused =>
-  refusing(refuseCommand('NOT_FOUND', ['personId'], ['This client has no contact with that id.']));
+  refusing(
+    refuseCommand(
+      'CONTACT_NOT_OF_THIS_CLIENT',
+      ['personId'],
+      ['This client has no contact with that id. Name the client the person is a contact of.'],
+    ),
+  );
 
 /**
  * The client row, locked, with its switches read in the same statement; or the

@@ -859,7 +859,8 @@ index); `packages/core-records/src/clients/client-fields.ts` gives each its
 format and layout place. The trigger `clients_record_made` makes the record in
 the transaction that makes the client, and the migration made one for every
 client before it. `record_field_changes` keeps one row per field a
-`record.update` changed: the old and new value (null for unset), the record's
+`record.update` changed, of a client's record or (#2644) a contact's person
+record: the old and new value (null for unset), the record's
 revision, the actor and the operation, joining the applied audit event that
 names the same record and operation (the audit chain keeps names only). Select
 and insert only; written once. Tenancy-keyed with the restrictive policy. The

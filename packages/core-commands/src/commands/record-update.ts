@@ -15,6 +15,7 @@ import { invalid, isFieldMap } from './operands.ts';
 import { refuseNotFound } from './refusal.ts';
 import type { RequestOf } from './handler-types.ts';
 import type { CommandContext } from './context.ts';
+import { changeContact, personCaller } from './contact-handlers.ts';
 
 /** The request's fields map, which the surface row has already shaped as an object. */
 const RECORD_FIX = 'Send recordId as a client’s id from client.list.';
@@ -30,6 +31,10 @@ export async function updateRecord(
   context: CommandContext,
   request: RequestOf<'record.update'>,
 ): Promise<HandlerOutcome> {
+  // #2644: a contact's card, through the client the request names.
+  if (request.clientRecordId !== undefined) {
+    return await changeContact(tx, personCaller(context), request);
+  }
   const byAgent = context.session.credentialScope !== undefined;
   return await updateRecordAs(tx, context.session.actorId, request, byAgent);
 }

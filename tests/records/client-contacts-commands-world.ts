@@ -8,7 +8,7 @@
 // are the spec's: `record.create` of a person and `record.update` of one name
 // the client in `clientRecordId`; `record.link`, `record.unlink` and
 // `record.set_main_contact` name it as `recordId` and the person as
-// `personId`. Either way the door asks the caller's grants at that client, an
+// `contactRecordId`. Either way the door asks the caller's grants at that client, an
 // agent's delegation is checked on that client's record, and the person must
 // be linked to it. Every name is made up.
 
@@ -40,15 +40,15 @@ export const CONTACT = {
   ],
   link: (clientId: string, personId: string, role?: string): readonly [string, Body] => [
     '/record/link',
-    { recordId: clientId, personId, ...(role === undefined ? {} : { role }) },
+    { recordId: clientId, contactRecordId: personId, ...(role === undefined ? {} : { role }) },
   ],
   unlink: (clientId: string, personId: string): readonly [string, Body] => [
     '/record/unlink',
-    { recordId: clientId, personId },
+    { recordId: clientId, contactRecordId: personId },
   ],
   main: (clientId: string, personId: string): readonly [string, Body] => [
     '/record/set_main_contact',
-    { recordId: clientId, personId },
+    { recordId: clientId, contactRecordId: personId },
   ],
 } as const;
 
@@ -150,12 +150,12 @@ export interface IdentifierRow {
   readonly retired: boolean;
 }
 
-/** Every identifier on one person, oldest first. */
+/** Every identifier on one person, oldest first; those seen at once by kind. */
 export const identifiersOf = async (personId: string): Promise<readonly IdentifierRow[]> =>
   await harness.world.db.admin.execute<IdentifierRow>(
-    `select kind, observed_value as value, source, review_state as state,
+    `select kind, observed_value as value, source_system as source, review_state as state,
             retired_at is not null as retired
-       from public.person_identifiers where person_id = $1 order by first_observed_at, id`,
+       from public.person_identifiers where person_id = $1 order by first_observed_at, kind, id`,
     [personId],
   );
 

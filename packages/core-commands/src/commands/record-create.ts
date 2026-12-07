@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // `record.create` (C41-A, U38, RC-13): a new client, as `client.create` makes one; the detail carries ids alone.
+// #2644: or a person, a contact of a client (`contact-handlers.ts`).
 
 import {
   CLIENT_NAME_MOST,
   createClient,
+  PERSON_TYPE_KEY,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
+import { createContact, personCaller } from './contact-handlers.ts';
 import type { CommandContext } from './context.ts';
 import { refuseCommand } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
@@ -14,7 +17,8 @@ import { applied, refused, type HandlerOutcome } from './outcome.ts';
 const CLIENT_TYPE_KEY = 'client';
 
 const FIXES: Readonly<Record<string, string>> = {
-  type: 'Send type as client, the one record type this command creates today.',
+  type: 'Send type as client, or as person with the clientRecordId of the client they are a contact of.',
+  clientRecordId: 'Send clientRecordId only with type person: a client is made on its own.',
   fields: `Send fields as { name }: the client name, 1 to ${String(CLIENT_NAME_MOST)} characters.`,
 };
 
@@ -31,12 +35,25 @@ export function textOf(value: unknown, most: number): string | null {
   return text;
 }
 
-/** A new client. Only `client` today; the CRM adds its fields later. */
+/**
+ * A new client; or (#2644) a person, a contact of the client named in
+ * `clientRecordId`. A client is never made through another client: a body
+ * naming one was asked of that client, not of the business.
+ */
 export async function createRecord(
   tx: TenantQuery,
   context: CommandContext,
-  request: { readonly type?: unknown; readonly fields: Readonly<Record<string, unknown>> },
+  request: {
+    readonly type?: unknown;
+    readonly clientRecordId?: string;
+    readonly main?: unknown;
+    readonly fields: Readonly<Record<string, unknown>>;
+  },
 ): Promise<HandlerOutcome> {
+  if (request.type === PERSON_TYPE_KEY && request.clientRecordId !== undefined) {
+    return await createContact(tx, personCaller(context), request);
+  }
+  if (request.clientRecordId !== undefined) return invalid('clientRecordId');
   if (request.type !== CLIENT_TYPE_KEY) return invalid('type');
   const keys = Object.keys(request.fields);
   const name = textOf(request.fields['name'], CLIENT_NAME_MOST);

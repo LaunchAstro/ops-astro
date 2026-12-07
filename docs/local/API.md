@@ -1938,7 +1938,10 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `task.set_category`                        | `setCategory` (`commands/tasks-category.ts`)                                              | served under a live delegation, on its own task (`serve`)                                                                                                                              |
 | `task.share_with_client`                   | `shareWithClient` (`commands/tasks-client-access.ts`)                                     | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `task.revoke_client_share`                 | `revokeClientShare` (`commands/tasks-client-access.ts`)                                   | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
-| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
+| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, under a live delegation for that client record; never a client                                                                  |
+| `record.link`                              | `recordLink` (`commands/contact-handlers.ts`)                                             | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
+| `record.unlink`                            | `recordUnlink` (`commands/contact-handlers.ts`)                                           | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
+| `record.set_main_contact`                  | `recordSetMainContact` (`commands/contact-handlers.ts`)                                   | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `onboarding.start`                         | `startOnboarding` (`commands/onboarding.ts`)                                              | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `onboarding.step_result`                   | `recordStepResult` (`commands/onboarding.ts`)                                             | served under a live delegation on the step's task (the row's `serve`, `writeStepResult`)                                                                                               |
 | `task.reparent`                            | `reparentTask` (`commands/tasks-place.ts`)                                                | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
@@ -3866,6 +3869,45 @@ among its actions), or under a standing credential (API-2) a person issued with
 `CLIENT_NO_AGENT_EDITS` 403 to either, whatever the delegation or credential
 says. Both are client data, so the first-client gate stands in front: shut,
 either is `GATE_SHUT`.
+
+A client's contacts (#2644) are people linked to its record. `record.get` also
+answers `contacts`: each live contact, the main one first, as `{ personId,
+name, role, isMain, email, phone, lines, revision, startedAt }`, `lines` the
+person type's fields in order with their labels. Five writes keep them, each
+`record:write` asked at the client (party scope), each client data behind the
+first-client gate, and none makes a login, a membership, an acting identity or
+a grant for the person:
+
+- `record.create` with `{ operationId, type: 'person', clientRecordId, fields,
+main? }` adds a contact: a person, their person record, their email and phone
+  as observations entered by hand, and the link carrying `role`; `main: true`
+  makes them the main contact. It answers `{ type: 'person', clientRecordId,
+personId, fields, main }`. Without `clientRecordId` it makes a client, as
+  before; `clientRecordId` with any other type is `FIELD_VALUE_INVALID`.
+- `record.update` with `{ operationId, recordId, clientRecordId,
+expectedRevision, fields }` changes a contact's card, the person as
+  `recordId`, as one version of the person record: `VERSION_STALE` 409 when it
+  moved. A changed email or phone retires the old address and keeps it; each
+  changed line's old and new value is kept (`record_field_changes`). An address
+  another person already has is observed on this one too, never merged.
+- `record.unlink`, `record.link` and `record.set_main_contact` take `{
+operationId, recordId, contactRecordId }`, the client record and the person
+  (`record.link` also `role`): unlink ends the link and keeps the person and
+  their addresses; link brings back a person this client held before (only
+  one); set main moves the mark, one main per client, two moves at once
+  landing one after the other.
+
+`clientRecordId` never stands alone. After the grant (or an agent's
+delegation) is asked at the client named, the person must be that client's
+contact (a live link; for `record.link`, one it held), or the write is
+`CONTACT_NOT_OF_THIS_CLIENT` 404 with nothing written: a contact of another
+client, of another business, a teammate, the client itself and a made-up id
+alike. A person linked to two clients is reached through either, by a caller
+whose grants reach that one. An archived client is `CLIENT_ARCHIVED` 409. An
+agent reaches all five only under a delegation minted for that client record
+(another client's or a task's is `DELEGATION_OUT_OF_PURPOSE`), never on a client
+with "no agent edits" on (`CLIENT_NO_AGENT_EDITS` 403, a standing credential
+too), and never makes a client.
 
 ### Ending a person's access (C58)
 

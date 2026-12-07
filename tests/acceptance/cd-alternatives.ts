@@ -134,6 +134,11 @@ export const IDENTIFIER_BEARING: Readonly<
   // #2642: a client's record read, and its facts changed, by the client record.
   'record.get': ['recordId', 'control'],
   'record.update': ['recordId', 'control'],
+  // #2644: a client's contact added, by the client record it names, and its links.
+  'record.create': ['clientRecordId', 'control'],
+  'record.link': ['recordId', 'control'],
+  'record.unlink': ['recordId', 'control'],
+  'record.set_main_contact': ['recordId', 'control'],
   'task.duplicate': ['recordId', 'duplicate'],
   'inbox.seen': ['itemId', 'control'],
   // C33: a version and an activation, and a definition to release on.
