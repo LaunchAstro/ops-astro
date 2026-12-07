@@ -94,6 +94,11 @@
 // reaches inside a delegation minted for that client's record, none compares
 // a revision of its own but `record.update`, and the link writes go to their
 // own handlers with the request.
+// The twenty-third is #2643's `record.set_external_id`: an untargeted write
+// naming the client record in `recordId`, under `billing:manage`, which no
+// agent reaches, to `setRecordExternalId` with its request; one row each in
+// the tables that list every write, every untargeted one or every operation
+// with no expected revision.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -401,6 +406,10 @@ vi.mock('../../packages/core-commands/src/commands/service-handlers.ts', async (
   recordLink: recorder('recordLink'),
   recordUnlink: recorder('recordUnlink'),
 }));
+vi.mock('../../packages/core-commands/src/commands/record-external-id.ts', async (original) => ({
+  ...(await original<object>()),
+  setRecordExternalId: recorder('setRecordExternalId'),
+}));
 vi.mock('../../packages/core-commands/src/commands/access-end.ts', async (original) => ({
   ...(await original<object>()),
   endAccessOnSettings: recorder('endAccessOnSettings'),
@@ -599,6 +608,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'record.link': ['recordId', 'contactRecordId', 'serviceRecordId'],
   'record.unlink': ['recordId', 'contactRecordId', 'serviceRecordId'],
   'record.set_main_contact': ['recordId', 'contactRecordId'],
+  'record.set_external_id': ['recordId'],
   'conversation.message': ['conversationId'],
   'conversation.archive': ['conversationId'],
   'conversation.rename': ['conversationId'],
@@ -817,6 +827,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'record.create',
   'record.get',
   'record.link',
+  'record.set_external_id',
   'record.set_main_contact',
   'record.unlink',
   'record.update',
@@ -1108,6 +1119,13 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'record.create', operationId: 'op', type: 'client', fields: { name: 'n' } },
   { command: 'onboarding.start', operationId: 'op', clientId: 'c', templateKey: 'standard' },
   { command: 'onboarding.step_result', operationId: 'op', recordId: 'r', outcome: 'done' },
+  {
+    command: 'record.set_external_id',
+    operationId: 'op',
+    recordId: 'r',
+    sourceSystem: 'xero',
+    sourceId: null,
+  },
   {
     command: 'record.update',
     operationId: 'op',
@@ -1467,6 +1485,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'client.bind_site': ['bindClientSite', 'request'],
   'client.archive': ['setClientArchived', 'request'],
   'client.unarchive': ['setClientArchived', 'request'],
+  'record.set_external_id': ['setRecordExternalId', 'request'],
   'record.update': ['updateRecord', 'request'],
   'record.link': ['recordLink', 'request'],
   'record.unlink': ['recordUnlink', 'request'],
