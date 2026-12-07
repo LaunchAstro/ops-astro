@@ -133,7 +133,7 @@ async function olderBusinessBroughtForward(db: FreshDatabase): Promise<void> {
   expect(await personTypeCount(db.app, businessId)).toEqual([{ n: 1 }]);
 }
 
-describe.skipIf(serverUrl === undefined)('#2644 the person type: the migration', () => {
+describe.skipIf(serverUrl === undefined)('the person type: the migration', () => {
   let db: EmptyDatabase;
   beforeAll(async () => {
     db = await createEmptyDatabase({ part: 'p' });
@@ -146,7 +146,7 @@ describe.skipIf(serverUrl === undefined)('#2644 the person type: the migration',
   });
 });
 
-describe.skipIf(serverUrl === undefined)('#2644 the person type: installTaskSpine', () => {
+describe.skipIf(serverUrl === undefined)('the person type: installTaskSpine', () => {
   let db: FreshDatabase;
   beforeAll(async () => {
     db = await createFreshDatabase({ part: 'd' });

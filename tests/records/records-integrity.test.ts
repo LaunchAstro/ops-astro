@@ -684,7 +684,7 @@ async function linkSetCatches(breakage: string, rule: string): Promise<void> {
   });
 }
 
-describe.skipIf(serverUrl === undefined)('records integrity: contact links (#2644)', () => {
+describe.skipIf(serverUrl === undefined)('records integrity: contact links', () => {
   beforeAll(async () => {
     contacts = await openContactWorld();
   }, 90_000);
