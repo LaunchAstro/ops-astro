@@ -37,7 +37,7 @@ const listed = (body: Record<string, unknown>, publicJwk: Jwk): readonly string[
 
 // eslint-disable-next-line max-lines-per-function -- one suite over one world
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
-  '#1277 a hosted page is minted a Realtime token for what it may read',
+  'a hosted page is minted a Realtime token for what it may read',
   { timeout: 120_000 },
   // eslint-disable-next-line max-lines-per-function -- one suite over one world
   () => {
@@ -109,13 +109,13 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
 
     it("a task topic is admitted by the task's own check, and a refused one is named and listed nowhere", async () => {
-      const [mine, theirs] = world.tasks;
-      const answer = await mint(handle, await as(world.pat), [`task:${mine}`, `task:${theirs}`]);
+      const [other, granted] = world.tasks;
+      const answer = await mint(handle, await as(world.rita), [`task:${granted}`, `task:${other}`]);
       expect(answer.status).toBe(200);
       const topics = listed(answer.body, world.key.publicJwk);
-      expect(topics).toContain(channel(world.alpha, 'task', mine));
-      expect(topics).not.toContain(channel(world.alpha, 'task', theirs));
-      expect(answer.body['refused']).toStrictEqual([`task:${theirs}`]);
+      expect(topics).toContain(channel(world.alpha, 'task', granted));
+      expect(topics).not.toContain(channel(world.alpha, 'task', other));
+      expect(answer.body['refused']).toStrictEqual([`task:${other}`]);
     });
 
     it('a person granted one task hears that task on the board, nothing else of the business', async () => {

@@ -84,7 +84,7 @@ async function asCookie(handle: (request: Request) => Promise<Response>, token: 
 
 // eslint-disable-next-line max-lines-per-function -- one suite over one world
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
-  '#1277 the live key never signs anyone in to the API',
+  'the live key never signs anyone in to the API',
   { timeout: 120_000 },
   () => {
     beforeAll(async () => {

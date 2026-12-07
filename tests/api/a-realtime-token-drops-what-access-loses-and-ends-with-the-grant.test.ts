@@ -38,7 +38,7 @@ async function newMember(name: string): Promise<Member> {
 
 // eslint-disable-next-line max-lines-per-function -- one suite over one world
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
-  '#1277 a Realtime token follows access as it is now',
+  'a Realtime token follows access as it is now',
   { timeout: 120_000 },
   // eslint-disable-next-line max-lines-per-function -- one suite over one world
   () => {
@@ -78,7 +78,9 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         await grantTo(tx, dan, 'read');
       });
       expect((await mint(handle, await as(dan), ['board'])).status).toBe(200);
-      await admin('update public.actors set active = false where id = $1', [dan.actorId]);
+      await admin('update public.actors set active = false, deactivated_at = now() where id = $1', [
+        dan.actorId,
+      ]);
       expect((await mint(handle, await as(dan), ['board'])).body).not.toHaveProperty('token');
     });
 
@@ -111,14 +113,17 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         await grantTo(tx, ann, 'read');
       });
       expect((await mint(handle, await as(ann), ['board'])).status).toBe(200);
-      const [login] = await admin(
-        `select login_id from public.person_logins where person_id = $1`,
-        [ann.personId],
+      // As `access.end` writes it: the membership closed, then the ending row.
+      await admin(
+        `update public.memberships set active = false, ended_at = now()
+          where business_id = $1 and person_id = $2`,
+        [world.alpha, ann.personId],
       );
       await admin(
-        `insert into public.access_endings (business_id, id, person_id, login_id, ended_by_actor_id)
-         values ($1, gen_random_uuid(), $2, $3, $4)`,
-        [world.alpha, ann.personId, (login as { login_id: string }).login_id, world.member.actorId],
+        `insert into public.access_endings (business_id, person_id, login_id, ended_by_actor_id)
+         select business_id, person_id, login_id, $3 from public.person_logins
+          where business_id = $1 and person_id = $2`,
+        [world.alpha, ann.personId, world.member.actorId],
       );
       expect((await mint(handle, await as(ann), ['board'])).body).not.toHaveProperty('token');
     });

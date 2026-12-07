@@ -66,6 +66,10 @@ const SETTINGS = [
   'GATE_SIGNING_KEY_ID',
   'GATE_SIGNING_SECRET',
   'GOTRUE_URL',
+  // #1277: the live Realtime key's id and private half, the deployment's own signing key for a
+  // page's Realtime token, like GATE_SIGNING_SECRET; it signs no one in and is never a worker's.
+  'LIVE_REALTIME_KEY_ID',
+  'LIVE_REALTIME_SIGNING_KEY',
   'MODEL_BROKER_CARRIER',
   'OPS_ASTRO_CRASH_POINT',
   'OPS_ENVIRONMENT',

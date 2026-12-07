@@ -27,7 +27,7 @@ const startUp = (over: Record<string, string>): string => {
 
 // eslint-disable-next-line max-lines-per-function -- one suite over one world
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
-  '#1277 the live settings',
+  'the live Realtime settings',
   { timeout: 120_000 },
   // eslint-disable-next-line max-lines-per-function -- one suite over one world
   () => {
@@ -67,12 +67,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         { LIVE_REALTIME_SIGNING_KEY: '', LIVE_REALTIME_KEY_ID: '' },
       ]) {
         const handle = handlerOf(world.settings(over));
-        // oxlint-disable-next-line no-await-in-loop -- one deployment at a time
-        const answer = await mint(
-          handle,
-          authorised(await tokenFor(world.member.presented.subject)),
-          ['board'],
-        );
+        const member = authorised(await tokenFor(world.member.presented.subject)); // oxlint-disable-line no-await-in-loop -- one deployment at a time
+        const answer = await mint(handle, member, ['board']); // oxlint-disable-line no-await-in-loop -- one deployment at a time
         expect(answer.status).toBe(404);
         expect(answer.body).not.toHaveProperty('token');
       }
