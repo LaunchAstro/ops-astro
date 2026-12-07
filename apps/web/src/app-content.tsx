@@ -63,7 +63,11 @@ export function drawContent(props: {
  * (#2596).
  */
 export function frameCustody(
-  owner: Parameters<typeof timerFrame>[0] & { readonly path: string },
+  owner: Parameters<typeof timerFrame>[0] & {
+    readonly path: string;
+    /** The provider session the grant key does not name: a new one starts the kept reads afresh. */
+    readonly sessionId: string | undefined;
+  },
   active: boolean,
   select: (() => void) | null,
   children: ReactElement,
@@ -105,7 +109,7 @@ export function frameCustody(
     </AssignmentProvider>,
   );
   return (
-    <KeptPages grantKey={owner.grantKey} path={owner.path}>
+    <KeptPages grantKey={owner.grantKey} sessionId={owner.sessionId} path={owner.path}>
       {framed}
     </KeptPages>
   );

@@ -4,10 +4,12 @@
 // to draws its last answer at once and reads again behind it (`useRead`'s
 // `keep`).
 //
-// **One store per grant key, never shared across one.** The application holds
-// a store for the grant key it renders under (`useKeptReads`). When the key
-// moves (a sign-out, a sign-in as another person, another business) the held
-// store is emptied and retired in the render that sees the move, and a new,
+// **One store per grant key and provider session, never shared across one.**
+// The application holds a store for the grant key and session it renders under
+// (`useKeptReads`). When the key moves (a sign-out, a sign-in as another
+// person, another business), or the same person signs in again into a new
+// session (a password sign-in, a step-up), the held store is emptied and
+// retired in the render that sees the move, and a new,
 // empty one takes its place, so no answer of another person or an older grant
 // can be drawn, not for one render. Coming back to an earlier key does not
 // bring its answers back: they were emptied when it was left. A retired store
@@ -115,16 +117,20 @@ export class KeptReads {
 export const KeptReadsContext = createContext<KeptReads | null>(null);
 
 /**
- * The store for `grantKey`. A changed key empties and retires the held store
- * in this render, before anything under it renders, and holds a new one.
+ * The store for `grantKey` under the provider session `sessionId`. A changed
+ * key, or a new session for the same key (signing in again, a step-up), empties
+ * and retires the held store in this render, before anything under it renders,
+ * and holds a new one.
  */
-export function useKeptReads(grantKey: string): KeptReads {
-  const held = useRef<KeptReads | null>(null);
-  if (held.current?.grantKey !== grantKey) {
-    held.current?.empty();
-    held.current = new KeptReads(grantKey);
+export function useKeptReads(grantKey: string, sessionId?: string): KeptReads {
+  const held = useRef<{ readonly store: KeptReads; readonly sessionId: string | undefined } | null>(
+    null,
+  );
+  if (held.current?.store.grantKey !== grantKey || held.current.sessionId !== sessionId) {
+    held.current?.store.empty();
+    held.current = { store: new KeptReads(grantKey), sessionId };
   }
-  return held.current;
+  return held.current.store;
 }
 
 /**

@@ -13,11 +13,13 @@ import { useKeptScroll } from './kept-scroll.ts';
 
 export function KeptPages(props: {
   readonly grantKey: string;
+  /** The provider session: signing in again keeps the grant key but not the kept reads. */
+  readonly sessionId?: string | undefined;
   /** The address in hand; only its path decides the scroll. */
   readonly path: string;
   readonly children: ReactNode;
 }): ReactElement {
-  const kept = useKeptReads(props.grantKey);
+  const kept = useKeptReads(props.grantKey, props.sessionId);
   useKeptScroll(props.path, props.grantKey);
   return <KeptReadsContext.Provider value={kept}>{props.children}</KeptReadsContext.Provider>;
 }
