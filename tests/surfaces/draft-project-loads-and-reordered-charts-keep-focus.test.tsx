@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
-import { act } from 'react';
 import { expect, it } from 'vitest';
 import { LineChart } from '../../packages/ui/src/kit/chart-line.tsx';
 import { DonutChart } from '../../packages/ui/src/kit/chart-radial.tsx';
@@ -12,7 +11,7 @@ import { mount } from './mount.tsx';
 
 standInResizeObserver();
 
-it('the visible fresh-draft Project control loads its projects', async () => {
+it('a fresh draft draws no Project control and reads no projects', async () => {
   const reads: string[] = [];
   const client = new OperationsClient({
     origin: '',
@@ -21,25 +20,15 @@ it('the visible fresh-draft Project control loads its projects', async () => {
     // eslint-disable-next-line require-await -- a fetch stand-in answers as a promise
     fetch: async (input) => {
       reads.push(String(input));
-      return Response.json({
-        ok: true,
-        tasks: [{ id: 'project-1', title: 'Delivery', clientSet: false, client: null }],
-      });
+      return Response.json({ ok: true, tasks: [] });
     },
   });
   const view = await mount(
     <DraftDetails client={client} draft={emptyDraft(null)} put={() => {}} locked={false} />,
   );
+  expect(view.find('#panel-draft-board-control')).toBeNull();
+  expect(view.text()).not.toContain('Project');
   expect(reads).toEqual([]);
-  const button = view.find('#panel-draft-board-control');
-  if (!(button instanceof HTMLButtonElement)) throw new Error('Expected Project control');
-  await act(() => button.focus());
-  await view.click('#panel-draft-board-control');
-  expect(reads).toEqual(['/api/b/alpha/task/board']);
-  expect(view.all('[role=option]').map((option) => option.textContent)).toEqual([
-    'None',
-    'Delivery',
-  ]);
 });
 
 it('a reordered line chart keeps its tab stop on the focused point', async () => {

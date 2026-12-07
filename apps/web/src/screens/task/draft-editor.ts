@@ -29,10 +29,10 @@ export interface DraftEditorProps {
 }
 /** An unnamed kept draft given the door's name goes where the door is: its client and project. */
 function namedAtDoor(kept: TaskDraft, door: Prefill, from: string): TaskDraft {
-  const { title, clientId, boardId } = door;
-  if (kept.clientId === clientId && kept.boardId === boardId) return { ...kept, title };
+  const { title, clientId } = door;
+  if (kept.clientId === clientId) return { ...kept, title };
   // Its guesses were made on another page, so they are not claimed for this one.
-  return { ...kept, title, clientId, boardId, from, why: null };
+  return { ...kept, title, clientId, boardId: null, from, why: null };
 }
 
 /** The kept draft as left, given the door's typed name if it has none; else a fresh one. */
@@ -51,13 +51,16 @@ function openedDraft(props: DraftEditorProps): TaskDraft {
   return { ...fresh, from: props.scope.from };
 }
 
+/** A project rides only with a Create under way (#2585): once it settles or is let go, the draft holds none. */
+const withoutProject = (open: TaskDraft): TaskDraft =>
+  open.boardId === null ? open : { ...open, boardId: null };
+
 /** The draft as kept for the person: read once, and written on every change (DN-04). */
 export function useKeptDraft(props: DraftEditorProps) {
   const { storage, person } = props;
   const typed = props.scope.prefill?.title ?? '';
   const [draft, setDraft] = useState<TaskDraft>(() => openedDraft(props));
-  // The create's identity, kept across an unknown outcome and a remount until
-  // its own retry settles it or Cancel drops the draft.
+  // The create's identity, kept across an unknown outcome and a remount until settled or cancelled.
   const [attempt, setAttempt] = useState<Attempt | null>(() => readAttempt(storage, person));
   const name = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -74,9 +77,8 @@ export function useKeptDraft(props: DraftEditorProps) {
     setAttempt(null);
     keepDraft(storage, person, merged);
   };
-  // Stored before Create goes out, with each part's id and count as it goes;
-  // cleared once its outcome is known. A new attempt storage would not keep is
-  // not taken up, so a reload cannot bring back the draft without it.
+  // Stored before Create goes out, with each part's id and count; cleared once its outcome is
+  // known. An attempt storage refuses is not taken up: a reload could not bring the draft back.
   const begin = (next: Attempt, sent: TaskDraft = draft): boolean => {
     const taken = keepDraft(storage, person, sent, next) || attempt !== null;
     if (taken) setAttempt(next);
@@ -89,6 +91,7 @@ export function useKeptDraft(props: DraftEditorProps) {
   };
   const settled = (id: string): void => {
     setAttempt(null);
+    setDraft(withoutProject);
     saveAttempt(storage, person, id, null);
   };
   const cancel = (): void => {
@@ -97,7 +100,9 @@ export function useKeptDraft(props: DraftEditorProps) {
   };
   // A Create another mount sent has answered: its identity is as it left it.
   const reread = (): void => {
-    setAttempt(readAttempt(storage, person));
+    const now = readAttempt(storage, person);
+    setAttempt(now);
+    if (now === null) setDraft(withoutProject);
   };
   return { draft, put, name, attempt, begin, progress, settled, cancel, reread };
 }

@@ -58,12 +58,6 @@ const NOT_SET = 'not set';
 const orNotSet = (value: string | null | undefined): string =>
   value === null || value === undefined || value.trim() === '' ? NOT_SET : value;
 
-function projectOf(task: InternalTaskDetail): string {
-  if (task.board === null) return NOT_SET;
-  if (!task.board.readable) return 'A board you cannot open';
-  return orNotSet(task.board.title);
-}
-
 /** A derived cell's label, with the calculation-source word after it. */
 function Derived(props: { readonly label: string }): ReactElement {
   return (
@@ -192,7 +186,6 @@ export function TaskFacts(props: { readonly task: InternalTaskDetail }): ReactEl
     ['client', 'Client', clientWords(task)],
     ['due', 'Due date', orNotSet(task.due?.slice(0, 10))],
     ['estimate', 'Estimate', orNotSet(estimateOf(task))],
-    ['project', 'Project', projectOf(task)],
     ['category', 'Category', orNotSet(categoryOf(task))],
     ['stage', 'Stage', orNotSet(task.stage === null ? null : TASK_STAGES.labelOf(task.stage))],
     ['status', 'Status', orNotSet(task.state?.label)],

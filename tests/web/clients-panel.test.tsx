@@ -39,7 +39,7 @@ const names = (page: Mounted): string[] =>
 const count = (page: Mounted): string => page.find('.clbook__count')?.textContent ?? '';
 
 /** The first row's door: the board at the Client facet for Acme Dental. */
-const ACME_BOARD = `/projects/?${new URLSearchParams({ f: clientFacetId('Acme Dental') }).toString()}`;
+const ACME_BOARD = `/tasks/?${new URLSearchParams({ f: clientFacetId('Acme Dental') }).toString()}`;
 
 const SMALL: readonly ClientView[] = [
   { clientId: 'c-zeta', name: 'Zeta Yoga' },
@@ -56,7 +56,7 @@ describe('Clients panel registers and draws its tab in rank', () => {
   });
 
   it('opens from its tab on the book, its head door landing on /clients/', async () => {
-    const { view } = await open('/projects/');
+    const { view } = await open('/tasks/');
     live.push(view);
     await press(view.find('.dock__tab[data-panel="clients"]'));
     const panel = view.find('[data-panel-id="clients"]');
@@ -68,7 +68,7 @@ describe('Clients panel registers and draws its tab in rank', () => {
 
 describe('Clients panel reached from the rail and Back to Clients', () => {
   it("the rail's Clients item lands on the book, not the placeholder", async () => {
-    const { view } = await open('/projects/');
+    const { view } = await open('/tasks/');
     live.push(view);
     await follow(view, '.rail__item[href="/clients/"]');
     expect(view.find('.content .clbook [data-client-add]')).not.toBeNull();

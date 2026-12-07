@@ -30,7 +30,7 @@ describe('the route registry', () => {
 
   it('spells each address the way it always has, and the matcher resolves it', () => {
     expect(pathTo('agency:sign-in')).toBe('/sign-in');
-    expect(pathTo('agency:projects-board')).toBe('/projects/');
+    expect(pathTo('agency:projects-board')).toBe('/tasks/');
     expect(pathTo('agency:settings')).toBe('/settings');
     expect(pathTo('agency:task-detail', { key: 'TSK 1/2' })).toBe('/task/TSK%201%2F2');
     expect(matchRoute(pathTo('agency:task-detail', { key: 'TSK 1/2' }))?.params).toEqual({

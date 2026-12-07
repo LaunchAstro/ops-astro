@@ -3,7 +3,7 @@
 //
 // UI-POLISH B4, the task page's second piece (TASK-PAGE.md S5, S6): the Team |
 // Agent perspective tabs (TP-12) with the working controls arranged under them,
-// none removed; the fact strip (DS-TASK-1) and the ten fields, every one now
+// none removed; the fact strip (DS-TASK-1) and the nine fields, every one now
 // the record's (MP-4-2), so none sits inside the shared mock label; and the
 // receipt drawn as the mockup's evidence box (DS-TASK-6).
 
@@ -198,7 +198,7 @@ describe('B4 switching perspective', () => {
 });
 
 describe('B4 the facts, the record’s and outside the mock label', () => {
-  it('marks none of the strip or the ten fields as a sample: every one is read', async () => {
+  it('marks none of the strip or the nine fields as a sample: every one is read', async () => {
     const { page } = await open();
     await tick();
 
@@ -210,7 +210,6 @@ describe('B4 the facts, the record’s and outside the mock label', () => {
       'Client',
       'Due date',
       'Estimate',
-      'Project',
       'Category',
       'Stage',
       'Status',

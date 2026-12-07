@@ -29,7 +29,7 @@ describe('MP-7-1 the Tasks dock panel', () => {
   it('The board door preserves aggregate own scope', async () => {
     const { view } = await todos();
     expect(view.find('[data-todos="board"]')?.getAttribute('href')).toBe(
-      '/projects/?pool=aggregate&scope=own',
+      '/tasks/?pool=aggregate&scope=own',
     );
   });
 });

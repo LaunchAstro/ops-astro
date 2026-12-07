@@ -42,7 +42,7 @@ export function adoptFormerCreate(storage: Storage | null, person: string): void
     const [first, ...rest] = held;
     if (first !== undefined) {
       const title = unresolvedTitle(...first) ?? '';
-      const draft = { ...emptyDraft(null), title, from: 'Projects' };
+      const draft = { ...emptyDraft(null), title, from: 'Tasks' };
       if (!keepDraft(storage, person, draft, newAttempt(first[0]))) return;
     }
     if (rest.length === 0) storage.removeItem(FORMER_KEY);

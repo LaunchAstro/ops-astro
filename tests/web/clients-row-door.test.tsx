@@ -3,7 +3,7 @@
 //
 // The Clients row door (DOCK.md section 2): the client the Clients panel is
 // opened at (CS-7.29) carries a Projects door to the board filtered to that
-// client, `/projects/?f=client:"<name>"`, the board's own Client facet. A press
+// client, `/tasks/?f=client:"<name>"`, the board's own Client facet. A press
 // follows the dock's gesture law and the board in the panel opens on that
 // client's work; the same address on the page draws the same view. The board
 // names a row's client only where the read sends it (the reader's grants reach
@@ -18,7 +18,7 @@ import { json, open } from './mp-2-1-support.tsx';
 
 const ZENITH = { clientId: 'c-zenith', name: 'Zenith Physio' };
 /** The board filtered to Zenith: the facet id the board itself gives the client. */
-const ZENITH_BOARD = `/projects/?${new URLSearchParams({ f: facetId('client', ZENITH.name) }).toString()}`;
+const ZENITH_BOARD = `/tasks/?${new URLSearchParams({ f: facetId('client', ZENITH.name) }).toString()}`;
 const SUMMIT = { clientId: 'c-summit', name: 'Summit Allied' };
 /** A client the reader reaches with no task on the board they may see. */
 const QUIET = { clientId: 'c-quiet', name: 'Quiet Clinic' };
@@ -129,7 +129,7 @@ describe('Clients row door', () => {
     const board = page.find('.content');
     expect(board?.querySelectorAll('tbody tr[data-row]').length).toBe(2);
     expect(board?.textContent).not.toContain('Task 2');
-    const whole = await at('/projects/');
+    const whole = await at('/tasks/');
     expect(whole.find('.content')?.textContent).toContain('Summit Allied');
   });
 });
@@ -148,7 +148,7 @@ describe('Clients row door: review proofs', () => {
   it('the door round-trips a punctuated client name onto that client’s rows only', async () => {
     const page = await at('/clients/?client=c-punct');
     const link = door(page);
-    const board = `/projects/?${new URLSearchParams({ f: facetId('client', PUNCT.name) }).toString()}`;
+    const board = `/tasks/?${new URLSearchParams({ f: facetId('client', PUNCT.name) }).toString()}`;
     expect(link?.getAttribute('href')).toBe(board);
     await press(link);
     const rows = page.find('[data-panel-id="todos"]')?.querySelectorAll('tbody tr[data-row]') ?? [];
@@ -173,7 +173,7 @@ describe('Clients row door data separation', () => {
   it('a row whose client the read withholds is never under a client filter', async () => {
     const page = await at(ZENITH_BOARD);
     expect(page.find('.content')?.textContent).not.toContain('Task 4');
-    const whole = await at('/projects/');
+    const whole = await at('/tasks/');
     expect(whole.find('.content')?.textContent).toContain('Task 4');
   });
 

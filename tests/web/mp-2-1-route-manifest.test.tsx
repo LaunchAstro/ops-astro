@@ -43,6 +43,8 @@ const manifestPaths = new Set(PAGES.map((page) => normal(page.path)));
 const missingFrom = (table: typeof MOCKUP): readonly string[] =>
   mockupAddresses(table)
     .map((route) => normal(route.path))
+    // Tasks moved from /projects/ to /tasks/ when Projects were removed (#2585).
+    .map((path) => path.replace(/^\/projects\//u, '/tasks/'))
     .filter((path) => !manifestPaths.has(path));
 
 describe('MP-2-1 route table in manifest', () => {
@@ -169,7 +171,7 @@ describe('MP-2-1 no legacy alias', () => {
     await view.unmount();
     const kept = held.get('ops-astro.return-to');
     expect(kept).toBeDefined();
-    expect(JSON.parse(kept ?? '{}')).toMatchObject({ address: '/projects/' });
+    expect(JSON.parse(kept ?? '{}')).toMatchObject({ address: '/tasks/' });
   });
 
   it('keeps no legacy address in the application source outside the route table', () => {

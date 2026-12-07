@@ -77,7 +77,7 @@ function asksThenSwitchesBack(): void {
   it('names the business and switches back in one click where the person holds a grant', async () => {
     const { view, seen, sessions } = await signInToAlpha('granted');
     expect(sessions.session?.businessKey).toBe('alpha');
-    expect(seen.at(-1)).toBe('/projects/');
+    expect(seen.at(-1)).toBe('/tasks/');
     const notice = view.find('[data-notice="other-business"]');
     expect(notice?.getAttribute('role')).toBe('status');
     expect(notice?.textContent).toContain('bravo');
@@ -96,7 +96,7 @@ function namesNothingWithoutAGrant(): void {
     async (bravo) => {
       const { view, seen, sessions } = await signInToAlpha(bravo);
       expect(sessions.session?.businessKey).toBe('alpha');
-      expect(seen.at(-1)).toBe('/projects/');
+      expect(seen.at(-1)).toBe('/tasks/');
       const notice = view.find('[data-notice="other-business"]');
       expect(notice).not.toBeNull();
       expect(notice?.textContent).not.toContain('bravo');

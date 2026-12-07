@@ -134,7 +134,6 @@ describe('MP-4-2 ten-field band', () => {
       'Client',
       'Due date',
       'Estimate',
-      'Project',
       'Category',
       'Stage',
       'Status',
@@ -144,7 +143,6 @@ describe('MP-4-2 ten-field band', () => {
     expect(text(view, '[data-field="assignee"] dd')).toBe('Callum Brierley');
     expect(text(view, '[data-field="client"] dd')).toBe('Verity');
     expect(text(view, '[data-field="due"] dd')).toBe('2026-08-01');
-    expect(text(view, '[data-field="project"] dd')).toBe('Website Projects');
     expect(text(view, '[data-field="stage"] dd')).toBe('Awareness');
     expect(text(view, '[data-field="status"] dd')).toBe('Awaiting approval');
     await view.unmount();
@@ -158,7 +156,7 @@ describe('MP-4-2 ten-field band', () => {
       clientSet: false,
       steps: [],
     });
-    for (const field of ['assignee', 'client', 'due', 'estimate', 'project', 'category']) {
+    for (const field of ['assignee', 'client', 'due', 'estimate', 'category']) {
       expect(text(view, `[data-field="${field}"] dd`)).toBe('not set');
     }
     for (const field of ['stage', 'status']) {

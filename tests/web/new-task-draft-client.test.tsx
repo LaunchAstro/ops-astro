@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { boardDoor } from '../../apps/web/src/screens/projects/ProjectsToolbar.tsx';
 import { scopeOf } from '../../apps/web/src/screens/task/panel-host.ts';
-import { doorContext, prefillOf } from '../../apps/web/src/screens/task/task-prefill.ts';
+import { doorContext } from '../../apps/web/src/screens/task/task-prefill.ts';
 import { json, typeInto, unmountAll } from './perspective-support.tsx';
 import { tick } from './task-page-stub.tsx';
 import { NEW_ID, NEW_KEY, create, draft, valueOf, type Sent, type View } from './draft-support.tsx';
@@ -133,49 +133,5 @@ describe('a new task from the plain board can be given a client', () => {
     await typeInto(view, '#panel-draft-name', 'Internal tidy-up');
     await create(view);
     expect(server.sent.map((one) => one.to)).toStrictEqual(['/task/create', '/task/set_category']);
-  });
-
-  it('choosing another client drops a project of a different client and keeps the agency’s own', async () => {
-    const server = api();
-    const { view } = await draft({ client: server.client, scope: plainBoard() });
-    await pick(view, '#panel-draft-client', RIVERBEND);
-    await pick(view, '#panel-draft-board', RIVERBEND_PROJECT);
-    await view.choose('#panel-draft-client', NORTHGATE);
-    expect(valueOf(view, '#panel-draft-board')).toBe('');
-    await view.choose('#panel-draft-board', AGENCY_PROJECT);
-    await view.choose('#panel-draft-client', RIVERBEND);
-    expect(valueOf(view, '#panel-draft-board')).toBe(AGENCY_PROJECT);
-  });
-});
-
-describe('a project list that answers after the client choice', () => {
-  it('a project list that answers after the client is chosen says the project holds another client’s work', async () => {
-    const server = api(true);
-    const scope = {
-      clientId: RIVERBEND,
-      from: 'Bakery rebuild',
-      prefill: prefillOf(
-        {
-          from: 'Bakery rebuild',
-          clientId: RIVERBEND,
-          clientName: 'Riverbend Bakery',
-          boardId: RIVERBEND_PROJECT,
-        },
-        new Date('2026-10-13T00:00:00Z'),
-      ),
-    };
-    const { view } = await draft({ client: server.client, scope });
-    await pick(view, '#panel-draft-client', NORTHGATE);
-    expect(valueOf(view, '#panel-draft-board')).toBe(RIVERBEND_PROJECT);
-    expect(view.find('[data-draft-project-elsewhere]')).toBeNull();
-    await act(async () => {
-      server.answerProjects();
-      await tick();
-    });
-    await tick();
-    expect(optionsOf(view, '#panel-draft-board')).toContain('A project of another client');
-    expect(view.find('[data-draft-project-elsewhere]')?.textContent).toBe(
-      'This project holds another client’s work. Choose another project, or None, before Create.',
-    );
   });
 });

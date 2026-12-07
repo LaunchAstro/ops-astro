@@ -63,9 +63,9 @@ function clean(): void {
 }
 
 it.each(LINKS)('the %s link the tab lands on is cleared before the first draw', async (_, link) => {
-  const view = await rooted(`/projects/${link}`, false);
+  const view = await rooted(`/tasks/${link}`, false);
   clean();
-  expect(window.location.pathname).toBe('/projects/');
+  expect(window.location.pathname).toBe('/tasks/');
   expect(view.text()).not.toContain('planted');
   await view.unmount();
 });
@@ -86,7 +86,7 @@ it('the not-found page prints an address without its fragment', async () => {
 });
 
 it.each(LINKS)('the %s link reached by a fragment-only move is cleared', async (_, link) => {
-  const view = await rooted('/projects/', true);
+  const view = await rooted('/tasks/', true);
   await act(async () => {
     const heard = new Promise((done) => {
       window.addEventListener('hashchange', done, { once: true });
@@ -99,7 +99,7 @@ it.each(LINKS)('the %s link reached by a fragment-only move is cleared', async (
 });
 
 it.each(LINKS)('the %s link followed inside the app is never pushed', async (_, link) => {
-  const view = await rooted('/projects/', true);
+  const view = await rooted('/tasks/', true);
   const anchor = document.createElement('a');
   anchor.setAttribute('href', `/settings${link}`);
   anchor.dataset['planted'] = '';
@@ -133,7 +133,7 @@ it.each(LINKS)('the %s link followed inside the app is never pushed', async (_, 
 });
 
 it('an address’s own fragment followed inside the app stays', async () => {
-  const view = await rooted('/projects/', true);
+  const view = await rooted('/tasks/', true);
   const anchor = document.createElement('a');
   anchor.setAttribute('href', '/settings#roadmap');
   anchor.dataset['own'] = '';

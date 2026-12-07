@@ -162,7 +162,7 @@ export class BoardEditServer {
     else if (request.url.endsWith('/task/complete')) row.completedAt = '2026-10-09T01:00:00Z';
     else {
       expect(request.url.endsWith('/task/reopen')).toBe(true);
-      expect(request.body['reason']).toBe('Reopened from the Projects board');
+      expect(request.body['reason']).toBe('Reopened from the Tasks board');
       row.completedAt = null;
     }
     row.revision += 1;

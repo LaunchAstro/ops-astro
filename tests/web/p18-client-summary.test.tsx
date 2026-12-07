@@ -16,7 +16,7 @@ describe('P18 guarded client facts on the task page', () => {
     async (clientSummary, clientSet, words) => {
       const view = await page('Proj-Verity-Pacing', found({ clientSummary, clientSet }));
       expect(view.find('[data-field="client"] dd')?.textContent).toBe(words);
-      expect(view.all('[data-band] dt')).toHaveLength(10);
+      expect(view.all('[data-band] dt')).toHaveLength(9);
       await view.unmount();
     },
   );

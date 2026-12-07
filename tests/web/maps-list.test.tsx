@@ -127,7 +127,7 @@ it.each(['floor', 'return', 'online'] as const)(
 
 it('Tasks offers Maps and the admitted list links each map by key or ID', async () => {
   const projects = await open('/projects/');
-  expect(projects.view.find('a[href="/projects/maps/"]')?.textContent).toBe('Maps');
+  expect(projects.view.find('a[href="/tasks/maps/"]')?.textContent).toBe('Maps');
   await projects.view.unmount();
   const page = await open('/projects/maps/', {
     fetch: () =>

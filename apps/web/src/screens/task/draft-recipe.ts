@@ -58,6 +58,8 @@ export function draftRecipe(
   // The client, then the project: no content is written before the task's scope is set.
   if (draft.clientId !== null)
     parts.push({ kind: 'party', operationId: id(), clientId: draft.clientId });
+  // No new draft carries a project (#2585): only a Create already under way
+  // from before keeps its board part, so its saved cursor still lines up.
   if (draft.boardId !== null)
     parts.push({ kind: 'board', operationId: id(), boardId: draft.boardId });
   if (draft.stage !== null) parts.push({ kind: 'stage', operationId: id(), stage: draft.stage });

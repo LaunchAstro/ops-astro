@@ -20,7 +20,7 @@ afterEach(() => {
 
 const SEVEN = [
   ['Overview', '/clients/acme-dental/'],
-  ['Projects', '/clients/acme-dental/projects/'],
+  ['Tasks', '/clients/acme-dental/projects/'],
   ['Channel workbench', '/clients/acme-dental/workbench/'],
   ['Library', '/clients/acme-dental/library/brand/'],
   ['Docs', '/clients/acme-dental/docs/'],

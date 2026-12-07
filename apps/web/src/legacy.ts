@@ -18,6 +18,9 @@ export const isLegacy = (address: string): boolean =>
 export function canonicalOf(address: string): string | null {
   const url = new URL(address, 'http://address.invalid');
   const path = url.pathname.replace(/\/?$/u, '/');
+  // Tasks lived at /projects/ until Projects were removed (#2585): a remembered address still lands.
+  if (path.startsWith('/projects/'))
+    return `/tasks/${url.pathname.replace(/^\/projects\/?/u, '')}${url.search}${url.hash}`;
   const client = url.searchParams.get('client');
   const task = url.searchParams.get('task');
   if (path === '/agency/task/')

@@ -44,7 +44,7 @@ afterEach(async () => {
   }
 });
 
-async function at(path = '/projects/'): Promise<Mounted> {
+async function at(path = '/tasks/'): Promise<Mounted> {
   const storage = memory();
   const page = await mount(
     <App
@@ -157,7 +157,7 @@ describe('MP-3-4 every programmatic open', () => {
     for (const place of ['//evil.test/', 'https://evil.test/', 'javascript:alert(1)', '/\\evil']) {
       // eslint-disable-next-line no-await-in-loop -- each click meets the state the last left
       await clickOn(door(page, { 'data-dock-open': 'todos', 'data-dock-place': place }), true);
-      expect(doorOf(page, 'todos')).toBe('/projects/');
+      expect(doorOf(page, 'todos')).toBe('/tasks/');
     }
   });
 

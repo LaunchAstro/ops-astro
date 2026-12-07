@@ -108,7 +108,6 @@ describe('B4 the task page as the mockup draws it', () => {
       'Client',
       'Due date',
       'Estimate',
-      'Project',
       'Category',
       'Stage',
       'Status',
@@ -122,7 +121,7 @@ describe('B4 the task page as the mockup draws it', () => {
     expect(values[1]).toBe('not set');
     expect(page.all('.tpr__facts .sb__state')[1]?.closest('[data-provenance="mock"]')).toBeNull();
     expect(values[2]).toBe('2026-10-07');
-    expect(values[7]).toBe('Active');
+    expect(values[6]).toBe('Active');
     await page.unmount();
   });
 });

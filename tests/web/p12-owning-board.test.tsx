@@ -30,15 +30,15 @@ it.each([
 ])('direct task crumb encodes owning destination $value and target', async ({ board, value }) => {
   const app = await boardDoorApp(board);
   expect(app.view.find(PAGE_DOOR)?.getAttribute('href')).toBe(
-    `/projects/?board=${value}&target=${KEY}`,
+    `/tasks/?board=${value}&target=${KEY}`,
   );
   expect(commands(app.sent)).toEqual([]);
 });
-it('withheld task crumb has safe words and no unrelated Projects fallback', async () => {
+it('withheld task crumb shows no board and publishes no hidden destination', async () => {
   const app = await boardDoorApp({ readable: false });
   expect(app.view.find(PAGE_DOOR)).toBeNull();
-  expect(app.view.text()).toContain('A board you cannot open');
-  expect(app.view.text()).not.toContain(boardA);
+  expect(app.view.find('[data-crumb="board"]')).toBeNull();
+  expect(app.view.host.innerHTML).not.toContain(boardA);
 });
 it.each([
   { board: { readable: true as const, id: boardA, title: 'Current board' }, value: boardA },
@@ -49,7 +49,7 @@ it.each([
     const app = await boardDoorApp(board);
     await panelOf(app);
     expect(app.view.find(PANEL_DOOR)?.getAttribute('href')).toBe(
-      `/projects/?board=${value}&target=${KEY}`,
+      `/tasks/?board=${value}&target=${KEY}`,
     );
     expect(app.view.find('[data-act="door"]')?.getAttribute('href')).toBe(`/task/${KEY}`);
     await app.view.click(PANEL_DOOR);
@@ -66,7 +66,7 @@ it('panel withholds the board door without publishing any hidden destination', a
   const app = await boardDoorApp({ readable: false });
   await panelOf(app);
   expect(app.view.find(PANEL_DOOR)).toBeNull();
-  expect(app.view.find('[data-task-panel]')?.textContent).toContain('A board you cannot open');
+  expect(app.view.find('[data-task-panel]')?.textContent).not.toContain('board you cannot open');
   expect(app.view.host.innerHTML).not.toContain(boardA);
 });
 it.each(['ctrlKey', 'metaKey', 'altKey', 'shiftKey'] as const)(
@@ -95,9 +95,7 @@ it('a new permitted task answer replaces the board destination', async () => {
   const app = await boardDoorApp();
   app.state.board = null;
   await app.reread();
-  expect(app.view.find(PAGE_DOOR)?.getAttribute('href')).toBe(
-    `/projects/?board=none&target=${KEY}`,
-  );
+  expect(app.view.find(PAGE_DOOR)?.getAttribute('href')).toBe(`/tasks/?board=none&target=${KEY}`);
 });
 it('revoked destination authority never falls back to an aggregate or target lookup', async () => {
   const app = await boardDoorApp();

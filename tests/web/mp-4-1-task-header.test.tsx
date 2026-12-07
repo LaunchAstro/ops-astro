@@ -53,27 +53,29 @@ describe('MP-4-1 crumb', () => {
   it('reads "Tasks →", then the board from the task’s record, then its key and state', async () => {
     const view = await page('Proj-Verity-Pacing', found());
     const parts = view.all('[data-crumb]').map((part) => (part as HTMLElement).dataset['crumb']);
-    expect(parts).toStrictEqual(['projects', 'board', 'key', 'state']);
+    expect(parts).toStrictEqual(['projects', 'key', 'state']);
     expect(view.find('[data-crumb="projects"]')?.textContent).toBe('Tasks →');
-    expect(view.find('[data-crumb="board"]')?.textContent).toBe('Website Projects');
     expect(view.find('[data-crumb="key"]')?.textContent).toBe('Proj-Verity-Pacing');
     expect(view.find('[data-crumb="state"]')?.textContent).toContain('Awaiting approval');
     await view.unmount();
   });
 
-  it('says a task is on no board, and withholds a board the reader may not open', async () => {
+  // #2585: the crumb names no board (Projects are removed from the screens).
+  it('names no board in the crumb, whether the task has none or one the reader may not open', async () => {
     const none = await page('Proj-Verity-Pacing', found({ board: null }));
-    expect(none.find('[data-crumb="board"]')?.textContent).toBe('No board');
+    expect(none.find('[data-crumb="board"]')).toBeNull();
+    expect(none.host.textContent).not.toContain('No board');
     await none.unmount();
     const withheld = await page('Proj-Verity-Pacing', found({ board: { readable: false } }));
-    expect(withheld.find('[data-crumb="board"]')?.textContent).toBe('A board you cannot open');
+    expect(withheld.find('[data-crumb="board"]')).toBeNull();
+    expect(withheld.host.textContent).not.toContain('board you cannot open');
     await withheld.unmount();
   });
 
   it('names the task’s category after the board, by its label', async () => {
     const view = await page('Proj-Verity-Pacing', found({ category: 'seo' }));
     const parts = view.all('[data-crumb]').map((part) => (part as HTMLElement).dataset['crumb']);
-    expect(parts).toStrictEqual(['projects', 'board', 'category', 'key', 'state']);
+    expect(parts).toStrictEqual(['projects', 'category', 'key', 'state']);
     expect(view.find('[data-crumb="category"]')?.textContent).toBe('SEO');
     await view.unmount();
   });

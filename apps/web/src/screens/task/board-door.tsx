@@ -19,11 +19,10 @@ export function owningBoardAddress(task: BoardTask): string | null {
 export function PanelBoardDoor(props: {
   readonly task: BoardTask;
   readonly compact?: boolean;
-}): ReactElement {
+}): ReactElement | null {
   const href = owningBoardAddress(props.task);
-  return href === null ? (
-    <span className="sbact__meta">A board you cannot open</span>
-  ) : (
+  // A board the reader may not open is not named at all (#2585: no board words on staff screens).
+  return href === null ? null : (
     <a
       className={props.compact ? 'dpanel__btn' : 'btn'}
       data-panel-head="board"

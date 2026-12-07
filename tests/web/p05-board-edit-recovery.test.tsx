@@ -53,7 +53,7 @@ it.each(['title', 'due', 'estimate', 'stage', 'complete', 'reopen'] satisfies Va
     if (kind === 'stage')
       expect(original.body['fields']).toEqual({ stage: TASK_STAGES.list()[0]!.id });
     if (kind === 'estimate') expect(original.body['fields']).toEqual({ estimated_minutes: null });
-    if (kind === 'reopen') expect(original.body['reason']).toBe('Reopened from the Projects board');
+    if (kind === 'reopen') expect(original.body['reason']).toBe('Reopened from the Tasks board');
     world.advance();
     await retry(app);
     expect(world.writes[1]).toStrictEqual(original);

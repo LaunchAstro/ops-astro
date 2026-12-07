@@ -67,7 +67,7 @@ agency | Inbox
 agency | Tasks
   projects | Tasks | @agency:projects-board | MP-5-8 | /agency/projects/
   maps | Maps | @agency:maps | 1552
-  reviews | Reviews | projects/reviews/ | MP-8-1
+  reviews | Reviews | tasks/reviews/ | MP-8-1
   ~review-workspace | Review workspace | @agency:review-workspace | C35-2105
 agency | Clients
   clients | Clients | @agency:clients | MP-8-5 | /agency/clients/
@@ -92,8 +92,8 @@ clients | Overview
   weekly-report | Weekly report | reports/weekly/ | MP-10-9 | /client-portal/reports/weekly-report/
   monthly-report | Monthly report | reports/monthly/ | MP-10-10 | /client-portal/reports/monthly-report/
   track-record | Track record | reports/track-record/ | MP-10-11 | /client-portal/reports/track-record/
-clients | Projects
-  projects | All projects | projects/ | MP-5-13 | /client-portal/projects/
+clients | Tasks
+  projects | All tasks | projects/ | MP-5-13 | /client-portal/projects/
   roadmap | Growth roadmap | projects/roadmap/ | MP-11-6 | /client-portal/projects/#roadmap
   worklog | Work log | projects/work-log/ | MP-10-1 | /client-portal/projects/#worklog
   reviews | Reviews | projects/reviews/ | MP-11-7 | /client-portal/projects/#reviews

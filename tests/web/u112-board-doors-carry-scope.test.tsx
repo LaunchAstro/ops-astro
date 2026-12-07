@@ -7,12 +7,9 @@
 // filtered to, and the priority and category its scope reads as. A door on a
 // board with none of these guesses none of them.
 
-import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { json, unmountAll } from './perspective-support.tsx';
-import { draft } from './draft-support.tsx';
-import { task, tick } from './task-page-stub.tsx';
+import { task } from './task-page-stub.tsx';
 import { OrderedCreateServer, closeAll, drain, file, open } from './p05-draft-create-support.ts';
 import { draftTab, PERSON } from './projects-draft-app-support.tsx';
 import { readDraft } from '../../apps/web/src/screens/task/task-draft.ts';
@@ -31,13 +28,6 @@ const FILTERS = JSON.stringify([
 ]);
 const STAGE = encodeURIComponent('stage:"Enquiries"');
 const SCOPED = `/projects/?board=${BOARD}&client=${CLIENT}&filters=${encodeURIComponent(FILTERS)}&f=${STAGE}`;
-
-const project = (id: string, title: string, client: string | null) => ({
-  id,
-  title,
-  clientSet: client !== null,
-  client: client === null ? null : { clientId: client, name: 'A client' },
-});
 
 const contextOf = (address: string) => {
   const door = document.createElement('button');
@@ -103,7 +93,7 @@ describe('Core 04 2: in the App, the board doors open the draft with that contex
     await app.view.type('#panel-draft-name', 'Filed from the toolbar');
     expect(readDraft(app.storage, PERSON)).toMatchObject({
       clientId: CLIENT,
-      boardId: BOARD,
+      boardId: null,
       stage: 'enquiries',
       priority: 2,
       category: 'seo',
@@ -118,7 +108,7 @@ describe('Core 04 2: in the App, the board doors open the draft with that contex
     expect(readDraft(app.storage, PERSON)).toMatchObject({
       title: 'Typed on a filtered board',
       clientId: CLIENT,
-      boardId: BOARD,
+      boardId: null,
       stage: 'enquiries',
       priority: 2,
     });
@@ -161,7 +151,7 @@ describe('a client’s project board, at the address the app writes for it', () 
       );
     await file(app);
     await app.view.type('#panel-draft-name', 'Filed on the client’s project');
-    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT, boardId: BOARD });
+    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT, boardId: null });
   });
 });
 
@@ -248,40 +238,6 @@ describe('a client’s empty project board, after a live change or a board denia
     expect(door()?.dataset['newTaskClientName']).toBe('Client B');
     await file(app);
     await app.view.type('#panel-draft-name', 'Filed on the project’s new client');
-    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT_B, boardId: BOARD });
-  });
-});
-
-describe('Core 04 4: the draft offers only projects its client’s work may join', () => {
-  it('another client’s project is not offered; the agency’s and the client’s own are', async () => {
-    const OTHER = '33333333-3333-4333-8333-333333333333';
-    const fetch = (() =>
-      Promise.resolve(
-        json({
-          ok: true,
-          tasks: [
-            project('44444444-4444-4444-8444-444444444444', 'Agency site', null),
-            project(BOARD, 'Website rebuild', CLIENT),
-            project('55555555-5555-4555-8555-555555555555', 'Their launch', OTHER),
-          ],
-          viewer: 'p',
-          owed: 0,
-        }),
-      )) as unknown as typeof globalThis.fetch;
-    const client = new OperationsClient({
-      origin: '',
-      businessKey: 'alpha',
-      signedIn: true,
-      fetch,
-    });
-    const { view } = await draft({ client, scope: { clientId: CLIENT, from: 'Client A' } });
-    await act(() => {
-      view.host.querySelector<HTMLSelectElement>('#panel-draft-board')?.focus();
-    });
-    await tick();
-    const offered = [
-      ...view.host.querySelectorAll<HTMLOptionElement>('#panel-draft-board option'),
-    ].map((option) => option.textContent);
-    expect(offered).toStrictEqual(['None', 'Agency site', 'Website rebuild']);
+    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT_B, boardId: null });
   });
 });
