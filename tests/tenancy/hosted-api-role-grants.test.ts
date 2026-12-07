@@ -69,10 +69,16 @@ const API_ROLE_GRANTS = `
    where pg_get_userbyid(a.grantee) in ('anon', 'authenticated', 'service_role')
    group by 1 order by 1`;
 
+/** The migration under test, run again by the case that plants what it must refuse. */
+const REVOKE = readFileSync(
+  new URL('../../migrations/20261207210000_api_roles_public_revoke.sql', import.meta.url),
+  'utf8',
+);
+
 const serverUrl = databaseUrlFromEnvironment();
 
 // eslint-disable-next-line max-lines-per-function -- one hosted database's cases
-describe.skipIf(serverUrl === undefined)("#2660: the API roles' grants in public, hosted", () => {
+describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hosted-shaped", () => {
   let db: EmptyDatabase;
   let tables: readonly string[];
 
@@ -149,6 +155,18 @@ describe.skipIf(serverUrl === undefined)("#2660: the API roles' grants in public
         'drop table public.hosted_later_table; drop function public.hosted_later_fn()',
       );
     }
+  });
+
+  // A grant the revokes by name do not reach still stops the migration: planted, then rolled back.
+  it('fails the revoke where an API role inherits a role granted a public table', async () => {
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute(`create role planted_api_reader nologin;
+                       grant select, truncate on public.businesses to planted_api_reader;
+                       grant planted_api_reader to anon`);
+        await execute(REVOKE);
+      }),
+    ).rejects.toThrow(/an API role is still named on a public table, sequence or function/u);
   });
 
   it('keeps both Realtime receive checks running for authenticated', async () => {
