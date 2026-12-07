@@ -137,13 +137,16 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   const grantKey = options.grantKey;
   const isEmpty = options.isEmpty;
   const first = useMemo(() => opened<T>(grantKey), [grantKey]);
-  const state = held.grantKey === grantKey ? held : first;
 
   const liveRef = useRef(false);
   /** When the rollup floor first found the read in flight waiting; cleared by every re-read. */
   const waitedFrom = useRef<number | null>(null);
   /** The grant and dependencies the projection in `readRef` was built for; a kept answer's are this render's. */
   const built = useRef<readonly unknown[]>(kept.seed === null ? [] : [grantKey, ...options.deps]);
+  // A changed grant or dependency (a new session's client too) renders once before the effect
+  // resets the read: it draws what the new read opens with, never the old read's answer.
+  const own = same(built.current, [grantKey, ...options.deps]);
+  const state = own && held.grantKey === grantKey ? held : (kept.from(grantKey) ?? first);
   /** The read in flight, until it ends, and its generation; and the generation `land` retired. */
   const flight = useRef<Promise<void> | null>(null);
   const started = useRef(0);
@@ -279,9 +282,6 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
 
   useRollup(options.rollup, coalesce ? null : readRef, waitedFrom, reload);
 
-  // A changed grant or dependency renders once before the effect above resets
-  // the read, still holding the old read's state: that read is not live here.
-  const own = same(built.current, [grantKey, ...options.deps]);
   return {
     state,
     reload,
