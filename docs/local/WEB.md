@@ -334,6 +334,10 @@ agency screen (MP-7-3 bell count at load): `inbox.count`, read in the frame's
 load and again on the `board` topic, with no badge at zero and none when the
 count is refused or fails (`apps/web/src/data/dock-counts.ts`, handed to the
 tab's count chip by `useDockShell` in `apps/web/src/dock/dock-props.tsx`).
+A count or the frame's keys read the server refused is not asked again for
+that owner (one session client: business, person, session), whichever face is
+open, and draws no figure however late the refusal lands; a new owner asks
+again (#2617, `apps/web/src/data/refused-reads.ts`).
 The dock's Projects tab (`todos` in `PANELS`) opens the reader's own to-dos
 (MP-7-1, `screens/todos/Todos.tsx`) in its panel, whose door is `/todos`. The
 to-dos list reads `task.todos`: each row's name opens the task in the dock's

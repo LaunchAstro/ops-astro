@@ -13,7 +13,7 @@ import { useHeldKeys } from '../../apps/web/src/data/held-keys.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { Session } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
-import { json, open, session, settle, silent } from './mp-2-1-support.tsx';
+import { json, open, session, settle } from './mp-2-1-support.tsx';
 
 const COUNTS = ['/inbox/count', '/chat/conversations'] as const;
 const KEYS = '/session/capabilities';
@@ -47,8 +47,11 @@ function asked() {
   return { paths, count };
 }
 
-function KeysProbe(props: { readonly client: OperationsClient }): ReactElement {
-  useHeldKeys(props.client, true);
+function KeysProbe(props: {
+  readonly client: OperationsClient;
+  readonly agency?: boolean;
+}): ReactElement {
+  useHeldKeys(props.client, props.agency ?? true);
   return createElement('output');
 }
 
@@ -188,68 +191,66 @@ describe('S2611-4: a refusal landing on the client face leaves no figure on retu
   });
 });
 
-/** Refuses the keys and both counts; anything else answers as an idle server. */
-const refusingAll = (paths: string[]): typeof globalThis.fetch =>
-  ((url: string | URL, init?: RequestInit) => {
-    const path = String(url);
-    paths.push(path);
-    if (path.endsWith(KEYS) || COUNTS.some((end) => path.endsWith(end))) {
+/** One owner's client, as `App.tsx` builds one per session; every ask is kept. */
+function ownerOf(businessKey: string, asks: string[]) {
+  const signedIn: Session = session(businessKey);
+  const client = new OperationsClient({
+    origin: '',
+    businessKey,
+    signedIn: true,
+    sessionId: `s-${businessKey}`,
+    fetch: ((url: string | URL) => {
+      asks.push(String(url));
       return Promise.resolve(refusal());
-    }
-    return silent(url, init);
-  }) as typeof globalThis.fetch;
+    }) as typeof globalThis.fetch,
+  });
+  return { client, session: signedIn };
+}
 
-/** A held address in Bravo, so the frame offers the switch to it. */
-const HELD_BRAVO = {
-  'ops-astro.return-to': JSON.stringify({
-    address: '/clients/acme-dental/',
-    businessKey: 'bravo',
-    code: 'AUTH_SESSION_EXPIRED',
-  }),
-};
+type Owner = ReturnType<typeof ownerOf>;
+
+function CountsProbe(props: { readonly owner: Owner; readonly agency: boolean }): ReactElement {
+  useOwedCount(props.owner.client, props.owner.session, props.agency);
+  useTeamUnread(props.owner.client, props.owner.session, props.agency);
+  return createElement('output');
+}
 
 describe('a new owner asks again', () => {
-  it('a business switch asks the refused counts and keys again, once', async () => {
-    const { paths, count } = asked();
-    const { view, sessions } = await open('/clients/acme-dental/', {
-      fetch: refusingAll(paths),
-      seed: HELD_BRAVO,
-    });
-    live.push(view);
-    await settle();
-    await faceTrip(view);
-    expect([KEYS, ...COUNTS].map((end) => count(end))).toEqual([1, 1, 1]);
-    await view.click('[data-switch="held-address"]');
-    await settle();
-    expect(sessions.session?.businessKey).toBe('bravo');
-    await faceTrip(view);
-    await online();
-    const bravo = (end: string): number =>
-      paths.filter((path) => path.startsWith('/api/b/bravo/') && path.endsWith(end)).length;
-    expect([KEYS, ...COUNTS].map((end) => bravo(end))).toEqual([1, 1, 1]);
-  });
-
-  it('a new client for the same hook asks the refused keys again', async () => {
+  it('a business switch asks the refused counts again, once', async () => {
     const asks: string[] = [];
-    const clientOf = (businessKey: string): OperationsClient =>
-      new OperationsClient({
-        origin: '',
-        businessKey,
-        signedIn: true,
-        sessionId: `s-${businessKey}`,
-        fetch: ((url: string | URL) => {
-          asks.push(String(url));
-          return Promise.resolve(refusal());
-        }) as typeof globalThis.fetch,
-      });
-    const first = clientOf('alpha');
-    const page = await mount(createElement(KeysProbe, { client: first }));
+    const alpha = ownerOf('alpha', asks);
+    const page = await mount(createElement(CountsProbe, { owner: alpha, agency: true }));
     live.push(page);
     await settle();
-    await page.render(createElement(KeysProbe, { client: first }));
+    await page.render(createElement(CountsProbe, { owner: alpha, agency: false }));
+    await page.render(createElement(CountsProbe, { owner: alpha, agency: true }));
+    await online();
+    const bravo = ownerOf('bravo', asks);
+    await page.render(createElement(CountsProbe, { owner: bravo, agency: true }));
     await settle();
-    await page.render(createElement(KeysProbe, { client: clientOf('bravo') }));
+    await online();
+    const of = (business: string): number[] =>
+      COUNTS.map((end) => asks.filter((path) => path === `/api/b/${business}${end}`).length);
+    expect([of('alpha'), of('bravo')]).toEqual([
+      [1, 1],
+      [1, 1],
+    ]);
+  });
+
+  it('a business switch asks the refused keys again, once', async () => {
+    const asks: string[] = [];
+    const alpha = ownerOf('alpha', asks);
+    const page = await mount(createElement(KeysProbe, { client: alpha.client }));
+    live.push(page);
     await settle();
-    expect(asks.filter((path) => path.endsWith(KEYS))).toHaveLength(2);
+    await page.render(createElement(KeysProbe, { client: alpha.client, agency: false }));
+    await page.render(createElement(KeysProbe, { client: alpha.client }));
+    await settle();
+    await page.render(createElement(KeysProbe, { client: ownerOf('bravo', asks).client }));
+    await settle();
+    expect(asks.filter((path) => path.endsWith(KEYS))).toEqual([
+      `/api/b/alpha${KEYS}`,
+      `/api/b/bravo${KEYS}`,
+    ]);
   });
 });

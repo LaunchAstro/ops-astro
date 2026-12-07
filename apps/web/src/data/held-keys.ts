@@ -4,24 +4,28 @@
 // frame to hide what a person holds no key for (#2579): a menu item or tab
 // they cannot use is not drawn, rather than opened into a refusal. The server
 // stays the authority; this only decides what is offered. Until the answer
-// lands (or if it fails) nothing is hidden, so a slow read never hides a page
-// the person may open.
+// lands (or if it fails, or is refused) nothing is hidden, so a slow read never
+// hides a page the person may open.
 
 import { useEffect, useState } from 'react';
 import type { CapabilitiesResult } from '../../../../packages/core-wire/src/index.ts';
-import type { OperationsClient } from '../operations/client.ts';
+import { isRefusal, type OperationsClient } from '../operations/client.ts';
 import { pageAt } from '../manifest.ts';
+import { noteRefused, wasRefused } from './refused-reads.ts';
 
 /** `collection:action` keys held, or null while not known. */
 export type HeldKeys = ReadonlySet<string> | null;
 
-/** Each client's keys, asked once when answered; a refused or failed read is asked again (#2617). */
+/** Each client's keys, asked once when answered; a failed read is asked again. */
 const askedBy = new WeakMap<OperationsClient, Promise<HeldKeys>>();
 
 function keysOf(client: OperationsClient): Promise<HeldKeys> {
+  // A refused read is kept for its owner (#2617): the keys stay unknown, not asked again.
+  if (wasRefused(client, 'session.capabilities')) return Promise.resolve(null);
   const known = askedBy.get(client);
   if (known !== undefined) return known;
   const asking = client.read<CapabilitiesResult>('session.capabilities', {}).then((answer) => {
+    if (isRefusal(answer)) noteRefused(client, 'session.capabilities');
     if (!('value' in answer)) throw new Error('no keys');
     return new Set(answer.value.grants.map((grant) => `${grant.collection}:${grant.action}`));
   });
