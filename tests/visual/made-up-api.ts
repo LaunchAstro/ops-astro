@@ -15,7 +15,6 @@ import type {
   AgentMineResult,
   AllowanceResult,
   CapabilitiesResult,
-  ClientListResult,
   CommandRefusal,
   InboxCountResult,
   InboxReadResult,
@@ -35,6 +34,7 @@ import type { ReadName } from '../../apps/web/src/operations/read-names.ts';
 import { ACCESS_READS, HARBOUR, MERIDIAN, MIA, NATHAN, OPERATIONS } from './made-up-access.ts';
 import { AGENT_READS } from './made-up-agent.ts';
 import { BIN_READS } from './made-up-bin.ts';
+import { CLIENT_READS } from './made-up-client-record.ts';
 import { DOCS_READS } from './made-up-docs.ts';
 import { AUTOMATION_HISTORY, AUTOMATION_REGISTRY } from './made-up-automations.ts';
 import { CONVERSATIONS, DIRECT_MESSAGES, messagesOf } from './made-up-chat.ts';
@@ -185,8 +185,7 @@ const READS = {
       conversation: { spentMinor: 940, heldMinor: 200 },
     },
   } satisfies AllowanceResult,
-  // The business's clients (C32), as the task's client field and the to-dos' client scope ask them.
-  'client.list': { ok: true, clients: [HARBOUR, MERIDIAN] } satisfies ClientListResult,
+  ...CLIENT_READS,
   'chat.conversations': CONVERSATIONS,
   // Answered by the conversation asked for (below); this is the direct one's.
   'chat.messages': DIRECT_MESSAGES,
