@@ -107,7 +107,7 @@ import { taskDependencyAdmission, useTaskDependencies } from '../data/board-live
 import { usePresence } from '../data/presence.ts';
 import { TaskPresence, useShowOnPage } from '../views/presence.tsx';
 import { useFreshOnPage } from '../views/freshness.tsx';
-import { usePaneSay, type HeldWords } from '../views/pane-words.ts';
+import { useFailedTaskReads, usePaneSay, type HeldWords } from '../views/pane-words.ts';
 import type { DecisionNote } from '../views/proposals.tsx';
 import { keepsClosure } from '../views/gate-controls.tsx';
 import { ConflictNotice, MovedNotice, UnsavedBar, changedSince } from './task/Notices.tsx';
@@ -185,7 +185,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [draft, setDraft] = useState<Draft | null>(null);
   // Lost writes' operation ids, kept above the read for this task and grant (#461).
   const operations = useRef<Held>({});
-  const { state, reload, live, refresh, own, now } = useRead<TaskReadResult>({
+  const { state, reload, live, refresh, own } = useRead<TaskReadResult>({
     grantKey: props.grantKey,
     run: timerRead.run,
     deps: [props.taskKey, props.changes ?? 0],
@@ -221,10 +221,9 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [commentEdit, setCommentEdit] = useHeld<RowEdit>(identity, denied);
   const [proposeDraft, setProposeDraft] = useHeld<ProposeDraft>(identity, denied);
   const [topUpNote, setTopUpNote] = useHeld<TopUpNote>(identity, denied);
-  const say = usePaneSay(
-    useHeld<HeldWords>(identity, denied),
-    () => now().failures + timerRead.refusals(),
-  );
+  const read = state.outcome === 'ready' && 'task' in state.value ? state.value.task : undefined;
+  const failed = useFailedTaskReads(client.businessKey, [props.taskKey, read?.id, read?.key]);
+  const say = usePaneSay(useHeld<HeldWords>(identity, denied), failed);
   const [perspective, setPerspective] = useHeld<Perspective>(identity, denied);
   const [showAllTime, setShowAllTime] = useHeld<boolean>(identity, denied);
   const [showFinished, setShowFinished] = useHeld<boolean>(identity, denied);

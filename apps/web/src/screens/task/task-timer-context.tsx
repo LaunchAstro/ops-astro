@@ -18,7 +18,6 @@ import { Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { tabOwnerGeneration } from '../../session/token.ts';
 import { TaskTimer, type TimerState, type TimerTask } from './task-timer.ts';
-import type { Seen } from './task-timer-types.ts';
 import { Elapsed, TimedTask, type TimerTaskDoor } from './task-timer-clock.tsx';
 
 export { Elapsed, type TimerTaskDoor } from './task-timer-clock.tsx';
@@ -140,21 +139,14 @@ export function useTimerRead(client: OperationsClient, key: string) {
       reader.active = false;
     };
   }, [reader]);
-  // Refusals of this page's own task reads as they arrive, superseded ones too:
-  // the Agent pane's words go with them (#2636, `pane-words.ts`).
-  const refused = useRef(0);
-  const seen: Seen = (own) => {
-    if ('refused' in own) refused.current += 1;
-    return own;
-  };
   const run = () =>
     timer === null
       ? client.read<import('../../../../../packages/core-wire/src/index.ts').TaskReadResult>(
           'task.read',
           { recordId: key },
         )
-      : timer.read(key, () => reader.active && latest.current === reader, seen);
-  return { run, changed: state.changed, refusals: () => refused.current };
+      : timer.read(key, () => reader.active && latest.current === reader);
+  return { run, changed: state.changed };
 }
 
 export function TaskTimerButton(props: {

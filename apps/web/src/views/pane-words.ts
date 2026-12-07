@@ -10,17 +10,18 @@
 // out when the page read again answers late, after the redrawn pane may have
 // sent a newer one; its answer must not replace the newer write's words. A
 // refused read of the task empties them and retires every write begun before
-// it. The words are held with a count of the task's failed reads as it stood
-// when their write began, and drawn only while the count is unchanged: the
-// refusals and outages the read accepts, and every refusal one of the page's
-// own task reads gets, though a newer read's answer is drawn in its place
-// (`useTimerRead`). Both rise as the answer arrives, before any render, so
-// this holds whatever React draws: a refused page that the next answer
-// replaces before it is ever drawn still empties them, and an older write's
-// answer sets none that can be drawn. An outage empties them too, as on main,
-// where the reread lost them.
+// it, whatever follows the refusal. The words are held with the count of the
+// task's failed reads (`read-failures.ts`: every refusal or outage the tab's
+// client is answered for a read of the task, by any reader, counted as it
+// arrives) as it stood when their write began, and drawn only while the count
+// is unchanged; the page draws again as it rises. Nothing a reader does with
+// the answer after (draws it or not, turns it away, joins it to a newer read's,
+// batches it with a later one) changes the count, so a write begun before it
+// sets no words that can be drawn, and words it set are not drawn again. An
+// outage retires them too, as on main, where the reread lost them.
 
-import { useRef } from 'react';
+import { useRef, useSyncExternalStore } from 'react';
+import { failedReads, onFailedRead } from '../operations/read-failures.ts';
 import type { Settlement } from '../records/use-command.ts';
 
 /** The pane's words on its last write: a refusal, or a wait on a second person. */
@@ -82,6 +83,22 @@ const AWAITING =
   'Your write-off is recorded. Above the four-eyes threshold a second person approves it too.';
 const STOP_AWAITING =
   'Your top-up is recorded. Above the four-eyes threshold it applies when a second person approves the same amount.';
+
+/**
+ * The count of failed reads of one task in this business, under every name the
+ * page has known it by (its address, then its id and key); the page draws again
+ * as it rises.
+ */
+export function useFailedTaskReads(
+  businessKey: string,
+  names: readonly (string | null | undefined)[],
+): () => number {
+  const known = useRef(new Set<string>());
+  for (const name of names) if (typeof name === 'string') known.current.add(name);
+  const count = (): number => failedReads(businessKey, 'task.read', known.current);
+  useSyncExternalStore(onFailedRead, count);
+  return count;
+}
 
 /** What the pane says on a write's answer, or null when it says nothing. */
 export function wordsOf(settlement: Settlement): PaneWords | null {

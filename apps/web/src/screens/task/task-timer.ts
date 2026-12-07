@@ -4,8 +4,6 @@ import type { CallResult, CommandOutcome, OperationsClient } from '../../operati
 import { settle, type Settlement } from '../../records/use-command.ts';
 import type {
   Attempt,
-  ReadFlight,
-  Seen,
   TimerBinding,
   TimerCustody,
   TimerState,
@@ -14,6 +12,11 @@ import type {
 import { refusedAsRunning, runningElsewhere, unheld } from './task-timer-recover.ts';
 export type { TimerState, TimerTask } from './task-timer-types.ts';
 
+interface ReadFlight {
+  readonly ticket: number;
+  readonly keys: Set<string>;
+  answer: Promise<CallResult<TaskReadResult>> | null;
+}
 const initial = (): TimerState => ({
   binding: null,
   attempt: null,
@@ -204,10 +207,10 @@ export class TaskTimer {
     };
   }
   /** Captured before transport: a pre-Start idle answer cannot erase a newer binding. */
-  read(key: string, current: () => boolean, seen?: Seen): Promise<CallResult<TaskReadResult>> {
+  read(key: string, current: () => boolean): Promise<CallResult<TaskReadResult>> {
     const keys = new Set([key]);
     this.readers.add(keys);
-    return this.readTask(key, current, keys, seen).finally(() => {
+    return this.readTask(key, current, keys).finally(() => {
       this.readers.delete(keys);
       for (const flight of this.readFloors.values())
         if (![...this.readers].some((reader) => [...flight.keys].some((id) => reader.has(id))))
@@ -218,7 +221,6 @@ export class TaskTimer {
     key: string,
     current: () => boolean,
     keys: Set<string>,
-    seen?: Seen,
   ): Promise<CallResult<TaskReadResult>> {
     const version = this.version;
     const ticket = ++this.readVersion;
@@ -229,7 +231,7 @@ export class TaskTimer {
     const latest: ReadFlight = {
       ticket,
       keys,
-      answer: this.client.read<TaskReadResult>('task.read', { recordId: key }).then(seen),
+      answer: this.client.read<TaskReadResult>('task.read', { recordId: key }),
     };
     for (const identity of keys) this.readFloors.set(identity, latest);
     const result = await this.readLatest(keys, latest);
