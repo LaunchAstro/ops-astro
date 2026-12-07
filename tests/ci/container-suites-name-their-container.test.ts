@@ -43,20 +43,25 @@ const READERS: Readonly<Record<string, string>> = {
 const REFUSE = 'refuseWithoutFixtureContainer';
 const SHARED = 'tests/support/fixture-container.ts';
 
+/** Whether `specifier`, imported by `suite`, is the shared module: a `.` path to it, never a package. */
+const fromShared = (suite: string, specifier: string): boolean =>
+  specifier.startsWith('.') && relative(ROOT, resolve(ROOT, dirname(suite), specifier)) === SHARED;
+
 /**
  * Whether a suite runs the shared refusal when it loads: imported from the
  * shared module and called as a statement of the module itself, read from its
  * syntax tree, so a call in a comment, a string or a function is none (Sol's
  * S2665-1 on 164367d). The import is resolved from the suite's own folder, as
  * `importGraph` resolves it, so a module elsewhere ending the same way is not
- * the shared one (S2665-2 on a39972b).
+ * the shared one (S2665-2 on a39972b), and only a `.` specifier is a path, as
+ * there: a bare one is a package (S2666-1 on fb5efb1).
  */
 function refusesAtTop(suite: string, source: string): boolean {
   const { body } = parseAst(source, { lang: 'ts' });
   const imported = body.some(
     (node) =>
       node.type === 'ImportDeclaration' &&
-      relative(ROOT, resolve(ROOT, dirname(suite), String(node.source.value))) === SHARED &&
+      fromShared(suite, String(node.source.value)) &&
       node.specifiers.some(
         (one) =>
           one.type === 'ImportSpecifier' &&
@@ -179,11 +184,16 @@ describe('the refusal is a statement the suite runs when it loads', () => {
       `import { refuseWithoutFixtureContainer } from "./sol-planted/support/fixture-container.ts";\n${CALL}`,
     ],
     [
+      'imported as a bare package from a suite beside the shared module',
+      `import { refuseWithoutFixtureContainer } from "fixture-container.ts";\n${CALL}`,
+      'tests/support/planted-refusal.test.ts',
+    ],
+    [
       'imported by a path that resolves outside tests/support',
       `import { refuseWithoutFixtureContainer } from "../../support/fixture-container.ts";\n${CALL}`,
     ],
-  ])('refuses one %s', (_where, source) => {
-    expect(refusesAtTop(SUITE_AT, source)).toBe(false);
+  ])('refuses one %s', (_where, source, suite = SUITE_AT) => {
+    expect(refusesAtTop(suite, source)).toBe(false);
   });
 
   it('refuses a suite reaching a named reader without it, and passes one with it', () => {
