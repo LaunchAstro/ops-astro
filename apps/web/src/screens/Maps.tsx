@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The business's maps. With none yet, the page says in plain words what a map is for the
-// team (#2583, owner round 1 Q5), never the name of a developer's tool.
+// team (#2583, the owner's choice), never the name of a developer's tool.
 import type { ReactElement } from 'react';
 import { Empty } from '@launchastro/ui';
 import type { MapListResult } from '../../../../packages/core-wire/src/index.ts';

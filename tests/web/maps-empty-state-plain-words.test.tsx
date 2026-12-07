@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #2583, the Maps half (owner, round 1 Q5): an administrator who opens Maps with none yet reads
+// #2583, the Maps half (the owner's choice): an administrator who opens Maps with none yet reads
 // in plain words what a map is for the team, never a developer's skill name.
 
 import { expect, it } from 'vitest';
