@@ -596,8 +596,30 @@
   font: var(--type-small);
   letter-spacing: var(--type-small-tracking);
   text-transform: var(--type-small-case);
+  cursor: pointer;
+}
+.appbar__timer:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+/* The task the timer runs on, named beside Stop; a click opens it. */
+.appbar__timertask {
+  display: inline-block;
+  min-width: 0;
+  margin-inline: 0.5rem;
+  vertical-align: middle;
+  max-width: 16rem;
+  overflow: hidden;
+  color: var(--on-dark);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-decoration: none;
+}
+.appbar__timertask:hover {
+  text-decoration: underline;
 }
 @media (width <= 900px) {
   .appbar {
@@ -614,6 +636,11 @@
   }
   .appbar__timer .appbar__label {
     display: none;
+  }
+  /* The timed task stays named, cut short: the bar is how a reader finds it. */
+  .appbar__timertask {
+    max-width: 7rem;
+    margin-inline: 0.25rem;
   }
   .appbar__timer {
     padding-inline: 0.45rem;

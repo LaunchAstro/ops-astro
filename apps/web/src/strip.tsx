@@ -10,6 +10,8 @@ import { AppStrip, PersonMenu, type StripClient, type StripSteps } from '@launch
 import { pathTo } from './routes.ts';
 import type { Session } from './session/token.ts';
 
+const taskHref = (key: string): string => pathTo('agency:task-detail', { key });
+
 export function FrameStrip(props: {
   readonly face: 'agency' | 'client';
   readonly identity: StripClient | null;
@@ -28,7 +30,7 @@ export function FrameStrip(props: {
     <AppStrip
       timer={
         session !== null && props.face === 'agency' && props.onSearch !== null ? (
-          <TaskTimerStrip onSelect={props.onSearch} />
+          <TaskTimerStrip onSelect={props.onSearch} open={{ href: taskHref, go: navigate }} />
         ) : undefined
       }
       face={props.face}

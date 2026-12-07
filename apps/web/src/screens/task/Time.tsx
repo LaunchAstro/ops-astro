@@ -10,7 +10,7 @@
 
 import { LATEST_TIME_ENTRIES, minutesText } from './time-format.ts';
 import { Totals, Fold } from './TimeSummary.tsx';
-import { TaskTimerButton } from './task-timer-context.tsx';
+import { Elapsed, TaskTimerButton, useTimerState } from './task-timer-context.tsx';
 import { useState, type KeyboardEvent, type ReactElement } from 'react';
 import type { TaskTimeView, TimeEntryView } from '../../../../../packages/core-wire/src/index.ts';
 import { useSignedInName } from '../../app-state.ts';
@@ -267,16 +267,27 @@ function TimeControls(props: {
   readonly log: (duration: string, operationId: string, done: (kind: string) => void) => void;
 }): ReactElement {
   const { busy, taskId, log } = props;
+  // While the timer runs on this task, a live clock stands where Log time was:
+  // no manual logging until it stops. The box stays mounted, hidden, so words
+  // typed before the start are still there after the stop.
+  const binding = useTimerState().state.binding;
+  const running = binding?.task.id === taskId ? binding.running : null;
   return (
     <div className="ttime__controls">
       <div className="ttime__timer">
         <span className="ttime__label">Timer</span>
         <TaskTimerButton task={props.task} busy={busy} />
       </div>
-      <div className="ttime__logging">
+      <div className="ttime__logging" hidden={running !== null}>
         <span className="ttime__label">Log time</span>
         <LogBox key={taskId} busy={busy} mint={props.mint} log={log} />
       </div>
+      {running === null ? null : (
+        <div className="ttime__logging">
+          <span className="ttime__label">Running</span>
+          <Elapsed startedAt={running.startedAt} className="ttime__clock" clock="panel" />
+        </div>
+      )}
     </div>
   );
 }
