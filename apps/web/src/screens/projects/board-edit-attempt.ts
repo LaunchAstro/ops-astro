@@ -65,6 +65,12 @@ function fields(value: unknown): boolean {
         new Date(due).toISOString().slice(0, 10) === due))
   );
 }
+/** The board's reopen reason, and the one written before the page was renamed Tasks (#2585), so an older saved attempt still recovers. */
+const REOPEN_REASONS: ReadonlySet<unknown> = new Set([
+  'Reopened from the Tasks board',
+  'Reopened from the Projects board',
+]);
+
 function attempt(value: unknown, id: string): value is BoardEditAttempt {
   if (
     !record(value) ||
@@ -81,9 +87,7 @@ function attempt(value: unknown, id: string): value is BoardEditAttempt {
     case 'task.complete':
       return keys(body, ['recordId']);
     case 'task.reopen':
-      return (
-        keys(body, ['recordId', 'reason']) && body['reason'] === 'Reopened from the Tasks board'
-      );
+      return keys(body, ['recordId', 'reason']) && REOPEN_REASONS.has(body['reason']);
     case 'task.update':
       return keys(body, ['recordId', 'fields']) && fields(body['fields']);
     case 'task.set_stage':

@@ -89,7 +89,8 @@ export const prefilledDraft = (prefill: Prefill): TaskDraft => ({
   category: prefill.category,
   owner: prefill.owner,
   why: prefill.why,
-  boardId: prefill.boardId,
+  // No project is filed from the screens (#2585), whatever the door names.
+  boardId: null,
   stage: prefill.stage,
   priority: prefill.priority,
 });
@@ -133,8 +134,11 @@ function readStored(storage: Storage | null, person: string): Stored | null {
 export function readDraft(storage: Storage | null, person: string): TaskDraft | null {
   const stored = readStored(storage, person);
   if (stored === null) return null;
-  const { attempt: _attempt, sessionGeneration: _generation, ...parsed } = stored;
-  return { ...emptyDraft(null), ...parsed };
+  const { attempt, sessionGeneration: _generation, ...parsed } = stored;
+  // A kept project goes (#2585), unless a Create already under way sent with
+  // it: that one finishes as its saved cursor recorded.
+  const underWay = typeof attempt?.id === 'string';
+  return { ...emptyDraft(null), ...parsed, boardId: underWay ? (parsed.boardId ?? null) : null };
 }
 
 /** The draft's Create whose outcome is not known yet, or null. */

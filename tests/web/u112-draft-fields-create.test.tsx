@@ -138,7 +138,7 @@ describe('Core 04 4: client scope is set before any content part', () => {
 });
 
 describe('Core 04 2: each door carries its page’s scope, never a fixed client', () => {
-  it('the Tasks board door carries the board’s client and project', () => {
+  it('the Tasks board door carries the board’s client, and the draft files no project', () => {
     const door = document.createElement('button');
     for (const [name, value] of Object.entries(
       boardDoor(`/projects/?board=${BOARD}&client=${CLIENT}`, true),
@@ -148,7 +148,7 @@ describe('Core 04 2: each door carries its page’s scope, never a fixed client'
     expect(page).toMatchObject({ from: 'Tasks', clientId: CLIENT, boardId: BOARD });
     expect(prefilledDraft(scopeOf(page).prefill!)).toMatchObject({
       clientId: CLIENT,
-      boardId: BOARD,
+      boardId: null,
       priority: null,
     });
   });
@@ -161,7 +161,7 @@ describe('Core 04 2: each door carries its page’s scope, never a fixed client'
     expect(doorContext(door)).not.toHaveProperty('boardId');
   });
 
-  it('New task from a task carries its client, project, stage and priority', () => {
+  it('New task from a task carries its client, stage and priority, never its project', () => {
     const task = taskStub({
       client: CLIENT,
       stage: 'trust',
@@ -169,7 +169,7 @@ describe('Core 04 2: each door carries its page’s scope, never a fixed client'
       board: { readable: true, id: BOARD, title: 'Website rebuild' },
     }) as unknown as InternalTaskDetail;
     const filed = prefilledDraft(scopeOf(taskContext(task)).prefill!);
-    expect(filed).toMatchObject({ clientId: CLIENT, boardId: BOARD, stage: 'trust', priority: 3 });
+    expect(filed).toMatchObject({ clientId: CLIENT, boardId: null, stage: 'trust', priority: 3 });
     expect(filed.why).toContain('priority P3 from the page');
   });
 

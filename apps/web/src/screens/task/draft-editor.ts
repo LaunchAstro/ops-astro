@@ -29,10 +29,10 @@ export interface DraftEditorProps {
 }
 /** An unnamed kept draft given the door's name goes where the door is: its client and project. */
 function namedAtDoor(kept: TaskDraft, door: Prefill, from: string): TaskDraft {
-  const { title, clientId, boardId } = door;
-  if (kept.clientId === clientId && kept.boardId === boardId) return { ...kept, title };
+  const { title, clientId } = door;
+  if (kept.clientId === clientId) return { ...kept, title };
   // Its guesses were made on another page, so they are not claimed for this one.
-  return { ...kept, title, clientId, boardId, from, why: null };
+  return { ...kept, title, clientId, boardId: null, from, why: null };
 }
 
 /** The kept draft as left, given the door's typed name if it has none; else a fresh one. */

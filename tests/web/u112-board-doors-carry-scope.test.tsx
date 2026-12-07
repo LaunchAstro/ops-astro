@@ -93,7 +93,7 @@ describe('Core 04 2: in the App, the board doors open the draft with that contex
     await app.view.type('#panel-draft-name', 'Filed from the toolbar');
     expect(readDraft(app.storage, PERSON)).toMatchObject({
       clientId: CLIENT,
-      boardId: BOARD,
+      boardId: null,
       stage: 'enquiries',
       priority: 2,
       category: 'seo',
@@ -108,7 +108,7 @@ describe('Core 04 2: in the App, the board doors open the draft with that contex
     expect(readDraft(app.storage, PERSON)).toMatchObject({
       title: 'Typed on a filtered board',
       clientId: CLIENT,
-      boardId: BOARD,
+      boardId: null,
       stage: 'enquiries',
       priority: 2,
     });
@@ -151,7 +151,7 @@ describe('a client’s project board, at the address the app writes for it', () 
       );
     await file(app);
     await app.view.type('#panel-draft-name', 'Filed on the client’s project');
-    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT, boardId: BOARD });
+    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT, boardId: null });
   });
 });
 
@@ -238,6 +238,6 @@ describe('a client’s empty project board, after a live change or a board denia
     expect(door()?.dataset['newTaskClientName']).toBe('Client B');
     await file(app);
     await app.view.type('#panel-draft-name', 'Filed on the project’s new client');
-    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT_B, boardId: BOARD });
+    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT_B, boardId: null });
   });
 });
