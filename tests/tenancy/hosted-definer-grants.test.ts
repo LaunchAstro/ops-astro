@@ -77,6 +77,12 @@ const APPLICATION_CONTRACT: readonly (readonly [string, string])[] = [
   ['public.take_lease(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,text)', 'ops_astro_app'],
 ];
 
+/** The migration under test, run again by the cases that plant what it must refuse. */
+const REVOKE = readFileSync(
+  new URL('../../migrations/20261207200000_definer_api_roles_revoke.sql', import.meta.url),
+  'utf8',
+);
+
 const NO_BUSINESS = '00000000-0000-0000-0000-000000000000';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -88,7 +94,7 @@ interface Definer {
 }
 
 // eslint-disable-next-line max-lines-per-function -- one hosted database's cases
-describe.skipIf(serverUrl === undefined)('#2657: public security definers, hosted', () => {
+describe.skipIf(serverUrl === undefined)('every public security definer, hosted-shaped', () => {
   let db: EmptyDatabase;
   let definers: readonly Definer[];
 
@@ -242,21 +248,44 @@ describe.skipIf(serverUrl === undefined)('#2657: public security definers, hoste
   });
 
   // Sol S2661-1: where the API roles do not exist (plain Postgres, the self-hosted
-  // server) the revoke does nothing and its closing check passes. They are the
-  // cluster's roles, made by this suite, so the migration's own text is run again
-  // here with each role named as one that exists nowhere; on this catalogue the
-  // planner asks the privilege before the role's existence.
+  // server) the revoke does nothing and its check passes. They exist here, so the
+  // migration runs again with each named as a role that exists nowhere.
   it('runs the revoke clean naming only API roles that do not exist', async () => {
     const absent = `absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
-    const text = readFileSync(
-      new URL('../../migrations/20261207200000_definer_api_roles_revoke.sql', import.meta.url),
-      'utf8',
-    )
-      .replaceAll("'anon'", `'${absent}_anon'`)
-      .replaceAll("'authenticated'", `'${absent}_authenticated'`)
-      .replaceAll("'service_role'", `'${absent}_service_role'`);
-    expect(text).not.toMatch(/'(anon|authenticated|service_role)'/u);
+    const text = REVOKE.replaceAll(
+      /\b(anon|authenticated|service_role)\b/gu,
+      (role) => `${absent}_${role}`,
+    );
+    expect(text).not.toMatch(/\b(anon|authenticated|service_role)\b/u);
     await expect(db.admin.execute(text)).resolves.toBeDefined();
+  });
+
+  // The closing check reads each definer's access list, so a right the revokes by
+  // name do not reach still stops the migration: each is planted, then rolled back.
+  it.each([
+    [
+      'a definer the revokes do not name, granted to anon',
+      `create function public.planted_definer() returns int language sql security definer as $$ select 1 $$;
+       revoke all on function public.planted_definer() from public;
+       grant execute on function public.planted_definer() to anon`,
+    ],
+    [
+      'a named definer granted to public',
+      'grant execute on function public.map_summary_refresh(uuid) to public',
+    ],
+    [
+      'a named definer granted to a role service_role inherits',
+      `create role planted_definer_runner nologin;
+       grant execute on function public.map_summary_refresh(uuid) to planted_definer_runner;
+       grant planted_definer_runner to service_role`,
+    ],
+  ])('fails the revoke where an API role may still run %s', async (_, plant) => {
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute(plant);
+        await execute(REVOKE);
+      }),
+    ).rejects.toThrow(/an API role may still run a public security definer/u);
   });
 
   it("answers the broker's fair share count as the broker's role", async () => {
