@@ -161,6 +161,7 @@ it('signed in again with a password, Settings draws nothing the earlier session 
   const { view, sessions, frames } = await signedIn(server);
   const held = new RegExp(
     `The business holds: .*${THRESHOLD.toLocaleString('en-AU')}|${THRESHOLD}`,
+    'u',
   );
   expect(view.text()).toMatch(held);
 
