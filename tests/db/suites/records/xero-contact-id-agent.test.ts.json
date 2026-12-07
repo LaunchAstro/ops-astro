@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Xero contact id and agents (#2643, register 38): an agent is refused under a delegation naming billing:manage, inside a record:write delegation for the client, and on a client with no agent edits on; each refusal writes nothing."
+}

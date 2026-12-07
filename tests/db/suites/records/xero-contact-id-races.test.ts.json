@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "Xero contact id races (#2643), on separate connections with the schedule seen in pg_stat_activity: one ContactID set on two clients at once lands exactly once and the loser is refused UNIQUE_VALUE_TAKEN; a set and a clear of one client queue and their kept changes chain; a billing:manage grant lapsing while the set waits refuses it and writes nothing."
+}

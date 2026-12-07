@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Xero contact id behind the first-client gate (#2643): with the gate shut on a real-data installation a billing:manage holder is refused GATE_SHUT naming the open item, a clear too, an agent is refused, and nothing is written."
+}
