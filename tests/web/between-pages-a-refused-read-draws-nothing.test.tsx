@@ -41,7 +41,6 @@ const task = (title: string) => ({
 });
 
 const ADA = 'Ada-only planted board task';
-const TODO = 'Ada-only planted to-do';
 const CLIENT_A = { clientId: '11111111-1111-4111-8111-111111111111', name: 'Client A' };
 const MIA = 'Mia-only planted board task';
 
@@ -51,8 +50,6 @@ interface ServerState {
   held: number;
   /** Board refusals that have answered. */
   refused: number;
-  /** Other reads held open, by the end of their path. */
-  hold: Set<string>;
 }
 
 /** The board as the server answers it: held open, refused (at once or after 35 s), or the person's own. */
@@ -81,7 +78,6 @@ function server() {
     board: 'answer',
     held: 0,
     refused: 0,
-    hold: new Set<string>(),
   };
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
@@ -95,13 +91,6 @@ function server() {
       return json({ ok: true });
     }
     if (url === `${SESSION_PATH}/end`) return json({ ok: true });
-    if ([...state.hold].some((end) => url.endsWith(end)))
-      return await new Promise<Response>(() => {});
-    if (url.endsWith('/task/todos'))
-      return json({
-        ok: true,
-        todos: [{ ...task(TODO), tags: [], waitingComments: 0, whoseMove: 'Team' }],
-      });
     if (url.endsWith('/task/board')) return await board(state);
     if (url.endsWith('/inbox/read')) return json({ ok: true, inbox: [] });
     if (url.endsWith('/inbox/count')) return json({ ok: true, owed: 0 });
@@ -114,7 +103,10 @@ function server() {
 }
 
 const views: Mounted[] = [];
+/** Frame watches, kept on until the test ends so every later check still sees later frames. */
+const observers: MutationObserver[] = [];
 afterEach(async () => {
+  for (const observer of observers.splice(0)) observer.disconnect();
   await Promise.all(views.splice(0).map((view) => view.unmount()));
 });
 
@@ -157,15 +149,17 @@ async function signedInAsAda(start = '/projects/') {
   return { api, sessions, view, move };
 }
 
-/** Every text the page draws from now on, frame by frame. */
+/** Every text the page draws from now on, frame by frame; read it as often as needed. */
 function watch(view: Mounted): () => string {
   const seen: string[] = [view.text()];
   const observer = new MutationObserver(() => {
     seen.push(view.text());
   });
   observer.observe(view.host, { subtree: true, childList: true, characterData: true });
+  observers.push(observer);
   return () => {
-    observer.disconnect();
+    // Take what is queued but not yet delivered, so a check never misses the last frame.
+    if (observer.takeRecords().length > 0) seen.push(view.text());
     return seen.join('\n');
   };
 }
@@ -182,6 +176,18 @@ async function signOutThenInAsMia(view: Mounted): Promise<void> {
   await view.click('form.signin__form button[type="submit"]');
   await lands();
 }
+
+it('the frame watch keeps watching after it is read, so a later check sees a later frame', async () => {
+  const { view } = await signedInAsAda('/inbox/');
+  const seen = watch(view);
+  expect(seen()).not.toContain('FORBIDDEN-LATER-FRAME');
+  await act(() => {
+    view.host.append(
+      Object.assign(document.createElement('p'), { textContent: 'FORBIDDEN-LATER-FRAME' }),
+    );
+  });
+  expect(seen()).toContain('FORBIDDEN-LATER-FRAME');
+});
 
 it('Tasks, the inbox, then Tasks reads the board afresh: nothing from the first visit is drawn', async () => {
   const { api, view, move } = await signedInAsAda();
