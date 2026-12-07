@@ -2,7 +2,11 @@
 import { act, useState } from 'react';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { Comments, type CommentDraft } from '../../apps/web/src/screens/task/Comments.tsx';
-import type { InternalCommentView, PersonListResult } from '../../packages/core-wire/src/index.ts';
+import type {
+  HistoryEntry,
+  InternalCommentView,
+  PersonListResult,
+} from '../../packages/core-wire/src/index.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 
 export const ADA = '00000000-0000-4000-8000-000000000011';
@@ -57,6 +61,7 @@ export interface HarnessProps {
   readonly grantKey?: string;
   readonly revision?: number;
   readonly comments?: readonly InternalCommentView[];
+  readonly history?: readonly HistoryEntry[];
   readonly posted?: () => void;
   readonly refused?: (because: string) => void;
 }
@@ -70,6 +75,7 @@ export function Harness(props: HarnessProps) {
       recordId={props.recordId ?? 'task-one'}
       revision={props.revision ?? 4}
       comments={props.comments ?? []}
+      {...(props.history === undefined ? {} : { history: props.history })}
       draft={draft}
       onDraft={onDraft}
       refusal={closed}

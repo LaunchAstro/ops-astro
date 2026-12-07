@@ -806,6 +806,7 @@ function TeamComments(props: LoadedProps): ReactElement {
       grantKey={props.grantKey}
       client={client}
       comments={task.comments}
+      history={task.history}
       recordId={task.id}
       revision={task.revision}
       refusal={props.commentRefusal}

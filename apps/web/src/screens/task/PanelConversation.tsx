@@ -39,6 +39,7 @@ export function PanelConversation(props: PanelConversationProps): ReactElement {
       scope="panel"
       client={props.client}
       comments={task.comments}
+      history={task.history}
       recordId={task.id}
       revision={task.revision}
       refusal={held.refusal}

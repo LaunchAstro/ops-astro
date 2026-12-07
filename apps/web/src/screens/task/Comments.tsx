@@ -58,7 +58,10 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { CountBadge, TabPanel, TabStrip } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
-import type { InternalCommentView } from '../../../../../packages/core-wire/src/index.ts';
+import type {
+  HistoryEntry,
+  InternalCommentView,
+} from '../../../../../packages/core-wire/src/index.ts';
 import { useCommentCustody } from './comment-custody-context.tsx';
 import type { CommentCustody, CommentHold, PendingComment } from './comment-custody.ts';
 import { PanelDoorButton, type ConversationTab, type PanelOpener } from './Perspectives.tsx';
@@ -81,6 +84,12 @@ export interface CommentsProps {
    * is drawn by `SharedTaskDetail.tsx`, which never mounts this box.
    */
   readonly comments: readonly InternalCommentView[];
+  /**
+   * The task's history, which names each actor this reader may see (#2580).
+   * A comment carries its author's actor id, not a person id, so this is where
+   * its name comes from.
+   */
+  readonly history?: readonly HistoryEntry[];
   readonly recordId: string;
   /** The revision the comment is written against. `task.comment` does not move it. */
   readonly revision: number;
@@ -226,11 +235,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
         tab={tab}
         actions={{
           ...rows.actions,
-          authors: new Map(
-            draft.people.own && draft.people.state.outcome === 'ready'
-              ? draft.people.state.value.persons.map((person) => [person.personId, person.name])
-              : [],
-          ),
+          authors: authorNames(draft.people, props.history ?? []),
         }}
         onTab={draft.onTab}
       />
@@ -411,6 +416,23 @@ function heldDraft(hostDraft: CommentDraft, held: PendingComment): CommentDraft 
     mentions: held.mentions ?? [],
     pending: held,
   };
+}
+
+/** Names by person id (the people read) and by actor id (the history), for the author lines. */
+function authorNames(
+  people: ReturnType<typeof useInternalTaskMentions>,
+  history: readonly HistoryEntry[],
+): ReadonlyMap<string, string> {
+  const names = new Map<string, string>(
+    people.own && people.state.outcome === 'ready'
+      ? people.state.value.persons.map((person) => [person.personId, person.name])
+      : [],
+  );
+  for (const entry of history) {
+    if (entry.actorId !== null && entry.actorName !== null)
+      names.set(entry.actorId, entry.actorName);
+  }
+  return names;
 }
 
 /** The editable draft and the exact held attempt share one audience and recipient vocabulary. */
