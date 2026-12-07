@@ -8,9 +8,11 @@
 //
 // Only the latest write the holder has seen begin may set them. A write still
 // out when the page read again answers late, after the redrawn pane may have
-// sent a newer one; its answer must not replace the newer write's words.
+// sent a newer one; its answer must not replace the newer write's words. A
+// refused read of the task empties them and retires every write begun before
+// it, so no answer of one sets them again.
 
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import type { Settlement } from '../records/use-command.ts';
 
 /** The pane's words on its last write: a refusal, or a wait on a second person. */
@@ -32,9 +34,14 @@ export interface PaneSay {
 /** The words over a hold (`useHeld` on the task page, `useState` in a pane alone). */
 export function usePaneSay(
   held: readonly [PaneWords | null, (next: PaneWords | null) => void],
+  denied = false,
 ): PaneSay {
   const latest = useRef(0);
   const [said, set] = held;
+  // As the refusal commits: every write begun before it is no longer the latest.
+  useLayoutEffect(() => {
+    if (denied) latest.current += 1;
+  }, [denied]);
   return {
     said,
     begin: () => (latest.current += 1),
