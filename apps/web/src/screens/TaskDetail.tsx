@@ -107,7 +107,7 @@ import { taskDependencyAdmission, useTaskDependencies } from '../data/board-live
 import { usePresence } from '../data/presence.ts';
 import { TaskPresence, useShowOnPage } from '../views/presence.tsx';
 import { useFreshOnPage } from '../views/freshness.tsx';
-import type { PaneWords } from '../views/agent-pane.tsx';
+import { usePaneSay, type PaneWords } from '../views/pane-words.ts';
 import type { DecisionNote } from '../views/proposals.tsx';
 import { keepsClosure } from '../views/gate-controls.tsx';
 import { ConflictNotice, MovedNotice, UnsavedBar, changedSince } from './task/Notices.tsx';
@@ -221,7 +221,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [commentEdit, setCommentEdit] = useHeld<RowEdit>(identity, denied);
   const [proposeDraft, setProposeDraft] = useHeld<ProposeDraft>(identity, denied);
   const [topUpNote, setTopUpNote] = useHeld<TopUpNote>(identity, denied);
-  const [said, setSaid] = useHeld<PaneWords>(identity, denied);
+  const say = usePaneSay(useHeld<PaneWords>(identity, denied));
   const [perspective, setPerspective] = useHeld<Perspective>(identity, denied);
   const [showAllTime, setShowAllTime] = useHeld<boolean>(identity, denied);
   const [showFinished, setShowFinished] = useHeld<boolean>(identity, denied);
@@ -260,8 +260,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
                   draft={held}
                   note={note}
                   onDecided={setNote}
-                  said={said}
-                  onSaid={setSaid}
+                  say={say}
                   commentRefusal={commentRefusal}
                   onCommentRefused={setCommentRefusal}
                   proposeRefusal={proposeRefusal}

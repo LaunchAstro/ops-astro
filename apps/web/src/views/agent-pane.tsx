@@ -37,6 +37,7 @@ import type {
 } from '../../../../packages/core-wire/src/index.ts';
 import { pathTo } from '../routes.ts';
 import type { Settlement } from '../records/use-command.ts';
+import { usePaneSay, wordsOf, type PaneSay, type PaneWords } from './pane-words.ts';
 import { useStepUpHold } from './step-up-hold.ts';
 import { useMoneyCommand, type StepUpAsk } from '../records/use-money-command.ts';
 import { closedNote, refusesRecipient, type DecisionNote } from './gate-controls.tsx';
@@ -81,18 +82,9 @@ export interface AgentSectionProps {
   readonly onStepUp?: (open: true | null) => void;
   /**
    * What the pane said about its own last write, held by the task page above
-   * its read (#2636): the reread that write starts draws the page as loading,
-   * which unmounts the pane. Without a host the pane holds them itself.
+   * its read (`pane-words.ts`, #2636). Without a host the pane holds them itself.
    */
-  readonly said?: PaneWords | null;
-  readonly onSaid?: (words: PaneWords | null) => void;
-}
-
-/** The pane's words on its last write: a refusal, or a wait on a second person. */
-export interface PaneWords {
-  readonly refusal: string | null;
-  readonly awaiting: string | null;
-  readonly stopAwaiting: string | null;
+  readonly say?: PaneSay;
 }
 
 export interface AgentControls extends StopControls, UnknownControls {
@@ -112,46 +104,37 @@ export interface AgentControls extends StopControls, UnknownControls {
   readonly stepUp: StepUpAsk | null;
 }
 
-/** The `detail.state` a command's answer carries, if any. */
-const stateOf = (value: unknown): unknown =>
-  typeof value === 'object' && value !== null
-    ? (value as { readonly detail?: Readonly<Record<string, unknown>> }).detail?.['state']
-    : undefined;
-
-const AWAITING =
-  'Your write-off is recorded. Above the four-eyes threshold a second person approves it too.';
-const STOP_AWAITING =
-  'Your top-up is recorded. Above the four-eyes threshold it applies when a second person approves the same amount.';
-
-/** What the pane says on a write's answer, or null when it says nothing. */
-function wordsOf(settlement: Settlement): PaneWords | null {
-  const state = settlement.kind === 'ok' ? stateOf(settlement.value) : undefined;
-  const words = {
-    refusal: settlement.kind === 'ok' ? null : settlement.because,
-    awaiting: state === 'awaiting_second_approver' ? AWAITING : null,
-    stopAwaiting: state === 'awaiting_second' ? STOP_AWAITING : null,
+/**
+ * A write begins, and its answer settles: said only if no later write has
+ * begun (`pane-words.ts`), then the task is read again.
+ */
+function settler(
+  words: PaneSay,
+  hold: (settled: Settlement, decision?: boolean) => void,
+  onChanged: () => void,
+) {
+  return (decision = false) => {
+    const write = words.begin();
+    return (settlement: Settlement): void => {
+      hold(settlement, decision);
+      words.say(write, wordsOf(settlement));
+      onChanged();
+    };
   };
-  return words.refusal === null && words.awaiting === null && words.stopAwaiting === null
-    ? null
-    : words;
 }
 
 /** The pane's controls on the real commands, each ending in a reread. */
 function useAgentControls(props: AgentSectionProps): AgentControls {
   const money = useMoneyCommand(props.client);
   const { busy, run, stepUp } = money;
-  const own = useState<PaneWords | null>(null);
-  const [said, setSaid] = props.onSaid === undefined ? own : [props.said ?? null, props.onSaid];
-  const hold = useStepUpHold(props, money);
-  const settle = (settlement: Settlement, decision = false): void => {
-    hold(settlement, decision);
-    setSaid(wordsOf(settlement));
-    props.onChanged();
-  };
+  const own = usePaneSay(useState<PaneWords | null>(null));
+  const words = props.say ?? own;
+  const settled = settler(words, useStepUpHold(props, money), props.onChanged);
   const decide: AgentControls['decide'] = (gate, decision, recipientPersonId) => {
     if (busy || props.note?.closed === true) return;
     props.onDecided(null);
     const exact = { gateId: gate.gateId, versionId: gate.versionId, decision };
+    const settle = settled(true);
     run(
       (client) =>
         client.mutate('task.decide', {
@@ -163,7 +146,7 @@ function useAgentControls(props: AgentSectionProps): AgentControls {
         if (settlement.kind === 'closed' && !refusesRecipient(settlement)) {
           props.onDecided(closedNote(props.proposals, gate.gateId, settlement.because));
         }
-        settle(settlement, true);
+        settle(settlement);
       },
     );
   };
@@ -176,12 +159,12 @@ function useAgentControls(props: AgentSectionProps): AgentControls {
           lineageId,
           reason: 'Cancelled from the Agent pane.',
         }),
-      settle,
+      settled(),
     );
   };
-  const send = (call: Call): void => run(call, settle);
+  const send = (call: Call): void => run(call, settled());
   const acts = { ...unknownControls(props, busy, send), ...stopControls(props, busy, send) };
-  const { refusal = null, awaiting = null, stopAwaiting = null } = said ?? {};
+  const { refusal = null, awaiting = null, stopAwaiting = null } = words.said ?? {};
   return { busy, refusal, decide, cancel, awaiting, stopAwaiting, stepUp, ...acts };
 }
 
