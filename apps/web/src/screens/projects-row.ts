@@ -15,7 +15,8 @@
 // plain click opens the task beside the board in the dock task panel
 // (MP-4-8), or its page where the screen has no panel.
 // The hover box's timer starts the reader's own clock with `time.start`
-// (MP-4-6, U19), the one clock the task page's time section also reads.
+// (MP-4-6, U19), the one clock the task page's time section also reads; the
+// row it runs on is marked, and its Stop sends `time.stop` through that clock.
 // `dueTone` judges a due date against the reader's own day.
 
 import type { BoardRow, ProjectRow, RowActions } from '@launchastro/ui';
@@ -108,9 +109,13 @@ export function rowActions(options: {
 }
 
 function timerAction(timer: TaskTimer | null | undefined): RowActions {
-  const state = timer?.snapshot();
-  if (timer === null || timer === undefined || state?.attempt !== null || state.binding !== null)
-    return {};
+  if (timer === null || timer === undefined) return {};
+  const { attempt, binding } = timer.snapshot();
+  if (binding !== null) {
+    const timing = { timing: binding.task.id };
+    return attempt === null ? { ...timing, onStopTimer: (row) => timer.stop(row.id) } : timing;
+  }
+  if (attempt !== null) return {};
   return { onStartTimer: (row) => timer.start({ id: row.id, key: row.key, title: row.name }) };
 }
 

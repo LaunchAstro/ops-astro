@@ -9,7 +9,8 @@
 // Shift-click opens it beside at once. The hover box holds the timer (only
 // when the page can start one), add subtask, and the door to where the work
 // lives with its in-app or external mark. Modified clicks keep the link's own
-// behaviour, so middle-click still opens the page.
+// behaviour, so middle-click still opens the page. The row the reader's timer
+// runs on shows a pulsing dot beside its name and its own Stop, always in view.
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { ProjectRow, RowActions } from '../board/projects.ts';
@@ -43,8 +44,39 @@ export function ProjectName(props: ProjectNameProps): ReactElement {
         />
       )}
       <NameOrRename row={row} href={href} {...(actions === undefined ? {} : { actions })} />
+      {actions?.timing === row.id ? <Running row={row} actions={actions} /> : null}
       {actions === undefined ? null : <Routes row={row} href={href} actions={actions} />}
     </div>
+  );
+}
+
+/** The running timer's dot, and Stop when the page can stop it. */
+function Running(props: { readonly row: ProjectRow; readonly actions: RowActions }): ReactElement {
+  const { row, actions } = props;
+  return (
+    <>
+      <span
+        className="cbd__timing"
+        data-timing
+        role="img"
+        aria-label="Timer running"
+        title="Timer running"
+      />
+      {actions.onStopTimer === undefined ? null : (
+        <button
+          className="btn btn--secondary cbd__stop"
+          type="button"
+          data-timer-stop
+          aria-label={`Stop the timer on ${row.name}`}
+          onClick={() => {
+            actions.onStopTimer?.(row);
+          }}
+        >
+          <Icon name="stop" size="xs" />
+          Stop
+        </button>
+      )}
+    </>
   );
 }
 

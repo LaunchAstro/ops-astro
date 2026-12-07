@@ -83,6 +83,10 @@ export interface RowActions {
   };
   /** The hover box's timer; drawn only when the page can start one. */
   readonly onStartTimer?: (row: ProjectRow) => void;
+  /** The id of the row whose task the reader's timer is running on: that row alone shows the pulsing dot. */
+  readonly timing?: string;
+  /** Stop on the running row; drawn only there, and only when the page can stop it. */
+  readonly onStopTimer?: (row: ProjectRow) => void;
   /** The people the assignee editor offers (MP-5-10); none, no assignee editor. */
   readonly people?: readonly PersonOption[];
   /** The assignee chosen in place: a person's id, or null to leave it unassigned. */

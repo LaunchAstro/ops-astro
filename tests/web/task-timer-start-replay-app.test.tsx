@@ -28,7 +28,7 @@ it('fresh App realm replays ID-only Start recovery after task denial and freezes
   await second.view.click(RETRY);
   await second.tick();
   expect(world.writes()[1]).toEqual(intent);
-  expect(second.view.find(`${STRIP} [data-timer]`)?.textContent).toContain('Task unavailable');
+  expect(second.view.find(STRIP)?.textContent).toContain('Task unavailable');
   expect(second.view.text()).not.toContain('Alpha work');
   expect(second.storage.getItem(TIMER)).not.toContain('Alpha work');
   await second.view.click(`${STRIP} [data-timer]`);
@@ -65,7 +65,7 @@ it('App Start replay settlement keeps a newer read denial instead of its capture
     expect(first.view.text()).not.toContain('Alpha work');
     await first.act(release);
     await first.tick();
-    expect(first.view.find(`${STRIP} [data-timer]`)?.textContent).toContain('Task unavailable');
+    expect(first.view.find(STRIP)?.textContent).toContain('Task unavailable');
     expect(first.view.text()).not.toContain('Alpha work');
     expect(first.view.text()).not.toContain('Timer-A');
     expect(first.storage.getItem(TIMER)).not.toContain('Alpha work');

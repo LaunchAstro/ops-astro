@@ -364,6 +364,9 @@
   gap: 0.4rem;
   min-width: 0;
 }
+.ttime__logging[hidden] {
+  display: none;
+}
 .ttime__label {
   font: var(--type-data);
   color: var(--text-muted);
@@ -394,6 +397,16 @@
 }
 .ttime__log > .btn {
   flex: none;
+}
+/* The running timer's clock, where Log time stands while it runs. */
+.ttime__clock {
+  display: flex;
+  align-items: center;
+  padding: var(--s-2) 0.65rem;
+  border: 1px solid var(--border);
+  font: var(--type-body);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 @media (width <= 400px) {
   .ttime__controls {

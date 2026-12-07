@@ -66,7 +66,10 @@ it('a refused Start shows Stop for the own timer on an unreadable task, and Stop
   expect(sent).toHaveLength(0);
   await view.click('button.btn[data-timer]');
   await settle();
-  expect(view.find('.appbar__timer')?.textContent).toContain('Stop · Task unavailable');
+  expect(view.find('.appbar__timer')?.textContent).toContain('Stop');
+  expect(view.find('[data-task-timer-task]')?.textContent).toBe('Task unavailable');
+  // No key to open, so the name is words, not a link.
+  expect(view.find('a[data-task-timer-task]')).toBeNull();
   const elapsed = view.find('[data-task-timer-elapsed]') as HTMLElement | null;
   expect(elapsed?.dataset['startedAt']).toBe(START);
   await view.click('.appbar__timer');

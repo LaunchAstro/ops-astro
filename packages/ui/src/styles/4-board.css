@@ -160,6 +160,31 @@
   gap: 0.6rem;
   min-width: 0;
 }
+/* The row the reader's timer runs on: a pulsing accent dot and its own Stop, always in view. */
+.cbd__timing {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: timing-pulse 1.4s ease-in-out infinite;
+}
+@keyframes timing-pulse {
+  50% {
+    opacity: 0.3;
+    transform: scale(0.75);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cbd__timing {
+    animation: none;
+  }
+}
+.cbd__stop {
+  flex: none;
+  height: 24px;
+  padding-inline: 0.5rem;
+}
 .cbd__nm {
   min-width: 0;
   overflow: hidden;

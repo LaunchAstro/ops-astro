@@ -9,7 +9,6 @@ import {
   useEffect,
   useMemo,
   useRef,
-  useState,
   useSyncExternalStore,
   type ReactElement,
   type ReactNode,
@@ -19,6 +18,9 @@ import { Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { tabOwnerGeneration } from '../../session/token.ts';
 import { TaskTimer, type TimerState, type TimerTask } from './task-timer.ts';
+import { Elapsed, TimedTask, type TimerTaskDoor } from './task-timer-clock.tsx';
+
+export { Elapsed, type TimerTaskDoor } from './task-timer-clock.tsx';
 
 const Context = createContext<TaskTimer | null>(null);
 export const useTaskTimer = (): TaskTimer | null => useContext(Context);
@@ -170,23 +172,10 @@ export function TaskTimerButton(props: {
   );
 }
 
-function Elapsed(props: { readonly startedAt: string }): ReactElement {
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const tick = setInterval(() => setNow(Date.now()), 1000);
-    return () => {
-      clearInterval(tick);
-    };
-  }, []);
-  const seconds = Math.max(0, Math.floor((now - Date.parse(props.startedAt)) / 1000));
-  return (
-    <span data-task-timer-elapsed data-started-at={props.startedAt}>
-      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
-    </span>
-  );
-}
-
-export function TaskTimerStrip(props: { readonly onSelect: () => void }): ReactElement {
+export function TaskTimerStrip(props: {
+  readonly onSelect: () => void;
+  readonly open?: TimerTaskDoor;
+}): ReactElement {
   const { timer, state } = useTimerState();
   const binding = state.binding;
   return (
@@ -209,10 +198,11 @@ export function TaskTimerStrip(props: { readonly onSelect: () => void }): ReactE
         ) : (
           <>
             <Icon name="stop" size="xs" />
-            Stop · {binding.task.title ?? binding.task.key ?? 'Task unavailable'}
+            Stop
           </>
         )}
       </button>
+      {binding === null ? null : <TimedTask task={binding.task} open={props.open} />}
       {binding?.running === null || binding === null ? null : (
         <Elapsed startedAt={binding.running.startedAt} />
       )}

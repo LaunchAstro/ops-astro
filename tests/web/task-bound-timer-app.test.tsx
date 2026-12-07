@@ -153,32 +153,31 @@ for (const inPanel of [false, true]) {
       });
     };
     const { view } = await timerApp({ ...world, fetch });
-    await view.click('[data-time-log-section] [data-timer]');
-    await tick();
     if (inPanel) {
       await view.click('main [data-panel-door="open"]');
       await tick();
     }
     if (inPanel) await view.type('#panel-comment-body', 'Private unsent comment');
     const comment = view.find('#panel-comment-body') as HTMLTextAreaElement | null;
+    // Log time is typed before the start: while the timer runs the box is hidden, never dropped.
     const field = `${inPanel ? '[data-task-panel]' : 'main [data-task]'} [data-time-log]`;
     await view.type(field, '25m private unsent work');
     const input = view.host.querySelector<HTMLInputElement>(field)!;
-    input.focus();
-    input.setSelectionRange(4, 11);
+    await view.click('[data-time-log-section] [data-timer]');
+    await tick();
+    expect(input.closest('[hidden]')).not.toBeNull();
     hold = true;
     await view.click('[data-task-timer-strip] [data-timer]');
     await tick();
     expect(releases.length).toBeGreaterThan(0);
     expect(view.host.querySelector(field)).toBe(input);
     expect(input.value).toBe('25m private unsent work');
-    expect(document.activeElement).toBe(input);
-    expect([input.selectionStart, input.selectionEnd]).toEqual([4, 11]);
     await act(() => {
       for (const release of releases) release();
     });
     expect(view.host.querySelector(field)).toBe(input);
     expect(input.value).toBe('25m private unsent work');
+    expect(input.closest('[hidden]')).toBeNull();
     if (inPanel) {
       expect(view.find('#panel-comment-body')).toBe(comment);
       expect(comment?.value).toBe('Private unsent comment');
