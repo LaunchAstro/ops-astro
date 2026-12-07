@@ -22,9 +22,10 @@
 // the board's Client facet), by the dock's gesture law when the Tasks panel
 // is registered (plain solos, shift stacks) and as a link when it is not. The
 // board names a row's client only where the reader's grants reach it, as
-// `client.list` does. Not drawn: a press walking to the client's record
-// (MP-10-1's), Portal, Docs, and counts of open work or waiting messages, which
-// no read serves yet.
+// `client.list` does. A press on a client's name walks into its record in the
+// panel (#2642, `clients/ClientRecord.tsx`), and All clients walks back. Not
+// drawn: Portal, Docs, and counts of open work or waiting messages, which no
+// read serves yet.
 //
 // Opened at a client (CS-7.29: an inbox group head's door, `/clients/?client=`),
 // the panel marks that client above the book, by the name the read gives. A
@@ -32,14 +33,15 @@
 // sentence that names nothing of it. Opened at another client, the panel asks
 // `client.list` again and marks nothing until that read answers.
 
-import { useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Icon, clientFacetId } from '@launchastro/ui';
 import type { ClientListResult, ClientView } from '../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../data/use-read.ts';
-import { isUnavailable, type CallResult, type OperationsClient } from '../operations/client.ts';
-import { useCommand } from '../records/use-command.ts';
+import type { CallResult, OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { pathTo } from '../routes.ts';
+import { AddClient } from './clients/add-client.tsx';
+import { ClientRecord } from './clients/ClientRecord.tsx';
 
 const initials = (name: string): string =>
   name
@@ -80,8 +82,12 @@ function ProjectsDoor(props: { readonly place: string; readonly label: string })
 const boardOf = (name: string): string =>
   `${pathTo('agency:projects-board')}?${new URLSearchParams({ f: clientFacetId(name) }).toString()}`;
 
-function ClientRow(props: { readonly client: ClientView }): ReactElement {
-  const { name } = props.client;
+function ClientRow(props: {
+  readonly client: ClientView;
+  readonly onOpen?: ((clientId: string) => void) | undefined;
+}): ReactElement {
+  const { name, clientId } = props.client;
+  const { onOpen } = props;
   return (
     <>
       <div className="clbook__row">
@@ -89,7 +95,20 @@ function ClientRow(props: { readonly client: ClientView }): ReactElement {
           {initials(name)}
         </span>
         <span className="clbook__who">
-          <span className="clbook__name">{name}</span>
+          {onOpen === undefined ? (
+            <span className="clbook__name">{name}</span>
+          ) : (
+            <button
+              className="btn btn--text clbook__name"
+              type="button"
+              aria-label={`Open ${name}'s record`}
+              onClick={() => {
+                onOpen(clientId);
+              }}
+            >
+              {name}
+            </button>
+          )}
         </span>
       </div>
       <ProjectsDoor place={boardOf(name)} label={`Open Tasks, ${name}'s work`} />
@@ -98,7 +117,10 @@ function ClientRow(props: { readonly client: ClientView }): ReactElement {
 }
 
 /** The book as `client.list` answered it: search, the count, and the rows. */
-export function Book(props: { readonly clients: readonly ClientView[] }): ReactElement {
+export function Book(props: {
+  readonly clients: readonly ClientView[];
+  readonly onOpen?: (clientId: string) => void;
+}): ReactElement {
   const [query, setQuery] = useState('');
   const shown = search(props.clients, query);
   const asked = query.trim();
@@ -129,7 +151,7 @@ export function Book(props: { readonly clients: readonly ClientView[] }): ReactE
         <ul className="clbook__list">
           {shown.map((client) => (
             <li key={client.clientId} className="clbook__item">
-              <ClientRow client={client} />
+              <ClientRow client={client} onOpen={props.onOpen} />
             </li>
           ))}
         </ul>
@@ -138,76 +160,11 @@ export function Book(props: { readonly clients: readonly ClientView[] }): ReactE
   );
 }
 
-interface AddClientProps {
-  readonly client: OperationsClient;
-  readonly onAdded: () => void;
-}
-
-/** The typed name through `client.create`, one attempt per name until it is answered. */
-function useAddClient(props: AddClientProps) {
-  const [name, setName] = useState('');
-  const { busy, because, run } = useCommand();
-  // Each typed name's attempt id, kept until that attempt is answered.
-  // A Map, so a name like `constructor` never finds an inherited value.
-  const held = useRef(new Map<string, string>());
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    const wanted = name.trim();
-    if (wanted === '' || busy) return;
-    const operationId = held.current.get(wanted) ?? props.client.newOperationId();
-    held.current.set(wanted, operationId);
-    run(
-      async () => {
-        const answer = await props.client.mutate(
-          'client.create',
-          { name: wanted },
-          { operationId },
-        );
-        if (!isUnavailable(answer)) held.current.delete(wanted);
-        return answer;
-      },
-      (settlement) => {
-        if (settlement.kind !== 'ok') return;
-        // Only the name it sent: one typed while it was out stays.
-        setName((now) => (now.trim() === wanted ? '' : now));
-        props.onAdded();
-      },
-    );
-  };
-  return { name, setName, busy, because, submit };
-}
-
-/** Add client: a name and the button; a refusal is quoted in the server's words. */
-function AddClient(props: AddClientProps): ReactElement {
-  const { name, setName, busy, because, submit } = useAddClient(props);
-  return (
-    <form className="clbook__add" data-client-add onSubmit={submit}>
-      <input
-        className="tf"
-        type="text"
-        aria-label="New client's name"
-        placeholder="New client's name"
-        value={name}
-        onChange={(event) => {
-          setName(event.target.value);
-        }}
-      />
-      <button className="btn btn--secondary btn--sm" type="submit" disabled={busy}>
-        Add client
-      </button>
-      {because === null ? null : (
-        <p className="field__error" role="alert">
-          {because}
-        </p>
-      )}
-    </form>
-  );
-}
-
 /** The client the panel was opened at, named only where `client.list` names it. */
 function OpenedClient(props: {
   readonly clients: readonly ClientView[];
   readonly clientId: string;
+  readonly onOpen: (clientId: string) => void;
 }): ReactElement {
   const found = props.clients.find((each) => each.clientId === props.clientId);
   if (found === undefined) {
@@ -217,7 +174,7 @@ function OpenedClient(props: {
   }
   return (
     <div className="clbook__opened clbook__item" aria-current="true">
-      <ClientRow client={found} />
+      <ClientRow client={found} onOpen={props.onOpen} />
     </div>
   );
 }
@@ -245,6 +202,8 @@ export function ClientsScreen(props: ClientsProps): ReactElement {
 
 function ClientsOf(props: ClientsProps): ReactElement {
   const { client } = props;
+  // The client walked into, if any; the book stays read beneath it.
+  const [opened, setOpened] = useState<string | null>(null);
   // A new opened client is read afresh: the book read for the last one may
   // name a client whose grant has since gone (CS-7.29).
   const { state, reload, own } = useRead<ClientListResult>({
@@ -252,6 +211,20 @@ function ClientsOf(props: ClientsProps): ReactElement {
     run: async () => listOrUnavailable(await client.read<ClientListResult>('client.list', {})),
     deps: [client, props.at],
   });
+  if (opened !== null) {
+    return (
+      <ClientRecord
+        key={opened}
+        client={client}
+        grantKey={props.grantKey}
+        recordId={opened}
+        onBack={() => {
+          setOpened(null);
+          reload();
+        }}
+      />
+    );
+  }
   return (
     <div className="clbook">
       <AddClient client={client} onAdded={reload} />
@@ -259,9 +232,14 @@ function ClientsOf(props: ClientsProps): ReactElement {
         {(listed) => (
           <>
             {props.at === undefined || !own ? null : (
-              <OpenedClient key={props.at} clients={listed.clients} clientId={props.at} />
+              <OpenedClient
+                key={props.at}
+                clients={listed.clients}
+                clientId={props.at}
+                onOpen={setOpened}
+              />
             )}
-            <Book clients={listed.clients} />
+            <Book clients={listed.clients} onOpen={setOpened} />
           </>
         )}
       </RecordState>

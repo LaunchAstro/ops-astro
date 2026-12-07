@@ -165,3 +165,16 @@
 .clbook__opened[aria-current='true'] {
   background: var(--surface);
 }
+/* A client record's fact (#2642): a long web address or email breaks inside
+   its own column rather than running into the next fact. */
+.clbook__fact {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* A client's name that opens its record (#2642): a text button laid out as
+   the name it replaces, from the row's start and cut short as it is. */
+.btn.clbook__name {
+  display: block;
+  text-align: start;
+}
