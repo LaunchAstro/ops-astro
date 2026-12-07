@@ -1,7 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The timer's state and its custody contract, apart from both, so that the
 // timer and its custody each import them and not each other.
-import type { SearchHit, TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
+import type {
+  SearchHit,
+  TaskReadResult,
+  TaskTimeView,
+} from '../../../../../packages/core-wire/src/index.ts';
+import type { CallResult } from '../../operations/client.ts';
 
 export type TimerTask = Pick<SearchHit, 'id'> & Partial<Pick<SearchHit, 'key' | 'title'>>;
 export interface TimerBinding {
@@ -34,3 +39,12 @@ export interface TimerState {
   readonly unavailable: boolean;
   readonly durability: TimerDurability;
 }
+
+/** One task read in flight, joined by any read of the same task begun before it answers. */
+export interface ReadFlight {
+  readonly ticket: number;
+  readonly keys: Set<string>;
+  answer: Promise<CallResult<TaskReadResult>> | null;
+}
+/** Given a task read's own answer as it arrives, though a newer read's answer replaces it. */
+export type Seen = (own: CallResult<TaskReadResult>) => CallResult<TaskReadResult>;

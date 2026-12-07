@@ -221,7 +221,10 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [commentEdit, setCommentEdit] = useHeld<RowEdit>(identity, denied);
   const [proposeDraft, setProposeDraft] = useHeld<ProposeDraft>(identity, denied);
   const [topUpNote, setTopUpNote] = useHeld<TopUpNote>(identity, denied);
-  const say = usePaneSay(useHeld<HeldWords>(identity, denied), () => now().failures);
+  const say = usePaneSay(
+    useHeld<HeldWords>(identity, denied),
+    () => now().failures + timerRead.refusals(),
+  );
   const [perspective, setPerspective] = useHeld<Perspective>(identity, denied);
   const [showAllTime, setShowAllTime] = useHeld<boolean>(identity, denied);
   const [showFinished, setShowFinished] = useHeld<boolean>(identity, denied);

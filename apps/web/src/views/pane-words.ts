@@ -10,9 +10,11 @@
 // out when the page read again answers late, after the redrawn pane may have
 // sent a newer one; its answer must not replace the newer write's words. A
 // refused read of the task empties them and retires every write begun before
-// it. The words are held with the read's count of refusals and outages as it
-// stood when their write began, and drawn only while the count is unchanged.
-// The read raises the count as it accepts a refusal, before any render, so
+// it. The words are held with a count of the task's failed reads as it stood
+// when their write began, and drawn only while the count is unchanged: the
+// refusals and outages the read accepts, and every refusal one of the page's
+// own task reads gets, though a newer read's answer is drawn in its place
+// (`useTimerRead`). Both rise as the answer arrives, before any render, so
 // this holds whatever React draws: a refused page that the next answer
 // replaces before it is ever drawn still empties them, and an older write's
 // answer sets none that can be drawn. An outage empties them too, as on main,
