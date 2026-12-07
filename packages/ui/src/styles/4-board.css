@@ -164,6 +164,7 @@
   color: var(--text-muted);
   font: var(--type-small);
   letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
 }
 /* The Client column's words: one line, cut off, the full name on hover. */
 .cbd__clip {
