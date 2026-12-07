@@ -60,6 +60,7 @@ import { columnUpdateFindings } from './restricted-calls-columns.ts';
 import { describeLiveCorrectionLows } from '../site/live-correction-lows.ts';
 import { describeLiveCorrectionLowsRoundTwo } from '../site/live-correction-lows-2.ts';
 import { describeLiveCorrectionSolRoundOne } from '../site/live-correction-lows-sol.ts';
+import { describeLiveDefiners, LIVE_DEFINERS } from './restricted-calls-live.ts';
 
 /**
  * One owner-written row per business in the tables the journey leaves
@@ -942,13 +943,21 @@ async function roleClasses(
 /**
  * The security definer functions, by signature. WF-1 added the map read
  * models' four writers, so the summary and frontier tables have one writer and
- * the application only reads them.
+ * the application only reads them. #1277 added the live updates' eight.
  */
 const DEFINERS: readonly string[] = [
   'conversation_agent_members_close()',
   'enrolment_token_find(text)',
   'factor_login_live_elsewhere(uuid)',
   'handback_reports_append_only()',
+  // #2656: the live updates' eight (20261207100000, #1277), each with its reason in
+  // `LIVE_DEFINERS`, called on a hosted world as anon, authenticated and every caller here.
+  'live_access_emit()',
+  'live_changes_emit()',
+  'live_conversation_joined()',
+  'live_inbox_emit()',
+  'live_scope_left()',
+  'live_settings_emit()',
   'map_summary_on_link()',
   'map_summary_on_map_part()',
   'map_summary_on_record()',
@@ -961,6 +970,8 @@ const DEFINERS: readonly string[] = [
   'ops.record_tested_restore()',
   'ops_carry_may_join(text)',
   'ops_carry_ring(uuid,uuid,uuid,uuid)',
+  'ops_live_emit(text,text)',
+  'ops_live_may_receive(text)',
   'password_reset_token_find(text)',
   'planned_runs_origin_is_approved()',
   'take_lease(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,text)',
@@ -1239,14 +1250,19 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
   // (tests/db/take-lease-path.test.ts). The live-elsewhere check (C59) answers one boolean
   // for a login of the caller's own business, never a subject. The occurrence run's origin
   // check (20261012052116) reads an occurrence and its activation, which the occurrence role
-  // may not, and writes nothing.
+  // may not, and writes nothing. The live updates' eight (#1277) send content-free signals as
+  // their owner, or answer whether a live token lists a topic; each reason is in `LIVE_DEFINERS`
+  // and each is called on a hosted world below (#2656).
   describe('the security definer functions', () => {
     const definers = (): readonly CatalogueFunction[] => functions.filter((fn) => fn.definer);
     const definer = (signature: string): CatalogueFunction | undefined =>
       definers().find((fn) => fn.signature === signature);
 
-    it('are exactly nineteen, each with its search path pinned', () => {
+    it('are exactly twenty-seven, each with its search path pinned', () => {
       expect(definers().map((fn) => fn.signature)).toStrictEqual(DEFINERS);
+      expect(DEFINERS).toStrictEqual(
+        expect.arrayContaining(LIVE_DEFINERS.map((fn) => fn.signature)),
+      );
     });
 
     it('the first is a trigger on handback_reports', () => {
@@ -1424,3 +1440,6 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
 describeLiveCorrectionLows();
 describeLiveCorrectionLowsRoundTwo();
 describeLiveCorrectionSolRoundOne();
+
+// #2656: the live updates' eight definers, on a hosted world of their own.
+describeLiveDefiners();
