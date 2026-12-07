@@ -71,6 +71,9 @@ const UNSHOWN = {
   priority: null,
 } as const satisfies Partial<TaskDraft>;
 
+/** The draft holding only what New task shows: its project and every hidden part go (#2585, #2586). */
+export const shownOnly = (draft: TaskDraft): TaskDraft => ({ ...draft, ...UNSHOWN });
+
 /** The draft with its running timer stopped at `now`, the time it ran added; as it was if none runs. */
 export function stopTimer(draft: TaskDraft, now: number): TaskDraft {
   if (draft.timerFrom === null) return draft;
@@ -148,7 +151,7 @@ export function readDraft(storage: Storage | null, person: string): TaskDraft | 
   // sent with them: that one finishes as its saved cursor recorded.
   const underWay = typeof attempt?.id === 'string';
   const kept = { ...emptyDraft(null), ...parsed };
-  return underWay ? kept : { ...kept, ...UNSHOWN };
+  return underWay ? kept : shownOnly(kept);
 }
 
 /** The draft's Create whose outcome is not known yet, or null. */
