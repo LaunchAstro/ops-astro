@@ -30,6 +30,7 @@ import { COMMENT_TYPE_KEY } from './comments.ts';
 import { COMMENT_SPINE } from './comment-spine.ts';
 import { TASK_STATE_FIELDS, TASK_STATE_SEED, TASK_STATE_TYPE_KEY } from './states.ts';
 import { CONVERSATION_SPINE, CONVERSATION_TYPE_KEY } from '../team/conversations.ts';
+import { PERSON_FIELDS, PERSON_TYPE_KEY } from '../people/person-type.ts';
 
 export interface InstalledTaskSpine {
   readonly taskTypeId: string;
@@ -310,6 +311,16 @@ async function ensureConversationType(tx: TenantQuery): Promise<void> {
 }
 
 /**
+ * The types added after the task spine, once each per business: the team
+ * conversation (C71) and the person (#2644, CS-7.10), a contact's card lines.
+ */
+async function ensureLaterTypes(tx: TenantQuery): Promise<void> {
+  await ensureConversationType(tx);
+  if ((await findRecordType(tx, PERSON_TYPE_KEY)) !== undefined) return;
+  await addType(tx, PERSON_TYPE_KEY, 'Person', PERSON_FIELDS);
+}
+
+/**
  * Install the task type and its states, or return what is already there.
  *
  * Idempotent by the record type's key, which is unique per business, so a
@@ -333,7 +344,7 @@ export async function installTaskSpine(tx: TenantQuery): Promise<InstalledTaskSp
     const commentTypeId =
       (await findRecordType(tx, COMMENT_TYPE_KEY)) ??
       (await addType(tx, COMMENT_TYPE_KEY, 'Task comment', COMMENT_SPINE));
-    await ensureConversationType(tx);
+    await ensureLaterTypes(tx);
     // The one exception to "touch nothing": title and state's visibility, the
     // I09 ruling an install from before it never received.
     await reconcileVisibility(tx, existing);
@@ -362,7 +373,7 @@ export async function installTaskSpine(tx: TenantQuery): Promise<InstalledTaskSp
   // not exist yet is the same ordering mistake the state type avoids above.
   const taskCommentTypeId = await createRecordType(tx, COMMENT_TYPE_KEY, 'Task comment');
   await createFields(tx, taskCommentTypeId, COMMENT_SPINE, slots);
-  await ensureConversationType(tx);
+  await ensureLaterTypes(tx);
 
   return { taskTypeId, taskStateTypeId, taskCommentTypeId, stateIds, installed: true };
 }
