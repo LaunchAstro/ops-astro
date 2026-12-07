@@ -88,6 +88,12 @@ describe('a hosted tab over Realtime', () => {
     await run(5_000);
     expect(fake.held()).toContain(alpha.channel(`task:${TASK}`));
     expect(alpha.mints).toHaveLength(1);
+    // A signal on the task's channel tells the task's page, not the board.
+    const [onBoard, onTask] = [board.count(), task.count()];
+    fake.broadcast(alpha.channel(`task:${TASK}`), 'changed');
+    await run(3_500);
+    expect(task.count()).toBe(onTask + 1);
+    expect(board.count()).toBe(onBoard);
 
     alpha.refuse(`task:${TASK}`);
     fake.broadcast(alpha.channel(`person:${MIA}`), 'access');
@@ -105,6 +111,13 @@ describe('a hosted tab over Realtime', () => {
     expect(task.heard).toHaveLength(told);
     // Beta's page of the same id is another business's topic: never told by alpha's signals.
     expect(other.heard).toHaveLength(beside);
+    // The tab left the topic itself and keeps the rest: nothing ended, the board still hears.
+    await run(15_000);
+    const still = board.count();
+    fake.broadcast(alpha.channel('board'), 'changed');
+    await run(3_500);
+    expect(hub.downSince).toBeNull();
+    expect(board.count()).toBe(still + 1);
     board.stop();
     task.stop();
     other.stop();

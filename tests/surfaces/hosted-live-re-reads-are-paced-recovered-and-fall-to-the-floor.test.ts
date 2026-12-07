@@ -118,6 +118,16 @@ describe('a hosted tab paces, recovers and falls back', () => {
     await run(3_500);
     expect(board.count('inbox')).toBe(inbox + 1);
     expect(board.count()).toBe(changed + 1);
+
+    // The same while the board waits out its 3 seconds: both kinds kept, both told.
+    fake.broadcast(hosted.channel('board'), 'changed', 'r-before');
+    await run(100);
+    fake.broadcast(hosted.channel(`person:${MIA}`), 'inbox', 'r-again');
+    fake.broadcast(hosted.channel('board'), 'changed', 'r-again');
+    await run(3_500);
+    // Both waited for the same 3 seconds as the change before them: one telling each.
+    expect(board.count('inbox')).toBe(inbox + 2);
+    expect(board.count()).toBe(changed + 2);
     board.stop();
   });
 
@@ -160,7 +170,8 @@ describe('a hosted tab paces, recovers and falls back', () => {
     const board = follower(hub, 'board');
     await run(10_000);
     hosted.off = true;
-    await run(240_000);
+    // Just past the re-mint at 240 s: Realtime left, and nothing said to be down.
+    await run(230_500);
     expect(fake.held()).toStrictEqual([]);
     expect(hub.downSince).toBeNull();
     const floor = board.count();
