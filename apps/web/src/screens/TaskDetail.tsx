@@ -185,7 +185,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [draft, setDraft] = useState<Draft | null>(null);
   // Lost writes' operation ids, kept above the read for this task and grant (#461).
   const operations = useRef<Held>({});
-  const { state, reload, live, refresh, own } = useRead<TaskReadResult>({
+  const { state, reload, live, refresh, own, now } = useRead<TaskReadResult>({
     grantKey: props.grantKey,
     run: timerRead.run,
     deps: [props.taskKey, props.changes ?? 0],
@@ -221,7 +221,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [commentEdit, setCommentEdit] = useHeld<RowEdit>(identity, denied);
   const [proposeDraft, setProposeDraft] = useHeld<ProposeDraft>(identity, denied);
   const [topUpNote, setTopUpNote] = useHeld<TopUpNote>(identity, denied);
-  const say = usePaneSay(useHeld<PaneWords>(identity, denied), denied);
+  const say = usePaneSay(useHeld<PaneWords>(identity, denied), () => now().failures);
   const [perspective, setPerspective] = useHeld<Perspective>(identity, denied);
   const [showAllTime, setShowAllTime] = useHeld<boolean>(identity, denied);
   const [showFinished, setShowFinished] = useHeld<boolean>(identity, denied);

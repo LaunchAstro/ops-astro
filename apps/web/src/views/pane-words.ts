@@ -10,9 +10,13 @@
 // out when the page read again answers late, after the redrawn pane may have
 // sent a newer one; its answer must not replace the newer write's words. A
 // refused read of the task empties them and retires every write begun before
-// it, so no answer of one sets them again.
+// it, so no answer of one sets them again. That is checked as the write
+// answers, against the read's own count of refusals and outages, which rises
+// as the read accepts one, before any render: a refused page the next answer
+// replaces before it is drawn still retires the write. An outage retires it
+// too, so its words are not said, as on main, where the reread lost them.
 
-import { useLayoutEffect, useRef } from 'react';
+import { useRef } from 'react';
 import type { Settlement } from '../records/use-command.ts';
 
 /** The pane's words on its last write: a refusal, or a wait on a second person. */
@@ -27,26 +31,31 @@ export interface PaneSay {
   readonly said: PaneWords | null;
   /** A write begins: its number, the only one whose answer may set the words now. */
   readonly begin: () => number;
-  /** Set the words on write `write`'s answer, unless a later write has begun. */
+  /** Set the words on write `write`'s answer, unless a later write has begun or a read failed since. */
   readonly say: (write: number, words: PaneWords | null) => void;
 }
 
-/** The words over a hold (`useHeld` on the task page, `useState` in a pane alone). */
+const none = (): number => 0;
+
+/**
+ * The words over a hold (`useHeld` on the task page, `useState` in a pane
+ * alone), and the count of the task read's refusals and outages so far
+ * (`useRead`'s `now().failures`; a pane alone has no read to count).
+ */
 export function usePaneSay(
   held: readonly [PaneWords | null, (next: PaneWords | null) => void],
-  denied = false,
+  failures: () => number = none,
 ): PaneSay {
-  const latest = useRef(0);
+  const latest = useRef({ write: 0, failures: 0 });
   const [said, set] = held;
-  // As the refusal commits: every write begun before it is no longer the latest.
-  useLayoutEffect(() => {
-    if (denied) latest.current += 1;
-  }, [denied]);
   return {
     said,
-    begin: () => (latest.current += 1),
+    begin: () => {
+      latest.current = { write: latest.current.write + 1, failures: failures() };
+      return latest.current.write;
+    },
     say: (write, words) => {
-      if (write === latest.current) set(words);
+      if (write === latest.current.write && failures() === latest.current.failures) set(words);
     },
   };
 }
