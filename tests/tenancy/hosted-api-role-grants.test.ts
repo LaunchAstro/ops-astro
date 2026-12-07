@@ -70,9 +70,9 @@ const API_ROLE_GRANTS = `
    group by 1 order by 1`;
 
 /** The migration under test, run again by the case that plants what it must refuse. */
-const REVOKE = readFileSync(
-  new URL('../../migrations/20261207210000_api_roles_public_revoke.sql', import.meta.url),
-  'utf8',
+const REVOKE = new URL(
+  '../../migrations/20261207210000_api_roles_public_revoke.sql',
+  import.meta.url,
 );
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -166,7 +166,7 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
         await execute(`create role ${reader} nologin;
                        grant select, truncate on public.businesses to ${reader};
                        grant ${reader} to anon`);
-        await execute(REVOKE);
+        await execute(readFileSync(REVOKE, 'utf8'));
         throw new Error('the migration ran');
       }),
     ).rejects.toThrow(/an API role is still named on a public table, sequence or function/u);
