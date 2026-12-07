@@ -846,6 +846,24 @@ when, the link to the request, the providers and the outcome (`applied` or the
 refusal's code), with who recorded it. Select and insert only; written once.
 Tenancy-keyed with the restrictive policy.
 
+### A client's record (20261208020000, #2642)
+
+Each client has a `records` row of the business's `client` type (origin
+`preset`) sharing the client's id; the `clients` row stays the anchor that
+grants, privacy and archive name. `client_record_type(business)` installs the
+type and its seventeen `field_defs` once (trading name, legal name, ABN,
+industry, address, website, phone, billing email, type, package, client since,
+onboarded, owner, tier, lifecycle, source, monthly value), each a generic write
+with no slot, so every value lives in `records.data` (the free slots carry no
+index); `packages/core-records/src/clients/client-fields.ts` gives each its
+format and layout place. The trigger `clients_record_made` makes the record in
+the transaction that makes the client, and the migration made one for every
+client before it. `record_field_changes` keeps one row per field a
+`record.update` changed: the old and new value (null for unset), the record's
+revision, the actor and the operation, joining the applied audit event that
+names the same record and operation (the audit chain keeps names only). Select
+and insert only; written once. Tenancy-keyed with the restrictive policy.
+
 ## Access endings (0056, C58)
 
 `access_endings` holds one row per login of a person whose access was ended

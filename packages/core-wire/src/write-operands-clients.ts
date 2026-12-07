@@ -7,6 +7,8 @@ export const CLIENT_OPERANDS = {
   'client.create': { name: 'any' },
   'client.archive': { clientId: 'id' },
   'client.unarchive': { clientId: 'id' },
+  // #2642: the client record's id, its revision as read, and the fields to change.
+  'record.update': { recordId: 'id', expectedRevision: 'any', fields: 'map' },
   'client.set_privacy': {
     clientId: 'id',
     modelEgress: 'any',

@@ -290,11 +290,5 @@ export {
   type WorkerEndCode,
 } from './run-outcomes.ts';
 export { AGENT_MODEL_CALL_LIMIT, AGENT_TOOLS, type ToolCall, type TurnPart } from './turns.ts';
-// What the review reads answer (C35, #2011).
-export type { ReviewCaptureView, ReviewPictureResult, ReviewReadResult } from './views-review.ts';
-// What changed at each width (C35, #2105), and the Reviews page's list (#2157).
-export type { ReviewListResult, WidthDifference } from './views-review.ts';
-export type { DeleteRequestView } from './views-delete-request.ts';
-export type { TaskBinResult, TaskBinRow } from './views-bin.ts';
-export type { DocsPageResult, DocsTreeResult } from './views-docs.ts';
-export type * from './time-reads.ts';
+// The section reads' answers (Review, Docs, the bin, My time, a client's record).
+export type * from './views-sections.ts';

@@ -56,6 +56,13 @@ export const TRASH_ROWS = [
     meaning: 'The client is not archived',
     source: '#2209',
   },
+  // #2642: an archived client's record reads and does not change.
+  {
+    code: 'CLIENT_ARCHIVED',
+    status: 409,
+    meaning: 'The client is archived, so its record does not change',
+    source: '#2642',
+  },
   // #2209: a tag of the vocabulary set aside and brought back.
   {
     code: 'TAG_ARCHIVED',

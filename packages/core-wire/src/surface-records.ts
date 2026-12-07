@@ -5,7 +5,7 @@
 // file's line cap, #2642).
 
 import type { CommandDeclaration } from './surface-declaration.ts';
-import { declare } from './surface-builders.ts';
+import { declare, read } from './surface-builders.ts';
 
 const RECORD_WRITE = { collection: 'record', targetsExistingRecord: false } as const;
 
@@ -27,4 +27,20 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['recordId'],
     agent: 'delegated',
   }),
+  // #2642: a client's facts, `record:write` asked of that client (party
+  // scope), so a grant held at one client reaches that client alone. The
+  // handler locks the client and its record and compares `expectedRevision`.
+  // An agent reaches it only under a delegation minted for that client's
+  // record, and never on a client with "no agent edits" on.
+  declare('record.update', 'write', {
+    collection: 'record',
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['recordId'],
+    agent: 'delegated',
+  }),
+  // #2642: a client's record in its type's layout, for a caller whose grants
+  // reach that client (as `client.list` answers), never an agent's. Like
+  // `client.list` it asks no one collection at the door (`holds-any-grant`).
+  read('record.get', 'session', { authority: [] }),
 ];
