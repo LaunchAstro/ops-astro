@@ -1,21 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
+import { unpackHead } from '../support/head-archive.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const NAMED = 'tests/api/live-task-frame-no-identifier-review.test.ts';
 
 it('the dedicated task-frame proof fails when notification frames export the task identifier', () => {
-  const snapshot = mkdtempSync(join(tmpdir(), 'sol-ow001-frame-mutation-'));
+  const snapshot = unpackHead(ROOT, 'sol-ow001-frame-mutation-');
   try {
-    const archive = spawnSync('git', ['archive', 'HEAD'], { cwd: ROOT, maxBuffer: 50_000_000 });
-    expect(archive.status, archive.stderr.toString()).toBe(0);
-    const unpacked = spawnSync('tar', ['-x', '-C', snapshot], { input: archive.stdout });
-    expect(unpacked.status, unpacked.stderr.toString()).toBe(0);
-    symlinkSync(join(ROOT, 'node_modules'), join(snapshot, 'node_modules'));
     const file = join(snapshot, 'apps/api/app.ts');
     const source = readFileSync(file, 'utf8');
     const before =

@@ -19,20 +19,16 @@ import { join } from 'node:path';
  */
 export function unpackHead(root: string, prefix: string): string {
   const folder = mkdtempSync(join(tmpdir(), prefix));
+  const tar = `${folder}.tar`;
   try {
-    const archive = spawnSync('git', ['archive', 'HEAD'], {
+    const archive = spawnSync('git', ['archive', '--output', tar, 'HEAD'], {
       cwd: root,
-      maxBuffer: 64 * 1024 * 1024,
-    });
-    if (archive.status !== 0) {
-      throw new Error(
-        `git archive HEAD: status ${String(archive.status)}: ${archive.stderr.toString()}`,
-      );
-    }
-    const unpacked = spawnSync('tar', ['-x', '-C', folder], {
-      input: archive.stdout,
       encoding: 'utf8',
     });
+    if (archive.status !== 0) {
+      throw new Error(`git archive HEAD: status ${String(archive.status)}: ${archive.stderr}`);
+    }
+    const unpacked = spawnSync('tar', ['-x', '-f', tar, '-C', folder], { encoding: 'utf8' });
     if (unpacked.status !== 0) {
       throw new Error(`tar -x: status ${String(unpacked.status)}: ${unpacked.stderr}`);
     }
@@ -41,5 +37,7 @@ export function unpackHead(root: string, prefix: string): string {
   } catch (error) {
     rmSync(folder, { recursive: true, force: true });
     throw error;
+  } finally {
+    rmSync(tar, { force: true });
   }
 }
