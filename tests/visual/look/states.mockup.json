@@ -516,68 +516,6 @@
         "margin-bottom": "14px"
       }
     },
-    "states.board-refused-desc": {
-      "1480-light": {
-        "font-family": "Funnel Sans",
-        "font-size": "14px",
-        "line-height": "21.7px",
-        "font-weight": "400",
-        "color": "rgba(140,133,127,255)",
-        "text-align": "center",
-        "margin-top": "14px",
-        "margin-bottom": "14px"
-      },
-      "1480-dark": {
-        "font-family": "Funnel Sans",
-        "font-size": "14px",
-        "line-height": "21.7px",
-        "font-weight": "400",
-        "color": "rgba(248,248,248,140)",
-        "text-align": "center",
-        "margin-top": "14px",
-        "margin-bottom": "14px"
-      },
-      "900-light": {
-        "font-family": "Funnel Sans",
-        "font-size": "14px",
-        "line-height": "21.7px",
-        "font-weight": "400",
-        "color": "rgba(140,133,127,255)",
-        "text-align": "center",
-        "margin-top": "14px",
-        "margin-bottom": "14px"
-      },
-      "900-dark": {
-        "font-family": "Funnel Sans",
-        "font-size": "14px",
-        "line-height": "21.7px",
-        "font-weight": "400",
-        "color": "rgba(248,248,248,140)",
-        "text-align": "center",
-        "margin-top": "14px",
-        "margin-bottom": "14px"
-      },
-      "390-light": {
-        "font-family": "Funnel Sans",
-        "font-size": "14px",
-        "line-height": "21.7px",
-        "font-weight": "400",
-        "color": "rgba(140,133,127,255)",
-        "text-align": "center",
-        "margin-top": "14px",
-        "margin-bottom": "14px"
-      },
-      "390-dark": {
-        "font-family": "Funnel Sans",
-        "font-size": "14px",
-        "line-height": "21.7px",
-        "font-weight": "400",
-        "color": "rgba(248,248,248,140)",
-        "text-align": "center",
-        "margin-top": "14px",
-        "margin-bottom": "14px"
-      }
-    },
     "states.not-found": {
       "1480-light": {
         "padding-top": "48px",

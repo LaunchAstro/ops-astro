@@ -78,9 +78,10 @@ export const DOCK: LookScreen = {
       ],
       {
         widths: SIDE,
-        // R20261012 removes the 32px Settings door from R34's 210px rail.
-        // The five registered doors remain centred below the app strip.
-        ruled: [...both('box.height', '178', 'R20261012'), ...both('box.y', '384', 'R20261012')],
+        // R20261012 took the 32px Settings door off R34's rail, leaving five
+        // doors (178px). #2588 draws six fixed tabs on every staff page (Agent,
+        // Notifications, Team, Clients, My tasks, Task): 210px, still centred.
+        ruled: [...both('box.height', '210', '#2588'), ...both('box.y', '368', '#2588')],
       },
     ),
     // A panel open: the shadow goes, Close all is added, the rail rides the panel.
