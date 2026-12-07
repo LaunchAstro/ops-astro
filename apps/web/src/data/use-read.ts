@@ -221,6 +221,8 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
       liveRef.current = false;
       waitedFrom.current = null;
       displaced.current = flight.current === null ? null : started.current;
+      // The screen read it itself, at a time no refusal count marks: drawn, never kept.
+      since.current = -1;
       projection.accept(projection.begin(), result, grantKey);
     },
     [grantKey],

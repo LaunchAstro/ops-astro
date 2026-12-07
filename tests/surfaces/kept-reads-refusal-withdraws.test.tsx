@@ -54,6 +54,9 @@ afterEach(async () => {
   await Promise.all(views.splice(0).map((view) => view.unmount()));
 });
 
+/** Each mounted reader's `land`: an answer the screen read itself. */
+const landers = new Map<string, (result: CallResult<Rows>) => void>();
+
 /** Two kept readers on one page, each with its own server, and a way to read each again. */
 function Pair(props: {
   store: KeptReads;
@@ -70,13 +73,14 @@ function Pair(props: {
 }
 
 function Held(props: { name: string; at: Server; reload: Map<string, () => void> }) {
-  const { state, reload } = useRead<Rows>({
+  const { state, reload, land } = useRead<Rows>({
     grantKey: 'alpha:ada:0',
     run: props.at.run,
     deps: [],
     keep: props.name,
   });
   props.reload.set(props.name, reload);
+  landers.set(props.name, land);
   return (
     <RecordState state={state} subject={props.name} keep>
       {(value) => <p>{value.rows.join(',')}</p>}
@@ -136,5 +140,27 @@ it('a read begun before a repeated refusal is drawn but not kept, though the ref
   // Nothing more is withdrawn (no loop), so the board's read lands and is drawn, but never kept.
   await board.answer(board.rows('BEGUN-BEFORE-SECOND-REFUSAL'));
   expect(view.text()).toContain('BEGUN-BEFORE-SECOND-REFUSAL');
+  expect(store.kept('alpha:ada:0', 'board')).toBeNull();
+});
+
+it('an answer a screen lands itself is drawn but never kept: the store cannot know when it was read', async () => {
+  const board = server();
+  const inbox = server();
+  const reload = new Map<string, () => void>();
+  const store = new KeptReads('alpha:ada:0');
+  const view = await mount(<Pair store={store} board={board} inbox={inbox} reload={reload} />);
+  views.push(view);
+  await board.answer(board.rows('FIRST-BOARD'));
+  await inbox.answer(inbox.rows('FIRST-INBOX'));
+  // The screen's own call began before the inbox was refused; the refusal withdrew the
+  // board, which read again; then the screen lands what its own call answered.
+  await act(() => {
+    reload.get('inbox')?.();
+  });
+  await inbox.answer(DENIED);
+  await act(() => {
+    landers.get('board')?.(board.rows('READ-BY-THE-SCREEN-BEFORE-REFUSAL'));
+  });
+  expect(view.text()).toContain('READ-BY-THE-SCREEN-BEFORE-REFUSAL');
   expect(store.kept('alpha:ada:0', 'board')).toBeNull();
 });
