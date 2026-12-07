@@ -119,12 +119,21 @@ const taskRead = (other: boolean, deny: boolean): Response =>
           : task(TASK_ID, 'TSK-36', 'The stopped task'),
       });
 
+/** How a waiting task read is answered: `true` refuses it; `'down'` loses it on the way. */
 type Deny = boolean | 'down';
+type Held = ((deny: Deny) => void)[];
+
+/** A task read that waits in `held` until the test answers it. */
+const waitingRead = (held: Held, other: boolean): Promise<Response> =>
+  new Promise<Response>((resolve, reject) => {
+    held.push((deny) =>
+      deny === 'down' ? reject(new TypeError('Failed to fetch')) : resolve(taskRead(other, deny)),
+    );
+  });
 
 /** Money writes each wait for the test: answer(i, a). Task reads after the first wait (release). */
 export function api() {
-  /** `true` refuses the read; `'down'` loses it on the way (the network fails). */
-  const held: ((deny: Deny) => void)[] = [];
+  const held: Held = [];
   const money: ((a: Answer) => void)[] = [];
   let reads = 0;
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -140,13 +149,7 @@ export function api() {
       const other = body['recordId'] === 'TSK-37' || body['recordId'] === OTHER_ID;
       reads += 1;
       if (reads === 1 || other) return taskRead(other, false);
-      return await new Promise<Response>((resolve, reject) => {
-        held.push((deny) =>
-          deny === 'down'
-            ? reject(new TypeError('Failed to fetch'))
-            : resolve(taskRead(other, deny)),
-        );
-      });
+      return await waitingRead(held, other);
     }
     if (url.endsWith('/person/list')) return json({ ok: true, persons: [] });
     if (url.endsWith('/session/person')) return json({ person: { name: 'Mia Hart' } });
