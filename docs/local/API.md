@@ -3854,8 +3854,9 @@ characters and an address at most 1,000. A bad value is `FIELD_VALUE_INVALID`
 422 naming the field, and a key the client type does not have is refused by
 name. The client's row and its record are locked and `expectedRevision`
 compared: a record saved since is `VERSION_STALE` 409 (`revision=n`). An
-archived client is `CLIENT_ARCHIVED` 409. All or nothing: a refusal writes no
-field. Each changed field's old and new value is kept (`record_field_changes`).
+archived client is `CLIENT_ARCHIVED` 409. No `recordId` is `FIELD_VALUE_INVALID`
+422 naming it; an id of another business, of a task or of nothing is
+`NOT_FOUND`. All or nothing: a refusal writes no field. Each changed field's old and new value is kept (`record_field_changes`).
 
 An agent reaches `record.update` under a delegation minted for that client
 record (`purposeScope` the record, `record` among its collections and `write`

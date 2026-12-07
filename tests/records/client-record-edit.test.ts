@@ -12,7 +12,7 @@ import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { CLIENT_FIELDS } from '../../packages/core-records/src/clients/client-fields.ts';
 import { serverUrl } from '../acceptance/world.ts';
-import { detailOf, harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { as, detailOf, harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
 import {
   BAD_ABN,
   changesOf,
@@ -167,6 +167,17 @@ describe.skipIf(serverUrl === undefined)('a client record: walk in and edit', ()
     const refused = await update(client.id, client.revision, { shoe_size: '11' });
     expect(refused.status).toBeGreaterThanOrEqual(400);
     expect(refused.body['names']).toEqual(['shoe_size']);
+    expect(await stored()).toEqual(before);
+  });
+
+  it('a save naming no record is a missing field, FIELD_VALUE_INVALID (422), and nothing is written', async () => {
+    const before = await stored();
+    const refused = await as('/record/update', {
+      operationId: randomUUID(),
+      fields: { tier: 'Gold' },
+    });
+    expect(outcome(refused)).toEqual({ status: 422, code: 'FIELD_VALUE_INVALID' });
+    expect(refused.body['names']).toEqual(['recordId']);
     expect(await stored()).toEqual(before);
   });
 

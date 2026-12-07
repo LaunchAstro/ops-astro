@@ -62,6 +62,14 @@ const JOURNEY: readonly CommandName[] = [
 /** What a routing failure looks like from inside the client, whichever shape it takes. */
 const ROUTING_CODES: ReadonlySet<string> = new Set(['COMMAND_UNKNOWN']);
 
+/**
+ * Past routing, this read answers the probe's task id as a made-up id: a task is
+ * not a client record (#2642), and an id that names no client record is NOT_FOUND
+ * (404), the same answer another business's client gets (T1-N5). That 404 is the
+ * read's own refusal, so for it the answer must be NOT_FOUND, refused.
+ */
+const NOT_THIS_KIND: ReadonlySet<string> = new Set(['record.get']);
+
 describe.skipIf(serverUrl === undefined)(
   'the command line reaches the surface it generates',
   () => {
@@ -138,7 +146,11 @@ describe.skipIf(serverUrl === undefined)(
         const code = String((answer.body as Record<string, unknown>)['code'] ?? '');
         // Past routing: not a 404, not the client's own "no such command", and
         // not an answer the client could not read.
-        expect(answer.status, `${name} status`).not.toBe(404);
+        if (NOT_THIS_KIND.has(name)) {
+          expect([answer.status, code], `${name} answer`).toStrictEqual([404, 'NOT_FOUND']);
+        } else {
+          expect(answer.status, `${name} status`).not.toBe(404);
+        }
         expect(answer.status, `${name} status`).not.toBe(-1);
         expect(ROUTING_CODES.has(code), `${name} answered ${code}`).toBe(false);
         // Its own answer: either it applied, or it refused with a code of its own.

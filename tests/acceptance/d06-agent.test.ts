@@ -69,6 +69,9 @@ const AGENT_EXCLUDED_BY_DESIGN: ReadonlySet<CommandName> = new Set([
   // The hold's pickup delegation carries no docs: each Docs write (#2519) and read (#2522) is excluded from it.
   ...(['docs.create_folder', 'docs.create_page', 'docs.update_page'] as const),
   ...(['docs.tree', 'docs.page'] as const),
+  // #2642: a client's facts change only under a delegation for that client record; the hold's
+  // pickup delegation is its task's.
+  'record.update',
 ]);
 const cells = AGENT_OPERATIONS.flatMap((operation) =>
   TOP_LEVEL_FIELDS.map((key) => ({ operation, key })),

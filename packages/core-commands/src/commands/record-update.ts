@@ -17,6 +17,7 @@ import type { RequestOf } from './handler-types.ts';
 import type { CommandContext } from './context.ts';
 
 /** The request's fields map, which the surface row has already shaped as an object. */
+const RECORD_FIX = 'Send recordId as a client’s id from client.list.';
 const FIELDS_FIX = 'Send fields as an object of field keys and values; null or "" clears one.';
 
 /**
@@ -36,7 +37,7 @@ export async function updateRecord(
 /** What either path asks: the fields map is checked here, whichever path it came by. */
 export interface RecordUpdateAsked {
   readonly operationId: string;
-  readonly recordId: string;
+  readonly recordId: unknown;
   readonly expectedRevision?: unknown;
   readonly fields: unknown;
 }
@@ -49,6 +50,9 @@ export async function updateRecordAs(
   byAgent: boolean,
 ): Promise<HandlerOutcome> {
   const { recordId, fields } = request;
+  // Absent is a missing field; present and not a client record's id answers
+  // as a made-up record does (as `onboarding.step_result` answers).
+  if (typeof recordId !== 'string') return refused(invalid('recordId', RECORD_FIX));
   if (!isUuid(recordId)) return refused(refuseNotFound(['recordId']));
   if (!isFieldMap(fields) || Object.keys(fields).length === 0) {
     return refused(invalid('fields', FIELDS_FIX));
