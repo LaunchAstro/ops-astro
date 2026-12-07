@@ -407,7 +407,7 @@ describe('MP-14-8 Connections & signal: grants, tripwires and the night round', 
   it('MP-14-8 a refused read draws denied with its code, and no section', async () => {
     const { page } = await open('refused');
     expect(outcome(page)).toBe('denied');
-    expect(text(page, '[data-signal]')).toContain('SCOPE_NOT_GRANTED');
+    expect(page.find('[data-signal] [data-refusal="SCOPE_NOT_GRANTED"]')).not.toBeNull();
     for (const section of ['#grants', '#tripwires', '#night-round']) {
       expect(page.all(section)).toHaveLength(0);
     }

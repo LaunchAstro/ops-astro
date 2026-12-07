@@ -50,7 +50,7 @@ it('withdraws compact BOARD on task denial while vocabulary remains permitted', 
   await tick();
   server.fail('denied');
   await frame(server);
-  expect(view.text()).toContain('SCOPE_NOT_GRANTED');
+  expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
   expect(view.all('[data-todo-row]')).toHaveLength(0);
   expect(server.streams()).toHaveLength(0);
   const before = server.sent.length;

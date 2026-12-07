@@ -96,7 +96,7 @@ describe('C39-T invite a team member on Settings ▸ Access', () => {
     const outcome = view.find('[data-access-outcome]');
     expect(outcome?.getAttribute('role')).toBe('status');
     expect(outcome?.textContent).toContain('Ivy Invitee');
-    expect(outcome?.textContent).toContain('pending');
+    expect(outcome?.textContent).toContain('whether its email went out');
     const name = view.find(`${FORM} [data-field="name"] input`) as HTMLInputElement | null;
     expect(name?.value, 'the form is cleared once the invitation is made').toBe('');
   });

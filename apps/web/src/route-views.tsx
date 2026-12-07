@@ -6,6 +6,7 @@
 // client address the person holds no grant on, and the answer for an address
 // nothing resolves.
 
+import { mayOffer, type HeldKeys } from './data/held-keys.ts';
 import type { ReactElement } from 'react';
 import { Empty, type RailEntry, type StripClient, type TabEntry } from '@launchastro/ui';
 import {
@@ -64,16 +65,36 @@ export function sectionAt(at: PageMatch | null, route: RouteMatch | null): Secti
   return best?.section ?? null;
 }
 
+/**
+ * The key a rail section needs before it is offered (#2579): a person holding
+ * none is not shown the section. The server still refuses on its own.
+ */
+const SECTION_KEYS: Readonly<Record<string, string>> = {
+  'agency:docs': 'docs:read',
+};
+
+/**
+ * The key a tab needs before it is offered (#2602): Maps is for administrators.
+ * The address still draws when typed; the server's own checks are unchanged.
+ */
+const TAB_KEYS: Readonly<Record<string, string>> = {
+  'agency:projects/maps': 'access:manage',
+};
+
 /** A refused address gets no rail: one naming another client would say what the refusal hides. */
 export function railFor(
   at: PageMatch | null,
   refused: boolean,
   lit: Section | null = null,
   here = '',
+  held: HeldKeys = null,
 ): readonly RailEntry[] {
   if (refused) return [];
   const namespace = lit?.namespace ?? at?.page.namespace ?? 'agency';
-  const rail = namespaceSections(namespace).map((each): RailEntry => {
+  const offered = namespaceSections(namespace).filter((each) =>
+    mayOffer(held, SECTION_KEYS[`${namespace}:${each.id}`]),
+  );
+  const rail = offered.map((each): RailEntry => {
     const href = fill(each.path, at?.client ?? null);
     const lights = each === lit;
     return {
@@ -95,12 +116,16 @@ export function railFor(
 export function tabsFor(
   at: PageMatch | null,
   section: Section | null,
+  held: HeldKeys = null,
 ): { readonly id: string; readonly label: string; readonly entries: readonly TabEntry[] } | null {
-  if (at === null || section === null || section.tabs.length < 2) return null;
+  if (at === null || section === null) return null;
+  // A tab the person holds no key for is not offered, unless it is the page they are on.
+  const tabs = section.tabs.filter((each) => each === at.page || mayOffer(held, TAB_KEYS[each.id]));
+  if (tabs.length < 2) return null;
   return {
     id: `${section.namespace}:${section.id}`,
     label: section.label,
-    entries: section.tabs.map((each) => ({
+    entries: tabs.map((each) => ({
       id: each.id,
       label: each.label,
       href: fill(each.path, at.client),
@@ -122,7 +147,12 @@ export interface FrameAt {
 }
 
 /** `businessKey` is the session's, or null signed out. */
-export function frameAt(bare: string, businessKey: string | null, access: ClientAccess): FrameAt {
+export function frameAt(
+  bare: string,
+  businessKey: string | null,
+  access: ClientAccess,
+  held: HeldKeys = null,
+): FrameAt {
   const match = matchRoute(bare);
   const at = pageAt(bare);
   const refused =
@@ -132,8 +162,8 @@ export function frameAt(bare: string, businessKey: string | null, access: Client
     match,
     at,
     refused,
-    rail: railFor(at, refused, section, bare),
-    tabs: at === null || refused || businessKey === null ? null : tabsFor(at, section),
+    rail: railFor(at, refused, section, bare, held),
+    tabs: at === null || refused || businessKey === null ? null : tabsFor(at, section, held),
     identity: refused ? null : stripClient(at?.client ?? null),
     face: at?.page.namespace === 'portal' ? 'client' : 'agency',
   };

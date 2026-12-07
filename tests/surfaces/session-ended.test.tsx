@@ -92,9 +92,10 @@ function storage(seed: Record<string, string> = {}): {
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-/** The frame's reads on every screen: C23's name, and MP-2-11's appearance (none stored). */
+/** The frame's reads on every screen: C23's name, MP-2-11's appearance (none stored) and the keys held (#2579). */
 const FRAME: Readonly<Record<string, unknown>> = {
   '/session/person': { ok: true, person: { name: 'Mia Hart' } },
+  '/session/capabilities': { ok: true, grants: [] },
   '/preference/read': { ok: true, preferences: {} },
 };
 const frame = (at: string): Promise<Response> | undefined => {
@@ -300,7 +301,7 @@ describe('a session the API will not vouch for any more', () => {
     await settle();
 
     expect(view.find('[data-outcome="denied"]')).not.toBeNull();
-    expect(view.text()).toContain('SCOPE_NOT_GRANTED');
+    expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
     expect(view.find('[data-reason="session-ended"]')).toBeNull();
     expect(view.find('#signin-email')).toBeNull();
     expect(sessions.session).not.toBeNull();

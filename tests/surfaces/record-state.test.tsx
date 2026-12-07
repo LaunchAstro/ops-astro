@@ -72,9 +72,10 @@ describe('the five renderings', () => {
     );
     expect(view.find('[data-outcome="denied"]')).not.toBeNull();
     expect(view.find('[role="alert"]')).not.toBeNull();
-    // Verbatim by code: a person can quote this to somebody who can act on it.
-    expect(view.text()).toContain('SCOPE_NOT_GRANTED');
-    expect(view.text()).toContain('Ask an administrator for the task scope.');
+    // One plain sentence (#2579); the server's code stays on the element for support.
+    expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
+    expect(view.text()).toContain('Ask an administrator if you need it.');
+    expect(view.text()).not.toContain('SCOPE_NOT_GRANTED');
     expect(view.all('li')).toHaveLength(0);
     await view.unmount();
   });
@@ -130,7 +131,7 @@ describe('denied and empty are distinguishable', () => {
     await emptyView.unmount();
 
     expect(deniedText).not.toBe(emptyText);
-    expect(deniedText).toContain('not permitted');
+    expect(deniedText).toContain("You don't have access");
     expect(emptyText).not.toContain('not permitted');
   });
 });

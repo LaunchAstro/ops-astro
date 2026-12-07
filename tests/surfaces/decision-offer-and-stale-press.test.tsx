@@ -305,7 +305,9 @@ describe('a refusal about this reader outlives the reread', () => {
     await page.click('[data-comment="post"]');
     await tick();
     expect(count('task/comment')).toBe(1);
-    expect(page.find('[data-comment="refusal"]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect(page.find('[data-comment="closed"]')?.textContent).toContain(
+      "You can't post notes on this task.",
+    );
 
     // Start is allowed, and a successful write rereads the task. The reread
     // draws `loading`, which unmounts the comment box.
@@ -318,7 +320,9 @@ describe('a refusal about this reader outlives the reread', () => {
     expect(page.find('[data-revision]')?.getAttribute('data-revision')).toBe('4');
 
     expect((page.find('#comment-body') as HTMLTextAreaElement).disabled).toBe(true);
-    expect(page.find('[data-comment="refusal"]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect(page.find('[data-comment="closed"]')?.textContent).toContain(
+      "You can't post notes on this task.",
+    );
     expect(page.find('[data-comment="closed"]')).not.toBeNull();
     await page.click('[data-comment="post"]');
     await tick();

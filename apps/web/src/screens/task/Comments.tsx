@@ -230,7 +230,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
       <RowRefusal because={rows.because} />
 
       <PostNotices
-        because={because}
+        because={closed ? null : because}
         stale={draft.current.stale}
         unresolved={
           !busy &&
@@ -292,7 +292,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
         ) : null}
         {picking ? <PickNote /> : null}
         <PostButton busy={busy} letGo={letGo} cleanup={cleanup} disabled={cannotPost} />
-        {closed ? <ClosedNote /> : null}
+        {closed ? <ClosedNote because={because} /> : null}
       </form>
       {props.scope === 'panel' ? null : (
         <PanelDoorButton door="reply" tab={tab} onOpenPanel={props.onOpenPanel} />
@@ -480,11 +480,19 @@ function PickNote(): ReactElement {
   );
 }
 
-/** The server refused the reader's comment: the box stays closed. */
-function ClosedNote(): ReactElement {
+/**
+ * The server refused the reader's comment: the box stays closed, said in one
+ * plain sentence (#2579). The server's words stay on the element for support.
+ */
+function ClosedNote(props: { readonly because: string | null }): ReactElement {
   return (
-    <p className="card__sub" data-comment="closed">
-      The server refused this. The box is closed rather than asking again on your behalf.
+    <p
+      className="card__sub"
+      role="alert"
+      data-comment="closed"
+      data-refusal={props.because ?? undefined}
+    >
+      You can't post notes on this task. Ask an administrator if you need to.
     </p>
   );
 }

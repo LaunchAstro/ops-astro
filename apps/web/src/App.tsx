@@ -4,6 +4,7 @@
 // Screens read through the real client; failed reads draw their failure.
 // The packages/ui vocabulary supplies no rows or demonstration state.
 
+import { useFrameKeys } from './data/held-keys.ts';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Shell } from '@launchastro/ui';
 import { FaceProvider } from './face.tsx';
@@ -106,10 +107,12 @@ export function App(props: AppProps): ReactElement {
   );
   const grantKey = grantKeyOf(session);
   const bare = here.split(/[?#]/u)[0] ?? here;
+  const held = useFrameKeys(client, session !== null, bare);
   const { match, at, refused, rail, tabs, identity, face } = frameAt(
     bare,
     session?.businessKey ?? null,
     props.clientAccess ?? NO_CLIENT_GRANTS,
+    held,
   );
   const taskDock = useDockPanel({ client, grantKey, session, storage: props.storage });
   const agency = face === 'agency';

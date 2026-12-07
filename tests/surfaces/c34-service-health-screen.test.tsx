@@ -63,6 +63,9 @@ function server(answer: () => Response) {
     if (String(url).endsWith('/chat/conversations'))
       return Promise.resolve(json({ ok: true, conversations: [] }));
     if (String(url).includes('/live?')) return Promise.resolve(new Response(null, { status: 503 }));
+    // The frame's held keys (#2579); unanswered, so nothing is hidden.
+    if (String(url).endsWith('/session/capabilities'))
+      return Promise.resolve(new Response(null, { status: 503 }));
     urls.push(String(url));
     return Promise.resolve(answer());
   }) as unknown as typeof globalThis.fetch;
@@ -154,7 +157,7 @@ describe('C34 service health on Settings ▸ Telemetry', () => {
     );
     const view = await open(api.fetch);
     expect(view.find('[data-outcome="denied"]')).not.toBeNull();
-    expect(view.text()).toContain('SCOPE_NOT_GRANTED');
+    expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
     expect(view.find('[data-health="services"]')).toBeNull();
   });
 });

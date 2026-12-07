@@ -87,7 +87,7 @@ const inviteWith =
   async (invitation: Invitation): Promise<SubmitResult | null> =>
     await act(
       () => client.mutate('invitation.create', { ...invitation }),
-      `Invited ${invitation.name}. The invitation is pending until it is accepted, resent, revoked or expires.`,
+      `Invitation made for ${invitation.name}. The list below says whether its email went out.`,
     );
 
 const actOnInvitationWith =

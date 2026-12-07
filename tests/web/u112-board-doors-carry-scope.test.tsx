@@ -220,7 +220,7 @@ describe('a client’s empty project board, after a live change or a board denia
     server.boardDenied = true;
     at.refused = true;
     await invalidate();
-    expect(app.view.host.textContent).toContain('You are not permitted to see this board.');
+    expect(app.view.host.textContent).toContain("You don't have access to see the board.");
     expect(door()?.dataset['newTaskClient']).toBeUndefined();
     expect(door()?.dataset['newTaskClientName']).toBeUndefined();
     // The board admits again but the project's own read still refuses: nothing names Client A.

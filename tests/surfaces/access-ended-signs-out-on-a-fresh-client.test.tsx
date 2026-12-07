@@ -100,7 +100,7 @@ describe('access ended, heard by a client that has had no earlier answer', () =>
   it('after a reload, an ordinary no-membership denial is drawn and the session kept', async () => {
     const { view, sessions } = await reloaded(refusal('AUTH_NO_MEMBERSHIP'), 403);
     expect(view.find('[data-outcome="denied"]')).not.toBeNull();
-    expect(view.text()).toContain('AUTH_NO_MEMBERSHIP');
+    expect(view.host.innerHTML).toContain('data-refusal="AUTH_NO_MEMBERSHIP"');
     expect(view.find('#signin-email')).toBeNull();
     expect(sessions.session).not.toBeNull();
   });

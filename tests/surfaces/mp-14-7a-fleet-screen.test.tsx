@@ -793,7 +793,9 @@ describe('MP-14-7a Connections & signal fleet', () => {
       // The fourth tick in its wait asks again, and the refusal draws.
       await pass(FLOOR_MS);
       expect(reads()).toBe(3);
-      expect(page.find('[data-outcome="denied"]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+      expect((page.find('[data-outcome="denied"]') as HTMLElement | null)?.dataset['refusal']).toBe(
+        'SCOPE_NOT_GRANTED',
+      );
       expect(page.all('[data-connection]')).toHaveLength(0);
     } finally {
       await page.unmount();
@@ -836,7 +838,9 @@ describe('MP-14-7a Connections & signal fleet', () => {
       expect(shownIds(page)).toHaveLength(10);
       stub.refuseFleet();
       await pass(FLOOR_MS);
-      expect(page.find('[data-outcome="denied"]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+      expect((page.find('[data-outcome="denied"]') as HTMLElement | null)?.dataset['refusal']).toBe(
+        'SCOPE_NOT_GRANTED',
+      );
       expect(page.all('[data-connection]')).toHaveLength(0);
       expect(page.find('[data-fleet-marker]')).toBeNull();
     } finally {
@@ -857,7 +861,9 @@ describe('MP-14-7a Connections & signal fleet', () => {
     });
     const page = await mount(<ConnectionsScreen client={client} grantKey="alpha:a@x:0" />);
     await tick();
-    expect(page.find('[data-outcome="denied"]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect((page.find('[data-outcome="denied"]') as HTMLElement | null)?.dataset['refusal']).toBe(
+      'SCOPE_NOT_GRANTED',
+    );
     expect(page.all('[data-connection]')).toHaveLength(0);
     expect(page.find('[data-fleet-marker]')).toBeNull();
     await page.unmount();

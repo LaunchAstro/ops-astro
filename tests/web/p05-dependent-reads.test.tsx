@@ -154,7 +154,9 @@ it.each(['denied', 'outage'] as const)(
     server.fail(failure);
     await emit(server);
     expect(view.find('[data-task]')).toBeNull();
-    expect(view.text()).toContain(failure === 'denied' ? 'SCOPE_NOT_GRANTED' : 'unavailable');
+    if (failure === 'denied')
+      expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
+    else expect(view.text()).toContain('unavailable');
     await act(() => {
       server.release();
     });
@@ -179,7 +181,7 @@ it('cannot restore a departed owner from a held dependent answer', async () => {
   });
   await tick();
   expect(view.find('[data-task]')).toBeNull();
-  expect(view.text()).toContain('SCOPE_NOT_GRANTED');
+  expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
   await view.unmount();
 });
 

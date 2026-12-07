@@ -94,5 +94,6 @@ it('a reader without docs:read sees the plain refusal instead of an empty tree',
   });
   await settle();
   expect(page.view.find('[data-outcome="empty"]')).toBeNull();
-  expect(page.view.text()).toContain('docs:read');
+  expect(page.view.text()).toContain("You don't have access to see the docs.");
+  expect(page.view.text()).not.toContain('docs:read');
 });

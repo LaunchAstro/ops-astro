@@ -79,6 +79,8 @@ const frameAnswer = (url: string): Response | undefined => {
   if (url.endsWith('/preference/read')) return frameJson({ ok: true, preferences: {} });
   if (url.endsWith('/inbox/count')) return frameJson({ ok: true, owed: 0 });
   if (url.endsWith('/chat/conversations')) return frameJson({ ok: true, conversations: [] });
+  // The frame's held keys (#2579); unanswered, so nothing is hidden.
+  if (url.endsWith('/session/capabilities')) return new Response(null, { status: 503 });
   if (url.includes('/live?')) return new Response(null, { status: 503 });
   return undefined;
 };
@@ -215,7 +217,7 @@ describe('C55 the operations view page', () => {
     );
     const view = await open(api.fetch);
     expect(view.find('[data-outcome="denied"]')).not.toBeNull();
-    expect(view.text()).toContain('SCOPE_NOT_GRANTED');
+    expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
     for (const section of ['unattended', 'incidents'])
       expect(view.find(`[data-section="${section}"]`)).toBeNull();
     expect(view.find('[data-health="services"]')).toBeNull();

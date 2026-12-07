@@ -241,8 +241,11 @@ describe('comments on the task page', () => {
     await page.click('[data-comment="post"]');
     await tick();
 
-    const refusal = page.find('[data-comment="refusal"]');
-    expect(refusal?.textContent).toContain('SCOPE_NOT_GRANTED');
+    // One plain sentence, no server code.
+    expect(page.find('[data-comment="refusal"]')).toBeNull();
+    expect(page.find('[data-comment="closed"]')?.textContent).toContain(
+      "You can't post notes on this task.",
+    );
     expect((page.find('[data-comment="post"]') as HTMLButtonElement).disabled).toBe(true);
     expect((page.find('#comment-body') as HTMLTextAreaElement).disabled).toBe(true);
     // The task itself is still drawn, and the comments it carried are still

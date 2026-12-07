@@ -153,7 +153,9 @@ it('opens a child through normal task.read and displays refusal without child da
   ).toBe(true);
   expect(app.view.find('[data-task-panel] [data-task]')).toBeNull();
   expect(app.view.find('[data-task-panel] [data-step-add]')).toBeNull();
-  expect(app.view.find('[data-task-panel]')?.textContent).toContain('ask the owner');
+  expect(app.view.find('[data-task-panel]')?.textContent).toContain(
+    "You don't have access to see the task.",
+  );
 });
 
 it('a truly empty task page opens the real first-step action and focuses its panel add box', async () => {

@@ -52,7 +52,7 @@ it('same-owner refresh hides previous names while pending and retires a supersed
     now = 90_000;
     server.answers.people = () => Promise.resolve(refusal('SCOPE_NOT_GRANTED'));
     await online();
-    expect(view.text()).toContain('SCOPE_NOT_GRANTED');
+    expect(view.host.innerHTML).toContain('SCOPE_NOT_GRANTED');
     expect(view.find('[data-comment="post"]')).toHaveProperty('disabled', true);
     await view.type('#comment-body', '@Ada Synthetic Do not send a hidden old recipient');
     await view.click('[data-comment="post"]');

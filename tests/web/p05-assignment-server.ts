@@ -115,6 +115,8 @@ class AssignmentServer {
     if (path === '/live' || path === '/live/task/' + TASK)
       return new Response(null, { status: 503 });
     if (READS.includes(path ?? '')) return refused('SCOPE_NOT_GRANTED');
+    // The new owner's own frame read of its keys (#2579), unanswered: nothing of the old owner's.
+    if (path === '/session/capabilities') return new Response(null, { status: 503 });
     this.#unexpected.push(pathname);
     throw new Error('No assignment from a retired owner may reach another business');
   }

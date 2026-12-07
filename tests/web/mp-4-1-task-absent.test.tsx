@@ -90,7 +90,9 @@ describe('MP-4-1 CS-4.38 doors', () => {
     const view = await page('x', {
       x: { body: { refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: [] }, status: 403 },
     });
-    expect(view.find('[data-outcome="denied"]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect((view.find('[data-outcome="denied"]') as HTMLElement | null)?.dataset['refusal']).toBe(
+      'SCOPE_NOT_GRANTED',
+    );
     expect(view.find('[data-absent="unknown"]')).toBeNull();
     await view.unmount();
   });

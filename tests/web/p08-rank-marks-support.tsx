@@ -11,6 +11,8 @@ const SIDE_READS = new Set([
   '/chat/conversations',
   '/session/person',
   '/task/execution',
+  // The frame's held keys (#2579); unanswered, so nothing is hidden.
+  '/session/capabilities',
 ]);
 const READS = new Set([
   '/preference/read',

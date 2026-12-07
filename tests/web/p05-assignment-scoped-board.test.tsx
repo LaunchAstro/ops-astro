@@ -58,7 +58,7 @@ it.each(['vocabulary', 'board'] as const)(
     expectHeldCopy(app.storage, original);
     scope.deny(kind, true);
     await refreshBoard(app);
-    expect(app.view.text()).toContain('SCOPE_NOT_GRANTED');
+    expect(app.view.text()).toContain('Ask an administrator if you need it.');
     expect(app.view.find('[data-assignment-recovery]')).toBeNull();
     expect(app.view.text()).not.toContain(TITLE);
     expect(scope.world.writes).toHaveLength(1);

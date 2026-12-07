@@ -157,7 +157,7 @@ describe('R07 own open-task pointer and client read refusal through the App', ()
       { to: '/api/b/alpha/task/read', body: { recordId: KEY } },
     ]);
     expect(view.find('[data-task-panel]')).not.toBeNull();
-    expect(view.find('[data-task-panel]')?.textContent).toContain('NOT_FOUND');
+    expect(view.find('[data-task-panel] [data-refusal="NOT_FOUND"]')).not.toBeNull();
     expect(view.find('[data-task-panel] [data-panel-title]')).toBeNull();
     expect(view.text()).not.toContain(OPEN_CANARY);
     expect(view.text()).not.toContain(KEY);
