@@ -4009,6 +4009,33 @@ client) reads it; a caller holding none,
 or whose grants reach no client, is refused `SCOPE_NOT_GRANTED`, a client
 login is refused `NOT_FOUND`, and an agent never reads it.
 
+### A client's Xero contact (#2643)
+
+`record.set_external_id` takes `{ operationId, recordId, sourceSystem,
+sourceId }`: the client record's id (the client's id), `sourceSystem` `xero`,
+and the Xero ContactID pasted from Xero, or `null` to clear it. It is the
+tracked action `billing mapping changed (client, contact)` under
+`billing:manage` asked at that client's party scope, with the money step-up
+(C59), asked again at commit; never an agent's, since no agent holds a money
+key. It answers `{ recordId, sourceSystem, changed, verified }` and never
+echoes an id. The ContactID must be a GUID (8-4-4-4-12 hexadecimal digits;
+case and surrounding space are ignored, and it is kept lower-cased); anything
+else is `FIELD_VALUE_INVALID` 422 naming `sourceId`, and a system other than
+`xero` names `sourceSystem`. It is saved unverified: nothing calls Xero, and
+the name check that may verify it comes with the Xero connection (#589). One
+ContactID maps to one client of a business: the same one on a second client
+is `UNIQUE_VALUE_TAKEN` 409 naming `sourceId`, in words that name neither the
+other client nor the id; another business may hold the same ContactID and
+neither sees the other's. An archived client is `CLIENT_ARCHIVED` 409; a
+client of another business, a task or nothing is `NOT_FOUND`. Sending the id
+the client holds, or a clear where none is held, changes nothing. Every
+change keeps its old and new id, by whom and when
+(`record_external_id_changes`). Classed `client-data`, so the first-client
+gate stands in front. `record.get` carries the record's `externalIds`, each
+`{ system, sourceId, verified, setAt }`, and the client's record shows the
+Xero contact under its facts, marked Unverified, with Paste, Change and Clear
+for a session holding `billing:manage`.
+
 ### Ending a person's access (C58)
 
 `access.end` takes `{ operationId, holderId }` under `access:manage`, never an

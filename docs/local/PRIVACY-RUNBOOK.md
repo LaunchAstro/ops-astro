@@ -151,7 +151,8 @@ by kind. A copy not on the list is a copy the reply missed.
    in one transaction on the application's connection for that business:
    - a person: their `person_identifiers` rows, then their `people` row;
    - a record: its `record_unique_values` rows, its `record_links` rows (either
-     end), then the `records` row, which takes its search column with it. A
+     end), its `record_external_ids` and `record_external_id_changes` rows,
+     then the `records` row, which takes its search column with it. A
      record other rows still reference (a run's proposals, reservations or
      leases) is refused by the database; keep it, with the reason recorded,
      until the copy register's erasure fan-out (C84) is live.
