@@ -24,7 +24,6 @@
 
 import type { ReactElement } from 'react';
 import { BUSINESS_CLOCK } from './due-dates.ts';
-import { isUuid } from '../../session/storage-slot.ts';
 import { EditBox } from './CommentEditBox.tsx';
 import { Avatar, Empty } from '@launchastro/ui';
 import type { InternalCommentView } from '../../../../../packages/core-wire/src/index.ts';
@@ -92,8 +91,9 @@ function Row(props: {
   const { comment, actions } = props;
   const edit = actions.editing?.commentId === comment.id ? actions.editing : null;
   const isReply = parentOf(comment) !== null;
-  // The read names the author by the history's rule, or says null (#2593).
-  const author = comment.authorName ?? (isUuid(comment.author) ? 'Someone' : comment.author);
+  // The read names the author by the history's rule, or says null (#2593). Null reads
+  // as 'Someone': an author id is never printed as a name, whatever its shape.
+  const author = comment.authorName ?? 'Someone';
   return (
     <article
       className={`msg msg--${comment.audience}`}
