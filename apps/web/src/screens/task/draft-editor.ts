@@ -51,6 +51,10 @@ function openedDraft(props: DraftEditorProps): TaskDraft {
   return { ...fresh, from: props.scope.from };
 }
 
+/** A project rides only with a Create under way (#2585): once it settles or is let go, the draft holds none. */
+const withoutProject = (open: TaskDraft): TaskDraft =>
+  open.boardId === null ? open : { ...open, boardId: null };
+
 /** The draft as kept for the person: read once, and written on every change (DN-04). */
 export function useKeptDraft(props: DraftEditorProps) {
   const { storage, person } = props;
@@ -87,14 +91,9 @@ export function useKeptDraft(props: DraftEditorProps) {
     setAttempt((held) => (held?.id === next.id ? next : held));
     saveAttempt(storage, person, next.id, next);
   };
-  // A project only rides with a Create already under way (#2585): once that
-  // Create settles or is let go, the open draft holds none.
-  const dropProject = (): void => {
-    setDraft((open) => (open.boardId === null ? open : { ...open, boardId: null }));
-  };
   const settled = (id: string): void => {
     setAttempt(null);
-    dropProject();
+    setDraft(withoutProject);
     saveAttempt(storage, person, id, null);
   };
   const cancel = (): void => {
@@ -105,7 +104,7 @@ export function useKeptDraft(props: DraftEditorProps) {
   const reread = (): void => {
     const now = readAttempt(storage, person);
     setAttempt(now);
-    if (now === null) dropProject();
+    if (now === null) setDraft(withoutProject);
   };
   return { draft, put, name, attempt, begin, progress, settled, cancel, reread };
 }
