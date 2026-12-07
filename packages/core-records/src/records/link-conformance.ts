@@ -35,6 +35,11 @@ const CHECKS: readonly CheckRule[] = [
     rule: 'a link never ends before it started',
   },
   {
+    table: 'record_links',
+    constraint: 'record_links_only_contact_ends',
+    rule: 'only a contact link ends; every other link stays live',
+  },
+  {
     table: 'person_identifiers',
     constraint: 'person_identifiers_retirement_is_whole',
     rule: 'a retired identifier names who retired it',

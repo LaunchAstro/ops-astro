@@ -8,7 +8,7 @@
 -- A contact is a person linked to a client. The relation lives on the record
 -- link, as the roadmap puts it: the link carries the person's role at the
 -- client, the period it held (started, ended) and the main-contact mark, so a
--- contact needs no slot (R-CRM-4 census: "Contact link: 0 slots"). Three rules
+-- contact needs no slot (R-CRM-4 census: "Contact link: 0 slots"). Four rules
 -- are the schema's, not a command's, so every entry point keeps them:
 --
 --   1. One live main contact per client at most. Two people made main at once
@@ -18,6 +18,8 @@
 --      changes again. It frees its edge, so a removed contact can be added
 --      back as a new link while the old one stays as history.
 --   3. A link's ends, its type and when it started never move.
+--   4. Only a contact link ends, so no existing reader of another link type
+--      meets an ended link.
 --
 -- An email or phone on a person is retired as an observation rather than
 -- overwritten or deleted (CS-7.10, RC-2): the retired row stays, so past mail
@@ -55,7 +57,15 @@ alter table public.record_links
   add constraint record_links_period_order
     check (ended_at is null or ended_at >= started_at),
   add constraint record_links_main_is_live
-    check (not (is_main and ended_at is not null));
+    check (not (is_main and ended_at is not null)),
+  -- Only a contact link ends. Every other reader of record_links (blocks,
+  -- duplicated_from: the task reads, the map frontier and its stored
+  -- functions) reads by link type and takes every link it finds as live, so
+  -- a link of another type that could end would be read as still holding.
+  -- A command that ends another type widens this check and, in the same
+  -- change, makes each reader of that type skip ended links.
+  add constraint record_links_only_contact_ends
+    check (ended_at is null or link_type = 'contact');
 
 -- The edge is unique among live links only: an ended link is history and
 -- frees its edge. Every existing link is live, so nothing that held before
