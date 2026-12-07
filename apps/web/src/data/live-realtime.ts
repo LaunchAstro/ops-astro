@@ -65,7 +65,7 @@ class Session {
   #lostFor: ReturnType<typeof setTimeout> | undefined;
   #next: ReturnType<typeof setTimeout> | undefined;
   #minting: Promise<void> | undefined;
-  #again = false;
+  #again: 'scheduled' | 'prompted' | undefined;
   #ended = false;
   #out: ReadableStreamDefaultController<Uint8Array> | undefined;
 
@@ -208,14 +208,15 @@ class Session {
   /** Mint again now: one at a time, and once more after it if asked meanwhile. */
   #remint(scheduled: boolean): void {
     if (this.#minting !== undefined) {
-      this.#again = true;
+      // Queued; a scheduled one keeps its re-read of every page.
+      this.#again = this.#again === 'scheduled' || scheduled ? 'scheduled' : 'prompted';
       return;
     }
     this.#minting = this.#reminted(scheduled).finally(() => {
       this.#minting = undefined;
-      if (!this.#again) return;
-      this.#again = false;
-      this.#remint(false);
+      const again = this.#again;
+      this.#again = undefined;
+      if (again !== undefined) this.#remint(again === 'scheduled');
     });
   }
 
