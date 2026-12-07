@@ -59,7 +59,7 @@ function server() {
     }
     if (where.endsWith('/client/list')) return Promise.resolve(json({ ok: true, clients: [] }));
     if (where.endsWith('/task/board')) return Promise.resolve(json({ ok: true, tasks: [] }));
-    if (/\/live(\/task\/|\?|$)/u.test(where)) {
+    if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where)) {
       return Promise.resolve(new Response(null, { status: 404 }));
     }
     return Promise.resolve(json({ ok: false }));

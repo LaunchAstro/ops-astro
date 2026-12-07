@@ -51,7 +51,8 @@ function world() {
     if (where.endsWith('/task/queue')) {
       return json({ ok: true, queue: [], alerts: [], outages: [] });
     }
-    if (/\/live(\/task\/|\?|$)/u.test(where)) return new Response(null, { status: 404 });
+    if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where))
+      return new Response(null, { status: 404 });
     if (where.endsWith('/task/read')) return json({ ok: true, task: task({ time: RUNNING }) });
     if (where.endsWith('/task/board')) return json({ ok: true, tasks: [] });
     if (where.endsWith('/time/stop')) {

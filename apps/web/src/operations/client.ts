@@ -203,12 +203,11 @@ export class OperationsClient {
     return response === 'no-channel' ? response : (response?.body ?? null);
   }
 
-  /** A presence route under `live/` (C2), its JSON when it answered 2xx, else null. */
+  /** A route under `live/` (C2's presence, #1277's mint): its JSON when 2xx, `no-channel` for a bare 404, else null. */
   async live(path: string, init: RequestInit): Promise<unknown> {
     const response = await this.#live(`/${path}`, init);
-    return response === null || response === 'no-channel'
-      ? null
-      : await response.json().catch(() => null);
+    if (response === null || response === 'no-channel') return response;
+    return await response.json().catch(() => null);
   }
 
   /**
@@ -222,7 +221,8 @@ export class OperationsClient {
     headers.set(CSRF_HEADER, '1');
     if (sessionId !== undefined) headers.set(SESSION_HEADER, sessionId);
     try {
-      const response = await this.#options.fetch(url, { ...init, headers });
+      // No redirect followed, as a command's POST (#1356): the token is asked here.
+      const response = await this.#options.fetch(url, { ...init, headers, redirect: 'error' });
       this.#answered ||= response.ok;
       if (response.ok) return response;
       const parsed: unknown = await response.json().catch(() => {});

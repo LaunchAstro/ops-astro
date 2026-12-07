@@ -30,7 +30,7 @@ function serving() {
       return Promise.resolve(json({ ok: true, queue: [], alerts: [], outages: [] }));
     }
     if (where.endsWith('/task/execution')) return Promise.resolve(json({ ok: false }));
-    if (/\/live(\/task\/|\?|$)/u.test(where))
+    if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where))
       return Promise.resolve(new Response(null, { status: 404 }));
     // The panel's Project field (SL08) reads the Projects board.
     if (where.endsWith('/task/board')) return Promise.resolve(json({ ok: true, tasks: [] }));

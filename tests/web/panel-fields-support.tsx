@@ -50,7 +50,7 @@ export function serving(
     if (where.endsWith('/preference/read'))
       return Promise.resolve(json({ ok: true, preferences: {} }));
     // The tab's one live stream (C4), unavailable here.
-    if (/\/live(\/task\/|\?|$)/u.test(where))
+    if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where))
       return Promise.resolve(new Response(null, { status: 404 }));
     if (where.endsWith('/task/read')) {
       return Promise.resolve(json({ ok: true, task: task(over), states }));

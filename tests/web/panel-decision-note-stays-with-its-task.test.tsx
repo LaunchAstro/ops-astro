@@ -39,7 +39,7 @@ function steady(where: string): Response | null {
   if (where.endsWith('/preference/read')) return json({ ok: true, preferences: {} });
   if (where.endsWith('/client/list')) return json({ ok: true, clients: [] });
   if (where.endsWith('/task/board')) return json({ ok: true, tasks: [] });
-  if (/\/live(\/task\/|\?|$)/u.test(where)) return new Response(null, { status: 404 });
+  if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where)) return new Response(null, { status: 404 });
   return null;
 }
 

@@ -66,7 +66,7 @@ export function conversing(...threads: readonly (readonly unknown[])[]): {
     if (at.endsWith('/preference/read'))
       return Promise.resolve(json({ ok: true, preferences: {} }));
     // The tab's one live stream (C4), unavailable here.
-    if (/\/live(\/task\/|\?|$)/u.test(at))
+    if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(at))
       return Promise.resolve(new Response(null, { status: 404 }));
     if (at.endsWith('/task/read')) {
       const comments = threads[Math.min(reads, threads.length - 1)] ?? [];

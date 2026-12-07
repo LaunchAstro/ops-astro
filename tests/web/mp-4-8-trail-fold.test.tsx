@@ -47,7 +47,7 @@ function serving(stored: () => Response | Promise<Response>) {
     if (where.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
     if (where.endsWith('/task/board')) return Promise.resolve(json({ ok: true, tasks: [] }));
     if (where.endsWith('/client/list')) return Promise.resolve(json({ ok: true, clients: [] }));
-    if (/\/live(\/task\/|\?|$)/u.test(where))
+    if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where))
       return Promise.resolve(new Response(null, { status: 404 }));
     return Promise.resolve(json({ ok: true, recordId: null, revision: null }));
   }) as unknown as typeof globalThis.fetch;

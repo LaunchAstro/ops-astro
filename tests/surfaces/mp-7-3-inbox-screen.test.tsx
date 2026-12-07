@@ -104,11 +104,13 @@ describe('MP-7-3 inbox one list', () => {
     ]);
     // The owed figure is inbox.count's, never a tally of the rows drawn.
     expect(view.find('.nt__sum b')?.textContent).toBe('5');
-    // Beside the two reads, only the tab's live stream (C4 notifications live).
+    // Beside the two reads, only the tab's live stream (C4 notifications live)
+    // and, where none is served, its Realtime token (#1277).
     expect(calls.toSorted()).toEqual([
       '/api/b/alpha/inbox/count',
       '/api/b/alpha/inbox/read',
       '/api/b/alpha/live',
+      '/api/b/alpha/live/realtime',
     ]);
 
     // A row opens its own task through the application's navigation.

@@ -45,7 +45,7 @@ function server(): { readonly fetch: typeof globalThis.fetch; readonly reads: ()
     }
     if (where.endsWith('/task/execution')) return Promise.resolve(json({ ok: false }));
     // The tab's one live stream (C4), unavailable here.
-    if (/\/live(\/task\/|\?|$)/u.test(where))
+    if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where))
       return Promise.resolve(new Response(null, { status: 404 }));
     if (where.endsWith('/task/read')) {
       reads += 1;

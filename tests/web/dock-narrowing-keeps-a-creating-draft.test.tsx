@@ -46,7 +46,7 @@ const fetch = ((url: string | URL, init?: RequestInit) => {
   if (where.endsWith('/task/queue')) {
     return Promise.resolve(json({ ok: true, queue: [], alerts: [], outages: [] }));
   }
-  if (/\/live(\/task\/|\?|$)/u.test(where)) {
+  if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where)) {
     return Promise.resolve(new Response(null, { status: 404 }));
   }
   if (where.endsWith('/task/read')) {

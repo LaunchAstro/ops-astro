@@ -63,7 +63,7 @@ function serving(answer: Answer) {
       return Promise.resolve(json({ ok: true, queue: [], alerts: [], outages: [] }));
     }
     if (where.endsWith('/task/execution')) return Promise.resolve(json({ ok: false }));
-    if (/\/live(\/task\/|\?|$)/u.test(where)) {
+    if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where)) {
       return Promise.resolve(new Response(null, { status: 404 }));
     }
     if (where.endsWith('/task/board')) return Promise.resolve(json({ ok: true, tasks: [] }));
