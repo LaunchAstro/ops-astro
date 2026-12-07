@@ -17,6 +17,12 @@
 -- Plain Postgres and the self-hosted server have none of these roles, and the
 -- block does nothing there. Any API role still named on a `public` table,
 -- sequence or function afterwards, but the two checks, fails the migration.
+--
+-- The check reads grants that name the three roles. The execute Postgres gives
+-- `public` on every new function is each definer's own migration's to revoke
+-- (`tests/tenancy/hosted-definer-grants.test.ts` holds that). The defaults are
+-- withdrawn for the role running this migration (and the platform's where it
+-- may); an object another role makes in `public` later keeps that role's own.
 
 do $$
 declare
