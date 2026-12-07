@@ -21,7 +21,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
-import { createFreshDatabase } from '../support/fresh-database.ts';
+import { createFreshDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 
 type Database = Awaited<ReturnType<typeof createFreshDatabase>>;
 type Run = { readonly code: number | null; readonly stderr: string };
@@ -56,7 +56,9 @@ function provider(users: Map<string, string>, hooks: { onDelete?: () => void }):
 }
 
 function cli(db: Database, dir: string, port: number, step: string): Promise<Run> {
-  const lookupUrl = new URL(process.env['DATABASE_URL'] ?? '');
+  // scan-login takes ops_astro_lookup by name on this login: the owner's login
+  // (DATABASE_ADMIN_URL) may, the local runtime role `app` may not (#2575).
+  const lookupUrl = new URL(databaseUrlFromEnvironment() ?? '');
   lookupUrl.pathname = `/${db.name}`;
   return new Promise((resolve) => {
     const child = spawn(process.execPath, ['scripts/security/scan-login.mjs', step], {

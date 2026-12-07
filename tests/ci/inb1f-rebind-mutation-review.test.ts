@@ -1,22 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { unpackHead } from '../support/head-archive.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const CASE = 'a remapped login stops hearing the previous person';
 
 function runMutated(path: string, before: string, after: string) {
-  const snapshot = mkdtempSync(join(tmpdir(), 'ops-astro-rebind-mutation-'));
+  const snapshot = unpackHead(ROOT, 'ops-astro-rebind-mutation-');
   try {
-    const archive = spawnSync('git', ['archive', 'HEAD'], { cwd: ROOT, maxBuffer: 50_000_000 });
-    expect(archive.status, archive.stderr.toString()).toBe(0);
-    const unpacked = spawnSync('tar', ['-x', '-C', snapshot], { input: archive.stdout });
-    expect(unpacked.status, unpacked.stderr.toString()).toBe(0);
-    symlinkSync(join(ROOT, 'node_modules'), join(snapshot, 'node_modules'));
     const file = join(snapshot, path);
     const source = readFileSync(file, 'utf8');
     expect(source.split(before).length).toBe(2);

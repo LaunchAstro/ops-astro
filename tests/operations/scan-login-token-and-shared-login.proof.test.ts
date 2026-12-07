@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
-import { createFreshDatabase } from '../support/fresh-database.ts';
+import { createFreshDatabase, databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 
 type Run = { code: number | null; stdout: string; stderr: string };
 
@@ -88,7 +88,9 @@ async function fixture(
     });
     const address = server.address();
     if (!address || typeof address === 'string') throw new Error('provider did not listen');
-    const adminUrl = new URL(process.env['DATABASE_URL']!);
+    // scan-login takes ops_astro_lookup by name on this login: the owner's login
+    // (DATABASE_ADMIN_URL) may, the local runtime role `app` may not (#2575).
+    const adminUrl = new URL(databaseUrlFromEnvironment() ?? '');
     adminUrl.pathname = `/${db.name}`;
     const cli = (step: string): Promise<Run> =>
       new Promise((resolve) => {
