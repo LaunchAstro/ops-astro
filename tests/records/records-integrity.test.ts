@@ -773,6 +773,13 @@ const LINK_WEAKENINGS: readonly (readonly [string, string])[] = [
     `alter function public.record_links_ended_is_final() set search_path = pg_temp`,
     'an ended link never changes',
   ],
+  [
+    `drop trigger record_links_immutable on public.record_links;
+     create trigger record_links_immutable before update on public.record_links
+       for each row execute function public.refuse_immutable_columns(
+         'id,business_id,link_type,from_record_id,to_record_id,created_at,started_at')`,
+    "a link's ends never move",
+  ],
 ];
 
 async function linkSetIsGreen(): Promise<void> {
