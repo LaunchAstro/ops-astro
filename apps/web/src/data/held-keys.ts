@@ -14,7 +14,7 @@ import type { OperationsClient } from '../operations/client.ts';
 /** `collection:action` keys held, or null while not known. */
 export type HeldKeys = ReadonlySet<string> | null;
 
-/** Each client's keys read, asked once; a failed read is forgotten so it may be asked again. */
+/** Each client's keys, asked once when answered; a refused or failed read is asked again (#2617). */
 const askedBy = new WeakMap<OperationsClient, Promise<HeldKeys>>();
 
 function keysOf(client: OperationsClient): Promise<HeldKeys> {

@@ -17,24 +17,20 @@ import type {
   ChatConversationsResult,
   InboxCountResult,
 } from '../../../../packages/core-wire/src/index.ts';
-import { isRefusal, type OperationsClient } from '../operations/client.ts';
+import type { OperationsClient } from '../operations/client.ts';
 import type { Session } from '../session/token.ts';
 import { BOARD } from './board-live.ts';
 import { hubOf } from './live.ts';
 
-/** A refusal: this reader holds no key for the figure, so it is not asked again this session (#2579). */
-const REFUSED = 'refused';
-type ReadFigure = (client: OperationsClient) => Promise<number | null | typeof REFUSED>;
+type ReadFigure = (client: OperationsClient) => Promise<number | null>;
 
 const owedOf: ReadFigure = async (client) => {
   const answer = await client.read<InboxCountResult>('inbox.count', {});
-  if (isRefusal(answer)) return REFUSED;
   return 'value' in answer ? answer.value.owed : null;
 };
 
 const unreadOf: ReadFigure = async (client) => {
   const answer = await client.read<ChatConversationsResult>('chat.conversations', {});
-  if (isRefusal(answer)) return REFUSED;
   if (!('value' in answer)) return null;
   // A group the reader has left keeps no marker for them, so its unread could never clear.
   const joined = answer.value.conversations.filter((each) => each.members.length > 0);
@@ -43,9 +39,6 @@ const unreadOf: ReadFigure = async (client) => {
 
 /** Each client's figures being shown, by the read that refreshes them. */
 const shownBy = new WeakMap<OperationsClient, Map<() => void, ReadFigure>>();
-
-/** Each client's refused figures, by the session they were refused for: not asked again for it. */
-const refusedBy = new WeakMap<OperationsClient, Map<ReadFigure, Session>>();
 
 /** Re-read the Team tab's figure now: the reader moved their own marker or sent. */
 export function nudgeTeamUnread(client: OperationsClient): void {
@@ -65,27 +58,18 @@ function useBoardFigure(
     // Reads overlap; an answer older than the one drawn is dropped, any newer one lands.
     let asked = 0;
     let drawn = 0;
-    const refused = refusedBy.get(client) ?? new Map<ReadFigure, Session>();
-    refusedBy.set(client, refused);
     const read = (): void => {
-      if (refused.get(readFigure) === session) return;
       const ask = ++asked;
       // An answer the figure cannot take (a malformed body) is no figure.
       void readFigure(client)
         .catch(() => null)
         .then((n) => {
-          // A refusal holds however late it answers: it outranks any figure drawn.
-          if (n === REFUSED) {
-            refused.set(readFigure, session);
-            if (current) stop();
-          }
-          if (!current || (ask < drawn && n !== REFUSED)) return n;
+          if (!current || ask < drawn) return n;
           drawn = ask;
-          setFigure(n === null || n === REFUSED ? null : { of: session, n });
+          setFigure(n === null ? null : { of: session, n });
           return n;
         });
     };
-    if (refused.get(readFigure) === session) return;
     read();
     const figures = shownBy.get(client) ?? new Map<() => void, ReadFigure>();
     shownBy.set(client, figures.set(read, readFigure));
