@@ -8,7 +8,7 @@
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { useRead } from '../../apps/web/src/data/use-read.ts';
-import { KeptReadsContext, useKeptReads } from '../../apps/web/src/data/kept-reads.ts';
+import { KeptReads, KeptReadsContext } from '../../apps/web/src/data/kept-reads.ts';
 import { RecordState } from '../../apps/web/src/views/record-state.tsx';
 import type { CallResult } from '../../apps/web/src/operations/client.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
@@ -55,10 +55,14 @@ afterEach(async () => {
 });
 
 /** Two kept readers on one page, each with its own server, and a way to read each again. */
-function Pair(props: { board: Server; inbox: Server; reload: Map<string, () => void> }) {
-  const kept = useKeptReads('alpha:ada:0');
+function Pair(props: {
+  store: KeptReads;
+  board: Server;
+  inbox: Server;
+  reload: Map<string, () => void>;
+}) {
   return (
-    <KeptReadsContext.Provider value={kept}>
+    <KeptReadsContext.Provider value={props.store}>
       <Held name="board" at={props.board} reload={props.reload} />
       <Held name="inbox" at={props.inbox} reload={props.reload} />
     </KeptReadsContext.Provider>
@@ -84,7 +88,9 @@ it('S2607-1: a refusal withdraws every mounted kept read, and a read begun befor
   const board = server();
   const inbox = server();
   const reload = new Map<string, () => void>();
-  const view = await mount(<Pair board={board} inbox={inbox} reload={reload} />);
+  // One store for the grant, as the app holds it: the page is left and opened again under it.
+  const store = new KeptReads('alpha:ada:0');
+  const view = await mount(<Pair store={store} board={board} inbox={inbox} reload={reload} />);
   views.push(view);
   await board.answer(board.rows('PRE-REFUSAL-BOARD'));
   await inbox.answer(inbox.rows('PRE-REFUSAL-INBOX'));
@@ -101,7 +107,8 @@ it('S2607-1: a refusal withdraws every mounted kept read, and a read begun befor
   expect(view.text()).not.toContain('READ-STARTED-BEFORE-REFUSAL');
   await view.unmount();
   views.splice(views.indexOf(view), 1);
-  const again = await mount(<Pair board={board} inbox={inbox} reload={reload} />);
+  expect(store.kept('alpha:ada:0', 'board')).toBeNull();
+  const again = await mount(<Pair store={store} board={board} inbox={inbox} reload={reload} />);
   views.push(again);
   expect(again.text()).not.toContain('PRE-REFUSAL');
   expect(again.text()).not.toContain('READ-STARTED-BEFORE-REFUSAL');

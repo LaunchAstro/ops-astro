@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// `useRead`'s rollup floor (C4 CS-1.2), moved out of `use-read.ts` unchanged.
+// `useRead`'s rollup floor (C4 CS-1.2), moved out of `use-read.ts`. A read in
+// flight is the projection's `reading`: a kept answer read again quietly is one
+// too, though it is not `loading` (#2596).
 
 import { useEffect } from 'react';
 import type { AuthorisedRead } from './authorised-read.ts';
@@ -33,7 +35,7 @@ export function useRollup<T>(
   useEffect(
     () =>
       rollup?.follow(() => {
-        if (readRef?.current?.state.outcome === 'loading') {
+        if (readRef?.current?.reading === true) {
           const now = performance.now();
           waitedFrom.current ??= now;
           if (now - waitedFrom.current < ROLLUP_PATIENCE_MS) return;

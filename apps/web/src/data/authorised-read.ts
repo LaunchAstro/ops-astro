@@ -146,6 +146,14 @@ export class AuthorisedRead<T> {
   }
 
   /**
+   * Whether a read is in flight: `loading`, or a kept answer read again quietly
+   * that no read has answered yet (the rollup floor waits on either, #2596).
+   */
+  get reading(): boolean {
+    return this.#state.outcome === 'loading' || this.#quiet;
+  }
+
+  /**
    * Retire this projection. Nothing it started may publish again.
    *
    * A projection outlives the read that is in flight when its holder lets it
