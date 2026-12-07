@@ -7,7 +7,8 @@
 // a newer write. The late answer must not replace the newer write's words (a
 // refusal, or no words for a top-up that went through) with its own. A write
 // with nothing newer is still said, whatever reread came between, and a write
-// answered after leaving the task draws nothing anywhere.
+// answered after leaving the task draws nothing anywhere, nor one still out
+// when the task read was refused.
 
 import { useState, type ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -281,4 +282,18 @@ it('a write answered while the page was rereading from Refresh is still said', a
   await server.release();
   expect(view.text()).toContain('The stopped task');
   expect(paneText(view)).toContain(TOP_UP_WAITS);
+});
+
+it('a write still out when the task read is refused draws nothing once it answers and the task is read again', async () => {
+  const server = api();
+  const { view } = await onTheTask(server);
+  await topUp(view);
+  await view.click('[data-refresh="task"]');
+  await server.release(true);
+  expect(view.host.querySelector(PANE)).toBeNull();
+  // The top-up answers after the refusal; the reread it starts is answered.
+  await server.answer(0, waits('awaiting_second'));
+  await server.release();
+  expect(view.text()).toContain('The stopped task');
+  expect(paneText(view)).not.toContain(TOP_UP_WAITS);
 });
