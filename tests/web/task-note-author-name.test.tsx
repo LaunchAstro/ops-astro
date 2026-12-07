@@ -35,3 +35,10 @@ it('keeps the plain fallback for a reader not shown that person', async () => {
   view = await open({ client: transport().client, comments: [note(null)] });
   expect(authorOf(view)).toContain('Someone');
 });
+
+it('never prints a raw author id, uuid or not, when the read names no one', async () => {
+  // A main red after #2601: the pins' made-up author 'p-1' printed as the name.
+  view = await open({ client: transport().client, comments: [{ ...note(null), author: 'p-1' }] });
+  expect(authorOf(view)).toContain('Someone');
+  expect(authorOf(view)).not.toContain('p-1');
+});
