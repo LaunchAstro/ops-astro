@@ -139,7 +139,7 @@ async function addsContact(): Promise<void> {
   expect(sent.map((each) => each.name)).toEqual(['record.create', 'record.create']);
   expect(sent[0]?.body).toEqual({
     type: 'person',
-    clientId: CLIENT,
+    clientRecordId: CLIENT,
     fields: { name: 'Mo Diaz', email: 'mo@example.test', role: 'Owner' },
   });
   expect(sent[1]?.operationId).toBe(sent[0]?.operationId);
@@ -158,7 +158,7 @@ async function editsInPlace(): Promise<void> {
   expect(sent[0]).toMatchObject({
     name: 'record.update',
     body: {
-      clientId: CLIENT,
+      clientRecordId: CLIENT,
       recordId: RUTH,
       fields: { email: 'ruth.new@example.test', job_title: null },
     },
@@ -185,8 +185,8 @@ async function mainAndRemove(): Promise<void> {
   await view.click(`${rowOf(LEE)} [data-contact-make-main]`);
   await view.click(`${rowOf(RUTH)} [data-contact-remove]`);
   expect(sent.map((each) => [each.name, each.body])).toEqual([
-    ['record.set_main_contact', { clientId: CLIENT, personId: LEE }],
-    ['record.unlink', { clientId: CLIENT, personId: RUTH }],
+    ['record.set_main_contact', { recordId: CLIENT, contactRecordId: LEE }],
+    ['record.unlink', { recordId: CLIENT, contactRecordId: RUTH }],
   ]);
   expect(new Set(sent.map((each) => each.operationId)).size).toBe(2);
 }

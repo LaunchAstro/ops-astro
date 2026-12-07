@@ -172,7 +172,7 @@ function CardBody(props: {
           props.onEditing(false);
           return;
         }
-        const body = { clientId: props.clientId, recordId: card.personId, fields: changed };
+        const body = { clientRecordId: props.clientId, recordId: card.personId, fields: changed };
         write.send('record.update', body, props.onSaved, card.revision);
       }}
     />
@@ -188,7 +188,7 @@ export function PersonCard(props: {
 }): ReactElement {
   const { card, clientId, write } = props;
   const [editing, setEditing] = useState(false);
-  const target = { clientId, personId: card.personId };
+  const target = { recordId: clientId, contactRecordId: card.personId };
   return (
     <li className="card" data-contact={card.personId}>
       <h3 className="card__title">{card.name}</h3>

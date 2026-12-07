@@ -72,7 +72,11 @@ function AddContact(props: {
         data-contact-save
         disabled={props.write.busy}
         onClick={() => {
-          const body = { type: 'person', clientId: props.clientId, fields: filledLines(draft) };
+          const body = {
+            type: 'person',
+            clientRecordId: props.clientId,
+            fields: filledLines(draft),
+          };
           props.write.send('record.create', body, () => {
             props.onClose();
             props.onChanged();
