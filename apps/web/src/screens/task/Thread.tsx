@@ -34,7 +34,6 @@ export type { RowEdit };
 
 /** What a row can ask of the conversation around it. */
 export interface RowActions {
-  readonly authors?: ReadonlyMap<string, string>;
   readonly onReply: (commentId: string) => void;
   readonly onEdit: (comment: InternalCommentView, body: string) => void;
   readonly onDelete: (commentId: string) => void;
@@ -93,8 +92,8 @@ function Row(props: {
   const { comment, actions } = props;
   const edit = actions.editing?.commentId === comment.id ? actions.editing : null;
   const isReply = parentOf(comment) !== null;
-  const author =
-    actions.authors?.get(comment.author) ?? (isUuid(comment.author) ? 'Someone' : comment.author);
+  // The read names the author by the history's rule, or says null (#2593).
+  const author = comment.authorName ?? (isUuid(comment.author) ? 'Someone' : comment.author);
   return (
     <article
       className={`msg msg--${comment.audience}`}
