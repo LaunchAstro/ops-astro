@@ -45,7 +45,8 @@ const storedCarriage = async (admin: AdminConnection, words: string) =>
 
 const allStored = async (admin: AdminConnection) =>
   await admin.execute<Stored>(
-    `select topic, event, payload, private from realtime.messages order by inserted_at`,
+    `select topic, event, payload, private from realtime.messages
+      where topic not like 'live:%' order by inserted_at`,
   );
 
 const sleep = async (ms: number) =>
@@ -96,14 +97,16 @@ describe.skipIf(serverUrl === undefined)('carriage text kept at rest in realtime
     });
     const ids = { c: alpha.conversationId, k: alpha.callId };
     expect(await allStored(db.admin)).toEqual([
-      { topic: bell, event: 'offer', payload: ids, private: true },
+      { topic: bell, event: 'offer', payload: { ...ids, id: expect.any(String) }, private: true },
     ]);
     expect(await storedCarriage(db.admin, WORDS)).toHaveLength(0);
     for (let tries = 0; tries < 200 && listening.heard.length === 0; tries += 1) {
       // oxlint-disable-next-line no-await-in-loop -- waits for the hub's delivery
       await sleep(10);
     }
-    expect(listening.heard).toStrictEqual([{ event: 'offer', payload: ids }]);
+    expect(listening.heard).toStrictEqual([
+      { event: 'offer', payload: { ...ids, id: expect.any(String) } },
+    ]);
   });
 
   it('an offer rings once: the offer is set once and a second set is refused', async () => {
