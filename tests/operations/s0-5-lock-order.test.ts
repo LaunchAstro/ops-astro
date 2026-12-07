@@ -163,6 +163,21 @@ async function plantedFaults(): Promise<string[]> {
   }
 }
 
+/** `docker exec` arguments for psql, as the superuser, on `db` in the fixture's container. */
+const psqlIn = (db: string): string[] => [
+  'exec',
+  '-i',
+  fixtureContainer(),
+  'psql',
+  '-U',
+  'postgres',
+  '-d',
+  db,
+  '-v',
+  'ON_ERROR_STOP=1',
+  '-q',
+];
+
 /**
  * A content write (an applied history event on the task) in a separate
  * session, before the task's row lock or under it, held open until the client
@@ -176,23 +191,7 @@ async function raced(order: 'before the lock' | 'under the lock'): Promise<[stri
   const [{ db }] = (await harness.world.db.admin.execute<{ db: string }>(
     'select current_database() as db',
   )) as [{ db: string }];
-  const writer = spawn(
-    'docker',
-    [
-      'exec',
-      '-i',
-      fixtureContainer(),
-      'psql',
-      '-U',
-      'postgres',
-      '-d',
-      db,
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-q',
-    ],
-    { stdio: ['pipe', 'ignore', 'pipe'] },
-  );
+  const writer = spawn('docker', psqlIn(db), { stdio: ['pipe', 'ignore', 'pipe'] });
   let said = '';
   writer.stderr.on('data', (chunk: Buffer) => {
     said += chunk.toString();
