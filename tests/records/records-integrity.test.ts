@@ -707,6 +707,65 @@ const LINK_BREAKAGES: readonly (readonly [string, string])[] = [
   ],
 ];
 
+/** Each rule kept by name but weakened, which the set must still name. */
+const LINK_WEAKENINGS: readonly (readonly [string, string])[] = [
+  [
+    `alter table public.record_links drop constraint record_links_only_contact_ends;
+     alter table public.record_links add constraint record_links_only_contact_ends check (true)`,
+    'only a contact link ends; every other link stays live',
+  ],
+  [
+    `alter table public.record_links drop constraint record_links_main_is_live;
+     alter table public.record_links add constraint record_links_main_is_live
+       check (not is_main or ended_at is null or link_type <> 'contact')`,
+    'an ended link is never the main contact',
+  ],
+  [
+    `alter table public.person_identifiers drop constraint person_identifiers_retirement_is_whole;
+     alter table public.person_identifiers add constraint person_identifiers_retirement_is_whole
+       check (retired_at is null or retired_by_actor_id is not null) not valid`,
+    'a retired identifier names who retired it',
+  ],
+  [
+    `drop index public.record_links_one_main_idx;
+     create unique index record_links_one_main_idx
+       on public.record_links (business_id, link_type, from_record_id)
+       where is_main and link_type <> 'contact'`,
+    'a client has one live main contact at most',
+  ],
+  [
+    'alter table public.record_links enable replica trigger record_links_ended_is_final',
+    'an ended link never changes',
+  ],
+  [
+    'alter table public.record_links enable replica trigger record_links_immutable',
+    "a link's ends never move",
+  ],
+  [
+    `drop trigger record_links_ended_is_final on public.record_links;
+     create trigger record_links_ended_is_final before update of role on public.record_links
+       for each row execute function public.record_links_ended_is_final()`,
+    'an ended link never changes',
+  ],
+  [
+    `drop trigger record_links_ended_is_final on public.record_links;
+     create trigger record_links_ended_is_final before update on public.record_links
+       for each row when (false) execute function public.record_links_ended_is_final()`,
+    'an ended link never changes',
+  ],
+  [
+    `drop trigger record_links_ended_is_final on public.record_links;
+     create trigger record_links_ended_is_final after update on public.record_links
+       for each row execute function public.record_links_ended_is_final()`,
+    'an ended link never changes',
+  ],
+  [
+    `create or replace function public.record_links_ended_is_final() returns trigger
+       language plpgsql as $$ begin return new; end; $$`,
+    'an ended link never changes',
+  ],
+];
+
 async function linkSetIsGreen(): Promise<void> {
   const findings = await domainModelConformance(contacts.db.admin.execute);
   expect(describeFindings(findings)).toBe('');
@@ -741,6 +800,7 @@ describe.skipIf(serverUrl === undefined)('records integrity: contact links', () 
   it('refuses a retirement that does not name who retired it', retirementNamesWho);
   it('the conformance set is green on the migrated schema', linkSetIsGreen);
   it.each(LINK_BREAKAGES)('the conformance set catches: %s', linkSetCatches);
+  it.each(LINK_WEAKENINGS)('the conformance set catches a rule kept by name: %s', linkSetCatches);
 });
 
 type Query = <Row>(text: string, parameters?: readonly unknown[]) => Promise<readonly Row[]>;

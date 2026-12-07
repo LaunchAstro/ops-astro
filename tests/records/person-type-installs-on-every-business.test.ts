@@ -87,15 +87,31 @@ async function personTypeCount(database: Database, businessId: string): Promise<
   );
 }
 
+/** Takes the person type and its fields away, as on a business installed before either existed. */
+async function removePersonType(tx: TenantQuery): Promise<void> {
+  await tx.query(
+    `delete from field_defs where business_id = $1 and record_type_id =
+       (select id from record_types where business_id = $1 and key = 'person')`,
+    [tx.businessId],
+  );
+  await tx.query(`delete from record_types where business_id = $1 and key = 'person'`, [
+    tx.businessId,
+  ]);
+}
+
 /** A business installed before the migration has it after; a business with no spine has none. */
 async function migrationInstalls(db: EmptyDatabase): Promise<void> {
   expect(MINE).toHaveLength(1);
   await applyMigrations(db.admin, BEFORE);
   const installed = await insertBusiness(db.app, 'installed-before');
   const bare = await insertBusiness(db.app, 'never-installed');
+  // Today's installer writes the person type too; a business installed before
+  // the migration had none, so the seed takes it away again and checks.
   await db.app.withBusiness(installed, async (tx) => {
     await installTaskSpine(tx);
+    await removePersonType(tx);
   });
+  expect(await personTypeCount(db.app, installed)).toEqual([{ n: 0 }]);
   await applyMigrations(db.admin, [...BEFORE, ...MINE, ...AFTER]);
   expect(await personFields(db.app, installed)).toEqual(EXPECTED);
   // A business with no task spine is not an installed business: nothing is
@@ -116,14 +132,7 @@ async function olderBusinessBroughtForward(db: FreshDatabase): Promise<void> {
   const businessId = await insertBusiness(db.app, 'older');
   const before = await db.app.withBusiness(businessId, async (tx) => {
     const spine = await installTaskSpine(tx);
-    await tx.query(
-      `delete from field_defs where business_id = $1 and record_type_id =
-         (select id from record_types where business_id = $1 and key = 'person')`,
-      [tx.businessId],
-    );
-    await tx.query(`delete from record_types where business_id = $1 and key = 'person'`, [
-      tx.businessId,
-    ]);
+    await removePersonType(tx);
     return spine;
   });
   const again = await db.app.withBusiness(businessId, async (tx) => await installTaskSpine(tx));
