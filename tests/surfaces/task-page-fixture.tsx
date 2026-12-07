@@ -67,6 +67,7 @@ export function taskWith(gate: { readonly state: string; readonly expired: boole
         audience: 'internal',
         comment_type: 'note',
         author: 'p-1',
+        authorName: 'Ada',
         posted_at: '2026-09-22T02:00:00.000Z',
       },
     ],
