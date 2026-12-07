@@ -18,6 +18,7 @@
 // Every name and id is made up.
 
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { connect, type Database } from '../../packages/core-records/src/index.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
@@ -49,12 +50,21 @@ async function setOn(
   return isCommandRefusal(result) ? result.code : 'ok';
 }
 
-/** How many backends of this database wait on a lock `pid` holds, now. */
+/**
+ * How many backends of this database wait on a lock now, behind `pid`: on a
+ * lock it holds, or queued behind one who does (a second waiter for a row
+ * lock waits on the first waiter's tuple lock, not on the holder).
+ */
 async function waitersOn(pid: number): Promise<number> {
   const rows = await harness.world.db.admin.execute<{ readonly n: number }>(
-    `select count(*)::int as n from pg_stat_activity
-      where datname = current_database() and wait_event_type = 'Lock'
-        and $1::int = any(pg_blocking_pids(pid))`,
+    `with recursive behind (pid) as (
+       select a.pid from pg_stat_activity a
+        where a.datname = current_database() and a.wait_event_type = 'Lock'
+          and $1::int = any(pg_blocking_pids(a.pid))
+       union
+       select a.pid from pg_stat_activity a join behind b on b.pid = any(pg_blocking_pids(a.pid))
+        where a.datname = current_database() and a.wait_event_type = 'Lock')
+     select count(*)::int as n from behind`,
     [pid],
   );
   return rows[0]?.n ?? 0;
@@ -65,7 +75,7 @@ async function untilWaiters(pid: number, n: number): Promise<void> {
     // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
     if ((await waitersOn(pid)) >= n) return;
     // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
-    await new Promise((resolve) => setTimeout(resolve, 10));
+    await delay(10);
   }
   throw new Error(`never saw ${n} waiters: the schedule was not established`);
 }

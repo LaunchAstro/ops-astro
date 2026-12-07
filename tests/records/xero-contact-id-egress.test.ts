@@ -25,10 +25,15 @@ const destinations = async (sockets: readonly Socket[]): Promise<readonly string
       async (socket) =>
         await new Promise<string>((resolve) => {
           const named = (): void => resolve(`${socket.remoteAddress}:${socket.remotePort}`);
-          if (socket.remotePort !== undefined) return named();
+          if (socket.remotePort !== undefined) {
+            named();
+            return;
+          }
           socket.once('connect', named);
           // A socket that never connected still went somewhere asked: name what it was given.
-          socket.once('close', () => resolve(`unconnected:${String(socket.remotePort)}`));
+          socket.once('close', () => {
+            resolve(`unconnected:${String(socket.remotePort)}`);
+          });
         }),
     ),
   );
@@ -54,7 +59,9 @@ describe.skipIf(serverUrl === undefined)('a Xero contact id and the network', ()
 
     // The channel is live: a socket made here is seen.
     const listener = createServer((socket) => socket.end());
-    await new Promise<void>((resolve) => listener.listen(0, '127.0.0.1', resolve));
+    await new Promise<void>((resolve) => {
+      listener.listen(0, '127.0.0.1', resolve);
+    });
     const address = listener.address();
     const port = typeof address === 'object' && address !== null ? address.port : 0;
     const witnessed: Socket[] = [];
@@ -64,7 +71,9 @@ describe.skipIf(serverUrl === undefined)('a Xero contact id and the network', ()
     subscribe('net.client.socket', witness);
     try {
       const made = connectSocket(port, '127.0.0.1');
-      await new Promise((resolve) => made.once('close', resolve));
+      await new Promise((resolve) => {
+        made.once('close', resolve);
+      });
     } finally {
       unsubscribe('net.client.socket', witness);
       listener.close();
