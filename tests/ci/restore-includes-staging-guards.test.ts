@@ -7,6 +7,9 @@ import { createApiFixture } from '../api/fixture.ts';
 import { grantTo } from '../commands/fixture.ts';
 import { insertPerson } from '../identity/fixture.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { fixtureContainer, refuseWithoutFixtureContainer } from '../support/fixture-container.ts';
+
+refuseWithoutFixtureContainer();
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'restoring a guarded staging database',
@@ -19,8 +22,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
           await grantTo(tx, fixture.member, 'read', { kind: 'party', id: person }, false, 'person');
           return person;
         });
-        const container = process.env['FIXTURE_PG_CONTAINER'];
-        if (!container) throw new Error('the isolated source container must be named');
+        const container = fixtureContainer();
         const dumpModule = '../../scripts/ops/backup-dump.mjs';
         const { SCHEMAS: schemas } = await import(/* @vite-ignore */ dumpModule);
         const dump = (): Buffer => {

@@ -6,6 +6,9 @@ import { createApiFixture } from '../api/fixture.ts';
 import { grantTo } from '../commands/fixture.ts';
 import { insertPerson } from '../identity/fixture.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { fixtureContainer, refuseWithoutFixtureContainer } from '../support/fixture-container.ts';
+
+refuseWithoutFixtureContainer();
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'restoring the scheduled backup with sign-in data',
@@ -21,8 +24,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         await fixture.db.admin.execute(
           'create schema auth; create table auth.users (id uuid primary key); insert into auth.users values (gen_random_uuid())',
         );
-        const container = process.env['FIXTURE_PG_CONTAINER'];
-        if (!container) throw new Error('the isolated source container must be named');
+        const container = fixtureContainer();
         const dump = (auth: boolean): Buffer => {
           const result = spawnSync(
             'docker',
