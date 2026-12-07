@@ -76,7 +76,9 @@ describe('the Tasks dock asks for the people list only while the key may be held
     }
     expect(server.people()).toBe(first);
   });
+});
 
+describe('the vocabulary still asks a holder, and anyone while the keys are unknown', () => {
   it('a person who holds person:read still gets the list, and the floor still reads it', async () => {
     const server = serverFor(WITH_PEOPLE);
     const client = new OperationsClient({
