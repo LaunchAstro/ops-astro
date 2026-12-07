@@ -37,7 +37,7 @@ import type {
 } from '../../../../packages/core-wire/src/index.ts';
 import { pathTo } from '../routes.ts';
 import type { Settlement } from '../records/use-command.ts';
-import { usePaneSay, wordsOf, type PaneSay, type PaneWords } from './pane-words.ts';
+import { usePaneSay, wordsOf, type HeldWords, type PaneSay } from './pane-words.ts';
 import { useStepUpHold } from './step-up-hold.ts';
 import { useMoneyCommand, type StepUpAsk } from '../records/use-money-command.ts';
 import { closedNote, refusesRecipient, type DecisionNote } from './gate-controls.tsx';
@@ -127,7 +127,7 @@ function settler(
 function useAgentControls(props: AgentSectionProps): AgentControls {
   const money = useMoneyCommand(props.client);
   const { busy, run, stepUp } = money;
-  const own = usePaneSay(useState<PaneWords | null>(null));
+  const own = usePaneSay(useState<HeldWords | null>(null));
   const words = props.say ?? own;
   const settled = settler(words, useStepUpHold(props, money), props.onChanged);
   const decide: AgentControls['decide'] = (gate, decision, recipientPersonId) => {

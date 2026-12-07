@@ -10,11 +10,13 @@
 // out when the page read again answers late, after the redrawn pane may have
 // sent a newer one; its answer must not replace the newer write's words. A
 // refused read of the task empties them and retires every write begun before
-// it, so no answer of one sets them again. That is checked as the write
-// answers, against the read's own count of refusals and outages, which rises
-// as the read accepts one, before any render: a refused page the next answer
-// replaces before it is drawn still retires the write. An outage retires it
-// too, so its words are not said, as on main, where the reread lost them.
+// it. The words are held with the read's count of refusals and outages as it
+// stood when their write began, and drawn only while the count is unchanged.
+// The read raises the count as it accepts a refusal, before any render, so
+// this holds whatever React draws: a refused page that the next answer
+// replaces before it is ever drawn still empties them, and an older write's
+// answer sets none that can be drawn. An outage empties them too, as on main,
+// where the reread lost them.
 
 import { useRef } from 'react';
 import type { Settlement } from '../records/use-command.ts';
@@ -26,12 +28,19 @@ export interface PaneWords {
   readonly stopAwaiting: string | null;
 }
 
-/** The words as held, and who may set them. */
+/** The words in their hold, with the read's failure count as their write began. */
+export interface HeldWords {
+  readonly words: PaneWords;
+  readonly failures: number;
+}
+
+/** The words as drawn, and who may set them. */
 export interface PaneSay {
+  /** The words, or null once a read of the task has failed since their write began. */
   readonly said: PaneWords | null;
   /** A write begins: its number, the only one whose answer may set the words now. */
   readonly begin: () => number;
-  /** Set the words on write `write`'s answer, unless a later write has begun or a read failed since. */
+  /** Set the words on write `write`'s answer, unless a later write has begun. */
   readonly say: (write: number, words: PaneWords | null) => void;
 }
 
@@ -43,19 +52,20 @@ const none = (): number => 0;
  * (`useRead`'s `now().failures`; a pane alone has no read to count).
  */
 export function usePaneSay(
-  held: readonly [PaneWords | null, (next: PaneWords | null) => void],
+  held: readonly [HeldWords | null, (next: HeldWords | null) => void],
   failures: () => number = none,
 ): PaneSay {
   const latest = useRef({ write: 0, failures: 0 });
-  const [said, set] = held;
+  const [kept, set] = held;
   return {
-    said,
+    said: kept !== null && kept.failures === failures() ? kept.words : null,
     begin: () => {
       latest.current = { write: latest.current.write + 1, failures: failures() };
       return latest.current.write;
     },
     say: (write, words) => {
-      if (write === latest.current.write && failures() === latest.current.failures) set(words);
+      if (write !== latest.current.write) return;
+      set(words === null ? null : { words, failures: latest.current.failures });
     },
   };
 }
