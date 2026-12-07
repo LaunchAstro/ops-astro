@@ -50,14 +50,14 @@ begin
     return;
   end if;
   -- Kept for the transaction; a savepoint rolled back restores it with its messages.
-  if position(E'\n' || key || E'\n' in sent) > 0 then
+  if position(chr(10) || key || chr(10) in sent) > 0 then
     return;
   end if;
   if revision is null then
     revision := gen_random_uuid()::text;
     perform set_config('ops.live_revision', revision, true);
   end if;
-  perform set_config('ops.live_sent', coalesce(nullif(sent, ''), E'\n') || key || E'\n', true);
+  perform set_config('ops.live_sent', coalesce(nullif(sent, ''), chr(10)) || key || chr(10), true);
   perform realtime.send(jsonb_build_object('r', revision), event, topic, true);
 end;
 $$;
@@ -340,16 +340,14 @@ revoke all on function public.ops_live_may_receive(text) from public;
 do $$
 declare
   api_role text;
-  fn text;
 begin
   foreach api_role in array array['anon', 'authenticated', 'service_role'] loop
     if exists (select 1 from pg_roles where rolname = api_role) then
-      foreach fn in array array['public.ops_live_emit(text, text)', 'public.live_changes_emit()',
-                                'public.live_scope_left()', 'public.live_conversation_joined()',
-                                'public.live_inbox_emit()', 'public.live_settings_emit()',
-                                'public.live_access_emit()', 'public.ops_live_may_receive(text)'] loop
-        execute format('revoke all on function %s from %I', fn, api_role);
-      end loop;
+      execute format('revoke all on function public.ops_live_emit(text, text),
+                        public.live_changes_emit(), public.live_scope_left(),
+                        public.live_conversation_joined(), public.live_inbox_emit(),
+                        public.live_settings_emit(), public.live_access_emit(),
+                        public.ops_live_may_receive(text) from %I', api_role);
     end if;
   end loop;
   if to_regnamespace('realtime') is null then

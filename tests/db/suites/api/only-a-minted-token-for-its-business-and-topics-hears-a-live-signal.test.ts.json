@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "the live receive policy admits only a token this API minted for the topic's business listing the topic; sign-in, other-business and carriage tokens hear nothing"
+}

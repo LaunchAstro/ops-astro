@@ -38,7 +38,7 @@ const retitle = (task: string, title: string) =>
 
 // eslint-disable-next-line max-lines-per-function -- one suite over shared databases
 describe.skipIf(serverUrl === undefined)(
-  '#1277 hosted live signals: what is sent',
+  'hosted live signals: what is sent',
   { timeout: 60_000 },
   // eslint-disable-next-line max-lines-per-function -- one suite over shared databases
   () => {

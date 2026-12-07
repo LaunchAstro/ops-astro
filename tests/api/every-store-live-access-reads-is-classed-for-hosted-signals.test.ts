@@ -99,19 +99,19 @@ function storesRead(files: readonly string[]): string[] {
 }
 
 // eslint-disable-next-line max-lines-per-function -- one suite over the stores and the migration
-describe('#1277 the stores hosted access is read from', () => {
+describe('the stores hosted access is read from', () => {
   it('every store an access check names is classed', () => {
     const unclassed = storesRead(READERS).filter((table) => !(table in CLASSED));
     expect(unclassed).toStrictEqual([]);
   });
 
-  it('Sol proof, criterion 8: the stores the session refusal reads are classed', () => {
+  it('the stores the session refusal reads are classed', () => {
     const read = storesRead(['packages/core-records/src/identity/session-refusal.ts']);
     expect(read).toContain('ops.subject_resets');
     expect(read.filter((table) => !(table in CLASSED))).toStrictEqual([]);
   });
 
-  it('Sol proof, criterion 6: every function the publish migration makes runs as its owner', () => {
+  it('every function the publish migration makes runs as its owner', () => {
     const made = readFileSync(MIGRATION, 'utf8')
       .split(/(?=create (?:or replace )?function )/u)
       .slice(1);
