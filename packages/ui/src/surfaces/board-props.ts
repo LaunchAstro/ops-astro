@@ -49,6 +49,10 @@ export interface BoardMachineProps<Row> {
     readonly order: readonly string[];
     readonly of: (row: Row) => string;
     readonly reason?: (rows: readonly Row[]) => string | null;
+    /** Groups drawn as their heading and count only. */
+    readonly collapsed?: readonly string[];
+    /** With it, each heading is a button that collapses or expands its group. */
+    readonly onToggle?: (group: string) => void;
   };
   readonly rowKey: (row: Row) => string;
   readonly cell: (row: Row, key: string) => ReactNode;

@@ -59,6 +59,10 @@ export interface ProjectsBoardProps {
   readonly widths?: BoardMachineProps<ProjectRow>['widths'];
   readonly onWidths?: BoardMachineProps<ProjectRow>['onWidths'];
   readonly review?: (rows: readonly ProjectRow[]) => ReactNode;
+  /** The status groups drawn folded to their heading and count. */
+  readonly collapsedGroups?: readonly string[];
+  /** With it, each status heading folds and unfolds its group; the page keeps the choice. */
+  readonly onToggleGroup?: (group: string) => void;
 }
 
 const WORK_ORDER = { key: 'rank', dir: 'asc' } as const;
@@ -157,7 +161,13 @@ export function ProjectsBoard(props: ProjectsBoardProps): ReactElement {
       facets={facets}
       presets={presets}
       modes={modes}
-      groups={{ order: statuses, of: (row) => row.status, reason: groupReason }}
+      groups={{
+        order: statuses,
+        of: (row) => row.status,
+        reason: groupReason,
+        ...(props.collapsedGroups === undefined ? {} : { collapsed: props.collapsedGroups }),
+        ...(props.onToggleGroup === undefined ? {} : { onToggle: props.onToggleGroup }),
+      }}
       rowKey={(row) => row.id}
       cell={(row, key) => projectCell(row, key, cells)}
       {...rowOpeners(props.actions)}

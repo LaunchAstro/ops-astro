@@ -41,21 +41,24 @@ describe("MP-5-11 groups in the status vocabulary's order (not first-seen)", () 
       row('e', { status: 'Needs review', statusPosition: 1000 }),
       row('f', { status: 'Waiting on client', statusPosition: 3000 }),
     ];
+    // The team's five statuses come in the order the owner set, not the positions'.
     expect(statusOrder(rows)).toStrictEqual([
-      'Needs review',
       'Active',
+      'Needs review',
       'Waiting on client',
       'On hold',
       'Complete',
     ]);
   });
 
-  it('follows a reordered workflow: the positions decide, not the words', () => {
+  it('other statuses follow the team’s five, and the positions decide among them', () => {
     const rows = [
       row('a', { status: 'Active', statusPosition: 2000 }),
       row('b', { status: 'Complete', statusPosition: 10 }),
+      row('c', { status: 'Quoted', statusPosition: 600 }),
+      row('d', { status: 'Scoping', statusPosition: 500 }),
     ];
-    expect(statusOrder(rows)).toStrictEqual(['Complete', 'Active']);
+    expect(statusOrder(rows)).toStrictEqual(['Active', 'Complete', 'Scoping', 'Quoted']);
   });
 
   it('puts a status with no position after every placed one, in the order first seen', () => {
@@ -65,7 +68,7 @@ describe("MP-5-11 groups in the status vocabulary's order (not first-seen)", () 
       row('c', { status: 'Other', statusPosition: null }),
       row('d', { status: 'Needs review', statusPosition: 1000 }),
     ];
-    expect(statusOrder(rows)).toStrictEqual(['Needs review', 'Active', 'No state', 'Other']);
+    expect(statusOrder(rows)).toStrictEqual(['Active', 'Needs review', 'No state', 'Other']);
   });
 
   it('draws no group for a status no row is in', () => {

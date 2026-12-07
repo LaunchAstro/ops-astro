@@ -145,6 +145,33 @@
   text-transform: var(--type-subheading-case);
   color: var(--text);
 }
+/* A heading that folds its group: the whole heading is the button, dressed as the heading. */
+.cbd__grpt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.cbd__grpt > .icon {
+  color: var(--text-muted);
+}
+/* A folded group's count: its heading and count only. */
+.cbd__grpn {
+  color: var(--text-muted);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+}
+/* The Client column's words: one line, cut off, the full name on hover. */
+.cbd__clip {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .cbd__grpr {
   margin-left: 0.1rem;
   padding-left: 0.4rem;

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// One cell of the Projects board (MP-5-8, BOARDS P-20 to P-28, P-36; the name
-// cell, with its tick, rename and hover box, is ProjectName.tsx, MP-5-9). The
-// words come from `board/project-words.ts`; this draws them. The assignee, due
-// and stage cells edit in place where the page hands in their command
-// (MP-5-10, P-37; CellEditor.tsx), the estimate among them (MP-4-8's
-// `estimated_minutes`, offering the task panel's choices); dates in `.tl__due`.
+// One cell of the Projects board (MP-5-8, BOARDS P-20 to P-28, P-36; the name cell,
+// with its tick, rename and hover box, is ProjectName.tsx, MP-5-9). Words come from
+// `board/project-words.ts`; the client's stays on one line. The assignee, due, stage
+// and estimate cells edit in place where the page hands in their command (MP-5-10,
+// P-37; CellEditor.tsx; MP-4-8's `estimated_minutes`); dates in `.tl__due`.
 
 import type { ReactNode } from 'react';
 import {
@@ -20,6 +19,7 @@ import {
 } from '../board/projects.ts';
 import { Avatar } from '../kit/marks.tsx';
 import { EditableCell } from './CellEditor.tsx';
+import { Clipped } from './board-parts.tsx';
 import { ProjectName, isOpened } from './ProjectName.tsx';
 
 export interface CellContext {
@@ -278,7 +278,7 @@ export function projectCell(row: ProjectRow, key: string, context: CellContext):
     case 'comments':
       return <Comments row={row} href={context.href(row)} actions={context.actions} />;
     case 'client':
-      return row.client ?? dash();
+      return row.client === null ? dash() : <Clipped words={row.client} />;
     case 'assignee':
       return editable(row, key, <Assignee row={row} />, context);
     case 'due':
