@@ -20,6 +20,7 @@ type AccessCommand =
   | 'client.create'
   | 'client.set_privacy'
   | 'access.grant'
+  | 'access.grant_preset'
   | 'access.revoke'
   | 'access.end'
   | 'access.reset_factor';
@@ -120,6 +121,11 @@ export async function accessBody(name: AccessCommand, context: BodyContext): Pro
       return {
         body: { holderId: context.assigneePersonId, collection: 'task', action: 'read' },
       };
+    // #2559: `access:manage`, Give staff access to a member made for the
+    // case, so no caller's holdings change under the cases that read them.
+    case 'access.grant_preset':
+      if (context.freshMember === undefined) return { exception: 'no member maker here' };
+      return { body: { holderId: await context.freshMember(), preset: 'staff' } };
     // C32: a grant the admin has just given over one client, revoked. The
     // member already holds the same key over the whole business.
     case 'access.revoke': {

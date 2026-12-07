@@ -233,6 +233,7 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
     ...client('task_envelopes'),
   ]),
   'access.grant': GRANTS,
+  'access.grant_preset': GRANTS,
   'access.revoke': GRANTS,
   // C58: the team member signed out and deactivated at the identity provider.
   'access.end': writing(

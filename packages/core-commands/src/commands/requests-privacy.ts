@@ -85,6 +85,12 @@ export type PrivacyRequest<E> =
       readonly action: unknown;
       readonly clientId?: unknown;
     } & E)
+  // #2559: Give staff access, checked by the handler (`access-write.ts`).
+  | ({
+      readonly command: 'access.grant_preset';
+      readonly holderId: unknown;
+      readonly preset: unknown;
+    } & E)
   | ({ readonly command: 'access.revoke'; readonly grantId: string } & E)
   // C59 (ORCH65-Q3): the owner resets a member's factor (`factor-reset.ts`).
   | ({ readonly command: 'access.reset_factor'; readonly holderId: unknown } & E)

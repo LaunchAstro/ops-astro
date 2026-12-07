@@ -40,7 +40,7 @@ import { issueCredential, revokeCredential } from './credential-write.ts';
 import { setService } from './overseas-write.ts';
 import { setClass } from './data-class-write.ts';
 import { changeInstallationMode, recordGateItem } from './gate-write.ts';
-import { createClientRecord, grantOnAccess } from './access-write.ts';
+import { createClientRecord, grantOnAccess, grantPresetOnAccess } from './access-write.ts';
 import { recordStepResult, startOnboarding } from './onboarding.ts';
 import { createRecord } from './record-create.ts';
 import { CLIENT_HANDLERS } from './handlers-clients.ts';
@@ -187,6 +187,7 @@ const HANDLERS: { readonly [K in WriteName]: Handler<K> } = {
   'onboarding.step_result': (tx, context, request) => recordStepResult(tx, context, request),
   ...CLIENT_HANDLERS,
   'access.grant': grantOnAccess,
+  'access.grant_preset': grantPresetOnAccess,
   'access.revoke': (tx, context, request) => revokeGrantOnAccess(tx, context, request.grantId),
   'access.end': endAccessOnSettings,
   'access.reset_factor': resetFactorOnSettings,

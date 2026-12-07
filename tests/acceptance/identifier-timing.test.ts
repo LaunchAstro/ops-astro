@@ -556,6 +556,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       collection: 'task',
       action: 'read',
     }));
+    // #2559: bravo's person named in an alpha Give staff access.
+    byAda('access.grant_preset', 'holderId', f.admin.personId as string, (holderId) => ({
+      holderId,
+      preset: 'staff',
+    }));
     byAda('access.end', 'holderId', f.admin.personId as string, (holderId) => ({ holderId }));
     // C59: bravo's person named in an alpha authenticator reset.
     byAda('access.reset_factor', 'holderId', f.admin.personId as string, (holderId) => ({

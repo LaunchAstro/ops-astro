@@ -73,150 +73,171 @@ const exactlyOnce = (keys: readonly string[]) =>
     .map((key) => ({ key: `${key}@business`, n: 1 }))
     .toSorted((a, b) => a.key.localeCompare(b.key));
 
-describe.skipIf(serverUrl === undefined)('#2559 Give staff access', () => {
-  it('an owner gives a teammate the six grants in one audited command, each revoking alone, and bravo is untouched', async () => {
-    const bravoBefore = await rowsOf(harness.world.bravo);
-    const auditedBefore = await presetAudits();
-    const answer = await applyPreset(tia.personId);
-    expect(outcome(answer)).toEqual({ status: 200, code: 'ok' });
-    const grantIds = detailOf(answer)['grantIds'] as string[];
-    expect(grantIds).toHaveLength(6);
-    expect(new Set(grantIds).size).toBe(6);
+async function ownerGivesSix(): Promise<void> {
+  const bravoBefore = await rowsOf(harness.world.bravo);
+  const auditedBefore = await presetAudits();
+  const answer = await applyPreset(tia.personId);
+  expect(outcome(answer)).toEqual({ status: 200, code: 'ok' });
+  const grantIds = detailOf(answer)['grantIds'] as string[];
+  expect(grantIds).toHaveLength(6);
+  expect(new Set(grantIds).size).toBe(6);
 
-    expect(await liveGrants(tia.personId)).toEqual(exactlyOnce(STAFF));
-    const preview = await previewOf(tia.personId);
-    expect(
-      (preview.permissions as { collection: string; action: string; scope: unknown }[])
-        .map((each) => `${each.collection}:${each.action}`)
-        .toSorted(),
-    ).toEqual([...STAFF].toSorted());
+  expect(await liveGrants(tia.personId)).toEqual(exactlyOnce(STAFF));
+  const preview = await previewOf(tia.personId);
+  expect(
+    (preview.permissions as { collection: string; action: string; scope: unknown }[])
+      .map((each) => `${each.collection}:${each.action}`)
+      .toSorted(),
+  ).toEqual([...STAFF].toSorted());
 
-    // One command, one applied audit event, in alpha, against Ada.
-    expect(await presetAudits()).toBe(auditedBefore + 1);
-    expect(await rowsOf(harness.world.bravo)).toEqual(bravoBefore);
+  // One command, one applied audit event, in alpha, against Ada.
+  expect(await presetAudits()).toBe(auditedBefore + 1);
+  expect(await rowsOf(harness.world.bravo)).toEqual(bravoBefore);
 
-    // Each is an ordinary grant: one revoked ends that one alone.
-    expect((await revoke(grantIds[0])).code).toBe('ok');
-    expect(await liveGrants(tia.personId)).toHaveLength(5);
-    // Given again, only the revoked one is new; the five live ones are kept.
-    const again = await applyPreset(tia.personId);
-    expect(outcome(again)).toEqual({ status: 200, code: 'ok' });
-    const second = detailOf(again)['grantIds'] as string[];
-    expect(second.slice(1)).toEqual(grantIds.slice(1));
-    expect(second[0]).not.toBe(grantIds[0]);
-    expect(await liveGrants(tia.personId)).toEqual(exactlyOnce(STAFF));
+  // Each is an ordinary grant: one revoked ends that one alone.
+  expect((await revoke(grantIds[0])).code).toBe('ok');
+  expect(await liveGrants(tia.personId)).toHaveLength(5);
+  // Given again, only the revoked one is new; the five live ones are kept.
+  const again = await applyPreset(tia.personId);
+  expect(outcome(again)).toEqual({ status: 200, code: 'ok' });
+  const second = detailOf(again)['grantIds'] as string[];
+  expect(second.slice(1)).toEqual(grantIds.slice(1));
+  expect(second[0]).not.toBe(grantIds[0]);
+  expect(await liveGrants(tia.personId)).toEqual(exactlyOnce(STAFF));
+}
+
+async function partlyHeldEndsOnce(): Promise<void> {
+  const uma = await teammate('uma');
+  const held = await give({ holderId: uma.personId, collection: 'task', action: 'read' });
+  const heldTime = await give({ holderId: uma.personId, collection: 'time', action: 'write' });
+  const answer = await applyPreset(uma.personId);
+  expect(outcome(answer)).toEqual({ status: 200, code: 'ok' });
+  const grantIds = detailOf(answer)['grantIds'] as string[];
+  expect(grantIds).toContain(detailOf(held)['grantId']);
+  expect(grantIds).toContain(detailOf(heldTime)['grantId']);
+  expect(await liveGrants(uma.personId)).toEqual(exactlyOnce(STAFF));
+  // Twice is once.
+  const twice = await applyPreset(uma.personId);
+  expect(detailOf(twice)['grantIds']).toEqual(grantIds);
+  expect(await liveGrants(uma.personId)).toEqual(exactlyOnce(STAFF));
+}
+
+async function nonManagerRefused(): Promise<void> {
+  const vic = await teammate('vic');
+  const clientId = await createClient(`Preset Clinic ${randomUUID().slice(0, 6)}`);
+  // Cara manages access on one client only: no single business-wide grant is hers to give.
+  const cara = await teammate('cara');
+  await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {
+    await grantTo(tx, cara, 'manage', { kind: 'party', id: clientId }, false, 'access');
   });
-
-  it('a teammate already holding some of the keys ends with each exactly once, keeping the grants they had', async () => {
-    const uma = await teammate('uma');
-    const held = await give({ holderId: uma.personId, collection: 'task', action: 'read' });
-    const heldTime = await give({ holderId: uma.personId, collection: 'time', action: 'write' });
-    const answer = await applyPreset(uma.personId);
-    expect(outcome(answer)).toEqual({ status: 200, code: 'ok' });
-    const grantIds = detailOf(answer)['grantIds'] as string[];
-    expect(grantIds).toContain(detailOf(held)['grantId']);
-    expect(grantIds).toContain(detailOf(heldTime)['grantId']);
-    expect(await liveGrants(uma.personId)).toEqual(exactlyOnce(STAFF));
-    // Twice is once.
-    const twice = await applyPreset(uma.personId);
-    expect(detailOf(twice)['grantIds']).toEqual(grantIds);
-    expect(await liveGrants(uma.personId)).toEqual(exactlyOnce(STAFF));
+  const caraToken = await tokenFor(cara.presented.subject);
+  const before = await rowsOf(harness.world.alpha);
+  for (const token of [harness.world.mia.token, harness.world.noah.token, caraToken]) {
+    // oxlint-disable-next-line no-await-in-loop
+    const single = await give(
+      { holderId: vic.personId, collection: 'task', action: 'read' },
+      token,
+    );
+    // oxlint-disable-next-line no-await-in-loop
+    const preset = await applyPreset(vic.personId, token);
+    expect(outcome(single)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
+    expect(outcome(preset)).toEqual(outcome(single));
+  }
+  // An agent never gives access, under any delegation.
+  const byAgent = await harness.asAgent('access.grant_preset', {
+    holderId: vic.personId,
+    preset: 'staff',
   });
+  expect(byAgent.status).toBe(403);
+  expect(await rowsOf(harness.world.alpha)).toEqual(before);
+}
 
-  it('a caller who may not give one of the keys alone is refused the preset, and nothing is written', async () => {
-    const vic = await teammate('vic');
-    const clientId = await createClient(`Preset Clinic ${randomUUID().slice(0, 6)}`);
-    // Cara manages access on one client only: no single business-wide grant is hers to give.
-    const cara = await teammate('cara');
-    await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {
-      await grantTo(tx, cara, 'manage', { kind: 'party', id: clientId }, false, 'access');
-    });
-    const caraToken = await tokenFor(cara.presented.subject);
+async function foreignRefusedAlike(): Promise<void> {
+  const vic = await teammate('vic');
+  const clientMember = await teammate('client-side');
+  await harness.world.db.admin.execute(
+    `update public.memberships set role_key = 'client' where person_id = $1`,
+    [clientMember.personId],
+  );
+  const alphaBefore = await rowsOf(harness.world.alpha);
+  const bravoBefore = await rowsOf(harness.world.bravo);
+  const madeUp = await applyPreset(randomUUID());
+  expect(outcome(madeUp)).toEqual({ status: 404, code: 'NOT_FOUND' });
+  expect(madeUp.body['names']).toEqual(['holderId']);
+  for (const holderId of [harness.world.bea.personId, clientMember.personId]) {
+    // oxlint-disable-next-line no-await-in-loop
+    const answer = await applyPreset(holderId);
+    expect(outcome(answer)).toEqual(outcome(madeUp));
+    expect(answer.body['names']).toEqual(madeUp.body['names']);
+    expect(answer.body['fixes']).toEqual(madeUp.body['fixes']);
+  }
+  // Bea, from bravo, cannot reach alpha's teammate through her own business.
+  const fromBravo = await applyPreset(vic.personId, harness.world.bea.token, 'staff', 'bravo');
+  expect(outcome(fromBravo)).toEqual({ status: 404, code: 'NOT_FOUND' });
+  for (const preset of ['admin', 'Staff', '', 7, null]) {
+    // oxlint-disable-next-line no-await-in-loop
+    const answer = await applyPreset(vic.personId, harness.world.ada.token, preset);
+    expect(outcome(answer)).toEqual({ status: 422, code: 'FIELD_VALUE_INVALID' });
+    expect(answer.body['names']).toEqual(['preset']);
+  }
+  expect(await rowsOf(harness.world.alpha)).toEqual(alphaBefore);
+  expect(await rowsOf(harness.world.bravo)).toEqual(bravoBefore);
+}
+
+async function allOrNothing(): Promise<void> {
+  const wes = await teammate('wes');
+  // A planted fault: the first of the six written ends Wes's membership, so
+  // the second finds no active member and is refused part-way through.
+  await harness.world.db.admin.execute(
+    `create function public.test_preset_fault() returns trigger
+       language plpgsql security definer set search_path = public as $$
+     begin
+       if new.subject_id = '${wes.personId}'::uuid then
+         update public.memberships set active = false where person_id = new.subject_id;
+       end if;
+       return new;
+     end $$`,
+  );
+  await harness.world.db.admin.execute(
+    `create trigger test_preset_fault after insert on public.grants
+       for each row execute function public.test_preset_fault()`,
+  );
+  try {
     const before = await rowsOf(harness.world.alpha);
-    for (const token of [harness.world.mia.token, harness.world.noah.token, caraToken]) {
-      // oxlint-disable-next-line no-await-in-loop
-      const single = await give(
-        { holderId: vic.personId, collection: 'task', action: 'read' },
-        token,
-      );
-      // oxlint-disable-next-line no-await-in-loop
-      const preset = await applyPreset(vic.personId, token);
-      expect(outcome(single)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
-      expect(outcome(preset)).toEqual(outcome(single));
-    }
-    // An agent never gives access, under any delegation.
-    const byAgent = await harness.asAgent('access.grant_preset' as 'access.grant', {
-      holderId: vic.personId,
-      preset: 'staff',
-    });
-    expect(byAgent.status).toBe(403);
+    const answer = await applyPreset(wes.personId);
+    expect(outcome(answer)).toEqual({ status: 404, code: 'NOT_FOUND' });
+    expect(await liveGrants(wes.personId)).toEqual([]);
     expect(await rowsOf(harness.world.alpha)).toEqual(before);
-  });
+  } finally {
+    await harness.world.db.admin.execute('drop trigger test_preset_fault on public.grants');
+    await harness.world.db.admin.execute('drop function public.test_preset_fault()');
+  }
+  // Without the fault, the same act gives all six.
+  expect(outcome(await applyPreset(wes.personId))).toEqual({ status: 200, code: 'ok' });
+  expect(await liveGrants(wes.personId)).toEqual(exactlyOnce(STAFF));
+}
 
-  it('a person of another business, a client-side member, a made-up id and an unknown preset are refused alike, with nothing written', async () => {
-    const vic = await teammate('vic');
-    const clientMember = await teammate('client-side');
-    await harness.world.db.admin.execute(
-      `update public.memberships set role_key = 'client' where person_id = $1`,
-      [clientMember.personId],
-    );
-    const alphaBefore = await rowsOf(harness.world.alpha);
-    const bravoBefore = await rowsOf(harness.world.bravo);
-    const madeUp = await applyPreset(randomUUID());
-    expect(outcome(madeUp)).toEqual({ status: 404, code: 'NOT_FOUND' });
-    expect(madeUp.body['names']).toEqual(['holderId']);
-    for (const holderId of [harness.world.bea.personId, clientMember.personId]) {
-      // oxlint-disable-next-line no-await-in-loop
-      const answer = await applyPreset(holderId);
-      expect(outcome(answer)).toEqual(outcome(madeUp));
-      expect(answer.body['names']).toEqual(madeUp.body['names']);
-      expect(answer.body['fixes']).toEqual(madeUp.body['fixes']);
-    }
-    // Bea, from bravo, cannot reach alpha's teammate through her own business.
-    const fromBravo = await applyPreset(vic.personId, harness.world.bea.token, 'staff', 'bravo');
-    expect(outcome(fromBravo)).toEqual({ status: 404, code: 'NOT_FOUND' });
-    for (const preset of ['admin', 'Staff', '', 7, null]) {
-      // oxlint-disable-next-line no-await-in-loop
-      const answer = await applyPreset(vic.personId, harness.world.ada.token, preset);
-      expect(outcome(answer)).toEqual({ status: 400, code: 'FIELD_VALUE_INVALID' });
-      expect(answer.body['names']).toEqual(['preset']);
-    }
-    expect(await rowsOf(harness.world.alpha)).toEqual(alphaBefore);
-    expect(await rowsOf(harness.world.bravo)).toEqual(bravoBefore);
-  });
-
-  it('the six land together or not at all: a teammate whose access ends part-way through gets none of them', async () => {
-    const wes = await teammate('wes');
-    // A planted fault: the first of the six written ends Wes's membership, so
-    // the second finds no active member and is refused part-way through.
-    await harness.world.db.admin.execute(
-      `create function public.test_preset_fault() returns trigger
-         language plpgsql security definer set search_path = public as $$
-       begin
-         if new.subject_id = '${wes.personId}'::uuid then
-           update public.memberships set active = false where person_id = new.subject_id;
-         end if;
-         return new;
-       end $$`,
-    );
-    await harness.world.db.admin.execute(
-      `create trigger test_preset_fault after insert on public.grants
-         for each row execute function public.test_preset_fault()`,
-    );
-    try {
-      const before = await rowsOf(harness.world.alpha);
-      const answer = await applyPreset(wes.personId);
-      expect(outcome(answer)).toEqual({ status: 404, code: 'NOT_FOUND' });
-      expect(await liveGrants(wes.personId)).toEqual([]);
-      expect(await rowsOf(harness.world.alpha)).toEqual(before);
-    } finally {
-      await harness.world.db.admin.execute('drop trigger test_preset_fault on public.grants');
-      await harness.world.db.admin.execute('drop function public.test_preset_fault()');
-    }
-    // Without the fault, the same act gives all six.
-    expect(outcome(await applyPreset(wes.personId))).toEqual({ status: 200, code: 'ok' });
-    expect(await liveGrants(wes.personId)).toEqual(exactlyOnce(STAFF));
-  });
+describe.skipIf(serverUrl === undefined)('#2559 Give staff access', () => {
+  it(
+    'an owner gives a teammate the six grants in one audited command, each revoking alone, and bravo is untouched',
+    ownerGivesSix,
+  );
+  it(
+    'a teammate already holding some of the keys ends with each exactly once, keeping the grants they had',
+    partlyHeldEndsOnce,
+  );
+  it(
+    'a caller who may not give one of the keys alone is refused the preset, and nothing is written',
+    nonManagerRefused,
+  );
+  it(
+    'a person of another business, a client-side member, a made-up id and an unknown preset are refused alike, with nothing written',
+    foreignRefusedAlike,
+  );
+  it(
+    'the six land together or not at all: a teammate whose access ends part-way through gets none of them',
+    allOrNothing,
+  );
 });
 
 /** How many applied `access.grant_preset` audit events alpha holds against Ada. */

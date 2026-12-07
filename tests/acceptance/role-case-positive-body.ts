@@ -196,6 +196,7 @@ export function createPositiveBody(
       case 'client.create':
       case 'client.set_privacy':
       case 'access.grant':
+      case 'access.grant_preset':
       case 'access.revoke':
       case 'access.end':
       case 'access.reset_factor':

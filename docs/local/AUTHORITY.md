@@ -903,7 +903,12 @@ Giving and revoking a grant on Settings ▸ Access (`access.grant`,
 `access.revoke`) is `access:manage`, the owner's and the administrators' key,
 never an agent's. A grant given here is a root grant, to a person with an
 active membership, over the whole business or over one client of it
-(`scope_kind = 'party'`, `scope_id` the client). Making a client
+(`scope_kind = 'party'`, `scope_id` the client). Give staff access
+(`access.grant_preset`, #2559) is the same key: it gives a staff member each
+key of the `staff` preset (`task:read`, `task:write`, `time:write`,
+`task:comment`, `person:read`, `docs:read`) as its own business-wide root grant,
+through the single grant's key check and path under the same lock, so it gives
+nothing a single grant could not. Accepting an invitation still grants nothing. Making a client
 (`client.create`) is `record:write`, never an agent's. Changing a client's
 privacy settings (`client.set_privacy`, C60) is `privacy:manage`, asked at that
 client's party scope, never an agent's. Binding a client's site and pages

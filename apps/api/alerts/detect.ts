@@ -60,6 +60,7 @@ const AUTHORITY = new Set([
   'grant.revoke',
   'delegation.revoke',
   'access.grant',
+  'access.grant_preset',
   'access.revoke',
   'access.end',
   'secret.set',

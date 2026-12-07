@@ -3652,6 +3652,20 @@ field is `FIELD_VALUE_INVALID` 422 naming it; a person or client not of this
 business is `NOT_FOUND` 404 naming `holderId` or `clientId`. The same key and
 scope given again answers the live grant already held.
 
+`access.grant_preset` (#2559, Give staff access) takes `{ operationId,
+holderId, preset }` under `access:manage`, never an agent's, and answers `{
+holderId, grantIds }`. `preset` is `staff`, whose keys are `task:read`,
+`task:write`, `time:write`, `task:comment`, `person:read` and `docs:read`
+(`ACCESS_PRESETS`, `packages/core-wire/src/permission-keys.ts`). Each key is
+given over the whole business exactly as `access.grant` gives it, under the same
+access lock, and `grantIds` names each key's grant in that order: a key already
+held as a live grant answers that grant, so applying it twice adds nothing.
+Each grant shows and revokes on its own. `holderId` must be a staff member
+(an active membership as owner, administrator or member); anyone else, another
+business's person or a made-up id is `NOT_FOUND` 404 naming `holderId`. An
+unknown preset is `FIELD_VALUE_INVALID` 422 naming `preset`. A refusal part-way
+gives none of the keys.
+
 `access.revoke` takes `{ operationId, grantId }` under `access:manage`, never
 an agent's, and answers `{ grantId, revokedAt, classifiedHolds }` as
 `grant.revoke` does, with the same authority-loss classification. A grant not

@@ -181,6 +181,7 @@ export const DECLARED: Readonly<
   'settings.set_client_sign_off': { carry: 'not carried', plant: 'a business setting' },
   'grant.revoke': { carry: 'not carried', plant: 'authority, not task content' },
   'access.grant': { carry: 'not carried', plant: 'authority, not task content' },
+  'access.grant_preset': { carry: 'not carried', plant: 'authority, not task content' },
   'access.revoke': { carry: 'not carried', plant: 'authority, not task content' },
   'access.end': { carry: 'not carried', plant: 'authority, not task content' },
   'access.reset_factor': { carry: 'not carried', plant: 'a sign-in factor, not task content' },

@@ -438,6 +438,12 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     targetsExistingRecord: false,
     untargetedIdentifiers: ['holderId', 'clientId'],
   }),
+  // #2559: Give staff access, the same key and lock as `access.grant`, never an agent's.
+  declare('access.grant_preset', 'manage', {
+    collection: 'access',
+    targetsExistingRecord: false,
+    untargetedIdentifiers: ['holderId'],
+  }),
   declare('access.revoke', 'manage', {
     collection: 'access',
     targetsExistingRecord: false,

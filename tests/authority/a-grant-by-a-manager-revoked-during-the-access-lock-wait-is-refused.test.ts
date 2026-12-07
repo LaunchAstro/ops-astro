@@ -146,16 +146,12 @@ it('giving a grant by a manager revoked during the access lock wait is refused, 
 it('giving staff access by a manager revoked during the access lock wait is refused, and gives none of the six', async () => {
   const world = await createWorld('accesslockpreset');
   try {
-    const raced = await raceNoah(
-      world,
-      () =>
-        ({
-          command: 'access.grant_preset',
-          operationId: randomUUID(),
-          holderId: String(world.mia.personId),
-          preset: 'staff',
-        }) as unknown as CommandRequest,
-    );
+    const raced = await raceNoah(world, () => ({
+      command: 'access.grant_preset',
+      operationId: randomUUID(),
+      holderId: String(world.mia.personId),
+      preset: 'staff',
+    }));
     expect(raced).toEqual({
       code: 'SCOPE_NOT_GRANTED',
       expected: raced.expected,
