@@ -38,6 +38,14 @@ export interface RecordFieldView {
   readonly history?: readonly RecordFieldChangeView[];
 }
 
+/** An outside system's id for the client (#2643), saved unverified until that system can check it. */
+export interface RecordExternalIdView {
+  readonly system: 'xero';
+  readonly sourceId: string;
+  readonly verified: boolean;
+  readonly setAt: string;
+}
+
 export interface ClientRecordView {
   readonly recordId: string;
   readonly name: string;
@@ -46,6 +54,7 @@ export interface ClientRecordView {
   /** An archived client's record reads and does not change. */
   readonly archived: boolean;
   readonly fields: readonly RecordFieldView[];
+  readonly externalIds: readonly RecordExternalIdView[];
 }
 
 /**
