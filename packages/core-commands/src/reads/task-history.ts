@@ -6,6 +6,7 @@
 // came from. U116 names the fields each change set, from its audit event.
 
 import { checkAuthority, INTERNAL_ROLE_KEYS, isUuid } from '../../../core-records/src/index.ts';
+import { ACTOR_NAME_SQL, ACTOR_PERSON_JOIN, actorStaffSql, isNamed } from './actor-names.ts';
 import type { Subject, TenantQuery } from '../../../core-records/src/index.ts';
 import { HISTORY_FIELDS, HISTORY_OPERATIONS } from '../../../core-wire/src/index.ts';
 import { invalid } from '../commands/operands.ts';
@@ -94,18 +95,17 @@ function isChange(row: HistoryRow, internal: boolean): boolean {
 // joined inside this business: an actor or a person of another business
 // matches nothing (MP-4-16). `staff` is the person's active membership
 // here in an internal role: only then is anyone told who they are (U116).
+// The name and `staff` are `actor-names.ts`'s, which a comment's author
+// is named by too (#2593).
 //
 // A duplicate's event carries the task it came from (MP-4-8), filtered
 // below to a viewer who holds read on that task now.
 const HISTORY_SQL = `select e.id, e.occurred_at, e.actor_id, a.person_id, e.command, a.kind as actor_kind,
-          case when a.kind = 'person' then p.display_name end as actor_name,
-          exists (select 1 from public.memberships m
-                   where m.business_id = e.business_id and m.person_id = a.person_id
-                     and m.active and m.role_key = any($4::text[])) as staff,
+          ${ACTOR_NAME_SQL} as actor_name, ${actorStaffSql('$4')} as staff,
           e.field_changes, l.to_record_id::text as duplicated_from
      from public.audit_events e
      left join public.actors a on a.business_id = e.business_id and a.id = e.actor_id
-     left join public.people p on p.business_id = a.business_id and p.id = a.person_id
+     ${ACTOR_PERSON_JOIN}
      left join public.record_links l
        on l.business_id = e.business_id and e.command = 'task.duplicate'
       and l.link_type = 'duplicated_from' and l.from_record_id = e.subject_record_id
@@ -178,10 +178,9 @@ async function entryOf(
 ): Promise<HistoryEntry> {
   const shown = shownOf(row, internal);
   // An agent's change is always shown as an agent's, by its actor here: an
-  // agent holds no person, so there is no one behind it to withhold. A former
-  // member, a client's person or the system is not named; an outside reader
-  // (and an agent, read as one) is shown no person at all.
-  const named = internal && row.staff;
+  // agent holds no person, so there is no one behind it to withhold. Who else
+  // is named, and to whom, is `isNamed`.
+  const named = isNamed(internal, row.staff);
   const agent = row.actor_kind === 'agent';
   const entry: HistoryEntry = {
     eventId: row.id,

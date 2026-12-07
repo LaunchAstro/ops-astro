@@ -381,6 +381,13 @@ export type InternalCommentView = CommentPin & {
   readonly id: string;
   readonly audience: string;
   readonly author: string;
+  /**
+   * The author's name, by the rule a task's history names its actors by
+   * (`isNamed` in `core-commands/src/reads/actor-names.ts`): the person's name
+   * when they are staff here, null for anyone else (an agent, a former member,
+   * a client's person) (#2593).
+   */
+  readonly authorName: string | null;
   readonly body: string;
   readonly comment_type: string;
   readonly posted_at: string;

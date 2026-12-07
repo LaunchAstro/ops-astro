@@ -63,6 +63,7 @@ it('a comment-only change is reported without a task revision bump', () => {
         id: 'comment',
         audience: 'internal',
         author: 'Ben',
+        authorName: null,
         body: 'New note',
         comment_type: 'note',
         posted_at: '2026-10-04T01:00:01.000Z',
