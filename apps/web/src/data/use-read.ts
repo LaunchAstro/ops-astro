@@ -249,14 +249,14 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
       if (breaksRef.current(next)) setBreaks((count) => count + 1);
     };
     const from = kept.from(grantKey);
-    const previous = carried.current;
+    const previous = carried.current; // A carried answer opens a reread, not a first read.
     const projection = new AuthorisedRead<T>({ grantKey, onState, isEmpty, from, previous });
     readRef.current = projection;
     built.current = reader;
     liveRef.current = false;
     waitedFrom.current = null;
     displaced.current = null;
-    if (projection.state !== from) opening.add(projection.state);
+    if (projection.state !== from && previous === null) opening.add(projection.state);
     setState(projection.state);
     start(projection);
     // A refusal of another kept read under the grant: drop this one's answer and read again.
