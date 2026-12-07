@@ -183,9 +183,7 @@ export const SCREENS: {
   'agency:maps': (context) => (
     <MapsScreen client={context.client} grantKey={context.grantKey} rollup={tabRollupFloor()} />
   ),
-  'agency:docs': (context) => (
-    <DocsScreen client={context.client} grantKey={context.grantKey} rollup={tabRollupFloor()} />
-  ),
+  'agency:docs': (context) => <DocsScreen {...context} rollup={tabRollupFloor()} />,
   'agency:map': (context) => (
     <MapScreen
       key={`${context.grantKey}\u0000${context.params.key}`}
