@@ -11,7 +11,7 @@
 // and the set is required to name the rule it caught.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { insertBusiness } from '../identity/fixture.ts';
+import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';
 import { insertField, insertRecord, insertRecordType, updateData } from './fixture.ts';
 import {
   createFreshDatabase,
@@ -28,6 +28,7 @@ import {
   connect,
   type AdminConnection,
   type Database,
+  type TenantQuery,
 } from '../../packages/core-records/src/tenancy/database.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -389,6 +390,321 @@ describe.skipIf(serverUrl === undefined)('records integrity', () => {
       );
     });
   });
+});
+
+// #2644: the records-engine change for contacts, held by the schema rather
+// than by the command that writes it (R-CRM-4, CS-7.11, CS-7.10). A link
+// carries its role, its period and the main mark; a client has one live main
+// contact at most; an ended link is never main and frees its edge, so a
+// removed contact can come back; a link's ends never move. An email or phone
+// on a person is retired as an observation, never deleted.
+
+interface LinkSeed {
+  readonly from: string;
+  readonly to: string;
+  readonly role?: string | null;
+  readonly isMain?: boolean;
+  readonly endedAt?: string | null;
+  readonly endedBy?: string | null;
+}
+
+async function contactLink(tx: TenantQuery, seed: LinkSeed): Promise<string> {
+  const id = crypto.randomUUID();
+  await tx.query(
+    `insert into record_links
+       (business_id, id, link_type, from_record_id, to_record_id, role, is_main, ended_at,
+        ended_by_actor_id)
+     values ($1, $2, 'contact', $3, $4, $5, $6, $7, $8)`,
+    [
+      tx.businessId,
+      id,
+      seed.from,
+      seed.to,
+      seed.role ?? null,
+      seed.isMain ?? false,
+      seed.endedAt ?? null,
+      seed.endedBy ?? null,
+    ],
+  );
+  return id;
+}
+
+async function endLink(tx: TenantQuery, id: string, actorId: string): Promise<void> {
+  await tx.query(
+    `update record_links set ended_at = now(), ended_by_actor_id = $3
+      where business_id = $1 and id = $2`,
+    [tx.businessId, id, actorId],
+  );
+}
+
+interface ContactWorld {
+  readonly db: FreshDatabase;
+  readonly businessId: string;
+  readonly clientTypeId: string;
+  readonly personTypeId: string;
+  readonly actorId: string;
+}
+
+let contacts: ContactWorld;
+
+async function openContactWorld(): Promise<ContactWorld> {
+  const db = await createFreshDatabase({ part: 'd' });
+  const businessId = await insertBusiness(db.app, 'contact-links');
+  return await db.app.withBusiness(businessId, async (tx) => ({
+    db,
+    businessId,
+    clientTypeId: await insertRecordType(tx, 'contact_links_client'),
+    personTypeId: await insertRecordType(tx, 'contact_links_person'),
+    actorId: await insertActor(tx, await insertPerson(tx, 'teammate')),
+  }));
+}
+
+/** Writes as the application role inside the tenancy wrapper, never as the owner. */
+async function asApp<T>(work: (tx: TenantQuery) => Promise<T>): Promise<T> {
+  return await contacts.db.app.withBusiness(contacts.businessId, work);
+}
+
+async function threeRecords(): Promise<{ client: string; one: string; two: string }> {
+  return await asApp(async (tx) => ({
+    client: await insertRecord(tx, contacts.clientTypeId, {}),
+    one: await insertRecord(tx, contacts.personTypeId, {}),
+    two: await insertRecord(tx, contacts.personTypeId, {}),
+  }));
+}
+
+async function periodStartsOpen(): Promise<void> {
+  const { client, one } = await threeRecords();
+  const row = await asApp(async (tx) => {
+    const id = await contactLink(tx, { from: client, to: one, role: 'Accounts', isMain: true });
+    const [read] = await tx.query<Record<string, unknown>>(
+      `select role, is_main, ended_at is null as open, started_at = created_at as started
+         from record_links where business_id = $1 and id = $2`,
+      [tx.businessId, id],
+    );
+    return read;
+  });
+  expect(row).toEqual({ role: 'Accounts', is_main: true, open: true, started: true });
+}
+
+async function roleRefusedBlankOrLong(): Promise<void> {
+  const { client, one, two } = await threeRecords();
+  await expect(
+    asApp(async (tx) => await contactLink(tx, { from: client, to: one, role: '  ' })),
+  ).rejects.toThrow(/record_links_role_present/u);
+  await expect(
+    asApp(async (tx) => await contactLink(tx, { from: client, to: two, role: 'r'.repeat(81) })),
+  ).rejects.toThrow(/record_links_role_present/u);
+}
+
+async function secondMainRefused(): Promise<void> {
+  const { client, one, two } = await threeRecords();
+  await asApp(async (tx) => await contactLink(tx, { from: client, to: one, isMain: true }));
+  await expect(
+    asApp(async (tx) => await contactLink(tx, { from: client, to: two, isMain: true })),
+  ).rejects.toThrow(/record_links_one_main_idx/u);
+}
+
+async function endedMainRefused(): Promise<void> {
+  const { client, one } = await threeRecords();
+  const ended = { endedAt: new Date().toISOString(), endedBy: contacts.actorId };
+  await expect(
+    asApp(async (tx) => await contactLink(tx, { from: client, to: one, isMain: true, ...ended })),
+  ).rejects.toThrow(/record_links_main_is_live/u);
+}
+
+async function endNamesWho(): Promise<void> {
+  const { client, one, two } = await threeRecords();
+  const endedAt = new Date().toISOString();
+  await expect(
+    asApp(async (tx) => await contactLink(tx, { from: client, to: one, endedAt })),
+  ).rejects.toThrow(/record_links_end_is_whole/u);
+  await expect(
+    asApp(
+      async (tx) => await contactLink(tx, { from: client, to: two, endedBy: contacts.actorId }),
+    ),
+  ).rejects.toThrow(/record_links_end_is_whole/u);
+}
+
+async function endNeverBeforeStart(): Promise<void> {
+  const { client, one } = await threeRecords();
+  const early = { endedAt: '2000-01-01T00:00:00Z', endedBy: contacts.actorId };
+  await expect(
+    asApp(async (tx) => await contactLink(tx, { from: client, to: one, ...early })),
+  ).rejects.toThrow(/record_links_period_order/u);
+}
+
+async function endFreesTheEdge(): Promise<void> {
+  const { client, one } = await threeRecords();
+  await asApp(async (tx) => {
+    await endLink(tx, await contactLink(tx, { from: client, to: one }), contacts.actorId);
+    await contactLink(tx, { from: client, to: one });
+  });
+  await expect(
+    asApp(async (tx) => await contactLink(tx, { from: client, to: one })),
+  ).rejects.toThrow(/record_links_edge_idx/u);
+}
+
+async function endedIsFinal(): Promise<void> {
+  const { client, one } = await threeRecords();
+  await expect(
+    asApp(async (tx) => {
+      const id = await contactLink(tx, { from: client, to: one });
+      await endLink(tx, id, contacts.actorId);
+      await tx.query(
+        `update record_links set ended_at = null, ended_by_actor_id = null
+          where business_id = $1 and id = $2`,
+        [tx.businessId, id],
+      );
+    }),
+  ).rejects.toThrow(/record_links_ended_is_final/u);
+}
+
+const MOVED: Readonly<Record<string, (two: string) => string>> = {
+  from_record_id: (two) => two,
+  to_record_id: (two) => two,
+  link_type: () => 'other',
+  started_at: () => '2001-01-01T00:00:00Z',
+};
+
+async function endsNeverMove(column: string): Promise<void> {
+  const { client, one, two } = await threeRecords();
+  await expect(
+    asApp(async (tx) => {
+      const id = await contactLink(tx, { from: client, to: one });
+      await tx.query(`update record_links set ${column} = $3 where business_id = $1 and id = $2`, [
+        tx.businessId,
+        id,
+        MOVED[column]?.(two),
+      ]);
+    }),
+  ).rejects.toThrow(/IMMUTABLE_FIELD: record_links\./u);
+}
+
+async function retiredIsKept(): Promise<void> {
+  const kept = await asApp(async (tx) => {
+    const person = await insertPerson(tx, 'contact');
+    await tx.query(
+      `insert into person_identifiers
+         (business_id, id, person_id, kind, value, observed_value, source_system)
+       values ($1, gen_random_uuid(), $2, 'email', 'old@example.test', 'old@example.test',
+               'entered_by_hand')`,
+      [tx.businessId, person],
+    );
+    await tx.query(
+      `update person_identifiers set retired_at = now(), retired_by_actor_id = $3
+        where business_id = $1 and person_id = $2`,
+      [tx.businessId, person, contacts.actorId],
+    );
+    return await tx.query<Record<string, unknown>>(
+      `select value, retired_at is not null as retired from person_identifiers
+        where business_id = $1 and person_id = $2`,
+      [tx.businessId, person],
+    );
+  });
+  expect(kept).toEqual([{ value: 'old@example.test', retired: true }]);
+}
+
+async function retirementNamesWho(): Promise<void> {
+  await expect(
+    asApp(async (tx) => {
+      const person = await insertPerson(tx, 'contact');
+      await tx.query(
+        `insert into person_identifiers
+           (business_id, id, person_id, kind, value, observed_value, source_system, retired_at)
+         values ($1, gen_random_uuid(), $2, 'phone', '+61747711234', '07 4771 1234',
+                 'entered_by_hand', now())`,
+        [tx.businessId, person],
+      );
+    }),
+  ).rejects.toThrow(/person_identifiers_retirement_is_whole/u);
+}
+
+/** Each breakage, run in a rolled-back transaction, and the rule the set must name for it. */
+const LINK_BREAKAGES: readonly (readonly [string, string])[] = [
+  ['drop index public.record_links_one_main_idx', 'a client has one live main contact at most'],
+  [
+    `drop index public.record_links_one_main_idx;
+     create unique index record_links_one_main_idx
+       on public.record_links (business_id, link_type, from_record_id, to_record_id) where is_main`,
+    'a client has one live main contact at most',
+  ],
+  [
+    'alter table public.record_links drop constraint record_links_main_is_live',
+    'an ended link is never the main contact',
+  ],
+  [
+    'alter table public.record_links drop constraint record_links_end_is_whole',
+    'an ended link names who ended it',
+  ],
+  [
+    'alter table public.record_links drop constraint record_links_period_order',
+    'a link never ends before it started',
+  ],
+  [
+    'drop index public.record_links_edge_idx',
+    'an ended link frees its edge and only one live edge holds it',
+  ],
+  [
+    `drop index public.record_links_edge_idx;
+     create index record_links_edge_idx
+       on public.record_links (business_id, link_type, from_record_id, to_record_id)
+       where ended_at is null`,
+    'an ended link frees its edge and only one live edge holds it',
+  ],
+  ['drop trigger record_links_immutable on public.record_links', "a link's ends never move"],
+  [
+    `drop trigger record_links_immutable on public.record_links;
+     create trigger record_links_immutable before update on public.record_links
+       for each row execute function public.refuse_immutable_columns('id', 'business_id')`,
+    "a link's ends never move",
+  ],
+  [
+    'alter table public.record_links disable trigger record_links_immutable',
+    "a link's ends never move",
+  ],
+  [
+    'drop trigger record_links_ended_is_final on public.record_links',
+    'an ended link never changes',
+  ],
+  [
+    'alter table public.person_identifiers drop constraint person_identifiers_retirement_is_whole',
+    'a retired identifier names who retired it',
+  ],
+];
+
+async function linkSetIsGreen(): Promise<void> {
+  const findings = await domainModelConformance(contacts.db.admin.execute);
+  expect(describeFindings(findings)).toBe('');
+  expect(findings).toStrictEqual([]);
+}
+
+async function linkSetCatches(breakage: string, rule: string): Promise<void> {
+  await whenSchemaIs(contacts.db.admin, breakage, (findings) => {
+    expect(rules(findings)).toContain(rule);
+  });
+}
+
+describe.skipIf(serverUrl === undefined)('records integrity: contact links (#2644)', () => {
+  beforeAll(async () => {
+    contacts = await openContactWorld();
+  }, 90_000);
+  afterAll(async () => {
+    await contacts?.db.drop();
+  });
+
+  it('a link starts its period when made and leaves it open', periodStartsOpen);
+  it('refuses a blank or overlong role', roleRefusedBlankOrLong);
+  it('refuses a second live main on the same client', secondMainRefused);
+  it('refuses an ended link that is still main', endedMainRefused);
+  it('an ended link names who ended it, or neither', endNamesWho);
+  it('a link never ends before it started', endNeverBeforeStart);
+  it('an ended link frees its edge; two live edges are refused', endFreesTheEdge);
+  it('an ended link is never reopened', endedIsFinal);
+  it.each(Object.keys(MOVED))("refuses a change to a link's %s", endsNeverMove);
+  it('keeps a retired address on the person, naming who retired it', retiredIsKept);
+  it('refuses a retirement that does not name who retired it', retirementNamesWho);
+  it('the conformance set is green on the migrated schema', linkSetIsGreen);
+  it.each(LINK_BREAKAGES)('the conformance set catches: %s', linkSetCatches);
 });
 
 type Query = <Row>(text: string, parameters?: readonly unknown[]) => Promise<readonly Row[]>;
