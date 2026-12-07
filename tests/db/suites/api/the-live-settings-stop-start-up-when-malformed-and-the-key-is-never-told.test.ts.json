@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "malformed live settings stop start-up without telling their value; without the key the route is 404; the key and token reach no log or refusal"
+}

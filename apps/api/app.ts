@@ -103,6 +103,7 @@ import { followBoard } from './live-board.ts';
 import { createGather, type Gather } from './gather.ts';
 import { boardQuestions, mayJoinBoard, watching, type DoorWatching } from './live-watching.ts';
 import { liveStream } from './live-stream.ts';
+import { mountLiveRealtime, type LiveRealtimeOptions } from './live-realtime.ts';
 import { recordsIn } from './records-in.ts';
 import { settleAfterCommit } from './settle-after-commit.ts';
 import { mountFactorRoutes, mountPublicLegal } from './account-routes.ts';
@@ -211,6 +212,8 @@ export interface ApiOptions extends AgentAnswerOptions {
    */
   readonly sharedLogin?: (subject: string, businessId: string) => Promise<boolean>;
   readonly live?: LiveOptions;
+  /** #1277: a hosted page's Realtime token; absent (no signing key), unmounted. */
+  readonly liveRealtime?: LiveRealtimeOptions;
   /**
    * The security detections (ticket S0-2): each answer's outcome, as a signal
    * with no content. Absent in a deployment without an error sink.
@@ -526,6 +529,15 @@ export function createApi(options: ApiOptions): Hono {
       // An agent's read hands out records too (security line 9, download volume): its queue, a task.
       if (declaration.kind === 'read') context.set(HANDED_OUT, recordsIn(result.detail ?? {}));
       return context.json(agentAnswer(declaration.name, result), 200);
+    });
+  }
+
+  // #1277: the Realtime token, through the same door, outside the surface as the streams are.
+  if (options.liveRealtime !== undefined) {
+    mountLiveRealtime(api, options.liveRealtime, {
+      database: options.database,
+      admit: async (context) => await admit(options, context, PERSON),
+      refuse,
     });
   }
 

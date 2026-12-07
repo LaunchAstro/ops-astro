@@ -91,7 +91,7 @@ import {
   SWEEP_INTERVAL_MS,
 } from './recovery-entry.ts';
 import { HELD_ELSEWHERE } from './held-elsewhere.ts';
-import { composeApi } from './server.ts';
+import { composeApi, withLive } from './server.ts';
 
 type Settings = Readonly<Record<string, string | undefined>>;
 
@@ -134,7 +134,7 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
   const { app } = composeApi({
     database,
     admin: lookup,
-    signIn: { issuer, keySetUrl },
+    ...withLive(settings, { issuer, keySetUrl }),
     providerKey: publishableKey(settings['SUPABASE_PUBLISHABLE_KEY']),
     keys,
     errorSink: errorSinkLink(settings),

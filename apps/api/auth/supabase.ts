@@ -56,6 +56,8 @@ export interface SupabaseVerifierOptions {
   readonly onRefusal?: (refusal: KeySetRefusal) => void;
   /** The time in whole seconds, injected for tests; the clock otherwise. */
   readonly now?: () => number;
+  /** `LIVE_REALTIME_KEY_ID`: the live Realtime key signs no one in (#1277, `jwks.ts`). */
+  readonly refusedKeyId?: string;
 }
 
 /**
@@ -111,6 +113,7 @@ export function createSupabaseVerifier(options: SupabaseVerifierOptions): Verifi
     issuer: options.issuer,
     audience: SUPABASE_AUDIENCE,
     ...(options.fetch === undefined ? {} : { fetch: options.fetch }),
+    ...(options.refusedKeyId === undefined ? {} : { refusedKid: options.refusedKeyId }),
     onRefusal: (refusal) => {
       outage = OUTAGE.has(refusal.reason);
       options.onRefusal?.(refusal);

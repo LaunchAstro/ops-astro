@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "a revoked grant or chat read drops its topic; a deactivated identity, ended session or ended access is refused; grant expiry caps the token; over 64 topics is refused"
+}
