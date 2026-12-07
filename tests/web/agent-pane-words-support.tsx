@@ -119,9 +119,12 @@ const taskRead = (other: boolean, deny: boolean): Response =>
           : task(TASK_ID, 'TSK-36', 'The stopped task'),
       });
 
+type Deny = boolean | 'down';
+
 /** Money writes each wait for the test: answer(i, a). Task reads after the first wait (release). */
 export function api() {
-  const held: ((deny: boolean) => void)[] = [];
+  /** `true` refuses the read; `'down'` loses it on the way (the network fails). */
+  const held: ((deny: Deny) => void)[] = [];
   const money: ((a: Answer) => void)[] = [];
   let reads = 0;
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -137,15 +140,19 @@ export function api() {
       const other = body['recordId'] === 'TSK-37' || body['recordId'] === OTHER_ID;
       reads += 1;
       if (reads === 1 || other) return taskRead(other, false);
-      return await new Promise<Response>((resolve) => {
-        held.push((deny) => resolve(taskRead(other, deny)));
+      return await new Promise<Response>((resolve, reject) => {
+        held.push((deny) =>
+          deny === 'down'
+            ? reject(new TypeError('Failed to fetch'))
+            : resolve(taskRead(other, deny)),
+        );
       });
     }
     if (url.endsWith('/person/list')) return json({ ok: true, persons: [] });
     if (url.endsWith('/session/person')) return json({ person: { name: 'Mia Hart' } });
     return await never();
   }) as unknown as typeof globalThis.fetch;
-  const release = async (deny = false): Promise<void> => {
+  const release = async (deny: Deny = false): Promise<void> => {
     for (const answerRead of held.splice(0)) answerRead(deny);
     await settle();
   };
@@ -155,11 +162,11 @@ export function api() {
   };
   // The same answers with no settling, for a test that answers inside one act of its own.
   const raw = {
-    release: (deny = false): void => {
+    release: (deny: Deny = false): void => {
       for (const answerRead of held.splice(0)) answerRead(deny);
     },
     /** Answer the task read waiting at `i` (in the order they were sent) alone. */
-    releaseAt: (i: number, deny = false): void => {
+    releaseAt: (i: number, deny: Deny = false): void => {
       held.splice(i, 1)[0]?.(deny);
     },
     answer: (i: number, a: Answer): void => {
