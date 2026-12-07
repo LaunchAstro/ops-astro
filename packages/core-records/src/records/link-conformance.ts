@@ -12,8 +12,8 @@
 // can fire only for replication, only on one column, after the write, under a
 // condition, or call a function that no longer refuses. So each rule is read
 // whole: the check and index exactly as Postgres prints them, and the trigger
-// by when it fires, for which rows and columns, the function it calls and that
-// function's body.
+// by when it fires, for which rows and columns, the function it calls, that
+// function's body, and that it runs as its caller with no settings of its own.
 
 import type { AdminConnection } from '../tenancy/database.ts';
 import type { Finding } from '../tenancy/conformance.ts';
@@ -88,8 +88,8 @@ interface TriggerRule {
   readonly fn: string;
   /** The arguments the trigger passes, in order. */
   readonly arguments: readonly string[];
-  /** md5 of the function's body, or null for a function another migration owns. */
-  readonly body: string | null;
+  /** md5 of the function's body as the migrations leave it. */
+  readonly body: string;
   readonly rule: string;
 }
 
@@ -108,7 +108,7 @@ const TRIGGERS: readonly TriggerRule[] = [
     trigger: 'record_links_immutable',
     fn: 'public.refuse_immutable_columns',
     arguments: LINK_IDENTITY,
-    body: null,
+    body: '27621626917eed3ee7b6f3b61559377d',
     rule: "a link's ends never move",
   },
   {
@@ -169,7 +169,7 @@ interface TriggerRow {
 async function triggerRows(read: Read): Promise<ReadonlyMap<string, TriggerRow>> {
   // Only a trigger that fires for every application write counts: enabled for
   // origin sessions ('O') or always ('A'), before each row's update, on every
-  // column, with no condition.
+  // column, with no condition, calling a function that runs as its caller.
   const rows = await read<TriggerRow>(
     `select g.tgname, n2.nspname || '.' || p.proname as fn,
             encode(g.tgargs, 'escape') as args, md5(p.prosrc) as body
@@ -181,7 +181,7 @@ async function triggerRows(read: Read): Promise<ReadonlyMap<string, TriggerRow>>
       where n.nspname = 'public' and t.relname = 'record_links' and not g.tgisinternal
         and g.tgenabled in ('O', 'A') and g.tgtype = ${String(BEFORE_UPDATE_EACH_ROW)}
         and cardinality(g.tgattr::int2[]) = 0 and g.tgqual is null
-        and not p.prosecdef`,
+        and not p.prosecdef and p.proconfig is null`,
   );
   return new Map(rows.map((row) => [row.tgname, row]));
 }
@@ -192,7 +192,7 @@ const argumentsOf = (args: string): readonly string[] =>
 
 function triggerHolds(each: TriggerRule, row: TriggerRow | undefined): boolean {
   if (row === undefined || row.fn !== each.fn) return false;
-  if (each.body !== null && row.body !== each.body) return false;
+  if (row.body !== each.body) return false;
   return argumentsOf(row.args).join(',') === each.arguments.join(',');
 }
 
