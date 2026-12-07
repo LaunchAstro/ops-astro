@@ -21,6 +21,7 @@ import type { RollupFloor } from './rollup-floor.ts';
 import { isRefusal, isUnavailable, type CallResult } from '../operations/client.ts';
 import { useFollow } from './use-follow.ts';
 import { useRollup } from './use-rollup.ts';
+import { answerOf, readerOf, rereading, same, sessionOnly } from './reader.ts';
 
 /**
  * What a run answers when it gave up because the tab was hidden: nothing
@@ -137,16 +138,19 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   const grantKey = options.grantKey;
   const isEmpty = options.isEmpty;
   const first = useMemo(() => opened<T>(grantKey), [grantKey]);
-
   const liveRef = useRef(false);
   /** When the rollup floor first found the read in flight waiting; cleared by every re-read. */
   const waitedFrom = useRef<number | null>(null);
-  /** The grant and dependencies the projection in `readRef` was built for; a kept answer's are this render's. */
-  const built = useRef<readonly unknown[]>(kept.seed === null ? [] : [grantKey, ...options.deps]);
-  // A changed grant or dependency (a new session's client too) renders once before the effect
-  // resets the read: it draws what the new read opens with, never the old read's answer.
-  const own = same(built.current, [grantKey, ...options.deps]);
-  const state = own && held.grantKey === grantKey ? held : (kept.from(grantKey) ?? first);
+  const reader = readerOf(grantKey, kept.store, options.deps);
+  /** The reader the projection in `readRef` was built for; a kept answer's is this render's. */
+  const built = useRef<readonly unknown[]>(kept.seed === null ? [] : reader);
+  // A new reader's render before the effect draws what the new read opens with (`reader.ts`).
+  const own = same(built.current, reader);
+  const carried = useRef<T | null>(null);
+  const carry = !own && sessionOnly(built.current, reader) ? answerOf(held, grantKey) : null;
+  carried.current = carry;
+  const opens = kept.from(grantKey) ?? (carry === null ? first : rereading(carry, grantKey));
+  const state = own && held.grantKey === grantKey ? held : opens;
   /** The read in flight, until it ends, and its generation; and the generation `land` retired. */
   const flight = useRef<Promise<void> | null>(null);
   const started = useRef(0);
@@ -245,9 +249,10 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
       if (breaksRef.current(next)) setBreaks((count) => count + 1);
     };
     const from = kept.from(grantKey);
-    const projection = new AuthorisedRead<T>({ grantKey, onState, isEmpty, from });
+    const previous = carried.current;
+    const projection = new AuthorisedRead<T>({ grantKey, onState, isEmpty, from, previous });
     readRef.current = projection;
-    built.current = [grantKey, ...options.deps];
+    built.current = reader;
     liveRef.current = false;
     waitedFrom.current = null;
     displaced.current = null;
@@ -272,13 +277,13 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
       projection.dispose();
       readRef.current = null;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the dependency list is the caller's, plus the grant.
-  }, [grantKey, ...options.deps]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the reader: the caller's list, grant and session.
+  }, reader);
 
   // The last answer belongs to its grant as well as its record: a business or
   // person change is a new reader, whose first answer the old topic must not
   // hold back from recovery (#397).
-  useFollow(options.live, state, reread, [grantKey, ...options.deps]);
+  useFollow(options.live, state, reread, reader);
 
   useRollup(options.rollup, coalesce ? null : readRef, waitedFrom, reload);
 
@@ -292,9 +297,4 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
     live: own && liveRef.current && state.outcome === 'loading',
     breaks,
   };
-}
-
-/** Whether two dependency lists match, compared the way React compares them. */
-function same(built: readonly unknown[], deps: readonly unknown[]): boolean {
-  return built.length === deps.length && deps.every((each, at) => Object.is(each, built[at]));
 }
