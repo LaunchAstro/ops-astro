@@ -6,8 +6,9 @@ import type {
   PersonListResult,
   ClientListResult,
 } from '../../../../../packages/core-wire/src/index.ts';
-import type { OperationsClient } from '../../operations/client.ts';
+import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { useBoardProjectionRead } from '../../data/board-live.ts';
+import { mayOffer, useAnsweredKeys } from '../../data/held-keys.ts';
 import { useRereadOn } from '../task/reread-on.ts';
 import { isDueWord, scopeOf, type Chip, type IdentityChip } from './todo-list.ts';
 import { bodyOf, wordsOf, type TodoScope } from './todo-scope.ts';
@@ -17,6 +18,20 @@ export interface Vocabulary {
   readonly people: PersonListResult['persons'];
   readonly clients: readonly ClientView[];
 }
+const PEOPLE_KEY = 'person:read';
+
+/**
+ * What the server answers `person.list` to a person without its key, known
+ * here from the frame's own keys read rather than asked again. The server
+ * stays the authority: a holder, or anyone while the keys are unknown, asks.
+ */
+const PEOPLE_NOT_HELD: CallResult<PersonListResult> = {
+  refused: true,
+  code: 'SCOPE_NOT_GRANTED',
+  names: [PEOPLE_KEY],
+  fixes: [],
+};
+
 export function useTodoVocabulary(
   client: OperationsClient,
   grantKey: string,
@@ -26,12 +41,14 @@ export function useTodoVocabulary(
   readonly version: number;
   readonly recovering: boolean;
 } {
+  // #2605: a person the frame's keys say holds no `person:read` is not asked on every floor tick.
+  const listsPeople = mayOffer(useAnsweredKeys(client), PEOPLE_KEY);
   const people = useBoardProjectionRead<PersonListResult>(
     client,
     {
       grantKey,
-      run: () => client.read('person.list', {}),
-      deps: [client],
+      run: () => (listsPeople ? client.read('person.list', {}) : Promise.resolve(PEOPLE_NOT_HELD)),
+      deps: [client, listsPeople],
     },
     'floor-only',
   );

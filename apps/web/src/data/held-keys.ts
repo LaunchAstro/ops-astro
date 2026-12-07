@@ -7,7 +7,7 @@
 // lands (or if it fails, or is refused) nothing is hidden, so a slow read never
 // hides a page the person may open.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CapabilitiesResult } from '../../../../packages/core-wire/src/index.ts';
 import { isRefusal, type OperationsClient } from '../operations/client.ts';
 import { pageAt } from '../manifest.ts';
@@ -44,6 +44,7 @@ export function useHeldKeys(client: OperationsClient, signedIn: boolean): HeldKe
     let live = true;
     void keysOf(client)
       .then((keys) => {
+        answered(client, keys);
         if (live) setHeld({ of: client, keys });
         return null;
       })
@@ -62,3 +63,28 @@ export const useFrameKeys = (client: OperationsClient, signedIn: boolean, bare: 
 /** Whether `key` may be offered: held, or not yet known. */
 export const mayOffer = (held: HeldKeys, key: string | undefined): boolean =>
   key === undefined || held === null || held.has(key);
+
+/** Each client's keys once the frame's read answered them, for screens that never ask (#2605). */
+const answeredBy = new WeakMap<OperationsClient, ReadonlySet<string>>();
+const onAnswer = new Set<() => void>();
+
+function answered(client: OperationsClient, keys: HeldKeys): void {
+  if (keys === null || answeredBy.get(client) === keys) return;
+  answeredBy.set(client, keys);
+  for (const tell of onAnswer) tell();
+}
+
+const followAnswers = (tell: () => void): (() => void) => {
+  onAnswer.add(tell);
+  return () => {
+    onAnswer.delete(tell);
+  };
+};
+
+/**
+ * The keys the frame's own read answered for `client`, or null until it has:
+ * this asks nothing, so a screen drawn without the frame (or before its answer)
+ * reads as it always did.
+ */
+export const useAnsweredKeys = (client: OperationsClient): HeldKeys =>
+  useSyncExternalStore(followAnswers, () => answeredBy.get(client) ?? null);
