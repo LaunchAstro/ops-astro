@@ -6,7 +6,8 @@
 // and business. A read that stays mounted through it, here the open
 // Notifications panel, is read again for the new session; no frame React
 // commits under the new session draws what the earlier session read, not even
-// the one render before the read is reset.
+// the one render before the read is reset. That holds also for a read whose
+// dependencies name no client (Settings), which the new session changes nothing of.
 
 import { Profiler, useState, type ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -20,6 +21,8 @@ import { EMAIL, FRESH, GOTRUE, PASSWORD, goodPassword, refusal } from './sign-in
 const WRITE = '/budget/set_planning_cap';
 const PROMPT = '[data-step-up="prompt"]';
 const EARLIER = 'Read-under-the-earlier-session notification';
+/** The four-eyes threshold Settings reads under the earlier session alone. */
+const THRESHOLD = 987_654_321;
 const SIGN_IN = [
   'Sign in again with your password, then retry.',
   'A money action needs a sign-in in the last 60 minutes.',
@@ -39,9 +42,10 @@ const notification = {
   task: { key: 'T-2630', title: EARLIER },
 };
 
-/** The API and GoTrue: the inbox answers `sid-old` alone and holds `sid-new`'s read; money asks a sign-in. */
+/** The API and GoTrue: the inbox and Settings answer `sid-old` alone and hold `sid-new`'s reads; money asks a sign-in. */
 function api() {
   const inbox = { held: 0 };
+  const settings = { held: 0 };
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const headers = new Headers(init?.headers);
@@ -57,12 +61,22 @@ function api() {
       return session === 'sid-new'
         ? json({ recordId: null, revision: null, detail: { state: 'applied' } })
         : refusal('STEP_UP_REQUIRED', SIGN_IN, 403, ['sign_in']);
-    if (url.endsWith('/settings/read')) {
+    if (url.endsWith('/settings/read') && session === 'sid-old') {
       const planningCap = { limitMinor: 5_000, currency: 'AUD', set: false };
-      return json({ ok: true, settings: [], planningCap });
+      const fourEyes = {
+        key: 'four_eyes_threshold',
+        value: THRESHOLD,
+        revision: 1,
+        updatedAt: null,
+      };
+      return json({ ok: true, settings: [fourEyes], planningCap });
     }
+    if (url.endsWith('/settings/read')) settings.held += 1;
     if (url.endsWith('/session/capabilities')) {
-      const grants = [{ collection: 'billing', action: 'decide' }];
+      const grants = [
+        { collection: 'billing', action: 'decide' },
+        { collection: 'settings', action: 'manage' },
+      ];
       return json({ ok: true, personId: 'p-cleo', businessKey: 'alpha', grants });
     }
     if (url.endsWith('/inbox/read') && session === 'sid-old')
@@ -73,7 +87,7 @@ function api() {
       /* never answers */
     });
   }) as unknown as typeof globalThis.fetch;
-  return { fetch, inbox };
+  return { fetch, inbox, settings };
 }
 
 const live: Mounted[] = [];
@@ -140,4 +154,27 @@ it('signed in again with a password, the open Notifications panel draws nothing 
   expect(after.length).toBeGreaterThan(0);
   expect(after.filter((frame) => frame.text.includes(EARLIER))).toEqual([]);
   expect(view.text()).not.toContain(EARLIER);
+});
+
+it('signed in again with a password, Settings draws nothing the earlier session read', async () => {
+  const server = api();
+  const { view, sessions, frames } = await signedIn(server);
+  const held = new RegExp(
+    `The business holds: .*${THRESHOLD.toLocaleString('en-AU')}|${THRESHOLD}`,
+  );
+  expect(view.text()).toMatch(held);
+
+  await view.type('#settings-planning-cap', '75');
+  await view.click('[data-settings="save-planning-cap"]');
+  await lands();
+  await view.type(`${PROMPT} [data-step-up="password"]`, PASSWORD);
+  await view.click(`${PROMPT} [data-step-up="confirm"]`);
+  await lands();
+  expect(sessions.session?.sessionId).toBe('sid-new');
+
+  const after = frames.filter((frame) => frame.session === 'sid-new');
+  expect(after.length).toBeGreaterThan(0);
+  expect(after.filter((frame) => held.test(frame.text))).toEqual([]);
+  // Read again for the new session, which has not answered.
+  expect(server.settings.held).toBeGreaterThan(0);
 });
