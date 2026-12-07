@@ -54,7 +54,6 @@ export async function drawer(
     subject: {
       label: 'Settings',
       placeholder: 'Ask about this page…',
-      chips: ["What's going on here?", 'What should I look at first?'],
     },
     chats: [chat('1'), chat('2')],
     selected: '1',
@@ -99,4 +98,13 @@ export async function doubleClick(page: Mounted, selector: string): Promise<void
   await act(() => {
     target.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
   });
+}
+
+/** The question the drawer tests ask when its words are not the point. */
+export const QUESTION = "What's going on here?";
+
+/** A person typing a question into the drawer and pressing Enter. */
+export async function ask(page: Mounted, text: string = QUESTION): Promise<void> {
+  await page.type('[data-assistant="input"]', text);
+  await press(page, '[data-assistant="input"]', 'Enter');
 }

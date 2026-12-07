@@ -37,7 +37,6 @@ export interface Subject {
   readonly route: RouteId;
   readonly label: string;
   readonly placeholder: string;
-  readonly chips: readonly string[];
   /** The client whose material this is, if any: the egress rule reads it. */
   readonly clientId: string | null;
   /** Client material whose client this reader cannot see: its setting is unreadable, so off. */
@@ -47,16 +46,6 @@ export interface Subject {
 export const LOCAL_MODEL_WAIT =
   'This client’s material waits on a local model, so nothing is sent to a cloud model.';
 
-const CHIPS = {
-  page: ["What's going on here?", 'What should I look at first?', 'What changed recently?'],
-  client: [
-    "What's going on with this client?",
-    'What changed this week?',
-    'What is waiting on us?',
-  ],
-  task: ["What's blocking this task?", 'What is the next step?', 'What changed on it?'],
-} as const satisfies Record<Subject['kind'], readonly string[]>;
-
 export function subjectFor(input: ScopeInput): Subject {
   const { route, client, task } = input;
   if (task !== null) {
@@ -65,7 +54,6 @@ export function subjectFor(input: ScopeInput): Subject {
       route,
       label: task.title,
       placeholder: 'Ask about this task…',
-      chips: CHIPS.task,
       clientId: task.clientId ?? client?.id ?? null,
       clientUnseen: task.clientUnseen === true,
     };
@@ -76,7 +64,6 @@ export function subjectFor(input: ScopeInput): Subject {
       route,
       label: client.name,
       placeholder: 'Ask about this client…',
-      chips: CHIPS.client,
       clientId: client.id,
       clientUnseen: false,
     };
@@ -86,7 +73,6 @@ export function subjectFor(input: ScopeInput): Subject {
     route,
     label: ROUTES[route].title,
     placeholder: 'Ask about this page…',
-    chips: CHIPS.page,
     clientId: null,
     clientUnseen: false,
   };

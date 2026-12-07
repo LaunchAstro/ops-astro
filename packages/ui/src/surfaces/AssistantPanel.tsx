@@ -16,7 +16,7 @@
 // A model shown as unavailable (#2175) is listed with its reason and never
 // chosen, and counts as no model on offer.
 import { StyledSelect } from '../kit/styled-select.tsx';
-import { useRef, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { usePanelToolbar } from './PageToolbar.tsx';
 import type {
@@ -184,30 +184,6 @@ function Provenance(props: {
   );
 }
 
-/**
- * Each tab's sends still in flight, kept here because the field is drawn anew
- * for each tab: back on a tab, a chip is not sent again while that tab's last
- * send is out, as the field itself refuses while it stays drawn.
- */
-function useChipGuard(
-  chips: readonly string[],
-  onSend: AssistantPanelProps['onSend'],
-): AssistantPanelProps['onSend'] {
-  const out = useRef(new Map<string, number>());
-  return (key, text) => {
-    const sending = out.current.get(key) ?? 0;
-    if (sending > 0 && chips.includes(text)) return;
-    out.current.set(key, sending + 1);
-    const sent = onSend(key, text);
-    // The field hears a failure from `sent` itself; this branch only counts.
-    const landed = (): void => {
-      out.current.set(key, (out.current.get(key) ?? 1) - 1);
-    };
-    void Promise.resolve(sent).then(landed, landed);
-    return sent;
-  };
-}
-
 /** The selected tab's transcript, and that it is answering while a question is out. */
 function Thread(props: {
   readonly chat: AssistantChat | undefined;
@@ -247,7 +223,6 @@ function Thread(props: {
 export function AssistantPanel(props: AssistantPanelProps): ReactElement {
   const chat = props.chats.find((each) => each.key === props.selected);
   const sendable = !(onOffer(props.offer).length === 0 && props.offer.waiting !== null);
-  const send = useChipGuard(props.subject.chips, props.onSend);
   const history = useHistory(props.history);
   return (
     <section className="aipanel" data-assistant="panel" aria-label="Agent">
@@ -281,10 +256,9 @@ export function AssistantPanel(props: AssistantPanelProps): ReactElement {
         key={`${props.selected} ${props.citation?.id ?? ''} ${props.draft}`}
         placeholder={props.subject.placeholder}
         subject={props.subject.label}
-        chips={props.subject.chips}
         draft={props.draft}
         sendable={sendable}
-        onSend={(text) => (chat === undefined ? undefined : send(chat.key, text))}
+        onSend={(text) => (chat === undefined ? undefined : props.onSend(chat.key, text))}
       />
     </section>
   );

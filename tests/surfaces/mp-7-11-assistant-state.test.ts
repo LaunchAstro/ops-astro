@@ -8,7 +8,6 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  FRESH_NOTE,
   addPage,
   ask,
   chooseModel,
@@ -49,7 +48,6 @@ describe('MP-7-11 subject by route and scope', () => {
       expect(subject.kind).toBe('page');
       expect(subject.clientId).toBeNull();
       expect(subject.placeholder).not.toMatch(/client/iu);
-      expect(subject.chips.join(' ')).not.toMatch(/client/iu);
     }
     expect(subjectFor({ route: 'agency:settings', client: null, task: null }).label).toBe(
       'Settings',
@@ -121,10 +119,8 @@ describe('MP-7-11 drawer state', () => {
     const opened = two.chats[1];
     expect(two.selected).toBe(opened?.key);
     expect(opened?.conversationId).toBeNull();
-    expect(opened?.messages).toStrictEqual([
-      { id: 'fresh', role: 'note', body: FRESH_NOTE, cites: [] },
-    ]);
-    expect(FRESH_NOTE).toBe('Fresh conversation — nothing carried over.');
+    // A new tab is a blank chat: no note, nothing carried over.
+    expect(opened?.messages).toStrictEqual([]);
     // Numbering never reuses a closed tab's number, so two tabs never share one.
     const three = fresh(takeOut(two, opened?.key ?? ''));
     expect(three.chats.map((chat) => chat.title)).toStrictEqual(['Chat 1', 'Chat 3']);

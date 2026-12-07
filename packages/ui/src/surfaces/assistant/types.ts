@@ -155,7 +155,6 @@ export interface AssistantCitation {
 export interface AssistantSubjectView {
   readonly label: string;
   readonly placeholder: string;
-  readonly chips: readonly string[];
 }
 
 /** One of the person's own past conversations, as the history list draws it (CS-7.33, C36). */

@@ -21,13 +21,28 @@ interface Asked {
   readonly body: Readonly<Record<string, unknown>>;
 }
 
-const allowance = (conversation: { spentMinor: number; heldMinor: number }) => ({
+const NO_SPEND = { spentMinor: 0, heldMinor: 0 };
+
+const allowance = (
+  leftMinor: number,
+  conversation?: { spentMinor: number; heldMinor: number },
+  limitMinor = 5_000,
+) => ({
   ok: true,
   value: {
     ok: true,
-    allowance: { set: false, currency: 'AUD', limitMinor: 5_000, leftMinor: 3_755, conversation },
+    allowance: {
+      set: false,
+      currency: 'AUD',
+      limitMinor,
+      leftMinor,
+      conversation: conversation ?? NO_SPEND,
+    },
   },
 });
+
+const NEARLY = 'The AI chat budget is nearly used: AUD 5.00 left of AUD 50.00.';
+const USED_UP = "The AI chat budget is used up, so the agent can't answer until it is raised.";
 
 function recorder(answer: (body: Readonly<Record<string, unknown>>) => unknown): {
   readonly client: OperationsClient;
@@ -71,35 +86,59 @@ async function drawer(answer: (body: Readonly<Record<string, unknown>>) => unkno
 }
 
 describe('AW-04 planning allowance read: the drawer', () => {
-  it('AW-04 planning allowance read: the empty drawer shows the allowance line before the first message', async () => {
-    const { page, asked } = await drawer(() => allowance({ spentMinor: 0, heldMinor: 0 }));
+  it('a drawer with budget to spare shows only the chat: no budget line, note or suggestions', async () => {
+    const { page, asked } = await drawer(() => allowance(3_755));
     expect(asked).toStrictEqual([{ name: 'conversation.allowance', body: {} }]);
     expect(page.all('[data-message-role]')).toHaveLength(0);
-    expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(
-      'AI chat budget: AUD 37.55 left of AUD 50.00.',
-    );
+    expect(page.find('[data-assistant="allowance"]')).toBeNull();
+    expect(page.find('[aria-label="Suggested questions"]')).toBeNull();
+    expect(page.text()).not.toContain('AUD');
+    expect(page.text()).not.toContain('Fresh conversation');
   });
 
-  it("AW-04 planning allowance read: a started tab's line adds its own conversation's spend and hold", async () => {
-    const { page, asked } = await drawer((body) =>
-      allowance(
-        body['conversationId'] === CONVERSATION
-          ? { spentMinor: 745, heldMinor: 500 }
-          : { spentMinor: 0, heldMinor: 0 },
-      ),
-    );
-    await page.type('[data-assistant="input"]', 'Plan the supplier follow-up');
-    await press(page, '[data-assistant="input"]', 'Enter');
+  it('a new tab opens blank too', async () => {
+    const { page } = await drawer(() => allowance(3_755));
+    await page.click('[data-assistant="new"]');
     await settle();
-    expect(asked.at(-1)).toStrictEqual({
-      name: 'conversation.allowance',
-      body: { conversationId: CONVERSATION },
-    });
-    expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(
-      'AI chat budget: AUD 37.55 left of AUD 50.00. This conversation: AUD 7.45 spent, AUD 5.00 held.',
-    );
+    expect(page.all('[data-message-role]')).toHaveLength(0);
+    expect(page.text()).not.toContain('Fresh conversation');
   });
 
+  it('a new blank tab reads the budget afresh, never showing the last tab’s figures', async () => {
+    const answers = [allowance(500), allowance(0)];
+    const { page, asked } = await drawer(() => answers.shift() ?? allowance(0));
+    expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(NEARLY);
+    await page.click('[data-assistant="new"]');
+    await settle();
+    expect(asked).toHaveLength(2);
+    expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(USED_UP);
+  });
+});
+
+describe('AW-04 planning allowance read: the line only when the budget runs low', () => {
+  it('with a tenth or less left, one plain line says the budget is nearly used', async () => {
+    const { page } = await drawer(() => allowance(500));
+    expect(page.all('[data-assistant="allowance"]')).toHaveLength(1);
+    expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(NEARLY);
+  });
+
+  it('just over a tenth left draws no line', async () => {
+    const { page } = await drawer(() => allowance(501));
+    expect(page.find('[data-assistant="allowance"]')).toBeNull();
+  });
+
+  it('with nothing left, the line says the budget is used up', async () => {
+    for (const answer of [allowance(0), allowance(0, undefined, 0)]) {
+      // eslint-disable-next-line no-await-in-loop -- one drawer per answer
+      const { page } = await drawer(() => answer);
+      expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(USED_UP);
+      // eslint-disable-next-line no-await-in-loop
+      await unmountAll();
+    }
+  });
+});
+
+describe('AW-04 planning allowance read: a read that does not answer', () => {
   it('AW-04 planning allowance read: a refused or unavailable read draws no line and no figure', async () => {
     for (const answer of [
       { refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: ['no live grant covers it'] },
@@ -116,27 +155,24 @@ describe('AW-04 planning allowance read: the drawer', () => {
 });
 
 describe('AW-04 planning allowance read: the line follows the spend', () => {
-  it('AW-04 planning allowance read: a later reply settling reloads the line with its new figures', async () => {
+  it('a reply settling reads the budget again, and the line comes when it runs low', async () => {
     let reads = 0;
     const { page } = await drawer((body) => {
-      if (body['conversationId'] !== CONVERSATION) {
-        return allowance({ spentMinor: 0, heldMinor: 0 });
-      }
+      if (body['conversationId'] !== CONVERSATION) return allowance(3_755);
       reads += 1;
-      return allowance(
-        reads === 1 ? { spentMinor: 745, heldMinor: 500 } : { spentMinor: 1_490, heldMinor: 0 },
-      );
+      return reads === 1
+        ? allowance(3_755, { spentMinor: 745, heldMinor: 500 })
+        : allowance(0, { spentMinor: 4_990, heldMinor: 0 });
     });
     await page.type('[data-assistant="input"]', 'Plan the supplier follow-up');
     await press(page, '[data-assistant="input"]', 'Enter');
     await settle();
+    expect(page.find('[data-assistant="allowance"]')).toBeNull();
     const before = reads;
     await page.type('[data-assistant="input"]', 'And the second supplier');
     await press(page, '[data-assistant="input"]', 'Enter');
     await settle();
     expect(reads).toBeGreaterThan(before);
-    expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(
-      'AI chat budget: AUD 37.55 left of AUD 50.00. This conversation: AUD 14.90 spent, AUD 0.00 held.',
-    );
+    expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(USED_UP);
   });
 });

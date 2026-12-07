@@ -12,7 +12,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { settle, type Mounted } from './mount.tsx';
-import { doubleClick, press, unmountAll } from './mp-7-11-drawer-fixtures.tsx';
+import { doubleClick, press, QUESTION, unmountAll } from './mp-7-11-drawer-fixtures.tsx';
 import {
   bodies,
   drawerFor,
@@ -104,7 +104,7 @@ describe('MP-7-11 kept and reopened tabs against answers that land late', () => 
       });
     });
     const first = await drawerFor(client, before.grantKeyOf(sessions.session));
-    await first.click('.aip__chip');
+    await ask(first, QUESTION);
     await settle();
     await first.unmount();
     // The reload: the page's modules start again; the tab's storage stays.

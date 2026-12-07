@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { pathOf } from '../../packages/core-wire/src/index.ts';
 import { settle } from './mount.tsx';
-import { doubleClick, press, unmountAll } from './mp-7-11-drawer-fixtures.tsx';
+import { ask, doubleClick, press, QUESTION, unmountAll } from './mp-7-11-drawer-fixtures.tsx';
 import {
   bodies,
   drawerFor,
@@ -139,16 +139,15 @@ describe('MP-7-11 kept and reopened tabs against work in flight', () => {
       gate,
     );
     const page = await drawerFor(client);
-    await page.click('.aip__chip');
+    await ask(page);
     land?.();
     await settle();
     await settle();
-    const question = page.find('.aip__chip')?.textContent ?? '';
     expect(bodies(page).slice(0, 2)).toStrictEqual([
       'user: Is pacing on track?',
       'ai: Yes, 4% under.',
     ]);
-    expect(bodies(page).slice(2)).toStrictEqual([`user: ${question}`, 'ai: Still on track.']);
+    expect(bodies(page).slice(2)).toStrictEqual([`user: ${QUESTION}`, 'ai: Still on track.']);
   });
 
   it('CS-7.33 a conversation reopened from the history while its own tab is still starting stays one tab', async () => {
@@ -168,7 +167,7 @@ describe('MP-7-11 kept and reopened tabs against work in flight', () => {
         : Promise.resolve({ unavailable: true, because: 'n/a' }),
     );
     const page = await drawerFor(client);
-    await page.click('.aip__chip');
+    await ask(page);
     await page.click('[data-assistant="history"]');
     await settle();
     await page.click(`[data-past="${MADE}"]`);
@@ -220,7 +219,7 @@ describe('MP-7-11 kept and reopened tabs against work in flight', () => {
     );
     const page = await drawerFor(client);
     const original = page.find('[data-chat]')?.getAttribute('data-chat');
-    await page.click('.aip__chip');
+    await ask(page);
     expect(finish).toBeTypeOf('function');
     await page.click('[data-assistant="history"]');
     await settle();

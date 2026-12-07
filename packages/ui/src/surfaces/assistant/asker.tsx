@@ -2,52 +2,25 @@
 //
 // MP-7-11: asking (AI-10 to AI-12), and the sparkle every ask entry wears.
 //
-// A chip and the input are one path: each hands the question to `onSend` and
-// nothing else. **While the subject's material waits on a local model, that
-// path sends nothing**: no handler is called, and the drawer says so where the
-// person pressed. The question stays in the field, because nothing happened to
-// it.
-//
-// **A chip pressed while a question from here is still out sends nothing**:
-// a double press is one question, and one paid model call. A second question
-// typed into the input still goes.
+// The input hands the question to `onSend` and nothing else. The Agent tab is
+// a plain chat: no suggested questions. **While the subject's material waits
+// on a local model, the input sends nothing**: no handler is called, and the
+// drawer says so where the person pressed. The question stays in the field,
+// because nothing happened to it.
 
-import { useRef, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 
 export const NOT_SENT = 'Nothing was sent: this client’s material waits on a local model.';
 
 export interface AskerProps {
   readonly placeholder: string;
   readonly subject: string;
-  readonly chips: readonly string[];
   /** The drafted question, if an ask seam drafted one. */
   readonly draft: string;
   /** False while the subject's material may reach no model. */
   readonly sendable: boolean;
   /** A promise returned is the send being out. */
   readonly onSend: (text: string) => void | Promise<void>;
-}
-
-function Chips(props: {
-  readonly chips: readonly string[];
-  readonly onChip: (chip: string) => void;
-}): ReactElement {
-  return (
-    <div className="aip__chips" role="group" aria-label="Suggested questions">
-      {props.chips.map((chip) => (
-        <button
-          key={chip}
-          className="aip__chip"
-          type="button"
-          onClick={() => {
-            props.onChip(chip);
-          }}
-        >
-          {chip}
-        </button>
-      ))}
-    </div>
-  );
 }
 
 function InputRow(props: {
@@ -95,29 +68,18 @@ function InputRow(props: {
 export function Asker(props: AskerProps): ReactElement {
   const [value, setValue] = useState(props.draft);
   const [refused, setRefused] = useState(false);
-  const out = useRef(0);
-  const send = (text: string, fromInput: boolean): void => {
+  const send = (text: string): void => {
     const question = text.trim();
     if (question === '') return;
     if (!props.sendable) {
       setRefused(true);
       return;
     }
-    if (!fromInput && out.current > 0) return;
-    out.current += 1;
-    void Promise.resolve(props.onSend(question)).finally(() => {
-      out.current -= 1;
-    });
-    if (fromInput) setValue('');
+    void props.onSend(question);
+    setValue('');
   };
   return (
     <>
-      <Chips
-        chips={props.chips}
-        onChip={(chip) => {
-          send(chip, false);
-        }}
-      />
       {refused ? (
         <p className="aip__msg aip__msg--note" data-assistant="not-sent" role="status">
           {NOT_SENT}
@@ -129,7 +91,7 @@ export function Asker(props: AskerProps): ReactElement {
         value={value}
         onValue={setValue}
         onSend={() => {
-          send(value, true);
+          send(value);
         }}
       />
     </>

@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { pathOf } from '../../packages/core-wire/src/index.ts';
 import { settle } from './mount.tsx';
-import { unmountAll } from './mp-7-11-drawer-fixtures.tsx';
+import { ask, unmountAll } from './mp-7-11-drawer-fixtures.tsx';
 import {
   bodies,
   drawerFor,
@@ -163,7 +163,7 @@ describe('MP-7-11 CS-7.33 drawer history', () => {
       });
     });
     const first = await drawerFor(client);
-    await first.click('.aip__chip');
+    await ask(first);
     await settle();
     await first.unmount();
     // Only the opaque id is kept: no title or words of the conversation stay in the tab's storage.
@@ -231,7 +231,7 @@ describe('MP-7-11 CS-7.33 drawer history', () => {
         }),
     );
     const page = await drawerFor(client);
-    await page.click('.aip__chip');
+    await ask(page);
     await settle();
     expect(page.find('[data-assistant="answering"]')?.textContent).toContain('Answering');
     answer?.();
@@ -260,7 +260,7 @@ describe('MP-7-11 CS-7.33 drawer history', () => {
     await settle();
     await first.click(`[data-past="${ONE}"]`);
     await settle();
-    await first.click('.aip__chip');
+    await ask(first);
     await settle();
     expect(bodies(first)).not.toContain('ai: Late answer.');
     await first.unmount();

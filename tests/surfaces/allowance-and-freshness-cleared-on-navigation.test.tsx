@@ -47,25 +47,24 @@ it('switching conversations clears the previous conversation allowance while rea
         set: true,
         currency: 'AUD',
         limitMinor: 5000,
-        leftMinor: 3000,
-        conversation: { spentMinor: body['conversationId'] === 'first' ? 1234 : 0, heldMinor: 0 },
+        leftMinor: body['conversationId'] === 'first' ? 234 : 0,
+        conversation: { spentMinor: 0, heldMinor: 0 },
       },
     });
   });
   const page = track(
-    await mount(<AllowanceLine client={client} conversationId="first" settled={0} />),
+    await mount(<AllowanceLine client={client} tab="1" conversationId="first" settled={0} />),
   );
   await settle();
-  expect(page.text()).toContain('AUD 12.34 spent');
-  await page.render(<AllowanceLine client={client} conversationId="second" settled={0} />);
+  expect(page.text()).toContain('AUD 2.34 left');
+  await page.render(<AllowanceLine client={client} tab="2" conversationId="second" settled={0} />);
   const duringRead = page.text();
   pending.release();
   await settle();
-  expect(page.text()).toContain('AUD 0.00 spent');
-  expect(
-    duringRead,
-    "the new tab must not call the old tab's spend This conversation",
-  ).not.toContain('AUD 12.34 spent');
+  expect(page.text()).toContain('used up');
+  expect(duringRead, 'the new tab must not show figures read for the old tab').not.toContain(
+    'AUD 2.34 left',
+  );
 });
 
 function ReadPage(props: { client: OperationsClient; recordId: string; hub: LiveHub }) {
