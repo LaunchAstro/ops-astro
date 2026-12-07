@@ -26,7 +26,8 @@
 // `task:write`, and `session.capabilities`, whose answer is the ticked keys the
 // person's grants still cover (`readCapabilities` asks within them) and the
 // agent actor as the acting identity. A shared person handler holds the agent's
-// limits itself (`updateTask`, `assignTask`, `commentOnTask`, #420). `run.revise_state` is excluded by name (`OUTSIDE_REACH`).
+// limits itself (`updateTask`, `assignTask`, `commentOnTask`, #420). `run.revise_state`, `live_correction.request`
+// and the Docs reads are excluded by name (`OUTSIDE_REACH`).
 // Anything else is refused `DELEGATION_EXCLUDES_OPERATION`, recorded against
 // the agent.
 
@@ -64,6 +65,10 @@ const OUTSIDE_REACH: ReadonlySet<CommandName> = new Set<CommandName>([
   'run.revise_state',
   // A live correction is an agent's only inside a pickup's delegation for its own task (C80).
   'live_correction.request',
+  // Docs are read by an agent only under its task's delegation, which names the task, refuses a
+  // client's task and asks the person's business docs:read (#2522); a credential names no task.
+  'docs.tree',
+  'docs.page',
 ]);
 
 /** The rows an agent credential's call may reach. */
