@@ -164,7 +164,7 @@ const asMia = ((url: string | URL) => {
   const path = Object.keys(answers).find((end) => where.endsWith(end));
   if (path !== undefined) return Promise.resolve(json(answers[path]));
   // The tab's one live stream (C4) is unavailable; anything else is refused.
-  if (/\/live(\/task\/|\?|$)/u.test(where)) {
+  if (/\/live(\/task\/|\/realtime$|\?|$)/u.test(where)) {
     return Promise.resolve(new Response(null, { status: 404 }));
   }
   return Promise.resolve(json({ ok: false }));
