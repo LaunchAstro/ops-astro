@@ -73,6 +73,14 @@ const SECTION_KEYS: Readonly<Record<string, string>> = {
   'agency:docs': 'docs:read',
 };
 
+/**
+ * The key a tab needs before it is offered (#2602): Maps is for administrators.
+ * The address still draws when typed; the server's own checks are unchanged.
+ */
+const TAB_KEYS: Readonly<Record<string, string>> = {
+  'agency:projects/maps': 'access:manage',
+};
+
 /** A refused address gets no rail: one naming another client would say what the refusal hides. */
 export function railFor(
   at: PageMatch | null,
@@ -108,12 +116,16 @@ export function railFor(
 export function tabsFor(
   at: PageMatch | null,
   section: Section | null,
+  held: HeldKeys = null,
 ): { readonly id: string; readonly label: string; readonly entries: readonly TabEntry[] } | null {
-  if (at === null || section === null || section.tabs.length < 2) return null;
+  if (at === null || section === null) return null;
+  // A tab the person holds no key for is not offered, unless it is the page they are on.
+  const tabs = section.tabs.filter((each) => each === at.page || mayOffer(held, TAB_KEYS[each.id]));
+  if (tabs.length < 2) return null;
   return {
     id: `${section.namespace}:${section.id}`,
     label: section.label,
-    entries: section.tabs.map((each) => ({
+    entries: tabs.map((each) => ({
       id: each.id,
       label: each.label,
       href: fill(each.path, at.client),
@@ -151,7 +163,7 @@ export function frameAt(
     at,
     refused,
     rail: railFor(at, refused, section, bare, held),
-    tabs: at === null || refused || businessKey === null ? null : tabsFor(at, section),
+    tabs: at === null || refused || businessKey === null ? null : tabsFor(at, section, held),
     identity: refused ? null : stripClient(at?.client ?? null),
     face: at?.page.namespace === 'portal' ? 'client' : 'agency',
   };
