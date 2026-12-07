@@ -99,6 +99,13 @@ export type PrivacyRequest<E> =
       readonly expectedRevision?: unknown;
       readonly fields: Readonly<Record<string, unknown>>;
     } & E)
+  // #2643: a client's Xero ContactID, checked as a GUID by the handler; null clears it.
+  | ({
+      readonly command: 'record.set_external_id';
+      readonly recordId: string;
+      readonly sourceSystem: unknown;
+      readonly sourceId: unknown;
+    } & E)
   | ({
       readonly command: 'access.grant';
       readonly holderId: unknown;
