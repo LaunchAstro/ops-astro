@@ -34,7 +34,7 @@ export function useWorld(opened: World): void {
 
 export const theWorld = (): World => world;
 
-/** A client and its client record sharing its id, as the client record ticket makes them. */
+/** A client and its client record sharing its id, as the client record ticket makes them (once). */
 export async function clientWithRecord(businessId: string, by: Member): Promise<string> {
   const clientId = randomUUID();
   await addClient(world.db.app, businessId, clientId, by);
@@ -47,7 +47,8 @@ export async function clientWithRecord(businessId: string, by: Member): Promise<
     );
     await tx.query(
       `insert into records (business_id, id, record_type_id)
-       select $1, $2::uuid, id from record_types where business_id = $1 and key = 'client'`,
+       select $1, $2::uuid, id from record_types where business_id = $1 and key = 'client'
+       on conflict do nothing`,
       [tx.businessId, clientId],
     );
   });
