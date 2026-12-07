@@ -9,6 +9,10 @@
 // which name the field. Someone else's save meanwhile is refused as stale and
 // nothing is written; Cancel reads the record again and shows theirs.
 //
+// Its contacts sit below the facts (#2654, `contacts/ClientContacts.tsx`), as
+// `record.get` lists them. Their writes go through this view's operations
+// client, and an applied one reads the record again.
+//
 // An archived client's record reads and offers no Edit. The panel is keyed on
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
 // this client stays on screen.
@@ -16,6 +20,7 @@
 import { useState, type ReactElement } from 'react';
 import type {
   ClientRecordView,
+  RecordContactView,
   RecordGetResult,
   TeamListResult,
   TeamMemberView,
@@ -25,10 +30,13 @@ import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { HistoryOf, ValueOf } from './record-values.tsx';
 import { EditFacts } from './edit-facts.tsx';
+import { ClientContacts } from '../contacts/ClientContacts.tsx';
 
-/** An answer with no record in it is not drawn as one. */
+/** An answer with no record, or no contacts list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
-  if (!('ok' in answer) || Array.isArray(answer.value.record?.fields)) return answer;
+  if (!('ok' in answer)) return answer;
+  const { record, contacts } = answer.value as Partial<RecordGetResult>;
+  if (Array.isArray(record?.fields) && Array.isArray(contacts)) return answer;
   return {
     unavailable: true,
     because: 'The API answered with something this screen could not read.',
@@ -73,54 +81,74 @@ function Facts(props: {
   );
 }
 
-/** The record's name, its facts or their boxes, and Edit; an archived client's reads only. */
-function RecordBody(props: {
+interface BodyProps {
   readonly client: OperationsClient;
   readonly record: ClientRecordView;
+  readonly contacts: readonly RecordContactView[];
   readonly team: readonly TeamMemberView[];
   readonly editing: boolean;
   readonly onEditing: (editing: boolean) => void;
   readonly onReload: () => void;
-}): ReactElement {
-  const { record, editing } = props;
+}
+
+/** The facts or their boxes, and Edit; an archived client's facts read only. */
+function FactsOrEdit(props: BodyProps): ReactElement {
+  const { record } = props;
+  if (props.editing && !record.archived) {
+    return (
+      <EditFacts
+        key={record.revision}
+        client={props.client}
+        record={record}
+        team={props.team}
+        onCancel={() => {
+          // Read again, so a save someone made meanwhile shows before the next edit.
+          props.onEditing(false);
+          props.onReload();
+        }}
+        onSaved={() => {
+          props.onEditing(false);
+          props.onReload();
+        }}
+      />
+    );
+  }
+  return (
+    <>
+      <Facts record={record} team={props.team} />
+      {record.archived ? null : (
+        <button
+          className="btn btn--secondary btn--sm"
+          type="button"
+          onClick={() => {
+            props.onEditing(true);
+          }}
+        >
+          Edit
+        </button>
+      )}
+    </>
+  );
+}
+
+/** The record's name, its facts and its contacts; an archived client's read only. */
+function RecordBody(props: BodyProps): ReactElement {
+  const { record, client } = props;
   return (
     <section aria-label={`${record.name}'s record`}>
       <h2 className="clbook__name">{record.name}</h2>
       {record.archived ? (
         <p className="card__sub">This client is archived: its record reads and does not change.</p>
       ) : null}
-      {editing && !record.archived ? (
-        <EditFacts
-          key={record.revision}
-          client={props.client}
-          record={record}
-          team={props.team}
-          onCancel={() => {
-            // Read again, so a save someone made meanwhile shows before the next edit.
-            props.onEditing(false);
-            props.onReload();
-          }}
-          onSaved={() => {
-            props.onEditing(false);
-            props.onReload();
-          }}
-        />
-      ) : (
-        <>
-          <Facts record={record} team={props.team} />
-          {record.archived ? null : (
-            <button
-              className="btn btn--secondary btn--sm"
-              type="button"
-              onClick={() => {
-                props.onEditing(true);
-              }}
-            >
-              Edit
-            </button>
-          )}
-        </>
-      )}
+      <FactsOrEdit {...props} />
+      <ClientContacts
+        clientId={record.recordId}
+        contacts={props.contacts}
+        archived={record.archived}
+        send={async (name, body, options) => await client.mutate(name, body, options)}
+        newOperationId={() => client.newOperationId()}
+        onChanged={props.onReload}
+      />
     </section>
   );
 }
@@ -146,10 +174,11 @@ export function ClientRecord(props: {
         All clients
       </button>
       <RecordState state={state} subject="client record" onRetry={reload} keep>
-        {({ record }) => (
+        {({ record, contacts }) => (
           <RecordBody
             client={client}
             record={record}
+            contacts={contacts}
             team={team}
             editing={editing}
             onEditing={setEditing}

@@ -44,6 +44,7 @@ function recordAt(revision: number, values: Readonly<Record<string, unknown>> = 
         field('priority_client', 'Priority client', 'flag', values['priority_client'] ?? null),
       ],
     },
+    contacts: [],
   };
 }
 

@@ -153,6 +153,17 @@ async function switchDrops(): Promise<void> {
   expect(page.text()).not.toContain('Ruth Park');
 }
 
+async function noListUnreadable(): Promise<void> {
+  const page = await opened(
+    standIn(() => {
+      const { contacts: _dropped, ...rest } = recordWith([]);
+      return rest;
+    }),
+  );
+  expect(page.text()).toContain('could not read');
+  expect(page.find('[data-client-facts]')).toBeNull();
+}
+
 describe("a client record's contacts on the Clients panel", () => {
   it(
     'the record lists its contacts as record.get answers, the main one first and marked',
@@ -167,4 +178,5 @@ describe("a client record's contacts on the Clients panel", () => {
     archivedReadsOnly,
   );
   it("a business or person switch drops the client's contacts from the screen", switchDrops);
+  it('a record.get answer with no contacts list is not drawn as a record', noListUnreadable);
 });
