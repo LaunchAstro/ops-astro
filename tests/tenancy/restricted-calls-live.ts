@@ -133,6 +133,12 @@ const CALLERS: readonly (CallerName | 'anon' | 'authenticated')[] = [
   'authenticated',
 ];
 
+/** The policies on `realtime.messages`, each with whether it names the receive check. */
+const POLICIES = `select policyname as name, array_to_string(roles, ',') as roles, cmd,
+                        coalesce(qual, '') like '%ops_live_may_receive%' as live
+                   from pg_policies where schemaname = 'realtime' and tablename = 'messages'
+                  order by 1`;
+
 const serverUrl = databaseUrlFromEnvironment();
 
 // eslint-disable-next-line max-lines-per-function -- one hosted world's cases
@@ -240,11 +246,7 @@ export function describeLiveDefiners(): void {
           roles: string;
           cmd: string;
           live: boolean;
-        }>(
-          `select policyname as name, array_to_string(roles, ',') as roles, cmd,
-                coalesce(qual, '') like '%ops_live_may_receive%' as live
-           from pg_policies where schemaname = 'realtime' and tablename = 'messages' order by 1`,
-        );
+        }>(POLICIES);
         expect(policies.filter((one) => one.live)).toStrictEqual([
           { name: 'ops_live_receive', roles: 'authenticated', cmd: 'SELECT', live: true },
         ]);
@@ -253,6 +255,24 @@ export function describeLiveDefiners(): void {
             one.roles.split(',').some((role) => role === 'anon' || role === 'public'),
           ),
         ).toStrictEqual([]);
+      });
+
+      // Sol S2658-1: a policy naming the check in its write condition counts too.
+      it('reads a policy that names the receive check in its write condition', async () => {
+        const seen = await world()
+          .db.admin.transaction(async (execute) => {
+            await execute(`create policy planted_live_insert on realtime.messages for insert
+                             to authenticated with check (public.ops_live_may_receive(topic))`);
+            const rows = await execute<{ name: string; live: boolean }>(POLICIES);
+            throw Object.assign(new Error('planted'), { rows });
+          })
+          .catch(
+            (error: { rows?: readonly { name: string; live: boolean }[] }) => error.rows ?? [],
+          );
+        expect(seen.filter((one) => one.live).map((one) => one.name)).toStrictEqual([
+          'ops_live_receive',
+          'planted_live_insert',
+        ]);
       });
 
       it('calls each of the eight as every caller: only the receive check runs, for authenticated, and nothing is sent', async () => {
