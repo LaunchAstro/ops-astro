@@ -11,11 +11,13 @@
 
 import type { ReadName } from './read-names.ts';
 import type { CallResult } from './results.ts';
+import { isUuid } from '../session/storage-slot.ts';
 
 const counts = new Map<string, number>();
 const listeners = new Set<() => void>();
+/** A record as the server tells records apart: an id in any case is the same id; a key exactly. */
 const at = (businessKey: string, name: ReadName, recordId: string): string =>
-  `${businessKey}\u0000${name}\u0000${recordId}`;
+  `${businessKey}\u0000${name}\u0000${isUuid(recordId) ? recordId.toLowerCase() : recordId}`;
 
 /** Count `result` against the record `body` names when it is a refusal or an outage; return it. */
 export function noteRead<T>(
