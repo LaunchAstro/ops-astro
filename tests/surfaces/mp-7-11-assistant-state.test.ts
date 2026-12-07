@@ -8,7 +8,6 @@
 
 import { describe, expect, it } from 'vitest';
 import {
-  FRESH_NOTE,
   addPage,
   ask,
   chooseModel,
@@ -49,11 +48,22 @@ describe('MP-7-11 subject by route and scope', () => {
       expect(subject.kind).toBe('page');
       expect(subject.clientId).toBeNull();
       expect(subject.placeholder).not.toMatch(/client/iu);
-      expect(subject.chips.join(' ')).not.toMatch(/client/iu);
+      // The drawer is a plain chat: no suggested questions on any page.
+      expect(subject.chips).toStrictEqual([]);
     }
     expect(subjectFor({ route: 'agency:settings', client: null, task: null }).label).toBe(
       'Settings',
     );
+  });
+
+  it('no subject offers suggested questions: client and task pages are a plain chat too', () => {
+    const task = { id: 't-1', title: 'Fix the gutter', clientId: MERIDIAN.id };
+    for (const scope of [
+      { client: MERIDIAN, task: null },
+      { client: null, task },
+    ]) {
+      expect(subjectFor({ route: 'agency:projects-board', ...scope }).chips).toStrictEqual([]);
+    }
   });
 
   it('a client in scope is the subject, and its placeholder says so', () => {
@@ -121,10 +131,8 @@ describe('MP-7-11 drawer state', () => {
     const opened = two.chats[1];
     expect(two.selected).toBe(opened?.key);
     expect(opened?.conversationId).toBeNull();
-    expect(opened?.messages).toStrictEqual([
-      { id: 'fresh', role: 'note', body: FRESH_NOTE, cites: [] },
-    ]);
-    expect(FRESH_NOTE).toBe('Fresh conversation — nothing carried over.');
+    // A new tab is a blank chat: no note, nothing carried over.
+    expect(opened?.messages).toStrictEqual([]);
     // Numbering never reuses a closed tab's number, so two tabs never share one.
     const three = fresh(takeOut(two, opened?.key ?? ''));
     expect(three.chats.map((chat) => chat.title)).toStrictEqual(['Chat 1', 'Chat 3']);
