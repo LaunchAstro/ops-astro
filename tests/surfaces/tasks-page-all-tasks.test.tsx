@@ -204,11 +204,11 @@ describe('a task on no board with no assignee shows on the Tasks page', () => {
 });
 
 describe('the section reads Tasks at its own address', () => {
-  it('names the page, its rail section, its tab and the dock tab Tasks', () => {
+  it('names the page, its rail section, its tab Tasks, and the dock tab My tasks', () => {
     expect(section().label).toBe('Tasks');
     expect(section().tabs[0]?.label).toBe('Tasks');
     expect(ROUTES['agency:projects-board'].title).toBe('Tasks');
-    expect(PANELS.todos?.label).toBe('Tasks');
+    expect(PANELS.todos?.label).toBe('My tasks');
   });
 
   it('serves the page at /tasks/, and an old /projects/ link forwards there', () => {

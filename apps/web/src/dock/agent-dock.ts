@@ -21,13 +21,8 @@ const LABEL = 'Agent';
 
 const rank = (id: string): number => PANEL_RANK.indexOf(id as PanelId);
 
-/** The rail's tabs, with the Agent tab in its rank wherever the drawer can be drawn. */
-export function withAgentTab(
-  tabs: readonly DockTab[],
-  agent: ReactNode | null,
-  open: boolean,
-): readonly DockTab[] {
-  if (agent === null) return tabs;
+/** The rail's tabs, with the Agent tab always first in its rank (#2588), drawable or not. */
+export function withAgentTab(tabs: readonly DockTab[], open: boolean): readonly DockTab[] {
   const mine: DockTab = { id: 'ai', label: LABEL, icon: 'sparkles', count: null, open };
   return [...tabs, mine].toSorted((a, b) => rank(a.id) - rank(b.id));
 }

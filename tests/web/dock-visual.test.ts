@@ -47,7 +47,7 @@ async function captureDock(at: DockSide): Promise<{ name: string; png: Buffer }[
       { closeall: '.dock__closeall', head: '.dpanel__head' },
       mask,
     );
-    expect(await page.locator('.dpanel__name').textContent()).toBe('Tasks');
+    expect(await page.locator('.dpanel__name').textContent()).toBe('My tasks');
     return [...rest, ...open];
   } finally {
     await page.close();

@@ -123,7 +123,7 @@ function TodosOwner(props: TodosScreenProps): ReactElement {
   const order = useTodoSort(props.client, props.grantKey);
   const onDependency = useTodoDependencies(props, read, vocabulary, intent);
   return (
-    <section className="todos stack" aria-label={admittedWords(scope, vocabulary) ?? 'My to-dos'}>
+    <section className="todos stack" aria-label={admittedWords(scope, vocabulary) ?? 'My tasks'}>
       <TodoTools
         {...tools}
         filters={<ScopeFilter scope={scope} setScope={setScope} vocabulary={vocabulary} />}
@@ -136,7 +136,7 @@ function TodosOwner(props: TodosScreenProps): ReactElement {
         }}
       />
       {read.blocked ? (
-        <p data-todos-empty>No to-dos here. Resolve the scope to read matching work.</p>
+        <p data-todos-empty>No tasks here. Resolve the scope to read matching work.</p>
       ) : (
         <ScopedTodos
           key={`${JSON.stringify(read.body)}:${String(vocabulary.version)}`}
@@ -174,7 +174,7 @@ function ScopedTodos(props: ScopedTodosProps): ReactElement {
   const { because, tick } = useTick(edits, reload);
   const today = todayOn((props.now ?? realTime)());
   return (
-    <RecordState state={state} subject="to-dos" onRetry={reload} keep>
+    <RecordState state={state} subject="tasks" onRetry={reload} keep>
       {(value) => {
         const rows = sorted(
           scoped(narrowed(value.todos, props.scope), props.filters, props.focus, today),
@@ -256,7 +256,7 @@ function TodoRows(
   const { rows, ...row } = props;
   return rows.length === 0 ? (
     <div data-todos-empty>
-      <Empty look="inline" title="No to-dos here." />
+      <Empty look="inline" title="No tasks here." />
     </div>
   ) : (
     <ul className="todos__list">

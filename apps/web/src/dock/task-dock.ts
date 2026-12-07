@@ -43,6 +43,8 @@ export interface TaskDock {
   readonly close: () => boolean;
   /** A draft filed from the page or a door; null signed out. */
   readonly file: ((page: PageContext) => void) | null;
+  /** The rail's Task tab while nothing is open: the last task opened, or the plain line (#2588). */
+  readonly reopen?: (beside: boolean) => void;
 }
 
 const LABEL = 'Task';
@@ -103,14 +105,14 @@ export function useTaskDock(dock: DockModel, task: TaskDock | null, agency: bool
 
 const rank = (id: string): number => PANEL_RANK.indexOf(id as PanelId);
 
-/** The rail's tabs, with the Task tab in its rank while the task panel is in the dock. */
+/** The rail's tabs, with the Task tab always in its rank (#2588); lit while the task panel is in the dock. */
 export function withTaskTab(
   tabs: readonly DockTab[],
   task: TaskDock | null,
   docked: boolean,
 ): readonly DockTab[] {
-  if (task?.open !== true || !docked) return tabs;
-  const mine: DockTab = { id: 'task', label: LABEL, icon: 'list-check', count: null, open: true };
+  const open = task?.open === true && docked;
+  const mine: DockTab = { id: 'task', label: LABEL, icon: 'list-check', count: null, open };
   return [...tabs, mine].toSorted((a, b) => rank(a.id) - rank(b.id));
 }
 

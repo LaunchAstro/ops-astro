@@ -92,7 +92,7 @@ async function app(
 describe('MP-4-13 the dock’s New task is on every page', () => {
   it('the Projects (to-dos) panel’s head New opens a draft filed from the page, and the rail keeps its doors', async () => {
     const view = await app(store());
-    expect(view.host.querySelector(TAB)).toBeNull();
+    expect(view.host.querySelector(TAB)?.getAttribute('aria-expanded')).toBe('false');
     await view.click('.dock__tab[data-panel="todos"]');
     await tick();
     await view.click('.dpanel[data-panel-id="todos"] [data-act="new"]');

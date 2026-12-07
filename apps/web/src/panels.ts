@@ -95,12 +95,12 @@ export const PANELS: PanelRegistry = {
     route: 'agency:clients',
     icon: 'users',
   },
-  // My to-dos (MP-7-1, SL07): the tab reads Tasks, the section's name (#2344).
+  // My tasks (MP-7-1, SL07; #2588): the tasks assigned to the person, under one person's glyph.
   todos: {
-    label: 'Tasks',
-    ariaLabel: 'My to-dos',
+    label: 'My tasks',
+    ariaLabel: 'My tasks: the tasks assigned to you',
     route: 'agency:todos',
-    icon: 'briefcase',
+    icon: 'user',
   },
 };
 
