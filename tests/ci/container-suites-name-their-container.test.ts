@@ -23,28 +23,49 @@ const EXEMPT: Readonly<Record<string, string>> = {
     "sets it to '--help' to prove the clone fallback refuses a name that is not a container",
 };
 
-const READS_ENV = /process\.env\[\s*['"]FIXTURE_PG_CONTAINER['"]\s*\]/u;
 const REFUSES_AT_TOP = /^refuseWithoutFixtureContainer\(\);$/mu;
 
-const users = listed.filter(
-  (file) => !(file in EXEMPT) && readFileSync(file, 'utf8').includes('FIXTURE_PG_CONTAINER'),
-);
-const viaHelper = listed.filter(
-  (file) =>
-    !(file in EXEMPT) && readFileSync(file, 'utf8').includes("from '../support/fixture-container"),
+/**
+ * Whether a suite's code names FIXTURE_PG_CONTAINER itself, in any form
+ * (`process.env['…']`, `process.env.…`, a destructuring, a string handed on):
+ * the name, outside comments, anywhere in the source (Sol's S2662-1 on
+ * 5bceeab: a destructured read passed a check that knew only the bracket).
+ */
+function namesTheVariable(source: string): boolean {
+  const code = source.replaceAll(/\/\*[\s\S]*?\*\//gu, '').replaceAll(/\/\/.*$/gmu, '');
+  return code.includes('FIXTURE_PG_CONTAINER');
+}
+
+const others = listed.filter((file) => !(file in EXEMPT));
+const viaHelper = others.filter((file) =>
+  readFileSync(file, 'utf8').includes("from '../support/fixture-container"),
 );
 
 describe('container suites name their container through one check', () => {
-  it('reads FIXTURE_PG_CONTAINER directly in no container suite but the named few', () => {
-    expect(users.filter((file) => READS_ENV.test(readFileSync(file, 'utf8')))).toEqual([]);
+  it('names FIXTURE_PG_CONTAINER in no container suite but the named few', () => {
+    expect(others.filter((file) => namesTheVariable(readFileSync(file, 'utf8')))).toEqual([]);
   });
 
-  it.each([...new Set([...users, ...viaHelper])])(
-    '%s refuses to start at its top without one',
-    (file) => {
-      expect(readFileSync(file, 'utf8')).toMatch(REFUSES_AT_TOP);
-    },
-  );
+  it.each([
+    ['a bracket read', "const c = process.env['FIXTURE_PG_CONTAINER'] ?? '';"],
+    ['a dotted read', 'const c = process.env.FIXTURE_PG_CONTAINER;'],
+    ['a destructured read', 'const { FIXTURE_PG_CONTAINER: container } = process.env;'],
+    ['a name handed on', "const c = environmentValue('FIXTURE_PG_CONTAINER');"],
+  ])('catches %s', (_form, source) => {
+    expect(namesTheVariable(source)).toBe(true);
+  });
+
+  it('passes a suite that takes it from the module, whatever its comments say', () => {
+    expect(
+      namesTheVariable(
+        '// FIXTURE_PG_CONTAINER names it\n/* FIXTURE_PG_CONTAINER */\nconst c = fixtureContainer();',
+      ),
+    ).toBe(false);
+  });
+
+  it.each(viaHelper)('%s refuses to start at its top without one', (file) => {
+    expect(readFileSync(file, 'utf8')).toMatch(REFUSES_AT_TOP);
+  });
 
   it('covers the suites S0-5 broke on', () => {
     expect(viaHelper).toContain('tests/operations/s0-5-lock-order.test.ts');
