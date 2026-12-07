@@ -8,22 +8,24 @@
 -- roles: the application uses its own roles, and Realtime reads only
 -- `realtime.messages`, whose receive policies call the two checks below as
 -- `authenticated`. Forced row security kept their reads empty, but TRUNCATE
--- ignores it. So every table, sequence and function privilege in `public` is
+-- ignores it. So every table, sequence and routine privilege in `public` is
 -- revoked from the three roles, each named in its own statements; the
 -- defaults that grant them are withdrawn for the migrating role (and for the
 -- platform's own role where the migrating role may); and the two receive
 -- checks are granted back to `authenticated` where Realtime is installed.
 --
 -- Plain Postgres and the self-hosted server have none of these roles, and the
--- block does nothing there. Any API role still named on a `public` table,
--- sequence or function afterwards, itself or through a role it inherits, but
--- the two checks, fails the migration.
+-- block does nothing there. Any API role still named afterwards on a `public`
+-- table, view, foreign table, sequence, column, function or procedure, itself
+-- or through any role it is a member of, but the two checks, fails the
+-- migration.
 --
--- The check reads grants to the three roles and to roles they inherit. The
--- execute Postgres gives `public` on every new function is each definer's own
--- migration's to revoke (`tests/tenancy/hosted-definer-grants.test.ts` holds
--- that). The defaults are withdrawn for the role running this migration (and
--- the platform's where it may); an object another role makes in `public` later
+-- The check reads grants to the three roles and to every role they are members
+-- of, whether the membership is inherited or SET only. The execute Postgres
+-- gives `public` on every new function is each definer's own migration's to
+-- revoke (`tests/tenancy/hosted-definer-grants.test.ts` holds that). The
+-- defaults are withdrawn for the role running this migration (and the
+-- platform's where it may); an object another role makes in `public` later
 -- keeps that role's own.
 
 do $$
@@ -31,7 +33,7 @@ begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke all on all tables in schema public from anon;
     revoke all on all sequences in schema public from anon;
-    revoke all on all functions in schema public from anon;
+    revoke all on all routines in schema public from anon;
     alter default privileges in schema public revoke all on tables from anon;
     alter default privileges in schema public revoke all on sequences from anon;
     alter default privileges in schema public revoke all on functions from anon;
@@ -49,7 +51,7 @@ begin
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     revoke all on all tables in schema public from authenticated;
     revoke all on all sequences in schema public from authenticated;
-    revoke all on all functions in schema public from authenticated;
+    revoke all on all routines in schema public from authenticated;
     alter default privileges in schema public revoke all on tables from authenticated;
     alter default privileges in schema public revoke all on sequences from authenticated;
     alter default privileges in schema public revoke all on functions from authenticated;
@@ -67,7 +69,7 @@ begin
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     revoke all on all tables in schema public from service_role;
     revoke all on all sequences in schema public from service_role;
-    revoke all on all functions in schema public from service_role;
+    revoke all on all routines in schema public from service_role;
     alter default privileges in schema public revoke all on tables from service_role;
     alter default privileges in schema public revoke all on sequences from service_role;
     alter default privileges in schema public revoke all on functions from service_role;
@@ -96,17 +98,25 @@ begin
                             acldefault((case when c.relkind = 'S' then 's' else 'r' end)::"char",
                                        c.relowner)) as acl
               from pg_class c join pg_namespace n on n.oid = c.relnamespace
-             where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'S')
+             where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+            union all
+            select c.oid::regclass::text || '.' || quote_ident(t.attname), t.attacl
+              from pg_attribute t
+              join pg_class c on c.oid = t.attrelid
+              join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'public' and t.attnum > 0 and not t.attisdropped
+               and t.attacl is not null
             union all
             select p.oid::regprocedure::text, coalesce(p.proacl, acldefault('f', p.proowner))
               from pg_proc p join pg_namespace n on n.oid = p.pronamespace
              where n.nspname = 'public') o,
            aclexplode(o.acl) a
      where a.grantee <> 0
-       -- an API role itself, or a role one of them inherits
+       -- an API role itself, or any role one of them is a member of, inherited
+       -- or SET only
        and exists (select 1 from pg_roles r
                      where r.rolname in ('anon', 'authenticated', 'service_role')
-                       and pg_has_role(r.oid, a.grantee, 'usage'))
+                       and pg_has_role(r.oid, a.grantee, 'member'))
        and not (pg_get_userbyid(a.grantee) = 'authenticated'
                 and o.name in ('public.ops_carry_may_join(text)', 'ops_carry_may_join(text)',
                                'public.ops_live_may_receive(text)', 'ops_live_may_receive(text)'))
