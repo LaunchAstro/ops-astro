@@ -62,6 +62,18 @@ export const GRANTABLE_KEYS: readonly string[] = Object.entries(CATALOGUE).flatM
   ([collection, actions]) => actions.map((action) => `${collection}:${action}`),
 );
 
+/**
+ * Named sets of keys given in one act on Settings ▸ Access (#2559). `staff` is
+ * what a teammate works on tasks with: read and make tasks, time them, post a
+ * note and mention, pick people and read Docs (register 16, widened by 28).
+ * Each key is given as its own business-wide grant, through the single grant's
+ * path, so each shows and revokes alone. A preset never names a self-scoped,
+ * access, settings, credential, money or client-portal key, nor `task:decide`.
+ */
+export const ACCESS_PRESETS: Readonly<Record<string, readonly string[]>> = {
+  staff: ['task:read', 'task:write', 'time:write', 'task:comment', 'person:read', 'docs:read'],
+};
+
 /** Whether a collection is one a grant may name. */
 export function isGrantableCollection(collection: string): boolean {
   return Object.hasOwn(CATALOGUE, collection);

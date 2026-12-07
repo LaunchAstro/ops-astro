@@ -13,6 +13,7 @@ const outcome = { business: 'alpha', person: 'supabase\u0000pat', items: 0 };
 
 for (const command of [
   'access.grant',
+  'access.grant_preset',
   'secret.set',
   'secret.clear',
   'task.share_with_client',

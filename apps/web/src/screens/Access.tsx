@@ -13,7 +13,8 @@
 // `privacy:manage`; its refusals are drawn like the others.
 //
 // Four writes, each the command the server checks under `access:manage`:
-// `access.grant` gives one person one key over the business or one client;
+// `access.grant` gives one person one key over the business or one client,
+// or the staff preset's keys in one act (`access.grant_preset`, #2559);
 // `access.revoke` ends one grant, by the id the read lists, once confirmed;
 // `access.end` ends a person's access in one act (their login, every session
 // and their grants), sent only once it is confirmed; `delegation.revoke` ends
@@ -55,6 +56,8 @@ import {
   ConfirmRevokeDelegation,
   ConfirmRevokeGrant,
   GiveAccess,
+  GiveStaffAccess,
+  giveStaffWith,
   type Revoking,
 } from './access/acts.tsx';
 import { AgentCredential, holdsCredentialWrite } from './access/credential.tsx';
@@ -199,6 +202,7 @@ function AccessLists(props: {
         </div>
       </section>
       <section className="sec">
+        <GiveStaffAccess result={result} busy={props.busy} onGive={giveStaffWith(send, act)} />
         <GiveAccess result={result} busy={props.busy} onGive={giveWith(send, act)} />
       </section>
       <section className="sec">

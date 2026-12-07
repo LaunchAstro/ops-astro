@@ -119,6 +119,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'legal.publish_version': ['versionId', 'control'],
   'credential.revoke': ['credentialId', 'control'],
   'access.grant': ['holderId and clientId', 'control'],
+  // #2559: Give staff access, by its person.
+  'access.grant_preset': ['holderId', 'control'],
   'access.revoke': ['grantId', 'control'],
   'access.end': ['holderId', 'control'],
   'access.reset_factor': ['holderId', 'control'],

@@ -20,6 +20,7 @@ type AccessCommand =
   | 'client.create'
   | 'client.set_privacy'
   | 'access.grant'
+  | 'access.grant_preset'
   | 'access.revoke'
   | 'access.end'
   | 'access.reset_factor';
@@ -96,6 +97,10 @@ export function siteBody(): Record<string, unknown> {
   };
 }
 
+/** #2559: the staff preset's name, sent beside the member it gives access to. */
+const presetOf = (name: AccessCommand) =>
+  name === 'access.grant_preset' ? { preset: 'staff' } : {};
+
 export async function accessBody(name: AccessCommand, context: BodyContext): Promise<Prepared> {
   switch (name) {
     // C32: `record:write`, a name no other call has used.
@@ -132,11 +137,12 @@ export async function accessBody(name: AccessCommand, context: BodyContext): Pro
       if (given.code !== 'ok') throw new Error(`matrix: access.grant refused ${given.code}`);
       return { body: { grantId: (given.body['detail'] as Record<string, unknown>)['grantId'] } };
     }
-    // C58: `access:manage`, ending a member made for the case, so no
-    // caller's standing changes under the cases that read it.
+    // C58 and #2559: `access:manage`, ending a member made for the case or giving
+    // them staff access, so no caller's standing changes under the cases that read it.
     case 'access.end':
+    case 'access.grant_preset':
       if (context.freshMember === undefined) return { exception: 'no member maker here' };
-      return { body: { holderId: await context.freshMember() } };
+      return { body: { holderId: await context.freshMember(), ...presetOf(name) } };
     // C59: `settings:manage`, the admin signed in with the second factor just
     // now (a fresh step-up) clearing a member made for the case, who holds no
     // grant the admin does not.

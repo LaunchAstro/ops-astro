@@ -138,6 +138,7 @@ export type CommandName =
   // C60's privacy settings, #2316's site, #2209's archive.
   | ClientCommandName
   | 'access.grant'
+  | 'access.grant_preset'
   | 'access.revoke'
   | 'access.end'
   // C59 (ORCH65-Q3): the owner clears a member's lost authenticator.

@@ -1,19 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Settings ▸ Access's two acts: giving one person one permission over the
-// whole business or one client (C32, `access.grant`), and the confirmation
-// C58's End access waits on before anything is sent. Under Give access,
-// Preview access draws the chosen teammate's preview (`preview.tsx`, U14).
+// Settings ▸ Access's acts: giving one person one permission over the
+// whole business or one client (C32, `access.grant`), giving a teammate the
+// staff preset's keys in one act (#2559, `access.grant_preset`), and the
+// confirmation C58's End access waits on before anything is sent. Under Give
+// access, Preview access draws the chosen teammate's preview (`preview.tsx`, U14).
 
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { Button, Card, Select, type Option } from '@launchastro/ui';
 import {
+  ACCESS_PRESETS,
   GRANTABLE_KEYS,
   type AccessGrant,
   type AccessReadResult,
   type PersonView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { PreviewAccess } from './preview.tsx';
+import type { Act, Send } from './use-act.tsx';
 import { offeredClients, scopeWords } from './rows.tsx';
 
 const WHOLE_BUSINESS = '';
@@ -85,6 +88,91 @@ export function GiveAccess(props: {
           </div>
         </form>
         <PreviewAccess people={people} holder={holder} clients={props.result.clientRecords} />
+      </Card>
+    </div>
+  );
+}
+
+/** What each staff key lets a teammate do, in the words the card shows. */
+const STAFF_WORDS: Readonly<Record<string, string>> = {
+  'task:read': 'See tasks',
+  'task:write': 'Make and change tasks',
+  'time:write': 'Time their work',
+  'task:comment': 'Post notes and mention people',
+  'person:read': 'See and pick people',
+  'docs:read': 'Read Docs',
+};
+
+const STAFF_KEYS: readonly string[] = ACCESS_PRESETS['staff'] ?? [];
+
+/** #2559: Give staff access sends the preset for the chosen teammate. */
+export const giveStaffWith =
+  (send: Send, act: Act) =>
+  (holder: PersonView): void => {
+    const body = { holderId: holder.personId, preset: 'staff' };
+    void act(() => send('access.grant_preset', body), `Gave ${holder.name} staff access.`);
+  };
+
+/** The grants Give staff access adds, named before it is pressed. */
+function StaffKeys(): ReactElement {
+  return (
+    <ul className="stack" data-staff-keys>
+      {STAFF_KEYS.map((key) => (
+        <li key={key} data-staff-key={key}>
+          {STAFF_WORDS[key] ?? key} <span className="card__sub">{key}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * #2559: Give staff access. The card names every grant it will add before it
+ * is pressed; each is an ordinary grant over the whole business that the lists
+ * above show and revoke on its own. Keys the person already holds stay as they are.
+ */
+export function GiveStaffAccess(props: {
+  readonly result: AccessReadResult;
+  readonly busy: boolean;
+  readonly onGive: (holder: PersonView) => void;
+}): ReactElement {
+  const people = props.result.team;
+  const [holder, setHolder] = useState('');
+  const chosen = people.find((person) => person.personId === holder);
+  const give = (event: FormEvent): void => {
+    event.preventDefault();
+    if (chosen !== undefined) props.onGive(chosen);
+  };
+  return (
+    <div data-access="give-staff">
+      <Card
+        title="Give staff access"
+        sub="Everything a teammate needs to work on tasks, over the whole business, in one step"
+      >
+        <form className="stack" onSubmit={give}>
+          <Choice
+            field="staff-holder"
+            label="Person"
+            value={holder}
+            onChange={setHolder}
+            options={people.map((person) => ({ value: person.personId, label: person.name }))}
+          />
+          <StaffKeys />
+          <p className="card__sub">
+            Each is its own grant: revoke any one in the list above. Keys they already hold stay as
+            they are.
+          </p>
+          <div className="btnrow">
+            <Button
+              type="submit"
+              variant="primary"
+              busy={props.busy ? 'Giving staff access…' : undefined}
+              disabled={chosen === undefined}
+            >
+              Give staff access
+            </Button>
+          </div>
+        </form>
       </Card>
     </div>
   );

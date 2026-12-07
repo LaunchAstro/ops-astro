@@ -352,6 +352,7 @@ vi.mock('../../packages/core-commands/src/commands/access-write.ts', async (orig
   ...(await original<object>()),
   createClientRecord: recorder('createClientRecord'),
   grantOnAccess: recorder('grantOnAccess'),
+  grantPresetOnAccess: recorder('grantPresetOnAccess'),
 }));
 vi.mock('../../packages/core-commands/src/commands/record-create.ts', async (original) => ({
   ...(await original<object>()),
@@ -558,6 +559,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'access.end': ['holderId'],
   'access.reset_factor': ['holderId'],
   'access.grant': ['holderId', 'clientId'],
+  'access.grant_preset': ['holderId'],
   'access.revoke': ['grantId'],
   'client.create': [],
   'record.create': [],
@@ -676,6 +678,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
 const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'access.end',
   'access.grant',
+  'access.grant_preset',
   'access.read',
   'access.reset_factor',
   'access.revoke',
@@ -1090,6 +1093,7 @@ const REQUESTS: readonly CommandRequest[] = [
     action: 'read',
     clientId: null,
   },
+  { command: 'access.grant_preset', operationId: 'op', holderId: 'person', preset: 'staff' },
   { command: 'access.revoke', operationId: 'op', grantId: 'grant' },
   { command: 'access.end', operationId: 'op', holderId: 'person' },
   { command: 'secret.set', operationId: 'op', name: 'n', value: 'v' },
@@ -1411,6 +1415,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'client.archive': ['setClientArchived', 'request'],
   'client.unarchive': ['setClientArchived', 'request'],
   'access.grant': ['grantOnAccess', 'request'],
+  'access.grant_preset': ['grantPresetOnAccess', 'request'],
   'access.revoke': ['revokeGrantOnAccess', 'grant'],
   'access.end': ['endAccessOnSettings', 'request'],
   'secret.set': ['setCustodySecret', 'request'],
@@ -1555,7 +1560,7 @@ describe('the per-command tables at 06ab232', () => {
     expect(seen).toStrictEqual(PINNED_UNTARGETED_IDENTIFIERS);
   });
 
-  it('exempts the same one hundred and forty-five from an expected revision', () => {
+  it('exempts the same one hundred and forty-six from an expected revision', () => {
     expect([...NEEDS_NO_EXPECTED_REVISION].toSorted()).toStrictEqual(
       PINNED_NEEDS_NO_EXPECTED_REVISION,
     );
