@@ -5,10 +5,10 @@
 // an outage for a read of this task, every Agent pane write begun before it is
 // retired and its words are never drawn again, whatever follows the answer: a
 // read that answers after it, or another reader of the same task in the tab
-// that the page never hears from. Checked in every frame React commits. The
-// other paths (a refused page drawn, a refusal batched with the write's
-// answer, one never drawn, one the task timer joins to a newer answer) are in
-// agent-pane-words-after-a-refused-read.test.tsx.
+// that the page never hears from, also by its id in another case. Checked in
+// every frame React commits. The other paths (a refused page drawn, a refusal
+// batched with the write's answer, one never drawn, one the task timer joins
+// to a newer answer) are in agent-pane-words-after-a-refused-read.test.tsx.
 
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
@@ -64,15 +64,8 @@ it('a task read lost on the way retires the words like a refusal, in any frame',
   expect(saying(frames, before)).toEqual([]);
 });
 
-it('a refusal another reader of the task in the tab is answered retires the words, in any frame', async () => {
-  const server = api();
-  const { view, frames } = await onTheTask(server);
-  await topUp(view);
-  await server.answer(0, waits('awaiting_second'));
-  await server.release();
-  expect(paneText(view)).toContain(TOP_UP_WAITS);
-  const before = frames.length;
-  // Another reader in the tab (the dock panel, the assistant, a board) reads the task and is refused.
+/** Another reader in the tab (the dock panel, the assistant, a board) reads the task as `recordId` and is refused. */
+async function refusedElsewhere(recordId: string): Promise<void> {
   const other = new OperationsClient({
     origin: '',
     businessKey: 'alpha',
@@ -84,8 +77,32 @@ it('a refusal another reader of the task in the tab is answered retires the word
       ),
   });
   await act(async () => {
-    expect('refused' in (await other.read('task.read', { recordId: TASK_ID }))).toBe(true);
+    expect('refused' in (await other.read('task.read', { recordId }))).toBe(true);
   });
+}
+
+/** The page with the top-up's waiting words said; the frames after it, and where they start. */
+async function saidOnTheTask() {
+  const server = api();
+  const { view, frames } = await onTheTask(server);
+  await topUp(view);
+  await server.answer(0, waits('awaiting_second'));
+  await server.release();
+  expect(paneText(view)).toContain(TOP_UP_WAITS);
+  return { view, frames, before: frames.length };
+}
+
+it('a refusal another reader of the task in the tab is answered retires the words, in any frame', async () => {
+  const { view, frames, before } = await saidOnTheTask();
+  await refusedElsewhere(TASK_ID);
+  expect(paneText(view)).not.toContain(TOP_UP_WAITS);
+  expect(saying(frames, before)).toEqual([]);
+});
+
+it('a refusal for the task id in another case retires the words, in any frame', async () => {
+  const { view, frames, before } = await saidOnTheTask();
+  // The server takes an id in any case for the same task.
+  await refusedElsewhere(TASK_ID.toUpperCase());
   expect(paneText(view)).not.toContain(TOP_UP_WAITS);
   expect(saying(frames, before)).toEqual([]);
 });

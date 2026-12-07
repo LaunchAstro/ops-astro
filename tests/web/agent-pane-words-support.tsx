@@ -14,7 +14,7 @@ import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { json, settle, storage } from './mp-2-1-support.tsx';
 
-export const TASK_ID = '66666666-6666-4666-8666-666666666636';
+export const TASK_ID = '666666aa-6666-4666-8666-666666666636';
 export const OTHER_ID = '66666666-6666-4666-8666-666666666637';
 const RUN_ID = '88888888-8888-4888-8888-888888888836';
 const ATTEMPT_ID = '77777777-7777-4777-8777-777777777736';
