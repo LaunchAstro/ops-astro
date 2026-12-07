@@ -80,7 +80,7 @@ function task(title: string) {
 }
 
 /** The API, signed in as `sid-old`: money asks the step-up; the new session's task read waits for the test. */
-function api() {
+function api(resent: string = 'applied') {
   const topUps: (string | null)[] = [];
   const later: { answer: (() => void) | null; asked: number } = { answer: null, asked: 0 };
   const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -100,7 +100,7 @@ function api() {
     if (url.endsWith('/run/top_up')) {
       topUps.push(session);
       return session === 'sid-new'
-        ? json({ recordId: TASK_ID, revision: null, detail: { state: 'applied' } })
+        ? json({ recordId: TASK_ID, revision: null, detail: { state: resent } })
         : refusal('STEP_UP_REQUIRED', STEP_UP);
     }
     if (url.endsWith('/session/capabilities'))
@@ -186,4 +186,23 @@ it('through the step-up, the task page stays drawn, the top-up sends on the new 
   expect(landed.at(-1)?.text).toContain(LATER);
   const first = landed.findIndex((frame) => frame.text.includes(LATER));
   expect(landed.slice(first).filter((frame) => frame.text.includes(EARLIER))).toEqual([]);
+});
+
+it('#2636: the resend’s answer, waiting on a second person, is still said once the new session’s task lands', async () => {
+  const server = api('awaiting_second');
+  const { view, sessions } = await onTheTask(server);
+  await view.type('[data-section="agent"] [data-stop="amount"]', '2.50');
+  await view.click('[data-section="agent"] [data-stop="top-up"]');
+  await settle();
+  await view.type(`${PROMPT} [data-step-up="code"]`, '123456');
+  await view.click(`${PROMPT} [data-step-up="confirm"]`);
+  await settle();
+  expect(sessions.session?.sessionId).toBe('sid-new');
+  expect(server.topUps).toStrictEqual(['sid-old', 'sid-new']);
+  server.later.answer?.();
+  await settle();
+  expect(view.text()).toContain(LATER);
+  expect(view.host.querySelector('[data-section="agent"]')?.textContent).toContain(
+    'applies when a second person approves the same amount',
+  );
 });
