@@ -2,17 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // #2581 (owner, register 31): with no folder yet, New document says "Make a folder first" with
-// the button that makes one beside it, and sends nothing (no raw NOT_FOUND code). An open page
-// has its own address, `/docs/?page=<id>`, so a reload or a pasted link opens that page.
+// the button that makes one beside it, and sends nothing (no raw NOT_FOUND code). A refresh of
+// the tree never swaps an open New document for that message.
 
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ReactElement } from 'react';
 import { open, json, settle } from './mp-2-1-support.tsx';
-import { mount } from '../surfaces/mount.tsx';
-import { DocsScreen } from '../../apps/web/src/screens/Docs.tsx';
-import { OperationsClient } from '../../apps/web/src/operations/client.ts';
-import { tabRollupFloor } from '../../apps/web/src/data/rollup-floor.ts';
-import { docsAt, pageNamedIn } from '../../apps/web/src/screens/docs/docs-address.ts';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -100,95 +94,6 @@ it('with a folder, New document still offers the folder choice', async () => {
   expect(page.view.find('select[data-docs-field="folder"]')).not.toBeNull();
   expect(page.view.text()).not.toContain('Make a folder first');
 });
-
-it('opening a page gives it its own address', async () => {
-  const page = await open('/docs/', { fetch: docsFetch([], TREE) });
-  await settle();
-  await page.view.click('[data-page-id="p-one"]');
-  await settle();
-  expect(page.seen.at(-1)).toBe('/docs/?page=p-one');
-  expect(page.view.find('article .md__h')?.textContent).toBe('Welcome');
-});
-
-it('a reload or a pasted link at that address opens that page', async () => {
-  const sent: Sent[] = [];
-  const page = await open('/docs/?page=p-two', { fetch: docsFetch(sent, TREE) });
-  await settle();
-  expect(named(sent, 'docs.page')[0]?.body).toMatchObject({ pageId: 'p-two' });
-  expect(page.view.find('article .md__h')?.textContent).toBe('Leave policy');
-  expect(page.view.find('[data-page-id="p-two"]')?.getAttribute('aria-current')).toBe('page');
-  expect(page.view.text()).not.toContain('Choose a page.');
-});
-
-it('the page address round-trips any id, and an address without one names no page', () => {
-  expect(pageNamedIn(docsAt('a b&c'))).toBe('a b&c');
-  expect(pageNamedIn('/docs/')).toBeNull();
-  expect(pageNamedIn('/docs/?page=')).toBeNull();
-  expect(pageNamedIn('')).toBeNull();
-});
-
-/** The screen at an address, its navigate moving that address as the tab's would. */
-function addressed(start: string) {
-  let address = start;
-  const sent: Sent[] = [];
-  const clientFor = (businessKey: string) =>
-    new OperationsClient({
-      origin: '',
-      businessKey,
-      signedIn: true,
-      fetch: docsFetch(sent, TREE) as unknown as typeof globalThis.fetch,
-    });
-  let owner = { client: clientFor('alpha'), grantKey: 'alpha:mia' };
-  const screen = (): ReactElement => (
-    <DocsScreen
-      client={owner.client}
-      grantKey={owner.grantKey}
-      rollup={tabRollupFloor()}
-      address={address}
-      navigate={(next) => {
-        address = next;
-      }}
-    />
-  );
-  return {
-    sent,
-    draw: screen,
-    at: () => address,
-    become: (businessKey: string, person: string) => {
-      owner = { client: clientFor(businessKey), grantKey: `${businessKey}:${person}` };
-    },
-  };
-}
-
-it.each([
-  ['a business switch', 'bravo', 'mia'],
-  ['a person switch', 'alpha', 'ben'],
-])(
-  '%s on a page’s address starts with no page chosen and reads none',
-  async (_, business, person) => {
-    const tab = addressed('/docs/');
-    const view = await mount(tab.draw());
-    await settle();
-    await view.click('[data-page-id="p-one"]');
-    expect(tab.at()).toBe('/docs/?page=p-one');
-    await view.render(tab.draw());
-    await settle();
-    expect(view.find('article .md__h')?.textContent).toBe('Welcome');
-    const before = named(tab.sent, 'docs.page').length;
-    tab.become(business, person);
-    await view.render(tab.draw());
-    await settle();
-    expect(view.find('article')).toBeNull();
-    expect(view.text()).toContain('Choose a page.');
-    expect(named(tab.sent, 'docs.page')).toHaveLength(before);
-    // Choosing the same page again, as the new owner, opens it.
-    await view.click('[data-page-id="p-one"]');
-    await view.render(tab.draw());
-    await settle();
-    expect(view.find('article .md__h')?.textContent).toBe('Welcome');
-    await view.unmount();
-  },
-);
 
 it('a refresh of the tree while New document is open keeps what was typed', async () => {
   let hold: Promise<void> | null = null;

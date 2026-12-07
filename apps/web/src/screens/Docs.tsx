@@ -12,11 +12,10 @@
 // every write. After an answer the tree and the page are read again. Everything held for one
 // business and sign-in, a draft included, is keyed to them, so a switch starts the screen anew.
 //
-// #2581: the open page is in the address (`docs/docs-address.ts`), so a reload or a pasted link
-// opens it. Choosing a page goes to its address; in a dock panel, whose place is not the
-// screen's to write, the choice is held on the screen instead.
+// #2581: with no folder yet, New document says "Make a folder first" (`docs/DocsActs.tsx`). That
+// shows only when the last settled tree held no folder, so a refresh never swaps out the form.
 
-import { useEffect, useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
+import { useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
 import { Empty } from '@launchastro/ui';
 import type {
   CapabilitiesResult,
@@ -29,7 +28,6 @@ import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { DocsActForm, type DocsAct } from './docs/DocsActs.tsx';
 import { DocsPage } from './docs/DocsPage.tsx';
-import { docsAt, pageNamedIn } from './docs/docs-address.ts';
 import { DocsTree, type Writing } from './docs/DocsTree.tsx';
 import type { Draft } from './docs/PageEditor.tsx';
 import { useDocsWrite } from './docs/docs-write.ts';
@@ -43,51 +41,6 @@ interface DocsProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly rollup: RollupFloor;
-  /** The whole address the screen is drawn at: its query names the open page. */
-  readonly address?: string | undefined;
-  /** Goes to an address; absent, or in a dock panel, the open page is held on the screen. */
-  readonly navigate?: (path: string) => void;
-  readonly inPanel?: boolean | undefined;
-}
-
-/**
- * Which owner (business and sign-in) each Docs screen now drawn was drawn for, by its address. A
- * switch draws the screen afresh at the same address, and the new screen's first render runs
- * before the old one is cleared, so a page in that address was the old owner's choice and is not
- * opened again. A reload, or a link followed after leaving Docs, finds no entry.
- */
-const DRAWN = new Map<string, string>();
-
-function useDrawnFor(address: string, owner: string): boolean {
-  const [switched] = useState(() => {
-    const before = DRAWN.get(address);
-    return before !== undefined && before !== owner;
-  });
-  useEffect(() => {
-    DRAWN.set(address, owner);
-    return () => {
-      if (DRAWN.get(address) === owner) DRAWN.delete(address);
-    };
-  }, [address, owner]);
-  return switched;
-}
-
-/** The open page: the address's where the screen may write it, else the screen's own choice. */
-function useChosenPage(props: DocsProps): readonly [string | null, (pageId: string) => void] {
-  const address = props.address ?? '';
-  const switched = useDrawnFor(address, `${props.client.businessKey}:${props.grantKey}`);
-  // The address a switch arrived at names the old owner's page until a page is chosen here.
-  const [stale, setStale] = useState<string | null>(switched ? address : null);
-  const [held, setHeld] = useState<string | null>(() => (switched ? null : pageNamedIn(address)));
-  const { navigate } = props;
-  if (navigate === undefined || props.inPanel === true) return [held, setHeld];
-  return [
-    address === stale ? null : pageNamedIn(address),
-    (pageId) => {
-      setStale(null);
-      navigate(docsAt(pageId));
-    },
-  ];
 }
 
 /** The tree, whether this session may write, the open act, and a count of answered changes. */
@@ -153,7 +106,6 @@ function ActPanel(props: {
       key={JSON.stringify(act)}
       act={act}
       folders={state.outcome === 'ready' ? state.value.folders : []}
-      noFolder={noFolder}
       send={props.writing.send}
       onDone={() => {
         setAct((open) => (open === act ? null : open));
@@ -161,6 +113,7 @@ function ActPanel(props: {
       }}
       onCancel={() => setAct(null)}
       onOpen={setAct}
+      noFolder={noFolder}
     />
   );
 }
@@ -169,7 +122,7 @@ const EMPTY_TREE: DocsTreeResult = { ok: true, folders: [], pages: [] };
 
 /** The screen for one business and sign-in: its tree, its page, and what it may write. */
 function DocsFor(props: DocsProps): ReactElement {
-  const [chosen, setChosen] = useChosenPage(props);
+  const [chosen, setChosen] = useState<string | null>(null);
   const { act, setAct, drafting, changes, changed, tree, writing } = useDocsScreen(props);
   const { state, reload } = tree;
   return (
@@ -200,9 +153,7 @@ function DocsFor(props: DocsProps): ReactElement {
               ) : (
                 <DocsPage
                   key={`${chosen}:${String(changes)}`}
-                  client={props.client}
-                  grantKey={props.grantKey}
-                  rollup={props.rollup}
+                  {...props}
                   pageId={chosen}
                   writing={writing}
                   drafting={drafting}
