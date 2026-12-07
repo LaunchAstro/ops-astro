@@ -128,6 +128,34 @@ const NO_AGENT_KEY_FIX =
   'agent: a person does that work, or narrow the purpose.';
 
 /**
+ * What a mint refuses from its own request, before any row or grant is read,
+ * for a mint, a helper child and a pickup child alike: a collection its
+ * ceiling leaves none of the asked actions on, in the ceiling's words, then
+ * any pair no agent may hold (#2649). `decide` is refused first, on its own
+ * ground (I07), so it is never reported as one of these.
+ */
+function refusedAsAsked(
+  collections: readonly string[],
+  actions: readonly string[],
+): DelegationDecision<never> | undefined {
+  if (actions.includes('decide')) return decideRefused();
+  const bare = collections.find((collection) =>
+    actions.every((action) => !withinCeiling(collection, action)),
+  );
+  if (bare !== undefined) {
+    return refuse(
+      'DELEGATION_WIDENS',
+      `${ceilingWords(bare)}, and the purpose asks for none of it`,
+      'narrow the purpose, or grant the person that authority first',
+    );
+  }
+  const forbidden = keyNoAgentHolds(collections, actions);
+  return forbidden === undefined
+    ? undefined
+    : refuse('DELEGATION_WIDENS', `no agent holds ${forbidden}`, NO_AGENT_KEY_FIX);
+}
+
+/**
  * The one resource a delegation was minted for.
  *
  * `record` only, and mandatory. R5 is "R1's delegated agent, purpose-scoped to
@@ -273,25 +301,16 @@ export async function mintDelegation(
   // The command layer answers `DEPENDENCY_NOT_LANDED` before it gets here;
   // reaching this line without a key is a fault in whoever called it.
   if (!keys.ok) throw new Error(`delegations: no delegation credential key: ${keys.problem}`);
-  if (request.actions.includes('decide')) return decideRefused();
   // Before any grant is read: the rule is the agent's, not the person's.
-  const forbidden = keyNoAgentHolds(request.collections, request.actions);
-  if (forbidden !== undefined) {
-    return refuse('DELEGATION_WIDENS', `no agent holds ${forbidden}`, NO_AGENT_KEY_FIX);
-  }
+  const asked = refusedAsAsked(request.collections, request.actions);
+  if (asked !== undefined) return asked;
 
   const holders = request.holders ?? [{ kind: 'person', id: request.delegatePersonId }];
   const scope: Scope =
     request.holders === undefined ? { kind: 'business', id: null } : request.purposeScope;
   for (const collection of request.collections) {
+    // Every collection keeps an asked action here: `refusedAsAsked` refused one that did not.
     const actions = request.actions.filter((action) => withinCeiling(collection, action));
-    if (actions.length === 0) {
-      return refuse(
-        'DELEGATION_WIDENS',
-        `${ceilingWords(collection)}, and the purpose asks for none of it`,
-        'narrow the purpose, or grant the person that authority first',
-      );
-    }
     for (const action of actions) {
       // Sequential on purpose: one transaction, one connection, and a refusal
       // that names the first pair the person does not hold.
@@ -451,6 +470,9 @@ export async function mintChildDelegation(
       'hand the work back to the parent, which may delegate it',
     );
   }
+  // Before the parent or its person's authority is read (Sol S2655-3).
+  const asked = refusedAsAsked(request.collections, request.actions);
+  if (asked !== undefined) return asked;
   const held = await parentStanding(tx, parent.id, 'for share');
   if (!held.ok) return held;
   const reach = await checkDelegatedAuthority(tx, held.value, {
@@ -482,6 +504,10 @@ export async function mintPickupChild(
   },
   keys: CredentialKeysDecision = configuredCredentialKeys(),
 ): Promise<DelegationDecision<MintedDelegation>> {
+  // As asked, before the launch's collections narrow it (Sol S2655-2): a pair
+  // no agent may hold is refused, never quietly dropped.
+  const asked = refusedAsAsked(request.collections, request.actions);
+  if (asked !== undefined) return asked;
   const held = await parentStanding(tx, parentId, 'for share');
   if (!held.ok) return held;
   const parent = held.value;
