@@ -34,7 +34,10 @@ const TRANSPORTS = new Map([
   // the commands' own client: a read, then a write
   [
     'operations/client.ts',
-    ['this.#options.fetch(url, { ...init, headers })', 'this.#options.fetch(url, {'],
+    [
+      "this.#options.fetch(url, { ...init, headers, redirect: 'error' })",
+      'this.#options.fetch(url, {',
+    ],
   ],
   // signs a person in and out: a session, not a record
   ['session/sign-in.ts', ['request.fetch(`${request.apiOrigin}${path}`, {']],
