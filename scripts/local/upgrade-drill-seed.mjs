@@ -156,8 +156,16 @@ async function seedTasks(app, key, { business, presented }, { executeCommand, is
     }
     return outcome;
   };
+  // A new task starts Active (#2582): the seed makes its tasks in Needs review on purpose,
+  // so the first one is walked through Start.
   const created = async (title) =>
-    (await run({ command: 'task.create', fields: { title: `${key} ${title}` } })).recordId;
+    (
+      await run({
+        command: 'task.create',
+        fields: { title: `${key} ${title}` },
+        stateKey: 'needs_review',
+      })
+    ).recordId;
   const first = await created('first task');
   const second = await created('second task');
   const third = await created('third task');

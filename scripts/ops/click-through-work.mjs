@@ -246,7 +246,9 @@ async function ensureClients(w) {
 
 /** A task, its client set straight away: a client locks once the task has content. */
 async function task(w, fields, client, who) {
-  const made = await w.as(who, { command: 'task.create', fields });
+  // A new task starts Active (#2582): each seeded task is made in Needs review on purpose,
+  // so an open one stays unstarted and a started one is walked through Start.
+  const made = await w.as(who, { command: 'task.create', fields, stateKey: 'needs_review' });
   if (client !== null) {
     await w.as(ADMIN, {
       command: 'task.set_party',

@@ -167,7 +167,17 @@ export const THREADS: readonly {
   },
 ];
 
-export const START_STATE: Partial<Record<End, string>> = {
+/**
+ * The state each demo task is made in. A new task starts Active (#2582), so demo work that
+ * sits unstarted, or is walked through Start, is made in Needs review on purpose.
+ */
+export const START_STATE: Record<End, string> = {
+  new: 'needs_review',
+  planned: 'needs_review',
+  waiting_on_review: 'needs_review',
+  accepted: 'needs_review',
+  in_progress: 'needs_review',
   waiting_on_client: 'waiting_on_client',
   on_hold: 'on_hold',
+  done: 'needs_review',
 };
