@@ -220,7 +220,7 @@ async function archivedReadsOnly(): Promise<void> {
   }
 }
 
-describe('#2644 a client record: contacts list and person card', () => {
+describe('a client record: contacts list and person card', () => {
   it('lists each contact, the main one first and marked, with mail and phone links', listsCards);
   it(
     'Add contact sends record.create of a person; a lost answer keeps its operation id',
