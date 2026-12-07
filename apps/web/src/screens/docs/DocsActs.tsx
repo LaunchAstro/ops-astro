@@ -6,6 +6,9 @@
 // version it was opened at and the folder it goes to). Each is one small form: what was typed
 // stays when the server refuses, in the server's words, and the tree is read again after an
 // answer, never patched here.
+//
+// #2581 (owner, register 31): a page lives in a folder, so with no folder yet New document
+// says "Make a folder first" with the button that opens New folder beside it, and sends nothing.
 
 import { useState, type ReactElement } from 'react';
 import type { DocsTreeResult } from '../../../../../packages/core-wire/src/index.ts';
@@ -185,8 +188,54 @@ function ActFields(props: {
   );
 }
 
+/** New document with no folder to put it in: the plain words, and the button that makes one. */
+function FolderFirst(props: {
+  readonly onOpen: (act: DocsAct) => void;
+  readonly onCancel: () => void;
+}): ReactElement {
+  return (
+    <section className="card stack" aria-label={LABELS['new-page']}>
+      <h3>{LABELS['new-page']}</h3>
+      <p>Make a folder first. Every document sits in a folder.</p>
+      <div className="row">
+        <button
+          type="button"
+          className="btn btn--sm"
+          data-docs-act="folder-first"
+          onClick={() => props.onOpen({ kind: 'new-folder' })}
+        >
+          {LABELS['new-folder']}
+        </button>
+        <button
+          type="button"
+          className="btn btn--sm"
+          data-docs-act="cancel"
+          onClick={props.onCancel}
+        >
+          Cancel
+        </button>
+      </div>
+    </section>
+  );
+}
+
 /** One open act: its fields, Send and Cancel, and the server's words when it refuses. */
 export function DocsActForm(props: {
+  readonly act: DocsAct;
+  readonly folders: readonly Folder[];
+  readonly send: DocsSend;
+  readonly onDone: () => void;
+  readonly onCancel: () => void;
+  readonly onOpen: (act: DocsAct) => void;
+  /** The business is known to hold no folder; a tree read in flight is not that. */
+  readonly noFolder: boolean;
+}): ReactElement {
+  if (props.act.kind === 'new-page' && props.noFolder)
+    return <FolderFirst onOpen={props.onOpen} onCancel={props.onCancel} />;
+  return <ActForm {...props} />;
+}
+
+function ActForm(props: {
   readonly act: DocsAct;
   readonly folders: readonly Folder[];
   readonly send: DocsSend;
