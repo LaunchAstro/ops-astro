@@ -179,8 +179,8 @@ it('a grantless reader sees the plain refusal instead of an empty list', async (
   });
   await settle();
   expect(page.view.find('[data-outcome="denied"]')).not.toBeNull();
-  expect(page.view.text()).toContain('SCOPE_NOT_GRANTED');
-  expect(page.view.text()).toContain('Ask a collection manager for a task:read grant.');
+  expect(page.view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
+  expect(page.view.text()).toContain('Ask an administrator if you need it.');
   expect(page.view.find('[data-outcome="empty"]')).toBeNull();
   expect(page.view.all('a[href^="/map/"]')).toHaveLength(0);
 });

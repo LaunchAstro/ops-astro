@@ -104,7 +104,7 @@ export function InviteMember(props: {
     <div data-access="invite">
       <Card
         title="Invite a team member"
-        sub="Emailed a one-time link; pending until it is accepted, resent, revoked or expires"
+        sub="Makes a one-time link, pending until it is accepted, resent, revoked or expires. The list below says whether its email went out."
       >
         <form className="stack" onSubmit={submit}>
           {text('name', 'Name')}

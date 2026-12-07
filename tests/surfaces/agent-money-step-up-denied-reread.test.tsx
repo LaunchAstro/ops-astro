@@ -120,6 +120,8 @@ it('a denied reread under an open step-up prompt draws the refusal, not the kept
 
   api.release();
   await until(() => page.find('[data-task]') === null);
-  expect(page.find('[data-outcome="denied"]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+  expect(page.find('[data-outcome="denied"]')?.getAttribute('data-refusal')).toBe(
+    'SCOPE_NOT_GRANTED',
+  );
   expect(page.find('[data-step-up="prompt"]')).toBeNull();
 });

@@ -96,7 +96,7 @@ describe('Projects at a client filter when client.list fails', () => {
 
     expect(view.text()).not.toContain('Summit intake form');
     expect(filters(view)).toContain('Quiet Clinic');
-    expect(view.find('[data-outcome="denied"]')?.textContent).toContain('not permitted');
+    expect(view.find('[data-outcome="denied"]')?.textContent).toContain("You don't have access");
     await view.unmount();
   });
 });

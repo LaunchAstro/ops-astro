@@ -17,20 +17,24 @@ import type {
   ChatConversationsResult,
   InboxCountResult,
 } from '../../../../packages/core-wire/src/index.ts';
-import type { OperationsClient } from '../operations/client.ts';
+import { isRefusal, type OperationsClient } from '../operations/client.ts';
 import type { Session } from '../session/token.ts';
 import { BOARD } from './board-live.ts';
 import { hubOf } from './live.ts';
 
-type ReadFigure = (client: OperationsClient) => Promise<number | null>;
+/** A refusal: this reader holds no key for the figure, so it is not asked again this session (#2579). */
+const REFUSED = 'refused';
+type ReadFigure = (client: OperationsClient) => Promise<number | null | typeof REFUSED>;
 
 const owedOf: ReadFigure = async (client) => {
   const answer = await client.read<InboxCountResult>('inbox.count', {});
+  if (isRefusal(answer)) return REFUSED;
   return 'value' in answer ? answer.value.owed : null;
 };
 
 const unreadOf: ReadFigure = async (client) => {
   const answer = await client.read<ChatConversationsResult>('chat.conversations', {});
+  if (isRefusal(answer)) return REFUSED;
   if (!('value' in answer)) return null;
   // A group the reader has left keeps no marker for them, so its unread could never clear.
   const joined = answer.value.conversations.filter((each) => each.members.length > 0);
@@ -58,7 +62,9 @@ function useBoardFigure(
     // Reads overlap; an answer older than the one drawn is dropped, any newer one lands.
     let asked = 0;
     let drawn = 0;
+    let refused = false;
     const read = (): void => {
+      if (refused) return;
       const ask = ++asked;
       // An answer the figure cannot take (a malformed body) is no figure.
       void readFigure(client)
@@ -66,7 +72,11 @@ function useBoardFigure(
         .then((n) => {
           if (!current || ask < drawn) return n;
           drawn = ask;
-          setFigure(n === null ? null : { of: session, n });
+          if (n === REFUSED) {
+            refused = true;
+            stop();
+          }
+          setFigure(n === null || n === REFUSED ? null : { of: session, n });
           return n;
         });
     };

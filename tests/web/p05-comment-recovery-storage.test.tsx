@@ -67,7 +67,7 @@ it('actual App storage-blocked attempt receives a fresh refusal after its first 
   blocked = false;
   await app.view.click('main [data-comment="post"]');
   expect(app.sent.filter((sent) => sent.path === '/task/comment')).toHaveLength(1);
-  expect(app.view.text()).toContain('SCOPE_NOT_GRANTED');
+  expect(app.view.host.innerHTML).toContain('SCOPE_NOT_GRANTED');
   expect(app.view.text()).not.toContain('This comment may already have been stored');
   expect(app.view.find('main [data-comment="post"]')).toHaveProperty('disabled', true);
   await app.view.click('main [data-comment="post"]');
@@ -113,7 +113,7 @@ it.each(['success', 'refused'] as const)(
       expect(app.view.find('#comment-body')).toHaveProperty('value', '');
       expect(app.view.find('#comment-body')).toHaveProperty('disabled', false);
     } else {
-      expect(app.view.text()).toContain('SCOPE_NOT_GRANTED');
+      expect(app.view.host.innerHTML).toContain('SCOPE_NOT_GRANTED');
       expect(app.view.find('#comment-body')).toHaveProperty(
         'value',
         'Draft submitted before ordinary Refresh',

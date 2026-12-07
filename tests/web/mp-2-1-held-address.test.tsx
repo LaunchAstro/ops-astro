@@ -126,7 +126,9 @@ function namesNothingWithoutAGrant(): void {
     await opened.view.click('form.signin__form button[type="submit"]');
     await settle();
     expect(opened.seen.at(-1)).toBe('/task/TSK-1');
-    expect(asked.some((line) => line.includes('session/capabilities'))).toBe(false);
+    // The frame reads its own keys once for the menu it offers (#2579); a probe
+    // of the held address's business would be a second capabilities read.
+    expect(asked.filter((line) => line.includes('session/capabilities'))).toHaveLength(1);
     expect(opened.view.find('[data-notice="other-business"]')).toBeNull();
     await opened.view.unmount();
   });

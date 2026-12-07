@@ -32,7 +32,7 @@ it('actual App retains unknown reply identity when current rights withhold its r
     parentId: PARENT,
     expectedRevision: 4,
   });
-  expect(app.view.text()).toContain('SCOPE_NOT_GRANTED');
+  expect(app.view.host.innerHTML).toContain('SCOPE_NOT_GRANTED');
   expect(app.view.text()).toContain('This comment may already have been stored');
   expect(app.view.find('#comment-body')).toHaveProperty('disabled', true);
   server.renew();
@@ -156,7 +156,7 @@ it('a fresh actual App task-read denial draws no held words and renewed task-rea
         ? Promise.resolve(refusal('SCOPE_NOT_GRANTED'))
         : server.reply(sent),
   });
-  expect(denied.view.text()).toContain('SCOPE_NOT_GRANTED');
+  expect(denied.view.host.innerHTML).toContain('SCOPE_NOT_GRANTED');
   expect(denied.view.text()).not.toContain(BODY);
   expect(denied.view.find('#comment-body')).toBeNull();
   expect(denied.sent.filter((sent) => sent.path === '/task/comment')).toHaveLength(0);

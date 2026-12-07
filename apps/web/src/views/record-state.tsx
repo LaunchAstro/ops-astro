@@ -28,7 +28,6 @@
 import { useRef, type ReactElement, type ReactNode } from 'react';
 import { Banner, Empty } from '@launchastro/ui';
 import type { ReadState } from '../data/authorised-read.ts';
-import { describeRefusal } from '../records/submit.ts';
 
 export interface RecordStateProps<T> {
   readonly state: ReadState<T>;
@@ -92,15 +91,18 @@ export function RecordState<T>(props: RecordStateProps<T>): ReactElement {
   }
 
   if (state.outcome === 'denied') {
-    // The server's code, verbatim. Not "something went wrong", and not a
-    // friendlier word chosen by this file: a refusal a person cannot quote is
-    // a refusal they cannot get help with.
+    // One plain sentence: what the person cannot see and who can give it
+    // (#2579). The server's code stays on the element for support, never in
+    // the words.
     return (
-      <div className="readstate" data-outcome="denied" role="alert">
+      <div
+        className="readstate"
+        data-outcome="denied"
+        data-refusal={state.refusal.code}
+        role="alert"
+      >
         <Empty
-          title={`You are not permitted to see this ${props.subject}.`}
-          description={describeRefusal(state.refusal)}
-          hint="This is a decision the server made. It is not an error and the list is not empty."
+          title={`You don't have access to see the ${props.subject}. Ask an administrator if you need it.`}
         />
       </div>
     );

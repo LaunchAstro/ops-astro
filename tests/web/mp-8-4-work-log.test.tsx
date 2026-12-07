@@ -118,7 +118,7 @@ describe('MP-8-4 the reader’s zone (web)', () => {
 
     expect(api.asked).toHaveLength(1);
     expect(view.all('.act__row')).toHaveLength(0);
-    expect(view.text()).toContain('You are not permitted to see this work log.');
+    expect(view.text()).toContain("You don't have access to see the work log.");
     await view.unmount();
   });
 });

@@ -272,7 +272,7 @@ describe('C58 no draft after session end', () => {
     await settle();
     await settle();
     expect(view.find('[data-outcome="denied"]')).not.toBeNull();
-    expect(view.text()).toContain('AUTH_NO_MEMBERSHIP');
+    expect(view.host.innerHTML).toContain('data-refusal="AUTH_NO_MEMBERSHIP"');
     expect(view.find('#signin-email')).toBeNull();
     expect(sessions.session).not.toBeNull();
   });

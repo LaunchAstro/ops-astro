@@ -38,6 +38,7 @@ const SHELL_READS = new Map<string, () => Response>([
   ['/inbox/count', unavailable],
   ['/chat/conversations', unavailable],
   ['/session/person', unavailable],
+  ['/session/capabilities', unavailable],
   ['/preference/read', () => json({ ok: true, preferences: {} })],
   ['/client/list', () => json({ ok: true, clients: [] })],
   ['/session/end', () => json({ recordId: null, revision: null, detail: {} })],

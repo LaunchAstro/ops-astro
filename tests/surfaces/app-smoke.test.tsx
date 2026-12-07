@@ -83,6 +83,9 @@ function scripted(replies: readonly (() => Promise<Response>)[]): {
     // So is the person's appearance (MP-2-11), read once by the frame.
     if (String(url).endsWith('/preference/read'))
       return Response.json({ ok: true, preferences: {} });
+    // And the keys the frame holds (#2579), read once to decide what it offers.
+    if (String(url).endsWith('/session/capabilities'))
+      return Response.json({ ok: true, grants: [] });
     // The inbox above the board (INB-1g) reads on its own; it is answered
     // empty outside the queue, so each case's replies stay the board's.
     const inbox = inboxReply(String(url));
@@ -167,7 +170,7 @@ describe('the six read outcomes, in the mounted app', () => {
     const view = await open(fetch);
     await settle();
     expect(view.find('[data-outcome="denied"]')).not.toBeNull();
-    expect(view.text()).toContain('SCOPE_NOT_GRANTED');
+    expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
     expect(view.text()).not.toContain('Wire the board to the API');
     await view.unmount();
   });

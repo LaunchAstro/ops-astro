@@ -6,6 +6,7 @@
 // client address the person holds no grant on, and the answer for an address
 // nothing resolves.
 
+import { mayOffer, type HeldKeys } from './data/held-keys.ts';
 import type { ReactElement } from 'react';
 import { Empty, type RailEntry, type StripClient, type TabEntry } from '@launchastro/ui';
 import {
@@ -64,16 +65,28 @@ export function sectionAt(at: PageMatch | null, route: RouteMatch | null): Secti
   return best?.section ?? null;
 }
 
+/**
+ * The key a rail section needs before it is offered (#2579): a person holding
+ * none is not shown the section. The server still refuses on its own.
+ */
+const SECTION_KEYS: Readonly<Record<string, string>> = {
+  'agency:docs': 'docs:read',
+};
+
 /** A refused address gets no rail: one naming another client would say what the refusal hides. */
 export function railFor(
   at: PageMatch | null,
   refused: boolean,
   lit: Section | null = null,
   here = '',
+  held: HeldKeys = null,
 ): readonly RailEntry[] {
   if (refused) return [];
   const namespace = lit?.namespace ?? at?.page.namespace ?? 'agency';
-  const rail = namespaceSections(namespace).map((each): RailEntry => {
+  const offered = namespaceSections(namespace).filter((each) =>
+    mayOffer(held, SECTION_KEYS[`${namespace}:${each.id}`]),
+  );
+  const rail = offered.map((each): RailEntry => {
     const href = fill(each.path, at?.client ?? null);
     const lights = each === lit;
     return {
@@ -122,7 +135,12 @@ export interface FrameAt {
 }
 
 /** `businessKey` is the session's, or null signed out. */
-export function frameAt(bare: string, businessKey: string | null, access: ClientAccess): FrameAt {
+export function frameAt(
+  bare: string,
+  businessKey: string | null,
+  access: ClientAccess,
+  held: HeldKeys = null,
+): FrameAt {
   const match = matchRoute(bare);
   const at = pageAt(bare);
   const refused =
@@ -132,7 +150,7 @@ export function frameAt(bare: string, businessKey: string | null, access: Client
     match,
     at,
     refused,
-    rail: railFor(at, refused, section, bare),
+    rail: railFor(at, refused, section, bare, held),
     tabs: at === null || refused || businessKey === null ? null : tabsFor(at, section),
     identity: refused ? null : stripClient(at?.client ?? null),
     face: at?.page.namespace === 'portal' ? 'client' : 'agency',

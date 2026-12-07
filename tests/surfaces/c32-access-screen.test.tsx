@@ -163,7 +163,7 @@ describe('C32 isolation on the Access screen', () => {
     const api = server([refusal('SCOPE_NOT_GRANTED', 403)]);
     const view = await open(api.fetch);
     expect(view.find('[data-outcome="denied"]')).not.toBeNull();
-    expect(view.text()).toContain('SCOPE_NOT_GRANTED');
+    expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
     expect(view.find('[data-access="team"]')).toBeNull();
     expect(view.find('[data-access="give"]')).toBeNull();
   });

@@ -65,6 +65,8 @@ const frameAnswer = (url: string): Response | undefined => {
   if (url.endsWith('/preference/read')) return frameJson({ ok: true, preferences: {} });
   if (url.endsWith('/inbox/count')) return frameJson({ ok: true, owed: 0 });
   if (url.endsWith('/chat/conversations')) return frameJson({ ok: true, conversations: [] });
+  // The frame's held keys (#2579); unanswered, so nothing is hidden.
+  if (url.endsWith('/session/capabilities')) return new Response(null, { status: 503 });
   if (url.includes('/live?')) return new Response(null, { status: 503 });
   return undefined;
 };

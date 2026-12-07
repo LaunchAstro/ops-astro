@@ -42,7 +42,7 @@ it('an unknown mention post locks recipients and retries the exact payload after
   });
   expect(view.find('[role=option]')).toBeNull();
   expect(view.find('#comment-body')).toHaveProperty('value', '@Ada Synthetic One note');
-  expect(view.text()).toContain('SCOPE_NOT_GRANTED');
+  expect(view.host.innerHTML).toContain('SCOPE_NOT_GRANTED');
   expect(view.find('[data-mention-clear]')).toHaveProperty('disabled', true);
   expect(view.find('[data-comment="post"]')).toHaveProperty('disabled', false);
   await view.click('[data-comment="post"]');
@@ -84,7 +84,8 @@ it.each(['denied', 'unavailable'] as const)(
     await view.type('#comment-body', '@');
     expect(view.find('[role=option]')).toBeNull();
     expect(view.text()).not.toContain('Ada Synthetic');
-    expect(view.text()).toContain(outcome === 'denied' ? 'SCOPE_NOT_GRANTED' : 'could not be read');
+    if (outcome === 'denied') expect(view.host.innerHTML).toContain('SCOPE_NOT_GRANTED');
+    else expect(view.text()).toContain('could not be read');
     await view.type('#comment-body', 'Comment-only note');
     await view.click('[data-comment="post"]');
     expect(server.posts()[0]?.body).not.toHaveProperty('mentions');
@@ -106,7 +107,7 @@ it.each(['SCOPE_NOT_GRANTED', 'VERSION_STALE', 'MENTION_NOT_READABLE'])(
     await mentionAda(view);
     await view.type('#comment-body', '@Ada Synthetic Keep this draft');
     await view.click('[data-comment="post"]');
-    expect(view.text()).toContain(code);
+    expect(view.host.innerHTML).toContain(code);
     expect(view.find('#comment-body')).toHaveProperty('value', '@Ada Synthetic Keep this draft');
     expect(view.find('#comment-body')?.getAttribute('aria-autocomplete')).toBe('list');
     expect(posted).toBe(code === 'VERSION_STALE' ? 1 : 0);

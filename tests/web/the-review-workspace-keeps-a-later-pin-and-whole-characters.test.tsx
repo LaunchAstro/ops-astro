@@ -112,6 +112,6 @@ it('a new person gets neither the previous read nor the unsent pin', async () =>
   expect(view.text()).not.toContain('Private unsent words from ava');
   expect(view.find('textarea')).toBeNull();
   await tick();
-  expect(view.text()).toContain('NOT_FOUND');
+  expect(view.host.innerHTML).toContain('data-refusal="NOT_FOUND"');
   expect(view.text()).not.toContain('Say e-bikes');
 });

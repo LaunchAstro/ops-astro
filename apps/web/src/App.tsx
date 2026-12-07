@@ -4,12 +4,13 @@
 // Screens read through the real client; failed reads draw their failure.
 // The packages/ui vocabulary supplies no rows or demonstration state.
 
+import { useHeldKeys } from './data/held-keys.ts';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Shell } from '@launchastro/ui';
 import { FaceProvider } from './face.tsx';
 import { SearchPalette, useSearch, useSearchKey } from './search.tsx';
 import { pathTo } from './routes.ts';
-import { NO_CLIENT_GRANTS } from './manifest.ts';
+import { NO_CLIENT_GRANTS, pageAt } from './manifest.ts';
 import { frameAt } from './route-views.tsx';
 import { drawContent, frameCustody } from './app-content.tsx';
 import { buildStamp, useCanonicalAddress, useOfflineSince, usePersonName } from './app-state.ts';
@@ -106,10 +107,14 @@ export function App(props: AppProps): ReactElement {
   );
   const grantKey = grantKeyOf(session);
   const bare = here.split(/[?#]/u)[0] ?? here;
+  // The client face offers no agency menu, so it asks for no keys (MP-2-4).
+  const agencyFace = pageAt(bare)?.page.namespace !== 'portal';
+  const held = useHeldKeys(client, session !== null && agencyFace);
   const { match, at, refused, rail, tabs, identity, face } = frameAt(
     bare,
     session?.businessKey ?? null,
     props.clientAccess ?? NO_CLIENT_GRANTS,
+    held,
   );
   const taskDock = useDockPanel({ client, grantKey, session, storage: props.storage });
   const agency = face === 'agency';
