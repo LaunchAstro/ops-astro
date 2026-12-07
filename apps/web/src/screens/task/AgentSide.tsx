@@ -41,6 +41,7 @@ function AgentHead({
       note={props.note}
       onDecided={props.onDecided}
       onStepUp={props.onStepUp}
+      say={props.say}
     />
   );
 }

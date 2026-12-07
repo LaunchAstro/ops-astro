@@ -37,6 +37,7 @@ import type {
 } from '../../../../packages/core-wire/src/index.ts';
 import { pathTo } from '../routes.ts';
 import type { Settlement } from '../records/use-command.ts';
+import { usePaneSay, wordsOf, type HeldWords, type PaneSay } from './pane-words.ts';
 import { useStepUpHold } from './step-up-hold.ts';
 import { useMoneyCommand, type StepUpAsk } from '../records/use-money-command.ts';
 import { closedNote, refusesRecipient, type DecisionNote } from './gate-controls.tsx';
@@ -79,6 +80,11 @@ export interface AgentSectionProps {
   readonly note: DecisionNote | null;
   readonly onDecided: (note: DecisionNote | null) => void;
   readonly onStepUp?: (open: true | null) => void;
+  /**
+   * What the pane said about its own last write, held by the task page above
+   * its read (`pane-words.ts`, #2636). Without a host the pane holds them itself.
+   */
+  readonly say?: PaneSay;
 }
 
 export interface AgentControls extends StopControls, UnknownControls {
@@ -98,37 +104,37 @@ export interface AgentControls extends StopControls, UnknownControls {
   readonly stepUp: StepUpAsk | null;
 }
 
-/** The `detail.state` a command's answer carries, if any. */
-const stateOf = (value: unknown): unknown =>
-  typeof value === 'object' && value !== null
-    ? (value as { readonly detail?: Readonly<Record<string, unknown>> }).detail?.['state']
-    : undefined;
-
-const AWAITING =
-  'Your write-off is recorded. Above the four-eyes threshold a second person approves it too.';
-const STOP_AWAITING =
-  'Your top-up is recorded. Above the four-eyes threshold it applies when a second person approves the same amount.';
+/**
+ * A write begins, and its answer settles: said only if no later write has
+ * begun (`pane-words.ts`), then the task is read again.
+ */
+function settler(
+  words: PaneSay,
+  hold: (settled: Settlement, decision?: boolean) => void,
+  onChanged: () => void,
+) {
+  return (decision = false) => {
+    const write = words.begin();
+    return (settlement: Settlement): void => {
+      hold(settlement, decision);
+      words.say(write, wordsOf(settlement));
+      onChanged();
+    };
+  };
+}
 
 /** The pane's controls on the real commands, each ending in a reread. */
 function useAgentControls(props: AgentSectionProps): AgentControls {
   const money = useMoneyCommand(props.client);
   const { busy, run, stepUp } = money;
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [awaiting, setAwaiting] = useState<string | null>(null);
-  const [stopAwaiting, setStopAwaiting] = useState<string | null>(null);
-  const hold = useStepUpHold(props, money);
-  const settle = (settlement: Settlement, decision = false): void => {
-    hold(settlement, decision);
-    setRefusal(settlement.kind === 'ok' ? null : settlement.because);
-    const state = settlement.kind === 'ok' ? stateOf(settlement.value) : undefined;
-    setAwaiting(state === 'awaiting_second_approver' ? AWAITING : null);
-    setStopAwaiting(state === 'awaiting_second' ? STOP_AWAITING : null);
-    props.onChanged();
-  };
+  const own = usePaneSay(useState<HeldWords | null>(null));
+  const words = props.say ?? own;
+  const settled = settler(words, useStepUpHold(props, money), props.onChanged);
   const decide: AgentControls['decide'] = (gate, decision, recipientPersonId) => {
     if (busy || props.note?.closed === true) return;
     props.onDecided(null);
     const exact = { gateId: gate.gateId, versionId: gate.versionId, decision };
+    const settle = settled(true);
     run(
       (client) =>
         client.mutate('task.decide', {
@@ -140,7 +146,7 @@ function useAgentControls(props: AgentSectionProps): AgentControls {
         if (settlement.kind === 'closed' && !refusesRecipient(settlement)) {
           props.onDecided(closedNote(props.proposals, gate.gateId, settlement.because));
         }
-        settle(settlement, true);
+        settle(settlement);
       },
     );
   };
@@ -153,11 +159,12 @@ function useAgentControls(props: AgentSectionProps): AgentControls {
           lineageId,
           reason: 'Cancelled from the Agent pane.',
         }),
-      settle,
+      settled(),
     );
   };
-  const send = (call: Call): void => run(call, settle);
+  const send = (call: Call): void => run(call, settled());
   const acts = { ...unknownControls(props, busy, send), ...stopControls(props, busy, send) };
+  const { refusal = null, awaiting = null, stopAwaiting = null } = words.said ?? {};
   return { busy, refusal, decide, cancel, awaiting, stopAwaiting, stepUp, ...acts };
 }
 

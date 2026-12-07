@@ -54,6 +54,7 @@ import {
 } from '../../../../packages/core-wire/src/index.ts';
 import type { CommandName } from '../../../../packages/core-wire/src/index.ts';
 import type { AccountRoute, NotARead, ReadName } from './read-names.ts';
+import { noteRead } from './read-failures.ts';
 import { ACCESS_ENDED, BEFORE_LOGIN, SESSION_ENDED } from './session-endings.ts';
 import { isEventStream, outcomeOf, UNFINISHED, type Piece } from './streamed.ts';
 import { isWireRefusal } from './results.ts';
@@ -137,10 +138,10 @@ export class OperationsClient {
 
   /**
    * A read. No `operationId` and no `expectedRevision`: a read has no attempt
-   * to be idempotent about and no revision to be stale against.
+   * to be idempotent about and no revision to be stale against. Counted if it fails.
    */
   async read<T>(name: ReadName, body: Readonly<Record<string, unknown>>): Promise<CallResult<T>> {
-    return await this.#post<T>(pathOf(name), body);
+    return noteRead(this.businessKey, name, body, await this.#post<T>(pathOf(name), body));
   }
 
   /**
