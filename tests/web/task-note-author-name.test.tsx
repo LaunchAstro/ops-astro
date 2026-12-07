@@ -1,31 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// #2580: a task note names its author. A comment carries its author's actor
-// id, while the people read is keyed by person, so the name comes from the
-// task's history, which names an actor only for a reader allowed to see them.
-// The history leaves out comments (HISTORY_OPERATIONS), so an author who has
-// only commented on the task is not named there and keeps the fallback until
-// the server names comment authors itself.
+// A task note names its author from the note itself. The task read carries
+// each comment's `authorName` by the history's rule: the person's name, or
+// null when this reader may not see that person. So an author who has only
+// commented is named too, and the screen does no lookup of its own.
 import { afterEach, expect, it } from 'vitest';
-import type { HistoryEntry, InternalCommentView } from '../../packages/core-wire/src/index.ts';
+import type { InternalCommentView } from '../../packages/core-wire/src/index.ts';
 import { comment } from './conversation-support.tsx';
 import { open, transport } from './internal-task-mentions-support.tsx';
 import type { Mounted } from '../surfaces/mount.tsx';
 
 const ACTOR = '00000000-0000-4000-8000-0000000000a1';
-const note = comment('note-1', 'internal', '2026-12-07T00:00:00Z', 'Plan is ready', {
-  author: ACTOR,
-}) as unknown as InternalCommentView;
-const entry = (actorName: string | null): HistoryEntry => ({
-  eventId: 'event-1',
-  at: '2026-12-07T00:00:00Z',
-  actorId: actorName === null ? null : ACTOR,
-  actorKind: actorName === null ? null : 'person',
-  actorName,
-  personId: null,
-  operation: 'task.update',
-});
+const note = (authorName: string | null): InternalCommentView =>
+  comment('note-1', 'internal', '2026-12-07T00:00:00Z', 'Plan is ready', {
+    author: ACTOR,
+    authorName,
+  }) as unknown as InternalCommentView;
 const authorOf = (view: Mounted) => view.find('[data-comment-id="note-1"]')?.textContent ?? '';
 
 let view: Mounted | null = null;
@@ -34,25 +25,13 @@ afterEach(async () => {
   view = null;
 });
 
-it("names a note's author from the task's history", async () => {
-  view = await open({
-    client: transport().client,
-    comments: [note],
-    history: [entry('Ada Alpha')],
-  });
+it('names an author who has only commented, from the note', async () => {
+  view = await open({ client: transport().client, comments: [note('Ada Alpha')] });
   expect(authorOf(view)).toContain('Ada Alpha');
   expect(authorOf(view)).not.toContain('Someone');
 });
 
 it('keeps the plain fallback for a reader not shown that person', async () => {
-  view = await open({ client: transport().client, comments: [note], history: [entry(null)] });
+  view = await open({ client: transport().client, comments: [note(null)] });
   expect(authorOf(view)).toContain('Someone');
-  expect(authorOf(view)).not.toContain('Ada Alpha');
-});
-
-it('keeps the plain fallback for an author who has only commented (not in the history)', async () => {
-  const other = { ...entry('Grace Hopper'), actorId: '00000000-0000-4000-8000-0000000000b2' };
-  view = await open({ client: transport().client, comments: [note], history: [other] });
-  expect(authorOf(view)).toContain('Someone');
-  expect(authorOf(view)).not.toContain('Grace Hopper');
 });
