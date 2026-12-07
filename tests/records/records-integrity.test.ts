@@ -559,6 +559,37 @@ async function endedIsFinal(): Promise<void> {
   ).rejects.toThrow(/record_links_ended_is_final/u);
 }
 
+/** Inserts a live link of another type, as the task commands write `blocks`. */
+async function otherLink(tx: TenantQuery, from: string, to: string): Promise<string> {
+  const id = crypto.randomUUID();
+  await tx.query(
+    `insert into record_links (business_id, id, link_type, from_record_id, to_record_id)
+     values ($1, $2, 'blocks', $3, $4)`,
+    [tx.businessId, id, from, to],
+  );
+  return id;
+}
+
+async function onlyContactEnds(): Promise<void> {
+  const { client, one, two } = await threeRecords();
+  await expect(
+    asApp(async (tx) => {
+      await endLink(tx, await otherLink(tx, client, one), contacts.actorId);
+    }),
+  ).rejects.toThrow(/record_links_only_contact_ends/u);
+  const ended = { endedAt: new Date().toISOString(), endedBy: contacts.actorId };
+  await expect(
+    asApp(async (tx) => {
+      await tx.query(
+        `insert into record_links (business_id, id, link_type, from_record_id, to_record_id,
+           ended_at, ended_by_actor_id)
+         values ($1, $2, 'blocks', $3, $4, $5, $6)`,
+        [tx.businessId, crypto.randomUUID(), client, two, ended.endedAt, ended.endedBy],
+      );
+    }),
+  ).rejects.toThrow(/record_links_only_contact_ends/u);
+}
+
 const MOVED: Readonly<Record<string, (two: string) => string>> = {
   from_record_id: (two) => two,
   to_record_id: (two) => two,
@@ -641,6 +672,10 @@ const LINK_BREAKAGES: readonly (readonly [string, string])[] = [
     'a link never ends before it started',
   ],
   [
+    'alter table public.record_links drop constraint record_links_only_contact_ends',
+    'only a contact link ends; every other link stays live',
+  ],
+  [
     'drop index public.record_links_edge_idx',
     'an ended link frees its edge and only one live edge holds it',
   ],
@@ -700,6 +735,7 @@ describe.skipIf(serverUrl === undefined)('records integrity: contact links', () 
   it('a link never ends before it started', endNeverBeforeStart);
   it('an ended link frees its edge; two live edges are refused', endFreesTheEdge);
   it('an ended link is never reopened', endedIsFinal);
+  it('only a contact link ends; a blocks link never does', onlyContactEnds);
   it.each(Object.keys(MOVED))("refuses a change to a link's %s", endsNeverMove);
   it('keeps a retired address on the person, naming who retired it', retiredIsKept);
   it('refuses a retirement that does not name who retired it', retirementNamesWho);
