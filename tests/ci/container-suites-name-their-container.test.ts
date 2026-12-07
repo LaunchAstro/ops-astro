@@ -11,7 +11,7 @@
 // S2662-1 and S2662-2 on #2662).
 
 import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { parseAst } from 'vite';
 import { describe, expect, it } from 'vitest';
 import { importGraph, ROOT } from '../support/import-graph.ts';
@@ -41,20 +41,22 @@ const READERS: Readonly<Record<string, string>> = {
 };
 
 const REFUSE = 'refuseWithoutFixtureContainer';
-const SHARED = /\/support\/fixture-container\.ts$/u;
+const SHARED = 'tests/support/fixture-container.ts';
 
 /**
  * Whether a suite runs the shared refusal when it loads: imported from the
  * shared module and called as a statement of the module itself, read from its
  * syntax tree, so a call in a comment, a string or a function is none (Sol's
- * S2665-1 on 164367d).
+ * S2665-1 on 164367d). The import is resolved from the suite's own folder, as
+ * `importGraph` resolves it, so a module elsewhere ending the same way is not
+ * the shared one (S2665-2 on a39972b).
  */
-function refusesAtTop(source: string): boolean {
+function refusesAtTop(suite: string, source: string): boolean {
   const { body } = parseAst(source, { lang: 'ts' });
   const imported = body.some(
     (node) =>
       node.type === 'ImportDeclaration' &&
-      SHARED.test(String(node.source.value)) &&
+      relative(ROOT, resolve(ROOT, dirname(suite), String(node.source.value))) === SHARED &&
       node.specifiers.some(
         (one) =>
           one.type === 'ImportSpecifier' &&
@@ -86,7 +88,7 @@ function problems(
     .filter((module) => module !== suite && text(module).includes(NAME))
     .flatMap((module) => {
       if (!(module in READERS)) return [`${suite} reaches ${module}, which names ${NAME}`];
-      if (refusesAtTop(text(suite))) return [];
+      if (refusesAtTop(suite, text(suite))) return [];
       return [`${suite} reaches ${module} but does not refuse at its top`];
     });
 }
@@ -103,7 +105,7 @@ describe('container suites name their container through one check', () => {
   it('holds S0-5 to it: it reaches the shared module and refuses at its top', () => {
     const suite = 'tests/operations/s0-5-lock-order.test.ts';
     expect(runsOf(suite)).toContain('tests/support/fixture-container.ts');
-    expect(refusesAtTop(textOf(suite))).toBe(true);
+    expect(refusesAtTop(suite, textOf(suite))).toBe(true);
   });
 
   it('follows imports: a suite that names nothing itself still reaches snapshot.ts', () => {
@@ -159,7 +161,7 @@ describe('the refusal is a statement the suite runs when it loads', () => {
   const CALL = 'refuseWithoutFixtureContainer();\n';
 
   it('passes the call imported from the shared module and made at the top', () => {
-    expect(refusesAtTop(`${IMPORT}${CALL}fixtureContainer();`)).toBe(true);
+    expect(refusesAtTop(SUITE_AT, `${IMPORT}${CALL}fixtureContainer();`)).toBe(true);
   });
 
   it.each([
@@ -172,8 +174,16 @@ describe('the refusal is a statement the suite runs when it loads', () => {
       `import { refuseWithoutFixtureContainer } from "./other.ts";\n${CALL}`,
     ],
     ['called but never imported', CALL],
+    [
+      'imported from a look-alike module with the same path ending',
+      `import { refuseWithoutFixtureContainer } from "./sol-planted/support/fixture-container.ts";\n${CALL}`,
+    ],
+    [
+      'imported by a path that resolves outside tests/support',
+      `import { refuseWithoutFixtureContainer } from "../../support/fixture-container.ts";\n${CALL}`,
+    ],
   ])('refuses one %s', (_where, source) => {
-    expect(refusesAtTop(source)).toBe(false);
+    expect(refusesAtTop(SUITE_AT, source)).toBe(false);
   });
 
   it('refuses a suite reaching a named reader without it, and passes one with it', () => {
