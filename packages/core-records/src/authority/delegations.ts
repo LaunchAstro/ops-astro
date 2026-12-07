@@ -100,17 +100,25 @@ const withinCeiling = (collection: string, action: string): boolean =>
 const ceilingWords = (collection: string): string =>
   `${collection} carries ${(CEILING[collection] ?? []).join(' and ')} only`;
 
-/** The first pair of these within the ceiling that no agent may hold, as `collection:action`. */
+/** A collection or an action as a key spells it: no `:` to move the split `agentMayHold` reads. */
+const KEY_PART = /^[a-z][a-z0-9_]*$/u;
+
+/**
+ * Whether an agent may hold `collection:action`: each part key-shaped, then
+ * `agentMayHold`. Every pair is asked, the `run` ceiling's too: a pair the
+ * ceiling would answer nothing on is still never written into a delegation.
+ */
+const agentMay = (collection: string, action: string): boolean =>
+  KEY_PART.test(collection) && KEY_PART.test(action) && agentMayHold(`${collection}:${action}`);
+
+/** The first pair of these that no agent may hold, as `collection:action`. */
 function keyNoAgentHolds(
   collections: readonly string[],
   actions: readonly string[],
 ): string | undefined {
   for (const collection of collections) {
-    const key = actions
-      .filter((action) => withinCeiling(collection, action))
-      .map((action) => `${collection}:${action}`)
-      .find((pair) => !agentMayHold(pair));
-    if (key !== undefined) return key;
+    const action = actions.find((one) => !agentMay(collection, one));
+    if (action !== undefined) return `${collection}:${action}`;
   }
   return undefined;
 }
@@ -917,11 +925,10 @@ export async function checkDelegatedAuthority(
     );
   }
   // A row minted before #2649 may name such a key; it reaches nothing on it.
-  const key = `${request.collection}:${request.action}`;
-  if (!agentMayHold(key)) {
+  if (!agentMay(request.collection, request.action)) {
     return refuse(
       'DELEGATION_OUT_OF_PURPOSE',
-      `no purpose reaches ${key} for an agent`,
+      `no purpose reaches ${request.collection}:${request.action} for an agent`,
       NO_AGENT_KEY_FIX,
     );
   }
