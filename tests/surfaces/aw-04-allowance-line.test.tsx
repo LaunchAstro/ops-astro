@@ -103,6 +103,16 @@ describe('AW-04 planning allowance read: the drawer', () => {
     expect(page.all('[data-message-role]')).toHaveLength(0);
     expect(page.text()).not.toContain('Fresh conversation');
   });
+
+  it('a new blank tab reads the budget afresh, never showing the last tab’s figures', async () => {
+    const answers = [allowance(500), allowance(0)];
+    const { page, asked } = await drawer(() => answers.shift() ?? allowance(0));
+    expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(NEARLY);
+    await page.click('[data-assistant="new"]');
+    await settle();
+    expect(asked).toHaveLength(2);
+    expect(page.find('[data-assistant="allowance"]')?.textContent).toBe(USED_UP);
+  });
 });
 
 describe('AW-04 planning allowance read: the line only when the budget runs low', () => {

@@ -53,11 +53,11 @@ it('switching conversations clears the previous conversation allowance while rea
     });
   });
   const page = track(
-    await mount(<AllowanceLine client={client} conversationId="first" settled={0} />),
+    await mount(<AllowanceLine client={client} tab="1" conversationId="first" settled={0} />),
   );
   await settle();
   expect(page.text()).toContain('AUD 2.34 left');
-  await page.render(<AllowanceLine client={client} conversationId="second" settled={0} />);
+  await page.render(<AllowanceLine client={client} tab="2" conversationId="second" settled={0} />);
   const duringRead = page.text();
   pending.release();
   await settle();

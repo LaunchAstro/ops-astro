@@ -21,15 +21,18 @@ import { isRefusal, isUnavailable, type OperationsClient } from '../operations/c
 
 export interface AllowanceLineProps {
   readonly client: OperationsClient;
+  /** The selected tab: each tab reads its own figures, two blank ones included. */
+  readonly tab: string;
   /** The selected tab's conversation, or null before its first message. */
   readonly conversationId: string | null;
   /** How many of the tab's messages have settled: a new one reads the line again. */
   readonly settled: number;
 }
 
-/** A read's figures with the client and conversation they were read for. */
+/** A read's figures with the client, tab and conversation they were read for. */
 interface Held {
   readonly client: OperationsClient;
+  readonly tab: string;
   readonly conversationId: string | null;
   readonly allowance: PlanningAllowanceView | null;
 }
@@ -48,7 +51,7 @@ function words(allowance: PlanningAllowanceView): string | null {
 }
 
 export function AllowanceLine(props: AllowanceLineProps): ReactElement | null {
-  const { client, conversationId, settled } = props;
+  const { client, tab, conversationId, settled } = props;
   // The figures are the conversation's they were read for: another tab's, still
   // held while this one's read is out, are never called "This conversation".
   const [held, setHeld] = useState<Held | null>(null);
@@ -59,7 +62,7 @@ export function AllowanceLine(props: AllowanceLineProps): ReactElement | null {
       const answer = await client.read<AllowanceResult>('conversation.allowance', body);
       if (!current) return;
       const allowance = isRefusal(answer) || isUnavailable(answer) ? null : answer.value.allowance;
-      setHeld({ client, conversationId, allowance });
+      setHeld({ client, tab, conversationId, allowance });
     };
     void load();
     return () => {
@@ -67,8 +70,8 @@ export function AllowanceLine(props: AllowanceLineProps): ReactElement | null {
     };
     // `settled` is read by no line here: it is the reload's trigger.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, conversationId, settled]);
-  const own = held?.client === client && held.conversationId === conversationId;
+  }, [client, tab, conversationId, settled]);
+  const own = held?.client === client && held.tab === tab && held.conversationId === conversationId;
   const allowance = own ? held.allowance : null;
   const line = allowance === null ? null : words(allowance);
   if (line === null) return null;
@@ -85,5 +88,12 @@ export function allowanceFor(client: OperationsClient, chat: Chat | undefined): 
   const settled =
     chat?.messages.filter((line) => line.role !== 'user' && line.writing !== true).length ?? 0;
   const conversationId = chat?.conversationId ?? null;
-  return <AllowanceLine client={client} conversationId={conversationId} settled={settled} />;
+  return (
+    <AllowanceLine
+      client={client}
+      tab={chat?.key ?? ''}
+      conversationId={conversationId}
+      settled={settled}
+    />
+  );
 }
