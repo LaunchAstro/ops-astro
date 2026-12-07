@@ -57,6 +57,7 @@ import {
   type Callers,
 } from './restricted-calls-callers.ts';
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
+import { CLIENT_RECORD_SEEDS } from './restricted-calls-client-records.ts';
 import { describeLiveCorrectionLows } from '../site/live-correction-lows.ts';
 import { describeLiveCorrectionLowsRoundTwo } from '../site/live-correction-lows-2.ts';
 import { describeLiveCorrectionSolRoundOne } from '../site/live-correction-lows-sol.ts';
@@ -69,6 +70,8 @@ import { describeLiveDefiners, LIVE_DEFINERS } from './restricted-calls-live.ts'
  * world assertions move.
  */
 const UNREACHED: Readonly<Record<string, string>> = {
+  // #2642: a client's changed field; the journey edits no client's facts.
+  ...CLIENT_RECORD_SEEDS,
   // The journey holds no conversation (AW-03), so one row per business in each
   // of its three tables: the conversation owned by the business's first person
   // actor, its message and its wrap-up on that conversation, where the business

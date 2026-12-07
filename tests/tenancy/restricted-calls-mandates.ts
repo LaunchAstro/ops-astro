@@ -11,6 +11,7 @@ import {
   CARRIAGE_UPDATES,
 } from './restricted-calls-carriage.ts';
 import { SITE_EXECUTES, SITE_GROUPS, SITE_UPDATES } from './restricted-calls-sites.ts';
+import { CLIENT_RECORD_EXECUTES, CLIENT_RECORD_GROUPS } from './restricted-calls-client-records.ts';
 import { LOGIN_UPDATES } from './restricted-calls-logins.ts';
 import { TRACE_GRANTS } from './restricted-calls-trace.ts';
 
@@ -77,18 +78,21 @@ export const PART_GRANTS: readonly { readonly from: string; readonly line: strin
 
 /**
  * This part, #1531's (`restricted-calls-carriage.ts`), C80's party sites
- * (`restricted-calls-sites.ts`) and, for updates, #1734's logins (`restricted-calls-logins.ts`),
- * as the main lists spread them.
+ * (`restricted-calls-sites.ts`), #2642's client records
+ * (`restricted-calls-client-records.ts`) and, for updates, #1734's logins
+ * (`restricted-calls-logins.ts`), as the main lists spread them.
  */
 export const PART_GROUPS: readonly (readonly [string, string])[] = [
   ...MANDATE_GROUPS,
   ...CARRIAGE_GROUPS,
   ...SITE_GROUPS,
+  ...CLIENT_RECORD_GROUPS,
 ];
 export const PART_EXECUTES: readonly string[] = [
   ...MANDATE_EXECUTES,
   ...CARRIAGE_EXECUTES,
   ...SITE_EXECUTES,
+  ...CLIENT_RECORD_EXECUTES,
 ];
 export const PART_UPDATES: readonly {
   readonly table: string;

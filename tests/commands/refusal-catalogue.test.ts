@@ -241,6 +241,8 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['CLIENT_HAS_OPEN_TASKS', 409, 'caller'],
   ['CLIENT_ALREADY_ARCHIVED', 409, 'caller'],
   ['CLIENT_NOT_ARCHIVED', 409, 'caller'],
+  // #2642: an archived client's record reads and does not change.
+  ['CLIENT_ARCHIVED', 409, 'caller'],
   ['TAG_ARCHIVED', 409, 'caller'],
   ['TAG_NOT_ARCHIVED', 409, 'caller'],
 ];

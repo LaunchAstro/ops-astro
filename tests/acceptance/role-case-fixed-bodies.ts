@@ -109,6 +109,8 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'review.read') return { reviewId: randomUUID() };
   if (name === 'review.picture') return { pictureId: randomUUID() };
   if (name === 'docs.page') return { pageId: randomUUID() };
+  // #2642: a well-formed client record id, so what answers is authority.
+  if (name === 'record.get') return { recordId: randomUUID() };
   if (name === 'live_correction.read' || name === 'live_correction.receipts') {
     return { correctionId: randomUUID() };
   }

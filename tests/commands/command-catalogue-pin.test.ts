@@ -81,6 +81,12 @@
 // person writes under `tag:manage` that no agent reaches, one row each in the
 // tables that list every write, every untargeted one or every operation with
 // no expected revision.
+// The twenty-first is #2642's `record.update`: an untargeted write naming the
+// client record in `recordId`, which compares its own revision, an agent
+// reaches inside a delegation minted for that record, to `updateRecord` with
+// its request; one row each in the tables that list every write, every
+// untargeted one, every agent operation or every operation with no expected
+// revision, beside the `record.get` read.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -375,6 +381,10 @@ vi.mock('../../packages/core-commands/src/commands/client-archive.ts', async (or
   ...(await original<object>()),
   setClientArchived: recorder('setClientArchived'),
 }));
+vi.mock('../../packages/core-commands/src/commands/record-update.ts', async (original) => ({
+  ...(await original<object>()),
+  updateRecord: recorder('updateRecord'),
+}));
 vi.mock('../../packages/core-commands/src/commands/access-end.ts', async (original) => ({
   ...(await original<object>()),
   endAccessOnSettings: recorder('endAccessOnSettings'),
@@ -569,6 +579,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'client.bind_site': ['clientId'],
   'client.archive': ['clientId'],
   'client.unarchive': ['clientId'],
+  'record.update': ['recordId'],
   'conversation.message': ['conversationId'],
   'conversation.archive': ['conversationId'],
   'conversation.rename': ['conversationId'],
@@ -785,6 +796,8 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'privacy.set_data_class',
   'privacy.set_overseas_service',
   'record.create',
+  'record.get',
+  'record.update',
   'review.capture',
   'review.capture_claim',
   'review.capture_land',
@@ -872,6 +885,7 @@ const PINNED_AGENT_SURFACE = [
   'live_correction.request',
   'model.call',
   'onboarding.step_result',
+  'record.update',
   'review.capture',
   'review.capture_claim',
   'review.capture_land',
@@ -1067,6 +1081,13 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'record.create', operationId: 'op', type: 'client', fields: { name: 'n' } },
   { command: 'onboarding.start', operationId: 'op', clientId: 'c', templateKey: 'standard' },
   { command: 'onboarding.step_result', operationId: 'op', recordId: 'r', outcome: 'done' },
+  {
+    command: 'record.update',
+    operationId: 'op',
+    recordId: 'r',
+    expectedRevision: 1,
+    fields: { tier: 't' },
+  },
   {
     command: 'client.set_privacy',
     operationId: 'op',
@@ -1416,6 +1437,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'client.bind_site': ['bindClientSite', 'request'],
   'client.archive': ['setClientArchived', 'request'],
   'client.unarchive': ['setClientArchived', 'request'],
+  'record.update': ['updateRecord', 'request'],
   'access.grant': ['grantOnAccess', 'request'],
   'access.grant_preset': ['grantPresetOnAccess', 'request'],
   'access.revoke': ['revokeGrantOnAccess', 'grant'],

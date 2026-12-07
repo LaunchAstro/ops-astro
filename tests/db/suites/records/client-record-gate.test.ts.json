@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Client facts behind the first-client gate (#2642): record.update is client data, so with a gate item open on real data a person and an agent inside its delegation are refused GATE_SHUT and nothing is written."
+}

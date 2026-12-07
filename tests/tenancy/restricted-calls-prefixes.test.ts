@@ -80,6 +80,7 @@ import {
   type Callers,
 } from './restricted-calls-callers.ts';
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
+import { CLIENT_RECORD_PREFIX_SEEDS } from './restricted-calls-client-records.ts';
 import { oneAtATime } from '../support/one-at-a-time.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -109,6 +110,8 @@ const SEED_PAGE_PARTY = randomUUID();
 
 /** Rows for the tables the journey leaves empty; foreign keys are off when they are written. */
 const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
+  // #2642: a client's changed field; the journey edits no client's facts.
+  ...CLIENT_RECORD_PREFIX_SEEDS,
   'public.person_identifiers': {
     person_id: randomUUID(),
     kind: 'email',

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Client records migration (#2642) on an installed business: a client made before it gets its record, one made after gets it with it, and its data statements rerun change nothing."
+}

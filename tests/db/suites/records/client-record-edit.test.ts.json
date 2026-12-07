@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Client facts (#2642): every client has a client record sharing its id; record.get reads it in the preset layout and record.update changes fields as one tracked version, keeping each changed field's old and new value; replay, a stale revision, a bad ABN, email, website, amount or owner, and an unknown field each write nothing; a field the business adds reads and saves (RC-21)."
+}
