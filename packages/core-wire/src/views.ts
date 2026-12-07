@@ -372,15 +372,16 @@ export interface SharedTaskView {
 }
 
 /**
- * One comment as an internal reader's detail carries it: every field, always
- * (`commentsFor` in `core-commands/src/reads/tasks.ts`). The keys are the comment record's own
- * field names, which is why they are snake_cased. A type alias rather than an
- * interface, so it is also a `CommentView`.
+ * One comment as an internal reader's detail carries it (`commentsFor` in
+ * `core-commands/src/reads/tasks.ts`): every field, always, under the comment record's own
+ * snake_cased names, and what the read adds. A type alias, so it is also a `CommentView`.
  */
 export type InternalCommentView = CommentPin & {
   readonly id: string;
   readonly audience: string;
   readonly author: string;
+  /** The author's name, by the history's rule (`isNamed` in reads/actor-names.ts), or null. */
+  readonly authorName: string | null;
   readonly body: string;
   readonly comment_type: string;
   readonly posted_at: string;
@@ -395,9 +396,8 @@ export type InternalCommentView = CommentPin & {
    */
   readonly signal: 'answered' | 'owed' | 'not_acknowledged' | null;
   /**
-   * Whether the reader's own actor wrote it, so a screen draws the edit and
-   * delete controls on those rows only (CS-4.34). The commands check the
-   * author again; this only saves offering a control that would be refused.
+   * Whether the reader's own actor wrote it, so a screen draws the edit and delete controls on
+   * those rows only (CS-4.34). The commands check the author again; this only saves a refusal.
    */
   readonly own: boolean;
 };

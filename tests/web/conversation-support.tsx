@@ -22,6 +22,7 @@ export const comment = (
   id,
   audience,
   author: 'p-1',
+  authorName: null,
   body,
   comment_type: audience === 'client' ? 'client' : 'note',
   posted_at: at,

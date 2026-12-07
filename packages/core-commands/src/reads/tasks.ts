@@ -57,6 +57,7 @@ import { readTaskRank, type RankPool } from './rank.ts';
 import { readBoardCrumb } from './board-crumb.ts';
 import { readTaskSteps } from './steps.ts';
 import { historyOf } from './task-history.ts';
+import { actorNamesFor } from './actor-names.ts';
 import { readTaskAgents } from './task-agents.ts';
 import { openDeleteRequest } from './delete-request.ts';
 import { NO_AGENTS, readBoardAgents } from './board-agents.ts';
@@ -247,6 +248,12 @@ async function commentsFor(
     );
   }
   const comments = await readTaskComments(tx, commentTypeId, taskId);
+  // Each author named by the rule the history names its actors by (#2593).
+  const names = await actorNamesFor(
+    tx,
+    comments.map((comment) => comment.authorActorId),
+    reader.internal,
+  );
   // The times as the ISO strings they are sent as, so the type this builds is
   // the one a client parses (`views.ts`).
   const signals = commentSignals(comments);
@@ -255,6 +262,7 @@ async function commentsFor(
       id: comment.id,
       audience: comment.audience,
       author: comment.authorActorId,
+      authorName: names.get(comment.authorActorId) ?? null,
       body: comment.body,
       comment_type: comment.commentType,
       posted_at: comment.postedAt.toISOString(),

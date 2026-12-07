@@ -37,6 +37,7 @@ it('reselecting the same reply after a lost response retries the original operat
             body: 'Parent note',
             audience: 'internal',
             author: 'ada',
+            authorName: null,
             comment_type: 'note',
             posted_at: '2026-10-01T00:00:00Z',
             edited_at: null,

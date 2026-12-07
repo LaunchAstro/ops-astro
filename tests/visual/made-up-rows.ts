@@ -158,6 +158,7 @@ export const DETAIL: InternalTaskDetail = {
       id: 'c-1',
       audience: 'internal',
       author: NATHAN.personId,
+      authorName: NATHAN.name,
       body: 'Variation two is still unsigned; chase before the pack goes out.',
       comment_type: 'note',
       posted_at: '2026-09-25T04:00:00.000Z',
