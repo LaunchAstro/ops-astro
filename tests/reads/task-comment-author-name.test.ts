@@ -148,7 +148,7 @@ afterAll(async () => {
   await world?.drop();
 });
 
-describe.skipIf(serverUrl === undefined)('#2593 a note names its author at the task read', () => {
+describe.skipIf(serverUrl === undefined)('a note names its author at the task read', () => {
   it('a member is told the name of someone who has only commented on the task', async () => {
     const { answer, names } = await namesFor(owner, task);
     // The commenter did nothing else here: the history never names them.
@@ -163,7 +163,7 @@ describe.skipIf(serverUrl === undefined)('#2593 a note names its author at the t
   });
 });
 
-describe.skipIf(serverUrl === undefined)('#2593 a note’s author is named to no one else', () => {
+describe.skipIf(serverUrl === undefined)('a note’s author is named to no one else', () => {
   it('a client’s person, with no person access, is sent the note but never its author’s name', async () => {
     const answer = await read(client, world.business, task);
     expect(isCommandRefusal(answer) ? answer.code : 'answered').toBe('answered');
