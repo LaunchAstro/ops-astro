@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// U112 Core 04 5: the draft's Owner is a person, an AI agent (by name) or
+// U112 Core 04 5: the draft's Assignee is a person, an AI agent (by name) or
 // nobody, and each is kept through a reopen and written at Create by
 // `task.assign`: a person as `assignee`, an agent as `agent`, nobody as no
 // assignment at all. Assign to AI records the assignment and starts no run:
@@ -41,7 +41,8 @@ function api() {
     return Promise.resolve(json({ recordId: NEW_ID, revision, detail: {} }));
   }) as unknown as typeof globalThis.fetch;
   const client = new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch });
-  const reads = new Set(['/person/list', '/task/board']);
+  // `team.list` is the fresh draft's read of who is creating it; this server names nobody.
+  const reads = new Set(['/person/list', '/task/board', '/team/list']);
   return {
     client,
     reads: () => sent.filter((one) => reads.has(one.to)).map((one) => one.to),

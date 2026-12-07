@@ -666,3 +666,11 @@
 .dtp .sb__steps:empty {
   display: none;
 }
+
+/* New task (#2586) is spaced as an open task: the grid, the description,
+   the subtasks and the actions each a step apart. */
+[data-draft-panel] > .dtp__fields,
+[data-draft-panel] > [data-steps],
+[data-draft-panel] > [data-draft-actions] {
+  margin-top: var(--s-4);
+}

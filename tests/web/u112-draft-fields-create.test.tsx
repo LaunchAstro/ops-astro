@@ -2,13 +2,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // U112: every field chosen on the one kept draft goes through Create by its
-// owning command, client first; a refused client stops Create
-// before anything else is written; and the doors carry their page's scope.
+// owning command, client first; a refused client stops Create before anything
+// else is written; and the doors carry their page's scope, which New task no
+// longer puts on the draft: its client and the rest are picked by hand.
 
+import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { json, typeInto, unmountAll } from './perspective-support.tsx';
-import { task as taskStub } from './task-page-stub.tsx';
+import { tick, task as taskStub } from './task-page-stub.tsx';
 import { NEW_ID, NEW_KEY, create, draft, store, valueOf, type Sent } from './draft-support.tsx';
 import { doorContext, taskContext } from '../../apps/web/src/screens/task/task-prefill.ts';
 import type { InternalTaskDetail } from '../../packages/core-wire/src/index.ts';
@@ -29,6 +31,10 @@ function api(refuse: readonly string[] = []) {
     const to = String(url).replace(/^.*?(\/[a-z]+\/[a-z_]+)$/u, '$1');
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Sent['body'];
     sent.push({ to, body });
+    // Who is creating the draft: this server names nobody, so it stays unassigned.
+    if (to === '/team/list') return Promise.resolve(json({ ok: true, you: 'nobody', people: [] }));
+    if (to === '/client/list')
+      return Promise.resolve(json({ ok: true, clients: [{ clientId: CLIENT, name: 'Client A' }] }));
     if (to === '/task/board')
       return Promise.resolve(
         json({ ok: true, tasks: [{ id: BOARD, title: 'Website rebuild' }], viewer: 'p', owed: 0 }),
@@ -51,23 +57,34 @@ function api(refuse: readonly string[] = []) {
     return Promise.resolve(json({ recordId: NEW_ID, revision, detail: {} }));
   }) as unknown as typeof globalThis.fetch;
   const client = new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch });
-  return { client, sent, writes: () => sent.filter((one) => one.to !== '/task/board') };
+  const reads = new Set(['/task/board', '/client/list', '/team/list']);
+  return { client, sent, writes: () => sent.filter((one) => !reads.has(one.to)) };
 }
 
 const SCOPE = { clientId: CLIENT, from: 'Client A' };
 
-/** Focus the Project select, which reads the projects, then choose one. */
-async function chooseAll(view: Awaited<ReturnType<typeof draft>>['view']): Promise<void> {
-  await typeInto(view, '#panel-draft-name', 'Rebuild the booking page');
-  await view.choose('#panel-draft-stage', 'enquiries');
-  await view.choose('#panel-draft-priority', '2');
-  await typeInto(view, '#panel-draft-description', 'The booking form drops mobile users.');
-  await typeInto(view, '#panel-draft-brief', 'Check the form on a phone first.');
-  await typeInto(view, '#panel-draft-note', 'From the kickoff call.');
+/** Focus the Client select, which reads the clients, then choose the one client. */
+async function pickClient(view: Awaited<ReturnType<typeof draft>>['view']): Promise<void> {
+  await act(() => {
+    view.host.querySelector<HTMLSelectElement>('#panel-draft-client')?.focus();
+  });
+  await tick();
+  await view.choose('#panel-draft-client', CLIENT);
 }
 
+/** Every field New task shows, chosen by hand: the page's client is not put on it. */
+async function chooseAll(view: Awaited<ReturnType<typeof draft>>['view']): Promise<void> {
+  await typeInto(view, '#panel-draft-name', 'Rebuild the booking page');
+  await pickClient(view);
+  await view.choose('#panel-draft-stage', 'enquiries');
+  await typeInto(view, '#panel-draft-description', 'The booking form drops mobile users.');
+  await view.click('[data-page-link="set"]');
+}
+
+const HERE = (): string => `${window.location.pathname}${window.location.hash}`;
+
 describe('Core 04 1: the one draft carries every chosen field to Create', () => {
-  it('stage, priority, description and agent brief survive a reopen and go out client first, with no project', async () => {
+  it('client, stage, description and page link survive a reopen and go out client first, with no project', async () => {
     const server = api();
     const storage = store();
     const first = await draft({ client: server.client, storage, scope: SCOPE });
@@ -75,30 +92,27 @@ describe('Core 04 1: the one draft carries every chosen field to Create', () => 
     await first.view.unmount();
     const again = await draft({ client: server.client, storage, scope: SCOPE });
     expect(again.view.find('#panel-draft-board')).toBeNull();
+    expect(valueOf(again.view, '#panel-draft-client')).toBe(CLIENT);
     expect(valueOf(again.view, '#panel-draft-stage')).toBe('enquiries');
-    expect(valueOf(again.view, '#panel-draft-priority')).toBe('2');
-    expect(valueOf(again.view, '#panel-draft-brief')).toBe('Check the form on a phone first.');
+    expect(valueOf(again.view, '#panel-draft-description')).toBe(
+      'The booking form drops mobile users.',
+    );
+    expect(again.view.find('[data-page-link="value"]')?.textContent).toBe(HERE());
     await create(again.view);
     expect(server.writes().map((one) => one.to)).toStrictEqual([
       '/task/create',
       '/task/set_party',
       '/task/set_stage',
       '/task/update',
-      '/task/comment',
     ]);
-    const [made, party, stage, update, note] = server.writes();
+    const [made, party, stage, update] = server.writes();
     expect(made?.body['fields']).toStrictEqual({ title: 'Rebuild the booking page' });
     expect(party?.body).toMatchObject({ recordId: NEW_ID, fields: { client: CLIENT } });
     expect(stage?.body).toMatchObject({ fields: { stage: 'enquiries' }, expectedRevision: 2 });
     expect(update?.body).toMatchObject({
-      fields: {
-        description: 'The booking form drops mobile users.',
-        agent_brief: 'Check the form on a phone first.',
-        priority: 2,
-      },
+      fields: { description: 'The booking form drops mobile users.', page_link: HERE() },
       expectedRevision: 3,
     });
-    expect(note?.body).toMatchObject({ expectedRevision: 4 });
     expect(again.outcome.created).toBe(NEW_KEY);
     expect(storage.length).toBe(0);
   });
@@ -108,27 +122,28 @@ describe('Core 04 1: the one draft carries every chosen field to Create', () => 
     const { view } = await draft({ client: server.client });
     await typeInto(view, '#panel-draft-name', 'Quick one');
     await create(view);
-    expect(server.sent.map((one) => one.to)).toStrictEqual(['/task/create']);
+    // The assignee's read (`team.list`) is the only other request.
+    expect(server.sent.map((one) => one.to).filter((to) => to !== '/team/list')).toStrictEqual([
+      '/task/create',
+    ]);
   });
 });
 
 describe('Core 04 4: client scope is set before any content part', () => {
-  it.each([['/task/set_party', 'the client, the stage, the description, the priority, the note']])(
+  it.each([['/task/set_party', 'the client, the stage, the description']])(
     'a refused %s stops Create there, names what was not added, and makes one task',
     async (path, named) => {
       const server = api([path]);
       const { view, outcome } = await draft({ client: server.client, scope: SCOPE });
       await typeInto(view, '#panel-draft-name', 'Scoped work');
+      await pickClient(view);
       await view.choose('#panel-draft-stage', 'sales');
-      await view.choose('#panel-draft-priority', '1');
       await typeInto(view, '#panel-draft-description', 'Client words.');
-      await typeInto(view, '#panel-draft-note', 'Client note.');
       await create(view);
       const sent = server.writes().map((one) => one.to);
       expect(sent.at(-1)).toBe(path);
       expect(sent.filter((to) => to === '/task/create')).toHaveLength(1);
       expect(sent).not.toContain('/task/update');
-      expect(sent).not.toContain('/task/comment');
       expect(view.find('[data-draft-missed]')?.textContent).toBe(
         `Created ${NEW_KEY}; not added: ${named}. Add them on the task.`,
       );
@@ -138,7 +153,7 @@ describe('Core 04 4: client scope is set before any content part', () => {
 });
 
 describe('Core 04 2: each door carries its page’s scope, never a fixed client', () => {
-  it('the Tasks board door carries the board’s client, and the draft files no project', () => {
+  it('the Tasks board door carries the board’s client; the draft takes neither it nor the project', () => {
     const door = document.createElement('button');
     for (const [name, value] of Object.entries(
       boardDoor(`/projects/?board=${BOARD}&client=${CLIENT}`, true),
@@ -147,7 +162,7 @@ describe('Core 04 2: each door carries its page’s scope, never a fixed client'
     const page = doorContext(door);
     expect(page).toMatchObject({ from: 'Tasks', clientId: CLIENT, boardId: BOARD });
     expect(prefilledDraft(scopeOf(page).prefill!)).toMatchObject({
-      clientId: CLIENT,
+      clientId: null,
       boardId: null,
       priority: null,
     });
@@ -161,16 +176,22 @@ describe('Core 04 2: each door carries its page’s scope, never a fixed client'
     expect(doorContext(door)).not.toHaveProperty('boardId');
   });
 
-  it('New task from a task carries its client, stage and priority, never its project', () => {
+  it('New task from a task names its client, stage and priority; the draft takes none of them', () => {
     const task = taskStub({
       client: CLIENT,
       stage: 'trust',
       priority: 3,
       board: { readable: true, id: BOARD, title: 'Website rebuild' },
     }) as unknown as InternalTaskDetail;
-    const filed = prefilledDraft(scopeOf(taskContext(task)).prefill!);
-    expect(filed).toMatchObject({ clientId: CLIENT, boardId: null, stage: 'trust', priority: 3 });
-    expect(filed.why).toContain('priority P3 from the page');
+    const prefill = scopeOf(taskContext(task)).prefill!;
+    expect(prefill).toMatchObject({ clientId: CLIENT, stage: 'trust', priority: 3 });
+    expect(prefilledDraft(prefill)).toMatchObject({
+      clientId: null,
+      boardId: null,
+      stage: null,
+      priority: null,
+      why: null,
+    });
   });
 
   it('a board the reader cannot open is not carried', () => {

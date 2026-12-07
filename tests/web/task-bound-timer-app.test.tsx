@@ -102,13 +102,13 @@ it('board Start binds the canonical row UUID and survives an idle task page', as
   ]);
 });
 
-it('fresh draft timing opens the existing selection door and creates no clock or placeholder task', async () => {
+it('a fresh draft has no timer of its own and creates no clock or placeholder task', async () => {
   const world = timerWorld();
   const { view } = await timerApp(world, '/projects/');
   await view.click('[data-new-task]');
   await tick();
-  await view.click('[data-draft="timer"]');
-  expect(view.find('[role="dialog"][aria-label="Search"]')).not.toBeNull();
+  expect(view.find('[data-draft-panel]')).not.toBeNull();
+  expect(view.find('[data-draft="timer"]')).toBeNull();
   expect(world.writes()).toEqual([]);
   expect(world.sent.filter((one) => one.path === '/task/create')).toEqual([]);
 });

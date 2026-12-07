@@ -2,7 +2,11 @@
 import { expect } from 'vitest';
 import { realm, copied } from './task-timer-recovery-support.tsx';
 import { draftTab, PERSON } from './projects-draft-app-support.tsx';
-import { emptyDraft, type TaskDraft } from '../../apps/web/src/screens/task/task-draft.ts';
+import {
+  emptyDraft,
+  newAttempt,
+  type TaskDraft,
+} from '../../apps/web/src/screens/task/task-draft.ts';
 import { OrderedCreateServer } from './p05-ordered-create-server.ts';
 export { copied, draftTab, OrderedCreateServer };
 export type Mounted = Awaited<ReturnType<typeof realm>>;
@@ -14,6 +18,18 @@ const opened = new Map<Mounted, OrderedCreateServer>();
 export function seeded(fields: Partial<TaskDraft> = {}): Storage {
   const storage = draftTab();
   storage.setItem(DRAFT_KEY, JSON.stringify({ ...emptyDraft(null), ...fields }));
+  return storage;
+}
+/**
+ * A kept draft whose Create is already under way (sent, its answer not known):
+ * it keeps the parts New task no longer shows (tags, note, time), as sent.
+ */
+export function underWay(fields: Partial<TaskDraft> = {}, id = 'held-create-0001'): Storage {
+  const storage = draftTab();
+  storage.setItem(
+    DRAFT_KEY,
+    JSON.stringify({ ...emptyDraft(null), ...fields, attempt: newAttempt(id) }),
+  );
   return storage;
 }
 export async function open(

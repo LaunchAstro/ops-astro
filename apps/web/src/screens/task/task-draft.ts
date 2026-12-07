@@ -56,7 +56,23 @@ export const emptyDraft = (clientId: string | null): TaskDraft => ({
   description: '',
   agentBrief: '',
   priority: null,
+  pageLink: null,
 });
+
+/** What a draft no longer shows (#2586, and the project, #2585): cleared unless a Create is under way. */
+const UNSHOWN = {
+  boardId: null,
+  tags: [],
+  time: '',
+  note: '',
+  timerFrom: null,
+  timedMs: 0,
+  agentBrief: '',
+  priority: null,
+} as const satisfies Partial<TaskDraft>;
+
+/** The draft holding only what New task shows: its project and every hidden part go (#2585, #2586). */
+export const shownOnly = (draft: TaskDraft): TaskDraft => ({ ...draft, ...UNSHOWN });
 
 /** The draft with its running timer stopped at `now`, the time it ran added; as it was if none runs. */
 export function stopTimer(draft: TaskDraft, now: number): TaskDraft {
@@ -80,19 +96,14 @@ const DAY_MINUTES = 1440;
 export const timedMinutes = (draft: TaskDraft): number =>
   draft.timedMs > 0 ? Math.min(DAY_MINUTES, Math.max(1, Math.ceil(draft.timedMs / 60_000))) : 0;
 
-/** A fresh draft with the page's guesses in it (DN-02). */
+/**
+ * A fresh draft from a door: only the name typed at it. New task opens empty
+ * but for its assignee and status (#2586), so the page's guesses, its client
+ * included, are not put on it; the client is picked by hand.
+ */
 export const prefilledDraft = (prefill: Prefill): TaskDraft => ({
-  ...emptyDraft(prefill.clientId),
+  ...emptyDraft(null),
   title: prefill.title,
-  due: prefill.due,
-  estimate: prefill.estimate,
-  category: prefill.category,
-  owner: prefill.owner,
-  why: prefill.why,
-  // No project is filed from the screens (#2585), whatever the door names.
-  boardId: null,
-  stage: prefill.stage,
-  priority: prefill.priority,
 });
 
 const PREFIX = 'ops-astro.task-draft.';
@@ -135,10 +146,12 @@ export function readDraft(storage: Storage | null, person: string): TaskDraft | 
   const stored = readStored(storage, person);
   if (stored === null) return null;
   const { attempt, sessionGeneration: _generation, ...parsed } = stored;
-  // A kept project goes (#2585), unless a Create already under way sent with
-  // it: that one finishes as its saved cursor recorded.
+  // A kept project goes (#2585), and so do the parts New task no longer shows
+  // (#2586), so nothing unseen is written; unless a Create already under way
+  // sent with them: that one finishes as its saved cursor recorded.
   const underWay = typeof attempt?.id === 'string';
-  return { ...emptyDraft(null), ...parsed, boardId: underWay ? (parsed.boardId ?? null) : null };
+  const kept = { ...emptyDraft(null), ...parsed };
+  return underWay ? kept : shownOnly(kept);
 }
 
 /** The draft's Create whose outcome is not known yet, or null. */

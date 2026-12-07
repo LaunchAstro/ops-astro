@@ -43,7 +43,9 @@ export function server() {
           held.push(() => resolve(response));
         })
       : Promise.resolve(response);
-  const fetch = ((_url: string | URL, init?: RequestInit) => {
+  const fetch = ((url: string | URL, init?: RequestInit) => {
+    // A fresh draft reads who is creating it; refused, it stays unassigned. Not a create.
+    if (String(url).endsWith('/team/list')) return Promise.resolve(json(REFUSED, 403));
     const id = String((JSON.parse(String(init?.body)) as { operationId: unknown }).operationId);
     if (next.unreachable) {
       next.unreachable = false;

@@ -4,7 +4,7 @@ import { expect, it } from 'vitest';
 import { LineChart } from '../../packages/ui/src/kit/chart-line.tsx';
 import { DonutChart } from '../../packages/ui/src/kit/chart-radial.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
-import { DraftDetails } from '../../apps/web/src/screens/task/DraftDetails.tsx';
+import { DraftFields } from '../../apps/web/src/screens/task/DraftFields.tsx';
 import { emptyDraft } from '../../apps/web/src/screens/task/task-draft.ts';
 import { focus, resize, standInResizeObserver } from './chart-driver.tsx';
 import { mount } from './mount.tsx';
@@ -24,7 +24,13 @@ it('a fresh draft draws no Project control and reads no projects', async () => {
     },
   });
   const view = await mount(
-    <DraftDetails client={client} draft={emptyDraft(null)} put={() => {}} locked={false} />,
+    <DraftFields
+      client={client}
+      draft={emptyDraft(null)}
+      put={() => {}}
+      name={{ current: null }}
+      locked={false}
+    />,
   );
   expect(view.find('#panel-draft-board-control')).toBeNull();
   expect(view.text()).not.toContain('Project');

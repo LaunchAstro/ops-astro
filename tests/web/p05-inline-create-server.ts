@@ -99,6 +99,9 @@ export class CreateServer {
         return json({ ok: true, persons: [] });
       case '/tag/list':
         return json({ ok: true, tags: [] });
+      case '/team/list':
+        // A fresh draft asks who is creating it; nobody named, it stays unassigned.
+        return json({ ok: true, you: 'nobody-here', people: [] });
       case '/task/queue':
         return json({ ok: true, queue: [], alerts: [], outages: [] });
       case '/task/board':

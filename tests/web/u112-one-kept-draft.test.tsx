@@ -2,9 +2,9 @@
 // @vitest-environment jsdom
 //
 // U112 and U106 (P05, P14), in the actual App: every Projects door enters the
-// one kept draft, and a Create whose answer was lost
-// holds the draft until its own retry finishes it with one task and one of
-// each part.
+// one kept draft, a door's typed name lands only on a draft with none (and
+// changes nothing else on it), and a Create whose answer was lost holds the
+// draft until its own retry finishes it with one task and one of each part.
 
 import { afterEach, expect, it } from 'vitest';
 import {
@@ -61,16 +61,21 @@ it('Core 04 1: New task opens the one kept draft and keeps its typed name withou
 
 it('a kept draft that already has a name keeps it when New task is used', async () => {
   const server = new OrderedCreateServer();
-  const app = await open(server, seeded({ title: 'Left half done', note: 'Keep me' }));
+  const app = await open(
+    server,
+    seeded({ title: 'Left half done', description: 'Keep me', note: 'Not shown any more' }),
+  );
   await newTask(app);
   expect(nameOf(app)).toBe('Left half done');
+  // A note New task no longer shows is dropped, so nothing unseen is written.
   expect(readDraft(app.storage, PERSON)).toMatchObject({
     title: 'Left half done',
-    note: 'Keep me',
+    description: 'Keep me',
+    note: '',
   });
 });
 
-it('an unnamed kept draft given a name at another client’s board goes to that client, not its own project', async () => {
+it('an unnamed kept draft given a name at another client’s board takes the name and keeps its own client', async () => {
   const clientA = '11111111-1111-4111-8111-111111111111';
   const clientB = { clientId: '22222222-1111-4111-8111-111111111111', name: 'Example Client B' };
   const server = new OrderedCreateServer();
@@ -91,13 +96,13 @@ it('an unnamed kept draft given a name at another client’s board goes to that 
   await namedDoor(app, 'Client B homepage fix');
   expect(readDraft(app.storage, PERSON)).toMatchObject({
     title: 'Client B homepage fix',
-    clientId: clientB.clientId,
+    clientId: clientA,
     boardId: null,
     due: '2026-10-20',
   });
   await submit(app);
   expect(server.commands('/task/set_party').map((one) => one.body['fields'])).toStrictEqual([
-    { client: clientB.clientId },
+    { client: clientA },
   ]);
   expect(server.commands('/task/move')).toStrictEqual([]);
 });
@@ -114,10 +119,11 @@ it('Core 04 3: a part with no answer holds the draft; Retry after a reload makes
   const server = new OrderedCreateServer();
   const app = await open(
     server,
-    seeded({ title: 'Partly written', note: 'From the call', steps: ['Draft copy'] }),
+    seeded({ title: 'Partly written', category: 'seo', steps: ['Draft copy'] }),
   );
   await file(app);
-  server.lose('/task/comment', 'after');
+  // The subtask's create (the second) is lost after it commits.
+  server.lose('/task/create', 'after', 2);
   await submit(app);
   expect(server.parents).toHaveLength(1);
   expect(app.view.find('[data-draft-unsettled]')).not.toBeNull();
@@ -129,7 +135,7 @@ it('Core 04 3: a part with no answer holds the draft; Retry after a reload makes
   expect(next.view.find('[data-draft="create"]')?.textContent).toBe('Retry Create');
   await submit(next);
   expect(server.parents).toHaveLength(1);
-  expect(server.applied.filter((one) => one.path === '/task/comment')).toHaveLength(1);
+  expect(server.applied.filter((one) => one.path === '/task/set_category')).toHaveLength(1);
   expect(server.children).toHaveLength(1);
   expect(readDraft(tab, PERSON)).toBeNull();
 });
@@ -138,7 +144,7 @@ it('a part replay refused on Retry may already have applied: the draft is held a
   const server = new OrderedCreateServer();
   const app = await open(
     server,
-    seeded({ title: 'Scoped work', clientId: PARTY, note: 'Call notes' }),
+    seeded({ title: 'Scoped work', clientId: PARTY, steps: ['Call notes'] }),
   );
   await file(app);
   server.lose('/task/set_party', 'after');
@@ -153,5 +159,5 @@ it('a part replay refused on Retry may already have applied: the draft is held a
   );
   expect(app.view.find('[data-draft-unsettled]')).not.toBeNull();
   expect(readAttempt(app.storage, PERSON)).not.toBeNull();
-  expect(server.applied.filter((one) => one.path === '/task/comment')).toStrictEqual([]);
+  expect(server.children).toStrictEqual([]);
 });

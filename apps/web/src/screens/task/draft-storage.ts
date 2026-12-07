@@ -36,6 +36,8 @@ export interface TaskDraft {
   readonly agentBrief: string;
   /** P1 to P4, from the page or chosen, or null. */
   readonly priority: number | null;
+  /** The in-product address Link here took, or null; Create writes it with `task.update`. */
+  readonly pageLink: string | null;
 }
 
 export interface Attempt {
@@ -76,6 +78,7 @@ const NULLABLE_TEXT = new Set([
   'timerFrom',
   'boardId',
   'stage',
+  'pageLink',
 ]);
 /** The unsent editor's representation, not a command envelope or proof of an old effect. */
 export function draftStored(value: unknown): value is Partial<TaskDraft> & {

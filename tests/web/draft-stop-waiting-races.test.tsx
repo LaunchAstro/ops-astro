@@ -27,6 +27,10 @@ function hostHold(): () => boolean {
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
+/** A fresh draft reads who is creating it; refused, it stays unassigned. Not a create. */
+const teamRefused = (): Response =>
+  json({ refused: true, code: 'NOT_FOUND', names: [], fixes: [] }, 404);
+
 /** Creates by id, every answer replayed by its id; `lose` drops one before the server, `hold` defers one. */
 function server() {
   const world = { granted: false, tasks: 0, lose: false, hold: false };
@@ -52,7 +56,8 @@ function server() {
     }
     return json(known.body, known.status);
   };
-  const fetch = ((_url: string | URL, init?: RequestInit) => {
+  const fetch = ((url: string | URL, init?: RequestInit) => {
+    if (String(url).endsWith('/team/list')) return Promise.resolve(teamRefused());
     const id = String((JSON.parse(String(init?.body)) as { operationId: unknown }).operationId);
     sent.push(id);
     if (world.lose) {

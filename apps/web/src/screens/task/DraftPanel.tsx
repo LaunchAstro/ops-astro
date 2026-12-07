@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The new-task draft in the dock task panel (MP-4-13, CS-4.36, CS-4.37;
-// DN-01, DN-03 to DN-05): the fields (`DraftFields.tsx`) kept for this person
-// until Create or Cancel, and the Create that writes them (`task-draft.ts`).
+// DN-01, DN-03 to DN-05): the fields (`DraftFields.tsx`), laid out like an
+// open task's and empty but for the assignee and status (#2586), kept for this
+// person until Create or Cancel, and the Create that writes them
+// (`task-draft.ts`).
 //
 // **Create or Cancel end it; nothing else does.** X and Escape close the panel
 // and keep the draft; Cancel discards it on purpose; Create writes it and
@@ -22,9 +24,9 @@
 // already taken the panel out and put it back, which mounts the draft again: the
 // new mount finds the Create still out (`flights`) and waits too.
 //
-// **Timer on the draft (DN-05).** The draft's own timer (`DraftTimer.tsx`) is
-// kept with it; Create stops a running one first, so its minutes go with the
-// task as a new request, and they are written with the time typed here.
+// **No timer, tags, time or note on the draft (#2586).** They are added once
+// the task exists. A Create under way from before still sends them as it was
+// sent; its running timer is stopped first, so its minutes go with the task.
 
 import { useLayoutEffect, useState, type KeyboardEvent, type ReactElement } from 'react';
 import type { OperationsClient } from '../../operations/client.ts';
@@ -102,9 +104,6 @@ export function DraftPanel(props: DraftPanelProps): ReactElement {
   );
 }
 
-/** The fields the admission sentence names: once one is edited, it no longer claims the guesses. */
-const GUESSED = ['due', 'category', 'owner', 'priority'] as const;
-
 type Kept = ReturnType<typeof useKeptDraft>;
 type Creating = ReturnType<typeof useCreate>;
 
@@ -117,17 +116,12 @@ function DraftBody(
   return (
     <>
       <DraftHead busy={creating.busy} docked={props.docked === true} onClose={props.onClose} />
-      <p className="card__sub" data-draft-admission>
-        New task, filed from {kept.draft.from ?? props.scope.from}.{' '}
-        {kept.draft.why === null ? '' : `${kept.draft.why} `}
-        Nothing is stored until Create.
-      </p>
       <DraftFields
         client={props.client}
         draft={kept.draft}
-        put={(next) => {
-          kept.put(GUESSED.some((field) => field in next) ? { ...next, why: null } : next);
-        }}
+        put={kept.put}
+        prefill={kept.prefill}
+        fresh={kept.fresh}
         name={kept.name}
         locked={creating.busy || unsettled}
       />
@@ -155,7 +149,7 @@ function DraftActions(props: {
           Create did not finish. Retry sends the same request, so no second task is made.
         </p>
       ) : null}
-      <div className="dtp__head">
+      <div className="dtp__head" data-draft-actions>
         <button
           className="btn btn--primary"
           type="button"

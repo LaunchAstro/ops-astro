@@ -90,6 +90,9 @@ function scripted(replies: readonly (() => Promise<Response>)[]): {
     // empty outside the queue, so each case's replies stay the board's.
     const inbox = inboxReply(String(url));
     if (inbox !== undefined) return inbox;
+    // A fresh new-task draft reads who is creating it (its assignee); it is
+    // answered with nobody, outside the script.
+    if (String(url).endsWith('/team/list')) return json({ ok: true, you: 'nobody', people: [] })();
     calls.push(String(url));
     const reply = replies[Math.min(index, replies.length - 1)];
     index += 1;
@@ -210,11 +213,10 @@ describe('the six read outcomes, in the mounted app', () => {
 
     // Create a task, which reloads the board. The reload is the read that
     // fails, so the rows on screen are now the previous read's. The quick-add
-    // opens the draft (U112); its guessed category is cleared, so one write.
+    // opens the draft (U112), empty but for the name, so one write.
     await view.click('[data-projects-new-task]');
     await view.type('#panel-draft-name', 'Anything at all');
     await settle();
-    await view.choose('#panel-draft-category', '');
     await view.click('[data-draft="create"]');
     await settle();
     await settle();

@@ -58,12 +58,17 @@ function partReceipt(to: string, body: Sent['body']): Response {
   return json({ recordId: NEW_ID, revision: Number(body['expectedRevision']) + 1, detail: {} });
 }
 
+const TEAM_REFUSED = { refused: true, code: 'NOT_FOUND', names: [], fixes: [] };
+
 /** A server that answers a create with a new task, and refuses the paths in `refuse`. */
 export function server(refuse: readonly string[] = [], unknownCreates = 0) {
   const sent: Sent[] = [];
   let unknown = unknownCreates;
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const to = String(url).replace(/^.*?(\/[a-z]+\/[a-z_]+)$/u, '$1');
+    // A fresh draft reads who is creating it: a read, not what the draft sends.
+    // Refused here, so the draft stays unassigned.
+    if (to === '/team/list') return Promise.resolve(json(TEAM_REFUSED, 404));
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Sent['body'];
     sent.push({ to, body });
     if (to === '/tag/list') {
@@ -134,20 +139,14 @@ export async function draft(
 
 export type View = Awaited<ReturnType<typeof draft>>['view'];
 
+/** Fills what New task shows: the name, due date, estimate, a subtask and the description. */
 export const fill = async (view: View): Promise<void> => {
   await typeInto(view, '#panel-draft-name', 'New brief');
   await view.type('#panel-draft-due', '2026-10-09');
   await view.choose('#panel-draft-estimate', '60');
-  for (const tag of ['legal', 'Launch']) {
-    // eslint-disable-next-line no-await-in-loop -- one keystroke at a time
-    await typeInto(view, '#panel-draft-tags', tag);
-    // eslint-disable-next-line no-await-in-loop -- one keystroke at a time
-    await press(view, '#panel-draft-tags', 'Enter');
-  }
   await typeInto(view, '#panel-draft-steps', 'Call the client');
   await press(view, '#panel-draft-steps', 'Enter');
-  await typeInto(view, '#panel-draft-time', '30m');
-  await typeInto(view, '#panel-draft-note', 'From the kickoff call.');
+  await typeInto(view, '#panel-draft-description', 'From the kickoff call.');
 };
 
 export const valueOf = (view: View, selector: string): string =>

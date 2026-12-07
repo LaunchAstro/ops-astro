@@ -18,16 +18,17 @@ it.each(['business', 'person', 'signout'] as const)(
   '%s departure retires a newly kept current draft through an A-to-B-to-A return when removal is refused',
   async (departure) => {
     const server = new OrderedCreateServer();
-    server.lose('/task/comment', 'after');
-    const app = await open(server, seeded({ note: 'Prior owner private note' }));
+    // The subtask's create (the second) is lost after it commits, so the draft stays held.
+    server.lose('/task/create', 'after', 2);
+    const app = await open(server, seeded({ steps: ['Prior owner private step'] }));
     await file(app);
     await app.view.type('#panel-draft-name', 'Prior owner pending draft');
     await submit(app);
     expect(server.parents).toHaveLength(1);
-    expect(server.commands('/task/comment')).toHaveLength(1);
+    expect(server.commands('/task/create')).toHaveLength(2);
     const raw = app.storage.getItem(DRAFT_KEY);
     expect(raw).not.toBeNull();
-    expect(raw).toContain('Prior owner private note');
+    expect(raw).toContain('Prior owner private step');
     const remove = app.storage.removeItem.bind(app.storage);
     const removals: string[] = [];
     app.storage.removeItem = (key) => {
@@ -51,15 +52,15 @@ it.each(['business', 'person', 'signout'] as const)(
     server.person('draft-entry@example.test');
     const next = await reload(server, away);
     expect(next.view.find('#panel-draft-name')).toHaveProperty('value', '');
-    expect(next.view.find('#panel-draft-note')).toHaveProperty('value', '');
+    expect(next.view.all('[data-draft-step]')).toHaveLength(0);
     expect(next.view.find('[data-draft-panel]')?.textContent).not.toContain(
-      'Prior owner private note',
+      'Prior owner private step',
     );
     expect(next.view.find('[data-draft-panel]')?.textContent).not.toContain(
       'Prior owner pending draft',
     );
     expect(server.parents).toHaveLength(1);
-    expect(server.commands('/task/comment')).toHaveLength(1);
+    expect(server.commands('/task/create')).toHaveLength(2);
     expect(server.writes()).toHaveLength(2);
   },
 );

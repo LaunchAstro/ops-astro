@@ -29,6 +29,7 @@ export type DraftDetails = {
   readonly description?: string;
   readonly agent_brief?: string;
   readonly priority?: number;
+  readonly page_link?: string;
 };
 export type DraftBody = {
   readonly fields: {
@@ -96,6 +97,7 @@ function detailsOf(draft: TaskDraft): DraftDetails {
     ...(description === '' ? {} : { description }),
     ...(brief === '' ? {} : { agent_brief: brief }),
     ...(draft.priority === null ? {} : { priority: draft.priority }),
+    ...(draft.pageLink === null ? {} : { page_link: draft.pageLink }),
   };
 }
 
@@ -103,6 +105,7 @@ const DETAIL_LABELS: Readonly<Record<keyof DraftDetails, string>> = {
   description: 'the description',
   agent_brief: 'the agent brief',
   priority: 'the priority',
+  page_link: 'the page link',
 };
 
 /** A refused client or project stops Create: nothing more is written outside the task's scope. */

@@ -52,7 +52,7 @@ function server() {
         };
       });
     }
-    // New task from a task is prefilled from it (U112): its project and category parts land.
+    // A category or project part, should a draft carry one, lands.
     if (/\/task\/(?:move|set_category)$/u.test(where))
       return Promise.resolve(json({ recordId: NEW_ID, revision: 2, detail: {} }));
     if (where.endsWith('/person/list')) return Promise.resolve(json({ ok: true, persons: [] }));
@@ -224,7 +224,7 @@ const unavailableStores = [
 
 describe('an edited draft survives door remounts without browser storage', () => {
   it.each(unavailableStores)(
-    '$name storage keeps the edits and original page across doors and close',
+    '$name storage keeps the edits across doors and close',
     async ({ storage: makeStorage }) => {
       const api = server();
       const storage = makeStorage();
@@ -233,22 +233,23 @@ describe('an edited draft survives door remounts without browser storage', () =>
       );
       await view.click('[data-file="Site health"]');
       await view.type('#panel-draft-name', 'Kept name');
-      await view.type('#panel-draft-note', 'Kept note');
+      await view.type('#panel-draft-description', 'Kept description');
+      await view.choose('#panel-draft-category', 'seo');
       const first = view.find('[data-draft-panel]');
       await view.click('[data-file="Inbox"]');
       expect(view.find('[data-draft-panel]')).not.toBe(first);
       expect(valueOf(view, '#panel-draft-name')).toBe('Kept name');
-      expect(valueOf(view, '#panel-draft-note')).toBe('Kept note');
+      expect(valueOf(view, '#panel-draft-description')).toBe('Kept description');
       expect(valueOf(view, '#panel-draft-category')).toBe('seo');
-      expect(view.find('[data-draft-admission]')?.textContent).toContain('filed from Site health');
       await view.click('[data-dock-x]');
       expect(view.find('[data-draft-panel]')).toBeNull();
       await view.click('[data-file="Inbox"]');
       expect(valueOf(view, '#panel-draft-name')).toBe('Kept name');
       await view.click('[data-draft="cancel"]');
       await view.click('[data-file="Inbox"]');
+      // A fresh draft takes nothing from the door's page.
       expect(valueOf(view, '#panel-draft-name')).toBe('');
-      expect(valueOf(view, '#panel-draft-category')).toBe('branding');
+      expect(valueOf(view, '#panel-draft-category')).toBe('');
       expect(api.creates).toHaveLength(0);
     },
   );
@@ -290,7 +291,7 @@ describe('owner changes clear drafts without browser storage', () => {
       );
       await view.click('[data-file="Inbox"]');
       expect(valueOf(view, '#panel-draft-name')).toBe('');
-      expect(valueOf(view, '#panel-draft-category')).toBe('branding');
+      expect(valueOf(view, '#panel-draft-category')).toBe('');
     },
   );
 });

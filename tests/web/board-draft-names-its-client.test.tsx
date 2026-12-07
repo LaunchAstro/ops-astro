@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A new task filed from a client's board opens a draft filled in with that
-// client, and its one sentence names the client among what was guessed. The
-// client may come from the board's scope (a Clients row door) or from the
-// Client filter chosen on the board. The doors carry the filters the board
-// shows now, not the ones it was opened with, in a panel too.
+// A door on a client's board names that client, from the board's scope (a
+// Clients row door) or from the Client filter chosen on the board. The doors
+// carry the filters the board shows now, not the ones it was opened with, in a
+// panel too. The draft it opens no longer takes the client: New task opens
+// with the client blank, picked by hand.
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -84,7 +84,7 @@ async function press(view: Mounted, id: string): Promise<void> {
   await tick();
 }
 
-describe('a draft filed from a client’s board says which client it guessed', () => {
+describe('a door on a client’s board names the client it guessed', () => {
   it('the sentence names the client when the page names nothing else', () => {
     const prefill = prefillOf(
       { from: 'Projects', clientId: NORTH.clientId, clientName: NORTH.name },
@@ -114,7 +114,7 @@ describe('a draft filed from a client’s board says which client it guessed', (
     await view.unmount();
   });
 
-  it('in the App, the draft from a client-scoped board names the client in its sentence', async () => {
+  it('in the App, the draft from a client-scoped board leaves its client blank', async () => {
     const server = new OrderedCreateServer();
     const served = server.fetch;
     server.fetch = (url, init) =>
@@ -127,9 +127,8 @@ describe('a draft filed from a client’s board says which client it guessed', (
       `/projects/?pool=aggregate&client=${NORTH.clientId}`,
     );
     await file(app);
-    expect(app.view.find('[data-draft-admission]')?.textContent).toContain(
-      'client Example Client North',
-    );
+    expect(app.view.find('[data-draft-admission]')).toBeNull();
+    expect(app.view.find('#panel-draft-client')).toHaveProperty('value', '');
   });
 });
 

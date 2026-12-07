@@ -253,6 +253,8 @@ describe.skipIf(serverUrl === undefined)('a plain board’s draft and its client
     const chosen: TaskDraft = {
       ...prefilledDraft(prefillOf({ from: 'Projects' }, new Date())),
       title: 'Draft the bakery newsletter',
+      // Chosen on the draft: New task takes nothing from the page but a name (#2586).
+      category: 'admin',
       clientId: world.clientId,
     };
     const created = await createFromDraft(world, chosen);
@@ -268,6 +270,7 @@ describe.skipIf(serverUrl === undefined)('a plain board’s draft and its client
     const draft: TaskDraft = {
       ...prefilledDraft(prefillOf({ from: 'Projects' }, new Date())),
       title: 'Internal tidy-up',
+      category: 'admin',
     };
     const created = await createFromDraft(world, draft);
     const task = await readBack(world, created.recordId);
