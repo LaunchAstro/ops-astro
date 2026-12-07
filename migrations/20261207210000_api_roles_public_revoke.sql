@@ -22,9 +22,9 @@
 -- The check reads grants to the three roles and to roles they inherit. The
 -- execute Postgres gives `public` on every new function is each definer's own
 -- migration's to revoke (`tests/tenancy/hosted-definer-grants.test.ts` holds
--- that). The defaults are
--- withdrawn for the role running this migration (and the platform's where it
--- may); an object another role makes in `public` later keeps that role's own.
+-- that). The defaults are withdrawn for the role running this migration (and
+-- the platform's where it may); an object another role makes in `public` later
+-- keeps that role's own.
 
 do $$
 begin
