@@ -28,7 +28,10 @@ function server(storage: Storage) {
   /** The attempt kept with the draft when each create arrived. */
   const keptAtSend: (string | null)[] = [];
   const next = { drop: false, refuse: false };
-  const fetch = ((_url: string | URL, init?: RequestInit) => {
+  const fetch = ((url: string | URL, init?: RequestInit) => {
+    // A fresh draft reads who is creating it; refused, it stays unassigned. Not a create.
+    if (String(url).endsWith('/team/list'))
+      return Promise.resolve(json({ refused: true, code: 'NOT_FOUND', names: [], fixes: [] }, 404));
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     const operationId = String(body['operationId']);
     creates.push(operationId);

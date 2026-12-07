@@ -10,7 +10,7 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
-import { json, typeInto, unmountAll } from './perspective-support.tsx';
+import { json, press, typeInto, unmountAll } from './perspective-support.tsx';
 import { dropOtherDrafts } from '../../apps/web/src/screens/task/task-draft.ts';
 import { NEW_ID, NEW_KEY, create, draft, store, type Sent } from './draft-support.tsx';
 
@@ -38,15 +38,14 @@ function server(first: 'pending' | 'unknown') {
       }
       return Promise.resolve(json({ recordId: NEW_ID, revision: 1, detail: { key: NEW_KEY } }));
     }
-    if (to === '/time/log')
-      return Promise.resolve(
-        json({
-          recordId: null,
-          revision: null,
-          detail: { entryId: '77777777-7777-4777-8777-777777777777', minutes: 30 },
-        }),
-      );
-    return Promise.resolve(json({ recordId: NEW_ID, revision: 2, detail: {} }));
+    // The subtask, the draft's one part.
+    return Promise.resolve(
+      json({
+        recordId: '66666666-6666-4666-8666-666666666666',
+        revision: 1,
+        detail: { key: 'Proj-Call-Client' },
+      }),
+    );
   }) as unknown as typeof globalThis.fetch;
   return {
     client: new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch }),
@@ -63,7 +62,8 @@ async function startAndLeave(first: 'pending' | 'unknown', storage: Storage) {
   const api = server(first);
   const opened = await draft({ client: api.client, storage });
   await typeInto(opened.view, '#panel-draft-name', 'New brief');
-  await typeInto(opened.view, '#panel-draft-time', '30m');
+  await typeInto(opened.view, '#panel-draft-steps', 'Call the client');
+  await press(opened.view, '#panel-draft-steps', 'Enter');
   await create(opened.view);
   expect(api.identities()).toHaveLength(1);
   await opened.view.unmount();
@@ -102,9 +102,10 @@ describe('REVIEW-2C1-17b the create identity is kept with the draft', () => {
     await create(again.view);
     const [first, second] = api.identities();
     expect(second).toBe(first);
-    expect(api.sent.findLast((one) => one.to === '/task/create')?.body['fields']).toMatchObject({
-      title: 'New brief',
-    });
+    const last = api.sent.findLast(
+      (one) => one.to === '/task/create' && one.body['parentId'] === undefined,
+    );
+    expect(last?.body['fields']).toMatchObject({ title: 'New brief' });
   });
 });
 

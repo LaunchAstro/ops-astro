@@ -1,22 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The draft's client, stage, priority, description and agent brief (U112).
-// Each change goes to `put` like every other draft field; Create writes the
-// client first, through `task.set_party`, then the rest through
-// `task.set_stage` and `task.update`. There is no project (#2585).
+// The draft's client and stage (U112). Each change goes to `put` like every
+// other draft field; Create writes the client first, through
+// `task.set_party`, then the stage through `task.set_stage`. There is no
+// project (#2585).
 //
-// **The client is chosen here, not on the task.** The draft's own defaults
-// (its category) are content once written, which locks the task's client
-// (S0-5), so a task from a page with no client gets one only on its draft.
+// **The client is chosen here, not on the task.** A task's category is
+// content once written, which locks its client (S0-5), so a task gets its
+// client on its draft.
 //
 // **The client list is read only when wanted**: when the Client select is
-// first focused; until then a page's client is named as the one the draft was
-// filed from. Create never waits on it.
+// first focused. A new draft has no client (#2586): it is picked by hand.
+// Create never waits on the list.
 
 import { useEffect, useState, type ReactElement } from 'react';
 import { TASK_STAGES, type ClientListResult } from '../../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
-import { DraftField } from './DraftField.tsx';
 import type { TaskDraft } from './task-draft.ts';
 import { Select, type Choice } from './DraftSelect.tsx';
 
@@ -31,61 +30,19 @@ const STAGES: readonly Choice[] = TASK_STAGES.list().map((stage) => ({
   id: stage.id,
   title: stage.label,
 }));
-const PRIORITIES: readonly Choice[] = [1, 2, 3, 4].map((value) => ({
-  id: String(value),
-  title: `P${String(value)}`,
-}));
 
-export function DraftDetails(props: Props): ReactElement {
-  const { draft, put } = props;
+export function DraftStage(props: Props): ReactElement {
   return (
-    <>
-      <DraftClient {...props} />
-      <Select
-        id="panel-draft-stage"
-        label="Stage"
-        locked={props.locked}
-        value={draft.stage}
-        choices={STAGES}
-        onChoose={(stage) => {
-          put({ stage });
-        }}
-      />
-      <Select
-        id="panel-draft-priority"
-        label="Priority"
-        locked={props.locked}
-        value={draft.priority === null ? null : String(draft.priority)}
-        choices={PRIORITIES}
-        onChoose={(value) => {
-          put({ priority: value === null ? null : Number(value) });
-        }}
-      />
-      <Words id="panel-draft-description" label="Description" {...props} field="description" />
-      <Words id="panel-draft-brief" label="Agent brief" {...props} field="agentBrief" />
-    </>
-  );
-}
-
-function Words(
-  props: Props & {
-    readonly id: string;
-    readonly label: string;
-    readonly field: 'description' | 'agentBrief';
-  },
-): ReactElement {
-  return (
-    <DraftField id={props.id} label={props.label}>
-      <textarea
-        id={props.id}
-        className="input"
-        readOnly={props.locked}
-        value={props.draft[props.field]}
-        onChange={(event) => {
-          props.put({ [props.field]: event.target.value });
-        }}
-      />
-    </DraftField>
+    <Select
+      id="panel-draft-stage"
+      label="Stage"
+      locked={props.locked}
+      value={props.draft.stage}
+      choices={STAGES}
+      onChoose={(stage) => {
+        props.put({ stage });
+      }}
+    />
   );
 }
 
@@ -111,7 +68,7 @@ function useClients(client: OperationsClient, asked: boolean) {
   return answer;
 }
 
-function DraftClient(props: Props): ReactElement {
+export function DraftClient(props: Props): ReactElement {
   const chosen = props.draft.clientId;
   const [asked, setAsked] = useState(false);
   const answer = useClients(props.client, asked);

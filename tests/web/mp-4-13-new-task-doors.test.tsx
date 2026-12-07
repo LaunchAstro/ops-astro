@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // MP-4-13 x DOCK T-17: the ways into a new task on every page. The dock's
-// Task tab is on the rail with nothing open, and its press opens a draft filed
-// from the page; any `[data-new-task]` control opens the draft through the
-// gesture law, prefilled from the door; and the task open in the panel comes
-// back after a reload (S1, `aa-task-open`).
+// Task tab is on the rail with nothing open, and its press opens a draft;
+// any `[data-new-task]` control opens the draft through the gesture law, empty
+// but for a name typed at the door (none of the page's guesses, nor its
+// client); a kept draft comes back as left whatever door reopens it; and the
+// task open in the panel comes back after a reload (S1, `aa-task-open`).
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
@@ -90,7 +91,7 @@ async function app(
   return view;
 }
 describe('MP-4-13 the dock’s New task is on every page', () => {
-  it('the Projects (to-dos) panel’s head New opens a draft filed from the page, and the rail keeps its doors', async () => {
+  it('the Projects (to-dos) panel’s head New opens a new-task draft, and the rail keeps its doors', async () => {
     const view = await app(store());
     expect(view.host.querySelector(TAB)?.getAttribute('aria-expanded')).toBe('false');
     await view.click('.dock__tab[data-panel="todos"]');
@@ -98,9 +99,8 @@ describe('MP-4-13 the dock’s New task is on every page', () => {
     await view.click('.dpanel[data-panel-id="todos"] [data-act="new"]');
     await tick();
     expect(view.find(`${TASK} [data-draft-panel]`)).not.toBeNull();
-    expect(view.find('[data-draft-admission]')?.textContent).toContain(
-      'Nothing here to guess from: due in 7 days',
-    );
+    expect(view.find('[data-draft-admission]')).toBeNull();
+    expect((view.find('#panel-draft-due') as HTMLInputElement | null)?.value).toBe('');
   });
 });
 const ADA = { businessKey: 'alpha', email: 'ada@example.test' } satisfies Session;
@@ -165,7 +165,7 @@ describe('R07 open-task reload isolation through the App', () => {
 });
 
 describe('MP-4-13 any task-filing control opens the draft through the gesture law', () => {
-  it('a data-new-task door opens the Task panel with a draft prefilled from the door', async () => {
+  it('a data-new-task door opens the Task panel with an empty draft', async () => {
     const view = await app(store());
     const door = document.createElement('button');
     door.dataset['newTask'] = 'Checkout down';
@@ -175,10 +175,8 @@ describe('MP-4-13 any task-filing control opens the draft through the gesture la
     await view.click('main [data-new-task]');
     await tick();
     expect(view.find(`${TASK} [data-draft-panel]`)).not.toBeNull();
-    expect((view.find('#panel-draft-category') as HTMLSelectElement | null)?.value).toBe('seo');
-    expect(view.find('[data-draft-admission]')?.textContent).toContain(
-      'New task, filed from Search. Guessed from “Checkout down”, the Search board',
-    );
+    expect((view.find('#panel-draft-category') as HTMLSelectElement | null)?.value).toBe('');
+    expect(view.find('[data-draft-admission]')).toBeNull();
   });
 });
 
@@ -195,7 +193,7 @@ const doorFor = (
 };
 
 describe('MP-4-13 each door files its own draft', () => {
-  it('a second door replaces an untouched draft’s guesses, client included', async () => {
+  it('neither door’s guesses nor client go on an untouched draft, or out with Create', async () => {
     const view = await app(store());
     const first = doorFor(view, 'A thing', {
       newTaskChannel: 'search',
@@ -211,24 +209,18 @@ describe('MP-4-13 each door files its own draft', () => {
     });
     second.click();
     await tick();
-    expect((view.find('#panel-draft-category') as HTMLSelectElement | null)?.value).toBe(
-      'paid-ads',
-    );
-    expect(view.find('[data-draft-admission]')?.textContent).toContain(
-      'filed from Ads. Guessed from “B thing”, the Ads board',
-    );
+    expect((view.find('#panel-draft-category') as HTMLSelectElement | null)?.value).toBe('');
+    expect((view.find('#panel-draft-client') as HTMLSelectElement | null)?.value).toBe('');
     await typeInto(view, '#panel-draft-name', 'From B');
     await view.click('[data-draft="create"]');
     for (let settle = 0; settle < 8; settle += 1) {
       // eslint-disable-next-line no-await-in-loop -- the chain is one request at a time
       await tick();
     }
-    expect(sent.find((one) => one.to === 'task/set_party')?.body).toMatchObject({
-      fields: { client: '33333333-3333-4333-8333-333333333333' },
-    });
+    expect(sent.map((one) => one.to)).toStrictEqual(['task/create']);
   });
 
-  it('a kept draft reopened from another door still says where it was filed from', async () => {
+  it('a kept draft reopened from another door comes back as left', async () => {
     const view = await app(store());
     const first = doorFor(view, 'A thing', { newTaskChannel: 'search', newTaskLabel: 'Search' });
     first.click();
@@ -238,9 +230,7 @@ describe('MP-4-13 each door files its own draft', () => {
     doorFor(view, 'B thing', { newTaskChannel: 'ads', newTaskLabel: 'Ads' }).click();
     await tick();
     expect((view.find('#panel-draft-name') as HTMLInputElement | null)?.value).toBe('Kept');
-    expect(view.find('[data-draft-admission]')?.textContent).toContain(
-      'filed from Search. Guessed from “A thing”, the Search board',
-    );
+    expect((view.find('#panel-draft-category') as HTMLSelectElement | null)?.value).toBe('');
   });
 });
 

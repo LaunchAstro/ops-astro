@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A new task from the plain board can be given a client. The draft fills in a
-// category on its own, and that write is content (S0-5), so the task's client
-// is locked from birth: the client has to be chosen on the draft, where Create
-// sends it first, before anything that locks it.
+// A new task from the plain board can be given a client. A category, once
+// written, is content (S0-5) and locks the task's client, so the client is
+// chosen on the draft, where Create sends it first, before anything that locks
+// it. New task opens with no client and no category: both are picked by hand.
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -102,11 +102,13 @@ const optionsOf = (view: View, selector: string): readonly string[] =>
   );
 
 describe('a new task from the plain board can be given a client', () => {
-  it('the draft offers the business’s clients and Create sends the chosen one before its defaults', async () => {
+  it('the draft offers the business’s clients and Create sends the chosen one before the category', async () => {
     const server = api();
     const { view, outcome } = await draft({ client: server.client, scope: plainBoard() });
-    expect(valueOf(view, '#panel-draft-category')).toBe('admin');
+    expect(valueOf(view, '#panel-draft-category')).toBe('');
+    expect(valueOf(view, '#panel-draft-client')).toBe('');
     await typeInto(view, '#panel-draft-name', 'Draft the bakery newsletter');
+    await view.choose('#panel-draft-category', 'admin');
     await pick(view, '#panel-draft-client', RIVERBEND);
     expect(optionsOf(view, '#panel-draft-client')).toStrictEqual([
       'No client',
@@ -132,6 +134,9 @@ describe('a new task from the plain board can be given a client', () => {
     const { view } = await draft({ client: server.client, scope: plainBoard() });
     await typeInto(view, '#panel-draft-name', 'Internal tidy-up');
     await create(view);
-    expect(server.sent.map((one) => one.to)).toStrictEqual(['/task/create', '/task/set_category']);
+    // The assignee's read (`team.list`) is the only other request: no client list, no client.
+    expect(server.sent.map((one) => one.to).filter((to) => to !== '/team/list')).toStrictEqual([
+      '/task/create',
+    ]);
   });
 });

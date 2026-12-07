@@ -13,7 +13,7 @@ import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { TaskPanel } from '../../apps/web/src/screens/task/Panel.tsx';
 import { DescriptionField } from '../../apps/web/src/screens/task/Writing.tsx';
 import { TASK_ID, task, tick } from './task-page-stub.tsx';
-import { json, mount, typeInto, unmountAll } from './perspective-support.tsx';
+import { json, mount, press, typeInto, unmountAll } from './perspective-support.tsx';
 import { NEW_ID, NEW_KEY, create, draft, store, type Sent } from './draft-support.tsx';
 import { blur, field, settleWrites } from './writing-support.tsx';
 
@@ -71,7 +71,7 @@ const Panel = (props: { readonly client: OperationsClient; readonly changes: num
 /** The task and its subtask land; the first time.log gets no answer, the next one does. */
 function draftServer() {
   const sent: Sent[] = [];
-  let logs = 0;
+  let children = 0;
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const to = String(url).replace(/^.*?(\/[a-z]+\/[a-z_]+)$/u, '$1');
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Sent['body'];
@@ -79,18 +79,11 @@ function draftServer() {
     if (to === '/task/create' && body['parentId'] === undefined) {
       return Promise.resolve(json({ recordId: NEW_ID, revision: 1, detail: { key: NEW_KEY } }));
     }
-    if (to === '/time/log') {
-      logs += 1;
-      if (logs === 1) return Promise.reject(new TypeError('network down'));
+    // The subtask's first create gets no answer.
+    if (to === '/task/create') {
+      children += 1;
+      if (children === 1) return Promise.reject(new TypeError('network down'));
     }
-    if (to === '/time/log')
-      return Promise.resolve(
-        json({
-          recordId: null,
-          revision: null,
-          detail: { entryId: '77777777-7777-4777-8777-777777777777', minutes: 30 },
-        }),
-      );
     return Promise.resolve(
       json({
         recordId: '66666666-6666-4666-8666-666666666666',
@@ -134,14 +127,18 @@ describe('Create parts and own saves', () => {
     const api = draftServer();
     const opened = await draft({ client: api.client, storage: store() });
     await typeInto(opened.view, '#panel-draft-name', 'New brief');
-    await typeInto(opened.view, '#panel-draft-time', '30m');
+    await typeInto(opened.view, '#panel-draft-steps', 'Call the client');
+    await press(opened.view, '#panel-draft-steps', 'Enter');
     await create(opened.view);
-    expect(opened.view.find('[data-draft-missed]'), 'the time was reported not added').toBeNull();
+    expect(
+      opened.view.find('[data-draft-missed]'),
+      'the subtask was reported not added',
+    ).toBeNull();
     expect(opened.outcome.created).toBeNull();
     await create(opened.view);
-    const logs = api.sent('/time/log').map((one) => one.body['operationId']);
-    expect(logs).toHaveLength(2);
-    expect(logs[1], 'the second Create logged the time under a new id').toBe(logs[0]);
+    const children = api.sent('/task/create', true).map((one) => one.body['operationId']);
+    expect(children).toHaveLength(2);
+    expect(children[1], 'the second Create sent the subtask under a new id').toBe(children[0]);
     expect(opened.outcome.created).toBe(NEW_KEY);
   });
 

@@ -10,6 +10,10 @@ import { readDraft } from '../../apps/web/src/screens/task/task-draft.ts';
 
 afterEach(unmountAll);
 
+/** A fresh draft reads who is creating it; refused, it stays unassigned. Not a create. */
+const TEAM_REFUSED = (): Response =>
+  json({ refused: true, code: 'NOT_FOUND', names: [], fixes: [] }, 404);
+
 function notSent(): never {
   throw new Error('Create was not sent');
 }
@@ -18,7 +22,8 @@ function notSent(): never {
 it('edits accepted during Create are not discarded by its response', async () => {
   let answer: ((response: Response) => void) | undefined;
   const sent: Record<string, unknown>[] = [];
-  const fetch: typeof globalThis.fetch = async (_url, init) => {
+  const fetch: typeof globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith('/team/list')) return TEAM_REFUSED();
     sent.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
     return await new Promise<Response>((resolve) => {
       answer = resolve;
@@ -56,7 +61,8 @@ it('edits accepted during Create are not discarded by its response', async () =>
 it('an edit accepted while draft Create is in flight is not silently discarded', async () => {
   let answer: (response: Response) => void = notSent;
   const bodies: Record<string, unknown>[] = [];
-  const transport: typeof fetch = async (_url, init) => {
+  const transport: typeof fetch = async (url, init) => {
+    if (String(url).endsWith('/team/list')) return TEAM_REFUSED();
     bodies.push(JSON.parse(String(init?.body)));
     return await new Promise<Response>((resolve) => {
       answer = resolve;

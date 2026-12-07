@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// U112 Core 04 2, in the actual App: every Projects board door (the toolbar's
-// New task, the quick-add and the empty board's door) opens the one kept draft
-// with the board's own context: its client and project, the stage it is
-// filtered to, and the priority and category its scope reads as. A door on a
-// board with none of these guesses none of them.
+// U112 Core 04 2: every Projects board door (the toolbar's New task, the
+// quick-add and the empty board's door) carries the board's own context: its
+// client and project, the stage it is filtered to, and the priority and
+// category its scope reads as. A door on a board with none of these guesses
+// none of them. In the actual App the draft a door opens takes none of it:
+// New task opens empty, its client picked by hand.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { json, unmountAll } from './perspective-support.tsx';
@@ -28,6 +29,15 @@ const FILTERS = JSON.stringify([
 ]);
 const STAGE = encodeURIComponent('stage:"Enquiries"');
 const SCOPED = `/projects/?board=${BOARD}&client=${CLIENT}&filters=${encodeURIComponent(FILTERS)}&f=${STAGE}`;
+
+/** What a draft from any door holds before the person picks anything. */
+const BLANK = {
+  clientId: null,
+  boardId: null,
+  stage: null,
+  priority: null,
+  category: null,
+};
 
 const contextOf = (address: string) => {
   const door = document.createElement('button');
@@ -75,7 +85,7 @@ describe('Core 04 2: board doors carry the board’s context into the draft', ()
   });
 });
 
-describe('Core 04 2: in the App, the board doors open the draft with that context', () => {
+describe('Core 04 2: in the App, a board door opens an empty draft', () => {
   // The board admits its reader only when they reach its client, and a door names no client otherwise.
   const reaching = (server: OrderedCreateServer): OrderedCreateServer => {
     const inner = server.fetch;
@@ -86,31 +96,15 @@ describe('Core 04 2: in the App, the board doors open the draft with that contex
     return server;
   };
 
-  it('the toolbar’s New task opens the kept draft with that context', async () => {
+  it('the toolbar’s New task on a filtered client board takes none of its context', async () => {
     const app = await open(reaching(new OrderedCreateServer()), draftTab(), SCOPED);
     await file(app);
     // A fresh draft is kept from its first edit.
-    await app.view.type('#panel-draft-name', 'Filed from the toolbar');
-    expect(readDraft(app.storage, PERSON)).toMatchObject({
-      clientId: CLIENT,
-      boardId: null,
-      stage: 'enquiries',
-      priority: 2,
-      category: 'seo',
-    });
-  });
-
-  it('a name typed after opening the draft keeps the board context', async () => {
-    const app = await open(reaching(new OrderedCreateServer()), draftTab(), SCOPED);
-    await file(app);
     await app.view.type('#panel-draft-name', 'Typed on a filtered board');
     await drain(app);
     expect(readDraft(app.storage, PERSON)).toMatchObject({
       title: 'Typed on a filtered board',
-      clientId: CLIENT,
-      boardId: null,
-      stage: 'enquiries',
-      priority: 2,
+      ...BLANK,
     });
   });
 });
@@ -141,7 +135,7 @@ describe('a client’s project board, at the address the app writes for it', () 
     return server;
   };
 
-  it('every door files the draft on the project’s own client', async () => {
+  it('every door names the project’s own client; the draft leaves it blank', async () => {
     expect(ADDRESS).not.toContain('client=');
     const app = await open(serving(new OrderedCreateServer()), draftTab(), ADDRESS);
     await drain(app);
@@ -151,7 +145,7 @@ describe('a client’s project board, at the address the app writes for it', () 
       );
     await file(app);
     await app.view.type('#panel-draft-name', 'Filed on the client’s project');
-    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT, boardId: null });
+    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: null, boardId: null });
   });
 });
 
@@ -230,7 +224,7 @@ describe('a client’s empty project board, after a live change or a board denia
     expect(door()?.dataset['newTaskClientName']).toBeUndefined();
   });
 
-  it('a live change of the project’s client moves New task onto the new client', async () => {
+  it('a live change of the project’s client moves the doors onto the new client', async () => {
     const { app, at, door, invalidate } = await onEmptyProject();
     Object.assign(at, { client: CLIENT_B, name: 'Client B' });
     await invalidate();
@@ -238,6 +232,6 @@ describe('a client’s empty project board, after a live change or a board denia
     expect(door()?.dataset['newTaskClientName']).toBe('Client B');
     await file(app);
     await app.view.type('#panel-draft-name', 'Filed on the project’s new client');
-    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: CLIENT_B, boardId: null });
+    expect(readDraft(app.storage, PERSON)).toMatchObject({ clientId: null, boardId: null });
   });
 });

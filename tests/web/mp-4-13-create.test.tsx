@@ -2,14 +2,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // MP-4-13's Create (CS-4.37, DN-03, DN-05): the task first, then every part
-// on the draft by its own command, the client only from the page's scope, one
-// create per attempt; and the close that stops this person's running timer
+// on the draft by its own command, no client unless one is picked (never the
+// page's), one create per attempt; and the close that stops this person's running timer
 // (TR-S-PI6-4). The draft itself is mp-4-13-draft.test.tsx.
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TASK_ID, tick } from './task-page-stub.tsx';
-import { mount, press, typeInto, unmountAll } from './perspective-support.tsx';
+import { mount, typeInto, unmountAll } from './perspective-support.tsx';
 import { panel, serving } from './panel-fields-support.tsx';
 import {
   Host,
@@ -26,44 +26,17 @@ import {
 afterEach(unmountAll);
 
 function expectParts(sent: readonly Sent[]): void {
-  expect(sent.map((one) => one.to)).toStrictEqual([
-    '/task/create',
-    '/task/set_party',
-    '/task/comment',
-    '/tag/list',
-    '/task/add_tag',
-    '/tag/create',
-    '/task/add_tag',
-    '/task/create',
-    '/time/log',
-  ]);
+  expect(sent.map((one) => one.to)).toStrictEqual(['/task/create', '/task/update', '/task/create']);
   expect(sent[0]?.body).toMatchObject({
     fields: { title: 'New brief', due: '2026-10-09', estimated_minutes: 60 },
     board: null,
   });
   expect(sent[1]?.body).toMatchObject({
     recordId: NEW_ID,
-    fields: { client: '11111111-1111-4111-8111-111111111111' },
+    fields: { description: 'From the kickoff call.' },
     expectedRevision: 1,
   });
-  expect(sent[2]?.body).toMatchObject({
-    recordId: NEW_ID,
-    body: 'From the kickoff call.',
-    audience: 'internal',
-    commentType: 'note',
-    expectedRevision: 2,
-  });
-  expect(sent[4]?.body).toMatchObject({
-    recordId: NEW_ID,
-    tagId: '44444444-4444-4444-8444-444444444444',
-  });
-  expect(sent[5]?.body).toMatchObject({ name: 'Launch' });
-  expect(sent[6]?.body).toMatchObject({
-    recordId: NEW_ID,
-    tagId: '55555555-5555-4555-8555-555555555555',
-  });
-  expect(sent[7]?.body).toMatchObject({ fields: { title: 'Call the client' }, parentId: NEW_ID });
-  expect(sent[8]?.body).toMatchObject({ taskId: NEW_ID, duration: '30m' });
+  expect(sent[2]?.body).toMatchObject({ fields: { title: 'Call the client' }, parentId: NEW_ID });
 }
 
 describe('MP-4-13 CS-4.37 Create writes a real task', () => {
@@ -84,9 +57,12 @@ describe('MP-4-13 CS-4.37 Create writes a real task', () => {
 });
 
 describe('MP-4-13 CS-4.37 the client, the list and the retry', () => {
-  it('the client comes from the page’s scope, or is left empty: never a fixed client', async () => {
+  it('the page’s client is not put on the draft, nor any fixed client', async () => {
     const { client, sent } = server();
-    const { view } = await draft({ client });
+    const { view } = await draft({
+      client,
+      scope: { clientId: '11111111-1111-4111-8111-111111111111', from: 'Client A' },
+    });
     await typeInto(view, '#panel-draft-name', 'No client here');
     await create(view);
     expect(sent.map((one) => one.to)).toStrictEqual(['/task/create']);
@@ -103,14 +79,13 @@ describe('MP-4-13 CS-4.37 the client, the list and the retry', () => {
   });
 
   it('a part refused after the task exists is named, and the task is not created twice', async () => {
-    const { client, sent } = server(['/task/add_tag']);
+    const { client, sent } = server(['/task/update']);
     const storage = store();
     const { view, outcome } = await draft({ client, storage });
     await typeInto(view, '#panel-draft-name', 'New brief');
-    await typeInto(view, '#panel-draft-tags', 'Legal');
-    await press(view, '#panel-draft-tags', 'Enter');
+    await typeInto(view, '#panel-draft-description', 'Legal review first.');
     await create(view);
-    expect(view.find('[data-draft-missed]')?.textContent).toContain('the tag Legal');
+    expect(view.find('[data-draft-missed]')?.textContent).toContain('the description');
     expect(outcome.created).toBeNull();
     expect(storage.length).toBe(0);
     await view.click('[data-draft="open-created"]');

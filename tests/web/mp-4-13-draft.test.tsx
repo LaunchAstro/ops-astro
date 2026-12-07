@@ -9,8 +9,8 @@
 // task in it, while this person's timer runs stops and logs it (TR-S-PI6-4).
 //
 // The commands themselves (their rules, refusals, audit and isolation) are
-// the server suites for `task.create`, `task.set_party`, the tag commands,
-// `time.log` and `task.comment`; these prove what the draft sends.
+// the server suites for `task.create`, `task.set_party`, `task.update` and
+// the subtask's `task.create`; these prove what the draft sends.
 //
 // This suite: the door, the name, and the draft kept per person; Create and
 // the timer are mp-4-13-create.test.tsx.
@@ -39,11 +39,10 @@ describe('MP-4-13 the head’s New task opens a draft', () => {
     expect(asked.count).toBe(1);
   });
 
-  it('the draft says where it was filed from, and nothing is stored until Create', async () => {
+  it('the draft opens on its name, with no sentence about where it was filed from', async () => {
     const { view } = await draft();
-    expect(view.find('[data-draft-admission]')?.textContent).toBe(
-      'New task, filed from Budget pacing fix. Nothing is stored until Create.',
-    );
+    expect(view.find('[data-draft-admission]')).toBeNull();
+    expect(view.text()).not.toContain('Budget pacing fix');
     expect(document.activeElement?.id).toBe('panel-draft-name');
   });
 });
@@ -82,14 +81,10 @@ describe('MP-4-13 draft kept until create or cancel', () => {
     expect(valueOf(again.view, '#panel-draft-name')).toBe('New brief');
     expect(valueOf(again.view, '#panel-draft-due')).toBe('2026-10-09');
     expect(valueOf(again.view, '#panel-draft-estimate')).toBe('60');
-    expect(
-      again.view.all('[data-draft-tag]').map((chip) => (chip as HTMLElement).dataset['draftTag']),
-    ).toStrictEqual(['legal', 'Launch']);
     expect(again.view.all('[data-draft-step]').map((row) => row.textContent)).toStrictEqual([
       'Call the client',
     ]);
-    expect(valueOf(again.view, '#panel-draft-time')).toBe('30m');
-    expect(valueOf(again.view, '#panel-draft-note')).toBe('From the kickoff call.');
+    expect(valueOf(again.view, '#panel-draft-description')).toBe('From the kickoff call.');
   });
 
   it('Cancel discards the draft on purpose', async () => {

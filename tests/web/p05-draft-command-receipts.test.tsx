@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+//
+// Each part's receipt is checked before the next part is sent. New task no
+// longer draws tags, a note or time, so these drafts are seeded as a Create
+// already under way, which keeps the parts it was sent with.
 import { afterEach, expect, it } from 'vitest';
 import {
   ASSIGNEE,
@@ -9,7 +13,7 @@ import {
   closeAll,
   file,
   open,
-  seeded,
+  underWay,
   submit,
 } from './p05-draft-create-support.ts';
 afterEach(closeAll);
@@ -39,7 +43,7 @@ it.each([
   async ({ fields, path, occurrence }) => {
     const server = new OrderedCreateServer();
     server.lose(path, 'after', occurrence);
-    const app = await open(server, seeded({ ...parentFields, ...fields }));
+    const app = await open(server, underWay({ ...parentFields, ...fields }));
     await file(app);
     await submit(app);
     const stored = JSON.parse(app.storage.getItem(DRAFT_KEY)!) as {
@@ -97,7 +101,7 @@ it.each([
         : receipt;
     const app = await open(
       server,
-      seeded({
+      underWay({
         ...parentFields,
         tags: ['Typed tag'],
         steps: ['Child'],
