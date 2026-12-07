@@ -55,12 +55,16 @@ alter default privileges in schema public grant all on functions to anon, authen
 /** The only API-role grants the contract names: the Realtime receive checks. */
 const KEPT = ['ops_carry_may_join(text) authenticated', 'ops_live_may_receive(text) authenticated'];
 
-/** Every grant in `public` naming an API role, as `<object> <role>`; functions by signature. */
+/** Every grant in `public` naming an API role, as `<object> <role>`: columns as `<table>.<column>`, routines by signature. */
 const API_ROLE_GRANTS = `
   select o.name || ' ' || pg_get_userbyid(a.grantee) as grant
     from (select c.oid::regclass::text as name, coalesce(c.relacl, acldefault((case when c.relkind = 'S' then 's' else 'r' end)::"char", c.relowner)) as acl
             from pg_class c join pg_namespace n on n.oid = c.relnamespace
-           where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'S')
+           where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+          union all
+          select c.oid::regclass::text || '.' || quote_ident(t.attname), t.attacl
+            from pg_attribute t join pg_class c on c.oid = t.attrelid join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and t.attnum > 0 and not t.attisdropped and t.attacl is not null
           union all
           select p.oid::regprocedure::text, coalesce(p.proacl, acldefault('f', p.proowner))
             from pg_proc p join pg_namespace n on n.oid = p.pronamespace
