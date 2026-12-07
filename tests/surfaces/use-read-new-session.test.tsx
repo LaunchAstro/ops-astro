@@ -6,12 +6,13 @@
 // the read starts again for it as a reread does: its last answer stays drawn
 // as `previous` on a page that keeps it, and the new session's answer replaces
 // it. A grant or dependency that changed with the session carries nothing, the
-// carried answer is never kept for the new session, and a denial drops it.
+// carried answer is never kept for the new session, it reads as a reread (not
+// a first read) in every frame, and a denial drops it.
 
 // @vitest-environment jsdom
 import { act, Profiler, type ReactElement } from 'react';
 import { afterEach, expect, it } from 'vitest';
-import { useRead } from '../../apps/web/src/data/use-read.ts';
+import { opensRead, useRead } from '../../apps/web/src/data/use-read.ts';
 import { KeptReads, KeptReadsContext, useKeptReads } from '../../apps/web/src/data/kept-reads.ts';
 import { RecordState } from '../../apps/web/src/views/record-state.tsx';
 import type { CallResult } from '../../apps/web/src/operations/client.ts';
@@ -62,9 +63,12 @@ function Reader(props: { grantKey: string; scope: string; at: Server }): ReactEl
     keep: `rows ${props.scope}`,
   });
   return (
-    <RecordState state={state} subject="rows" keep>
-      {(value) => <p>{value.rows.join(',')}</p>}
-    </RecordState>
+    <>
+      <i>{opensRead(state) ? 'opens a read' : 'reads again'}</i>
+      <RecordState state={state} subject="rows" keep>
+        {(value) => <p>{value.rows.join(',')}</p>}
+      </RecordState>
+    </>
   );
 }
 
@@ -125,6 +129,16 @@ it('a new session alone reads again, keeping the last answer drawn until the new
   );
   expect(view.text()).toContain('new-session-row');
   expect(seen.store?.kept(ADA, 'rows client-a')).not.toBeNull();
+});
+
+it('the carried answer reads as a reread in every frame, as the render before the effect drew it', async () => {
+  const { at, seen, view, tab } = await answered();
+  const before = seen.frames.length;
+  await view.render(tab(ADA, 'sid-new', 'client-a'));
+  const carried = seen.frames.slice(before);
+  expect(carried.length).toBeGreaterThan(1);
+  expect(carried.filter((frame) => !frame.includes('reads again'))).toEqual([]);
+  await at.answer(rows('new-session-row'));
 });
 
 it('a new session whose read is refused drops the carried answer', async () => {
