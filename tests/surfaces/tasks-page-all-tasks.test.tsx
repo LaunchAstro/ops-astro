@@ -15,6 +15,7 @@ import type { ProjectRow } from '../../packages/ui/src/board/projects.ts';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { ROUTES, matchRoute } from '../../apps/web/src/routes.ts';
+import { canonicalOf } from '../../apps/web/src/legacy.ts';
 import { SECTIONS } from '../../apps/web/src/manifest.ts';
 import { PANELS } from '../../apps/web/src/panels.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
@@ -202,7 +203,7 @@ describe('a task on no board with no assignee shows on the Tasks page', () => {
   });
 });
 
-describe('the section reads Tasks at its old address', () => {
+describe('the section reads Tasks at its own address', () => {
   it('names the page, its rail section, its tab and the dock tab Tasks', () => {
     expect(section().label).toBe('Tasks');
     expect(section().tabs[0]?.label).toBe('Tasks');
@@ -210,9 +211,10 @@ describe('the section reads Tasks at its old address', () => {
     expect(PANELS.todos?.label).toBe('Tasks');
   });
 
-  it('keeps /projects/ as the page’s address, so an old link still lands', () => {
-    expect(matchRoute('/projects/')?.id).toBe('agency:projects-board');
-    expect(section().path).toBe('/projects/');
+  it('serves the page at /tasks/, and an old /projects/ link forwards there', () => {
+    expect(matchRoute('/tasks/')?.id).toBe('agency:projects-board');
+    expect(section().path).toBe('/tasks/');
+    expect(canonicalOf('/projects/')).toBe('/tasks/');
   });
 });
 

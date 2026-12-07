@@ -100,7 +100,7 @@ describe('the screens with nothing to draw', () => {
       'No screen is registered at /nowhere/.',
     );
     const way = empty?.querySelector('.empty__action a.sb__addr');
-    expect(way?.getAttribute('href')).toBe('/projects/');
+    expect(way?.getAttribute('href')).toBe('/tasks/');
     expect(way?.textContent).toBe('Go to Tasks');
     await view.unmount();
   });

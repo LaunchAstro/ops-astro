@@ -530,7 +530,7 @@ describe('the business an interrupted address belonged to', () => {
     await signInAgain(view);
 
     expect(sessions.session?.businessKey).toBe('alpha');
-    expect(seen.at(-1)).toBe('/projects/');
+    expect(seen.at(-1)).toBe('/tasks/');
     expect(view.text()).not.toContain('The bravo task called TSK-1');
 
     const notice = view.find('[data-notice="other-business"]');

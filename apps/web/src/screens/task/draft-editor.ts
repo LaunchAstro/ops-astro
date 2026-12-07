@@ -60,8 +60,7 @@ export function useKeptDraft(props: DraftEditorProps) {
   const { storage, person } = props;
   const typed = props.scope.prefill?.title ?? '';
   const [draft, setDraft] = useState<TaskDraft>(() => openedDraft(props));
-  // The create's identity, kept across an unknown outcome and a remount until
-  // its own retry settles it or Cancel drops the draft.
+  // The create's identity, kept across an unknown outcome and a remount until settled or cancelled.
   const [attempt, setAttempt] = useState<Attempt | null>(() => readAttempt(storage, person));
   const name = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -78,9 +77,8 @@ export function useKeptDraft(props: DraftEditorProps) {
     setAttempt(null);
     keepDraft(storage, person, merged);
   };
-  // Stored before Create goes out, with each part's id and count as it goes;
-  // cleared once its outcome is known. A new attempt storage would not keep is
-  // not taken up, so a reload cannot bring back the draft without it.
+  // Stored before Create goes out, with each part's id and count; cleared once its outcome is
+  // known. An attempt storage refuses is not taken up: a reload could not bring the draft back.
   const begin = (next: Attempt, sent: TaskDraft = draft): boolean => {
     const taken = keepDraft(storage, person, sent, next) || attempt !== null;
     if (taken) setAttempt(next);
