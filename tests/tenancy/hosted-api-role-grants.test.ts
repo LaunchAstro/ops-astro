@@ -157,14 +157,17 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
     }
   });
 
-  // A grant the revokes by name do not reach still stops the migration: planted, then rolled back.
+  // A grant the revokes by name do not reach still stops the migration: planted,
+  // then rolled back whatever the migration does.
   it('fails the revoke where an API role inherits a role granted a public table', async () => {
+    const reader = `planted_api_reader_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     await expect(
       db.admin.transaction(async (execute) => {
-        await execute(`create role planted_api_reader nologin;
-                       grant select, truncate on public.businesses to planted_api_reader;
-                       grant planted_api_reader to anon`);
+        await execute(`create role ${reader} nologin;
+                       grant select, truncate on public.businesses to ${reader};
+                       grant ${reader} to anon`);
         await execute(REVOKE);
+        throw new Error('the migration ran');
       }),
     ).rejects.toThrow(/an API role is still named on a public table, sequence or function/u);
   });
