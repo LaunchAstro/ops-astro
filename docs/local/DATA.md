@@ -846,7 +846,7 @@ when, the link to the request, the providers and the outcome (`applied` or the
 refusal's code), with who recorded it. Select and insert only; written once.
 Tenancy-keyed with the restrictive policy.
 
-### A client's record (20261208020000, #2642)
+### A client's record (20261208100000, #2642)
 
 Each client has a `records` row of the business's `client` type (origin
 `preset`) sharing the client's id; the `clients` row stays the anchor that

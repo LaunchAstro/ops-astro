@@ -2,7 +2,7 @@
 //
 // A client's record changed (#2642): the `client` record sharing the client's
 // id, changed by `record.update`
-// (migration 20261208020000). The client row is the anchor: it is locked
+// (migration 20261208100000). The client row is the anchor: it is locked
 // first, as `client.archive` locks it, so an archive and an edit never cross,
 // and an archived client's record reads and never changes.
 //

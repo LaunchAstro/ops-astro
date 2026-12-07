@@ -3,7 +3,7 @@
 // The `agency` preset's client fields (#2642; roadmap#980 answer 4, the full
 // roadmap list): each field's format, its place in the record's layout, and
 // whether the record shows its history. The field rows themselves are written
-// by migration 20261208020000 (`client_record_type`), and
+// by migration 20261208100000 (`client_record_type`), and
 // `tests/records/client-record-fields.test.ts` holds this list and those rows
 // alike.
 //

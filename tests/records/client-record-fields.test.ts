@@ -3,7 +3,7 @@
 //
 // #2642: the client preset's fields, held two ways, are one list. The code
 // (`client-fields.ts`) gives each its format and layout place; migration
-// 20261208020000 writes the field rows. And each format's check: the value a
+// 20261208100000 writes the field rows. And each format's check: the value a
 // person types is stored as the field means it, or refused with a sentence
 // saying what the field takes. No database.
 
@@ -18,7 +18,7 @@ import {
   showsHistory,
 } from '../../packages/core-records/src/clients/client-fields.ts';
 
-const MIGRATION = readFileSync('migrations/20261208020000_client_records.sql', 'utf8');
+const MIGRATION = readFileSync('migrations/20261208100000_client_records.sql', 'utf8');
 
 /** The `(key, label, value_type)` rows of the migration's field list. */
 const migrated = [...MIGRATION.matchAll(/^\s*\('([a-z_]+)', '([^']+)', '([a-z]+)'\)/gmu)].map(

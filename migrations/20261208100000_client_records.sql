@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- 20261208020000 client records (#2642, spec #2641; roadmap#980 answers 1 and 4).
+-- 20261208100000 client records (#2642, spec #2641; roadmap#980 answers 1 and 4).
 --
 -- A client's facts live in a record of the `agency` preset's `client` type
 -- that shares the client's id (CS-7.7, RC-1). The `clients` row stays the

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #2642's part of the restricted-calls contract (20261208020000): each changed
+// #2642's part of the restricted-calls contract (20261208100000): each changed
 // field of a client record, its old and new value, and the one function that
 // installs the client type. Gathered with the other parts in
 // `restricted-calls-mandates.ts` and spread into the main lists; the seeds are

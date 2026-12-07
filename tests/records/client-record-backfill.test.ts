@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #2642: migration 20261208020000 on a business installed before it. A
+// #2642: migration 20261208100000 on a business installed before it. A
 // client made before the migration gets its record (sharing its id, of the
 // `client` type with the preset's fields), one made after gets its record
 // with it, and the migration's data statements run a second time change
@@ -22,7 +22,7 @@ import {
 import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';
 
 const ALL = readMigrations('migrations');
-const CLIENT_RECORDS = '20261208020000';
+const CLIENT_RECORDS = '20261208100000';
 const BEFORE = ALL.filter((m) => m.version < CLIENT_RECORDS);
 const MIGRATION = ALL.find((m) => m.version.startsWith(CLIENT_RECORDS));
 
