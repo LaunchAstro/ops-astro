@@ -153,6 +153,8 @@ export function useKept<T>(grantKey: string, key: string | undefined) {
   const [seed] = useState(() => look(store, grantKey));
   return {
     seed,
+    /** The grant's and session's store this render: a new one marks a new reader (`reader.ts`). */
+    store,
     from: (under: string): Settled<T> | undefined => look(current.current, under) ?? undefined,
     keeper: () => {
       const held = key === undefined ? null : current.current;

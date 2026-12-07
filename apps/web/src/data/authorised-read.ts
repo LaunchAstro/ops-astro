@@ -32,6 +32,7 @@ import {
   type CallResult,
   type WireRefusal,
 } from '../operations/client.ts';
+import { rereading } from './reader.ts';
 
 /**
  * What a read is, before anything draws it: one member per outcome.
@@ -102,6 +103,13 @@ export interface AuthorisedReadOptions<T> {
    * between it and the next answer. It must be this grant's and settled.
    */
   readonly from?: ReadState<T> | undefined;
+  /**
+   * The answer to keep drawn while this projection's first read is in flight,
+   * as a reread keeps one (`reader.ts`, #2634): the same grant and dependencies
+   * read again for a new provider session. Never kept; the first answer
+   * replaces it, and a denial or an outage drops it.
+   */
+  readonly previous?: T | null | undefined;
 }
 
 /**
@@ -120,6 +128,8 @@ export class AuthorisedRead<T> {
   #state: ReadState<T>;
   /** Holding a kept answer no read of this projection has answered yet. */
   #quiet: boolean;
+  /** Every state this projection has held, so a hook can tell its answers from another's. */
+  readonly #published = new WeakSet<ReadState<T>>();
 
   constructor(options: AuthorisedReadOptions<T>) {
     this.#options = options;
@@ -127,7 +137,19 @@ export class AuthorisedRead<T> {
     this.#quiet =
       (from?.outcome === 'ready' || from?.outcome === 'empty') &&
       from.grantKey === options.grantKey;
-    this.#state = this.#quiet && from !== undefined ? from : initialState<T>(options.grantKey);
+    const previous = options.previous ?? null;
+    this.#state =
+      this.#quiet && from !== undefined
+        ? from
+        : previous === null
+          ? initialState<T>(options.grantKey)
+          : rereading(previous, options.grantKey);
+    this.#published.add(this.#state);
+  }
+
+  /** Whether `state` is one this projection held: its opening state or one it published. */
+  published(state: ReadState<T>): boolean {
+    return this.#published.has(state);
   }
 
   /**
@@ -252,6 +274,7 @@ export class AuthorisedRead<T> {
   #publish(state: ReadState<T>): void {
     this.#quiet = false;
     this.#state = state;
+    this.#published.add(state);
     this.#options.onState(state);
   }
 }
