@@ -19,7 +19,7 @@ import { enrol, grantTo, installSpine, type Member } from './fixture.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
-import type { TaskTodosResult } from '../../packages/core-wire/src/index.ts';
+import type { TaskBoardResult } from '../../packages/core-wire/src/index.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -73,14 +73,15 @@ describe.skipIf(serverUrl === undefined)('a new task starts Active (#2582)', () 
       )
     )[0];
 
-  const reviewMoves = async (business: string, who: Member): Promise<readonly string[]> => {
+  /** How the board draws the task: its state's key and whose move (the Review filter). */
+  const onBoard = async (business: string, who: Member, id: string) => {
     const answer = await executeRead(db.app, business, who.presented, {
-      read: 'task.todos',
-    } as never);
-    if (isCommandRefusal(answer)) throw new Error(`task.todos refused ${answer.code}`);
-    return (answer as unknown as TaskTodosResult).todos
-      .filter((todo) => todo.whoseMove === 'Review')
-      .map((todo) => todo.id);
+      read: 'task.board',
+      board: null,
+    });
+    if (isCommandRefusal(answer)) throw new Error(`task.board refused ${answer.code}`);
+    const row = (answer as TaskBoardResult).tasks.find((task) => task.id === id);
+    return { state: row?.state?.key, move: row?.todo?.whoseMove };
   };
 
   beforeAll(async () => {
@@ -93,6 +94,7 @@ describe.skipIf(serverUrl === undefined)('a new task starts Active (#2582)', () 
     teammate = await enrol(db.app, alpha, 'teammate');
     other = await enrol(db.app, bravo, 'other');
     await db.app.withBusiness(alpha, async (tx) => {
+      await grantTo(tx, owner, 'read');
       await grantTo(tx, owner, 'write');
       await grantTo(tx, owner, 'assign');
       await grantTo(tx, owner, 'share');
@@ -120,7 +122,7 @@ describe.skipIf(serverUrl === undefined)('a new task starts Active (#2582)', () 
       category: 'started',
       started: true,
     });
-    expect(await reviewMoves(alpha, owner)).not.toContain(made.id);
+    expect(await onBoard(alpha, owner, made.id)).toStrictEqual({ state: 'active', move: 'Team' });
   });
 
   it('a subtask starts Active too', async () => {

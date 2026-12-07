@@ -67,7 +67,12 @@ it.each([
 
 it('creation in an unstarted state retains an absent start rather than fabricating history', async () => {
   const made = appliedTask(
-    await rankCommand(world, { command: 'task.create', fields: { title: 'Never started' } }),
+    // Unstarted chosen on purpose: a new task with no state named starts Active (#2582).
+    await rankCommand(world, {
+      command: 'task.create',
+      stateKey: 'needs_review',
+      fields: { title: 'Never started' },
+    }),
   );
   expect(await readRankTask(world, made.id)).toMatchObject({
     startedAt: null,

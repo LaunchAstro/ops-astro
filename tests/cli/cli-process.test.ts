@@ -123,7 +123,8 @@ describe.skipIf(serverUrl === undefined)('the command line as a separate process
     const title = `through the process ${randomUUID()}`;
     const made = written(
       await runCli(
-        ['task.create', '--json', JSON.stringify({ fields: { title } })],
+        // A new task starts Active (#2582); this one is made in Needs review on purpose.
+        ['task.create', '--json', JSON.stringify({ fields: { title }, stateKey: 'needs_review' })],
         as(world.ada.token),
       ),
     );

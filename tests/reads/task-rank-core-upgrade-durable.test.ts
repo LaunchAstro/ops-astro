@@ -72,6 +72,8 @@ async function oldTask(w: UpgradeWorld) {
   const made = appliedTask(
     await command(w, {
       command: 'task.create',
+      // Unstarted on purpose (#2582: a new task starts Active), so task.start stamps it later.
+      stateKey: 'needs_review',
       fields: { title: 'Synthetic task predating start-date metadata' },
     }),
   );

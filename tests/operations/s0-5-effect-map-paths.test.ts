@@ -88,7 +88,12 @@ async function freshTicket(title: string): Promise<Task> {
     (await harness.asPerson('task.create', { fields: { title: 'a live map' }, taskType: 'map' }))
       .body['recordId'],
   );
-  const made = await harness.asPerson('task.create', { fields: { title }, parentId: liveMap });
+  // Unstarted on purpose (#2582: a new task starts Active), so task.start and set_state move it.
+  const made = await harness.asPerson('task.create', {
+    fields: { title },
+    parentId: liveMap,
+    stateKey: 'needs_review',
+  });
   if (made.code !== 'ok') throw new Error(`a ticket under the map refused ${made.code}`);
   return { id: String(made.body['recordId']), revision: Number(made.body['revision']) };
 }

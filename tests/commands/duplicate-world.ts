@@ -76,8 +76,13 @@ export const taskFor = async (
   by: Member,
   title: string,
   client: string | null,
+  stateKey?: string,
 ): Promise<string> => {
-  const made = await as(business, by, { command: 'task.create', fields: { title } });
+  const made = await as(business, by, {
+    command: 'task.create',
+    fields: { title },
+    ...(stateKey === undefined ? {} : { stateKey }),
+  });
   if (isCommandRefusal(made)) throw new Error(`create refused ${made.code}`);
   const recordId = made.recordId ?? '';
   if (client !== null) {

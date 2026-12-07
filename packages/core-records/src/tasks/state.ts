@@ -55,6 +55,21 @@ export async function readTaskStates(
 }
 
 /**
+ * Where a new task starts when nobody chose its state (#2582): the first
+ * started state, Active in the seeded five, because Needs review is only ever
+ * set on purpose (owner, 7 December 2026). Chosen by category in the board's
+ * order, never by key, since the seeded words are preset data
+ * (specification 14.5). An installation with no started state falls back to
+ * its first unstarted one; one with neither leaves the task stateless.
+ */
+export function newTaskState(states: readonly TaskStateRow[]): TaskStateRow | undefined {
+  return (
+    states.find((state) => state.machineCategory === 'started') ??
+    states.find((state) => state.machineCategory === 'unstarted')
+  );
+}
+
+/**
  * Point a task at a state, and set or clear the completion stamp with it.
  * The first started state also stamps the R70 start date in this write.
  * Later transitions retain it; a normal task.update may correct or clear it.

@@ -34,6 +34,7 @@ import {
   nextTaskKey,
   planTaskPlacement,
   subjectsOf,
+  newTaskState,
 } from '../../../core-records/src/index.ts';
 import type { Scope, TenantQuery } from '../../../core-records/src/index.ts';
 import {
@@ -232,7 +233,9 @@ async function insertShell(
 ): Promise<{ readonly id: string; readonly key: string } | CommandRefusal> {
   const placement = await planTaskPlacement(tx, typeId, { parentId: null, board: null });
   if (isRecordsRefusal(placement)) return placement;
-  const state = context.spine.states.find((one) => one.machineCategory === 'unstarted')?.id;
+  // A new task starts Active (#2582); the insert stamps its start date with it.
+  const first = newTaskState(context.spine.states);
+  const state = first?.id;
   const id = randomUUID();
   const data: Record<string, unknown> = {
     title: shell.title,
@@ -243,8 +246,12 @@ async function insertShell(
     ...(shell.client === null ? {} : { client: shell.client }),
   };
   await tx.query(
-    `insert into public.records (business_id, id, record_type_id, data) values ($1, $2, $3, $4)`,
-    [tx.businessId, id, typeId, data],
+    `insert into public.records (business_id, id, record_type_id, data)
+     values ($1, $2, $3, $4::jsonb || case
+       when $5::boolean then jsonb_build_object('started_at', now()::text)
+       else '{}'::jsonb
+     end)`,
+    [tx.businessId, id, typeId, data, first?.machineCategory === 'started'],
   );
   return { id, key: String(data['key']) };
 }

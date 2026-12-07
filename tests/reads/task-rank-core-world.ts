@@ -111,7 +111,13 @@ export async function makeRankTask(
   let made = appliedTask(
     await rankCommand(
       world,
-      { command: 'task.create', fields: { title: `rankcore-${randomUUID()}` } },
+      // Unstarted on purpose (#2582: a new task starts Active), so the start-date writers have
+      // a first start to make.
+      {
+        command: 'task.create',
+        fields: { title: `rankcore-${randomUUID()}` },
+        stateKey: 'needs_review',
+      },
       by,
       business,
     ),

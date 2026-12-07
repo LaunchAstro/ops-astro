@@ -92,7 +92,7 @@ describe.skipIf(serverUrl === undefined)(
     });
 
     describe('a created task has a state', () => {
-      it('places a task the caller gave no state into the first unstarted one', async () => {
+      it('places a task the caller gave no state into the first started one (#2582)', async () => {
         const made = await create({ title: 'no state named' });
         const row = await read(made.recordId ?? '');
         const stateId = row.data['state'];
@@ -106,8 +106,8 @@ describe.skipIf(serverUrl === undefined)(
           );
           return rows[0];
         });
-        expect(state?.category).toBe('unstarted');
-        expect(state?.key).toBe('needs_review');
+        expect(state?.category).toBe('started');
+        expect(state?.key).toBe('active');
       });
 
       it('still takes the state the caller names', async () => {

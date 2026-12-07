@@ -127,8 +127,12 @@ const CASES: Readonly<Record<string, Case>> = {
     }),
     noop: async () => on(await fresh({ taskType: 'map' }), 'map.scope', { client: null }),
   },
+  // A new task starts Active (#2582): the start and set_state cases begin in Needs review on purpose.
   'task.start': {
-    change: async () => ({ body: on(await fresh(), 'task.start'), keys: ['started_at', 'state'] }),
+    change: async () => ({
+      body: on(await fresh({ stateKey: 'needs_review' }), 'task.start'),
+      keys: ['started_at', 'state'],
+    }),
   },
   'task.complete': {
     change: async () => ({
@@ -147,7 +151,9 @@ const CASES: Readonly<Record<string, Case>> = {
   },
   'task.set_state': {
     change: async () => ({
-      body: on(await fresh(), 'task.set_state', { stateId: await stateId('active') }),
+      body: on(await fresh({ stateKey: 'needs_review' }), 'task.set_state', {
+        stateId: await stateId('active'),
+      }),
       keys: ['started_at', 'state'],
     }),
   },

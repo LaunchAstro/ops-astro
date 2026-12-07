@@ -35,11 +35,12 @@ import {
   DERIVED_ON_CREATE,
   deriveSource,
   mergeFieldValues,
+  newTaskState,
   nextTaskKey,
   planTaskPlacement,
   writeRecordData,
 } from '../../../core-records/src/index.ts';
-import type { TenantQuery, TaskStateRow } from '../../../core-records/src/index.ts';
+import type { TenantQuery } from '../../../core-records/src/index.ts';
 import { isCommandRefusal, refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { refuseWrongValueType } from './values.ts';
 import { isInProductLink } from '../../../core-wire/src/index.ts';
@@ -84,25 +85,6 @@ function refuseSpoof(
     ]),
     attempted,
   );
-}
-
-/**
- * Where a task starts when the caller names no state.
- *
- * `state` is a protected field: no create body may set it, and the only way in
- * is `stateKey`, which the application does not send because a person creating
- * a task is not choosing a status. Leaving it unset wrote a task with no state
- * at all -- a record the board cannot group and the detail page cannot draw,
- * and one the read contract says cannot exist, because `TaskSummary.state` is
- * not optional.
- *
- * So the server places it, by the same rule `task.reopen` already uses: the
- * first installed state in the `unstarted` category. An installation that
- * seeds none leaves the task stateless rather than inventing a row, and the
- * reads draw that honestly.
- */
-function initialStateId(states: readonly TaskStateRow[]): string | undefined {
-  return states.find((state) => state.machineCategory === 'unstarted')?.id;
 }
 
 /**
@@ -213,7 +195,12 @@ export async function createTask(
       ),
     );
   }
-  const stateId = named?.id ?? initialStateId(context.spine.states);
+  // Where a task starts when the caller names no state. `state` is protected and the app
+  // sends no `stateKey`, because a person creating a task is not choosing a status; a
+  // stateless task is one the board cannot group. So the server places it by
+  // `newTaskState`: Active, never Needs review, which is set on purpose only (#2582).
+  // The insert below stamps the start date with it.
+  const stateId = named?.id ?? newTaskState(context.spine.states)?.id;
 
   // A subtask carries its parent's client (MP-4-4): the placement above has
   // already found the parent live in this business. An archived one refuses.
