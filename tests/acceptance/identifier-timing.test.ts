@@ -785,11 +785,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 150 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 151 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(150);
-    expect(names).toHaveLength(150);
+    expect(new Set(names).size, 'distinct operations').toBe(151);
+    expect(names).toHaveLength(151);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

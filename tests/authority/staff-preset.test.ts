@@ -193,7 +193,7 @@ async function allOrNothing(): Promise<void> {
        language plpgsql security definer set search_path = public as $$
      begin
        if new.subject_id = '${wes.personId}'::uuid then
-         update public.memberships set active = false where person_id = new.subject_id;
+         update public.memberships set active = false, ended_at = now() where person_id = new.subject_id;
        end if;
        return new;
      end $$`,
