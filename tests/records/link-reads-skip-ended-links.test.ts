@@ -2,7 +2,7 @@
 //
 // Once a command can end a link (a contact removed from a client), every read
 // of record_links must leave ended links out. A read does that in one of two
-// ways: it asks for `ended_at is null`, or it reads only link types the
+// ways: it filters on `ended_at is null`, or it reads only link types the
 // schema never lets end; either way with no `or` that could let one back in.
 // A read that wants history (an ended link brought back) says so in its own
 // text: `-- reads ended links on purpose: <why>`. The schema's check `record_links_only_contact_ends` lets only a
@@ -34,7 +34,8 @@ function statementAt(text: string, at: number): string {
   return text.slice(before + 1, after);
 }
 
-const LIVE_ONLY = /\bended_at\s+is\s+null\b/iu;
+/** `ended_at is null` as a condition (after where, and or on), never as a selected column. */
+const LIVE_ONLY = /\b(?:where|and|on)\s+(?:\w+\.)?ended_at\s+is\s+null\b/iu;
 const ANY_OR = /\bor\b/iu;
 /** A read that wants ended links (history) says so in its own text, with why. */
 const ON_PURPOSE = /--\s*reads ended links on purpose:\s*\S/u;

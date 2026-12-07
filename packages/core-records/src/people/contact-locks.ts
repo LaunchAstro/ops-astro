@@ -30,7 +30,10 @@ export interface LockedContact {
  * The team check again, once the locks are held. The locking statement read
  * memberships, logins and actors from its snapshot before it waited; under
  * read committed this next statement reads them as committed now, so a
- * person who joined the team while the write waited is not reached.
+ * person who joined the team while the write waited is not reached. From
+ * here on none can join: memberships, person_logins and actors each name the
+ * person by foreign key, so adding one takes a key-share lock on the `people`
+ * row, which waits on the update lock this write holds until it ends.
  */
 async function stillOutsideTheTeam(tx: TenantQuery, personId: string): Promise<boolean> {
   const [row] = await tx.query<{ readonly outside: boolean }>(
@@ -41,7 +44,7 @@ async function stillOutsideTheTeam(tx: TenantQuery, personId: string): Promise<b
   return row?.outside === true;
 }
 
-/** The client's live link to this person and the person's record, locked; or undefined. */
+/** The client's live link to this person, the person's record and `people` row, locked; or undefined. */
 export async function lockContact(
   tx: TenantQuery,
   clientId: string,
@@ -65,7 +68,7 @@ export async function lockContact(
         and t.key = 'person'
       where l.business_id = $1 and l.link_type = 'contact' and l.from_record_id = $2::uuid
         and l.to_record_id = $3::uuid and l.ended_at is null and ${NOT_A_MEMBER}
-      for update of l, r`,
+      for update of l, r, p`,
     [tx.businessId, clientId, personId],
   );
   if (row === undefined || !(await stillOutsideTheTeam(tx, personId))) return undefined;
