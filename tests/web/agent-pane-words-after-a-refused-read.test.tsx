@@ -6,7 +6,9 @@
 // nothing once it answers, whether the refused page was drawn before the
 // answer came or React never drew it (the refusal, the late answer and the
 // read again it starts all landing in one batch). Checked in every frame React
-// commits. A write begun once the task is read again is said as before.
+// commits. A write begun once the task is read again is said as before. A
+// refusal of a read a newer one superseded counts too, though the page draws
+// the newer answer.
 
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
@@ -99,6 +101,29 @@ it('words said before a refusal React never draws are not drawn after it, in any
     server.raw.release();
     await ticks(50);
   });
+  await server.release();
+  expect(view.text()).toContain('The stopped task');
+  expect(frames.slice(before).filter((frame) => frame.includes(TOP_UP_WAITS))).toEqual([]);
+});
+
+it('a superseded task-read refusal retires pending pane words, in any frame', async () => {
+  const server = api();
+  const { view, frames } = await onTheTask(server);
+  await topUp(view);
+  // Two Refreshes: the newer read answers first, then the older one is refused.
+  await view.click('[data-refresh="task"]');
+  await view.click('[data-refresh="task"]');
+  expect(server.waiting()).toBe(2);
+  await act(async () => {
+    server.raw.releaseAt(1);
+    await ticks(50);
+  });
+  const before = frames.length;
+  await act(async () => {
+    server.raw.releaseAt(0, true);
+    await ticks(50);
+  });
+  await server.answer(0, waits('awaiting_second'));
   await server.release();
   expect(view.text()).toContain('The stopped task');
   expect(frames.slice(before).filter((frame) => frame.includes(TOP_UP_WAITS))).toEqual([]);

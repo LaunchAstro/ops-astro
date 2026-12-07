@@ -158,6 +158,10 @@ export function api() {
     release: (deny = false): void => {
       for (const answerRead of held.splice(0)) answerRead(deny);
     },
+    /** Answer the task read waiting at `i` (in the order they were sent) alone. */
+    releaseAt: (i: number, deny = false): void => {
+      held.splice(i, 1)[0]?.(deny);
+    },
     answer: (i: number, a: Answer): void => {
       money[i]?.(a);
     },
