@@ -80,21 +80,20 @@ export function createPositiveBody(
         };
       }
       case 'task.set_state': {
-        // A state id is the business's own, so it is read off a fresh task
-        // (its first state), which is then started and set back to it.
-        const task = await context.freshTask('a task to start and set back');
+        // A state id is the business's own, so it is read off a fresh task's
+        // own read: the first of its states that it is not in and that is not
+        // completed (only task.complete reaches those). Whichever state a new
+        // task starts in (Active since #2582), the move is a real one.
+        const task = await context.freshTask('a task to move to another state');
         const read = await context.asPerson('task.read', { recordId: task.id });
-        const state = (read.body['task'] as { state: { id: string } | null }).state;
-        const started = await context.asPerson('task.start', {
-          recordId: task.id,
-          expectedRevision: task.revision,
-        });
+        const current = (read.body['task'] as { state: { id: string } | null }).state;
+        const states = read.body['states'] as readonly { id: string; machineCategory: string }[];
+        const other = states.find(
+          (state) => state.machineCategory !== 'completed' && state.id !== current?.id,
+        );
+        if (other === undefined) return { exception: 'task.read names no other open state' };
         return {
-          body: {
-            recordId: task.id,
-            expectedRevision: Number(started.body['revision']),
-            stateId: state?.id,
-          },
+          body: { recordId: task.id, expectedRevision: task.revision, stateId: other.id },
         };
       }
       case 'task.duplicate': {
