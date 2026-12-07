@@ -8,7 +8,7 @@
 // commit-time triggers rely on deferral: only the deadline's last statement
 // before COMMIT may make them immediate.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
@@ -18,6 +18,7 @@ const READERS = [
   'packages/core-records/src/inbox/access.ts',
   'packages/core-records/src/identity/login-resolution.ts',
   'packages/core-records/src/identity/standing.ts',
+  'packages/core-records/src/identity/session-refusal.ts',
   'packages/core-commands/src/reads/live-chat.ts',
   'packages/core-commands/src/reads/live-join.ts',
 ];
@@ -51,6 +52,7 @@ const CLASSED: Readonly<Record<string, 'access' | 'content' | 'session' | 'ident
   'ops.second_factor_subjects': 'session',
   'ops.ended_provider_sessions': 'session',
   'ops.ended_subject_sessions': 'session',
+  'ops.subject_resets': 'session',
   // A provider subject's own row: who it maps to moves through person_logins and actor_logins.
   'public.logins': 'identity',
 };
@@ -59,10 +61,64 @@ const named = (file: string): string[] => [
   ...new Set(readFileSync(file, 'utf8').match(/\b(?:public|ops)\.[a-z_]+\b/gu) ?? []),
 ];
 
+const MIGRATIONS = readdirSync('migrations')
+  .filter((file) => file.endsWith('.sql'))
+  .toSorted()
+  .map((file) => `migrations/${file}`);
+
+/** The migration that last defines each `public.` or `ops.` database function. */
+const DEFINED = new Map<string, string>();
+for (const file of MIGRATIONS) {
+  for (const made of readFileSync(file, 'utf8').matchAll(
+    /create (?:or replace )?function ((?:public|ops)\.[a-z_]+)/giu,
+  )) {
+    DEFINED.set(String(made[1]).toLowerCase(), file);
+  }
+}
+
+/**
+ * The stores `files` read: the names they give, and those in the migration
+ * defining each database function they call, followed through (a check that
+ * asks `ops.session_refusal` reads what that function reads).
+ */
+function storesRead(files: readonly string[]): string[] {
+  const seen = new Set(files);
+  const queue = [...files];
+  const stores = new Set<string>();
+  for (let file = queue.shift(); file !== undefined; file = queue.shift()) {
+    for (const name of named(file)) {
+      const definedIn = DEFINED.get(name);
+      if (definedIn === undefined) stores.add(name);
+      else if (!seen.has(definedIn)) {
+        seen.add(definedIn);
+        queue.push(definedIn);
+      }
+    }
+  }
+  return [...stores];
+}
+
 describe('#1277 the stores hosted access is read from', () => {
   it('every store an access check names is classed', () => {
-    const unclassed = READERS.flatMap((file) => named(file)).filter((table) => !(table in CLASSED));
+    const unclassed = storesRead(READERS).filter((table) => !(table in CLASSED));
     expect(unclassed).toStrictEqual([]);
+  });
+
+  it('Sol proof, criterion 8: the stores the session refusal reads are classed', () => {
+    const read = storesRead(['packages/core-records/src/identity/session-refusal.ts']);
+    expect(read).toContain('ops.subject_resets');
+    expect(read.filter((table) => !(table in CLASSED))).toStrictEqual([]);
+  });
+
+  it('Sol proof, criterion 6: every function the publish migration makes runs as its owner', () => {
+    const made = readFileSync(MIGRATION, 'utf8')
+      .split(/(?=create (?:or replace )?function )/u)
+      .slice(1);
+    expect(made).toHaveLength(8);
+    for (const definition of made) {
+      const head = definition.slice(0, definition.indexOf('$$'));
+      expect(head, head.split('(')[0]).toMatch(/\bsecurity definer\b/u);
+    }
   });
 
   it('every store classed as access tells its person to mint again', () => {
