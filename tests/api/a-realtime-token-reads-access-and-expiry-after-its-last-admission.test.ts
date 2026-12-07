@@ -68,7 +68,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await world?.drop();
     });
 
-    it("access ended while a task's check runs refuses the whole mint, board included", async () => {
+    it("access ended while a task's check runs refuses the whole mint as an ended access is refused", async () => {
       const ada = await readerOfAll('ada');
       const live = liveWith(async () => {
         await admin(
@@ -85,6 +85,13 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       });
       const minted = await mintFor(live, ada, ['board', `task:${world.tasks[0]}`]);
       expect(minted).not.toHaveProperty('token');
+      // Refused as a mint after the ending is refused: the sign-in's own refusal.
+      const after = await mintFor(
+        liveWith(async () => {}),
+        ada,
+        ['board'],
+      );
+      expect(minted).toStrictEqual(after);
     });
 
     it("a 10-second grant issued while a task's check runs caps the token at its expiry", async () => {
