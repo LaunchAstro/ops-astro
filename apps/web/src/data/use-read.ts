@@ -144,7 +144,7 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   const reader = readerOf(grantKey, kept.store, options.deps);
   /** The reader the projection in `readRef` was built for; a kept answer's is this render's. */
   const built = useRef<readonly unknown[]>(kept.seed === null ? [] : reader);
-  // A new reader's render before the effect draws what the new read opens with (`reader.ts`).
+  // A new reader's render draws what its read opens with; a carry opens a reread (`reader.ts`).
   const own = same(built.current, reader);
   const carried = useRef<T | null>(null);
   const carry = own ? null : carryOf(held, grantKey, built.current, reader, readRef.current);
@@ -249,7 +249,7 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
       if (breaksRef.current(next)) setBreaks((count) => count + 1);
     };
     const from = kept.from(grantKey);
-    const previous = carried.current; // A carried answer opens a reread, not a first read.
+    const previous = carried.current;
     const projection = new AuthorisedRead<T>({ grantKey, onState, isEmpty, from, previous });
     readRef.current = projection;
     built.current = reader;
