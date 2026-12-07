@@ -64,7 +64,12 @@ export function useAct(reload: () => void) {
 
 /** The writes the access lists send. */
 export type ListCommand =
-  'delegation.revoke' | 'access.grant' | 'access.end' | 'access.revoke' | 'client.set_privacy';
+  | 'delegation.revoke'
+  | 'access.grant'
+  | 'access.grant_preset'
+  | 'access.end'
+  | 'access.revoke'
+  | 'client.set_privacy';
 
 /** Sends one list write: under the lost write's id when it is the same act, else a new one. */
 export type Send = (
