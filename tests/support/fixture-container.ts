@@ -6,8 +6,8 @@
 // against a database without it refuses to start, in one sentence, before its
 // first test; without that it ran `docker exec` on an empty name and reported
 // the failure as the behaviour it tests (#2659: S0-5's lock order, twice).
-// tests/ci/container-suites-name-their-container.test.ts keeps every
-// container suite that uses the variable on this module.
+// A static guard keeping every container suite that uses the variable on
+// this module is #2663.
 
 type Environment = Readonly<Record<string, string | undefined>>;
 
