@@ -113,3 +113,28 @@ it('S2607-1: a refusal withdraws every mounted kept read, and a read begun befor
   expect(again.text()).not.toContain('PRE-REFUSAL');
   expect(again.text()).not.toContain('READ-STARTED-BEFORE-REFUSAL');
 });
+
+it('a read begun before a repeated refusal is drawn but not kept, though the refusal withdraws nothing more', async () => {
+  const board = server();
+  const inbox = server();
+  const reload = new Map<string, () => void>();
+  const store = new KeptReads('alpha:ada:0');
+  const view = await mount(<Pair store={store} board={board} inbox={inbox} reload={reload} />);
+  views.push(view);
+  await board.answer(board.rows('FIRST-BOARD'));
+  await inbox.answer(DENIED);
+  // The first refusal withdrew the board, which read again and answered after it.
+  await board.answer(board.rows('AFTER-FIRST-REFUSAL'));
+  expect(store.kept('alpha:ada:0', 'board')).not.toBeNull();
+  // The board reads again; before it answers, the inbox is refused a second time.
+  await act(() => {
+    reload.get('board')?.();
+    reload.get('inbox')?.();
+  });
+  await inbox.answer(DENIED);
+  expect(store.kept('alpha:ada:0', 'board')).toBeNull();
+  // Nothing more is withdrawn (no loop), so the board's read lands and is drawn, but never kept.
+  await board.answer(board.rows('BEGUN-BEFORE-SECOND-REFUSAL'));
+  expect(view.text()).toContain('BEGUN-BEFORE-SECOND-REFUSAL');
+  expect(store.kept('alpha:ada:0', 'board')).toBeNull();
+});

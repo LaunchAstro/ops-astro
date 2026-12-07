@@ -113,3 +113,19 @@ it('a projection opens with a kept answer only of its own grant', () => {
   expect(read.state.outcome).toBe('loading');
   expect(read.state.outcome === 'loading' && read.state.previous).toBeNull();
 });
+
+it('an answer to a read begun before the latest refusal is not kept', () => {
+  const store = new KeptReads('alpha:ada:0');
+  const before = store.epoch;
+  store.keep('inbox', {
+    outcome: 'denied',
+    value: null,
+    refusal: DENIED as Extract<CallResult<Rows>, { refused: true }>,
+    because: null,
+    grantKey: 'alpha:ada:0',
+  });
+  store.keep('board', settled('alpha:ada:0'), before);
+  expect(store.kept('alpha:ada:0', 'board')).toBeNull();
+  store.keep('board', settled('alpha:ada:0'), store.epoch);
+  expect(store.kept('alpha:ada:0', 'board')).not.toBeNull();
+});

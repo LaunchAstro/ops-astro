@@ -148,6 +148,8 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   const flight = useRef<Promise<void> | null>(null);
   const started = useRef(0);
   const displaced = useRef<number | null>(null);
+  /** The store's refusal count when the read in flight began. */
+  const since = useRef(0);
   const keeper = useRef(kept.keeper);
   keeper.current = kept.keeper;
   const start = useCallback(
@@ -155,6 +157,8 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
       const generation = projection.begin();
       // The grant's kept answers as this read starts: a store retired since ignores what it hears.
       const store = keeper.current();
+      // Its answer is kept only if no refusal came between this start and the answer.
+      since.current = store.epoch();
       // A read `land` retired still withdraws on a refusal or outage: what landed read less.
       const late = (result: CallResult<T>): void => {
         const refused = isRefusal(result);
@@ -231,7 +235,7 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
     const store = kept.keeper();
     const onState = (next: ReadState<T>): void => {
       if (next.outcome === 'denied' || next.outcome === 'unavailable') failures.current += 1;
-      store.keep(next);
+      store.keep(next, since.current);
       setState(next);
       if (breaksRef.current(next)) setBreaks((count) => count + 1);
     };

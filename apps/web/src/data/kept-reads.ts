@@ -20,8 +20,11 @@
 // first read, its reads in flight refused, so none of them is kept) and read
 // again. The store hears every refusal answering a kept read's request,
 // whatever became of the read: drawn, superseded by a newer read, or its page
-// left before the answer came (`useRead`'s `late`). An outage drops only the
-// answer it followed, as `AuthorisedRead` does (B7), heard the same way.
+// left before the answer came (`useRead`'s `late`). A key refused again before
+// it answers withdraws nothing more (a page could read in a loop), so an answer
+// to a read begun before any refusal is never kept, whether or not it is drawn.
+// An outage drops only the answer it followed, as `AuthorisedRead` does (B7),
+// heard the same way.
 //
 // Only settled answers (`ready`, `empty`) are kept, only in memory (a reload
 // of the tab starts from nothing), and at most `KEPT_ANSWERS_MAX` of them, the
@@ -44,6 +47,8 @@ export class KeptReads {
   readonly #withdrawers = new Set<() => void>();
   /** Keys refused since they last answered: refused again, they withdraw nothing more. */
   readonly #refused = new Set<string>();
+  /** Refusals heard so far: an answer is kept only from a read begun after the latest. */
+  #epoch = 0;
   #retired = false;
 
   constructor(grantKey: string) {
@@ -56,20 +61,30 @@ export class KeptReads {
     return (this.#answers.get(key) as Settled<T> | undefined) ?? null;
   }
 
-  /** Offer a published state of the read named `key`. */
-  keep<T>(key: string, state: ReadState<T>): void {
+  /** How many refusals the store has heard: a read notes it as it begins. */
+  get epoch(): number {
+    return this.#epoch;
+  }
+
+  /**
+   * Offer a published state of the read named `key`, begun when the store's
+   * `epoch` was `since`: an answer to a read begun before a refusal is not kept.
+   */
+  keep<T>(key: string, state: ReadState<T>, since = this.#epoch): void {
     if (this.#retired || state.grantKey !== this.grantKey) return;
     if (state.outcome === 'denied') {
       // The grant moved under the tab: nothing kept or drawn from before stands.
+      this.#epoch += 1;
       this.#answers.clear();
       // Once per key until it answers again: the first refusal already withdrew every
       // mounted read, and a page that mounts the refused read again when a sibling
-      // reloads (the board under its vocabulary) would otherwise read in a loop.
+      // reloads (the board under its vocabulary) would otherwise read in a loop. A
+      // read begun before this refusal may still be drawn, but `since` keeps it out.
       if (this.#refused.has(key)) return;
       this.#refused.add(key);
       for (const withdraw of this.#withdrawers) withdraw();
     } else if (state.outcome === 'unavailable') this.#answers.delete(key);
-    else if (state.outcome !== 'loading') {
+    else if (state.outcome !== 'loading' && since === this.#epoch) {
       this.#refused.delete(key);
       this.#answers.delete(key);
       this.#answers.set(key, state);
@@ -119,9 +134,9 @@ export function useKeptReads(grantKey: string): KeptReads {
  * so an effect run again (StrictMode, a new grant) finds what is kept for its
  * own grant, or nothing. `keeper` binds the store the effect run or read
  * belongs to (a later store is another grant's): `keep` offers every published
- * state before the render that draws it, and every refusal or outage no
- * projection drew; `onRefusal` hears a refusal of any kept read under the
- * grant.
+ * state before the render that draws it, with the `epoch` its read began at,
+ * and every refusal or outage no projection drew; `onRefusal` hears a refusal
+ * of any kept read under the grant.
  */
 export function useKept<T>(grantKey: string, key: string | undefined) {
   const store = useContext(KeptReadsContext);
@@ -136,9 +151,10 @@ export function useKept<T>(grantKey: string, key: string | undefined) {
     keeper: () => {
       const held = key === undefined ? null : current.current;
       return {
-        keep: (state: ReadState<T>) => {
-          if (key !== undefined) held?.keep(key, state);
+        keep: (state: ReadState<T>, since?: number) => {
+          if (key !== undefined) held?.keep(key, state, since);
         },
+        epoch: () => held?.epoch ?? 0,
         onRefusal: (withdraw: () => void) => held?.onRefusal(withdraw) ?? (() => {}),
       };
     },
