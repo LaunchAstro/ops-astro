@@ -133,9 +133,9 @@ const CALLERS: readonly (CallerName | 'anon' | 'authenticated')[] = [
   'authenticated',
 ];
 
-/** The policies on `realtime.messages`, each with whether it names the receive check. */
+/** The policies on `realtime.messages`, each with whether it names the receive check, read or write. */
 const POLICIES = `select policyname as name, array_to_string(roles, ',') as roles, cmd,
-                        coalesce(qual, '') like '%ops_live_may_receive%' as live
+                        coalesce(qual, '') || ' ' || coalesce(with_check, '') like '%ops_live_may_receive%' as live
                    from pg_policies where schemaname = 'realtime' and tablename = 'messages'
                   order by 1`;
 
