@@ -40,7 +40,7 @@ export function ContactBoxes(props: {
             <dt className="tf__k">
               <label htmlFor={id}>{line.label}</label>
             </dt>
-            <dd>
+            <dd className="clbook__fact">
               <input
                 className="tf"
                 id={id}

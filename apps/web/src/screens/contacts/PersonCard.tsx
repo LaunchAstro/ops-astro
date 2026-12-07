@@ -34,13 +34,13 @@ function CardView(props: { readonly card: ContactCard }): ReactElement {
       {card.role === null ? null : (
         <div className="tf__row">
           <dt className="tf__k">Role</dt>
-          <dd>{card.role}</dd>
+          <dd className="clbook__fact">{card.role}</dd>
         </div>
       )}
       {card.email === null ? null : (
         <div className="tf__row">
           <dt className="tf__k">Email</dt>
-          <dd>
+          <dd className="clbook__fact">
             <a href={`mailto:${card.email}`}>{card.email}</a>
           </dd>
         </div>
@@ -48,7 +48,7 @@ function CardView(props: { readonly card: ContactCard }): ReactElement {
       {card.phone === null ? null : (
         <div className="tf__row">
           <dt className="tf__k">Phone</dt>
-          <dd>
+          <dd className="clbook__fact">
             <a href={telOf(card.phone)}>{card.phone}</a>
           </dd>
         </div>
@@ -57,7 +57,7 @@ function CardView(props: { readonly card: ContactCard }): ReactElement {
         line.value === null ? null : (
           <div className="tf__row" key={line.key}>
             <dt className="tf__k">{line.label}</dt>
-            <dd>{line.value}</dd>
+            <dd className="clbook__fact">{line.value}</dd>
           </div>
         ),
       )}
@@ -74,9 +74,9 @@ function CardControls(props: {
 }): ReactElement {
   const { busy } = props.write;
   return (
-    <div>
+    <div className="form__actions">
       <button
-        className="btn btn--text btn--sm"
+        className="btn btn--secondary btn--sm"
         type="button"
         data-contact-edit
         disabled={busy}
@@ -86,7 +86,7 @@ function CardControls(props: {
       </button>
       {props.card.isMain ? null : (
         <button
-          className="btn btn--text btn--sm"
+          className="btn btn--secondary btn--sm"
           type="button"
           data-contact-make-main
           disabled={busy}
@@ -126,25 +126,27 @@ function CardEdit(props: {
           setDraft((before) => ({ ...before, [key]: value }));
         }}
       />
-      <button
-        className="btn btn--secondary btn--sm"
-        type="button"
-        data-contact-done
-        disabled={props.write.busy}
-        onClick={() => {
-          props.onDone(changedLines(draftOf(card), draft));
-        }}
-      >
-        ✓ Done
-      </button>
-      <button
-        className="btn btn--text btn--sm"
-        type="button"
-        data-contact-cancel
-        onClick={props.onCancel}
-      >
-        Cancel
-      </button>
+      <div className="form__actions">
+        <button
+          className="btn btn--secondary btn--sm"
+          type="button"
+          data-contact-done
+          disabled={props.write.busy}
+          onClick={() => {
+            props.onDone(changedLines(draftOf(card), draft));
+          }}
+        >
+          ✓ Done
+        </button>
+        <button
+          className="btn btn--text btn--sm"
+          type="button"
+          data-contact-cancel
+          onClick={props.onCancel}
+        >
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }

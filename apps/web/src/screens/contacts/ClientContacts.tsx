@@ -66,28 +66,30 @@ function AddContact(props: {
           setDraft((before) => ({ ...before, [key]: value }));
         }}
       />
-      <button
-        className="btn btn--secondary btn--sm"
-        type="button"
-        data-contact-save
-        disabled={props.write.busy}
-        onClick={() => {
-          const body = {
-            type: 'person',
-            clientRecordId: props.clientId,
-            fields: filledLines(draft),
-          };
-          props.write.send('record.create', body, () => {
-            props.onClose();
-            props.onChanged();
-          });
-        }}
-      >
-        Save contact
-      </button>
-      <button className="btn btn--text btn--sm" type="button" onClick={props.onClose}>
-        Cancel
-      </button>
+      <div className="form__actions">
+        <button
+          className="btn btn--secondary btn--sm"
+          type="button"
+          data-contact-save
+          disabled={props.write.busy}
+          onClick={() => {
+            const body = {
+              type: 'person',
+              clientRecordId: props.clientId,
+              fields: filledLines(draft),
+            };
+            props.write.send('record.create', body, () => {
+              props.onClose();
+              props.onChanged();
+            });
+          }}
+        >
+          Save contact
+        </button>
+        <button className="btn btn--text btn--sm" type="button" onClick={props.onClose}>
+          Cancel
+        </button>
+      </div>
     </div>
   );
 }
@@ -134,10 +136,10 @@ export function ClientContacts(props: {
 }): ReactElement {
   const write = useContactWrite(props.send, props.newOperationId);
   return (
-    <section aria-label="Contacts" data-client-contacts>
+    <section className="clbook__contacts" aria-label="Contacts" data-client-contacts>
       <h3 className="card__title">Contacts</h3>
       {props.contacts.length === 0 ? <p className="card__sub">No contacts yet.</p> : null}
-      <ul>
+      <ul className="clbook__list">
         {props.contacts.map((card) => (
           <PersonCard
             key={`${card.personId}:${String(card.revision)}`}
