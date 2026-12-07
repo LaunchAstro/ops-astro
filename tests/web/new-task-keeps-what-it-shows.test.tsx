@@ -12,7 +12,13 @@ import { afterEach, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { DraftScope } from '../../apps/web/src/screens/task/DraftPanel.tsx';
 import { prefillOf } from '../../apps/web/src/screens/task/task-prefill.ts';
-import { emptyDraft, keepDraft, newAttempt } from '../../apps/web/src/screens/task/task-draft.ts';
+import {
+  emptyDraft,
+  keepDraft,
+  newAttempt,
+  readAttempt,
+  readDraft,
+} from '../../apps/web/src/screens/task/task-draft.ts';
 import { ADA, create, draft, store, valueOf } from './draft-support.tsx';
 import { json, typeInto } from './perspective-support.tsx';
 import { tick } from './task-page-stub.tsx';
@@ -96,6 +102,17 @@ it('keeps the creator shown after a name typed at the door was kept', async () =
   opened = await draft({ client: serving().client, storage });
   expect(valueOf(opened.view, '#panel-draft-name')).toBe('Door-typed task');
   expect(valueOf(opened.view, '#panel-draft-owner')).toBe(`person:${ME}`);
+});
+
+it('a creator answer after another view sent a Create leaves that Create as sent', async () => {
+  const storage = store();
+  const api = serving();
+  opened = await draft({ client: api.client, storage });
+  // Another view of this person's New task sends its Create before the answer lands.
+  keepDraft(storage, ADA, { ...emptyDraft(null), title: 'Sent elsewhere' }, newAttempt(HELD));
+  await api.answer();
+  expect(readAttempt(storage, ADA)?.id).toBe(HELD);
+  expect(readDraft(storage, ADA)?.owner).toBeNull();
 });
 
 it('a kept Create let go drops the hidden note, so a new Create writes none', async () => {

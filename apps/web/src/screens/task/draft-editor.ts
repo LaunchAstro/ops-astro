@@ -70,9 +70,11 @@ function useGuess(props: DraftEditorProps, draft: TaskDraft, setDraft: (next: Ta
     const merged = { ...latest.current, ...next };
     latest.current = merged;
     setDraft(merged);
-    // Kept once the draft is: after the person's first edit or a name typed at the door.
-    if (readDraft(props.storage, props.person) !== null)
-      keepDraft(props.storage, props.person, merged);
+    // Kept once the draft is: after the person's first edit or a name typed at the door;
+    // never over a Create another view of this draft has sent.
+    const { storage, person } = props;
+    if (readDraft(storage, person) !== null && readAttempt(storage, person) === null)
+      keepDraft(storage, person, merged);
   };
   return { begun, prefill };
 }
