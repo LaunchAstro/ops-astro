@@ -6,8 +6,12 @@
 // and another business or person in the tab starts from the defaults. Until
 // the person chooses, Complete starts folded (owner, 7 December 2026); once
 // they open it, that choice is kept like any other.
+//
+// **One choice however many views.** The page and the dock can both draw
+// Tasks under one sign-in: a fold is applied to the set as stored, never to a
+// view's older copy, and every view of the same key follows it.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { jsonSlot, tabStorage, type StorageLike } from '../../session/token.ts';
 
 /** Folded before the person has chosen anything. */
@@ -23,6 +27,9 @@ export interface CollapsedGroups {
   readonly toggle: (group: string) => void;
 }
 
+/** The views drawing each key's folded set, told when one of them changes it. */
+const views = new Map<string, Set<(groups: readonly string[]) => void>>();
+
 export function useCollapsedGroups(
   grantKey: string,
   storage: StorageLike | null = tabStorage(),
@@ -31,14 +38,28 @@ export function useCollapsedGroups(
   // The choice as read for this grant: another grant reads its own.
   const [held, setHeld] = useState(() => ({ grantKey, groups: slot.read() ?? FOLDED_AT_FIRST }));
   const collapsed = held.grantKey === grantKey ? held.groups : (slot.read() ?? FOLDED_AT_FIRST);
+  const key = keyOf(grantKey);
+  useEffect(() => {
+    const follow = (groups: readonly string[]): void => setHeld({ grantKey, groups });
+    const set = views.get(key) ?? new Set();
+    views.set(key, set.add(follow));
+    return () => {
+      set.delete(follow);
+      if (set.size === 0) views.delete(key);
+    };
+  }, [key]);
   return {
     collapsed,
     toggle: (group) => {
-      const next = collapsed.includes(group)
-        ? collapsed.filter((each) => each !== group)
-        : [...collapsed, group];
+      // What the person pressed, applied to the set as stored now.
+      const fold = !collapsed.includes(group);
+      const stored = slot.read() ?? collapsed;
+      const next = fold
+        ? [...stored.filter((each) => each !== group), group]
+        : stored.filter((each) => each !== group);
       slot.write([...next]);
       setHeld({ grantKey, groups: next });
+      for (const follow of views.get(key) ?? []) follow(next);
     },
   };
 }
