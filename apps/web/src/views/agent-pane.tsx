@@ -79,6 +79,20 @@ export interface AgentSectionProps {
   readonly note: DecisionNote | null;
   readonly onDecided: (note: DecisionNote | null) => void;
   readonly onStepUp?: (open: true | null) => void;
+  /**
+   * What the pane said about its own last write, held by the task page above
+   * its read (#2636): the reread that write starts draws the page as loading,
+   * which unmounts the pane. Without a host the pane holds them itself.
+   */
+  readonly said?: PaneWords | null;
+  readonly onSaid?: (words: PaneWords | null) => void;
+}
+
+/** The pane's words on its last write: a refusal, or a wait on a second person. */
+export interface PaneWords {
+  readonly refusal: string | null;
+  readonly awaiting: string | null;
+  readonly stopAwaiting: string | null;
 }
 
 export interface AgentControls extends StopControls, UnknownControls {
@@ -109,20 +123,29 @@ const AWAITING =
 const STOP_AWAITING =
   'Your top-up is recorded. Above the four-eyes threshold it applies when a second person approves the same amount.';
 
+/** What the pane says on a write's answer, or null when it says nothing. */
+function wordsOf(settlement: Settlement): PaneWords | null {
+  const state = settlement.kind === 'ok' ? stateOf(settlement.value) : undefined;
+  const words = {
+    refusal: settlement.kind === 'ok' ? null : settlement.because,
+    awaiting: state === 'awaiting_second_approver' ? AWAITING : null,
+    stopAwaiting: state === 'awaiting_second' ? STOP_AWAITING : null,
+  };
+  return words.refusal === null && words.awaiting === null && words.stopAwaiting === null
+    ? null
+    : words;
+}
+
 /** The pane's controls on the real commands, each ending in a reread. */
 function useAgentControls(props: AgentSectionProps): AgentControls {
   const money = useMoneyCommand(props.client);
   const { busy, run, stepUp } = money;
-  const [refusal, setRefusal] = useState<string | null>(null);
-  const [awaiting, setAwaiting] = useState<string | null>(null);
-  const [stopAwaiting, setStopAwaiting] = useState<string | null>(null);
+  const own = useState<PaneWords | null>(null);
+  const [said, setSaid] = props.onSaid === undefined ? own : [props.said ?? null, props.onSaid];
   const hold = useStepUpHold(props, money);
   const settle = (settlement: Settlement, decision = false): void => {
     hold(settlement, decision);
-    setRefusal(settlement.kind === 'ok' ? null : settlement.because);
-    const state = settlement.kind === 'ok' ? stateOf(settlement.value) : undefined;
-    setAwaiting(state === 'awaiting_second_approver' ? AWAITING : null);
-    setStopAwaiting(state === 'awaiting_second' ? STOP_AWAITING : null);
+    setSaid(wordsOf(settlement));
     props.onChanged();
   };
   const decide: AgentControls['decide'] = (gate, decision, recipientPersonId) => {
@@ -158,6 +181,7 @@ function useAgentControls(props: AgentSectionProps): AgentControls {
   };
   const send = (call: Call): void => run(call, settle);
   const acts = { ...unknownControls(props, busy, send), ...stopControls(props, busy, send) };
+  const { refusal = null, awaiting = null, stopAwaiting = null } = said ?? {};
   return { busy, refusal, decide, cancel, awaiting, stopAwaiting, stepUp, ...acts };
 }
 

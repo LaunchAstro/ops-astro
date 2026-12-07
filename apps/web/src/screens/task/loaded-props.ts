@@ -6,6 +6,7 @@ import type {
   InternalTaskDetail as Task,
   TaskStateView,
 } from '../../../../../packages/core-wire/src/index.ts';
+import type { PaneWords } from '../../views/agent-pane.tsx';
 import type { DecisionNote } from '../../views/proposals.tsx';
 import type { ProposeDraft, TopUpNote } from '../../views/propose-form.tsx';
 import type { PanelOpener, Perspective } from './Perspectives.tsx';
@@ -55,6 +56,9 @@ export interface LoadedProps {
   /** What the server said about the last decision, or nothing. */
   readonly note: DecisionNote | null;
   readonly onDecided: (note: DecisionNote | null) => void;
+  /** What the Agent pane said about its last write, held above the read so a reread keeps it. */
+  readonly said: PaneWords | null;
+  readonly onSaid: (words: PaneWords | null) => void;
   /** This reader's refused comment, held above the read so a reread keeps it. */
   readonly commentRefusal: string | null;
   readonly onCommentRefused: (because: string) => void;
