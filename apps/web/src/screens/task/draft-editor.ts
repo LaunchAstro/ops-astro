@@ -87,8 +87,14 @@ export function useKeptDraft(props: DraftEditorProps) {
     setAttempt((held) => (held?.id === next.id ? next : held));
     saveAttempt(storage, person, next.id, next);
   };
+  // A project only rides with a Create already under way (#2585): once that
+  // Create settles or is let go, the open draft holds none.
+  const dropProject = (): void => {
+    setDraft((open) => (open.boardId === null ? open : { ...open, boardId: null }));
+  };
   const settled = (id: string): void => {
     setAttempt(null);
+    dropProject();
     saveAttempt(storage, person, id, null);
   };
   const cancel = (): void => {
@@ -97,7 +103,9 @@ export function useKeptDraft(props: DraftEditorProps) {
   };
   // A Create another mount sent has answered: its identity is as it left it.
   const reread = (): void => {
-    setAttempt(readAttempt(storage, person));
+    const now = readAttempt(storage, person);
+    setAttempt(now);
+    if (now === null) dropProject();
   };
   return { draft, put, name, attempt, begin, progress, settled, cancel, reread };
 }
