@@ -145,6 +145,11 @@ export class AuthorisedRead<T> {
     return this.#state;
   }
 
+  /** Whether it still draws a kept answer that no read of its own has answered (#2596). */
+  get quiet(): boolean {
+    return this.#quiet;
+  }
+
   /**
    * Whether a read is in flight: `loading`, or a kept answer read again quietly
    * that no read has answered yet (the rollup floor waits on either, #2596).

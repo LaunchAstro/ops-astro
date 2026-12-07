@@ -37,8 +37,11 @@ async function pass(ms: number): Promise<void> {
   });
 }
 
+/** Each mounted board's `reload`, as a live change or its fallback calls it. */
+const reloads: (() => void)[] = [];
+
 function Board(props: { floor: RollupFloor; answer: CallResult<Rows>; reads: { n: number } }) {
-  const { state } = useRead<Rows>({
+  const { state, reload } = useRead<Rows>({
     grantKey: GRANT,
     keep: 'task.board {}',
     deps: [],
@@ -52,6 +55,7 @@ function Board(props: { floor: RollupFloor; answer: CallResult<Rows>; reads: { n
       });
     },
   });
+  reloads.push(reload);
   const value = state.outcome === 'ready' ? state.value.rows.join(',') : state.outcome;
   return <p>{value}</p>;
 }
@@ -99,4 +103,18 @@ it('S2607-5: an answer slower than the floor lands over the kept board', async (
   await pass(SLOW_MS);
   expect(reads.n).toBe(1);
   expect(view.text()).toContain('FRESH-BOARD');
+});
+
+it('S2607-5: a refusal of a quiet read another reload superseded still withdraws the kept board', async () => {
+  const { store, reads, view } = await cameBack(DENIED);
+  // A live change (or the live channel's fallback) reads again before the quiet read answers.
+  await pass(FLOOR_MS - 1_000);
+  await act(() => {
+    reloads.at(-1)?.();
+  });
+  expect(reads.n).toBe(2);
+  // The first read's refusal lands after the second began: the kept board goes all the same.
+  await pass(SLOW_MS - FLOOR_MS + 1_000);
+  expect(view.text()).not.toContain('SAVED-BOARD');
+  expect(store.kept(GRANT, 'task.board {}')).toBeNull();
 });

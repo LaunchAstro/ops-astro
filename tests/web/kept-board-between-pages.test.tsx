@@ -8,7 +8,7 @@
 // grant is taken away, nothing of it is drawn again, not for one render.
 
 import { act, useState, type ReactElement } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { SESSION_PATH } from '../../packages/core-wire/src/index.ts';
@@ -45,13 +45,42 @@ const TODO = 'Ada-only planted to-do';
 const CLIENT_A = { clientId: '11111111-1111-4111-8111-111111111111', name: 'Client A' };
 const MIA = 'Mia-only planted board task';
 
+interface ServerState {
+  person: 'ada' | 'mia';
+  board: 'answer' | 'hold' | 'refuse' | 'refuse-slowly';
+  held: number;
+  /** Board refusals that have answered. */
+  refused: number;
+  /** Other reads held open, by the end of their path. */
+  hold: Set<string>;
+}
+
+/** The board as the server answers it: held open, refused (at once or after 35 s), or the person's own. */
+async function board(state: ServerState): Promise<Response> {
+  if (state.board === 'hold') {
+    state.held += 1;
+    return await new Promise<Response>(() => {});
+  }
+  if (state.board === 'refuse-slowly')
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 35_000);
+    });
+  if (state.board !== 'answer') {
+    state.refused += 1;
+    return json({ refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: [] }, 403);
+  }
+  const title = state.person === 'ada' ? ADA : MIA;
+  const tasks = [{ ...task(title), clientSet: true, client: CLIENT_A }];
+  return json({ ok: true, tasks, changedAt: null, viewer: null });
+}
+
 /** The API: whoever signed in last reads their own board; the board can be held or refused. */
 function server() {
-  const state = {
-    person: 'ada' as 'ada' | 'mia',
-    board: 'answer' as 'answer' | 'hold' | 'refuse',
+  const state: ServerState = {
+    person: 'ada',
+    board: 'answer',
     held: 0,
-    /** Other reads held open, by the end of their path. */
+    refused: 0,
     hold: new Set<string>(),
   };
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -73,17 +102,7 @@ function server() {
         ok: true,
         todos: [{ ...task(TODO), tags: [], waitingComments: 0, whoseMove: 'Team' }],
       });
-    if (url.endsWith('/task/board')) {
-      if (state.board === 'hold') {
-        state.held += 1;
-        return await new Promise<Response>(() => {});
-      }
-      if (state.board === 'refuse')
-        return json({ refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: [] }, 403);
-      const title = state.person === 'ada' ? ADA : MIA;
-      const tasks = [{ ...task(title), clientSet: true, client: CLIENT_A }];
-      return json({ ok: true, tasks, changedAt: null, viewer: null });
-    }
+    if (url.endsWith('/task/board')) return await board(state);
     if (url.endsWith('/inbox/read')) return json({ ok: true, inbox: [] });
     if (url.endsWith('/inbox/count')) return json({ ok: true, owed: 0 });
     if (url.endsWith('/person/list')) return json({ ok: true, persons: [] });
@@ -244,4 +263,29 @@ it('S2607-3: My to-dos come back to draws its kept list at once', async () => {
   api.state.hold.add('/task/todos');
   await move('/todos');
   expect(view.text()).toContain(TODO);
+});
+
+it('S2607-5: a refusal slower than the live fallback still withdraws the kept board', async () => {
+  vi.useFakeTimers({ now: 1_000_000 });
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  try {
+    const { api, view, move } = await signedInAsAda();
+    await move('/inbox/');
+    await lands();
+    // The live channel is out (503), so the board falls back to reading again every 30 s.
+    api.state.board = 'refuse-slowly';
+    await move('/projects/');
+    await lands();
+    expect(view.text()).toContain(ADA);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(35_000);
+    });
+    await lands();
+    expect(api.state.refused).toBeGreaterThan(0);
+    expect(view.text()).not.toContain(ADA);
+  } finally {
+    await Promise.all(views.splice(0).map((each) => each.unmount()));
+    vi.restoreAllMocks();
+    vi.useRealTimers();
+  }
 });

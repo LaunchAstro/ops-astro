@@ -152,9 +152,11 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
     (projection: AuthorisedRead<T>) => {
       const generation = projection.begin();
       // A read `land` retired still withdraws on a refusal or outage: what landed read less.
+      // So does one a later read superseded while a kept answer no read has answered is drawn.
       const late = (result: CallResult<T>): void => {
         if (readRef.current !== projection) return;
-        if (displaced.current === generation && (isRefusal(result) || isUnavailable(result)))
+        const withdraws = displaced.current === generation || projection.quiet;
+        if (withdraws && (isRefusal(result) || isUnavailable(result)))
           projection.accept(projection.begin(), result, grantKey);
         else if (isRefusal(result)) setBreaks((count) => count + 1);
       };
