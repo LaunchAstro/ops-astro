@@ -92,6 +92,7 @@ async function historyOf(
   tx: TenantQuery,
   recordId: string,
   keys: readonly string[],
+  revision: number,
 ): Promise<ReadonlyMap<string, readonly FieldChangeView[]>> {
   if (keys.length === 0) return new Map();
   const rows = await tx.query<{
@@ -110,9 +111,10 @@ async function historyOf(
          left join public.actors a on a.business_id = f.business_id and a.id = f.actor_id
          left join public.people p on p.business_id = a.business_id and p.id = a.person_id
         where f.business_id = $1 and f.record_id = $2::uuid and f.field_key = any($3::text[])
+          and f.revision <= $5
      ) h where n <= $4
      order by field_key, at desc`,
-    [tx.businessId, recordId, keys, HISTORY_SHOWN],
+    [tx.businessId, recordId, keys, HISTORY_SHOWN, revision],
   );
   const by = new Map<string, FieldChangeView[]>();
   for (const row of rows) {
@@ -155,6 +157,9 @@ export async function readClientRecord(
     tx,
     recordId,
     ordered.map((def) => def.key).filter((key) => showsHistory(key)),
+    // Only changes up to the revision read, so a write committed between the
+    // two statements cannot show a newer history than the value (S2650-3).
+    anchor.revision,
   );
   return {
     recordId,

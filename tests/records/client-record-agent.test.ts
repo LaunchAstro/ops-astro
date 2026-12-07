@@ -10,9 +10,19 @@
 // writes nothing. The first-client gate in front is
 // `client-record-gate.test.ts`'s, on a world of its own. Every name is made up.
 
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { enrol, grantTo } from '../commands/fixture.ts';
 import { serverUrl } from '../acceptance/world.ts';
-import { harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
+import {
+  as,
+  harness,
+  member,
+  outcome,
+  tia,
+  tiaToken,
+  useClientsWorld,
+} from '../authority/c32-clients-world.ts';
 import {
   agentUpdate,
   changesOf,
@@ -108,5 +118,86 @@ describe.skipIf(serverUrl === undefined)('a client record changed by an agent', 
     });
     expect(outcome(refused)).toEqual({ status: 403, code: 'CLIENT_NO_AGENT_EDITS' });
     expect(await stored()).toEqual(before);
+  });
+
+  it("Sol round 1 coverage: a delegated agent is refused an archived client, another business's client (NOT_FOUND) and a delegation whose person lost record:write, each writing nothing", async () => {
+    const { world } = harness;
+    // An archived client, under a delegation minted for its record.
+    const archived = await freshClient('Archived Delegated Clinic');
+    const forArchived = await delegationFor(archived.id, 'client_facts_archived');
+    const closed = await as('/client/archive', {
+      operationId: randomUUID(),
+      clientId: archived.id,
+    });
+    expect(outcome(closed)).toEqual({ status: 200, code: 'ok' });
+    // Another business's client: alpha's agent under a delegation naming it.
+    const foreign = await freshClient('Foreign Delegated Clinic', world.bea.token, 'bravo');
+    const forForeign = await delegationFor(foreign.id, 'client_facts_foreign');
+    // A delegation whose person then loses record:write.
+    const dee = await enrol(world.db.app, world.alpha, `dee-${randomUUID().slice(0, 8)}`);
+    await world.db.app.withBusiness(world.alpha, async (tx) => {
+      await grantTo(tx, member(dee), 'write', undefined, false, 'record');
+    });
+    const narrowed = await freshClient('Narrowed Delegated Clinic');
+    const forNarrowed = await delegationFor(narrowed.id, 'client_facts_narrowed', dee);
+    await world.db.admin.execute(
+      `update public.grants set revoked_at = greatest(now(), granted_at)
+        where business_id = $1 and subject_id = any($2::uuid[]) and collection = 'record'
+          and action = 'write' and revoked_at is null`,
+      [world.alpha, [dee.personId, dee.actorId]],
+    );
+    const before = await stored();
+    for (const [credential, client, code, status] of [
+      [forArchived, archived, 'CLIENT_ARCHIVED', 409],
+      // Minted naming bravo's id exactly, so the purpose matches; in alpha that id names
+      // no client record, the same NOT_FOUND a made-up id gets (T1-N5).
+      [forForeign, foreign, 'NOT_FOUND', 404],
+      [forNarrowed, narrowed, 'DELEGATION_NARROWED', 403],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
+      const refused = await agentUpdate(credential, client.id, client.revision, { tier: 'Gold' });
+      expect(outcome(refused), code).toEqual({ status, code });
+    }
+    expect(await stored()).toEqual(before);
+  });
+
+  it("Sol round 1 coverage: a standing credential is refused an archived client and another business's client (NOT_FOUND), and none is issued wider than its issuer's grant", async () => {
+    const { world } = harness;
+    const secret = await standingCredential();
+    const archived = await freshClient('Archived Standing Clinic');
+    const closed = await as('/client/archive', {
+      operationId: randomUUID(),
+      clientId: archived.id,
+    });
+    expect(outcome(closed)).toEqual({ status: 200, code: 'ok' });
+    const foreign = await freshClient('Foreign Standing Clinic', world.bea.token, 'bravo');
+    const before = await stored();
+    const onArchived = await credentialUpdate(secret, archived.id, archived.revision, {
+      tier: 'Gold',
+    });
+    expect(outcome(onArchived)).toEqual({ status: 409, code: 'CLIENT_ARCHIVED' });
+    const onForeign = await credentialUpdate(secret, foreign.id, foreign.revision, {
+      tier: 'Gold',
+    });
+    expect(outcome(onForeign)).toEqual({ status: 404, code: 'NOT_FOUND' });
+    expect(await stored()).toEqual(before);
+    // Outside the grants: a credential carries business-wide reach only, so a
+    // person holding record:write at one client cannot issue one with it.
+    const one = await freshClient('One Client Issuer Clinic');
+    await world.db.app.withBusiness(world.alpha, async (tx) => {
+      await grantTo(tx, member(tia), 'write', undefined, false, 'credential');
+      await grantTo(tx, member(tia), 'write', { kind: 'party', id: one.id }, false, 'record');
+    });
+    const wider = await as(
+      '/credential/issue',
+      {
+        operationId: `crm-2642-${randomUUID()}`,
+        scope: [{ collection: 'record', action: 'write' }],
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        purpose: `one client only ${randomUUID()}`,
+      },
+      tiaToken,
+    );
+    expect(outcome(wider)).toEqual({ status: 403, code: 'CREDENTIAL_SCOPE_WIDENS' });
   });
 });

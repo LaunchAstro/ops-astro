@@ -111,6 +111,46 @@ describe.skipIf(serverUrl === undefined)('a client record: walk in and edit', ()
     expect(fieldOf(await recordOf(client.id), 'tier')?.history).toBeUndefined();
   });
 
+  it('S2650-2: each applied record.update joins the audit chain naming the fields it changed, never a value', async () => {
+    const client = await freshClient('Audited Fields Clinic');
+    const first = await update(client.id, client.revision, { billing_email: 'old@example.com' });
+    expect(outcome(first)).toEqual({ status: 200, code: 'ok' });
+    const at = Number(detailOf(first)['version']);
+    const second = await update(client.id, at, { billing_email: 'new@example.com', tier: 'Gold' });
+    expect(outcome(second)).toEqual({ status: 200, code: 'ok' });
+    const events = await harness.world.db.admin.execute<{ changes: unknown }>(
+      `select field_changes as changes from public.audit_events
+        where business_id = $1 and command = 'record.update' and subject_record_id = $2
+          and outcome = 'applied' order by seq`,
+      [harness.world.alpha, client.id],
+    );
+    expect(events.map((event) => event.changes)).toEqual([
+      { version: 1, keys: ['billing_email'] },
+      { version: 1, keys: ['billing_email', 'tier'] },
+    ]);
+    expect(JSON.stringify(events)).not.toContain('example.com');
+  });
+
+  it('S2650-3: record.get answers one revision: a change from a later revision than the record it read is not in its history', async () => {
+    const client = await freshClient('One Revision Clinic');
+    const saved = await update(client.id, client.revision, { billing_email: 'old@example.com' });
+    expect(outcome(saved)).toEqual({ status: 200, code: 'ok' });
+    const at = Number(detailOf(saved)['version']);
+    // A write that commits between the record's read and its history's: its
+    // change row is there, at a revision the record read does not have yet.
+    await harness.world.db.admin.execute(
+      `insert into public.record_field_changes
+         (business_id, record_id, field_key, old_value, new_value, revision, actor_id, operation_id)
+       values ($1, $2, 'billing_email', '"old@example.com"', '"new@example.com"', $3, $4, 's2650-3')`,
+      [harness.world.alpha, client.id, at + 1, harness.world.ada.actorId],
+    );
+    const record = await recordOf(client.id);
+    expect(record.revision).toBe(at);
+    const email = fieldOf(record, 'billing_email');
+    expect(email?.value).toBe('old@example.com');
+    expect(email?.history?.map((change) => change['to'])).toEqual(['old@example.com']);
+  });
+
   it('the same operationId sent again is answered from the first and writes nothing more', async () => {
     const client = await freshClient('Replay Clinic');
     const operationId = randomUUID();

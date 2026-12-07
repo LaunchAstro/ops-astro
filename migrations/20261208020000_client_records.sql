@@ -165,3 +165,43 @@ create policy authority_record_field_changes on public.record_field_changes
   with check (true);
 
 grant select, insert on public.record_field_changes to ops_astro_app;
+
+-- The applied event of each `record.update` names the client fields it
+-- changed, never a value, in the hashed chain (S2650-2): `record.update` joins
+-- the commands whose applied events may carry `field_changes`. The list is
+-- otherwise the one migration 20261011195828 wrote; no event is rewritten.
+alter table public.audit_events drop constraint audit_events_field_changes_supported;
+
+alter table public.audit_events add constraint audit_events_field_changes_supported
+check (field_changes is null or (
+  outcome = 'applied'
+  and command in (
+    'task.update',
+    'task.assign',
+    'task.set_stage',
+    'task.set_party',
+    'task.set_scores',
+    'task.set_adhoc',
+    'task.set_category',
+    'task.triage',
+    'task.set_audience',
+    'map.scope',
+    'task.start',
+    'task.complete',
+    'task.reopen',
+    'task.cancel',
+    'task.restart',
+    'task.set_state',
+    'task.move',
+    'task.reparent',
+    'task.rank',
+    'task.set_type',
+    'task.claim',
+    'task.set_blocking',
+    'task.resolve',
+    'task.close_out_of_scope',
+    'task.restore',
+    'record.update'
+  )
+  and public.audit_field_changes_valid(field_changes)
+));

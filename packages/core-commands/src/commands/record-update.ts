@@ -66,10 +66,15 @@ export async function updateRecordAs(
     byAgent,
   });
   if (!done.ok) return refused(done.refusal);
-  return applied(recordId.toLowerCase(), done.revision, {
-    recordId: recordId.toLowerCase(),
-    type: 'client',
-    version: done.revision,
-    fields: done.changed.map((change) => change.key),
-  });
+  const keys = done.changed.map((change) => change.key).toSorted();
+  // The chained audit event names the changed fields, never a value (S2650-2).
+  return {
+    ...applied(recordId.toLowerCase(), done.revision, {
+      recordId: recordId.toLowerCase(),
+      type: 'client',
+      version: done.revision,
+      fields: keys,
+    }),
+    fieldChanges: { version: 1, keys },
+  };
 }

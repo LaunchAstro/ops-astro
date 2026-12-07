@@ -862,7 +862,11 @@ client before it. `record_field_changes` keeps one row per field a
 `record.update` changed: the old and new value (null for unset), the record's
 revision, the actor and the operation, joining the applied audit event that
 names the same record and operation (the audit chain keeps names only). Select
-and insert only; written once. Tenancy-keyed with the restrictive policy.
+and insert only; written once. Tenancy-keyed with the restrictive policy. The
+applied audit event itself names the changed fields in `field_changes`
+(`{ version: 1, keys }`, in the hashed chain): the migration adds
+`record.update` to `audit_events_field_changes_supported`'s commands, as
+`FIELD_WRITES` lists it.
 
 ## Access endings (0056, C58)
 

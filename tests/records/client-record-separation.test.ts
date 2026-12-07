@@ -10,7 +10,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { grantTo } from '../commands/fixture.ts';
+import { enrol, grantTo } from '../commands/fixture.ts';
+import { tokenFor } from '../acceptance/cast.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import {
   as,
@@ -105,11 +106,16 @@ describe.skipIf(serverUrl === undefined)('a client record: who may read and chan
 describe.skipIf(serverUrl === undefined)(
   'isolation: two businesses, two clients, one grant each',
   () => {
-    it("each person reads and changes their own client's record and never the other's", async () => {
+    it("each person, holding one grant at their own client, reads and changes that client's record and no other", async () => {
       const { world } = harness;
       const alphaClient = await freshClient('Isolation Alpha');
+      const alphaOther = await freshClient('Isolation Alpha Other');
       const bravoClient = await freshClient('Isolation Bravo', world.bea.token, 'bravo');
-      // Tia holds record:write at alpha's client alone; Bea holds it across bravo.
+      const bravoOther = await freshClient('Isolation Bravo Other', world.bea.token, 'bravo');
+      // S2650-4: one person in each business, each with exactly one grant,
+      // record:write at their own client (party scope), and nothing else.
+      const ivy = await enrol(world.db.app, world.bravo, `ivy-${randomUUID().slice(0, 8)}`);
+      const ivyToken = await tokenFor(ivy.presented.subject);
       await world.db.app.withBusiness(world.alpha, async (tx) => {
         await grantTo(
           tx,
@@ -120,6 +126,25 @@ describe.skipIf(serverUrl === undefined)(
           'record',
         );
       });
+      await world.db.app.withBusiness(world.bravo, async (tx) => {
+        await grantTo(
+          tx,
+          member(ivy),
+          'write',
+          { kind: 'party', id: bravoClient.id },
+          false,
+          'record',
+        );
+      });
+      const held = await world.db.admin.execute(
+        `select scope_kind as kind, scope_id::text as scope, collection, action from public.grants
+          where subject_id = any($1::uuid[]) and revoked_at is null`,
+        [[ivy.personId, ivy.actorId]],
+      );
+      expect(held, "ivy's grants").toEqual([
+        { kind: 'party', scope: bravoClient.id, collection: 'record', action: 'write' },
+      ]);
+
       const mine = await update(
         alphaClient.id,
         alphaClient.revision,
@@ -131,24 +156,26 @@ describe.skipIf(serverUrl === undefined)(
         bravoClient.id,
         bravoClient.revision,
         { tier: 'B' },
-        { token: world.bea.token, key: 'bravo' },
+        { token: ivyToken, key: 'bravo' },
       );
       expect(outcome(hers)).toEqual({ status: 200, code: 'ok' });
 
       const before = await stored();
-      for (const [id, revision, token, key] of [
-        [bravoClient.id, bravoClient.revision + 1, tiaToken, 'alpha'],
-        [bravoClient.id, bravoClient.revision + 1, tiaToken, 'bravo'],
-        [alphaClient.id, alphaClient.revision + 1, world.bea.token, 'bravo'],
-        [alphaClient.id, alphaClient.revision + 1, world.bea.token, 'alpha'],
+      for (const [id, revision, token, key, why] of [
+        [bravoClient.id, bravoClient.revision + 1, tiaToken, 'alpha', 'bravo client from alpha'],
+        [bravoClient.id, bravoClient.revision + 1, tiaToken, 'bravo', 'tia at bravo'],
+        [alphaClient.id, alphaClient.revision + 1, ivyToken, 'bravo', 'alpha client from bravo'],
+        [alphaClient.id, alphaClient.revision + 1, ivyToken, 'alpha', 'ivy at alpha'],
+        [alphaOther.id, alphaOther.revision, tiaToken, 'alpha', "tia at alpha's other client"],
+        [bravoOther.id, bravoOther.revision, ivyToken, 'bravo', "ivy at bravo's other client"],
       ] as const) {
         // oxlint-disable-next-line no-await-in-loop -- each crossing measured alone
         const read = await getRecord(id, token, key);
-        expect(read.status, `read ${key}`).toBeGreaterThanOrEqual(401);
+        expect(read.status, `read: ${why}`).toBeGreaterThanOrEqual(401);
         expect(JSON.stringify(read.body)).not.toMatch(/Isolation (Alpha|Bravo)/u);
         // oxlint-disable-next-line no-await-in-loop
         const write = await update(id, revision, { tier: 'X' }, { token, key });
-        expect(write.status, `write ${key}`).toBeGreaterThanOrEqual(401);
+        expect(write.status, `write: ${why}`).toBeGreaterThanOrEqual(401);
       }
       expect(await stored()).toEqual(before);
       expect(

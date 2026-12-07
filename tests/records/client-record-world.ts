@@ -113,13 +113,17 @@ export const changesOf = async (recordId: string): Promise<readonly Record<strin
  * record (a client's, or a task's) under its own purpose word, so each case's
  * mint is its own live delegation. Answers the credential the agent presents.
  */
-export async function delegationFor(recordId: string, purpose: string): Promise<string> {
+export async function delegationFor(
+  recordId: string,
+  purpose: string,
+  delegate: { readonly personId: unknown; readonly actorId: unknown } = harness.world.ada,
+): Promise<string> {
   const { world } = harness;
   return await world.db.app.withBusiness(world.alpha, async (tx) => {
     const minted = await mintDelegation(tx, {
       agentActorId: world.agent.actorId,
-      delegatePersonId: String(world.ada.personId),
-      mintedByActorId: String(world.ada.actorId),
+      delegatePersonId: String(delegate.personId),
+      mintedByActorId: String(delegate.actorId),
       purpose,
       collections: ['record'],
       actions: ['write'],

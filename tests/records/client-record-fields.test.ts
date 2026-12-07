@@ -96,6 +96,22 @@ describe('each format, checked', () => {
     expect(stored('monthly_value', 'numeric', 1.005)).toMatch(/^refused/u);
   });
 
+  it('S2650-1: any amount of whole cents is money, however binary floating point holds it', () => {
+    for (const [sent, kept] of [
+      [19.99, 19.99],
+      ['19.99', 19.99],
+      [0.29, 0.29],
+      ['0.29', 0.29],
+      [1234567.89, 1234567.89],
+      ['0.07', 0.07],
+    ] as const) {
+      expect(stored('monthly_value', 'numeric', sent), String(sent)).toBe(kept);
+    }
+    for (const sent of [19.999, '0.291', 0.001]) {
+      expect(stored('monthly_value', 'numeric', sent), String(sent)).toMatch(/^refused/u);
+    }
+  });
+
   it('null or an empty value clears a field; text is one line of at most 500, an address up to 1,000', () => {
     expect(stored('tier', 'text', null)).toBeNull();
     expect(stored('tier', 'text', '   ')).toBeNull();

@@ -153,7 +153,9 @@ function amount(value: unknown, money: boolean): Checked {
   if (typeof number !== 'number' || !Number.isFinite(number) || number < 0 || number > 1e12) {
     return bad(money ? 'Send an amount in dollars, such as 1500 or 1500.50.' : 'Send a number.');
   }
-  if (money && Math.round(number * 100) !== number * 100) {
+  // Whole cents compared as the two-place text, never as `number * 100`, which
+  // binary floating point misses for amounts such as 19.99 (S2650-1).
+  if (money && Number(number.toFixed(2)) !== number) {
     return bad('Send dollars and cents, at most two places after the point.');
   }
   return { ok: true, value: number };

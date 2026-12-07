@@ -24,9 +24,10 @@ export interface FieldChanges {
 
 /**
  * Every command that owns a task field, and so records `FieldChanges` on its
- * applied audit event (P21). The column's constraint (migration
- * 20261011034325) lists the same commands; `field-writers.test.ts` fails when
- * the two lists or the handlers drift apart.
+ * applied audit event (P21), and `record.update`, which records the client
+ * record fields it changed (#2642, S2650-2). The column's constraint (latest
+ * in migration 20261208020000) lists the same commands; `field-writers.test.ts`
+ * fails when the two lists or the handlers drift apart.
  */
 export const FIELD_WRITES: readonly CommandName[] = [
   'task.update',
@@ -54,6 +55,7 @@ export const FIELD_WRITES: readonly CommandName[] = [
   'task.resolve',
   'task.close_out_of_scope',
   'task.restore',
+  'record.update',
 ];
 
 /**
