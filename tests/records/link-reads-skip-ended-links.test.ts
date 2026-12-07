@@ -115,6 +115,10 @@ const KEEPS: readonly (readonly [string, string])[] = [
     'a read that keeps ended links through an or',
     "select l.id from record_links l where l.link_type = 'contact' and (l.ended_at is null or l.role = 'Owner')",
   ],
+  [
+    'a read that only selects whether a link is live',
+    "select l.id, l.ended_at is null as live from record_links l where l.link_type = 'contact'",
+  ],
 ];
 
 const SKIPS: readonly (readonly [string, string])[] = [
