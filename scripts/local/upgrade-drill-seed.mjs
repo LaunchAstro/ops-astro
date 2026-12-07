@@ -135,6 +135,12 @@ async function enrolBusiness(app, key, { issueGrant, installTaskSpine }) {
   return { business, presented: { provider: 'supabase', subject } };
 }
 
+/**
+ * Each seeded task's create. A new task starts Active (#2582), so the seed makes its tasks in
+ * Needs review on purpose and walks the first one through Start.
+ */
+const CREATE = { command: 'task.create', stateKey: 'needs_review' };
+
 /** Tasks with a history: created, renamed, started, commented, completed and reopened. */
 async function seedTasks(app, key, { business, presented }, { executeCommand, isCommandRefusal }) {
   const revisionOf = async (id) =>
@@ -156,16 +162,8 @@ async function seedTasks(app, key, { business, presented }, { executeCommand, is
     }
     return outcome;
   };
-  // A new task starts Active (#2582): the seed makes its tasks in Needs review on purpose,
-  // so the first one is walked through Start.
   const created = async (title) =>
-    (
-      await run({
-        command: 'task.create',
-        fields: { title: `${key} ${title}` },
-        stateKey: 'needs_review',
-      })
-    ).recordId;
+    (await run({ ...CREATE, fields: { title: `${key} ${title}` } })).recordId;
   const first = await created('first task');
   const second = await created('second task');
   const third = await created('third task');

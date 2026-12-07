@@ -30,86 +30,90 @@ if (serverUrl === undefined) {
 type Command = Parameters<typeof executeCommand>[4];
 type Entry = Parameters<typeof executeCommand>[3];
 
-describe.skipIf(serverUrl === undefined)('a new task starts Active (#2582)', () => {
-  let db: FreshDatabase;
-  let alpha: string;
-  let bravo: string;
-  let owner: Member;
-  let teammate: Member;
-  let other: Member;
+let db: FreshDatabase;
+let alpha: string;
+let bravo: string;
+let owner: Member;
+let teammate: Member;
+let other: Member;
 
-  const run = async (business: string, who: Member, entry: Entry, command: Command) =>
-    await executeCommand(db.app, business, who.presented, entry, command);
+const run = async (business: string, who: Member, entry: Entry, command: Command) =>
+  await executeCommand(db.app, business, who.presented, entry, command);
 
-  const create = async (
-    business: string,
-    who: Member,
-    entry: Entry,
-    extra: Readonly<Record<string, unknown>> = {},
-  ): Promise<{ readonly id: string; readonly revision: number }> => {
-    const made = await run(business, who, entry, {
-      command: 'task.create',
-      operationId: randomUUID(),
-      fields: { title: `new task ${randomUUID().slice(0, 6)}` },
-      ...extra,
-    } as Command);
-    if (isCommandRefusal(made)) throw new Error(`create refused ${made.code}`);
-    return { id: made.recordId ?? '', revision: made.revision ?? 0 };
-  };
+const create = async (
+  business: string,
+  who: Member,
+  entry: Entry,
+  extra: Readonly<Record<string, unknown>> = {},
+): Promise<{ readonly id: string; readonly revision: number }> => {
+  const made = await run(business, who, entry, {
+    command: 'task.create',
+    operationId: randomUUID(),
+    fields: { title: `new task ${randomUUID().slice(0, 6)}` },
+    ...extra,
+  } as Command);
+  if (isCommandRefusal(made)) throw new Error(`create refused ${made.code}`);
+  return { id: made.recordId ?? '', revision: made.revision ?? 0 };
+};
 
-  /** The stored state's key and category, and whether a start date was stamped. */
-  const stateOf = async (id: string) =>
-    (
-      await db.admin.execute<{
-        readonly key: string | null;
-        readonly category: string | null;
-        readonly started: boolean;
-      }>(
-        `select s.txt_1 as key, s.txt_2 as category, r.data ? 'started_at' as started
-           from public.records r
-           left join public.records s on s.business_id = r.business_id and s.id = r.uuid_1
-          where r.id = $1`,
-        [id],
-      )
-    )[0];
+/** The stored state's key and category, and whether a start date was stamped. */
+const stateOf = async (id: string) =>
+  (
+    await db.admin.execute<{
+      readonly key: string | null;
+      readonly category: string | null;
+      readonly started: boolean;
+    }>(
+      `select s.txt_1 as key, s.txt_2 as category, r.data ? 'started_at' as started
+         from public.records r
+         left join public.records s on s.business_id = r.business_id and s.id = r.uuid_1
+        where r.id = $1`,
+      [id],
+    )
+  )[0];
 
-  /** How the board draws the task: its state's key and whose move (the Review filter). */
-  const onBoard = async (business: string, who: Member, id: string) => {
-    const answer = await executeRead(db.app, business, who.presented, {
-      read: 'task.board',
-      board: null,
-    });
-    if (isCommandRefusal(answer)) throw new Error(`task.board refused ${answer.code}`);
-    const row = (answer as TaskBoardResult).tasks.find((task) => task.id === id);
-    return { state: row?.state?.key, move: row?.todo?.whoseMove };
-  };
-
-  beforeAll(async () => {
-    db = await createFreshDatabase({ part: 'f' });
-    alpha = await insertBusiness(db.app, 'new-task-active-a');
-    bravo = await insertBusiness(db.app, 'new-task-active-b');
-    await installSpine(db.app, alpha);
-    await installSpine(db.app, bravo);
-    owner = await enrol(db.app, alpha, 'owner');
-    teammate = await enrol(db.app, alpha, 'teammate');
-    other = await enrol(db.app, bravo, 'other');
-    await db.app.withBusiness(alpha, async (tx) => {
-      await grantTo(tx, owner, 'read');
-      await grantTo(tx, owner, 'write');
-      await grantTo(tx, owner, 'assign');
-      await grantTo(tx, owner, 'share');
-      await grantTo(tx, owner, 'manage');
-      await grantTo(tx, teammate, 'write');
-    });
-    await db.app.withBusiness(bravo, async (tx) => {
-      await grantTo(tx, other, 'write');
-    });
-  }, 60_000);
-
-  afterAll(async () => {
-    await db?.drop();
+/** How the board draws the task: its state's key and whose move (the Review filter). */
+const onBoard = async (business: string, who: Member, id: string) => {
+  const answer = await executeRead(db.app, business, who.presented, {
+    read: 'task.board',
+    board: null,
   });
+  if (isCommandRefusal(answer)) throw new Error(`task.board refused ${answer.code}`);
+  const row = (answer as TaskBoardResult).tasks.find((task) => task.id === id);
+  return { state: row?.state?.key, move: row?.todo?.whoseMove };
+};
 
+async function setUp(): Promise<void> {
+  db = await createFreshDatabase({ part: 'f' });
+  alpha = await insertBusiness(db.app, 'new-task-active-a');
+  bravo = await insertBusiness(db.app, 'new-task-active-b');
+  await installSpine(db.app, alpha);
+  await installSpine(db.app, bravo);
+  owner = await enrol(db.app, alpha, 'owner');
+  teammate = await enrol(db.app, alpha, 'teammate');
+  other = await enrol(db.app, bravo, 'other');
+  await db.app.withBusiness(alpha, async (tx) => {
+    await grantTo(tx, owner, 'read');
+    await grantTo(tx, owner, 'write');
+    await grantTo(tx, owner, 'assign');
+    await grantTo(tx, owner, 'share');
+    await grantTo(tx, owner, 'manage');
+    await grantTo(tx, teammate, 'write');
+  });
+  await db.app.withBusiness(bravo, async (tx) => {
+    await grantTo(tx, other, 'write');
+  });
+}
+
+beforeAll(async () => {
+  if (serverUrl !== undefined) await setUp();
+}, 60_000);
+
+afterAll(async () => {
+  await db?.drop();
+});
+
+describe.skipIf(serverUrl === undefined)('a new task starts Active', () => {
   it.each([
     ['an owner in the web app', 'owner', 'app'],
     ['an owner through the API', 'owner', 'api'],
@@ -131,6 +135,23 @@ describe.skipIf(serverUrl === undefined)('a new task starts Active (#2582)', () 
     expect((await stateOf(child.id))?.key).toBe('active');
   });
 
+  it('another business is untouched, and its own new task starts Active', async () => {
+    const before = await db.admin.execute<{ readonly n: string }>(
+      `select count(*)::text as n from public.records where business_id = $1`,
+      [bravo],
+    );
+    await create(alpha, owner, 'app');
+    const after = await db.admin.execute<{ readonly n: string }>(
+      `select count(*)::text as n from public.records where business_id = $1`,
+      [bravo],
+    );
+    expect(after[0]?.n).toBe(before[0]?.n);
+    const theirs = await create(bravo, other, 'app');
+    expect((await stateOf(theirs.id))?.key).toBe('active');
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('Needs review only on purpose', () => {
   it('Needs review named on create is kept: set on purpose', async () => {
     const made = await create(alpha, owner, 'app', { stateKey: 'needs_review' });
     expect(await stateOf(made.id)).toStrictEqual({
@@ -156,20 +177,5 @@ describe.skipIf(serverUrl === undefined)('a new task starts Active (#2582)', () 
     } as Command);
     expect(isCommandRefusal(set)).toBe(false);
     expect((await stateOf(made.id))?.key).toBe('needs_review');
-  });
-
-  it('another business is untouched, and its own new task starts Active', async () => {
-    const before = await db.admin.execute<{ readonly n: string }>(
-      `select count(*)::text as n from public.records where business_id = $1`,
-      [bravo],
-    );
-    await create(alpha, owner, 'app');
-    const after = await db.admin.execute<{ readonly n: string }>(
-      `select count(*)::text as n from public.records where business_id = $1`,
-      [bravo],
-    );
-    expect(after[0]?.n).toBe(before[0]?.n);
-    const theirs = await create(bravo, other, 'app');
-    expect((await stateOf(theirs.id))?.key).toBe('active');
   });
 });

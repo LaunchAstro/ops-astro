@@ -217,13 +217,7 @@ it('starting and stopping a real time entry leaves the task lifecycle and rank d
   expect(after.rank).toStrictEqual(before.rank);
 });
 
-/** A new task's own start, today: never the original's date 100 days ago. */
-function fresh(task: Awaited<ReturnType<typeof readRankTask>>): void {
-  expect(task.state?.machineCategory).toBe('started');
-  expect(Math.abs(Date.now() - Date.parse(task.startedAt ?? ''))).toBeLessThan(60_000);
-}
-
-it('duplicate starts a fresh Active shell and steps (#2582) without copying the original age', async () => {
+it('duplicate starts a fresh Active shell and steps without copying the original age', async () => {
   const made = await makeRankTask(world);
   await dateRankTask(world, made.id, 100);
   const answer = await rankCommand(world, {
@@ -236,10 +230,13 @@ it('duplicate starts a fresh Active shell and steps (#2582) without copying the 
   });
   const copy = appliedTask(answer);
   const task = await readRankTask(world, copy.id);
-  fresh(task);
   const [step] = task.steps;
   if (step === undefined) throw new Error('Duplicate returned no step');
-  fresh(await readRankTask(world, step.id));
+  for (const one of [task, await readRankTask(world, step.id)]) {
+    // Its own start, today (#2582): never the original's date 100 days ago.
+    expect(one.state?.machineCategory).toBe('started');
+    expect(Math.abs(Date.now() - Date.parse(one.startedAt ?? ''))).toBeLessThan(60_000);
+  }
 });
 
 it('trash and restore retain first-start evidence while the deleted task leaves the rank pool', async () => {

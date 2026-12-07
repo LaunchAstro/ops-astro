@@ -1,10 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// P21 (U115): every command that owns a task field records, on its applied
-// audit event, the names of the fields its write actually changed, and `[]`
-// for a write that changed nothing. One case per command in `FIELD_WRITES`;
-// the list, these cases and the audit column's constraint must name the same
-// commands, so a writer added to one and not the others fails here.
+// P21 (U115): each command that owns a task field records, on its applied audit event, the names
+// of the fields its write changed, `[]` for none. One case per command in `FIELD_WRITES`; the list,
+// these cases and the audit column's constraint name the same commands, so a writer missing from
+// one fails here. Tasks are made in Needs review on purpose (#2582: a new task starts Active).
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -44,6 +43,7 @@ const fresh = async (operands: Body = {}) =>
       command: 'task.create',
       operationId: randomUUID(),
       fields: { title: 'P21 writer' },
+      stateKey: 'needs_review',
       ...operands,
     }),
   );
@@ -127,12 +127,8 @@ const CASES: Readonly<Record<string, Case>> = {
     }),
     noop: async () => on(await fresh({ taskType: 'map' }), 'map.scope', { client: null }),
   },
-  // A new task starts Active (#2582): the start and set_state cases begin in Needs review on purpose.
   'task.start': {
-    change: async () => ({
-      body: on(await fresh({ stateKey: 'needs_review' }), 'task.start'),
-      keys: ['started_at', 'state'],
-    }),
+    change: async () => ({ body: on(await fresh(), 'task.start'), keys: ['started_at', 'state'] }),
   },
   'task.complete': {
     change: async () => ({
@@ -151,9 +147,7 @@ const CASES: Readonly<Record<string, Case>> = {
   },
   'task.set_state': {
     change: async () => ({
-      body: on(await fresh({ stateKey: 'needs_review' }), 'task.set_state', {
-        stateId: await stateId('active'),
-      }),
+      body: on(await fresh(), 'task.set_state', { stateId: await stateId('active') }),
       keys: ['started_at', 'state'],
     }),
   },

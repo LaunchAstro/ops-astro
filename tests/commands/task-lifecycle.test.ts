@@ -92,7 +92,7 @@ describe.skipIf(serverUrl === undefined)(
     });
 
     describe('a created task has a state', () => {
-      it('places a task the caller gave no state into the first started one (#2582)', async () => {
+      it('places a task the caller gave no state into the first started one', async () => {
         const made = await create({ title: 'no state named' });
         const row = await read(made.recordId ?? '');
         const stateId = row.data['state'];

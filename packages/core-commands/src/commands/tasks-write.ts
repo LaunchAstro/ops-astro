@@ -88,6 +88,19 @@ function refuseSpoof(
 }
 
 /**
+ * A new task's row ($1 business, $2 id, $3 type, $4 data, $5 whether its state is started).
+ * A started task stamps its first date in this insert, on the transaction clock; a validated
+ * explicit date is retained, and other categories gain no fabricated history. The duplicate
+ * shell inserts with it too, so a new task starts the same way from either path (#2582).
+ */
+export const INSERT_TASK = `insert into public.records (business_id, id, record_type_id, data)
+     values ($1, $2, $3, $4::jsonb || case
+       when $5::boolean and $4::jsonb ->> 'started_at' is null
+         then jsonb_build_object('started_at', now()::text)
+       else '{}'::jsonb
+     end)`;
+
+/**
  * A new task.
  *
  * Placement is the server's: for a subtask the board is inherited, the section
@@ -228,15 +241,7 @@ export async function createTask(
   };
 
   const rows = await tx.query<{ readonly revision: string; readonly key: string }>(
-    // A started create stamps its first date in this insert, on the transaction clock.
-    // A validated explicit date is retained; other categories gain no fabricated history.
-    `insert into records (business_id, id, record_type_id, data)
-     values ($1, $2, $3, $4::jsonb || case
-       when $5::boolean and $4::jsonb ->> 'started_at' is null
-         then jsonb_build_object('started_at', now()::text)
-       else '{}'::jsonb
-     end)
-     returning revision::text as revision, data ->> 'key' as key`,
+    `${INSERT_TASK} returning revision::text as revision, data ->> 'key' as key`,
     [
       tx.businessId,
       id,

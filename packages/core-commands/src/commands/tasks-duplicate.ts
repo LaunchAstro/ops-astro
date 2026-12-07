@@ -46,7 +46,7 @@ import { randomUUID } from 'node:crypto';
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { storableText } from './values.ts';
 import { applied, isRefused, refused, type HandlerOutcome } from './outcome.ts';
-import { createTask } from './tasks-write.ts';
+import { createTask, INSERT_TASK } from './tasks-write.ts';
 import type { CommandContext } from './context.ts';
 import type { CommandRequest } from './requests.ts';
 
@@ -224,7 +224,7 @@ async function authorise(
   return (await askAgain(await lockedInstant(tx))) ?? { ...old, askAgain };
 }
 
-/** The new top-level task: the shell's title, the chosen client, the server's placement. */
+/** The new top-level task: the shell's title, the chosen client, the server's placement, Active. */
 async function insertShell(
   tx: TenantQuery,
   context: CommandContext,
@@ -233,26 +233,18 @@ async function insertShell(
 ): Promise<{ readonly id: string; readonly key: string } | CommandRefusal> {
   const placement = await planTaskPlacement(tx, typeId, { parentId: null, board: null });
   if (isRecordsRefusal(placement)) return placement;
-  // A new task starts Active (#2582); the insert stamps its start date with it.
   const first = newTaskState(context.spine.states);
-  const state = first?.id;
   const id = randomUUID();
   const data: Record<string, unknown> = {
     title: shell.title,
     key: await nextTaskKey(tx, typeId),
     source: deriveSource('person', context.entryPoint),
     board_rank: placement.boardRank,
-    ...(state === undefined ? {} : { state }),
+    ...(first === undefined ? {} : { state: first.id }),
     ...(shell.client === null ? {} : { client: shell.client }),
   };
-  await tx.query(
-    `insert into public.records (business_id, id, record_type_id, data)
-     values ($1, $2, $3, $4::jsonb || case
-       when $5::boolean then jsonb_build_object('started_at', now()::text)
-       else '{}'::jsonb
-     end)`,
-    [tx.businessId, id, typeId, data, first?.machineCategory === 'started'],
-  );
+  const started = first?.machineCategory === 'started';
+  await tx.query(INSERT_TASK, [tx.businessId, id, typeId, data, started]);
   return { id, key: String(data['key']) };
 }
 
