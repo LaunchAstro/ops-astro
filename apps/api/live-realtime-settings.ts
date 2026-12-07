@@ -41,8 +41,12 @@ export interface LiveRealtimeSettings {
 const KEY_ID = /^[A-Za-z0-9._-]{8,128}$/u;
 const B64URL = /^[A-Za-z0-9_-]+$/u;
 
-/** A `wss://<host>/realtime/v1` address as the URL parser reads it back: no credentials, query or fragment. */
+/**
+ * A `wss://<host>/realtime/v1` address as the URL parser reads it back: no
+ * credentials, query or fragment, not even an empty `?` or `#`.
+ */
 function isRealtimeUrl(raw: string): boolean {
+  if (raw.includes('?') || raw.includes('#')) return false;
   let url: URL;
   try {
     url = new URL(raw);
