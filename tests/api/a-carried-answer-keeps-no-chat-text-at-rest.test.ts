@@ -42,12 +42,13 @@ describe.skipIf(serverUrl === undefined)('a carried answer at rest', () => {
     expect(await repliesTo(world, QUESTION)).toBe(1);
     const { admin } = world.w.fixture.db;
     const stored = await admin.execute<{ readonly topic: string; readonly payload: unknown }>(
-      `select topic, payload from realtime.messages order by inserted_at`,
+      `select topic, payload from realtime.messages where topic not like 'live:%' order by inserted_at`,
     );
     expect(stored.length).toBeGreaterThan(0);
     for (const row of stored) {
       expect(row.topic).toMatch(/^carry:[0-9a-f-]{36}:agent:[0-9a-f-]{36}$/u);
-      expect(Object.keys(row.payload as object).toSorted()).toStrictEqual(['c', 'k']);
+      // Upstream `realtime.send` adds the message's own `id` (#1277 PR 1 brought the shim to it).
+      expect(Object.keys(row.payload as object).toSorted()).toStrictEqual(['c', 'id', 'k']);
     }
     const atRest = await admin.execute<{ readonly text: string }>(
       `select row_to_json(k)::text as text from public.model_call_carriers k

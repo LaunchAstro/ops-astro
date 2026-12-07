@@ -10,7 +10,8 @@
 -- * `realtime.topic()`, reading the topic the hub sets for one judgement.
 -- * `realtime.send()` stores the message in `realtime.messages`, as hosted
 --   stores a database broadcast, then notifies `realtime_shim` so the hub can
---   deliver it to joined subscribers.
+--   deliver it to joined subscribers. As upstream's, it adds the message's
+--   `id` to an object payload and turns a failed insert into a warning.
 -- * The `authenticated` role the policies name. It is the cluster's, so it is
 --   made only where absent, and a twin made by another database at the same
 --   moment is taken as made. It may log in, as an outsider holding nothing
@@ -50,12 +51,27 @@ create function realtime.send(payload jsonb, event text, topic text, private boo
   returns void
   language plpgsql
   as $$
+declare
+  generated uuid := gen_random_uuid();
+  sent jsonb := payload;
 begin
-  insert into realtime.messages (topic, extension, event, payload, private)
-  values (topic, 'broadcast', event, payload, private);
+  -- As upstream: an object payload gains the message's id, the topic is set for
+  -- the transaction, and a failed insert is a warning, never the caller's error.
+  if jsonb_typeof(sent) = 'object' and not sent ? 'id' then
+    sent := sent || jsonb_build_object('id', generated);
+  end if;
+  begin
+    perform set_config('realtime.topic', topic, true);
+    insert into realtime.messages (id, topic, extension, event, payload, private)
+    values (generated, topic, 'broadcast', event, sent, private);
+  exception
+    when others then
+      raise warning 'ErrorSendingBroadcastMessage: %', sqlerrm;
+      return;
+  end;
   perform pg_notify(
     'realtime_shim',
-    jsonb_build_object('topic', topic, 'event', event, 'payload', payload)::text);
+    jsonb_build_object('topic', topic, 'event', event, 'payload', sent)::text);
 end;
 $$;
 

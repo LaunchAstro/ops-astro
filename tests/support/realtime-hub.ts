@@ -3,10 +3,12 @@
 // A stand-in for Supabase Realtime's private broadcast channels over the test
 // database and its shim (`realtime-shim.sql`), for the carriage cases.
 //
-// * A join is admitted by the join function the migrations write, asked as
-//   the `authenticated` role with the subscriber's claims set, as the
-//   policies on `realtime.messages` ask it: receive on any carriage topic,
-//   send on a call topic only.
+// * A join is admitted by the receive policies the migrations write on
+//   `realtime.messages`, asked as the `authenticated` role with the
+//   subscriber's claims set: a probe message read back under row security,
+//   as Realtime asks. Carriage claims get GoTrue's sign-in time filled in
+//   unless `asGiven`; a token the API minted (#1277) is judged as given.
+//   Send stays on a call topic only.
 // * Access is cached per subscription, as hosted caches it per connection: a
 //   joined subscriber keeps hearing after its standing is withdrawn, until it
 //   leaves or presents a new token (`setAuth`), which is judged again.
@@ -50,9 +52,14 @@ export interface Subscription {
   leave(): void;
 }
 
+export interface JoinOptions {
+  /** The claims exactly as given, with no sign-in time filled in: a token the API minted (#1277). */
+  readonly asGiven?: boolean;
+}
+
 export interface RealtimeHub {
   /** Joins `topic` as the holder of `claims`, or `refused` as the receive policy refuses it. */
-  join(topic: string, claims: Claims): Promise<Subscription | 'refused'>;
+  join(topic: string, claims: Claims, options?: JoinOptions): Promise<Subscription | 'refused'>;
   close(): Promise<void>;
 }
 
@@ -62,20 +69,36 @@ interface Member {
   mayReceive: boolean;
   maySend: boolean;
   left: boolean;
+  readonly asGiven: boolean;
 }
 
 const CALL_TOPIC = /^carry:[^:]+:call:[^:]+$/u;
 
-/** The join function's answer for `topic`, asked as Realtime asks it: as `authenticated`, the claims set. */
+const JUDGED = 'judged';
+
+/**
+ * The receive policies' answer for `topic`, asked as Realtime asks it: a message on the
+ * topic, then read back as `authenticated` with the claims and topic set, and rolled back.
+ * Every policy on `realtime.messages` judges, so carriage and live topics share one judge.
+ */
 async function judged(sql: postgres.Sql, topic: string, claims: Claims): Promise<boolean> {
-  return await sql.begin(async (tx) => {
-    await tx`set local role authenticated`;
-    await tx`select set_config('request.jwt.claims', ${JSON.stringify(asIssued(claims))}, true)`;
-    await tx`select set_config('realtime.topic', ${topic}, true)`;
-    const [row] = await tx<{ ok: boolean }[]>`
-      select public.ops_carry_may_join(realtime.topic()) as ok`;
-    return row?.ok === true;
-  });
+  let seen = false;
+  await sql
+    .begin(async (tx) => {
+      const [probe] = await tx<{ id: string }[]>`
+        insert into realtime.messages (topic, extension, event, payload, private)
+        values (${topic}, 'broadcast', 'probe', '{}'::jsonb, true) returning id`;
+      await tx`set local role authenticated`;
+      await tx`select set_config('request.jwt.claims', ${JSON.stringify(claims)}, true)`;
+      await tx`select set_config('realtime.topic', ${topic}, true)`;
+      const rows = await tx`select 1 from realtime.messages where id = ${probe?.id ?? null}`;
+      seen = rows.length === 1;
+      throw new Error(JUDGED);
+    })
+    .catch((cause: unknown) => {
+      if ((cause as Error).message !== JUDGED) throw cause;
+    });
+  return seen;
 }
 
 /** A joined member's handle: its sends, its new tokens, its leaving. */
@@ -94,7 +117,7 @@ function subscription(
       return 'sent';
     },
     setAuth: async (next) => {
-      const ok = await judged(sql, member.topic, next);
+      const ok = await judged(sql, member.topic, member.asGiven ? next : asIssued(next));
       member.mayReceive = ok;
       member.maySend = ok && CALL_TOPIC.test(member.topic);
       if (!ok) member.left = true;
@@ -126,14 +149,16 @@ export async function realtimeHub(adminUrl: string): Promise<RealtimeHub> {
   });
 
   return {
-    join: async (topic, claims) => {
-      if (!(await judged(sql, topic, claims))) return 'refused';
+    join: async (topic, claims, options = {}) => {
+      const asGiven = options.asGiven === true;
+      if (!(await judged(sql, topic, asGiven ? claims : asIssued(claims)))) return 'refused';
       const member: Member = {
         topic,
         heard: [],
         mayReceive: true,
         maySend: CALL_TOPIC.test(topic),
         left: false,
+        asGiven,
       };
       members.add(member);
       return subscription(sql, member, members, deliver);

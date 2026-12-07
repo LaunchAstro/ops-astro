@@ -91,7 +91,7 @@ export async function callFor(world: CarriedWorld, body: string): Promise<readon
 /** Every ring of the agent's doorbell stored, and anything stored on a call's line. */
 export async function stored(world: CarriedWorld): Promise<readonly { readonly topic: string }[]> {
   return await world.w.fixture.db.admin.execute<{ readonly topic: string }>(
-    `select topic from realtime.messages order by inserted_at`,
+    `select topic from realtime.messages where topic not like 'live:%' order by inserted_at`,
   );
 }
 

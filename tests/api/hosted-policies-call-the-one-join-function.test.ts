@@ -37,7 +37,8 @@ interface Policy {
 const policiesOn = async (admin: AdminConnection) =>
   await admin.execute<Policy>(
     `select policyname, cmd, roles::text, qual, with_check from pg_policies
-      where schemaname = 'realtime' and tablename = 'messages' order by policyname`,
+      where schemaname = 'realtime' and tablename = 'messages' and policyname like 'ops_carry_%'
+      order by policyname`,
   );
 
 /**
