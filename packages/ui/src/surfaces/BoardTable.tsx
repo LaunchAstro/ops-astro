@@ -10,6 +10,7 @@ import type { ReactElement, ReactNode } from 'react';
 import { GRIP_STEP, GRIP_STEP_LARGE } from '../board/widths.ts';
 import type { ColumnSpec, LaidColumn } from '../board/types.ts';
 import { BOARD_ICONS, type BoardMachineProps } from './board-props.ts';
+import { GroupHeading } from './board-parts.tsx';
 
 const ROW_CONTROLS =
   'a,button,input,select,textarea,summary,[role="button"],[role="checkbox"],[role="listbox"],[role="option"],[contenteditable],.cbd__cell.is-editing';
@@ -142,18 +143,26 @@ function bodyRows<Row>(props: Drawn<Row>): ReactElement[] {
   return order.flatMap((group) => {
     const rows = props.rows.filter((row) => grouped.of(row) === group);
     if (rows.length === 0) return [];
-    const reason = grouped.reason?.(rows) ?? null;
+    const folded = grouped.collapsed?.includes(group) === true;
     const drawn: ReactElement[] = [
-      <tr className="cbd__grp" key={`group:${group}`}>
+      <tr
+        className="cbd__grp"
+        key={`group:${group}`}
+        data-grp={group}
+        data-collapsed={folded ? '' : undefined}
+      >
         <td colSpan={props.layout.length}>
-          <span className="cbd__grpb">
-            {group}
-            {reason === null ? null : <span className="cbd__grpr">{reason}</span>}
-          </span>
+          <GroupHeading
+            group={group}
+            count={rows.length}
+            reason={grouped.reason?.(rows) ?? null}
+            folded={folded}
+            onToggle={grouped.onToggle}
+          />
         </td>
       </tr>,
     ];
-    for (const row of rows) drawn.push(drawRow(row));
+    if (!folded) for (const row of rows) drawn.push(drawRow(row));
     return drawn;
   });
 }

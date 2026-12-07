@@ -34,6 +34,7 @@ import { useBoardTarget } from './scoped-board-read.ts';
 import { todayOn } from '../task/due-dates.ts';
 import { NO_CLIENTS, clientNamesOf, doorClients } from './client-names.ts';
 import { useBoardWidths, type BoardWidths } from './board-widths.ts';
+import { useCollapsedGroups } from './collapsed-groups.ts';
 import { useBoardVocabulary } from './board-vocabulary.ts';
 import { useProjectClient } from './project-client.ts';
 import { ProjectsToolbar } from './ProjectsToolbar.tsx';
@@ -102,6 +103,7 @@ function ProjectBoardRead(
   const pins = useSharedTaskPins();
   const { timer, state: timerState } = useTimerState();
   const assignments = useAssignments(client, props.grantKey);
+  const groups = useCollapsedGroups(props.grantKey);
   // The row open beside the board and the door it was opened by (MP-5-8).
   const [opened, setOpened] = useState<RowOpened | null>(null);
   const panel = props.taskPanel;
@@ -224,6 +226,8 @@ function ProjectBoardRead(
             <AssignmentRecoveries custody={assignments.custody} tasks={admitted ? rows : []} />
             <BoardEditRecoveries custody={edits.custody} tasks={admitted ? rows : []} />
             <ProjectsBoard
+              collapsedGroups={groups.collapsed}
+              onToggleGroup={groups.toggle}
               review={(reviewRows) => (
                 <ReviewOverview
                   rows={reviewRows}

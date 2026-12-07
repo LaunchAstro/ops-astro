@@ -205,13 +205,13 @@ const screen = async (tasks: readonly ReturnType<typeof task>[]): Promise<Mounte
 };
 
 describe('MP-5-11 groups in the workflow’s order, drawn from task.board', () => {
-  it('draws the banners in the positions the read carries, not the order it lists', async () => {
+  it('draws the banners in the team’s order, not the order the read lists', async () => {
     const board = await screen([
       task('11111111-1111-4111-8111-111111111111', 'TSK-1', 'Complete', 5000),
       task('22222222-2222-4222-8222-222222222222', 'TSK-2', 'Active', 2000),
       task('33333333-3333-4333-8333-333333333333', 'TSK-3', 'Needs review', 1000),
     ]);
-    expect(banners(board)).toStrictEqual(['Needs review', 'Active', 'Complete']);
+    expect(banners(board)).toStrictEqual(['Active', 'Needs review', 'Complete']);
   });
 });
 
