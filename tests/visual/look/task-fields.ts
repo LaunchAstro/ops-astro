@@ -108,7 +108,7 @@ export const FIELD_PROBES: readonly LookProbe[] = [
     props: TYPE,
     ruled: LABEL_RULED,
   }),
-  select('task.panel-project', 'board', 'aside.dtp #panel-field-board-control'),
+  // No Project select: #2585 (Tasks, not Projects) took it out of the panel.
   select('task.panel-stage', 'stage', 'aside.dtp #panel-field-stage-control'),
   select('task.panel-status', 'status', 'aside.dtp #panel-field-status-control'),
   select('task.page-status', 'status', '#task-field-status-control', APP),

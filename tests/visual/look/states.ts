@@ -123,8 +123,11 @@ const line = (app: LookProbe['app'], part: 'title' | 'desc'): LookProbe['app'] =
   ...app,
   selector: `${app.selector} > .empty__${part}`,
 });
-/** The states whose block says why under its title (the signed-in gate has no reason). */
-const WHY = new Set(['held', 'board-empty', 'board-refused', 'not-found']);
+/**
+ * The states whose block says why under its title. The signed-in gate has no
+ * reason, and a refused read says one plain sentence with no line under it (#2579).
+ */
+const WHY = new Set(['held', 'board-empty', 'not-found']);
 
 export const STATES_SCREEN: LookScreen = {
   id: 'states',

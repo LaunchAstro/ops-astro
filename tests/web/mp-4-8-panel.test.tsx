@@ -277,9 +277,8 @@ describe('MP-4-8 close uses the frame', () => {
 
 describe('MP-4-8 visual match', () => {
   it('the panel’s field grid, labels and selects are held to the mockup at 1480, 900 and 390, light and dark', () => {
-    const fields = ['grid', 'label', 'project', 'stage', 'status'].map(
-      (one) => `task.panel-${one}`,
-    );
+    // No Project select: #2585 (Tasks, not Projects) took it out of the panel.
+    const fields = ['grid', 'label', 'stage', 'status'].map((one) => `task.panel-${one}`);
     expect(unheld(fields)).toEqual([]);
   });
 });
