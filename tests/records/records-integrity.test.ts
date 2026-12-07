@@ -764,6 +764,15 @@ const LINK_WEAKENINGS: readonly (readonly [string, string])[] = [
        language plpgsql as $$ begin return new; end; $$`,
     'an ended link never changes',
   ],
+  [
+    `create or replace function public.refuse_immutable_columns() returns trigger
+       language plpgsql as $$ begin return new; end; $$`,
+    "a link's ends never move",
+  ],
+  [
+    `alter function public.record_links_ended_is_final() set search_path = pg_temp`,
+    'an ended link never changes',
+  ],
 ];
 
 async function linkSetIsGreen(): Promise<void> {
