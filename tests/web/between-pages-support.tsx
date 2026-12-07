@@ -4,7 +4,7 @@
 // can be held or refused (at once or after 35 s), Ada signed in, a frame watch,
 // and the slow clock for refusals slower than the live channel's fallback.
 
-import { act, StrictMode, useState, type ReactElement } from 'react';
+import { act, Profiler, StrictMode, useState, type ReactElement } from 'react';
 import { expect, vi } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
@@ -50,6 +50,8 @@ interface ServerState {
   refused: number;
   /** Other reads held open, by the end of their path. */
   hold: Set<string>;
+  /** Every read held open by `hold`, by its path, in the order asked. */
+  holding: string[];
   /** The keys `session.capabilities` answers, or null to leave them unknown. */
   grants: readonly Grant[] | null;
 }
@@ -87,6 +89,7 @@ function server(grants: readonly Grant[] | null) {
     held: 0,
     refused: 0,
     hold: new Set<string>(),
+    holding: [],
     grants,
   };
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
@@ -103,8 +106,10 @@ function server(grants: readonly Grant[] | null) {
     if (url === `${SESSION_PATH}/end`) return json({ ok: true });
     if (url.endsWith('/session/capabilities') && state.grants !== null)
       return json({ ok: true, personId: 'p-ada', businessKey: 'alpha', grants: state.grants });
-    if ([...state.hold].some((end) => url.endsWith(end)))
+    if ([...state.hold].some((end) => url.endsWith(end))) {
+      state.holding.push(url);
       return await new Promise<Response>(() => {});
+    }
     if (url.endsWith('/task/todos'))
       return json({
         ok: true,
@@ -146,19 +151,24 @@ export async function signedInAsAda(
   const sessions = new SessionStore(null);
   sessions.set({ businessKey: 'alpha', email: 'ada@alpha.local' });
   let go: ((path: string) => void) | null = null;
+  /** The page's text at every commit React makes, in order: no frame is merged with the next. */
+  const commits: string[] = [];
+  let drawn: HTMLElement | null = null;
   function Page(): ReactElement {
     const [path, setPath] = useState(start);
     go = setPath;
     return (
-      <App
-        path={path}
-        navigate={setPath}
-        sessions={sessions}
-        gotrueUrl="http://identity.invalid"
-        apiOrigin=""
-        fetch={api.fetch}
-        storage={null}
-      />
+      <Profiler id="app" onRender={() => commits.push(drawn?.textContent ?? '')}>
+        <App
+          path={path}
+          navigate={setPath}
+          sessions={sessions}
+          gotrueUrl="http://identity.invalid"
+          apiOrigin=""
+          fetch={api.fetch}
+          storage={null}
+        />
+      </Profiler>
     );
   }
   const view = await mount(
@@ -171,6 +181,7 @@ export async function signedInAsAda(
     ),
   );
   views.push(view);
+  drawn = view.host;
   /** Move to `path` and draw the render that mounts it, before any read can answer. */
   const move = async (path: string) => {
     await act(() => {
@@ -178,7 +189,7 @@ export async function signedInAsAda(
     });
   };
   await lands();
-  return { api, sessions, view, move };
+  return { api, sessions, view, move, commits };
 }
 
 /** Every text the page draws from now on, frame by frame; read it as often as needed. */
