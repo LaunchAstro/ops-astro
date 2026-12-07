@@ -58,12 +58,13 @@ const ROOTS: Readonly<Record<Namespace, string>> = {
 // separate Portfolio tab is gone (R1); its old address is kept as a utility
 // page so a remembered link still lands.
 const TABLE = `
+agency | My dashboard
+  inbox | My notifications | @agency:inbox | MP-7-3
+  todos | My tasks | @agency:todos | MP-7-1
 agency | Dashboard
   dashboard | Portfolio | dashboard/ | MP-14-1 | /agency/portfolio/
   ~portfolio | Portfolio | dashboard/portfolio/ | MP-14-1
   executive | Executive | dashboard/executive/ | MP-14-3 | /agency/executive/
-agency | Inbox
-  inbox | Inbox | @agency:inbox | MP-7-3
 agency | Tasks
   projects | Tasks | @agency:projects-board | MP-5-8 | /agency/projects/
   maps | Maps | @agency:maps | 1552

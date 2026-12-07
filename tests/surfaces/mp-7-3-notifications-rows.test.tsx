@@ -180,12 +180,12 @@ describe('MP-7-3 bell count at load', () => {
 });
 
 describe('MP-7-3 inbox one list', () => {
-  it('/inbox/ is the same list in full-page form: the same rows, in order, one owed count', async () => {
+  it('/me/notifications/ is the same list in full-page form: the same rows, in order, one owed count', async () => {
     mounted = await mount(<NotificationsPanel {...props()} />);
     const panelRows = mounted.all('a.nt__row').map((row) => row.getAttribute('href'));
     const panelSum = mounted.find('.nt__sum')?.textContent;
     await mounted.render(<InboxPage {...props()} />);
-    expect(mounted.find('h1')?.textContent).toBe('Inbox');
+    expect(mounted.find('h1')?.textContent).toBe('My notifications');
     expect(mounted.all('a.nt__row').map((row) => row.getAttribute('href'))).toEqual(panelRows);
     expect(mounted.all('.nt__sum').map((line) => line.textContent)).toEqual([panelSum]);
     expect(mounted.all('[role="tablist"]')).toHaveLength(1);

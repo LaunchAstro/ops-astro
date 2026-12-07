@@ -263,11 +263,12 @@ export function NotificationsPanel(props: NotificationsProps): ReactElement {
   return <NotificationsList {...props} name="notifications" />;
 }
 
-/** `/inbox/`: the panel's list in full-page form, one list and one owed count. */
+/** `/me/notifications/`: the panel's list in full-page form, one list and one owed count. */
 export function InboxPage(props: NotificationsProps): ReactElement {
   return (
     <main className="inbox">
-      <h1 className="inbox__head">Inbox</h1>
+      {/* The page's own name, for a reader without the shell; the shell's title shows it once (#2595). */}
+      <h1 className="inbox__head visually-hidden">My notifications</h1>
       <NotificationsList {...props} name="inbox" />
     </main>
   );

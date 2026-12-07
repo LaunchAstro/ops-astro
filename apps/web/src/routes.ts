@@ -164,8 +164,8 @@ export const ROUTES = {
   // Notifications tab reaches it until the dock's drawers (MP-3-1) exist.
   'agency:inbox': {
     namespace: 'agency',
-    path: '/inbox/',
-    title: 'Inbox',
+    path: '/me/notifications/',
+    title: 'My notifications',
     surface: 'none',
     authenticated: true,
   },
@@ -184,7 +184,7 @@ export const ROUTES = {
   // The reader's own to-dos (MP-7-1): the Tasks dock panel's address.
   'agency:todos': {
     namespace: 'agency',
-    path: '/todos',
+    path: '/me/tasks/',
     title: 'My tasks',
     surface: 'none',
     authenticated: true,

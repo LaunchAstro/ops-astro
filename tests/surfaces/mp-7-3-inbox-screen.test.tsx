@@ -76,8 +76,8 @@ afterEach(async () => {
 });
 
 describe('MP-7-3 inbox one list', () => {
-  it('/inbox/ is its own route, drawn from inbox.read and inbox.count alone, one list and one owed count', async () => {
-    expect(matchRoute('/inbox/')?.id).toBe('agency:inbox');
+  it('/me/notifications/ is its own route, drawn from inbox.read and inbox.count alone, one list and one owed count', async () => {
+    expect(matchRoute('/me/notifications/')?.id).toBe('agency:inbox');
     const draw = drawInbox();
     expect(draw, 'the inbox route has a screen').toBeTypeOf('function');
     // Two rows are owed; the server counts five, so a tally of the rows shows 2.
@@ -95,7 +95,7 @@ describe('MP-7-3 inbox one list', () => {
     );
     await settle();
     await settle();
-    expect(view.find('h1')?.textContent).toBe('Inbox');
+    expect(view.find('h1')?.textContent).toBe('My notifications');
     expect(view.all('[role="tablist"]')).toHaveLength(1);
     expect(view.all('a.nt__row').map((row) => row.getAttribute('href'))).toEqual([
       '/task/T-2',
@@ -116,10 +116,10 @@ describe('MP-7-3 inbox one list', () => {
     expect(opened).toEqual(['/task/T-1']);
   });
 
-  it("the dock's Notifications tab opens the inbox, the screen at /inbox/", () => {
+  it("the dock's Notifications tab opens My notifications, the screen at /me/notifications/", () => {
     const tab = dockTabs().find((each) => each.id === 'notifs');
     expect(tab).toMatchObject({ label: 'Notifications', icon: 'bell', route: 'agency:inbox' });
-    expect(tab === undefined ? null : pathTo(tab.route)).toBe('/inbox/');
+    expect(tab === undefined ? null : pathTo(tab.route)).toBe('/me/notifications/');
   });
 });
 

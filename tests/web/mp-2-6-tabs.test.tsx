@@ -39,7 +39,7 @@ describe('MP-2-6 tabs come from the current section, and there is no row when th
   });
 
   it('draws no row on a section with one page', async () => {
-    for (const address of ['/inbox/', '/portal/acme-dental/', '/portal/acme-dental/contact/']) {
+    for (const address of ['/docs/', '/portal/acme-dental/', '/portal/acme-dental/contact/']) {
       // oxlint-disable-next-line no-await-in-loop
       const { view } = await open(address);
       expect(view.find('[data-tabs]'), address).toBeNull();

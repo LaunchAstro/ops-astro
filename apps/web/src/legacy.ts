@@ -6,6 +6,11 @@
 import { PAGES, fill } from './manifest.ts';
 import { pathTo } from './routes.ts';
 
+const MINE: Readonly<Record<string, string>> = {
+  '/inbox/': '/me/notifications/',
+  '/todos/': '/me/tasks/',
+};
+
 /** A mockup source address: never drawn, linked or stored. */
 export const isLegacy = (address: string): boolean =>
   /^\/(?:agency|client-portal)\//u.test(address);
@@ -21,6 +26,9 @@ export function canonicalOf(address: string): string | null {
   // Tasks lived at /projects/ until Projects were removed (#2585): a remembered address still lands.
   if (path.startsWith('/projects/'))
     return `/tasks/${url.pathname.replace(/^\/projects\/?/u, '')}${url.search}${url.hash}`;
+  // My dashboard took Inbox's and My to-dos' places (#2595): their old addresses still land.
+  const mine = MINE[path];
+  if (mine !== undefined) return `${mine}${url.search}${url.hash}`;
   const client = url.searchParams.get('client');
   const task = url.searchParams.get('task');
   if (path === '/agency/task/')

@@ -45,6 +45,8 @@ const missingFrom = (table: typeof MOCKUP): readonly string[] =>
     .map((route) => normal(route.path))
     // Tasks moved from /projects/ to /tasks/ when Projects were removed (#2585).
     .map((path) => path.replace(/^\/projects\//u, '/tasks/'))
+    // And the Inbox became My dashboard's My notifications (#2595).
+    .map((path) => (path === '/inbox/' ? '/me/notifications/' : path))
     .filter((path) => !manifestPaths.has(path));
 
 describe('MP-2-1 route table in manifest', () => {
@@ -109,7 +111,7 @@ describe('MP-2-1 one registry', () => {
   });
 
   it('draws no tab row for a section with one page', async () => {
-    const { view } = await open('/inbox/');
+    const { view } = await open('/docs/');
     expect(view.find('[data-tabs]')).toBeNull();
     await view.unmount();
   });
