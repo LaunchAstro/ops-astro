@@ -111,7 +111,7 @@ describe.skipIf(serverUrl === undefined)('a client record: walk in and edit', ()
     expect(fieldOf(await recordOf(client.id), 'tier')?.history).toBeUndefined();
   });
 
-  it('S2650-2: each applied record.update joins the audit chain naming the fields it changed, never a value', async () => {
+  it('each applied record.update joins the audit chain naming the fields it changed, never a value', async () => {
     const client = await freshClient('Audited Fields Clinic');
     const first = await update(client.id, client.revision, { billing_email: 'old@example.com' });
     expect(outcome(first)).toEqual({ status: 200, code: 'ok' });
@@ -131,7 +131,7 @@ describe.skipIf(serverUrl === undefined)('a client record: walk in and edit', ()
     expect(JSON.stringify(events)).not.toContain('example.com');
   });
 
-  it('S2650-3: record.get answers one revision: a change from a later revision than the record it read is not in its history', async () => {
+  it('record.get answers one revision: a change from a later revision than the record it read is not in its history', async () => {
     const client = await freshClient('One Revision Clinic');
     const saved = await update(client.id, client.revision, { billing_email: 'old@example.com' });
     expect(outcome(saved)).toEqual({ status: 200, code: 'ok' });

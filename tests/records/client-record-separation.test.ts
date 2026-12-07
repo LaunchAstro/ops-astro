@@ -112,14 +112,17 @@ describe.skipIf(serverUrl === undefined)(
       const alphaOther = await freshClient('Isolation Alpha Other');
       const bravoClient = await freshClient('Isolation Bravo', world.bea.token, 'bravo');
       const bravoOther = await freshClient('Isolation Bravo Other', world.bea.token, 'bravo');
-      // S2650-4: one person in each business, each with exactly one grant,
-      // record:write at their own client (party scope), and nothing else.
+      // S2650-4: a person enrolled fresh in each business, each holding
+      // exactly one grant, record:write at their own client (party scope),
+      // and nothing else.
+      const ola = await enrol(world.db.app, world.alpha, `ola-${randomUUID().slice(0, 8)}`);
       const ivy = await enrol(world.db.app, world.bravo, `ivy-${randomUUID().slice(0, 8)}`);
+      const olaToken = await tokenFor(ola.presented.subject);
       const ivyToken = await tokenFor(ivy.presented.subject);
       await world.db.app.withBusiness(world.alpha, async (tx) => {
         await grantTo(
           tx,
-          member(tia),
+          member(ola),
           'write',
           { kind: 'party', id: alphaClient.id },
           false,
@@ -136,12 +139,16 @@ describe.skipIf(serverUrl === undefined)(
           'record',
         );
       });
-      const held = await world.db.admin.execute(
-        `select scope_kind as kind, scope_id::text as scope, collection, action from public.grants
-          where subject_id = any($1::uuid[]) and revoked_at is null`,
-        [[ivy.personId, ivy.actorId]],
-      );
-      expect(held, "ivy's grants").toEqual([
+      const grantsOf = async (person: typeof ivy) =>
+        await world.db.admin.execute(
+          `select scope_kind as kind, scope_id::text as scope, collection, action from public.grants
+            where subject_id = any($1::uuid[]) and revoked_at is null`,
+          [[person.personId, person.actorId]],
+        );
+      expect(await grantsOf(ola), "ola's grants").toEqual([
+        { kind: 'party', scope: alphaClient.id, collection: 'record', action: 'write' },
+      ]);
+      expect(await grantsOf(ivy), "ivy's grants").toEqual([
         { kind: 'party', scope: bravoClient.id, collection: 'record', action: 'write' },
       ]);
 
@@ -149,7 +156,7 @@ describe.skipIf(serverUrl === undefined)(
         alphaClient.id,
         alphaClient.revision,
         { tier: 'A' },
-        { token: tiaToken },
+        { token: olaToken },
       );
       expect(outcome(mine)).toEqual({ status: 200, code: 'ok' });
       const hers = await update(
@@ -162,11 +169,11 @@ describe.skipIf(serverUrl === undefined)(
 
       const before = await stored();
       for (const [id, revision, token, key, why] of [
-        [bravoClient.id, bravoClient.revision + 1, tiaToken, 'alpha', 'bravo client from alpha'],
-        [bravoClient.id, bravoClient.revision + 1, tiaToken, 'bravo', 'tia at bravo'],
+        [bravoClient.id, bravoClient.revision + 1, olaToken, 'alpha', 'bravo client from alpha'],
+        [bravoClient.id, bravoClient.revision + 1, olaToken, 'bravo', 'ola at bravo'],
         [alphaClient.id, alphaClient.revision + 1, ivyToken, 'bravo', 'alpha client from bravo'],
         [alphaClient.id, alphaClient.revision + 1, ivyToken, 'alpha', 'ivy at alpha'],
-        [alphaOther.id, alphaOther.revision, tiaToken, 'alpha', "tia at alpha's other client"],
+        [alphaOther.id, alphaOther.revision, olaToken, 'alpha', "ola at alpha's other client"],
         [bravoOther.id, bravoOther.revision, ivyToken, 'bravo', "ivy at bravo's other client"],
       ] as const) {
         // oxlint-disable-next-line no-await-in-loop -- each crossing measured alone

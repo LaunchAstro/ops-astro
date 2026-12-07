@@ -96,7 +96,7 @@ describe('each format, checked', () => {
     expect(stored('monthly_value', 'numeric', 1.005)).toMatch(/^refused/u);
   });
 
-  it('S2650-1: any amount of whole cents is money, however binary floating point holds it', () => {
+  it('any amount of whole cents is money, however binary floating point holds it', () => {
     for (const [sent, kept] of [
       [19.99, 19.99],
       ['19.99', 19.99],

@@ -120,7 +120,7 @@ describe.skipIf(serverUrl === undefined)('a client record changed by an agent', 
     expect(await stored()).toEqual(before);
   });
 
-  it("Sol round 1 coverage: a delegated agent is refused an archived client, another business's client (NOT_FOUND) and a delegation whose person lost record:write, each writing nothing", async () => {
+  it("a delegated agent is refused an archived client, another business's client (NOT_FOUND) and a delegation whose person lost record:write, each writing nothing", async () => {
     const { world } = harness;
     // An archived client, under a delegation minted for its record.
     const archived = await freshClient('Archived Delegated Clinic');
@@ -161,7 +161,7 @@ describe.skipIf(serverUrl === undefined)('a client record changed by an agent', 
     expect(await stored()).toEqual(before);
   });
 
-  it("Sol round 1 coverage: a standing credential is refused an archived client and another business's client (NOT_FOUND), and none is issued wider than its issuer's grant", async () => {
+  it("a standing credential is refused an archived client and another business's client (NOT_FOUND), and none is issued wider than its issuer's grant", async () => {
     const { world } = harness;
     const secret = await standingCredential();
     const archived = await freshClient('Archived Standing Clinic');
