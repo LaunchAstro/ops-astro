@@ -45,6 +45,7 @@ async function readerOfAll(name: string): Promise<Member> {
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'a Realtime token reads access and expiry after its last admission',
   { timeout: 120_000 },
+  // eslint-disable-next-line max-lines-per-function -- one suite over one world
   () => {
     beforeAll(async () => {
       world = await createTokenWorld('live_token_order');
