@@ -594,8 +594,16 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       clientRecordId,
       fields: { name: 'A timed contact' },
     }));
+    // The person named is no contact of a client by that id, foreign or fabricated alike.
     for (const op of ['record.link', 'record.unlink', 'record.set_main_contact'] as const) {
-      byAda(op, 'recordId', f.clientId, (recordId) => ({ recordId, contactRecordId: NO_CONTACT }));
+      out.push({
+        op,
+        operand: 'recordId',
+        by: ada,
+        code: 'CONTACT_NOT_OF_THIS_CLIENT',
+        foreign: () => ({ recordId: f.clientId, contactRecordId: NO_CONTACT }),
+        fabricated: () => ({ recordId: randomUUID(), contactRecordId: NO_CONTACT }),
+      });
     }
     byAda('delegation.revoke', 'delegationId', f.picked.delegationId, (delegationId) => ({
       delegationId,
