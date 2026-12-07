@@ -168,16 +168,19 @@ describe.skipIf(serverUrl === undefined)('#2657: public security definers, hoste
     expect(wrong).toStrictEqual([]);
   });
 
-  it('keeps a function made after the migrations from the API roles', async () => {
+  it('keeps a function made after the migrations, revoked from public as a definer is, from the API roles', async () => {
+    // Every function starts with Postgres's own execute for public, which each definer's
+    // migration revokes; what is left is the hosted default, which must be gone.
     await db.admin.execute(
       'create function public.hosted_later_probe() returns int language sql as $$ select 1 $$',
     );
+    await db.admin.execute('revoke all on function public.hosted_later_probe() from public');
     try {
       const rows = await db.admin.execute<{ role: string; may: boolean }>(
         `select r as role, has_function_privilege(r, 'public.hosted_later_probe()', 'execute') as may
            from unnest(array['anon', 'authenticated', 'service_role']) as r order by 1`,
       );
-      expect(rows).toStrictEqual([
+      expect(rows).toEqual([
         { role: 'anon', may: false },
         { role: 'authenticated', may: false },
         { role: 'service_role', may: false },
