@@ -22,10 +22,16 @@
 // A deployment with no live channel (a hosted function mounts no live route)
 // answers the join `no-channel`: the floor rereads as above, but nothing is
 // down, so the header says how fresh the last read is, not "Reconnecting".
+// There the hub mints a Realtime token instead (#1277, `live-realtime.ts`),
+// whose stream sends the same frames; it ends with `floor` when Realtime is
+// off or lost, and the floor then rereads as for `no-channel`.
+
+import { eitherOf } from './live-realtime.ts';
 
 export const FLOOR_MS = 30_000;
 const REJOIN_MS = 2_000;
-const EVENT = /^event: (invalidate|resync|closed|seat|presence|inbox|conversation)\ndata: (.*)$/mu;
+const EVENT =
+  /^event: (invalidate|resync|closed|seat|presence|inbox|conversation|floor)\ndata: (.*)$/mu;
 
 /** `inbox`: the caller's own inbox changed (the `board` topic only). */
 export type LiveChange = 'changed' | 'closed' | 'inbox';
@@ -103,6 +109,8 @@ class TabStream implements LiveHub {
   #joined: { readonly topics: string; readonly abort: AbortController } | null = null;
   #floor: ReturnType<typeof setInterval> | undefined;
   #downSince: number | null = null;
+  /** The open stream asked for the floor as it ended (`floor`): nothing is down. */
+  #quiet = false;
 
   readonly #open: OpenTopics;
   readonly #visible: () => boolean;
@@ -171,6 +179,10 @@ class TabStream implements LiveHub {
   };
 
   readonly #onEvent = (name: string, topic: string): void => {
+    if (name === 'floor') {
+      this.#quiet = true;
+      return;
+    }
     if (name === 'seat') {
       this.#reseat(topic);
       return;
@@ -242,12 +254,15 @@ class TabStream implements LiveHub {
     else if (body === null) this.#down();
     else {
       this.#up();
+      this.#quiet = false;
       await readEvents(body, this.#onEvent, abort.signal).catch(() => {});
       if (abort.signal.aborted) return;
       this.#reseat(null);
-      this.#down();
+      if (this.#quiet) this.#floorOn();
+      else this.#down();
     }
-    await wait(body === null || body === 'no-channel' ? FLOOR_MS : REJOIN_MS, abort.signal);
+    const floor = body === null || body === 'no-channel' || this.#quiet;
+    await wait(floor ? FLOOR_MS : REJOIN_MS, abort.signal);
     if (!abort.signal.aborted) await this.#run(abort);
   }
 }
@@ -261,11 +276,15 @@ export function createLiveHub(
 
 const hubs = new WeakMap<object, LiveHub>();
 
+/** What a hub reads through: the stream, and the live routes (`live/realtime`, the mint). */
+export interface LiveClient {
+  readonly openLive: OpenTopics;
+  readonly live?: (path: string, init: RequestInit) => Promise<unknown>;
+}
+
 /** The tab's one hub for a client: every page drawn through it shares the stream. */
-export function hubOf(client: { openLive: OpenTopics }): LiveHub {
-  const hub =
-    hubs.get(client) ??
-    createLiveHub(async (topics, signal) => await client.openLive(topics, signal));
+export function hubOf(client: LiveClient): LiveHub {
+  const hub = hubs.get(client) ?? createLiveHub(eitherOf(client));
   hubs.set(client, hub);
   return hub;
 }
