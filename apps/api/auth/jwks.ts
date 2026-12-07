@@ -66,6 +66,13 @@ export interface KeySetVerifierOptions {
   readonly fetch?: KeySetFetch;
   /** Told each refused answer, by reason only. */
   readonly onRefusal?: (refusal: KeySetRefusal) => void;
+  /**
+   * A key id never accepted, published or not: the live Realtime key's
+   * (`LIVE_REALTIME_KEY_ID`, #1277). Once imported into the project it sits in
+   * the same published set as the sign-in key and can sign any claims, so a
+   * token under its `kid` is refused before any key is looked up.
+   */
+  readonly refusedKid?: string;
 }
 
 export type KeySetVerifier = (token: string) => Promise<KeySetVerdict>;
@@ -129,6 +136,7 @@ export function createKeySetVerifier(options: KeySetVerifierOptions): KeySetVeri
     if (header['alg'] !== 'ES256') return refused('algorithm');
     const kid = header['kid'];
     if (typeof kid !== 'string' || kid === '') return refused('header');
+    if (kid === options.refusedKid) return refused('unknown_key');
 
     const key = await keyFor(kid);
     if (typeof key === 'string') return refused(key);

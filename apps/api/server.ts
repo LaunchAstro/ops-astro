@@ -35,6 +35,9 @@
 // statement after it runs through `withBusiness` like everything else in the
 // slice.
 
+import { withLive, type LiveMinting } from './live-realtime-settings.ts';
+
+export { withLive };
 import { randomUUID } from 'node:crypto';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -228,6 +231,8 @@ export interface ApiConfig {
    * mounted. Its check is `admitReads` unless a test hands in its own to count.
    */
   readonly live?: Omit<LiveOptions, 'admit'> & { readonly admit?: ReadAdmitter };
+  /** #1277: the Realtime token's signing key and address; absent, the mint route is not mounted. */
+  readonly liveRealtime?: { readonly minting: LiveMinting; readonly admit?: ReadAdmitter };
   /** The email provider's delivery hook (AW-07b); absent, the hook route is not mounted. */
   readonly mailHook?: MailHookOptions;
   /** The login provider's Send Email hook (C39-T); absent, the hook route is not mounted. */
@@ -391,6 +396,14 @@ export function composeApi(config: ApiConfig): ComposedApi {
       ...(config.live === undefined
         ? {}
         : { live: { ...config.live, admit: config.live.admit ?? admitReads } }),
+      ...(config.liveRealtime === undefined
+        ? {}
+        : {
+            liveRealtime: {
+              minting: config.liveRealtime.minting,
+              admit: config.liveRealtime.admit ?? admitReads,
+            },
+          }),
       ...(config.executeModelCall === undefined
         ? {}
         : { executeModelCall: config.executeModelCall }),
@@ -597,6 +610,15 @@ async function main(): Promise<void> {
     brokerConfig.kind === 'configured' ? await startModelBroker(brokerConfig) : undefined;
   console.log(`api: credential broker ${broker === undefined ? 'not configured' : 'started'}`);
   const alerts = alertsFrom(environment);
+  // #1277: the live key's id refused at sign-in, and with its private half the
+  // Realtime token minted; a malformed setting stops the server, named.
+  let live: ReturnType<typeof withLive>;
+  try {
+    live = withLive(environment, { issuer: issuer as string, keySetUrl });
+  } catch (error) {
+    console.error(`api: ${(error as Error).message}`);
+    process.exit(1);
+  }
   let errorSink: ErrorSinkLink;
   try {
     errorSink = errorSinkLink(environment);
@@ -623,7 +645,7 @@ async function main(): Promise<void> {
     identity,
     database,
     admin,
-    signIn: { issuer: issuer as string, keySetUrl },
+    ...live,
     providerKey,
     keys,
     live: { topics, presence: createLivePresence() },
