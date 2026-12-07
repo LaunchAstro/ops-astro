@@ -147,14 +147,19 @@ it('Tasks offers Maps and the admitted list links each map by key or ID', async 
   expect(page.view.find('a[href="/map/map-two"]')?.textContent).toBe('Another made-up plan');
 });
 
-it('an admitted empty list explains how a map is charted', async () => {
+it('an admitted empty list says in plain words what a map is, naming no developer tool', async () => {
   const page = await open('/projects/maps/', {
     fetch: () => Promise.resolve(json({ ok: true, maps: [] })),
   });
   await settle();
   expect(page.view.find('[data-outcome="empty"]')).not.toBeNull();
-  expect(page.view.text()).toContain('Chart a map');
-  expect(page.view.text()).toContain('wayfinder');
+  const empty = page.view.find('section[aria-label="Maps"]')?.textContent ?? '';
+  expect(empty).toContain('No maps yet.');
+  expect(empty).toContain(
+    'A map lays out a bigger piece of work as tasks, in the order to do them.',
+  );
+  for (const word of ['wayfinder', 'skill', 'ticket'])
+    expect(empty.toLowerCase()).not.toContain(word);
 });
 
 it('a grantless reader sees the plain refusal instead of an empty list', async () => {
