@@ -138,7 +138,6 @@ export type CommandName =
   // C60's privacy settings, #2316's site, #2209's archive.
   | ClientCommandName
   | 'access.grant'
-  // #2559: Give staff access, a preset's keys as ordinary grants in one act.
   | 'access.grant_preset'
   | 'access.revoke'
   | 'access.end'

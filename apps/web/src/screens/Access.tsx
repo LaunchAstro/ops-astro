@@ -12,10 +12,9 @@
 // C60's client privacy card is a fifth write, `client.set_privacy`, under
 // `privacy:manage`; its refusals are drawn like the others.
 //
-// Five writes, each the command the server checks under `access:manage`:
-// `access.grant` gives one person one key over the business or one client;
-// `access.grant_preset` gives a teammate the staff preset's keys in one act
-// (#2559), each its own grant that the lists show and revoke alone;
+// Four writes, each the command the server checks under `access:manage`:
+// `access.grant` gives one person one key over the business or one client,
+// or the staff preset's keys in one act (`access.grant_preset`, #2559);
 // `access.revoke` ends one grant, by the id the read lists, once confirmed;
 // `access.end` ends a person's access in one act (their login, every session
 // and their grants), sent only once it is confirmed; `delegation.revoke` ends
@@ -58,6 +57,7 @@ import {
   ConfirmRevokeGrant,
   GiveAccess,
   GiveStaffAccess,
+  giveStaffWith,
   type Revoking,
 } from './access/acts.tsx';
 import { AgentCredential, holdsCredentialWrite } from './access/credential.tsx';
@@ -80,13 +80,6 @@ const giveWith =
     const [collection, action] = key.split(':');
     const body = { holderId: holder.personId, collection, action, clientId };
     void act(() => send('access.grant', body), `Gave ${holder.name} ${key}.`);
-  };
-
-const giveStaffWith =
-  (send: Send, act: Act) =>
-  (holder: PersonView): void => {
-    const body = { holderId: holder.personId, preset: 'staff' };
-    void act(() => send('access.grant_preset', body), `Gave ${holder.name} staff access.`);
   };
 
 const inviteWith =
@@ -210,8 +203,6 @@ function AccessLists(props: {
       </section>
       <section className="sec">
         <GiveStaffAccess result={result} busy={props.busy} onGive={giveStaffWith(send, act)} />
-      </section>
-      <section className="sec">
         <GiveAccess result={result} busy={props.busy} onGive={giveWith(send, act)} />
       </section>
       <section className="sec">

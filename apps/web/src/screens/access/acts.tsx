@@ -16,6 +16,7 @@ import {
   type PersonView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { PreviewAccess } from './preview.tsx';
+import type { Act, Send } from './use-act.tsx';
 import { offeredClients, scopeWords } from './rows.tsx';
 
 const WHOLE_BUSINESS = '';
@@ -104,6 +105,27 @@ const STAFF_WORDS: Readonly<Record<string, string>> = {
 
 const STAFF_KEYS: readonly string[] = ACCESS_PRESETS['staff'] ?? [];
 
+/** #2559: Give staff access sends the preset for the chosen teammate. */
+export const giveStaffWith =
+  (send: Send, act: Act) =>
+  (holder: PersonView): void => {
+    const body = { holderId: holder.personId, preset: 'staff' };
+    void act(() => send('access.grant_preset', body), `Gave ${holder.name} staff access.`);
+  };
+
+/** The grants Give staff access adds, named before it is pressed. */
+function StaffKeys(): ReactElement {
+  return (
+    <ul className="stack" data-staff-keys>
+      {STAFF_KEYS.map((key) => (
+        <li key={key} data-staff-key={key}>
+          {STAFF_WORDS[key] ?? key} <span className="card__sub">{key}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * #2559: Give staff access. The card names every grant it will add before it
  * is pressed; each is an ordinary grant over the whole business that the lists
@@ -135,13 +157,7 @@ export function GiveStaffAccess(props: {
             onChange={setHolder}
             options={people.map((person) => ({ value: person.personId, label: person.name }))}
           />
-          <ul className="stack" data-staff-keys>
-            {STAFF_KEYS.map((key) => (
-              <li key={key} data-staff-key={key}>
-                {STAFF_WORDS[key] ?? key} <span className="card__sub">{key}</span>
-              </li>
-            ))}
-          </ul>
+          <StaffKeys />
           <p className="card__sub">
             Each is its own grant: revoke any one in the list above. Keys they already hold stay as
             they are.

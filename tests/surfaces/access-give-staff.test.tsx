@@ -36,63 +36,68 @@ const MIA_STAFF = {
   }),
 };
 
+async function namesSixSendsOne(): Promise<void> {
+  const api = server([json(access([ADA, MIA])), json(access([ADA, MIA_STAFF]))]);
+  const view = await open(api.fetch);
+  const card = view.find('[data-access="give-staff"]');
+  expect(card?.textContent).toContain('Give staff access');
+  expect(
+    view.all('[data-staff-key]').map((each) => (each as HTMLElement).dataset['staffKey']),
+  ).toEqual(STAFF);
+  expect(card?.textContent).toContain('Post notes and mention people');
+  expect(card?.textContent).toContain('Read Docs');
+  // Nothing is sent until a teammate is chosen.
+  expect(
+    view.find('[data-access="give-staff"] button[type="submit"]')?.hasAttribute('disabled'),
+  ).toBe(true);
+  await choose(view, 'staff-holder', MIA.name);
+  await view.click('[data-access="give-staff"] button[type="submit"]');
+  await settle();
+  await settle();
+  expect(api.commands()).toEqual([
+    {
+      url: '/api/b/alpha/access/grant_preset',
+      body: expect.objectContaining({ holderId: MIA.personId, preset: 'staff' }) as unknown,
+    },
+  ]);
+  expect(view.find('[data-access-outcome="done"]')?.textContent).toContain(
+    'Gave Mia Alpha staff access.',
+  );
+  for (const key of STAFF) expect(rowOf(view, MIA.personId)).toContain(key);
+}
+
+async function teamOnly(): Promise<void> {
+  const view = await open(server([json(access([ADA, MIA]))]).fetch);
+  await view.click('[data-field="staff-holder"] button.sel__btn');
+  const holders = view
+    .all('[data-field="staff-holder"] [role="option"]')
+    .map((each) => each.textContent);
+  expect(holders).toContain(MIA.name);
+  expect(holders).not.toContain(CLEO.name);
+}
+
+async function refusalDrawn(): Promise<void> {
+  const api = server([json(access([ADA, MIA])), json(access([ADA, MIA_STAFF]))], () =>
+    refusal('SCOPE_NOT_GRANTED', 403),
+  );
+  const view = await open(api.fetch);
+  await choose(view, 'staff-holder', MIA.name);
+  await view.click('[data-access="give-staff"] button[type="submit"]');
+  await settle();
+  await settle();
+  expect(view.find('[data-access-outcome="refused"]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+  expect(api.calls.map((call) => call.url)).toEqual([
+    '/api/b/alpha/access/read',
+    '/api/b/alpha/access/grant_preset',
+  ]);
+  expect(rowOf(view, MIA.personId)).toContain('No permission');
+}
+
 describe('Give staff access on Settings ▸ Access', () => {
-  it('names the six grants before it is pressed, sends one preset for the teammate, and shows the reread list', async () => {
-    const api = server([json(access([ADA, MIA])), json(access([ADA, MIA_STAFF]))]);
-    const view = await open(api.fetch);
-    const card = view.find('[data-access="give-staff"]');
-    expect(card?.textContent).toContain('Give staff access');
-    expect(view.all('[data-staff-key]').map((each) => each.getAttribute('data-staff-key'))).toEqual(
-      STAFF,
-    );
-    expect(card?.textContent).toContain('Post notes and mention people');
-    expect(card?.textContent).toContain('Read Docs');
-    // Nothing is sent until a teammate is chosen.
-    expect(
-      view.find('[data-access="give-staff"] button[type="submit"]')?.hasAttribute('disabled'),
-    ).toBe(true);
-    await choose(view, 'staff-holder', MIA.name);
-    await view.click('[data-access="give-staff"] button[type="submit"]');
-    await settle();
-    await settle();
-    expect(api.commands()).toEqual([
-      {
-        url: '/api/b/alpha/access/grant_preset',
-        body: expect.objectContaining({ holderId: MIA.personId, preset: 'staff' }) as unknown,
-      },
-    ]);
-    expect(view.find('[data-access-outcome="done"]')?.textContent).toContain(
-      'Gave Mia Alpha staff access.',
-    );
-    for (const key of STAFF) expect(rowOf(view, MIA.personId)).toContain(key);
-  });
-
-  it('offers team members only: a client is never a choice', async () => {
-    const view = await open(server([json(access([ADA, MIA]))]).fetch);
-    await view.click('[data-field="staff-holder"] button.sel__btn');
-    const holders = view
-      .all('[data-field="staff-holder"] [role="option"]')
-      .map((each) => each.textContent);
-    expect(holders).toContain(MIA.name);
-    expect(holders).not.toContain(CLEO.name);
-  });
-
-  it('draws a refusal in the server words and does not read the list again', async () => {
-    const api = server([json(access([ADA, MIA])), json(access([ADA, MIA_STAFF]))], () =>
-      refusal('SCOPE_NOT_GRANTED', 403),
-    );
-    const view = await open(api.fetch);
-    await choose(view, 'staff-holder', MIA.name);
-    await view.click('[data-access="give-staff"] button[type="submit"]');
-    await settle();
-    await settle();
-    expect(view.find('[data-access-outcome="refused"]')?.textContent).toContain(
-      'SCOPE_NOT_GRANTED',
-    );
-    expect(api.calls.map((call) => call.url)).toEqual([
-      '/api/b/alpha/access/read',
-      '/api/b/alpha/access/grant_preset',
-    ]);
-    expect(rowOf(view, MIA.personId)).toContain('No permission');
-  });
+  it(
+    'names the six grants before it is pressed, sends one preset for the teammate, and shows the reread list',
+    namesSixSendsOne,
+  );
+  it('offers team members only: a client is never a choice', teamOnly);
+  it('draws a refusal in the server words and does not read the list again', refusalDrawn);
 });

@@ -74,11 +74,6 @@ export const ACCESS_PRESETS: Readonly<Record<string, readonly string[]>> = {
   staff: ['task:read', 'task:write', 'time:write', 'task:comment', 'person:read', 'docs:read'],
 };
 
-/** A preset's keys, or undefined for a name that is not one. */
-export function presetKeys(name: string): readonly string[] | undefined {
-  return Object.hasOwn(ACCESS_PRESETS, name) ? ACCESS_PRESETS[name] : undefined;
-}
-
 /** Whether a collection is one a grant may name. */
 export function isGrantableCollection(collection: string): boolean {
   return Object.hasOwn(CATALOGUE, collection);

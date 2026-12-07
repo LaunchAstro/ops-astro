@@ -39,13 +39,7 @@ export { TASK_STAGES, priorityStageIds, type TaskStage } from './task-stages.ts'
 export { TASK_CATEGORIES, type TaskCategory } from './task-categories.ts';
 export { HISTORY_FIELDS, HISTORY_OPERATIONS } from './history-words.ts';
 // The keys a grant may carry (C32).
-export {
-  ACCESS_PRESETS,
-  GRANTABLE_KEYS,
-  isGrantableKey,
-  presetKeys,
-  SELF_SCOPED_COLLECTIONS,
-} from './permission-keys.ts';
+export * from './permission-keys.ts';
 export {
   dismissedTipCount,
   isTipRef,

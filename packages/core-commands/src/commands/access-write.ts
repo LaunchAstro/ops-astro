@@ -31,8 +31,8 @@ import {
 } from '../../../core-records/src/index.ts';
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import {
+  ACCESS_PRESETS,
   isGrantableKey,
-  presetKeys,
   SELF_SCOPED_COLLECTIONS,
 } from '../../../core-wire/src/index.ts';
 import { lockAccessAsManager } from './authority-controls.ts';
@@ -123,7 +123,10 @@ export async function grantPresetOnAccess(
 ): Promise<HandlerOutcome> {
   const { holderId, preset } = request;
   if (typeof holderId !== 'string' || !isUuid(holderId)) return invalid('holderId');
-  const keys = typeof preset === 'string' ? presetKeys(preset) : undefined;
+  const keys =
+    typeof preset === 'string' && Object.hasOwn(ACCESS_PRESETS, preset)
+      ? ACCESS_PRESETS[preset]
+      : undefined;
   if (keys === undefined) return invalid('preset');
   const checked = keys.map((key) => {
     const [collection, action] = key.split(':');
