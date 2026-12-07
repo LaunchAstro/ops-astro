@@ -102,14 +102,16 @@ describe.skipIf(serverUrl === undefined)('installTaskSpine upgrades a Base-shape
         [business, taskId, first.taskTypeId, { title: 'a task that predates comments' }],
       );
 
-      // The team conversation type (C71-D) is newer still, so it goes too.
+      // The team conversation type (C71-D) and the person type (a client's
+      // contacts) are newer still, so they go too.
       await tx.query(
         `delete from field_defs where record_type_id in (
-           select id from record_types where business_id = $1 and key = 'team_conversation')`,
+           select id from record_types
+            where business_id = $1 and key in ('team_conversation', 'person'))`,
         [business],
       );
       await tx.query(
-        `delete from record_types where business_id = $1 and key = 'team_conversation'`,
+        `delete from record_types where business_id = $1 and key in ('team_conversation', 'person')`,
         [business],
       );
       await tx.query(`delete from field_defs where record_type_id = $1`, [first.taskCommentTypeId]);
@@ -132,6 +134,7 @@ describe.skipIf(serverUrl === undefined)('installTaskSpine upgrades a Base-shape
       expect(upgraded.taskCommentTypeId).not.toBe(first.taskCommentTypeId);
 
       expect((await typesOf(tx, business)).map((row) => row.key)).toContain('team_conversation');
+      expect((await typesOf(tx, business)).map((row) => row.key)).toContain('person');
       const commentType = (await typesOf(tx, business)).find((row) => row.key === COMMENT_TYPE_KEY);
       expect(commentType?.id).toBe(upgraded.taskCommentTypeId);
       expect(await fieldKeysOf(tx, upgraded.taskCommentTypeId)).toStrictEqual(COMMENT_FIELDS);

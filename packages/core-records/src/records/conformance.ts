@@ -27,12 +27,16 @@
 //
 // What this module adds beyond assertion 1 is the set of rules that keep the
 // slot table honest: that the registry and the columns agree, that every
-// assigned slot exists and is indexed, and that a slot is never shared. Like
+// assigned slot exists and is indexed, and that a slot is never shared.
+// Since #2644 it also reads the contact link rules (`link-conformance.ts`):
+// one live main per client, an ended link final and never main, a link's ends
+// fixed, and a retired identifier naming who retired it. Like
 // T1a's set it reads the catalogue of a database migrated from empty, because
 // the catalogue is what the server built.
 
 import type { AdminConnection } from '../tenancy/database.ts';
 import type { Finding } from '../tenancy/conformance.ts';
+import { linkConformance } from './link-conformance.ts';
 import { readSlotColumns, readSlotTable, SLOT_SQL_TYPE } from './slots.ts';
 
 type Read = AdminConnection['execute'];
@@ -161,7 +165,11 @@ async function slotTableAgrees(read: Read): Promise<readonly Finding[]> {
  * share, would satisfy "has a write mode" and still be wrong.
  */
 export async function domainModelConformance(read: Read): Promise<readonly Finding[]> {
-  const findings: Finding[] = [...(await schemaRules(read)), ...(await slotTableAgrees(read))];
+  const findings: Finding[] = [
+    ...(await schemaRules(read)),
+    ...(await slotTableAgrees(read)),
+    ...(await linkConformance(read)),
+  ];
   const slots = new Map((await readSlotTable(read)).map((slot) => [slot.slot, slot]));
   const rows = await fields(read);
   const seen = new Map<string, string>();

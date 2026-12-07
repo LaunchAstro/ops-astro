@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2644: the domain model's contact link attributes, retired identifiers and the person record type, held by the schema and its migration"
+}
