@@ -11,7 +11,9 @@
 // checks admitted, `live:<business>:...`, for at most 300 seconds and never
 // past the earliest expiry of the grants they stand on; the receive policy
 // (`ops_live_may_receive`) lets it hear those topics and nothing else. A page
-// topic refused is named in `refused` and listed nowhere.
+// topic refused is named in `refused` and listed nowhere. The board's check,
+// which also reads the expiry, runs after the others, and a refusal of the
+// whole sign-in by any check refuses the mint.
 //
 // The token carries no session id, email, `amr` or `aal`, so it signs no one
 // in anywhere: the sign-in verifier refuses its `kid` (`auth/jwks.ts`), and
@@ -74,14 +76,18 @@ const tooMany = (): CommandRefusal =>
     [`Ask for fewer topics: one token lists at most ${String(MOST_CHANNEL_TOPICS)}.`],
   );
 
-/** The channel topics each task and conversation page topic gets, or undefined where its check refused. */
+/**
+ * The channel topics each task and conversation page topic its check admits;
+ * a page topic refused is left out. A refusal of the whole sign-in refuses the
+ * mint.
+ */
 async function admittedWatches(
   database: Database,
   live: LiveRealtimeOptions,
   businessId: BusinessId,
   presented: VerifiedSubject,
   watches: readonly Watch[],
-): Promise<ReadonlyMap<string, readonly string[]>> {
+): Promise<ReadonlyMap<string, readonly string[]> | CommandRefusal> {
   const served = new Map<string, readonly string[]>();
   const tasks = watches.filter((watch) => watch.kind !== 'conversation');
   const chats = watches.filter((watch) => watch.kind === 'conversation');
@@ -91,23 +97,21 @@ async function admittedWatches(
       recordId: watch.taskId,
     }));
     const answers = await live.admit(database, businessId, presented, requests, 'door');
-    if (!isCommandRefusal(answers)) {
-      tasks.forEach((watch, at) => {
-        const answer = answers[at];
-        if (answer !== undefined && !isCommandRefusal(answer) && answer.recordId === watch.taskId) {
-          served.set(watch.label, [`task:${watch.taskId}`, 'settings']);
-        }
-      });
-    }
+    if (isCommandRefusal(answers)) return answers;
+    tasks.forEach((watch, at) => {
+      const answer = answers[at];
+      if (answer !== undefined && !isCommandRefusal(answer) && answer.recordId === watch.taskId) {
+        served.set(watch.label, [`task:${watch.taskId}`, 'settings']);
+      }
+    });
   }
   if (chats.length > 0) {
     const ids = chats.map((watch) => watch.taskId);
     const answers = await admitConversations(database, businessId, presented, ids, 'door');
-    if (!isCommandRefusal(answers)) {
-      chats.forEach((watch, at) => {
-        if (answers[at] === watch.taskId) served.set(watch.label, [`conversation:${watch.taskId}`]);
-      });
-    }
+    if (isCommandRefusal(answers)) return answers;
+    chats.forEach((watch, at) => {
+      if (answers[at] === watch.taskId) served.set(watch.label, [`conversation:${watch.taskId}`]);
+    });
   }
   return served;
 }
@@ -126,11 +130,14 @@ export async function mintLiveToken(
   }
   const named = topicsOf(asked as readonly string[]);
   if (named === undefined) return invalid();
+  // The task and conversation checks first, then the standing: the access and
+  // the grants' expiry are read after the last check, so a sign-in refused or a
+  // grant issued while one ran is seen before anything is signed.
+  const watched = await admittedWatches(database, live, businessId, presented, named.watches);
+  if (isCommandRefusal(watched)) return watched;
   const standing = await liveStanding(database, businessId, presented, named.board);
   if (isCommandRefusal(standing)) return standing;
-  const served = new Map(
-    await admittedWatches(database, live, businessId, presented, named.watches),
-  );
+  const served = new Map(watched);
   if (named.board && standing.board !== undefined) served.set('board', standing.board);
   const pages = asked as readonly string[];
   const refused = pages.filter((page) => !served.has(page));
