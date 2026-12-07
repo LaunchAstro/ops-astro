@@ -221,7 +221,8 @@ export class OperationsClient {
     headers.set(CSRF_HEADER, '1');
     if (sessionId !== undefined) headers.set(SESSION_HEADER, sessionId);
     try {
-      const response = await this.#options.fetch(url, { ...init, headers });
+      // No redirect followed, as a command's POST (#1356): the token is asked here.
+      const response = await this.#options.fetch(url, { ...init, headers, redirect: 'error' });
       this.#answered ||= response.ok;
       if (response.ok) return response;
       const parsed: unknown = await response.json().catch(() => {});
