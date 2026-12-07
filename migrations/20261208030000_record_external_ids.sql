@@ -22,6 +22,10 @@
 -- updated or deleted. The audit chain keeps names only (P20); the values a
 -- person may read back live here, in the record's business.
 --
+-- Both times are the clock's at the write (`clock_timestamp()`), which runs
+-- under the client row's lock: a transaction that began first but reached the
+-- client second still sorts second.
+--
 -- Both tables inherit 0001's four rules: `business_id` leading every key and
 -- foreign key, row security enabled and forced, one restrictive tenancy policy
 -- with a permissive baseline beside it, and an application role that owns
@@ -34,7 +38,7 @@ create table public.record_external_ids (
   source_id        text        not null,
   verified_at      timestamptz,
   set_by_actor_id  uuid        not null,
-  set_at           timestamptz not null default now(),
+  set_at           timestamptz not null default clock_timestamp(),
   constraint record_external_ids_pkey primary key (business_id, record_id, source_system),
   constraint record_external_ids_business_fkey foreign key (business_id, business_id)
     references public.businesses (business_id, id),
@@ -81,7 +85,7 @@ create table public.record_external_id_changes (
   new_source_id    text,
   operation_id     uuid        not null,
   changed_by_actor_id uuid     not null,
-  changed_at       timestamptz not null default now(),
+  changed_at       timestamptz not null default clock_timestamp(),
   constraint record_external_id_changes_pkey primary key (id),
   constraint record_external_id_changes_tenant_id_key unique (business_id, id),
   constraint record_external_id_changes_business_fkey foreign key (business_id, business_id)

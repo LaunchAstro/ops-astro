@@ -35,6 +35,9 @@
 // Email hook's message claim (`ops.auth_hook_messages`, C39-T) is the one
 // other wait across businesses: a unique key, taken last, after the
 // invitation's row and the business's email limit.
+// A record's external id (#2643, `setExternalId`) takes its client's row
+// `for update`, then, to set an id, that id's key
+// (`external-id:<business>:<system>:<id>`), then the audit chain's.
 // The grant rows an operation's authority rests on are the other class outside
 // the list, also taken first: decide, pickup, cancellation and an onboarding
 // step result (a person's own, or a delegated agent's delegating person's)

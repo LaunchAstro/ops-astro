@@ -6,9 +6,11 @@
 // connection), each schedule seen in `pg_stat_activity`, never assumed after
 // a sleep.
 //
-// 1. One ContactID set on two clients at once: both pass the plain check
-//    before either writes, so the unique index decides. Exactly one lands;
-//    the loser is retried whole and refused UNIQUE_VALUE_TAKEN.
+// 1. One ContactID set on two clients at once: the second queues on the
+//    ContactID's key behind the first, then reads the first's row and is
+//    refused UNIQUE_VALUE_TAKEN. Exactly one lands. (Without the key both
+//    passed the check and the unique index decided; the attack suite's A2
+//    shows why one retry there was not enough.)
 // 2. A set and a clear of one client at once: they queue on the client row,
 //    and the kept changes chain (each old id is the one before's new id) to
 //    the id the record holds.
@@ -92,8 +94,8 @@ describe.skipIf(serverUrl === undefined)('Xero contact id races', () => {
     const two = await freshClient('Race Two');
     const id = contactId();
     const [first, second] = pools();
-    // Writes to the identifier table wait while it is held in share mode, so both
-    // racers pass the plain check before either can write.
+    // Writes to the identifier table wait while it is held in share mode: the
+    // first racer waits there holding the ContactID's key, the second queues on it.
     const table = await hold(world.db, async (execute) => {
       await execute('lock table public.record_external_ids in share mode');
     });

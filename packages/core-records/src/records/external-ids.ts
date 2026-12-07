@@ -9,16 +9,21 @@
 // `client.archive` and `record.update` lock it, so a set, a clear, an archive
 // and an edit of one client never cross. One ContactID maps to one client of a
 // business: the check below answers a person in plain words, and the unique
-// index `record_external_ids_source_key` holds it when two clients are set at
-// once. The loser of that race fails on the index, is rolled back whole and
-// retried by the envelope (`register-store.ts`), and then meets the check.
+// index `record_external_ids_source_key` holds it. Before the check, a setter
+// takes the ContactID's own key (`external-id:<business>:<system>:<id>`), so
+// every setter of one ContactID queues and, reading committed rows, the check
+// is exact: the index never turns a race into a fault. A clear takes no key;
+// a setter reading an uncommitted clear's row is refused, as if it came first.
+// The envelope's one retry on the index (`register-store.ts`) stays as a
+// second barrier. Change times are the clock's at the write, under the client
+// row's lock, so a record's kept changes sort in the order they were made.
 //
 // Who may reach which client is asked by the caller before this runs and again
 // at commit; here an id of another business, of a task or of nothing answers
 // alike, NOT_FOUND. A refusal never names the client that holds a ContactID.
 
 import { refuseCommand, type CommandRefusal } from '../register.ts';
-import type { TenantQuery } from '../tenancy/database.ts';
+import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
 import { clientAnchorOf } from '../clients/client-record-read.ts';
 
 /** The outside systems a record may carry an id from. */
@@ -115,7 +120,7 @@ async function keep(tx: TenantQuery, set: ExternalIdSet, id: string): Promise<vo
      values ($1, $2::uuid, $3, $4, $5::uuid)
      on conflict (business_id, record_id, source_system) do update
        set source_id = excluded.source_id, verified_at = null,
-           set_by_actor_id = excluded.set_by_actor_id, set_at = now()`,
+           set_by_actor_id = excluded.set_by_actor_id, set_at = clock_timestamp()`,
     [tx.businessId, set.recordId, set.system, id, set.actorId],
   );
 }
@@ -142,6 +147,7 @@ export async function setExternalId(
       [tx.businessId, set.recordId, set.system],
     );
   } else {
+    await advisoryLock(tx, `external-id:${tx.businessId.toLowerCase()}:${set.system}:${to}`);
     if (await heldElsewhere(tx, set, to)) return refusing(TAKEN);
     await keep(tx, set, to);
   }
