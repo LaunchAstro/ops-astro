@@ -91,18 +91,6 @@ async function readInbox(client: OperationsClient): Promise<CallResult<Inbox>> {
   return { ok: true, value: { items: listed.value.inbox, owed: counted.value.owed } };
 }
 
-/** The inbox and its owed count, kept between pages for the grant (#2596). */
-function useInboxRead(client: OperationsClient, grantKey: string) {
-  return useRead<Inbox>({
-    grantKey,
-    run: async () => await readInbox(client),
-    deps: [client],
-    keep: 'inbox.read inbox.count',
-    // A new notification and the owed count arrive on the board topic (C4).
-    live: { hub: hubOf(client), topic: () => BOARD },
-  });
-}
-
 export function InboxScreen(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
@@ -114,7 +102,13 @@ export function InboxScreen(props: {
 }): ReactElement {
   const { client, navigate, openPanel, taskPanel } = props;
   const List = usePanelToolbar() === null ? InboxPage : NotificationsPanel;
-  const { state, reload } = useInboxRead(client, props.grantKey);
+  const { state, reload } = useRead<Inbox>({
+    grantKey: props.grantKey,
+    run: async () => await readInbox(client),
+    deps: [client],
+    // A new notification and the owed count arrive on the board topic (C4).
+    live: { hub: hubOf(client), topic: () => BOARD },
+  });
   // Plain goes to the task's page; Shift opens it in the Task panel beside the
   // dock's open panels (CS-7.29), and without a dock goes to the page too.
   const onOpenTask = (key: string, how: OpenHow): void => {

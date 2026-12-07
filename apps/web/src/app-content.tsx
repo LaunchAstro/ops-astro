@@ -59,8 +59,8 @@ export function drawContent(props: {
 /**
  * The command custodians outlive page, panel and ordinary authorised rereads.
  * With site data blocked there is no tab storage: they keep recovery in memory,
- * and one line says so. Read answers and scroll are kept between pages for the
- * grant (#2596).
+ * and one line says so. Each page's scroll is kept between pages for the grant
+ * (#2596).
  */
 export function frameCustody(
   owner: Parameters<typeof timerFrame>[0] & { readonly path: string },

@@ -32,7 +32,6 @@ export function useTodoVocabulary(
       grantKey,
       run: () => client.read('person.list', {}),
       deps: [client],
-      keep: 'todos person.list',
     },
     'floor-only',
   );
@@ -42,7 +41,6 @@ export function useTodoVocabulary(
       grantKey,
       run: () => client.read('client.list', {}),
       deps: [client],
-      keep: 'todos client.list',
     },
     'floor-only',
   );

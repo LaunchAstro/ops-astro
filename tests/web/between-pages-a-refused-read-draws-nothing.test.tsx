@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// #2596 through the whole application: Tasks, then another page, then Tasks
-// again draws the board at once, with no empty or loading flash, while the
-// board is read again behind it. The kept board belongs to the person and the
-// grant that read it: signed out and in as someone else, or refused once the
-// grant is taken away, nothing of it is drawn again, not for one render.
+// #2596 through the whole application: read answers are not kept between
+// pages (director, 7 Dec: kept answers move to their own piece). Each page
+// reads afresh, so an answer is never drawn again after its read is refused,
+// after the person signs out and in as someone else, or after the page was
+// left while a refusal was on its way (Sol S2607-5, S2607-6).
 
 import { act, useState, type ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -183,22 +183,19 @@ async function signOutThenInAsMia(view: Mounted): Promise<void> {
   await lands();
 }
 
-it('Tasks, the inbox, then Tasks draws the board at once with no loading flash', async () => {
+it('Tasks, the inbox, then Tasks reads the board afresh: nothing from the first visit is drawn', async () => {
   const { api, view, move } = await signedInAsAda();
   expect(view.text()).toContain(ADA);
-
   await move('/inbox/');
   await lands();
-  expect(view.text()).not.toContain(ADA);
 
   api.state.board = 'hold';
   const seen = watch(view);
   await move('/projects/');
-  // The board is read again, and has not answered: the kept one is drawn meanwhile.
+  await lands();
   expect(api.state.held).toBe(1);
-  expect(view.text()).toContain(ADA);
-  const drawn = seen();
-  expect(drawn).not.toContain('Loading the board');
+  expect(seen()).not.toContain(ADA);
+  expect(view.text()).toContain('Loading the board');
 });
 
 it('signed out and in as someone else, nothing of the first person is drawn', async () => {
@@ -219,73 +216,79 @@ it('signed out and in as someone else, nothing of the first person is drawn', as
   expect(view.text()).toContain('Loading the board');
 });
 
-it('grant taken away: once the board is refused, its kept answer is never drawn again', async () => {
+it('a refused read draws nothing: the board refused on return never shows its first answer', async () => {
   const { api, view, move } = await signedInAsAda();
   expect(view.text()).toContain(ADA);
   await move('/inbox/');
   await lands();
 
   api.state.board = 'refuse';
+  const seen = watch(view);
   await move('/projects/');
   await lands();
-  expect(view.text()).not.toContain(ADA);
+  expect(api.state.refused).toBeGreaterThan(0);
+  expect(seen()).not.toContain(ADA);
 
-  const seen = watch(view);
   await move('/inbox/');
   await lands();
   api.state.board = 'hold';
   await move('/projects/');
   await lands();
   expect(seen()).not.toContain(ADA);
-  expect(view.text()).toContain('Loading the board');
 });
 
-it('S2607-2: a client-scoped board come back to draws its kept rows at once', async () => {
-  const scoped = `/projects/?board=none&client=${CLIENT_A.clientId}`;
-  const { api, view, move } = await signedInAsAda(scoped);
-  expect(view.text()).toContain(ADA);
-  await move('/inbox/');
-  await lands();
-  api.state.board = 'hold';
-  api.state.hold.add('/client/list');
-  await move(scoped);
-  expect(api.state.held).toBe(1);
-  expect(view.text()).toContain(ADA);
-});
-
-it('S2607-3: My to-dos come back to draws its kept list at once', async () => {
-  const { api, view, move } = await signedInAsAda('/todos');
-  expect(view.text()).toContain(TODO);
-  await move('/inbox/');
-  await lands();
-  api.state.hold.add('/client/list');
-  api.state.hold.add('/person/list');
-  api.state.hold.add('/task/todos');
-  await move('/todos');
-  expect(view.text()).toContain(TODO);
-});
-
-it('S2607-5: a refusal slower than the live fallback still withdraws the kept board', async () => {
+/** Fake timers with the tab visible, for refusals slower than the live channel's 30 s fallback. */
+async function withSlowClock(run: () => Promise<void>): Promise<void> {
   vi.useFakeTimers({ now: 1_000_000 });
   vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
   try {
-    const { api, view, move } = await signedInAsAda();
-    await move('/inbox/');
-    await lands();
-    // The live channel is out (503), so the board falls back to reading again every 30 s.
-    api.state.board = 'refuse-slowly';
-    await move('/projects/');
-    await lands();
-    expect(view.text()).toContain(ADA);
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(35_000);
-    });
-    await lands();
-    expect(api.state.refused).toBeGreaterThan(0);
-    expect(view.text()).not.toContain(ADA);
+    await run();
   } finally {
     await Promise.all(views.splice(0).map((each) => each.unmount()));
     vi.restoreAllMocks();
     vi.useRealTimers();
   }
+}
+
+const passes = async (ms: number): Promise<void> => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+  await lands();
+};
+
+it('S2607-5: with the live channel out, a board refused after 35 s never shows its first answer', async () => {
+  await withSlowClock(async () => {
+    const { api, view, move } = await signedInAsAda();
+    await move('/inbox/');
+    await lands();
+    api.state.board = 'refuse-slowly';
+    const seen = watch(view);
+    await move('/projects/');
+    await lands();
+    await passes(35_000);
+    expect(api.state.refused).toBeGreaterThan(0);
+    expect(seen()).not.toContain(ADA);
+  });
+});
+
+it('S2607-6: a refusal that lands after the page was left draws nothing on return', async () => {
+  await withSlowClock(async () => {
+    const { api, view, move } = await signedInAsAda();
+    await move('/inbox/');
+    await lands();
+    api.state.board = 'refuse-slowly';
+    const seen = watch(view);
+    await move('/projects/');
+    await lands();
+    await passes(10_000);
+    await move('/inbox/');
+    await lands();
+    await passes(30_000);
+    expect(api.state.refused).toBeGreaterThan(0);
+    api.state.board = 'hold';
+    await move('/projects/');
+    await lands();
+    expect(seen()).not.toContain(ADA);
+  });
 });

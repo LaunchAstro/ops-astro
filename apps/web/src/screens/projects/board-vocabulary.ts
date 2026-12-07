@@ -34,7 +34,6 @@ export function useBoardVocabulary(
     isEmpty: (value) => !Array.isArray(value.persons) || value.persons.length === 0,
     breaks: personBreaks(scope),
     deps: [client],
-    keep: 'person.list',
   });
   // At a client filter (a Clients row door) every client the reader reaches (C32)
   // is a Client filter even with no row, and the board waits for them (and past
@@ -47,7 +46,6 @@ export function useBoardVocabulary(
     run: () => readClients(client, named),
     breaks: clientBreaks(scope),
     deps: [client, named],
-    keep: `client.list ${String(named)}`,
   });
   // INB-1f: one stream for the tab, shared by the board and the inbox panels.
   useRereadOn(changes, people.reload);

@@ -6,11 +6,10 @@
 // A page is its path: a move inside one page (its query, a filter or a chosen
 // row, or its fragment) leaves the scroll alone. Positions are held in memory
 // for the grant the application renders under; a new grant key starts every
-// page at the top. A page whose kept answer draws at once (`kept-reads.ts`)
-// is scrolled in the frame that mounts it. One still drawing (its other reads
-// land after its first frame) is scrolled again as it grows, for three seconds
-// at most, and never after the person has scrolled it themselves, or something
-// else (a row the address names) has.
+// page at the top. A page is scrolled in the frame that mounts it, and while it
+// is still drawing (its reads land after its first frame) again as it grows, for
+// three seconds at most, and never after the person has scrolled it themselves,
+// or something else (a row the address names) has.
 
 import { useEffect, useLayoutEffect, useRef } from 'react';
 
