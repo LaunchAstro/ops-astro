@@ -10,31 +10,46 @@
 // and the Team screen nudges it after the reader's own read or send.
 //
 // A figure is the read's, never a tally of rows drawn elsewhere; a refused or
-// failed read is no figure, never a zero.
+// failed read is no figure, never a zero. A refused read is kept for its owner
+// (#2617, `refused-reads.ts`): not asked again, and no figure while it holds,
+// however late the refusal lands and whichever face was open.
 
-import { useEffect, useState } from 'react';
+import { useEffect, useReducer, useState } from 'react';
 import type {
   ChatConversationsResult,
   InboxCountResult,
 } from '../../../../packages/core-wire/src/index.ts';
-import type { OperationsClient } from '../operations/client.ts';
+import { isRefusal, type OperationsClient, type ReadName } from '../operations/client.ts';
 import type { Session } from '../session/token.ts';
 import { BOARD } from './board-live.ts';
 import { hubOf } from './live.ts';
+import { noteRefused, wasRefused } from './refused-reads.ts';
 
-type ReadFigure = (client: OperationsClient) => Promise<number | null>;
+/** A figure's read: its name, and the figure it answers (null for none), the refusal kept. */
+interface ReadFigure {
+  readonly name: ReadName;
+  readonly read: (client: OperationsClient) => Promise<number | null>;
+}
 
-const owedOf: ReadFigure = async (client) => {
-  const answer = await client.read<InboxCountResult>('inbox.count', {});
-  return 'value' in answer ? answer.value.owed : null;
+const owedOf: ReadFigure = {
+  name: 'inbox.count',
+  read: async (client) => {
+    const answer = await client.read<InboxCountResult>('inbox.count', {});
+    if (isRefusal(answer)) noteRefused(client, 'inbox.count');
+    return 'value' in answer ? answer.value.owed : null;
+  },
 };
 
-const unreadOf: ReadFigure = async (client) => {
-  const answer = await client.read<ChatConversationsResult>('chat.conversations', {});
-  if (!('value' in answer)) return null;
-  // A group the reader has left keeps no marker for them, so its unread could never clear.
-  const joined = answer.value.conversations.filter((each) => each.members.length > 0);
-  return joined.reduce((sum, each) => sum + each.unread, 0);
+const unreadOf: ReadFigure = {
+  name: 'chat.conversations',
+  read: async (client) => {
+    const answer = await client.read<ChatConversationsResult>('chat.conversations', {});
+    if (isRefusal(answer)) noteRefused(client, 'chat.conversations');
+    if (!('value' in answer)) return null;
+    // A group the reader has left keeps no marker for them, so its unread could never clear.
+    const joined = answer.value.conversations.filter((each) => each.members.length > 0);
+    return joined.reduce((sum, each) => sum + each.unread, 0);
+  },
 };
 
 /** Each client's figures being shown, by the read that refreshes them. */
@@ -52,18 +67,25 @@ function useBoardFigure(
   readFigure: ReadFigure,
 ): number | null {
   const [figure, setFigure] = useState<{ readonly of: Session; readonly n: number } | null>(null);
+  // A refusal landing redraws, whichever face is open: the figure below then reads none.
+  const [, redraw] = useReducer((turn: number) => turn + 1, 0);
+  const refused = wasRefused(client, readFigure.name);
   useEffect(() => {
-    if (session === null || !shown) return;
+    if (session === null || !shown || wasRefused(client, readFigure.name)) return;
     let current = true;
     // Reads overlap; an answer older than the one drawn is dropped, any newer one lands.
     let asked = 0;
     let drawn = 0;
     const read = (): void => {
+      if (wasRefused(client, readFigure.name)) return;
       const ask = ++asked;
       // An answer the figure cannot take (a malformed body) is no figure.
-      void readFigure(client)
+      void readFigure
+        .read(client)
         .catch(() => null)
         .then((n) => {
+          // A refusal outranks any figure drawn, however late it lands.
+          if (wasRefused(client, readFigure.name)) redraw();
           if (!current || ask < drawn) return n;
           drawn = ask;
           setFigure(n === null ? null : { of: session, n });
@@ -80,7 +102,7 @@ function useBoardFigure(
       stop();
     };
   }, [client, session, shown, readFigure]);
-  return figure !== null && figure.of === session ? figure.n : null;
+  return figure !== null && figure.of === session && !refused ? figure.n : null;
 }
 
 /** The owed figure for this session, or null while unread, refused or failed. */

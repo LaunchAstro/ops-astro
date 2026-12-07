@@ -3,7 +3,7 @@
 //
 // #2579, Sol S2611-2: the frame's keys, once answered, are asked once per
 // client. Leaving for the client face and coming back does not ask again. A
-// refused count, and a refused keys read, are still asked again: #2617.
+// refused read is kept per owner too: refused-reads-per-owner.test.tsx (#2617).
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { act, createElement, type ReactElement } from 'react';
