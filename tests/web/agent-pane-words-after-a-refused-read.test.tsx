@@ -6,7 +6,7 @@
 // nothing once it answers, whether the refused page was drawn before the
 // answer came or React never drew it (the refusal, the late answer and the
 // read again it starts all landing in one batch). Checked in every frame React
-// commits.
+// commits. A write begun once the task is read again is said as before.
 
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
@@ -61,4 +61,19 @@ it('a write answered in the batch that refuses the task read draws nothing, in a
   await server.release();
   expect(view.text()).toContain('The stopped task');
   expect(frames.slice(before).filter((frame) => frame.includes(TOP_UP_WAITS))).toEqual([]);
+});
+
+it('a write begun after the refused read is answered again is still said', async () => {
+  const server = api();
+  const { view } = await onTheTask(server);
+  await view.click('[data-refresh="task"]');
+  await server.release(true);
+  expect(view.host.querySelector(PANE)).toBeNull();
+  await view.click('[data-refresh="task"]');
+  await server.release();
+  expect(view.host.querySelector(PANE)).not.toBeNull();
+  await topUp(view);
+  await server.answer(0, waits('awaiting_second'));
+  await server.release();
+  expect(paneText(view)).toContain(TOP_UP_WAITS);
 });
