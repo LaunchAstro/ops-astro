@@ -82,7 +82,7 @@ function attempt(value: unknown, id: string): value is BoardEditAttempt {
       return keys(body, ['recordId']);
     case 'task.reopen':
       return (
-        keys(body, ['recordId', 'reason']) && body['reason'] === 'Reopened from the Projects board'
+        keys(body, ['recordId', 'reason']) && body['reason'] === 'Reopened from the Tasks board'
       );
     case 'task.update':
       return keys(body, ['recordId', 'fields']) && fields(body['fields']);

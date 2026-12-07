@@ -22,7 +22,6 @@ import { Icon, Spill, usePageTitle } from '@launchastro/ui';
 import { createPortal } from 'react-dom';
 import {
   TASK_CATEGORIES,
-  type BoardCrumb,
   type InternalTaskDetail,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { pathTo } from '../../routes.ts';
@@ -63,13 +62,6 @@ export function TaskHeader(props: TaskHeaderProps): ReactElement {
             Tasks →
           </a>
         )}
-        {boardAddress !== null && task.board?.readable ? (
-          <a className="tpr__board" data-crumb="board" href={boardAddress}>
-            {boardWords(task.board)}
-          </a>
-        ) : (
-          <span data-crumb="board">{boardWords(task.board)}</span>
-        )}
         <CategoryCrumb category={task.category ?? null} />
         <span aria-hidden="true">·</span>
         <span className="sbact__meta" data-crumb="key">
@@ -91,12 +83,6 @@ export function TaskHeader(props: TaskHeaderProps): ReactElement {
       <RunStatus task={task} run={run} restart={props.restart} />
     </header>
   );
-}
-
-function boardWords(board: BoardCrumb | null): string {
-  if (board === null) return 'No board';
-  if (!board.readable) return 'A board you cannot open';
-  return titleOf(board.title);
 }
 
 /** The task's category after the board, or nothing when it has none. */

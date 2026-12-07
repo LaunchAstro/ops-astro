@@ -95,7 +95,7 @@ export function rowActions(options: {
           ? { command: 'task.complete', body: { recordId: row.id } }
           : {
               command: 'task.reopen',
-              body: { recordId: row.id, reason: 'Reopened from the Projects board' },
+              body: { recordId: row.id, reason: 'Reopened from the Tasks board' },
             },
       ),
     onRename: (row, title) =>

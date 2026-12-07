@@ -58,8 +58,7 @@ export function draftRecipe(
   // The client, then the project: no content is written before the task's scope is set.
   if (draft.clientId !== null)
     parts.push({ kind: 'party', operationId: id(), clientId: draft.clientId });
-  if (draft.boardId !== null)
-    parts.push({ kind: 'board', operationId: id(), boardId: draft.boardId });
+  // No project is set from the screens (#2585): a stored draft's old boardId is ignored.
   if (draft.stage !== null) parts.push({ kind: 'stage', operationId: id(), stage: draft.stage });
   const details = detailsOf(draft);
   if (Object.keys(details).length > 0)
@@ -112,7 +111,7 @@ export function partLabel(part: DraftPart): string {
     case 'party':
       return 'the client';
     case 'board':
-      return 'the project';
+      return 'the board';
     case 'stage':
       return 'the stage';
     case 'details':

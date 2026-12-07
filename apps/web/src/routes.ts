@@ -68,7 +68,7 @@ export const ROUTES = {
   },
   'agency:projects-board': {
     namespace: 'agency',
-    path: '/projects/',
+    path: '/tasks/',
     title: 'Tasks',
     surface: 'S1',
     authenticated: true,

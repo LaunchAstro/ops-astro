@@ -20,7 +20,7 @@ import { pathTo } from '../../routes.ts';
 function BoardDoor(): ReactElement {
   return (
     <a className="btn" href={pathTo('agency:projects-board')}>
-      Open the projects board →
+      Open Tasks →
     </a>
   );
 }

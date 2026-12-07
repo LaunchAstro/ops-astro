@@ -43,7 +43,7 @@ function ToolsBody(props: TodoToolsProps & { readonly compact?: boolean }): Reac
       {props.compact === true ? null : props.filters}
       <SearchBox {...props} />
       <details className="todos__acts">
-        <summary aria-label="Project shortcuts" title="Project shortcuts">
+        <summary aria-label="Task shortcuts" title="Task shortcuts">
           ⋯
         </summary>
         <div>

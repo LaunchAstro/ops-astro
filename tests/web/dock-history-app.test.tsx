@@ -105,7 +105,7 @@ describe('MP-3-5 driven sequence', () => {
     expect(doorOf(page, 'todos')).toBe('/task/T-1');
     await clickOn(page.find('[data-panel-id="todos"] [data-act="back"]'));
     expect(openIds(page)).toEqual(['todos']);
-    expect(doorOf(page, 'todos')).toBe('/projects/');
+    expect(doorOf(page, 'todos')).toBe('/tasks/');
     await clickOn(page.find('[data-panel-id="todos"] [data-act="forward"]'));
     expect(doorOf(page, 'todos')).toBe('/task/T-1');
   });

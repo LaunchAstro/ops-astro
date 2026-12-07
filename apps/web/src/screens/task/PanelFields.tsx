@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The dock task panel's field edits (MP-4-8): the name, the assignee, the due
-// date (`PanelDue.tsx`), the estimate and the stage; the project is
-// `ProjectField.tsx`, the category `CategoryField.tsx`, the status
+// date (`PanelDue.tsx`), the estimate and the stage; no project (#2585);
+// the category is `CategoryField.tsx`, the status
 // `StatusField.tsx`, the client and its duplicate `ClientField.tsx` (reads
 // through `client-seam.ts`) and the tags `TagField.tsx` (MP-4-11).
 //
@@ -33,7 +33,6 @@ import { TagField } from './TagField.tsx';
 import { useTaskAssignment } from './assignment-context.tsx';
 import { AssignmentRecovery } from './AssignmentRecovery.tsx';
 import { AssignToAI } from './AssignToAI.tsx';
-import { ProjectField } from './ProjectField.tsx';
 import { StatusField } from './StatusField.tsx';
 import { ClientField } from './ClientField.tsx';
 import type { ClientSeams } from './client-seam.ts';
@@ -240,14 +239,6 @@ function StageField(props: FieldProps): ReactElement {
 function FilingFields(props: PanelFieldsProps & { readonly stage: ReactElement }): ReactElement {
   return (
     <>
-      <div className="tf__row">
-        <ProjectField
-          client={props.client}
-          grantKey={props.grantKey}
-          task={props.task}
-          onChanged={props.onChanged}
-        />
-      </div>
       <div className="tf__row">
         <CategoryField client={props.client} task={props.task} onChanged={props.onChanged} />
       </div>

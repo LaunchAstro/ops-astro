@@ -14,7 +14,7 @@ export const PAGE_ROUTES = {
   },
   'agency:maps': {
     namespace: 'agency',
-    path: '/projects/maps/',
+    path: '/tasks/maps/',
     title: 'Maps',
     surface: 'none',
     authenticated: true,
@@ -52,7 +52,7 @@ export const PAGE_ROUTES = {
   // manifest's row keeps it out of the rail; the Projects section is lit for it.
   'agency:review-workspace': {
     namespace: 'agency',
-    path: '/projects/reviews/:review',
+    path: '/tasks/reviews/:review',
     title: 'Review workspace',
     surface: 'none',
     authenticated: true,

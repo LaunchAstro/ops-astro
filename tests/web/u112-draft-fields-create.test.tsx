@@ -2,14 +2,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // U112: every field chosen on the one kept draft goes through Create by its
-// owning command, client first; a refused client or project stops Create
+// owning command, client first; a refused client stops Create
 // before anything else is written; and the doors carry their page's scope.
 
-import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { json, typeInto, unmountAll } from './perspective-support.tsx';
-import { task as taskStub, tick } from './task-page-stub.tsx';
+import { task as taskStub } from './task-page-stub.tsx';
 import { NEW_ID, NEW_KEY, create, draft, store, valueOf, type Sent } from './draft-support.tsx';
 import { doorContext, taskContext } from '../../apps/web/src/screens/task/task-prefill.ts';
 import type { InternalTaskDetail } from '../../packages/core-wire/src/index.ts';
@@ -58,17 +57,8 @@ function api(refuse: readonly string[] = []) {
 const SCOPE = { clientId: CLIENT, from: 'Client A' };
 
 /** Focus the Project select, which reads the projects, then choose one. */
-async function pickProject(view: Awaited<ReturnType<typeof draft>>['view']): Promise<void> {
-  await act(() => {
-    view.host.querySelector<HTMLSelectElement>('#panel-draft-board')?.focus();
-  });
-  await tick();
-  await view.choose('#panel-draft-board', BOARD);
-}
-
 async function chooseAll(view: Awaited<ReturnType<typeof draft>>['view']): Promise<void> {
   await typeInto(view, '#panel-draft-name', 'Rebuild the booking page');
-  await pickProject(view);
   await view.choose('#panel-draft-stage', 'enquiries');
   await view.choose('#panel-draft-priority', '2');
   await typeInto(view, '#panel-draft-description', 'The booking form drops mobile users.');
@@ -77,14 +67,14 @@ async function chooseAll(view: Awaited<ReturnType<typeof draft>>['view']): Promi
 }
 
 describe('Core 04 1: the one draft carries every chosen field to Create', () => {
-  it('project, stage, priority, description and agent brief survive a reopen and go out client first', async () => {
+  it('stage, priority, description and agent brief survive a reopen and go out client first, with no project', async () => {
     const server = api();
     const storage = store();
     const first = await draft({ client: server.client, storage, scope: SCOPE });
     await chooseAll(first.view);
     await first.view.unmount();
     const again = await draft({ client: server.client, storage, scope: SCOPE });
-    expect(valueOf(again.view, '#panel-draft-board')).toBe(BOARD);
+    expect(again.view.find('#panel-draft-board')).toBeNull();
     expect(valueOf(again.view, '#panel-draft-stage')).toBe('enquiries');
     expect(valueOf(again.view, '#panel-draft-priority')).toBe('2');
     expect(valueOf(again.view, '#panel-draft-brief')).toBe('Check the form on a phone first.');
@@ -92,25 +82,23 @@ describe('Core 04 1: the one draft carries every chosen field to Create', () => 
     expect(server.writes().map((one) => one.to)).toStrictEqual([
       '/task/create',
       '/task/set_party',
-      '/task/move',
       '/task/set_stage',
       '/task/update',
       '/task/comment',
     ]);
-    const [made, party, move, stage, update, note] = server.writes();
+    const [made, party, stage, update, note] = server.writes();
     expect(made?.body['fields']).toStrictEqual({ title: 'Rebuild the booking page' });
     expect(party?.body).toMatchObject({ recordId: NEW_ID, fields: { client: CLIENT } });
-    expect(move?.body).toMatchObject({ recordId: NEW_ID, board: BOARD, expectedRevision: 2 });
-    expect(stage?.body).toMatchObject({ fields: { stage: 'enquiries' }, expectedRevision: 3 });
+    expect(stage?.body).toMatchObject({ fields: { stage: 'enquiries' }, expectedRevision: 2 });
     expect(update?.body).toMatchObject({
       fields: {
         description: 'The booking form drops mobile users.',
         agent_brief: 'Check the form on a phone first.',
         priority: 2,
       },
-      expectedRevision: 4,
+      expectedRevision: 3,
     });
-    expect(note?.body).toMatchObject({ expectedRevision: 5 });
+    expect(note?.body).toMatchObject({ expectedRevision: 4 });
     expect(again.outcome.created).toBe(NEW_KEY);
     expect(storage.length).toBe(0);
   });
@@ -125,20 +113,12 @@ describe('Core 04 1: the one draft carries every chosen field to Create', () => 
 });
 
 describe('Core 04 4: client scope is set before any content part', () => {
-  it.each([
-    [
-      '/task/set_party',
-      'the client, the project, the stage, the description, the priority, the note',
-    ],
-    ['/task/move', 'the project, the stage, the description, the priority, the note'],
-  ])(
+  it.each([['/task/set_party', 'the client, the stage, the description, the priority, the note']])(
     'a refused %s stops Create there, names what was not added, and makes one task',
     async (path, named) => {
       const server = api([path]);
       const { view, outcome } = await draft({ client: server.client, scope: SCOPE });
       await typeInto(view, '#panel-draft-name', 'Scoped work');
-      await pickProject(view);
-      await view.choose('#panel-draft-board', BOARD);
       await view.choose('#panel-draft-stage', 'sales');
       await view.choose('#panel-draft-priority', '1');
       await typeInto(view, '#panel-draft-description', 'Client words.');

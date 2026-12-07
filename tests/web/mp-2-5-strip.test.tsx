@@ -64,7 +64,7 @@ const button = (view: Mounted, name: string): HTMLButtonElement | null =>
 
 describe('MP-2-5 CS-2.3 step back and forward through the pages visited in this tab', () => {
   it('walks back and forward between two visited pages with the strip buttons', async () => {
-    const view = await rooted('/projects/');
+    const view = await rooted('/tasks/');
     await follow(view, '.rail__item[href="/settings"]');
     expect(window.location.pathname).toBe('/settings');
     expect(button(view, 'Back')?.disabled).toBe(false);
@@ -72,7 +72,7 @@ describe('MP-2-5 CS-2.3 step back and forward through the pages visited in this 
     await traversed(() => {
       button(view, 'Back')?.click();
     });
-    expect(window.location.pathname).toBe('/projects/');
+    expect(window.location.pathname).toBe('/tasks/');
     expect(view.find('h1')?.textContent).toBe('Tasks');
     expect(button(view, 'Forward')?.disabled).toBe(false);
 
@@ -87,7 +87,7 @@ describe('MP-2-5 CS-2.3 step back and forward through the pages visited in this 
 
 describe('MP-2-5 back and forward use the history', () => {
   it('pushes a history entry per in-app navigation and reads the address back on popstate', async () => {
-    const view = await rooted('/projects/');
+    const view = await rooted('/tasks/');
     const before = window.history.length;
     await follow(view, '.rail__item[href="/settings"]');
     expect(window.history.length).toBe(before + 1);
@@ -97,7 +97,7 @@ describe('MP-2-5 back and forward use the history', () => {
 
 describe('MP-2-5 forward is disabled when there is no later history entry (TR-S-B1R-13)', () => {
   it('disables Forward on a fresh visit and after a new navigation drops the pages ahead', async () => {
-    const view = await rooted('/projects/');
+    const view = await rooted('/tasks/');
     expect(button(view, 'Forward')?.disabled).toBe(true);
     expect(button(view, 'Back')?.disabled).toBe(true);
     await follow(view, '.rail__item[href="/settings"]');
@@ -116,7 +116,7 @@ describe('MP-2-5 the client identity shows on client pages', () => {
     for (const [address, shown] of [
       ['/clients/acme-dental/projects/', true],
       ['/portal/acme-dental/', true],
-      ['/projects/', false],
+      ['/tasks/', false],
     ] as const) {
       // oxlint-disable-next-line no-await-in-loop
       const { view } = await open(address);
@@ -136,7 +136,7 @@ describe('MP-2-5 unwired controls stay disabled; App offers task selection and t
     expect(search?.getAttribute('title')).toBe('Search is not built yet');
     expect((strip.find('.appbar__timer') as HTMLButtonElement | null)?.disabled).toBe(true);
     await strip.unmount();
-    const { view } = await open('/projects/');
+    const { view } = await open('/tasks/');
     const timer = view.find('.appbar .appbar__timer') as HTMLButtonElement | null;
     expect(timer?.disabled).toBe(false);
     expect(timer?.textContent).toBe('Start timer');

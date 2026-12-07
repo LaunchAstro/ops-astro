@@ -104,7 +104,7 @@ const openIds = (page: Mounted): (string | undefined)[] =>
 
 describe('MP-3-1 gesture opens', () => {
   it('a plain click shows one panel and a shift-click adds a second beside it, in rank order', async () => {
-    const page = await at('/projects/', memory());
+    const page = await at('/tasks/', memory());
     await press(page, 'settings');
     expect(openIds(page)).toEqual(['settings']);
     await press(page, 'todos', true);
@@ -117,7 +117,7 @@ describe('MP-3-1 gesture opens', () => {
 describe('the settings dock tab does what it announces', () => {
   it('"Open Settings" opens its panel where you are and "Close Settings" closes it', async () => {
     const went: string[] = [];
-    const page = await at('/projects/', memory(), went);
+    const page = await at('/tasks/', memory(), went);
     expect(tabOf(page, 'settings').getAttribute('aria-label')).toBe('Open Settings');
     await press(page, 'settings');
     expect(openIds(page)).toEqual(['settings']);
@@ -131,7 +131,7 @@ describe('the settings dock tab does what it announces', () => {
 describe('MP-3-1 open set survives navigation', () => {
   it('keeps both panels open when the page changes, and after a reload', async () => {
     const storage = memory();
-    const page = await at('/projects/', storage);
+    const page = await at('/tasks/', storage);
     await press(page, 'settings');
     await press(page, 'todos', true);
     await page.render(app('/settings', storage));
@@ -143,7 +143,7 @@ describe('MP-3-1 open set survives navigation', () => {
 
   it('forgets the open set at sign-out', async () => {
     const storage = memory();
-    const page = await at('/projects/', storage);
+    const page = await at('/tasks/', storage);
     await press(page, 'settings');
     expect(storage.held.has(dockKey('alpha'))).toBe(true);
     await page.click('.appbar .who__trigger');
@@ -160,7 +160,7 @@ function made(tag: string, name?: string, value?: string): HTMLElement {
 
 describe('MP-3-1 escape order', () => {
   it('closes the last opened panel, one per press', async () => {
-    const page = await at('/projects/', memory());
+    const page = await at('/tasks/', memory());
     await press(page, 'todos');
     await press(page, 'settings', true);
     await escapeOn(document);
@@ -170,7 +170,7 @@ describe('MP-3-1 escape order', () => {
   });
 
   it('closes nothing when a field, menu or editor inside a panel handled it', async () => {
-    const page = await at('/projects/', memory());
+    const page = await at('/tasks/', memory());
     await press(page, 'settings');
     const body = page.find('.dpanel__body') as HTMLElement;
     const hosts = [
@@ -200,7 +200,7 @@ describe('MP-3-1 escape order', () => {
 
 describe('MP-3-1 escape order', () => {
   it('closes nothing when something else already took the key', async () => {
-    const page = await at('/projects/', memory());
+    const page = await at('/tasks/', memory());
     await press(page, 'settings');
     const taker = document.createElement('button');
     (page.find('.dpanel__body') as HTMLElement).append(taker);
@@ -212,7 +212,7 @@ describe('MP-3-1 escape order', () => {
   });
 
   it('ignores every other key and a repeat of nothing open', async () => {
-    const page = await at('/projects/', memory());
+    const page = await at('/tasks/', memory());
     await press(page, 'settings');
     await escapeOn(document, { key: 'Esc' });
     await escapeOn(document, { key: 'Enter' });
@@ -231,7 +231,7 @@ describe('MP-3-1 x closes own', () => {
         places: { todos: '/task/T-1', settings: '/settings' },
       }),
     );
-    const page = await at('/projects/', storage);
+    const page = await at('/tasks/', storage);
     await page.click('[data-panel-id="settings"] .dpanel__x');
     expect(openIds(page)).toEqual(['todos']);
     expect(closedFor).toEqual(['settings']);
@@ -243,7 +243,7 @@ describe('MP-3-1 x closes own', () => {
   });
 
   it('Close all and Escape reach the tenant too', async () => {
-    const page = await at('/projects/', memory());
+    const page = await at('/tasks/', memory());
     await press(page, 'settings');
     await escapeOn(document);
     await press(page, 'settings');
@@ -268,15 +268,15 @@ describe('MP-3-1 door falls back', () => {
   };
   it('carries the view it is on: a walked task, a scoped list', async () => {
     expect(doorOf(await at('/settings', stored({ todos: '/task/T-1' })))).toBe('/task/T-1');
-    expect(doorOf(await at('/settings', stored({ todos: '/projects/?client=c-1' })))).toBe(
-      '/projects/?client=c-1',
+    expect(doorOf(await at('/settings', stored({ todos: '/tasks/?client=c-1' })))).toBe(
+      '/tasks/?client=c-1',
     );
   });
 
   it('falls back to its board when the view has no address of its own', async () => {
-    expect(doorOf(await at('/settings', stored({})))).toBe('/projects/');
-    expect(doorOf(await at('/settings', stored({ todos: '/nowhere' })))).toBe('/projects/');
-    expect(doorOf(await at('/settings', stored({ todos: '/sign-in' })))).toBe('/projects/');
+    expect(doorOf(await at('/settings', stored({})))).toBe('/tasks/');
+    expect(doorOf(await at('/settings', stored({ todos: '/nowhere' })))).toBe('/tasks/');
+    expect(doorOf(await at('/settings', stored({ todos: '/sign-in' })))).toBe('/tasks/');
   });
 
   it('a link inside the panel walks the panel, not the page, and the door follows', async () => {
@@ -301,7 +301,7 @@ describe('MP-3-1 data-backed tabs', () => {
     expect((await at('/sign-in', signedOut)).all('.dock__tab')).toHaveLength(0);
     // Signed in, with the panels registered: a Hub address draws the tabs, so
     // the portal's empty dock is the client face's doing (R17).
-    expect((await at('/projects/', memory())).all('.dock__tab').length).toBeGreaterThan(0);
+    expect((await at('/tasks/', memory())).all('.dock__tab').length).toBeGreaterThan(0);
     const portal = await at('/portal/acme-dental/', memory());
     expect((portal.find('.appbar') as HTMLElement | null)?.dataset['face']).toBe('client');
     expect(portal.all('.dock')).toHaveLength(0);

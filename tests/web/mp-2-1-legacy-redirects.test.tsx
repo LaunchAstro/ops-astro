@@ -17,7 +17,11 @@ const known = mockupAddresses().filter(
 
 // One ruled exception: Portfolio Command's source goes to `/dashboard/`,
 // where R1 put it, not to the separate tab the mockup had (MP-2-10).
-const RULED: Readonly<Record<string, string>> = { '/agency/portfolio/': '/dashboard/' };
+// And Tasks moved from /projects/ to /tasks/ when Projects were removed (#2585).
+const RULED: Readonly<Record<string, string>> = {
+  '/agency/portfolio/': '/dashboard/',
+  '/agency/projects/': '/tasks/',
+};
 
 describe('MP-2-1 legacy redirects', () => {
   it('maps every known legacy address to a canonical one in the manifest', () => {
