@@ -698,7 +698,7 @@
   box-sizing: border-box;
   width: 100%;
   min-height: 16rem;
-  font-family: var(--font-mono, monospace);
+  font-family: var(--font-mono);
   resize: vertical;
 }
 
