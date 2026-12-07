@@ -37,7 +37,7 @@ export function useDockPanel(props: DockPanelProps): {
     /** A draft filed from the page or a door (DN-02); null signed out. */
     readonly file: ((page: PageContext) => void) | null;
     /** The rail's Task tab: the last task opened, or the plain line (#2588). */
-    readonly reopen: () => void;
+    readonly reopen: (beside: boolean) => void;
   };
 } {
   const { grantKey, session, storage } = props;
@@ -46,12 +46,13 @@ export function useDockPanel(props: DockPanelProps): {
   const { opening, draft, openDraft } = taskPanel;
   const file = useCallback((page: PageContext) => openDraft(scopeOf(page)), [openDraft]);
   // The Task tab with no task ever opened shows one plain line, for this owner only.
-  const [noneFor, setNoneFor] = useState<string | null>(null);
-  const none = noneFor === grantKey && opening === null && draft === null;
-  const reopen = (): void => {
+  const [noneFor, setNoneFor] = useState<NoneFor | null>(null);
+  const none = noneFor?.key === grantKey && opening === null && draft === null;
+  // Shift keeps what is open, as on every other tab (CS-7.29).
+  const reopen = (beside: boolean): void => {
     const last = readLast(storage, person);
-    if (last === null) setNoneFor(grantKey);
-    else taskPanel.host.open(last.taskKey, last.door, last.tab ?? undefined);
+    if (last === null) setNoneFor({ key: grantKey, beside });
+    else taskPanel.host.open(last.taskKey, last.door, last.tab ?? undefined, beside);
   };
   const close = (): boolean => {
     setNoneFor(null);
@@ -66,12 +67,18 @@ export function useDockPanel(props: DockPanelProps): {
         opening === null
           ? pathTo('agency:projects-board')
           : pathTo('agency:task-detail', { key: opening.taskKey }),
-      beside: taskPanel.beside,
+      beside: taskPanel.beside || (none && noneFor.beside),
       close,
       file: session === null ? null : file,
       reopen,
     },
   };
+}
+
+/** The owner the plain no-task line is shown for, and whether Shift asked for it. */
+interface NoneFor {
+  readonly key: string;
+  readonly beside: boolean;
 }
 
 function DockPanel(props: {

@@ -36,8 +36,10 @@ function memory(): StorageLike & { readonly held: Map<string, string> } {
 
 const pending = (() => new Promise<Response>(() => {})) as typeof globalThis.fetch;
 
+const WIDTH = window.innerWidth;
 const live: Mounted[] = [];
 afterEach(async () => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: WIDTH });
   for (const page of live.splice(0)) {
     // eslint-disable-next-line no-await-in-loop
     await page.unmount();
@@ -64,11 +66,11 @@ async function at(path: string, storage: StorageLike): Promise<Mounted> {
 const tabs = (page: Mounted): (string | undefined)[] =>
   page.all('.dock__tab[data-panel]').map((each) => (each as HTMLElement).dataset['panel']);
 
-async function press(page: Mounted, id: string): Promise<void> {
+async function press(page: Mounted, id: string, shiftKey = false): Promise<void> {
   await act(() => {
     page
       .find(`.dock__tab[data-panel="${id}"]`)
-      ?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      ?.dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey }));
   });
 }
 
@@ -132,5 +134,21 @@ describe('the Task tab brings back the last task opened', () => {
     expect(openIds(again)).toStrictEqual(['task']);
     expect(storage.held.get(OPEN)).toContain('TSK-7');
     expect(again.find('[data-task-none]')).toBeNull();
+  });
+});
+
+describe('Shift on the Task tab keeps what is open', () => {
+  it.each([
+    ['with no task opened yet', false],
+    ['bringing back the last task', true],
+  ])('opens Task beside Clients %s', async (_, kept) => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1700 });
+    const storage = memory();
+    if (kept) storage.setItem(LAST, JSON.stringify({ taskKey: 'TSK-7', door: 'open', tab: null }));
+    const page = await at('/tasks/', storage);
+    await press(page, 'clients');
+    expect(openIds(page)).toStrictEqual(['clients']);
+    await press(page, 'task', true);
+    expect(openIds(page)).toStrictEqual(['clients', 'task']);
   });
 });

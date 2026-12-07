@@ -44,7 +44,7 @@ export interface TaskDock {
   /** A draft filed from the page or a door; null signed out. */
   readonly file: ((page: PageContext) => void) | null;
   /** The rail's Task tab while nothing is open: the last task opened, or the plain line (#2588). */
-  readonly reopen?: () => void;
+  readonly reopen?: (beside: boolean) => void;
 }
 
 const LABEL = 'Task';

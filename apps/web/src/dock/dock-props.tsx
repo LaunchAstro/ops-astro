@@ -216,7 +216,7 @@ function dockPresses(input: DockInput, byId: (id: string) => PanelId | null): Pr
     onTab: (id, shift) => {
       const panel = byId(id);
       // The Task tab with nothing open brings back the last task (#2588).
-      if (panel === 'task' && input.task?.open !== true) input.task?.reopen?.();
+      if (panel === 'task' && input.task?.open !== true) input.task?.reopen?.(shift);
       else if (panel !== null) dock.change((state) => press(state, panel, shift));
     },
     onClose: (id) => {
