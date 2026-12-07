@@ -78,8 +78,11 @@ const reopen = async (member: Member, recordId: string, operationId = randomUUID
 const family = async (name: string) => {
   const parent = await make(alpha, owner, name, `${name} parent`);
   const done = await make(alpha, owner, `${name}Done`, 'done step', { parentId: parent });
-  const open = await make(alpha, owner, `${name}Open`, 'open step', { parentId: parent });
-  const started = await make(alpha, owner, `${name}Started`, 'started step', { parentId: parent });
+  // A new task starts Active (#2582): the open step is made unstarted on purpose, and so is
+  // the one Start then moves, so the two differ as they did.
+  const unstarted = { parentId: parent, stateKey: 'needs_review' };
+  const open = await make(alpha, owner, `${name}Open`, 'open step', unstarted);
+  const started = await make(alpha, owner, `${name}Started`, 'started step', unstarted);
   await command(alpha, owner, {
     command: 'task.complete',
     recordId: done,

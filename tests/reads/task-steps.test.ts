@@ -87,7 +87,8 @@ describe.skipIf(serverUrl === undefined)('MP-4-4 subtask stored', () => {
     expect(first?.key).toMatch(/^T-\d+$/u);
     expect(first?.done).toBe(false);
     expect(first?.archived).toBeNull();
-    expect(first?.state?.machineCategory).toBe('unstarted');
+    // A step is a new task, so it starts Active (#2582).
+    expect(first?.state?.machineCategory).toBe('started');
     // A subtask is a task: it reads on its own, with a parent of its own.
     const own = await read(alpha, owner, ids['first'] ?? '');
     expect(isCommandRefusal(own)).toBe(false);

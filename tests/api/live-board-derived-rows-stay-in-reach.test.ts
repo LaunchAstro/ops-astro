@@ -73,23 +73,23 @@ describe.skipIf(serverUrl === undefined)('an open board hears nothing of a hidde
     );
   };
 
-  /** Its task created, assigned, started (so its state is not the reader's) and proposed. */
+  /** Its task created waiting on its client (so its state is not the reader's), assigned and proposed. */
   const hiddenTask = async (
     businessKey: string,
     business: BusinessId,
     owner: Member,
     assignee: Member,
   ): Promise<Hidden> => {
-    const made = await as(businessKey, owner, 'task.create', { fields: { title: 'hidden' } });
+    // The reader's own new task starts Active (#2582); this one names another started state.
+    const made = await as(businessKey, owner, 'task.create', {
+      fields: { title: 'hidden' },
+      stateKey: 'waiting_on_client',
+    });
     const taskId = String(made['recordId']);
     await as(businessKey, owner, 'task.assign', {
       recordId: taskId,
       expectedRevision: await revisionOf(taskId),
       fields: { assignee: assignee.personId },
-    });
-    await as(businessKey, owner, 'task.start', {
-      recordId: taskId,
-      expectedRevision: await revisionOf(taskId),
     });
     const proposed = await as(businessKey, owner, 'task.propose', {
       recordId: taskId,

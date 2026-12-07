@@ -90,7 +90,13 @@ const make = async (
   then: readonly string[] = [],
   client?: string,
 ) => {
-  const made = await command(business, by, { command: 'task.create', fields: { title } });
+  // A new task starts Active (#2582); these are made in Needs review on purpose, so the
+  // board has all three groups and Start moves a task out of the first.
+  const made = await command(business, by, {
+    command: 'task.create',
+    fields: { title },
+    stateKey: 'needs_review',
+  });
   const recordId = made.recordId ?? '';
   const steps: Body[] = [
     ...(client === undefined

@@ -71,11 +71,15 @@ describe.skipIf(serverUrl === undefined)('the local working slice', () => {
    * has both, and narrowing once here is better than every case below carrying
    * the same two assertions about a shape it did not choose.
    */
-  const create = async (title: string): Promise<{ recordId: string; revision: number }> => {
+  const create = async (
+    title: string,
+    stateKey?: string,
+  ): Promise<{ recordId: string; revision: number }> => {
     const made = await run({
       command: 'task.create',
       operationId: randomUUID(),
       fields: { title },
+      ...(stateKey === undefined ? {} : { stateKey }),
     } as Command);
     if (isCommandRefusal(made)) throw new Error(`create refused ${made.code}`);
     if (made.recordId === null || made.revision === null) {
@@ -161,7 +165,8 @@ describe.skipIf(serverUrl === undefined)('the local working slice', () => {
     });
 
     it('starts, completes and reopens, stamping and clearing completed_at', async () => {
-      const made = await create(`lifecycle ${randomUUID().slice(0, 8)}`);
+      // A new task starts Active (#2582); this one is made in Needs review on purpose, so Start moves it.
+      const made = await create(`lifecycle ${randomUUID().slice(0, 8)}`, 'needs_review');
 
       const started = await run({
         command: 'task.start',

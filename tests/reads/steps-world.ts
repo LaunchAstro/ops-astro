@@ -92,12 +92,13 @@ export const make = async (
   by: Member,
   name: string,
   title: string,
-  placed: { readonly parentId?: string; readonly client?: string } = {},
+  placed: { readonly parentId?: string; readonly client?: string; readonly stateKey?: string } = {},
 ): Promise<string> => {
   const made = await command(business, by, {
     command: 'task.create',
     fields: { title },
     ...(placed.parentId === undefined ? {} : { parentId: placed.parentId }),
+    ...(placed.stateKey === undefined ? {} : { stateKey: placed.stateKey }),
   });
   const recordId = made.recordId ?? '';
   if (placed.client !== undefined) {

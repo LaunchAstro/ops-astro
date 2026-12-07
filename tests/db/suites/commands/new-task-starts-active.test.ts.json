@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A new task starts Active from New task by an owner or a teammate, in the app, the API or the CLI, with its start date, and is not under the Review move; Needs review named on create or set later is kept; another business is untouched"
+}

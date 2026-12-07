@@ -164,7 +164,7 @@ async function seedTask(
     'task.create',
     {
       fields: taskFields(task, index, run.manifest.createdAt),
-      ...(stateKey === undefined ? {} : { stateKey }),
+      stateKey,
     },
     (a) => ({
       kind: 'task',

@@ -72,10 +72,10 @@ const stored = async (
     )
   )[0];
 
-/** A started task of `by`'s, held by `by`'s own agent. */
+/** A started task of `by`'s, held by `by`'s own agent: a new task starts Active (#2582). */
 const agentTask = async (by: Decider, title: string): Promise<{ task: string; agent: string }> => {
   const task = await created(w, by, title);
-  expect(codeOf(await lifecycle(by, 'task.start', task))).toBe('not-a-refusal');
+  expect((await stored(task))?.key).toBe('active');
   const agent = await ownedAgent(w, by);
   expect(codeOf(await assign(w, by, task, { agent }))).toBe('not-a-refusal');
   return { task, agent };
@@ -114,7 +114,7 @@ describe.skipIf(serverUrl === undefined)('the agent tick (MP-4-15)', () => {
 
   it('a person’s task, ticked, completes at once', async () => {
     const task = await created(w, w.p, 'person work');
-    expect(codeOf(await lifecycle(w.p, 'task.start', task))).toBe('not-a-refusal');
+    expect((await stored(task))?.key).toBe('active');
     expect(codeOf(await assign(w, w.p, task, { assignee: w.p.personId }))).toBe('not-a-refusal');
     expect(detailOf(await lifecycle(w.p, 'task.complete', task))).toMatchObject({
       state: 'complete',

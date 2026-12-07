@@ -42,7 +42,7 @@ it('the actual agent completion review and confirmation retain first-start evide
       recordId: taskId,
     });
   const startedAt = '2000-01-01T00:00:00.000Z';
-  await command('task.start');
+  // A new task starts Active, stamped (#2582); the date is then set to a known one.
   await command('task.update', { fields: { started_at: startedAt } });
   await command('task.set_scores', { fields: { impact: 7, confidence: 9, ease: 8 } });
   expect(

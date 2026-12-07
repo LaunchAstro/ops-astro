@@ -46,7 +46,8 @@ afterAll(async () => {
 
 /** A client A task with a canary in every kind this base can plant, a step included. */
 async function plantedTask(): Promise<string> {
-  const old = await taskFor(alpha, owner, 'Spring launch', clientA);
+  // Made in Needs review on purpose (#2582: a new task starts Active), so task.start plants.
+  const old = await taskFor(alpha, owner, 'Spring launch', clientA, 'needs_review');
   const step = await as(alpha, owner, {
     command: 'task.create',
     fields: { title: `${CANARY} step` },
@@ -62,15 +63,21 @@ async function plantedTask(): Promise<string> {
 }
 
 /** The new task holds the shell and the server's own placement, nothing of the old. */
-async function expectShellOnly(taskId: string): Promise<void> {
+async function expectShellOnly(taskId: string, old: string): Promise<void> {
   const [stored] = await db.admin.execute<{ readonly data: Record<string, unknown> }>(
     `select data from public.records where id = $1`,
     [taskId],
   );
   expect(Object.keys(stored?.data ?? {}).toSorted()).toStrictEqual(
-    ['board_rank', 'client', 'key', 'source', 'state', 'title'].toSorted(),
+    ['board_rank', 'client', 'key', 'source', 'started_at', 'state', 'title'].toSorted(),
   );
   expect([stored?.data['title'], stored?.data['client']]).toStrictEqual(['Autumn launch', clientB]);
+  // The shell starts Active on its own clock (#2582): the old task's start date stays behind.
+  const starts = await db.admin.execute<{ readonly at: string | null }>(
+    `select data ->> 'started_at' as at from public.records where id = any($1::uuid[])`,
+    [[old, taskId]],
+  );
+  expect(new Set(starts.map((row) => row.at)).size).toBe(2);
   const read = await detailOf(owner, taskId);
   const task = isCommandRefusal(read) || !('task' in read) ? undefined : read.task;
   expect(task?.steps.map((one) => one.title)).toStrictEqual(['Draft the brief', 'Book the shoot']);
@@ -110,7 +117,7 @@ describe.skipIf(serverUrl === undefined)('MP-4-8 duplicate carries only the shel
     const { taskId, key } = newTaskOf(made);
     expect(key).toMatch(/^[A-Z]+-\d+$/u);
     expect(await revisionOf(old)).toBe(oldBefore);
-    await expectShellOnly(taskId);
+    await expectShellOnly(taskId, old);
   });
 
   it.each(NAME_FIELDS)(

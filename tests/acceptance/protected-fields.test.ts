@@ -143,11 +143,14 @@ describe.skipIf(serverUrl === undefined)('a protected field is protected on ever
   }
 
   /** A task, through the real endpoint, so even the fixture is product code. */
-  async function createTask(title: string): Promise<{ id: string; revision: number }> {
+  async function createTask(
+    title: string,
+    extra: Readonly<Record<string, unknown>> = {},
+  ): Promise<{ id: string; revision: number }> {
     const made = await call(
       world.api,
       personPath('alpha', '/task/create'),
-      { operationId: randomUUID(), fields: { title } },
+      { operationId: randomUUID(), fields: { title }, ...extra },
       bearer(world.ada.token),
     );
     expect(made.code, `creating ${title}`).toBe('ok');
@@ -494,14 +497,16 @@ describe.skipIf(serverUrl === undefined)('a protected field is protected on ever
 
   describe('the operation that owns the field writes it', () => {
     it('moves the lifecycle through start, complete and reopen', async () => {
-      const made = await createTask('lifecycle');
+      // A new task starts Active (#2582); this one is made in Needs review on purpose, so Start moves it.
+      const made = await createTask('lifecycle', { stateKey: 'needs_review' });
+      const beforeStart = await stored(made.id);
       const started = await command('task.start', {
         recordId: made.id,
         expectedRevision: made.revision,
       });
       expect(started.code).toBe('ok');
       const afterStart = await stored(made.id);
-      expect(afterStart.data['state']).not.toBe(baseline.data['state']);
+      expect(afterStart.data['state']).not.toBe(beforeStart.data['state']);
       expect(afterStart.slots[slotOf(TASK_SPINE, 'state')]).toBe(afterStart.data['state']);
 
       const completed = await command('task.complete', {

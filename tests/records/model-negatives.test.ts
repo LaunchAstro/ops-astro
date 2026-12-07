@@ -391,10 +391,12 @@ describe.skipIf(serverUrl === undefined)('D04: every owner writes the field it o
       other,
       ownAgent: async () => await agentOwnedBy(db.app, business, worker.personId),
       freshTask: async (title) => {
+        // Unstarted on purpose (#2582: a new task starts Active), so the state case's start moves it.
         const made = await run({
           command: 'task.create',
           operationId: randomUUID(),
           fields: { title },
+          stateKey: 'needs_review',
         });
         if (isCommandRefusal(made)) throw new Error(`create refused ${made.code}`);
         return { id: made.recordId ?? '', revision: made.revision ?? 0 };
