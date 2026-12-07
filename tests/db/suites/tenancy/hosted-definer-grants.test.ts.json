@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "with a hosted project's default grants in place before the migrations, no API role holds execute on a public security definer but the Realtime receive checks for authenticated, and the application's own paths still reach theirs"
+}
