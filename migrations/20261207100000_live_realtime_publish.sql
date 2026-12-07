@@ -298,11 +298,13 @@ create trigger ended_sessions_live_access after insert on public.ended_sessions
 
 -- Who may hear a `live:` topic: a token this API minted, for the topic's
 -- business, listing the topic, unexpired. A sign-in token, and any other
--- issuer or audience, hears none.
+-- issuer or audience, hears none. It reads only its argument and the request's
+-- claims, and runs as its owner like every function here.
 create function public.ops_live_may_receive(topic text)
   returns boolean
   language sql
   stable
+  security definer
   set search_path = pg_catalog
 as $$
   select coalesce((
