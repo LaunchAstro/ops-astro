@@ -613,6 +613,7 @@
   color: var(--on-dark);
   font: var(--type-small);
   letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
   text-overflow: ellipsis;
   white-space: nowrap;
   text-decoration: none;

@@ -405,6 +405,8 @@
   padding: var(--s-2) 0.65rem;
   border: 1px solid var(--border);
   font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
   font-variant-numeric: tabular-nums;
   color: var(--text);
 }
