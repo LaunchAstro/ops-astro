@@ -208,7 +208,7 @@ function FolderFirst(props: {
         </button>
         <button
           type="button"
-          className="btn btn--ghost btn--sm"
+          className="btn btn--sm"
           data-docs-act="cancel"
           onClick={props.onCancel}
         >
@@ -227,8 +227,10 @@ export function DocsActForm(props: {
   readonly onDone: () => void;
   readonly onCancel: () => void;
   readonly onOpen: (act: DocsAct) => void;
+  /** The business is known to hold no folder; a tree read in flight is not that. */
+  readonly noFolder: boolean;
 }): ReactElement {
-  if (props.act.kind === 'new-page' && props.folders.length === 0)
+  if (props.act.kind === 'new-page' && props.noFolder)
     return <FolderFirst onOpen={props.onOpen} onCancel={props.onCancel} />;
   return <ActForm {...props} />;
 }

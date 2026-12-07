@@ -16,7 +16,7 @@
 // opens it. Choosing a page goes to its address; in a dock panel, whose place is not the
 // screen's to write, the choice is held on the screen instead.
 
-import { useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
+import { useEffect, useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
 import { Empty } from '@launchastro/ui';
 import type {
   CapabilitiesResult,
@@ -50,12 +50,44 @@ interface DocsProps {
   readonly inPanel?: boolean | undefined;
 }
 
+/**
+ * Which owner (business and sign-in) each Docs screen now drawn was drawn for, by its address. A
+ * switch draws the screen afresh at the same address, and the new screen's first render runs
+ * before the old one is cleared, so a page in that address was the old owner's choice and is not
+ * opened again. A reload, or a link followed after leaving Docs, finds no entry.
+ */
+const DRAWN = new Map<string, string>();
+
+function useDrawnFor(address: string, owner: string): boolean {
+  const [switched] = useState(() => {
+    const before = DRAWN.get(address);
+    return before !== undefined && before !== owner;
+  });
+  useEffect(() => {
+    DRAWN.set(address, owner);
+    return () => {
+      if (DRAWN.get(address) === owner) DRAWN.delete(address);
+    };
+  }, [address, owner]);
+  return switched;
+}
+
 /** The open page: the address's where the screen may write it, else the screen's own choice. */
 function useChosenPage(props: DocsProps): readonly [string | null, (pageId: string) => void] {
-  const [held, setHeld] = useState<string | null>(() => pageNamedIn(props.address));
+  const address = props.address ?? '';
+  const switched = useDrawnFor(address, `${props.client.businessKey}:${props.grantKey}`);
+  // The address a switch arrived at names the old owner's page until a page is chosen here.
+  const [stale, setStale] = useState<string | null>(switched ? address : null);
+  const [held, setHeld] = useState<string | null>(() => (switched ? null : pageNamedIn(address)));
   const { navigate } = props;
   if (navigate === undefined || props.inPanel === true) return [held, setHeld];
-  return [pageNamedIn(props.address), (pageId) => navigate(docsAt(pageId))];
+  return [
+    address === stale ? null : pageNamedIn(address),
+    (pageId) => {
+      setStale(null);
+      navigate(docsAt(pageId));
+    },
+  ];
 }
 
 /** The tree, whether this session may write, the open act, and a count of answered changes. */
@@ -88,6 +120,22 @@ function useDocsScreen(props: DocsProps) {
 }
 
 /**
+ * Whether the business is known to hold no folder: the last settled tree's answer, kept through
+ * a refresh, so a read in flight never swaps an open form for "Make a folder first".
+ */
+function useNoFolder(state: ReadState<DocsTreeResult>): boolean {
+  const settled =
+    state.outcome === 'empty'
+      ? true
+      : state.outcome === 'ready'
+        ? state.value.folders.length === 0
+        : null;
+  const [known, setKnown] = useState(settled ?? false);
+  if (settled !== null && settled !== known) setKnown(settled);
+  return settled ?? known;
+}
+
+/**
  * The open act's form. A done act closes only while it is still the open one, so a cancelled
  * form's late answer closes nothing opened since (S2527-3); the screen reads again either way.
  */
@@ -99,11 +147,13 @@ function ActPanel(props: {
   readonly changed: () => void;
 }): ReactElement {
   const { act, state, setAct } = props;
+  const noFolder = useNoFolder(state);
   return (
     <DocsActForm
       key={JSON.stringify(act)}
       act={act}
       folders={state.outcome === 'ready' ? state.value.folders : []}
+      noFolder={noFolder}
       send={props.writing.send}
       onDone={() => {
         setAct((open) => (open === act ? null : open));

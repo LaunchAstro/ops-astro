@@ -6,7 +6,12 @@
 // has its own address, `/docs/?page=<id>`, so a reload or a pasted link opens that page.
 
 import { afterEach, expect, it, vi } from 'vitest';
+import type { ReactElement } from 'react';
 import { open, json, settle } from './mp-2-1-support.tsx';
+import { mount } from '../surfaces/mount.tsx';
+import { DocsScreen } from '../../apps/web/src/screens/Docs.tsx';
+import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { tabRollupFloor } from '../../apps/web/src/data/rollup-floor.ts';
 import { docsAt, pageNamedIn } from '../../apps/web/src/screens/docs/docs-address.ts';
 
 afterEach(() => {
@@ -120,4 +125,97 @@ it('the page address round-trips any id, and an address without one names no pag
   expect(pageNamedIn('/docs/')).toBeNull();
   expect(pageNamedIn('/docs/?page=')).toBeNull();
   expect(pageNamedIn('')).toBeNull();
+});
+
+/** The screen at an address, its navigate moving that address as the tab's would. */
+function addressed(start: string) {
+  let address = start;
+  const sent: Sent[] = [];
+  const clientFor = (businessKey: string) =>
+    new OperationsClient({
+      origin: '',
+      businessKey,
+      signedIn: true,
+      fetch: docsFetch(sent, TREE) as unknown as typeof globalThis.fetch,
+    });
+  let owner = { client: clientFor('alpha'), grantKey: 'alpha:mia' };
+  const screen = (): ReactElement => (
+    <DocsScreen
+      client={owner.client}
+      grantKey={owner.grantKey}
+      rollup={tabRollupFloor()}
+      address={address}
+      navigate={(next) => {
+        address = next;
+      }}
+    />
+  );
+  return {
+    sent,
+    draw: screen,
+    at: () => address,
+    become: (businessKey: string, person: string) => {
+      owner = { client: clientFor(businessKey), grantKey: `${businessKey}:${person}` };
+    },
+  };
+}
+
+it.each([
+  ['a business switch', 'bravo', 'mia'],
+  ['a person switch', 'alpha', 'ben'],
+])(
+  '%s on a page’s address starts with no page chosen and reads none',
+  async (_, business, person) => {
+    const tab = addressed('/docs/');
+    const view = await mount(tab.draw());
+    await settle();
+    await view.click('[data-page-id="p-one"]');
+    expect(tab.at()).toBe('/docs/?page=p-one');
+    await view.render(tab.draw());
+    await settle();
+    expect(view.find('article .md__h')?.textContent).toBe('Welcome');
+    const before = named(tab.sent, 'docs.page').length;
+    tab.become(business, person);
+    await view.render(tab.draw());
+    await settle();
+    expect(view.find('article')).toBeNull();
+    expect(view.text()).toContain('Choose a page.');
+    expect(named(tab.sent, 'docs.page')).toHaveLength(before);
+    // Choosing the same page again, as the new owner, opens it.
+    await view.click('[data-page-id="p-one"]');
+    await view.render(tab.draw());
+    await settle();
+    expect(view.find('article .md__h')?.textContent).toBe('Welcome');
+    await view.unmount();
+  },
+);
+
+it('a refresh of the tree while New document is open keeps what was typed', async () => {
+  let hold: Promise<void> | null = null;
+  const plain = docsFetch([], TREE);
+  const fetch = async (input: unknown, init?: RequestInit) => {
+    const path = String(input instanceof Request ? input.url : input);
+    if (hold !== null && path.endsWith('/docs/tree')) await hold;
+    return plain(input, init);
+  };
+  const page = await open('/docs/', { fetch: fetch as typeof globalThis.fetch });
+  await settle();
+  await page.view.click('[data-docs-act="new-page"]');
+  await page.view.type('input[data-docs-field="title"]', 'Unsaved document title');
+  let release: (() => void) | undefined;
+  hold = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  window.dispatchEvent(new Event('online'));
+  await settle();
+  expect(page.view.text()).not.toContain('Make a folder first');
+  expect((page.view.find('input[data-docs-field="title"]') as HTMLInputElement | null)?.value).toBe(
+    'Unsaved document title',
+  );
+  hold = null;
+  release?.();
+  await settle();
+  expect((page.view.find('input[data-docs-field="title"]') as HTMLInputElement | null)?.value).toBe(
+    'Unsaved document title',
+  );
 });
