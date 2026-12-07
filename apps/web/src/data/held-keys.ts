@@ -10,6 +10,7 @@
 import { useEffect, useState } from 'react';
 import type { CapabilitiesResult } from '../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../operations/client.ts';
+import { pageAt } from '../manifest.ts';
 
 /** `collection:action` keys held, or null while not known. */
 export type HeldKeys = ReadonlySet<string> | null;
@@ -49,6 +50,10 @@ export function useHeldKeys(client: OperationsClient, signedIn: boolean): HeldKe
   }, [client, signedIn]);
   return held.of === client ? held.keys : null;
 }
+
+/** The keys the agency menu is offered by (#2579) at `bare`; the client face asks for none (MP-2-4). */
+export const useFrameKeys = (client: OperationsClient, signedIn: boolean, bare: string): HeldKeys =>
+  useHeldKeys(client, signedIn && pageAt(bare)?.page.namespace !== 'portal');
 
 /** Whether `key` may be offered: held, or not yet known. */
 export const mayOffer = (held: HeldKeys, key: string | undefined): boolean =>
