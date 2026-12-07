@@ -18,7 +18,7 @@ import { expect, it as vitestIt } from 'vitest';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { CommandRequest } from '../../packages/core-commands/src/commands/requests.ts';
-import { grantAccess } from '../../packages/core-records/src/authority/access.ts';
+import { grantAccess, lockAccess } from '../../packages/core-records/src/authority/access.ts';
 import { connect, type TenantQuery } from '../../packages/core-records/src/tenancy/database.ts';
 import { createWorld, serverUrl, type World } from '../acceptance/world.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
@@ -161,3 +161,76 @@ it('giving staff access by a manager revoked during the access lock wait is refu
     await world.close();
   }
 });
+
+/** Waits until at least `n` other backends wait on an advisory lock. */
+async function advisoryWaiters(world: World, n: number): Promise<void> {
+  for (let attempt = 0; attempt < 500; attempt += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
+    const rows = await world.db.admin.execute<{ readonly n: number }>(
+      `select count(*)::int as n from pg_stat_activity
+        where datname = current_database() and pid <> pg_backend_pid()
+          and wait_event_type = 'Lock' and wait_event = 'advisory'`,
+    );
+    if ((rows[0]?.n ?? 0) >= n) return;
+    // oxlint-disable-next-line no-await-in-loop -- polls, one look at a time
+    await new Promise((resolve) => {
+      setTimeout(resolve, 20);
+    });
+  }
+  throw new Error(`fewer than ${String(n)} advisory waiters`);
+}
+
+// #2559: two presets admitted together queue for the exclusive access lock at
+// the door, as access.grant does, so neither holds it shared while the other
+// waits to take it whole (an upgrade deadlock). The envelope retries a deadlock
+// victim, so both would still apply: the proof is the server's deadlock count,
+// read once both connections have closed and so reported their statistics.
+it('two staff presets let in together both apply, one after the other, with no deadlock', async () => {
+  const world = await createWorld('accesslockpresets');
+  const dbs = [connect(world.db.appUrl), connect(world.db.appUrl)];
+  const deadlocksBefore = await deadlocks(world);
+  let closed = false;
+  try {
+    const blocker = await hold(world.db.appUrl, world.alpha, async (tx) => {
+      await lockAccess(tx);
+    });
+    let both: ReturnType<typeof executeCommand>[] = [];
+    try {
+      both = [world.mia.personId, world.noah.personId].map(
+        async (holderId, index) =>
+          await executeCommand(dbs[index]!, world.alpha, world.ada.presented, 'api', {
+            command: 'access.grant_preset',
+            operationId: randomUUID(),
+            holderId: String(holderId),
+            preset: 'staff',
+          }),
+      );
+      await advisoryWaiters(world, 2);
+    } finally {
+      await blocker.letGo();
+    }
+    const answers = await Promise.all(both);
+    expect(answers.map((answer) => (isCommandRefusal(answer) ? answer.code : 'ok'))).toEqual([
+      'ok',
+      'ok',
+    ]);
+    await Promise.all(dbs.map(async (db) => await db.close()));
+    closed = true;
+    await new Promise((resolve) => {
+      setTimeout(resolve, 1500);
+    });
+    expect(await deadlocks(world)).toBe(deadlocksBefore);
+  } finally {
+    if (!closed) await Promise.all(dbs.map(async (db) => await db.close()));
+    await world.close();
+  }
+});
+
+/** The server's count of deadlocks detected in this database. */
+async function deadlocks(world: World): Promise<number> {
+  await world.db.admin.execute('select pg_stat_clear_snapshot()');
+  const rows = await world.db.admin.execute<{ readonly n: number }>(
+    'select deadlocks::int as n from pg_stat_database where datname = current_database()',
+  );
+  return rows[0]?.n ?? -1;
+}

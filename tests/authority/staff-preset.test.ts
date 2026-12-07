@@ -217,7 +217,7 @@ async function allOrNothing(): Promise<void> {
   expect(await liveGrants(wes.personId)).toEqual(exactlyOnce(STAFF));
 }
 
-describe.skipIf(serverUrl === undefined)('#2559 Give staff access', () => {
+describe.skipIf(serverUrl === undefined)('Give staff access', () => {
   it(
     'an owner gives a teammate the six grants in one audited command, each revoking alone, and bravo is untouched',
     ownerGivesSix,

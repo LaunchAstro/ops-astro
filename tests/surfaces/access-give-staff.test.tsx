@@ -36,7 +36,7 @@ const MIA_STAFF = {
   }),
 };
 
-describe('#2559 Give staff access on Settings ▸ Access', () => {
+describe('Give staff access on Settings ▸ Access', () => {
   it('names the six grants before it is pressed, sends one preset for the teammate, and shows the reread list', async () => {
     const api = server([json(access([ADA, MIA])), json(access([ADA, MIA_STAFF]))]);
     const view = await open(api.fetch);
