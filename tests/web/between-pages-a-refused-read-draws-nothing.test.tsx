@@ -248,6 +248,7 @@ it('under StrictMode, Tasks come back to draws at once, and a refusal still ends
   await move('/projects/');
   await lands();
   expect(api.state.refused).toBeGreaterThan(0);
+  expect(api.state.refused).toBeLessThanOrEqual(6);
   expect(view.text()).not.toContain(ADA);
   const after = watch(view);
   await move('/inbox/');
@@ -288,6 +289,12 @@ it('grant taken away: once the board is refused, its kept answer is never drawn 
   await lands();
   expect(api.state.refused).toBeGreaterThan(0);
   expect(view.text()).not.toContain(ADA);
+  // The refusal withdrew the board's vocabulary, which mounts the board again: it reads
+  // again once, refused again, and stops there rather than reading in a loop.
+  const refused = api.state.refused;
+  await lands();
+  expect(api.state.refused).toBe(refused);
+  expect(refused).toBeLessThanOrEqual(3);
 
   const seen = watch(view);
   await move('/inbox/');

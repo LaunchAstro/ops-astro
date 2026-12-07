@@ -167,6 +167,7 @@ function ScopedTodos(props: ScopedTodosProps): ReactElement {
     grantKey: props.grantKey,
     run: () => props.client.read<TaskTodosResult>('task.todos', props.body),
     deps: [props.client],
+    keep: `task.todos ${JSON.stringify(props.body)}`,
   });
   const admission = own ? dependencyAdmission(state, true) : 'recovering';
   useEffect(() => props.onDependency(admission), [props.onDependency, admission]);

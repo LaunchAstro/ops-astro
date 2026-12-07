@@ -49,6 +49,7 @@ export function useTodoVocabulary(
       grantKey,
       run: () => (listsPeople ? client.read('person.list', {}) : Promise.resolve(PEOPLE_NOT_HELD)),
       deps: [client, listsPeople],
+      keep: 'todos person.list',
     },
     'floor-only',
   );
@@ -58,6 +59,7 @@ export function useTodoVocabulary(
       grantKey,
       run: () => client.read('client.list', {}),
       deps: [client],
+      keep: 'todos client.list',
     },
     'floor-only',
   );

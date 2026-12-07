@@ -14,6 +14,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AuthorisedRead, initialState, type ReadState } from './authorised-read.ts';
+import { useKept } from './kept-reads.ts';
 import { dropsAnswer } from './read-breaks.ts';
 import { FLOOR_MS, type LiveRead } from './live.ts';
 import type { RollupFloor } from './rollup-floor.ts';
@@ -50,6 +51,8 @@ export interface UseReadOptions<T> {
    * a run that bounds its own time, so a read slower than the floor still lands.
    */
   readonly coalesce?: boolean;
+  /** Keep its answers under this name for the grant (`kept-reads.ts`, #2596): the read and its dependencies. */
+  readonly keep?: string;
 }
 
 export interface UseReadResult<T> {
@@ -119,7 +122,8 @@ async function offer<T>(
 }
 
 export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
-  const [held, setState] = useState<ReadState<T>>(() => opened<T>(options.grantKey));
+  const kept = useKept<T>(options.grantKey, options.keep);
+  const [held, setState] = useState<ReadState<T>>(() => kept.seed ?? opened<T>(options.grantKey));
   const [breaks, setBreaks] = useState(0);
   const breaksRef = useRef(options.breaks ?? dropsAnswer);
   breaksRef.current = options.breaks ?? dropsAnswer;
@@ -137,21 +141,38 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   const liveRef = useRef(false);
   /** When the rollup floor first found the read in flight waiting; cleared by every re-read. */
   const waitedFrom = useRef<number | null>(null);
-  /** The grant and dependencies the projection in `readRef` was built for. */
-  const built = useRef<readonly unknown[]>([]);
+  /** The grant and dependencies the projection in `readRef` was built for; a kept answer's are this render's. */
+  const built = useRef<readonly unknown[]>(kept.seed === null ? [] : [grantKey, ...options.deps]);
   /** The read in flight, until it ends, and its generation; and the generation `land` retired. */
   const flight = useRef<Promise<void> | null>(null);
   const started = useRef(0);
   const displaced = useRef<number | null>(null);
+  const keeper = useRef(kept.keeper);
+  keeper.current = kept.keeper;
   const start = useCallback(
     (projection: AuthorisedRead<T>) => {
       const generation = projection.begin();
+      // The grant's kept answers as this read starts: a store retired since ignores what it hears.
+      const store = keeper.current();
       // A read `land` retired still withdraws on a refusal or outage: what landed read less.
       const late = (result: CallResult<T>): void => {
-        if (readRef.current !== projection) return;
-        if (displaced.current === generation && (isRefusal(result) || isUnavailable(result)))
+        const refused = isRefusal(result);
+        const out = isUnavailable(result);
+        const mine = readRef.current === projection;
+        if (mine && (refused || out) && displaced.current === generation) {
           projection.accept(projection.begin(), result, grantKey);
-        else if (isRefusal(result)) setBreaks((count) => count + 1);
+          return;
+        }
+        if (mine && refused) setBreaks((count) => count + 1);
+        // A refusal or outage no projection drew (superseded, or its page left) reaches the
+        // grant's kept answers all the same: a refusal empties them and withdraws every mounted
+        // kept read, this one too (S2607-5, -6); an outage drops the answer it followed.
+        if (refused)
+          store.keep({ outcome: 'denied', value: null, refusal: result, because: null, grantKey });
+        else if (out) {
+          const because = result.because;
+          store.keep({ outcome: 'unavailable', value: null, refusal: null, because, grantKey });
+        }
       };
       const running = offer(projection, generation, runRef.current, grantKey, late);
       flight.current = running;
@@ -206,23 +227,32 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   );
 
   useEffect(() => {
+    const store = kept.keeper();
     const onState = (next: ReadState<T>): void => {
       if (next.outcome === 'denied' || next.outcome === 'unavailable') failures.current += 1;
+      store.keep(next);
       setState(next);
       if (breaksRef.current(next)) setBreaks((count) => count + 1);
     };
-    const projection = new AuthorisedRead<T>(
-      isEmpty === undefined ? { grantKey, onState } : { grantKey, onState, isEmpty },
-    );
+    const from = kept.from(grantKey);
+    const projection = new AuthorisedRead<T>({ grantKey, onState, isEmpty, from });
     readRef.current = projection;
     built.current = [grantKey, ...options.deps];
     liveRef.current = false;
     waitedFrom.current = null;
     displaced.current = null;
-    opening.add(projection.state);
+    if (projection.state !== from) opening.add(projection.state);
     setState(projection.state);
     start(projection);
+    // A refusal of another kept read under the grant: drop this one's answer and read again.
+    const off = store.onRefusal(() => {
+      if (projection.state.outcome === 'denied') return;
+      projection.withdraw();
+      opening.add(projection.state);
+      start(projection);
+    });
     return () => {
+      off();
       // Retire it, do not merely forget it. Clearing the reference stops the
       // next `reload` from finding it and stops nothing else: the read this
       // effect already started still holds the projection, and the projection
@@ -269,7 +299,9 @@ const ROLLUP_PATIENCE_MS = 3 * FLOOR_MS - FLOOR_MS / 2;
  * rather than superseding it: a newer read would retire its answer, so reads
  * slower than the floor would never land. Reads have no transport timeout, so
  * a read still in flight `ROLLUP_PATIENCE_MS` after a tick first found it is
- * superseded, and a revoke still draws. The wait is time on the monotonic
+ * superseded, and a revoke still draws. A kept answer read again quietly is
+ * a read in flight too, though it is not `loading` (`reading`, Sol S2607-5).
+ * The wait is time on the monotonic
  * clock, so tab-shows do not shorten it, and every re-read (`waitedFrom` is
  * cleared by `reread`) starts it again. With no projection to wait on (a
  * coalescing read, whose reload does its own waiting) every tick reloads.
@@ -283,7 +315,7 @@ function useRollup<T>(
   useEffect(
     () =>
       rollup?.follow(() => {
-        if (readRef?.current?.state.outcome === 'loading') {
+        if (readRef?.current?.reading === true) {
           const now = performance.now();
           waitedFrom.current ??= now;
           if (now - waitedFrom.current < ROLLUP_PATIENCE_MS) return;
