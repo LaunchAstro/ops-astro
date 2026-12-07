@@ -58,15 +58,15 @@ const KEPT = ['ops_carry_may_join(text) authenticated', 'ops_live_may_receive(te
 /** Every grant in `public` naming an API role, as `<object> <role>`; functions by signature. */
 const API_ROLE_GRANTS = `
   select o.name || ' ' || pg_get_userbyid(a.grantee) as grant
-    from (select c.oid::regclass::text as name, c.relacl as acl
+    from (select c.oid::regclass::text as name, coalesce(c.relacl, acldefault((case when c.relkind = 'S' then 's' else 'r' end)::"char", c.relowner)) as acl
             from pg_class c join pg_namespace n on n.oid = c.relnamespace
            where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'S')
           union all
-          select p.oid::regprocedure::text, p.proacl
+          select p.oid::regprocedure::text, coalesce(p.proacl, acldefault('f', p.proowner))
             from pg_proc p join pg_namespace n on n.oid = p.pronamespace
            where n.nspname = 'public'
              and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')) o,
-         aclexplode(coalesce(o.acl, '{}')) a
+         aclexplode(o.acl) a
    where pg_get_userbyid(a.grantee) in ('anon', 'authenticated', 'service_role')
    group by 1 order by 1`;
 
