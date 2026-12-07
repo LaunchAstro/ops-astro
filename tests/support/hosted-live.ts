@@ -38,6 +38,8 @@ export interface HostedLive {
   down: boolean;
   /** Refuse the whole mint (the session's own refusal) while set. */
   ended: boolean;
+  /** Answer the mint this many ms late while set. */
+  slow: number;
   /** Extra channel topics the board is served by (a party, a conversation). */
   readonly boardAlso: string[];
 }
@@ -84,6 +86,7 @@ export function hostedLive(options: HostedOptions): HostedLive {
     off: false,
     down: false,
     ended: false,
+    slow: 0,
     boardAlso: [],
   };
 
@@ -129,6 +132,11 @@ export function hostedLive(options: HostedOptions): HostedLive {
     if (url.startsWith(`${base}?`)) return bare404();
     if (url === `${base}/realtime`) {
       if (hosted.down) throw new TypeError('Failed to fetch');
+      if (hosted.slow > 0) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, hosted.slow);
+        });
+      }
       return hosted.off ? bare404() : mint(init);
     }
     const answer = await options.rest?.(url, init);

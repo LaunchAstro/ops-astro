@@ -8,7 +8,8 @@
 //
 // Feature reds (on main the hosted join is `no-channel` and nothing is heard):
 // - a rejoin after a dropped socket re-reads each followed page once;
-// - a signal lost on a connected socket is caught at the 240-second re-mint;
+// - a signal lost on a connected socket is caught at the 240-second re-mint,
+//   also when that re-mint falls due while a prompted one is being answered;
 // - one signal on two channels serving the board is one re-read, and ten in
 //   five seconds are two re-reads in those seconds and one after them;
 // - LB-D32: an `inbox` before a `changed` of the same commit tells both;
@@ -83,6 +84,23 @@ describe('a hosted tab paces, recovers and falls back', () => {
     expect(hosted.mints.length).toBeGreaterThanOrEqual(2);
     expect(board.count()).toBeGreaterThan(before);
     board.stop();
+  });
+
+  it('a scheduled re-mint due while an access re-mint is answered still re-reads every page', async () => {
+    const { hosted, hub } = alphaTab();
+    const board = follower(hub, 'board');
+    const task = follower(hub, `task:${TASK}`);
+    await run(239_000);
+    const [b, t] = [board.count(), task.count()];
+    hosted.slow = 3_000;
+    fake.broadcast(hosted.channel(`person:${MIA}`), 'access');
+    await run(10_000);
+    expect(hosted.mints.length).toBeGreaterThanOrEqual(3);
+    expect(hub.downSince).toBeNull();
+    expect(board.count()).toBeGreaterThan(b);
+    expect(task.count()).toBeGreaterThan(t);
+    board.stop();
+    task.stop();
   });
 
   it('one signal on two channels serving the board is one re-read; ten in five seconds are two, then one', async () => {
