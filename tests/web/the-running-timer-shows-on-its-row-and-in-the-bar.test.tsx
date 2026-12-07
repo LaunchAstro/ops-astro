@@ -130,4 +130,15 @@ describe("the bar's timer looks clickable", () => {
     expect(rule('.appbar__timer')).not.toMatch(/not-allowed|opacity/u);
     expect(rule('.appbar__timer:disabled')).toMatch(/cursor:\s*not-allowed/u);
   });
+
+  it('keeps the timed task named on a narrow screen, cut short rather than hidden', () => {
+    const css = readFileSync(resolve('packages/ui/src/styles/3-shell.css'), 'utf8');
+    const narrow = css
+      .split(/@media \(width <= 640px\)/u)
+      .slice(1)
+      .join('');
+    const rule = /\.appbar__timertask\s*\{([^}]*)\}/u.exec(narrow)?.[1] ?? '';
+    expect(narrow).not.toMatch(/\.appbar__timertask\s*\{[^}]*display:\s*none/u);
+    expect(rule).toMatch(/max-width:/u);
+  });
 });

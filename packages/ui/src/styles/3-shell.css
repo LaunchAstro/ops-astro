@@ -636,8 +636,10 @@
   .appbar__timer .appbar__label {
     display: none;
   }
+  /* The timed task stays named, cut short: the bar is how a reader finds it. */
   .appbar__timertask {
-    display: none;
+    max-width: 7rem;
+    margin-inline: 0.25rem;
   }
   .appbar__timer {
     padding-inline: 0.45rem;
