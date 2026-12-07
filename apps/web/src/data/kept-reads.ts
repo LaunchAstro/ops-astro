@@ -15,11 +15,15 @@
 // **A refusal empties the store.** A kept read refused means the reader's
 // authority moved under the tab (a grant taken away). Nothing kept under the
 // grant is trusted after that: every kept answer goes, before the render that
-// draws the refusal. An outage drops only the answer it followed, as
-// `AuthorisedRead` does (B7).
+// draws the refusal; and every mounted kept read is withdrawn (drawn as a
+// first read, its reads in flight refused, so none of them is kept) and read
+// again. An outage drops only the answer it followed, as `AuthorisedRead`
+// does (B7).
 //
 // Only settled answers (`ready`, `empty`) are kept, and only in memory: a
-// reload of the tab starts from nothing.
+// reload of the tab starts from nothing. A kept answer opens a read as it
+// settled, and the read refreshes it quietly, so a page that waits for a
+// settled answer (a scoped board, My to-dos' scope) draws at once too.
 
 import { createContext, useContext, useRef, useState } from 'react';
 import type { ReadState } from './authorised-read.ts';
@@ -30,6 +34,7 @@ export type Settled<T> = Extract<ReadState<T>, { readonly outcome: 'ready' | 'em
 export class KeptReads {
   readonly grantKey: string;
   readonly #answers = new Map<string, Settled<unknown>>();
+  readonly #withdrawers = new Set<() => void>();
   #retired = false;
 
   constructor(grantKey: string) {
@@ -45,46 +50,29 @@ export class KeptReads {
   /** Offer a published state of the read named `key`. */
   keep<T>(key: string, state: ReadState<T>): void {
     if (this.#retired || state.grantKey !== this.grantKey) return;
-    // A refusal: the grant moved under the tab, so nothing kept under it stands.
-    if (state.outcome === 'denied') this.#answers.clear();
-    else if (state.outcome === 'unavailable') this.#answers.delete(key);
+    if (state.outcome === 'denied') {
+      // The grant moved under the tab: nothing kept or drawn from before stands.
+      this.#answers.clear();
+      for (const withdraw of this.#withdrawers) withdraw();
+    } else if (state.outcome === 'unavailable') this.#answers.delete(key);
     else if (state.outcome !== 'loading') this.#answers.set(key, state);
+  }
+
+  /** Hear every refusal, to withdraw a mounted kept read, until the returned function is called. */
+  onRefusal(withdraw: () => void): () => void {
+    this.#withdrawers.add(withdraw);
+    return () => {
+      this.#withdrawers.delete(withdraw);
+    };
   }
 
   /** Forget every answer and keep nothing more: the grant has been left. */
   empty(): void {
     this.#retired = true;
     this.#answers.clear();
+    this.#withdrawers.clear();
   }
 }
-
-/** What each kept answer was, by the state it opened a read with (`seeded`). */
-const seeds = new WeakMap<ReadState<unknown>, Settled<unknown>['outcome']>();
-/** The one state each kept answer opens reads with, so a read opened again draws no change. */
-const opens = new WeakMap<Settled<unknown>, ReadState<unknown>>();
-
-/**
- * The state a read opens with when an answer was kept: `loading`, its previous
- * answer the kept one, as a re-read in flight holds it (`AuthorisedRead.begin`).
- */
-export function seeded<T>(kept: Settled<T>): ReadState<T> {
-  const made = opens.get(kept) as ReadState<T> | undefined;
-  if (made !== undefined) return made;
-  const state: ReadState<T> = {
-    outcome: 'loading',
-    previous: kept.value,
-    refusal: null,
-    because: null,
-    grantKey: kept.grantKey,
-  };
-  seeds.set(state, kept.outcome);
-  opens.set(kept, state);
-  return state;
-}
-
-/** Whether `state` opened a read from a kept answer, and that answer's outcome; null if not. */
-export const keptOutcome = (state: ReadState<unknown>): Settled<unknown>['outcome'] | null =>
-  seeds.get(state) ?? null;
 
 /** The store of the grant the application renders under; null where none is held. */
 export const KeptReadsContext = createContext<KeptReads | null>(null);
@@ -103,30 +91,32 @@ export function useKeptReads(grantKey: string): KeptReads {
 }
 
 /**
- * A read's part in the store (`useRead`'s `keep`). `seed` is the state the
- * screen's first render draws: the kept answer's, when one was kept. `from`
- * is the state each projection opens with, looked up again in the store held
- * now, so an effect run again (StrictMode, a new grant) finds what is kept
- * for its own grant, or nothing. `keeper` offers every published state, kept
- * or (a refusal) emptying, before the render that draws it, to the store of
- * the grant the effect run belongs to: a later store is another grant's.
+ * A read's part in the store (`useRead`'s `keep`). `seed` is the kept answer
+ * the screen's first render draws, settled as it was kept. `from` is the
+ * answer each projection opens with, looked up again in the store held now,
+ * so an effect run again (StrictMode, a new grant) finds what is kept for its
+ * own grant, or nothing. `keeper` binds the store the effect run belongs to (a
+ * later store is another grant's): `keep` offers every published state before
+ * the render that draws it, and `onRefusal` hears a refusal of any kept read
+ * under the grant.
  */
 export function useKept<T>(grantKey: string, key: string | undefined) {
   const store = useContext(KeptReadsContext);
   const current = useRef(store);
   current.current = store;
-  const look = (held: KeptReads | null, under: string): ReadState<T> | null => {
-    const answer = key === undefined ? null : (held?.kept<T>(under, key) ?? null);
-    return answer === null ? null : seeded(answer);
-  };
+  const look = (held: KeptReads | null, under: string): Settled<T> | null =>
+    key === undefined ? null : (held?.kept<T>(under, key) ?? null);
   const [seed] = useState(() => look(store, grantKey));
   return {
     seed,
-    from: (under: string): ReadState<T> | undefined => look(current.current, under) ?? undefined,
-    keeper: (): ((state: ReadState<T>) => void) => {
+    from: (under: string): Settled<T> | undefined => look(current.current, under) ?? undefined,
+    keeper: () => {
       const held = key === undefined ? null : current.current;
-      return (state) => {
-        if (key !== undefined) held?.keep(key, state);
+      return {
+        keep: (state: ReadState<T>) => {
+          if (key !== undefined) held?.keep(key, state);
+        },
+        onRefusal: (withdraw: () => void) => held?.onRefusal(withdraw) ?? (() => {}),
       };
     },
   };

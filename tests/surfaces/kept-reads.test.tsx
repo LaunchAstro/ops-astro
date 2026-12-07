@@ -127,7 +127,7 @@ it('a page come back to draws its last answer at once and reads again behind it'
   expect(at.waiting).toBe(1);
   expect(view.text()).toContain('first answer');
   expect(view.text()).not.toContain('Loading');
-  expect((view.find('[data-outcome="loading"]') as HTMLElement | null)?.ariaBusy).toBe('true');
+  expect(outcome(view)).toBe('ready');
 
   await at.answer(at.rows('second answer'));
   expect(view.text()).toContain('second answer');

@@ -41,6 +41,8 @@ const task = (title: string) => ({
 });
 
 const ADA = 'Ada-only planted board task';
+const TODO = 'Ada-only planted to-do';
+const CLIENT_A = { clientId: '11111111-1111-4111-8111-111111111111', name: 'Client A' };
 const MIA = 'Mia-only planted board task';
 
 /** The API: whoever signed in last reads their own board; the board can be held or refused. */
@@ -49,6 +51,8 @@ function server() {
     person: 'ada' as 'ada' | 'mia',
     board: 'answer' as 'answer' | 'hold' | 'refuse',
     held: 0,
+    /** Other reads held open, by the end of their path. */
+    hold: new Set<string>(),
   };
   const fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
@@ -62,6 +66,13 @@ function server() {
       return json({ ok: true });
     }
     if (url === `${SESSION_PATH}/end`) return json({ ok: true });
+    if ([...state.hold].some((end) => url.endsWith(end)))
+      return await new Promise<Response>(() => {});
+    if (url.endsWith('/task/todos'))
+      return json({
+        ok: true,
+        todos: [{ ...task(TODO), tags: [], waitingComments: 0, whoseMove: 'Team' }],
+      });
     if (url.endsWith('/task/board')) {
       if (state.board === 'hold') {
         state.held += 1;
@@ -70,12 +81,13 @@ function server() {
       if (state.board === 'refuse')
         return json({ refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: [] }, 403);
       const title = state.person === 'ada' ? ADA : MIA;
-      return json({ ok: true, tasks: [task(title)], changedAt: null, viewer: null });
+      const tasks = [{ ...task(title), clientSet: true, client: CLIENT_A }];
+      return json({ ok: true, tasks, changedAt: null, viewer: null });
     }
     if (url.endsWith('/inbox/read')) return json({ ok: true, inbox: [] });
     if (url.endsWith('/inbox/count')) return json({ ok: true, owed: 0 });
     if (url.endsWith('/person/list')) return json({ ok: true, persons: [] });
-    if (url.endsWith('/client/list')) return json({ ok: true, clients: [] });
+    if (url.endsWith('/client/list')) return json({ ok: true, clients: [CLIENT_A] });
     if (url.includes('/live')) return new Response(null, { status: 503 });
     return json({ ok: true });
   }) as typeof globalThis.fetch;
@@ -94,13 +106,13 @@ async function lands(): Promise<void> {
   }
 }
 
-async function signedInAsAda() {
+async function signedInAsAda(start = '/projects/') {
   const api = server();
   const sessions = new SessionStore(null);
   sessions.set({ businessKey: 'alpha', email: 'ada@alpha.local' });
   let go: ((path: string) => void) | null = null;
   function Page(): ReactElement {
-    const [path, setPath] = useState('/projects/');
+    const [path, setPath] = useState(start);
     go = setPath;
     return (
       <App
@@ -207,4 +219,29 @@ it('grant taken away: once the board is refused, its kept answer is never drawn 
   await lands();
   expect(seen()).not.toContain(ADA);
   expect(view.text()).toContain('Loading the board');
+});
+
+it('S2607-2: a client-scoped board come back to draws its kept rows at once', async () => {
+  const scoped = `/projects/?board=none&client=${CLIENT_A.clientId}`;
+  const { api, view, move } = await signedInAsAda(scoped);
+  expect(view.text()).toContain(ADA);
+  await move('/inbox/');
+  await lands();
+  api.state.board = 'hold';
+  api.state.hold.add('/client/list');
+  await move(scoped);
+  expect(api.state.held).toBe(1);
+  expect(view.text()).toContain(ADA);
+});
+
+it('S2607-3: My to-dos come back to draws its kept list at once', async () => {
+  const { api, view, move } = await signedInAsAda('/todos');
+  expect(view.text()).toContain(TODO);
+  await move('/inbox/');
+  await lands();
+  api.state.hold.add('/client/list');
+  api.state.hold.add('/person/list');
+  api.state.hold.add('/task/todos');
+  await move('/todos');
+  expect(view.text()).toContain(TODO);
 });

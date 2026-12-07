@@ -124,3 +124,11 @@ it('a new grant key starts every page at the top', async () => {
   await go('/projects/', 'alpha:mia:1');
   expect(tab.at.y).toBe(0);
 });
+
+it('S2607-4: a new grant key at the same path starts at the top', async () => {
+  const tab = page();
+  const go = await open(tab, '/projects/');
+  tab.scroll(600);
+  await go('/projects/', 'bravo:ada:1');
+  expect(tab.at.y).toBe(0);
+});

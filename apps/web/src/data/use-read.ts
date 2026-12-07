@@ -211,10 +211,10 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   );
 
   useEffect(() => {
-    const keep = kept.keeper();
+    const store = kept.keeper();
     const onState = (next: ReadState<T>): void => {
       if (next.outcome === 'denied' || next.outcome === 'unavailable') failures.current += 1;
-      keep(next);
+      store.keep(next);
       setState(next);
       if (breaksRef.current(next)) setBreaks((count) => count + 1);
     };
@@ -222,14 +222,21 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
     const projection = new AuthorisedRead<T>({ grantKey, onState, isEmpty, from });
     readRef.current = projection;
     built.current = [grantKey, ...options.deps];
-    // A kept answer stays drawn while it is read again, as through a live change.
-    liveRef.current = projection.state === from;
+    liveRef.current = false;
     waitedFrom.current = null;
     displaced.current = null;
     if (projection.state !== from) opening.add(projection.state);
     setState(projection.state);
     start(projection);
+    // A refusal of another kept read under the grant: drop this one's answer and read again.
+    const off = store.onRefusal(() => {
+      if (projection.state.outcome === 'denied') return;
+      projection.withdraw();
+      opening.add(projection.state);
+      start(projection);
+    });
     return () => {
+      off();
       // Retire it, do not merely forget it. Clearing the reference stops the
       // next `reload` from finding it and stops nothing else: the read this
       // effect already started still holds the projection, and the projection

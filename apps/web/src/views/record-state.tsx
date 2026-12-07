@@ -28,7 +28,6 @@
 import { useRef, type ReactElement, type ReactNode } from 'react';
 import { Banner, Empty } from '@launchastro/ui';
 import type { ReadState } from '../data/authorised-read.ts';
-import { keptOutcome } from '../data/kept-reads.ts';
 import { describeRefusal } from '../records/submit.ts';
 
 export interface RecordStateProps<T> {
@@ -53,26 +52,20 @@ export interface RecordStateProps<T> {
    * 4), and a page re-read on coming back to the tab does not flash or lose
    * its scroll (#1229). That answer did succeed, under this grant: a new
    * grant starts a new read with none, and a denial or an outage has already
-   * dropped it. An empty answer keeps its empty voice. A read that opened
-   * from a kept answer (#2596) draws it so without this.
+   * dropped it. An empty answer keeps its empty voice.
    */
   readonly keep?: boolean;
 }
 
 export function RecordState<T>(props: RecordStateProps<T>): ReactElement {
   const state = props.state;
-  const kept = keptOutcome(state);
   // Whether the last answer was an empty collection, so a kept one keeps its empty voice.
-  const wasEmpty = useRef(kept === 'empty');
+  const wasEmpty = useRef(false);
   if (state.outcome === 'ready' || state.outcome === 'empty') {
     wasEmpty.current = state.outcome === 'empty';
   }
 
-  if (
-    state.outcome === 'loading' &&
-    (props.keep === true || kept !== null) &&
-    state.previous !== null
-  ) {
+  if (state.outcome === 'loading' && props.keep === true && state.previous !== null) {
     // The same element as the ready or empty rendering below, so React keeps
     // what is under it, focus and caret included.
     return (

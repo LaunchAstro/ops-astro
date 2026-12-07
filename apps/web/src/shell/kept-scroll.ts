@@ -63,6 +63,8 @@ export function useKeptScroll(address: string, grantKey: string, given?: Scrolle
   if (held.current.grantKey !== grantKey) held.current = { grantKey, at: new Map() };
   /** The page the scroll belongs to now, moved in the commit that draws another. */
   const here = useRef(path);
+  /** The page and grant last placed: a new grant at the same path is a new place. */
+  const placed = useRef(`${grantKey} ${path}`);
 
   // Every scroll is the page's in hand: the person's, the browser's own, or ours.
   useEffect(() => {
@@ -74,7 +76,8 @@ export function useKeptScroll(address: string, grantKey: string, given?: Scrolle
   }, []);
 
   useLayoutEffect(() => {
-    if (here.current === path) return;
+    if (placed.current === `${grantKey} ${path}`) return;
+    placed.current = `${grantKey} ${path}`;
     here.current = path;
     scroller.current ??= windowScroller();
     const tab = scroller.current;
@@ -96,5 +99,5 @@ export function useKeptScroll(address: string, grantKey: string, given?: Scrolle
     return () => {
       cancel();
     };
-  }, [path]);
+  }, [path, grantKey]);
 }

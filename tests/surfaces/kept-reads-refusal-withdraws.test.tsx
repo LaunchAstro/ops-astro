@@ -1,0 +1,108 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// #2596, Sol S2607-1: a refusal of one kept read withdraws every mounted kept
+// read under the grant, and an answer of a read begun before the refusal is
+// neither drawn nor kept.
+
+// @vitest-environment jsdom
+import { act } from 'react';
+import { afterEach, expect, it } from 'vitest';
+import { useRead } from '../../apps/web/src/data/use-read.ts';
+import { KeptReadsContext, useKeptReads } from '../../apps/web/src/data/kept-reads.ts';
+import { RecordState } from '../../apps/web/src/views/record-state.tsx';
+import type { CallResult } from '../../apps/web/src/operations/client.ts';
+import { mount, settle, type Mounted } from './mount.tsx';
+
+interface Rows {
+  readonly rows: readonly string[];
+}
+
+const DENIED: CallResult<Rows> = {
+  refused: true,
+  code: 'SCOPE_NOT_GRANTED',
+  names: [],
+  fixes: [],
+};
+
+/** The server: every read waits until the test answers it. */
+function server() {
+  const waiting: ((result: CallResult<Rows>) => void)[] = [];
+  return {
+    run: () =>
+      new Promise<CallResult<Rows>>((resolve) => {
+        waiting.push(resolve);
+      }),
+    answer: async (result: CallResult<Rows>) => {
+      const next = waiting.shift();
+      if (next === undefined) throw new Error('no read is waiting');
+      await act(() => {
+        next(result);
+      });
+      await settle();
+    },
+    rows: (...rows: string[]): CallResult<Rows> => ({ ok: true, value: { rows } }),
+    get waiting() {
+      return waiting.length;
+    },
+  };
+}
+
+type Server = ReturnType<typeof server>;
+
+const views: Mounted[] = [];
+afterEach(async () => {
+  await Promise.all(views.splice(0).map((view) => view.unmount()));
+});
+
+/** Two kept readers on one page, each with its own server, and a way to read each again. */
+function Pair(props: { board: Server; inbox: Server; reload: Map<string, () => void> }) {
+  const kept = useKeptReads('alpha:ada:0');
+  return (
+    <KeptReadsContext.Provider value={kept}>
+      <Held name="board" at={props.board} reload={props.reload} />
+      <Held name="inbox" at={props.inbox} reload={props.reload} />
+    </KeptReadsContext.Provider>
+  );
+}
+
+function Held(props: { name: string; at: Server; reload: Map<string, () => void> }) {
+  const { state, reload } = useRead<Rows>({
+    grantKey: 'alpha:ada:0',
+    run: props.at.run,
+    deps: [],
+    keep: props.name,
+  });
+  props.reload.set(props.name, reload);
+  return (
+    <RecordState state={state} subject={props.name} keep>
+      {(value) => <p>{value.rows.join(',')}</p>}
+    </RecordState>
+  );
+}
+
+it('S2607-1: a refusal withdraws every mounted kept read, and a read begun before it is not kept', async () => {
+  const board = server();
+  const inbox = server();
+  const reload = new Map<string, () => void>();
+  const view = await mount(<Pair board={board} inbox={inbox} reload={reload} />);
+  views.push(view);
+  await board.answer(board.rows('PRE-REFUSAL-BOARD'));
+  await inbox.answer(inbox.rows('PRE-REFUSAL-INBOX'));
+  // The board is read again and has not answered when the inbox is refused.
+  await act(() => {
+    reload.get('board')?.();
+    reload.get('inbox')?.();
+  });
+  await inbox.answer(DENIED);
+  expect(view.text()).not.toContain('PRE-REFUSAL-BOARD');
+  expect(view.text()).not.toContain('PRE-REFUSAL-INBOX');
+  // The board read begun before the refusal lands: it is neither drawn nor kept.
+  await board.answer(board.rows('READ-STARTED-BEFORE-REFUSAL'));
+  expect(view.text()).not.toContain('READ-STARTED-BEFORE-REFUSAL');
+  await view.unmount();
+  views.splice(views.indexOf(view), 1);
+  const again = await mount(<Pair board={board} inbox={inbox} reload={reload} />);
+  views.push(again);
+  expect(again.text()).not.toContain('PRE-REFUSAL');
+  expect(again.text()).not.toContain('READ-STARTED-BEFORE-REFUSAL');
+});
