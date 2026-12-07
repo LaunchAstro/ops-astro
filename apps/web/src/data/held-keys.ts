@@ -14,6 +14,21 @@ import type { OperationsClient } from '../operations/client.ts';
 /** `collection:action` keys held, or null while not known. */
 export type HeldKeys = ReadonlySet<string> | null;
 
+/** Each client's keys read, asked once; a failed read is forgotten so it may be asked again. */
+const askedBy = new WeakMap<OperationsClient, Promise<HeldKeys>>();
+
+function keysOf(client: OperationsClient): Promise<HeldKeys> {
+  const known = askedBy.get(client);
+  if (known !== undefined) return known;
+  const asking = client.read<CapabilitiesResult>('session.capabilities', {}).then((answer) => {
+    if (!('value' in answer)) throw new Error('no keys');
+    return new Set(answer.value.grants.map((grant) => `${grant.collection}:${grant.action}`));
+  });
+  askedBy.set(client, asking);
+  asking.catch(() => askedBy.delete(client));
+  return asking;
+}
+
 export function useHeldKeys(client: OperationsClient, signedIn: boolean): HeldKeys {
   const [held, setHeld] = useState<{ readonly of: OperationsClient; readonly keys: HeldKeys }>({
     of: client,
@@ -22,14 +37,9 @@ export function useHeldKeys(client: OperationsClient, signedIn: boolean): HeldKe
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
-    void client
-      .read<CapabilitiesResult>('session.capabilities', {})
-      .then((answer) => {
-        if (!live || !('value' in answer)) return null;
-        const keys = new Set(
-          answer.value.grants.map((grant) => `${grant.collection}:${grant.action}`),
-        );
-        setHeld({ of: client, keys });
+    void keysOf(client)
+      .then((keys) => {
+        if (live) setHeld({ of: client, keys });
         return null;
       })
       .catch(() => null);
