@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { grantTo } from './fixture.ts';
+import { enrol, grantTo } from './fixture.ts';
 import {
   agentWorld,
   codeOf,
@@ -32,6 +32,12 @@ if (serverUrl === undefined) {
 
 const MARK = `docs-mark-${randomUUID()}`;
 const READS = ['docs.tree', 'docs.page'] as const;
+/** What `grant.revoke` asks of whoever revokes a business `docs:read`. */
+const DOCS_MANAGER = [
+  ['task', 'manage'],
+  ['docs', 'manage'],
+  ['docs', 'read'],
+] as const;
 
 let world: AgentWorld;
 let decider: Decider;
@@ -250,7 +256,21 @@ live(
       // eslint-disable-next-line no-await-in-loop -- each first answer checked on its own
       expect(names(await send())).toBe(true);
     }
-    await world.revokeGrant(grantId);
+    // The fixture's manager manages tasks only, and `grant.revoke` asks the revoker for `manage`
+    // and the pair on the grant's own collection, so a Docs manager of its own revokes this one.
+    const docsManager = await enrol(world.db.app, world.business, 'docs-manager');
+    await world.db.app.withBusiness(world.business, async (tx) => {
+      for (const [collection, action] of DOCS_MANAGER) {
+        // eslint-disable-next-line no-await-in-loop -- one grant row each
+        await grantTo(tx, docsManager, action, WHOLE, false, collection);
+      }
+    });
+    const revoked = await world.asPerson(docsManager, {
+      command: 'grant.revoke',
+      operationId: randomUUID(),
+      grantId,
+    });
+    expect(codeOf(revoked), 'grant.revoke').toBe('not-a-refusal');
     for (const [i, send] of sends.entries()) {
       // eslint-disable-next-line no-await-in-loop -- each replay checked on its own
       const again = await send();
