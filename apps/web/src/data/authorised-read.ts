@@ -128,6 +128,8 @@ export class AuthorisedRead<T> {
   #state: ReadState<T>;
   /** Holding a kept answer no read of this projection has answered yet. */
   #quiet: boolean;
+  /** Every state this projection has held, so a hook can tell its answers from another's. */
+  readonly #published = new WeakSet<ReadState<T>>();
 
   constructor(options: AuthorisedReadOptions<T>) {
     this.#options = options;
@@ -142,6 +144,12 @@ export class AuthorisedRead<T> {
         : previous === null
           ? initialState<T>(options.grantKey)
           : rereading(previous, options.grantKey);
+    this.#published.add(this.#state);
+  }
+
+  /** Whether `state` is one this projection held: its opening state or one it published. */
+  published(state: ReadState<T>): boolean {
+    return this.#published.has(state);
   }
 
   /**
@@ -266,6 +274,7 @@ export class AuthorisedRead<T> {
   #publish(state: ReadState<T>): void {
     this.#quiet = false;
     this.#state = state;
+    this.#published.add(state);
     this.#options.onState(state);
   }
 }

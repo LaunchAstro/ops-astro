@@ -30,17 +30,34 @@ export function same(built: readonly unknown[], reader: readonly unknown[]): boo
 }
 
 /** Whether only the session differs: the grant key and every dependency are the same. */
-export function sessionOnly(built: readonly unknown[], reader: readonly unknown[]): boolean {
+function sessionOnly(built: readonly unknown[], reader: readonly unknown[]): boolean {
   if (built.length !== reader.length || built.length < 2) return false;
   if (Object.is(built[1], reader[1])) return false;
   return reader.every((each, at) => at === 1 || Object.is(each, built[at]));
 }
 
 /** The answer a reread would keep drawn: settled, or a reread's own previous, of this grant. */
-export function answerOf<T>(held: ReadState<T>, grantKey: string): T | null {
+function answerOf<T>(held: ReadState<T>, grantKey: string): T | null {
   if (held.grantKey !== grantKey) return null;
   if (held.outcome === 'ready' || held.outcome === 'empty') return held.value;
   return held.outcome === 'loading' ? held.previous : null;
+}
+
+/**
+ * What a change of reader carries: the last answer of the read in hand, when
+ * only the session changed. An answer `held` from any other read (one the hook
+ * has moved on from, whose successor's first state has not rendered) is not
+ * the read in hand's, and carries nothing.
+ */
+export function carryOf<T>(
+  held: ReadState<T>,
+  grantKey: string,
+  built: readonly unknown[],
+  reader: readonly unknown[],
+  inHand: { published(state: ReadState<T>): boolean } | null,
+): T | null {
+  if (!sessionOnly(built, reader) || inHand?.published(held) !== true) return null;
+  return answerOf(held, grantKey);
 }
 
 /** A read in flight that keeps `previous` drawn, as a reread's `loading` does. */

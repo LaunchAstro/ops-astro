@@ -21,7 +21,7 @@ import type { RollupFloor } from './rollup-floor.ts';
 import { isRefusal, isUnavailable, type CallResult } from '../operations/client.ts';
 import { useFollow } from './use-follow.ts';
 import { useRollup } from './use-rollup.ts';
-import { answerOf, readerOf, rereading, same, sessionOnly } from './reader.ts';
+import { carryOf, readerOf, rereading, same } from './reader.ts';
 
 /**
  * What a run answers when it gave up because the tab was hidden: nothing
@@ -147,7 +147,7 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
   // A new reader's render before the effect draws what the new read opens with (`reader.ts`).
   const own = same(built.current, reader);
   const carried = useRef<T | null>(null);
-  const carry = !own && sessionOnly(built.current, reader) ? answerOf(held, grantKey) : null;
+  const carry = own ? null : carryOf(held, grantKey, built.current, reader, readRef.current);
   carried.current = carry;
   const opens = kept.from(grantKey) ?? (carry === null ? first : rereading(carry, grantKey));
   const state = own && held.grantKey === grantKey ? held : opens;
