@@ -167,7 +167,7 @@ export function useRead<T>(options: UseReadOptions<T>): UseReadLive<T> {
         if (mine && refused) setBreaks((count) => count + 1);
         // A refusal or outage no projection drew (superseded, or its page left) reaches the
         // grant's kept answers all the same: a refusal empties them and withdraws every mounted
-        // kept read, this one too (S2607-5, -6); an outage drops the answer it followed.
+        // kept read, this one too; an outage drops the answer it followed.
         if (refused)
           store.keep({ outcome: 'denied', value: null, refusal: result, because: null, grantKey });
         else if (out) {

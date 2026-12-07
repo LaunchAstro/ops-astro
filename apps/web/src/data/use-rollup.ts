@@ -22,7 +22,7 @@ const ROLLUP_PATIENCE_MS = 3 * FLOOR_MS - FLOOR_MS / 2;
  * slower than the floor would never land. Reads have no transport timeout, so
  * a read still in flight `ROLLUP_PATIENCE_MS` after a tick first found it is
  * superseded, and a revoke still draws. A kept answer read again quietly is
- * a read in flight too, though it is not `loading` (`reading`, Sol S2607-5).
+ * a read in flight too, though it is not `loading` (`reading`).
  * The wait is time on the monotonic
  * clock, so tab-shows do not shorten it, and every re-read (`waitedFrom` is
  * cleared by `reread`) starts it again. With no projection to wait on (a
