@@ -59,9 +59,11 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect(topicsOf(after.body)).not.toContain(channel(world.alpha, 'party', world.clients[0]));
     });
 
-    it("a revoked chat read drops the conversation's topic, however many other grants remain", async () => {
+    it("the board lists the person's conversations, and a revoked chat read drops one from both lists", async () => {
       const page = `conversation:${world.conversation}`;
       const topic = channel(world.alpha, 'conversation', world.conversation);
+      const board = await mint(handle, await as(world.member), ['board']);
+      expect(topicsOf(board.body)).toContain(topic);
       const before = await mint(handle, await as(world.member), ['board', page]);
       expect(topicsOf(before.body)).toContain(topic);
       await admin('update public.grants set revoked_at = now() where id = $1', [world.memberChat]);
@@ -70,6 +72,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect(topicsOf(after.body)).toContain(channel(world.alpha, 'board'));
       expect(topicsOf(after.body)).not.toContain(topic);
       expect(after.body['refused']).toStrictEqual([page]);
+      const boardAfter = await mint(handle, await as(world.member), ['board']);
+      expect(topicsOf(boardAfter.body)).not.toContain(topic);
     });
 
     it('a deactivated acting identity is refused the mint', async () => {

@@ -11,6 +11,7 @@
 
 import { randomUUID, type JsonWebKey as Jwk } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { enrol } from '../commands/fixture.ts';
 import { signBearer } from '../support/sign-in.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { authorised, ISSUER, tokenFor } from './fixture.ts';
@@ -142,6 +143,13 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         const answer = await mint(handle, await as(world.member), topics);
         expect(answer.body, JSON.stringify(topics)).not.toHaveProperty('token');
       }
+    });
+
+    it('a person of the business holding no grant is refused, as the board stream refuses them', async () => {
+      const nell = await enrol(world.fixture.db.app, world.alpha, 'nell');
+      const answer = await mint(handle, await as(nell), ['board']);
+      expect(answer.status).not.toBe(200);
+      expect(answer.body).not.toHaveProperty('token');
     });
 
     it('a sign-in that is not a person of the business gets nothing', async () => {

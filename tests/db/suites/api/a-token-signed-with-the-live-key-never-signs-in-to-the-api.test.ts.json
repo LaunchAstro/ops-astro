@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "a token under the live key id is refused as bearer and cookie, with or without minting on"
+}

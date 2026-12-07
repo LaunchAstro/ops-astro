@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "the live token route lists only the channel topics the board, task and conversation checks admit, for the caller's own business, signed with the live key for at most 300 s"
+}
