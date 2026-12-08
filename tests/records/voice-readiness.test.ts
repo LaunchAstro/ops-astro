@@ -25,7 +25,7 @@ const answered = (count: number, skip: ReadonlySet<string> = new Set()): VoiceAn
       .map((q) => [q.code, { main: '', followup: '', note: 'Answered' }]),
   );
 
-describe('#2714 readiness at 80 percent of 146', () => {
+describe('readiness at 80 percent of 146', () => {
   it('116 answered is not ready, 117 is', () => {
     expect(voiceReadiness(VOICE_V5, answered(116))).toEqual({
       answered: 116,
@@ -74,7 +74,7 @@ describe('#2714 readiness at 80 percent of 146', () => {
   });
 });
 
-describe('#2714 the module is pure, so the server and the web use it unchanged', () => {
+describe('the module is pure, so the server and the web use it unchanged', () => {
   const DIR = join(import.meta.dirname, '../../packages/core-records/src/voice');
   const sources = readdirSync(DIR).filter((name) => name.endsWith('.ts'));
 

@@ -45,7 +45,7 @@ const raw = JSON.parse(readFileSync(join(DIR, 'questionnaire-v5.json'), 'utf8'))
   questions: RawQuestion[];
 };
 
-describe('#2714 the copied v5 bank matches the voice app at e7f9870 (digest)', () => {
+describe('the copied v5 bank matches the voice app at e7f9870 (digest)', () => {
   it(`names the source commit ${SOURCE_COMMIT}`, () => {
     expect(VOICE_V5_SOURCE_COMMIT).toBe(SOURCE_COMMIT);
     expect(VOICE_V5.version).toBe('voice-2026-10-22-v5');
@@ -81,7 +81,7 @@ describe('#2714 the copied v5 bank matches the voice app at e7f9870 (digest)', (
   });
 });
 
-describe('#2714 the loaded v5 definition', () => {
+describe('the loaded v5 definition', () => {
   it('holds 146 questions in six sections, each code once', () => {
     expect(VOICE_V5.questions).toHaveLength(146);
     expect(new Set(VOICE_V5.questions.map((q) => q.code)).size).toBe(146);

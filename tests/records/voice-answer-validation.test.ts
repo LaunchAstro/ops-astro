@@ -114,7 +114,7 @@ const CASES: {
   },
 ];
 
-describe('#2714 value validation per kind and control', () => {
+describe('value validation per kind and control', () => {
   for (const { name, code, valid, refused, answers = {} } of CASES) {
     it(`${name} (${code}): valid values pass`, () => {
       for (const value of valid)
@@ -134,7 +134,7 @@ describe('#2714 value validation per kind and control', () => {
   }
 });
 
-describe('#2714 conditional-text', () => {
+describe('conditional-text', () => {
   it('conditional-text: Yes, No or Not sure only', () => {
     const def = loadVoiceDefinition({
       bank: {
@@ -167,7 +167,7 @@ describe('#2714 conditional-text', () => {
   });
 });
 
-describe('#2714 answer shape and size', () => {
+describe('answer shape and size', () => {
   it('every value needs main, followup and note, and nothing else', () => {
     const code = 'q_9b3091711feb';
     for (const value of [
@@ -185,7 +185,7 @@ describe('#2714 answer shape and size', () => {
     }
   });
 
-  it('S2729-1: a main list with holes is refused, naming the question, never thrown', () => {
+  it('a main list with holes is refused, naming the question, never thrown', () => {
     for (const code of ['q_270322b82284', 'q_ee397d1525e7', 'q_1ae197140bda']) {
       // A hole the JSON parser never makes, and one beside real rows.
       for (const main of [Object.assign([], { length: 1 }), Object.assign(['a'], { 2: 'b' })]) {
@@ -212,7 +212,7 @@ describe('#2714 answer shape and size', () => {
   });
 });
 
-describe('#2714 unknown codes and applying an answer', () => {
+describe('unknown codes and applying an answer', () => {
   it('an unknown question code is refused, naming it', () => {
     expect(checkVoiceAnswer(VOICE_V5, {}, 'q_nope', v('x'))).toMatchObject({
       ok: false,

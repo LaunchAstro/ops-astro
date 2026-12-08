@@ -47,7 +47,7 @@ const PRACTICAL = 'q_f9fc03ee668a';
 // voice-practical-priority-v3, option_map on voice-1-7
 const PRIORITY = 'q_2eb5c221f61d';
 
-describe('#2714 follow-up show rules', () => {
+describe('follow-up show rules', () => {
   it('a follow-up shows on Yes, not on No, Not sure or no answer', () => {
     expect(followupShows(VOICE_V5, { [CREATIVE_AVOID]: a('Yes') }, CREATIVE_AVOID)).toBe(true);
     for (const main of ['No', 'Not sure', '']) {
@@ -90,7 +90,7 @@ describe('#2714 follow-up show rules', () => {
   });
 });
 
-describe('#2714 visible_when (the v5 rule on q_efa94d473048)', () => {
+describe('visible_when (the v5 rule on q_efa94d473048)', () => {
   it('shows only while objections-followup-permission-v3 is Yes', () => {
     expect(questionShows(VOICE_V5, { [PERMISSION]: a('Yes') }, COUNT)).toBe(true);
     expect(questionShows(VOICE_V5, { [PERMISSION]: a('No') }, COUNT)).toBe(false);
@@ -120,7 +120,7 @@ describe('#2714 visible_when (the v5 rule on q_efa94d473048)', () => {
   });
 });
 
-describe('#2714 visible_when chains and their depth', () => {
+describe('visible_when chains and their depth', () => {
   it("a question shows only while its parent shows, so a hidden parent's stale answer opens nothing", () => {
     const def = loadVoiceDefinition(
       bank([
@@ -154,7 +154,7 @@ describe('#2714 visible_when chains and their depth', () => {
   });
 });
 
-describe('#2714 option_map (q_2eb5c221f61d)', () => {
+describe('option_map (q_2eb5c221f61d)', () => {
   it("offers only the priorities whose voice-1-7 reason is ticked, in the bank's order", () => {
     const fast = 'opt_32b04073f74c';
     const location = 'opt_f10827b9b638';
@@ -169,7 +169,7 @@ describe('#2714 option_map (q_2eb5c221f61d)', () => {
   });
 });
 
-describe('#2714 exclusive options (the four v5 questions)', () => {
+describe('exclusive options (the four v5 questions)', () => {
   const cases = [
     {
       name: 'creative-people',
