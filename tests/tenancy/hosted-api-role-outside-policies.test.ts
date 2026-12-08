@@ -1,0 +1,158 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Row security policies outside `public`, on a hosted-shaped database
+// (`hosted-shaped-database.ts`), that
+// `20261209014000_api_roles_outside_public_policies_check.sql` refuses. The
+// API roles hold the platform's own privileges on some tables outside
+// `public` (Realtime's messages, Storage's objects), guarded only by row
+// security, and a migration may write `public`'s rows there and add a policy
+// that lets an API role read them, with no privilege of its own. So a
+// permissive policy for PUBLIC, an API role or a role one is a member of, on
+// a relation outside `public` such a role may use, is refused, but for this
+// repo's three Realtime policies, pinned as written. Plain Postgres, with no
+// API role, passes it.
+
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
+import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
+
+const CHECK = new URL(
+  '../../migrations/20261209014000_api_roles_outside_public_policies_check.sql',
+  import.meta.url,
+);
+
+const ROUTE = 'an API role may reach public through a policy outside public';
+
+const serverUrl = databaseUrlFromEnvironment();
+
+/** Plants `plant` (R being a role made for the case), runs the check, and rolls both back. */
+async function runCheck(db: EmptyDatabase, plant: string, check = readFileSync(CHECK, 'utf8')) {
+  const role = `planted_api_policy_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+  await db.admin.transaction(async (execute) => {
+    await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
+    await execute(check);
+    throw new Error('the migration ran');
+  });
+}
+
+/** A table outside public that anon may read. */
+const TABLE = `create schema R_s; grant usage on schema R_s to anon;
+  create table R_s.t (id int); grant select on R_s.t to anon`;
+
+// eslint-disable-next-line max-lines-per-function -- one hosted database's cases
+describe.skipIf(serverUrl === undefined)('API-role policies outside public', () => {
+  let db: EmptyDatabase;
+
+  beforeAll(async () => {
+    db = await createHostedShapedDatabase('hosted_api_policies');
+  }, 240_000);
+
+  afterAll(async () => {
+    await db?.drop();
+  });
+
+  // Plants are lower case: every capital R is the case's role.
+  it.each([
+    [
+      'a policy for every signed-in user on Realtime messages',
+      `create policy R_p on realtime.messages for select to authenticated using (true)`,
+      'R_p on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
+      'a policy for anon on Realtime messages',
+      `create policy R_p on realtime.messages for all to anon using (true)`,
+      'R_p on realtime.messages, for ALL, to anon',
+    ],
+    [
+      'a policy for a role an API role is a member of',
+      `grant R to authenticated;
+       create policy R_p on realtime.messages for insert to R with check (true)`,
+      'R_p on realtime.messages, for INSERT, to R',
+    ],
+    [
+      'a policy for PUBLIC on a table outside public an API role may read',
+      `${TABLE}; alter table R_s.t enable row level security;
+       create policy R_p on R_s.t using (true)`,
+      'R_p on R_s.t, for ALL, to PUBLIC',
+    ],
+    [
+      'a pinned policy whose condition was changed',
+      `drop policy ops_live_receive on realtime.messages;
+       create policy ops_live_receive on realtime.messages for select to authenticated
+         using (extension = 'broadcast')`,
+      'ops_live_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
+      'a pinned policy given to another role',
+      `alter policy ops_carry_receive on realtime.messages to authenticated, anon`,
+      'ops_carry_receive on realtime.messages, for SELECT, to authenticated, anon',
+    ],
+    [
+      'Realtime messages without row security',
+      `alter table realtime.messages disable row level security`,
+      'realtime.messages without row security',
+    ],
+  ])('fails the check on %s', async (_, plant, hit) => {
+    const error = await runCheck(db, plant).catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(Error);
+    const message = error instanceof Error ? error.message : '';
+    expect(message).toContain(ROUTE);
+    const role = /planted_api_policy_[0-9a-f]{12}/u.exec(message)?.[0] ?? 'R';
+    expect(message).toContain(hit.replaceAll('R', role));
+  });
+
+  // What the check must leave alone.
+  it.each([
+    [
+      'a restrictive policy for anon on Realtime messages, which only narrows',
+      `create policy R_p on realtime.messages as restrictive for select to anon using (false)`,
+    ],
+    [
+      'a policy for PUBLIC on a table outside public no API role may use',
+      `create schema R_s; create table R_s.t (id int); alter table R_s.t enable row level security;
+       create policy R_p on R_s.t using (true)`,
+    ],
+    [
+      'a policy for a role no API role is a member of',
+      `create policy R_p on realtime.messages for select to R using (true)`,
+    ],
+  ])('passes the check with %s', async (_, plant) => {
+    await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
+  });
+
+  it('passes the check as a migrating role that is not a superuser, as hosted postgres is', async () => {
+    await expect(runCheck(db, 'set local session authorization R')).rejects.toThrow(
+      /^the migration ran$/u,
+    );
+  });
+
+  it('passes the check on the migrated database, leaving search_path as found', async () => {
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute('set local search_path = public, pg_catalog');
+        await execute(readFileSync(CHECK, 'utf8'));
+        const [row] = await execute<{ path: string }>(
+          `select current_setting('search_path') as path`,
+        );
+        throw new Error(`the migration ran; search_path ${String(row?.path)}`);
+      }),
+    ).rejects.toThrow('the migration ran; search_path public, pg_catalog');
+  });
+
+  it('passes the check where no API role exists, whatever policy is outside public', async () => {
+    const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const check = readFileSync(CHECK, 'utf8').replaceAll(
+      /\b(anon|authenticated|service_role)\b/gu,
+      `$1${absent}`,
+    );
+    await expect(
+      runCheck(
+        db,
+        `create policy R_p on realtime.messages for select to public using (true)`,
+        check,
+      ),
+    ).rejects.toThrow(/^the migration ran$/u);
+  });
+});
