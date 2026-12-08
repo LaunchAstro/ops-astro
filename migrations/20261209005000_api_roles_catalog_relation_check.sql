@@ -108,16 +108,18 @@ begin
     -- PUBLIC may not read at the start (pg_init_privs, else the default): it
     -- reads as its owner, and on a hosted project the migrating role is a
     -- member of pg_read_all_data. The server records no dependency on its own
-    -- catalogue, so the rule's stored tree names each relation it reads, as
-    -- `:relid <oid>`; a name or constant written there is escaped or stored
-    -- as bytes, so it can't spell one.
+    -- catalogue, so the rule's stored trees, its actions and its condition
+    -- (whose subqueries are checked as the owner too), name each relation it
+    -- reads, as `:relid <oid>`; a name or constant written there is escaped or
+    -- stored as bytes, so it can't spell one.
     select format('%I.%I reads %I.%I as %s', vn.nspname, v.relname, wn.nspname, w.relname,
                   quote_ident(pg_get_userbyid(v.relowner)))
       into hit
       from pg_rewrite r
       join pg_class v on v.oid = r.ev_class
       join pg_namespace vn on vn.oid = v.relnamespace
-      cross join lateral regexp_matches(r.ev_action::text, ':relid (\d+)', 'g') m
+      cross join lateral regexp_matches(r.ev_action::text || ' ' || coalesce(r.ev_qual::text, ''),
+                                        ':relid ([0-9]+)', 'g') m
       join pg_class w on w.oid = m[1]::oid
       join pg_namespace wn on wn.oid = w.relnamespace
       left join pg_init_privs i
