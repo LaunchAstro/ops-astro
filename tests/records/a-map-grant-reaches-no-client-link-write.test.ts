@@ -179,6 +179,19 @@ const editTicket = async (
     : await call(harness.world.api, agentPath('alpha', '/task/update'), body, bearer(via.secret));
 };
 
+/** One write sent by the map-only person, the twin, and each one's credential, in that order. */
+async function answersTo(
+  write: readonly [string, Body],
+  mapped: { readonly token: string; readonly secret: string },
+  twin: { readonly token: string; readonly secret: string },
+): Promise<Readonly<Record<'byMap' | 'byNothing' | 'keyed' | 'keyless', Answer>>> {
+  const byMap = await send(write, { token: mapped.token });
+  const byNothing = await send(write, { token: twin.token });
+  const keyed = await sendWithCredential(mapped.secret, write);
+  const keyless = await sendWithCredential(twin.secret, write);
+  return { byMap, byNothing, keyed, keyless };
+}
+
 describe.skipIf(serverUrl === undefined)("a map's grant and a client's links", () => {
   it("a map-scoped grant, by person or standing credential, reaches none of a client's five link writes and writes nothing", async () => {
     const client = await freshClient('Mapped Client');
@@ -192,15 +205,16 @@ describe.skipIf(serverUrl === undefined)("a map's grant and a client's links", (
     await linkService(client.id, kept);
 
     const map = await created({ fields: { title: unique('Client map') }, taskType: 'map' });
-    const ticket = await created({ fields: { title: unique('Client ticket') }, parentId: map });
+    // A map's client is locked once it has content, so it is filed first.
     await fileFor(map, client.id);
+    const ticket = await created({ fields: { title: unique('Client ticket') }, parentId: map });
     await fileFor(ticket, client.id);
 
     const mapped = await narrowed('mo-map-only', async (tx, who) => {
       await grantTo(tx, who, 'write', { kind: 'record', id: map }, false, 'record');
       await grantTo(tx, who, 'write', { kind: 'record', id: map }, false, 'task');
     });
-    const twin = await narrowed('nil-no-map', async () => undefined);
+    const twin = await narrowed('nil-no-map', () => Promise.resolve());
 
     const writes: readonly (readonly [string, readonly [string, Body]])[] = [
       ['contact link', CONTACT.link(client.id, former)],
@@ -214,23 +228,18 @@ describe.skipIf(serverUrl === undefined)("a map's grant and a client's links", (
     const before = await stored();
     for (const [name, write] of writes) {
       // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
-      const [byMap, byNothing] = [
-        await send(write, { token: mapped.token }),
-        await send(write, { token: twin.token }),
-      ];
-      expect(byMap.status, `${name}: the person is refused`).toBeGreaterThanOrEqual(400);
-      expect(said(byMap), `${name}: the person is answered as one holding nothing`).toEqual(
-        said(byNothing),
+      const answers = await answersTo(write, mapped, twin);
+      expect(answers.byMap.status, `${name}: the person is refused`).toBeGreaterThanOrEqual(400);
+      expect(said(answers.byMap), `${name}: the person is answered as one holding nothing`).toEqual(
+        said(answers.byNothing),
       );
-      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
-      const [keyed, keyless] = [
-        await sendWithCredential(mapped.secret, write),
-        await sendWithCredential(twin.secret, write),
-      ];
-      expect(keyed.status, `${name}: the credential is refused`).toBeGreaterThanOrEqual(400);
-      expect(said(keyed), `${name}: the credential is answered as one holding nothing`).toEqual(
-        said(keyless),
+      expect(answers.keyed.status, `${name}: the credential is refused`).toBeGreaterThanOrEqual(
+        400,
       );
+      expect(
+        said(answers.keyed),
+        `${name}: the credential is answered as one holding nothing`,
+      ).toEqual(said(answers.keyless));
     }
     expect(await stored(), 'nothing written').toEqual(before);
     expect(await linksOf(client.id)).toEqual(links);
