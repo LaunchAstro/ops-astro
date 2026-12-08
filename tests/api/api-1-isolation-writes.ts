@@ -6,7 +6,8 @@
 
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
-import { clientOf, fixture } from './api-1-isolation-world.ts';
+import { clientOf, fixture, label, labelAs, type Name } from './api-1-isolation-world.ts';
+import { foreign } from './api-1-isolation-surfaces.ts';
 
 /** A field write on `record`, at a revision the crossing never reaches. */
 const written = (record: string, fields: Record<string, unknown>): Record<string, unknown> => ({
@@ -43,13 +44,21 @@ export const FIELD_WRITES: Record<string, (record: string) => Record<string, unk
 /** The client each crossing task is linked to, set before the crossing runs. */
 const clientBehind = new Map<string, string>();
 
-/** Notes the client behind each of `tasks`, so a client's facts are crossed at its own record. */
-export async function linkClientsBehind(tasks: readonly string[]): Promise<void> {
-  for (const crossed of tasks) {
+/**
+ * Notes the client behind each named task, so a client's facts are crossed at its own record, and
+ * proves an answer naming that client is caught as a leak (S2680-1).
+ */
+export async function linkClientsBehind(
+  tasks: readonly (readonly [Name, string])[],
+): Promise<void> {
+  for (const [name, crossed] of tasks) {
     // eslint-disable-next-line no-await-in-loop -- one task at a time, one connection
     const client = await clientOf(crossed);
     expect(client, crossed).not.toBeNull();
     clientBehind.set(crossed, client!);
+    labelAs(client!, `<${name} client>`);
+    const leaked = { status: 403, code: 'DELEGATION_OUT_OF_PURPOSE', body: label({ client }) };
+    expect(foreign([leaked], null), `${name}'s client is detectable`).toEqual([name]);
   }
 }
 

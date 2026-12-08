@@ -149,7 +149,10 @@ export function delegationCrossing(): void {
       );
     const before = await claims();
     expect(before).toHaveLength(1);
-    await linkClientsBehind([task.client1, task.client2]);
+    await linkClientsBehind([
+      ['client1', task.client1],
+      ['client2', task.client2],
+    ]);
     const rowsBefore = await writtenRows();
     // And the other person's onboarding, whose ready agent step is a step result's crossing.
     const stepsBefore = await foreignOnboarding();
