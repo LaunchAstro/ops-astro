@@ -63,6 +63,14 @@ export const TRASH_ROWS = [
     meaning: 'The client is archived, so its record does not change',
     source: '#2642',
   },
+  // #2715: a brand voice answer that is not valid for its question, named in the refusal.
+  {
+    code: 'VOICE_ANSWER_REFUSED',
+    status: 422,
+    meaning:
+      'The answer is not valid for its brand voice question, or the question or version is unknown',
+    source: '#2715',
+  },
   // #2644: a person reached through a client must be that client's contact.
   {
     code: 'CONTACT_NOT_OF_THIS_CLIENT',

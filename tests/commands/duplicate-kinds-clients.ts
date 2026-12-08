@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client's own writes in `duplicate-kinds.ts`'s table (C60, #2316, #2209, #2642, #2644),
+// A client's own writes in `duplicate-kinds.ts`'s table (C60, #2316, #2209, #2642, #2644, #2715),
 // spread into `DECLARED`, which is at its line cap. None is task content.
 
 import type { Carry } from './duplicate-kinds.ts';
@@ -18,5 +18,9 @@ export const CLIENT_KINDS: Readonly<
   'record.set_main_contact': {
     carry: 'not carried',
     plant: "a client's main contact, not task content",
+  },
+  'questionnaire.answer': {
+    carry: 'not carried',
+    plant: "a client's brand voice answer, not task content",
   },
 };

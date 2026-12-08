@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// The `agency` preset's `brand_voice` record type (#2715, spec #2712), re-exported by
+// `answers-store.ts`: one json field per question code of the current questionnaire and the
+// questionnaire version, each with no slot and owned by `questionnaire.answer`, so
+// `record.update` writes none of them. Migration `20261208234000_brand_voice_record` writes the
+// same rows for the businesses that kept clients before it.
+
+import type { TenantQuery } from '../tenancy/database.ts';
+import { VOICE_V5, type VoiceDefinition } from './definition.ts';
+
+export const BRAND_VOICE_TYPE_KEY = 'brand_voice';
+/** The link type from a client's record to its one brand voice record. */
+export const BRAND_VOICE_LINK = 'brand_voice';
+/** The field holding the questionnaire version the answers were given against. */
+export const VOICE_VERSION_FIELD = 'questionnaire_version';
+/** The command that owns every field of the type. */
+export const VOICE_ANSWER_OPERATION = 'questionnaire.answer';
+
+/** The questionnaire a client answers now. */
+export const CURRENT_VOICE: VoiceDefinition = VOICE_V5;
+
+/** The type's fields: the version, then one per question, each with its label. */
+export function brandVoiceFields(
+  definition: VoiceDefinition = CURRENT_VOICE,
+): readonly { readonly key: string; readonly label: string }[] {
+  return [
+    { key: VOICE_VERSION_FIELD, label: 'Questionnaire version' },
+    ...definition.questions.map((question) => ({ key: question.code, label: question.prompt })),
+  ];
+}
+
+/**
+ * The preset's brand voice type and its fields, written once per business: a business that
+ * has them already, or makes them at the same moment, changes nothing (a second writer waits
+ * on the type's key, then finds it). The rows are the ones the migration writes.
+ */
+export async function installBrandVoiceType(tx: TenantQuery): Promise<void> {
+  await tx.query(
+    `insert into public.record_types (business_id, id, key, name, origin, retention_class)
+     values ($1, gen_random_uuid(), $2, 'Brand voice', 'preset', 'work')
+     on conflict (business_id, key) do nothing`,
+    [tx.businessId, BRAND_VOICE_TYPE_KEY],
+  );
+  const fields = brandVoiceFields();
+  await tx.query(
+    `insert into public.field_defs
+       (business_id, id, record_type_id, key, label, value_type, slot, write_mode,
+        owning_operation, escalating_operation, visibility_class, searchable,
+        unique_value, origin)
+     select t.business_id, gen_random_uuid(), t.id, f.key, f.label,
+            case when f.key = $5 then 'text' else 'json' end, null, 'operation',
+            array[$6]::text[], null, 'internal', false, false, 'preset'
+       from public.record_types t
+       cross join unnest($3::text[], $4::text[]) as f (key, label)
+      where t.business_id = $1 and t.key = $2
+     on conflict (business_id, record_type_id, key) do nothing`,
+    [
+      tx.businessId,
+      BRAND_VOICE_TYPE_KEY,
+      fields.map((field) => field.key),
+      fields.map((field) => field.label),
+      VOICE_VERSION_FIELD,
+      VOICE_ANSWER_OPERATION,
+    ],
+  );
+}

@@ -91,6 +91,14 @@ export type PrivacyRequest<E> =
       readonly recordId: string;
       readonly contactRecordId: string;
     } & E)
+  // #2715: one brand voice answer, its version, code and value checked by the store.
+  | ({
+      readonly command: 'questionnaire.answer';
+      readonly clientId: string;
+      readonly version: unknown;
+      readonly questionCode: unknown;
+      readonly value: unknown;
+    } & E)
   // #2642: a client's facts, each value checked against its field by the store.
   | ({
       readonly command: 'record.update';

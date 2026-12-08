@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// `questionnaire.get` (#2715, spec #2712): one client's brand voice questionnaire as it stands,
+// spread into `READ_CATALOGUE` through `client-reads.ts`. The definition version, the answers
+// held, what shows and the progress, all from the one rules module the screens use.
+//
+// `questionnaire:read` is asked at that client's party scope inside `serve`, never at the
+// door: the door asks a business read at business scope, and a client person holds the key at
+// their own client only. A business-wide grant reaches every client, a grant at one client
+// that client alone. A caller holding the key at no client is SCOPE_NOT_GRANTED whatever id it
+// sends; one holding it elsewhere is answered NOT_FOUND for a client its grants do not reach,
+// a client of another business and an id naming nothing alike, so a refusal never tells
+// another client's existence. An agent reads it on the agent path only, inside a
+// delegation minted for that client's record (`agent-operations.ts`).
+
+import {
+  checkAuthority,
+  followupShows,
+  heldScopes,
+  isUuid,
+  questionShows,
+  readVoiceAnswers,
+  subjectsOf,
+  voiceProgress,
+  voiceReadiness,
+  VOICE_V5,
+  type TenantQuery,
+  type VoiceAnswersRead,
+} from '../../../core-records/src/index.ts';
+import type { QuestionnaireGetResult } from '../../../core-wire/src/index.ts';
+import { invalid } from '../commands/operands.ts';
+import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
+import type { ReadRow } from './read-row.ts';
+
+export interface QuestionnaireReadOperands {
+  readonly 'questionnaire.get': { readonly clientId: string };
+}
+
+export type { QuestionnaireGetResult };
+
+const CLIENT_FIX = 'Send clientId as a client’s id from client.list.';
+
+/** A caller holding `questionnaire:read` at no client and not business-wide: no id is looked at. */
+const NO_KEY_ANYWHERE = refuseCommand(
+  'SCOPE_NOT_GRANTED',
+  [],
+  ['no live grant covers it', 'ask a holder who may delegate'],
+);
+
+/** The answer `questionnaire.get` gives for answers held: the rules module's view of them. */
+export function questionnaireView(held: VoiceAnswersRead): QuestionnaireGetResult {
+  const definition = VOICE_V5;
+  const { answers } = held;
+  const codes = definition.questions.map((question) => question.code);
+  const progress = voiceProgress(definition, answers);
+  const readiness = voiceReadiness(definition, answers);
+  return {
+    ok: true,
+    questionnaire: {
+      clientId: held.clientId,
+      version: held.version,
+      archived: held.archived,
+      recordId: held.recordId,
+      answers,
+      shows: codes.filter((code) => questionShows(definition, answers, code)),
+      followups: codes.filter((code) => followupShows(definition, answers, code)),
+      progress: {
+        ...progress,
+        required: readiness.required,
+        remaining: readiness.remaining,
+        ready: readiness.ready,
+      },
+    },
+  };
+}
+
+/** The client's questionnaire for a caller holding `questionnaire:read` there, else NOT_FOUND. */
+export async function readQuestionnaire(
+  tx: TenantQuery,
+  reached: boolean,
+  clientId: string,
+): Promise<QuestionnaireGetResult | ReturnType<typeof refuseNotFound>> {
+  if (!reached) return refuseNotFound(['clientId']);
+  const held = await readVoiceAnswers(tx, clientId);
+  return held === undefined ? refuseNotFound(['clientId']) : questionnaireView(held);
+}
+
+export const QUESTIONNAIRE_READS: {
+  readonly 'questionnaire.get': ReadRow<'questionnaire.get'>;
+} = {
+  'questionnaire.get': {
+    identifiers: ['clientId'],
+    parse: ({ clientId }) =>
+      isUuid(clientId)
+        ? { ok: true, operands: { clientId: clientId.toLowerCase() } }
+        : { ok: false, refusal: invalid('clientId', CLIENT_FIX) },
+    spine: false,
+    authority: 'holds-any-grant',
+    outsiderNotFound: true,
+    disclosed: (answer) => ('questionnaire' in answer ? answer.questionnaire.clientId : undefined),
+    async serve(tx, session, { clientId }) {
+      const subjects = subjectsOf(session);
+      const key = { collection: 'questionnaire', action: 'read' } as const;
+      const asked = await checkAuthority(tx, subjects, {
+        ...key,
+        scope: { kind: 'party', id: clientId },
+      });
+      if (asked.ok) return await readQuestionnaire(tx, true, clientId);
+      // Held somewhere else: this client is not theirs, answered as an id naming nothing.
+      return (await heldScopes(tx, subjects, key)).length === 0
+        ? NO_KEY_ANYWHERE
+        : refuseNotFound(['clientId']);
+    },
+  },
+};

@@ -54,6 +54,7 @@ const PINNED_IDENTIFIERS = {
   'preference.read': [],
   'preset.plan': [],
   'privacy.draft_breach_notices': ['incidentId'],
+  'questionnaire.get': ['clientId'],
   'record.get': ['recordId'],
   'review.list': [],
   'review.picture': ['pictureId'],
@@ -222,6 +223,8 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'client.list': BODIES.map(() => null),
   // #2642: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
+  // #2715: a client's id, which none of these bodies carries.
+  'questionnaire.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   // #2703: the business's services take nothing.
   'service.list': BODIES.map(() => null),
   'inbox.read': BODIES.map(() => null),

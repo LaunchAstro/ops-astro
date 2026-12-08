@@ -15,6 +15,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
+import { VOICE_V5 } from '../../packages/core-records/src/voice/index.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { laterBody } from './role-case-automations.ts';
 import type { Target } from './role-case-wayfinder.ts';
@@ -90,6 +91,18 @@ export async function onboardingBody(
     case 'record.set_external_id':
       return {
         body: { recordId: await newClient(context), sourceSystem: 'xero', sourceId: randomUUID() },
+      };
+    // #2715: a fresh client's brand voice questionnaire, read, and one answer saved on it.
+    case 'questionnaire.get':
+      return { body: { clientId: await newClient(context) } };
+    case 'questionnaire.answer':
+      return {
+        body: {
+          clientId: await newClient(context),
+          version: VOICE_V5.version,
+          questionCode: 'q_9b3091711feb',
+          value: { main: 'Made-up Matrix Co', followup: '', note: '' },
+        },
       };
     case 'onboarding.step_result':
       return {

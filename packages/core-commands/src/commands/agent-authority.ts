@@ -254,6 +254,11 @@ async function namedTaskId(
     const clientRecordId = request['clientRecordId'];
     return isUuid(clientRecordId) ? clientRecordId.toLowerCase() : '';
   }
+  // #2715: a brand voice read names its client in `clientId`, checked on that client's record.
+  if (subjectTask === 'party') {
+    const clientId = request['clientId'];
+    return isUuid(clientId) ? clientId.toLowerCase() : '';
+  }
   // A pin names its task through its revision (C35): a stored pin replayed under another
   // task's delegation is judged on the revision's task, never the presenting delegation's.
   if (subjectTask === 'revision') {

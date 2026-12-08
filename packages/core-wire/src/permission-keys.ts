@@ -7,6 +7,9 @@
 // `settings:read`, `session:read`, and `preset:manage`), and `agent:assign`:
 // directing every agent of the business, not only one's own (Assign to AI).
 // `tag:manage` archives and unarchives a tag of the vocabulary (#2209).
+// `questionnaire:read` reads a client's brand voice answers (#2715). Its pair
+// `questionnaire:write` is not grantable here: a client login's acceptance
+// issues it at that client alone (#2723), so no teammate is ever given it.
 // A key added to the catalogue is added here in the same change.
 //
 // Three keys are self-scoped, so they are never granted. Every signed-in person
@@ -42,6 +45,7 @@ const CATALOGUE: Readonly<Record<string, readonly string[]>> = {
   preset: ['manage'],
   privacy: ['manage'],
   proposal: ['comment', 'decide', 'write'],
+  questionnaire: ['read'],
   record: ['decide', 'manage', 'share', 'write'],
   report: ['read', 'share', 'write'],
   review: ['comment', 'decide', 'manage', 'read', 'share', 'write'],

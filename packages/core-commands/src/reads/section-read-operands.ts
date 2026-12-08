@@ -6,10 +6,20 @@
 import type { DocsReadOperands, DocsReadsResult } from './docs-read-operands.ts';
 import type { ReviewReadOperands, ReviewReadsResult } from './review-read-operands.ts';
 import type { TimeReadOperands, TimeReadsResult } from './time-read-operands.ts';
-import type { ClientReadOperands, RecordGetResult, ServiceListResult } from './client-reads.ts';
+import type {
+  ClientReadOperands,
+  QuestionnaireGetResult,
+  RecordGetResult,
+  ServiceListResult,
+} from './client-reads.ts';
 
 export interface SectionReadOperands
   extends ReviewReadOperands, DocsReadOperands, TimeReadOperands, ClientReadOperands {}
 
 export type SectionReadsResult =
-  ReviewReadsResult | DocsReadsResult | TimeReadsResult | RecordGetResult | ServiceListResult;
+  | ReviewReadsResult
+  | DocsReadsResult
+  | TimeReadsResult
+  | RecordGetResult
+  | QuestionnaireGetResult
+  | ServiceListResult;

@@ -151,6 +151,8 @@ export const ADMIN_EXTRA_PAIRS: readonly (readonly [string, Action])[] = [
   ['mandate', 'manage'],
   // MP-14-9, MP-14-6: what agent runs cost, the key catalogue's `finance:read`.
   ['finance', 'read'],
+  // A client's brand voice answers (#2715), read under the owner's and administrators' key.
+  ['questionnaire', 'read'],
   // C35, C57 and Docs, in `cast-section-pairs.ts`.
   ...SECTION_PAIRS,
 ];

@@ -75,6 +75,8 @@ const AGENT_EXCLUDED_BY_DESIGN: ReadonlySet<CommandName> = new Set([
   'record.update',
   // #2644: a client's contacts, reached only under a delegation minted for that client's record.
   ...(['record.create', 'record.link', 'record.unlink', 'record.set_main_contact'] as const),
+  // #2715: a client's brand voice answers, read only under a delegation for that client's record.
+  'questionnaire.get',
 ]);
 const cells = AGENT_OPERATIONS.flatMap((operation) =>
   TOP_LEVEL_FIELDS.map((key) => ({ operation, key })),

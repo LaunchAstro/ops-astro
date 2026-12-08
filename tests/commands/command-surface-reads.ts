@@ -37,6 +37,7 @@ export const DECLARED_READS: string[] = [
   'preference.read',
   'preset.plan',
   'privacy.draft_breach_notices',
+  'questionnaire.get',
   'record.get',
   'review.list',
   'review.picture',

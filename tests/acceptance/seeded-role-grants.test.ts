@@ -72,9 +72,11 @@ describe('the seeded roles', () => {
     expect(asked.length).toBeGreaterThan(0);
     // Bar `operations:manage`, the operator's key (S0-1 G1): the operator cast member holds it
     // alone and no role has it by default, so the seeded admin is no operator. S0-5's gate
-    // commands ask it too, so the operator moves the gate.
+    // commands ask it too, so the operator moves the gate. Bar `questionnaire:write` too, a
+    // client login's own key at its client (#2715): the client answers, never a teammate.
     expect(asked.filter((pair) => !held('admin').includes(pair))).toStrictEqual([
       'operations:manage',
+      'questionnaire:write',
     ]);
   });
 

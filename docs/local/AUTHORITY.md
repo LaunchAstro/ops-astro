@@ -496,7 +496,7 @@ fields and client-audience comments only".
 - **The seed enrols one.** `scripts/local-seed.mjs` adds an entry with
   `role: 'external'` to `.local/synthetic-users.json` and creates its GoTrue
   user (`:661-687`, run at `:820-828`). It gets a login and an acting identity,
-  and no membership and no business grant (`local-seed-roles.ts:145-148`,
+  and no membership and no business grant (`local-seed-roles.ts:148-151`,
   `local-seed.mjs:219-221`). The seed makes no task, so it shares one only when
   rerun with `LOCAL_SEED_SHARE_TASK` naming a task, through `shareRecord` under
   the admin's own `share` grant (`:689-718`, `:857-866`).
@@ -933,7 +933,14 @@ contact is never given a login, a membership or a grant. A client's services
 `serviceRecordId`) are asked at the client the same way, and then the service
 must be one of this business's or the write is `SERVICE_NOT_FOUND`; making a
 service (`record.create` of type `service`) is `record:write` asked of the
-whole business, never an agent's, so a grant held at one client makes none. Reading the
+whole business, never an agent's, so a grant held at one client makes none. A
+client's brand voice answers (#2715) are `questionnaire:write` asked at that
+client's party scope: a client person's, on their own client, issued with the
+client login (#2723) and never through Settings ▸ Access, which offers
+`questionnaire:read` only; `record:write` does not reach them and an agent never
+answers. Reading them (`questionnaire.get`) is `questionnaire:read` at that
+client's party scope, the owner's and administrators' by default, and an agent's
+only under a delegation minted for that client's record. Reading the
 record (`record.get`) asks a live grant of any kind, then whether the caller's
 grants reach that client, as `client.list` does. The business's services, the
 list a client's card picks from (`service.list`, #2703), ask a live grant

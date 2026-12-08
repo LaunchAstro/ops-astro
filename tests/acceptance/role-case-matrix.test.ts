@@ -962,7 +962,10 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           ? probe
           : declaration.name === 'live_correction.request'
             ? { ...probe, ...C80_REQUEST, taskId: sibling.id }
-            : { ...probe, recordId: sibling.id };
+            : // #2715: a brand voice read names its client in `clientId`, never a `recordId`.
+              declaration.name === 'questionnaire.get'
+              ? { ...probe, clientId: sibling.id }
+              : { ...probe, recordId: sibling.id };
       // eslint-disable-next-line no-await-in-loop
       const answer = await harness.asAgent(declaration.name, body, credential);
       observe('agent-after-pickup', table, declaration.name, answer, expected);

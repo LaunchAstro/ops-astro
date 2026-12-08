@@ -6,6 +6,7 @@
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
+import { QUESTIONNAIRE_SURFACE } from './surface-questionnaire.ts';
 
 const RECORD_WRITE = { collection: 'record', targetsExistingRecord: false } as const;
 
@@ -70,6 +71,8 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   // reach that client (as `client.list` answers), never an agent's. Like
   // `client.list` it asks no one collection at the door (`holds-any-grant`).
   read('record.get', 'session', { authority: [] }),
+  // #2715: a client's brand voice answers, asked at that client.
+  ...QUESTIONNAIRE_SURFACE,
   // #2703: the business's services by name, the list a client's card picks
   // from, asked as `client.list` is (`holds-any-grant`), never an agent's.
   read('service.list', 'session', { authority: [] }),

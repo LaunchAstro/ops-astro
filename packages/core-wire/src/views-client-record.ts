@@ -95,4 +95,47 @@ export interface RecordGetResult {
   readonly record: ClientRecordView;
   readonly contacts: readonly RecordContactView[];
   readonly services: readonly RecordServiceView[];
+  /** #2715: the client's brand voice record, through its link; null before the first answer. */
+  readonly brandVoiceRecordId: string | null;
+}
+
+/** #2715: one brand voice answer, in the voice app's shape. */
+export interface VoiceAnswerView {
+  readonly main: string | readonly string[];
+  readonly followup: string;
+  readonly note: string;
+}
+
+/** #2715: answered of total, per section and overall, as the voice app counts it. */
+export interface VoiceProgressView {
+  readonly sections: readonly {
+    readonly section: string;
+    readonly answered: number;
+    readonly total: number;
+  }[];
+  readonly answered: number;
+  readonly total: number;
+  /** Answers needed to submit (80 percent, rounded up) and how many are still to give. */
+  readonly required: number;
+  readonly remaining: number;
+  readonly ready: boolean;
+}
+
+/** #2715: `questionnaire.get`'s answer, one client's brand voice questionnaire as it stands. */
+export interface QuestionnaireGetResult {
+  readonly ok: true;
+  readonly questionnaire: {
+    readonly clientId: string;
+    readonly version: string;
+    /** An archived client's answers read and do not change. */
+    readonly archived: boolean;
+    /** The brand voice record, or null before the first answer. */
+    readonly recordId: string | null;
+    readonly answers: Readonly<Record<string, VoiceAnswerView>>;
+    /** The question codes that show now, in the definition's order; a hidden answer is kept. */
+    readonly shows: readonly string[];
+    /** The question codes whose follow-up box shows now. */
+    readonly followups: readonly string[];
+    readonly progress: VoiceProgressView;
+  };
 }

@@ -126,6 +126,9 @@ export const GRANTS_BY_ROLE: Readonly<
     // owner's and administrators' on install and a member's only where granted.
     ['docs', 'write'],
     ['docs', 'read'],
+    // A client's brand voice answers (#2715) read under `questionnaire:read`, the owner's and
+    // administrators' on install; `questionnaire:write` is a client login's alone.
+    ['questionnaire', 'read'],
   ],
   member: [
     ['task', 'read'],

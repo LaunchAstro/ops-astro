@@ -66,6 +66,7 @@ import {
 } from './prepare.ts';
 import { retainLateHandback } from './agent-late-handback.ts';
 import { contactAgentRows } from './contact-agent.ts';
+import { questionnaireAgentRows } from './questionnaire-agent.ts';
 import { modelCallOperands, type ModelCallOperands } from './model-call-operands.ts';
 import {
   childHandbackOperands,
@@ -143,7 +144,8 @@ export type TypedOperation<O extends object> =
        * Where the check finds its task: the body's lease or record, a revision's, a review's, or
        * the body's `taskId` (a Docs write, which also needs its collection in the delegation).
        */
-      readonly subjectTask: 'client' | 'lease' | 'record' | 'revision' | 'review' | 'task';
+      readonly subjectTask:
+        'client' | 'lease' | 'party' | 'record' | 'revision' | 'review' | 'task';
       /**
        * Under the delegation, on the task the check was made on, or
        * `undefined` when the call named none and the check fell back to the
@@ -888,6 +890,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
   ['run.end', row(RUN_END)],
   ['record.update', row(RECORD_UPDATE)],
   ...contactAgentRows(row),
+  ...questionnaireAgentRows(row),
   ...reviewAgentRows(row),
   ...docsAgentRows(row),
   [

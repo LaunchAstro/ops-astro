@@ -628,6 +628,17 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
         // An onboarding start on bravo's client and a result on bravo's step (C41-A).
         ['onboarding.start', pair('clientId', f.clientId, (id) => START(id))],
         ['onboarding.step_result', pair('recordId', f.stepTaskId, (id) => STEP(id))],
+        // #2715: bravo's client named in an alpha brand voice answer and read.
+        [
+          'questionnaire.answer',
+          pair('clientId', f.clientId, (clientId) => ({
+            clientId,
+            version: 'voice-2026-10-22-v5',
+            questionCode: 'q_9b3091711feb',
+            value: { main: 'An answer never saved', followup: '', note: '' },
+          })),
+        ],
+        ['questionnaire.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         ...automationCells(f),
       );
       // AW-05's answers name the task and the run on it. Bravo's run is the
