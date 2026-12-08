@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2123 first-client gate: the four media upload commands class client-data; with the gate shut, start, parts and complete are refused GATE_SHUT, change no media row and ask the store nothing, and abandon still applies as a stop control, aborting the store upload."
+}

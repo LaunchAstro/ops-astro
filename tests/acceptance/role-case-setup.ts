@@ -14,6 +14,7 @@ import type { Answer } from './world.ts';
 import { FIXED_BODIES } from './role-case-fixed-bodies.ts';
 import { C80_NAMES, c80PositiveBody } from './c80-bodies.ts';
 import { C35_NAMES, c35PositiveBody } from './c35-bodies.ts';
+import { MEDIA_NAMES, mediaPositiveBody } from './media-bodies.ts';
 import { docsBody } from './docs-recipes.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { invitationBody, isInvitation } from './role-case-invitation-bodies.ts';
@@ -59,6 +60,7 @@ export async function tableBody(name: CommandName, context: BodyContext): Promis
   if (isInvitation(name)) return await invitationBody(name, context);
   if (C80_NAMES.has(name)) return await c80PositiveBody(name, context);
   if (C35_NAMES.has(name)) return await c35PositiveBody(name, context);
+  if (MEDIA_NAMES.has(name)) return await mediaPositiveBody(name, context);
   // Docs (#2493): the admin's own folder and page.
   const docs = await docsBody(name, context);
   if (docs !== undefined) return docs;

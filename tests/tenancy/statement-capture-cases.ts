@@ -28,7 +28,7 @@ import {
 } from '../../packages/core-wire/src/surface.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
-import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
+import { executeCommand } from '../acceptance/media-envelope.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   createStatementLog,

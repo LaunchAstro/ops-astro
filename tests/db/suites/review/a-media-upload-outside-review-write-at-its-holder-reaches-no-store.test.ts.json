@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#2123 door matrix: a party-B-only writer naming a client A, another business's or a made-up upload is refused SCOPE_NOT_GRANTED alike; a business-wide writer naming another business's or a made-up one, NOT_FOUND; no review key and an agent credential are refused; nothing is written in either business and the store is asked nothing."
+}

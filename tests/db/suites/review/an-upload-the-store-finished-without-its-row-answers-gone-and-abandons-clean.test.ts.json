@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2123 recovery: an upload the store completed or aborted without its row kept is refused UPLOAD_GONE on completion, then abandoned, its object removed and an absent key counted removed."
+}

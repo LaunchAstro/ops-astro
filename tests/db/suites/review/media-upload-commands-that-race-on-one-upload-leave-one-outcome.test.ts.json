@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2123 races on independent backends queued on the asset lock: two completions make one revision; abandon and complete in either order leave one consistent outcome; parts and abandon in either order leave the upload abandoned with nothing stored."
+}

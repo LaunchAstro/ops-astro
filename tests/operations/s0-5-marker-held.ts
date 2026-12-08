@@ -75,4 +75,17 @@ export const MARKER_HELD: ReadonlySet<string> = new Set([
   // task keeps its revision (a Confirm still on screen names its request instead, #2362).
   'task.request_delete',
   'task.decline_delete',
+  // #2123: a media upload's start, completion and abandon write rows on the task's media
+  // review, which names the task; the task keeps its revision.
+  'media.upload_start',
+  'media.upload_complete',
+  'media.upload_abandon',
 ]);
+
+/** The tables whose rows name a review, which names the task (#2123: a media upload's too). */
+export const ON_A_REVIEW: readonly string[] = [
+  'review_revisions',
+  'review_decisions',
+  'review_astra_reviews',
+  'review_media_assets',
+];

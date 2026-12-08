@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2123 standing judged before the store: a start whose grant is revoked, or whose sign-in ends, while it waits on the review lock opens no upload; parts, complete and abandon signed out while they wait on the asset lock reach no store call; each wait is read from pg_stat_activity."
+}
