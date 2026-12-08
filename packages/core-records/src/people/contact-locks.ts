@@ -95,6 +95,7 @@ export async function isContactOf(
 ): Promise<boolean> {
   const rows = await tx.query(
     `select 1 from public.record_links l
+       -- reads ended links on purpose: with ended, whether the person ever was this client's contact
        join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
       where l.business_id = $1 and l.link_type = 'contact' and l.from_record_id = $2::uuid
         and l.to_record_id = $3::uuid and (l.ended_at is null or $4) and ${NOT_A_MEMBER}
