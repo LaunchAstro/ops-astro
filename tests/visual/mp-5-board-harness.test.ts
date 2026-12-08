@@ -51,11 +51,13 @@ const STATES: Readonly<Record<string, BoardState>> = {
     },
     shows: '.cbd__filters .cbd__tag',
   },
-  // MP-5-4: a filter pressed then undone, so redo is live.
+  // MP-5-4: a filter pressed then undone, so redo is live. The viewer's own
+  // chip narrows the board; the first chip, All tasks, is already on at load
+  // (#2347), so pressing it changes nothing and leaves nothing to undo.
   'MP-5-4': {
     id: 'board-undone',
     reach: async (page) => {
-      await press(page, '.cbd__filters [data-preset]');
+      await press(page, '.cbd__filters [data-preset^="who-"]');
       await press(page, '[data-undo]');
     },
     shows: '[data-redo]:not([disabled])',
