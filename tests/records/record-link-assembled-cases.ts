@@ -271,4 +271,28 @@ export const ASSEMBLED: readonly (readonly [string, string, string, readonly str
     'const read = (col: string, op: string) =>\n  `select ${col} from public.records r where r.deleted_at ${op} null`;',
     [],
   ],
+  [
+    'a parameter after is distinct from, beside an operator from a parameter',
+    'q.ts',
+    'const read = (v: string, op: string) =>\n  `select r.id from public.records r where r.kind is distinct from ${v} and r.deleted_at ${op} null`;',
+    [],
+  ],
+  [
+    "a parameter in an insert's column list",
+    'q.ts',
+    'const write = (col: string, op: string) =>\n  `insert into public.records (id${col}) select id from public.records where deleted_at ${op} null`;',
+    [],
+  ],
+  [
+    "a parameter after from in a call's arguments, and for update after a where",
+    'q.ts',
+    'const read = (col: string, op: string) =>\n  `select extract(epoch from ${col}) from public.records r where r.deleted_at ${op} null for update`;',
+    [],
+  ],
+  [
+    "a parameter in a subquery's table place beside an operator from a parameter",
+    'q.ts',
+    "const read = (table: string, op: string) =>\n  `select r.id from public.records r where r.id in (select l.from_id from ${table} l where l.ended_at ${op} null)`;\nread('record_links', 'is not');",
+    ['q.ts:2'],
+  ],
 ];

@@ -81,45 +81,97 @@ function bindingsOf(tree: unknown, out: string[] = []): string[] {
 /** Whether a node's flag is set. */
 const flag = (node: unknown, key: string): boolean => isTree(node) && node[key] === true;
 
-/** How each name is used: `read` when every use reads a named property and nothing else. */
+/** Wrappers a read passes through unchanged on its way to where it is used. */
+const SEE_THROUGH: ReadonlySet<string> = new Set([
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSNonNullExpression',
+]);
+
+/** The literal parts a value can sit in and stay a value. */
+const LITERALS: ReadonlySet<string> = new Set([
+  'Property',
+  'ObjectExpression',
+  'ArrayExpression',
+  'SpreadElement',
+]);
+
+/**
+ * Whether `node`, held directly by `holder`, is used only as a value there:
+ * an operand, an argument, a template part, an initialiser, a returned value,
+ * an object or array literal's element. Anything else (an assignment or loop
+ * target, a destructuring pattern, a callee, `delete`, `++`) is not.
+ */
+function isValueIn(node: unknown, holder: unknown): boolean {
+  const type = text(holder, 'type') ?? '';
+  const at = (key: string): boolean => child(holder, key) === node;
+  if (
+    ['TemplateLiteral', 'BinaryExpression', 'LogicalExpression', 'ReturnStatement'].includes(type)
+  ) {
+    return true;
+  }
+  if (type === 'ConditionalExpression' || type === 'MemberExpression')
+    return !at('property') || flag(holder, 'computed');
+  if (type === 'CallExpression' || type === 'NewExpression') return !at('callee');
+  if (type === 'VariableDeclarator') return at('init');
+  if (type === 'AssignmentExpression') return at('right');
+  if (type === 'ArrowFunctionExpression') return at('body');
+  if (type === 'Property') return at('value') && !flag(holder, 'computed');
+  return type === 'ArrayExpression' || type === 'SpreadElement';
+}
+
+/**
+ * How each name is used: `read` when every use reads a property (`name.key`,
+ * `name[key]`) as a value, and nothing else. `above` holds the nodes over
+ * `tree`, nearest last.
+ */
 function uses(
   tree: unknown,
   out: Map<string, 'read' | 'other'>,
-  parent?: unknown,
-  grand?: unknown,
+  above: readonly unknown[] = [],
 ): void {
   if (Array.isArray(tree)) {
-    for (const item of tree) uses(item, out, parent, grand);
+    for (const item of tree) uses(item, out, above);
     return;
   }
   if (!isTree(tree)) return;
-  const type = text(tree, 'type');
-  if (type === 'Identifier') {
-    const name = text(tree, 'name') ?? '';
-    const ptype = text(parent, 'type');
-    // Declarations, keys and property names are not uses of a binding.
-    const declared =
-      (ptype === 'VariableDeclarator' && child(parent, 'id') === tree) ||
-      (ptype === 'Property' &&
-        child(parent, 'key') === tree &&
-        !flag(parent, 'computed') &&
-        !flag(parent, 'shorthand')) ||
-      (ptype === 'MemberExpression' &&
-        child(parent, 'property') === tree &&
-        !flag(parent, 'computed'));
-    if (declared) return;
-    const read =
-      ptype === 'MemberExpression' &&
-      child(parent, 'object') === tree &&
-      !(text(grand, 'type') === 'CallExpression' && child(grand, 'callee') === parent) &&
-      !(text(grand, 'type') === 'AssignmentExpression' && child(grand, 'left') === parent) &&
-      !(text(grand, 'type') === 'UpdateExpression') &&
-      !(text(grand, 'type') === 'UnaryExpression' && text(grand, 'operator') === 'delete');
-    if (!read) out.set(name, 'other');
-    else if (!out.has(name)) out.set(name, 'read');
+  if (text(tree, 'type') !== 'Identifier') {
+    for (const value of Object.values(tree)) uses(value, out, [...above, tree]);
     return;
   }
-  for (const value of Object.values(tree)) uses(value, out, tree, parent);
+  const name = text(tree, 'name') ?? '';
+  const parent = above.at(-1);
+  const ptype = text(parent, 'type');
+  // Declarations, keys and property names are not uses of a binding.
+  const declared =
+    (ptype === 'VariableDeclarator' && child(parent, 'id') === tree) ||
+    (ptype === 'Property' &&
+      child(parent, 'key') === tree &&
+      !flag(parent, 'computed') &&
+      !flag(parent, 'shorthand')) ||
+    (ptype === 'MemberExpression' &&
+      child(parent, 'property') === tree &&
+      !flag(parent, 'computed'));
+  if (declared) return;
+  let read = ptype === 'MemberExpression' && child(parent, 'object') === tree;
+  if (read) {
+    // Up through wrappers to where the property's value is used; a value
+    // inside an object or array literal is a value only when the literal is.
+    let node: unknown = parent;
+    let i = above.length - 2;
+    while (SEE_THROUGH.has(text(above[i], 'type') ?? '')) node = above[i--];
+    read = isValueIn(node, above[i]);
+    while (read && LITERALS.has(text(above[i], 'type') ?? '')) {
+      node = above[i--];
+      read =
+        text(node, 'type') === 'Property'
+          ? text(above[i], 'type') === 'ObjectExpression'
+          : isValueIn(node, above[i]);
+    }
+  }
+  if (!read) out.set(name, 'other');
+  else if (!out.has(name)) out.set(name, 'read');
 }
 
 export function program(file: string, source: string): TsNode | undefined {

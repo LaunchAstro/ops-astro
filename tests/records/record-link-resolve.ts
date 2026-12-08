@@ -60,6 +60,23 @@ export function joinedParts(node: TsNode): unknown[] | undefined {
   );
 }
 
+/**
+ * Whether an object literal holds each key once, written out: no spread, no
+ * computed key, no method or accessor, so a key's value is the one written.
+ */
+function isPlain(object: TsNode): boolean {
+  const keys = list(object, 'properties').map((property) =>
+    text(property, 'type') === 'Property' &&
+    text(property, 'kind') === 'init' &&
+    child(property, 'key') !== undefined &&
+    (property as Record<string, unknown>)['computed'] !== true &&
+    (property as Record<string, unknown>)['method'] !== true
+      ? (text(child(property, 'key'), 'name') ?? text(child(property, 'key'), 'value'))
+      : undefined,
+  );
+  return keys.every((key) => key !== undefined) && new Set(keys).size === keys.length;
+}
+
 /** Resolves a module's parts, reading the modules it imports from through `read`. */
 export class Resolver {
   private readonly scopes = new Map<string, Scope | undefined>();
@@ -177,7 +194,8 @@ export class Resolver {
       found === undefined ||
       found.scope !== scope ||
       init?.type !== 'ObjectExpression' ||
-      !scope.stable.has(object)
+      !scope.stable.has(object) ||
+      !isPlain(init)
     ) {
       throw unresolved(object ?? 'a member');
     }

@@ -19,9 +19,10 @@
 //   Outside an array, it is also named when a known text holds a SQL word and
 //   an unknown piece can stand in a table's name: when some choice of an
 //   identifier or nothing for each unknown piece parses that way, or when
-//   Postgres's scanner finds one right after `from`, `join`, `update`, `into`,
-//   `using`, `only` or `table` in a sketch that begins as a statement. It is
-//   cleared otherwise.
+//   Postgres's scanner, comments left out, finds one where a table's name
+//   begins in a list of tables (after `from`, `join`, `update`, `into`,
+//   `using`, `only`, `table`, a comma, a schema's `.` or a bracket of the
+//   list) in a sketch that begins as a statement. It is cleared otherwise.
 // The code of an unknown piece is read for queries of its own. The limit:
 // SQL text carried through code this reader does not resolve (a function
 // declaration, a method, another package, an arrow used with unknown

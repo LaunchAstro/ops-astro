@@ -87,7 +87,7 @@ export function tableUnknown(sql: string, mark: string): boolean {
   });
 }
 
-/** The words a statement begins with, and those a table's name follows. */
+/** The words a statement begins with, those that open a list of tables, and those that end one. */
 const STATEMENT = new Set([
   'select',
   'with',
@@ -98,24 +98,81 @@ const STATEMENT = new Set([
   'copy',
   'table',
 ]);
-const BEFORE_TABLE = new Set(['from', 'join', 'update', 'into', 'using', 'only', 'table']);
+const OPENS = new Set(['from', 'join', 'update', 'into', 'using', 'only', 'table']);
+const ENDS = new Set([
+  'where',
+  'on',
+  'set',
+  'values',
+  'group',
+  'having',
+  'order',
+  'limit',
+  'offset',
+  'fetch',
+  'for',
+  'window',
+  'union',
+  'intersect',
+  'except',
+  'returning',
+  'select',
+  ';',
+]);
+/** Where a table's name can begin inside an open list: after these, a name is a table, not an alias. */
+const NAME_AFTER = new Set([...OPENS, ',', '(', '.']);
+/** A bracket opened after these, in an open list, holds tables too: `from (`, `only (`, `, (`. */
+const KEEPS_OPEN = new Set(['from', 'join', 'only', ',', '(']);
+
+/** Whether a word opens a list of tables here, not `is distinct from` or `for update`. */
+const opens = (word: string, before: string | undefined): boolean =>
+  OPENS.has(word) &&
+  !(word === 'from' && before === 'distinct') &&
+  !(word === 'update' && ['for', 'key', 'do'].includes(before ?? ''));
 
 /**
- * Whether a sketch that begins as a statement has a placeholder right after
- * a word a table's name follows (`from`, `join`, `update`, `into`, `using`,
- * `only`, `table`): read by Postgres's scanner, so a sketch the parser
- * cannot read whole still places its table (#2695, D2695-7).
+ * Whether a sketch that begins as a statement holds a placeholder where a
+ * table's name begins in a FROM, a join, an update, an insert's INTO or a
+ * USING: right after the word that opens the list, a comma, a schema's `.`
+ * or a bracket of the list, so a schema, a quoted schema, `only (`, a comma
+ * or a comment before it changes nothing. Read with Postgres's scanner,
+ * comments left out, so a sketch the parser cannot read still places its
+ * table (#2695, D2695-7, S2726-3, S2726-4). Each bracket keeps its own list:
+ * a column list, a call's arguments and a condition's brackets hold none,
+ * and a list opens only in a statement or subquery, never in a call's
+ * arguments (`extract(epoch from x)`).
  */
-export function tableAfterWord(sql: string, mark: string): boolean {
-  let tokens: readonly { readonly text: string }[];
+export function tableInList(sql: string, mark: string): boolean {
+  let tokens: readonly { readonly text: string; readonly tokenName?: string }[];
   try {
     tokens = scanSync(sql).tokens;
   } catch {
     return false;
   }
-  const words = tokens.map((token) => token.text.toLowerCase());
-  if (!STATEMENT.has(words[0] ?? '')) return false;
-  return words.some(
-    (word, i) => i > 0 && word.includes(mark) && BEFORE_TABLE.has(words[i - 1] ?? ''),
-  );
+  const words = tokens
+    .filter((token) => !['SQL_COMMENT', 'C_COMMENT'].includes(token.tokenName ?? ''))
+    .map((token) => token.text.toLowerCase());
+  if (!STATEMENT.has(words.find((word) => word !== '(') ?? '')) return false;
+  // One entry per bracket: whether it is a statement and whether a list of tables is open in it.
+  const levels: { query: boolean; open: boolean }[] = [{ query: true, open: false }];
+  for (const [i, word] of words.entries()) {
+    const level = levels.at(-1) as { query: boolean; open: boolean };
+    const before = words[i - 1];
+    if (word.includes(mark)) {
+      if (level.open && NAME_AFTER.has(before ?? '')) return true;
+    } else if (word === '(') {
+      const table = level.open && KEEPS_OPEN.has(before ?? '');
+      levels.push({ query: table, open: table });
+    } else if (word === ')') {
+      if (levels.length > 1) levels.pop();
+    } else if (STATEMENT.has(word) && before === '(' && i > 0) {
+      level.query = true;
+      level.open = OPENS.has(word) && word !== 'select';
+    } else if ((level.query || level.open) && opens(word, before)) {
+      level.open = true;
+    } else if (ENDS.has(word)) {
+      level.open = false;
+    }
+  }
+  return false;
 }

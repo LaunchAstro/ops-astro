@@ -6,7 +6,7 @@
 // read record_links.
 
 import { parseSync } from 'libpg-query';
-import { tableAfterWord } from './record-link-places.ts';
+import { tableInList } from './record-link-places.ts';
 import {
   isGrown,
   joinedParts,
@@ -168,5 +168,5 @@ export function partlyKnown(
     all.map((piece, i) => (isKnown(piece) ? piece : { texts: [`${mark}${i}`] })),
     mark,
   );
-  return everyName?.some((each) => tableAfterWord(each, mark)) === true ? 'table' : undefined;
+  return everyName?.some((each) => tableInList(each, mark)) === true ? 'table' : undefined;
 }
