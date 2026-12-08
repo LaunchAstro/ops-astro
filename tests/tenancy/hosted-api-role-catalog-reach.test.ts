@@ -24,9 +24,9 @@ const CHECK = new URL(
   '../../migrations/20261209005000_api_roles_catalog_relation_check.sql',
   import.meta.url,
 );
-const ROUTE = 'an API role may reach public through a pg_catalog relation the server withholds';
+const ROUTE = 'an API role may reach public through a catalogue relation the server withholds';
 const VIEW_ROUTE =
-  'an API role may reach public through a view of a pg_catalog relation the server withholds';
+  'an API role may reach public through a view of a catalogue relation the server withholds';
 
 /** A planted role's mark: a capital R standing alone or before `_`. */
 const PLANTED = /\bR(?=\b|_)/gu;
