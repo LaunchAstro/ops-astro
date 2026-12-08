@@ -136,7 +136,7 @@ begin
                                'public.ops_live_may_receive(text)', 'ops_live_may_receive(text)'))
      limit 1;
     if hit is not null then
-      raise exception 'an API role may reach public through a grant naming it'
+      raise exception 'an API role may reach public through a privilege naming it'
         using detail = hit;
     end if;
 

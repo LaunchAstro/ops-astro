@@ -307,7 +307,7 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
        alter table R_s.c owner to R; revoke all on R_s.c from R; grant R to anon`,
     ],
     [
-      'a grant naming it',
+      'a privilege naming it',
       'on a partition in another schema of a public table',
       `create table public.R_pt (id int) partition by list (id); create schema R_s;
        create table R_s.p1 partition of public.R_pt for values in (1);
@@ -327,7 +327,7 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
        grant select, truncate on public.businesses to public`,
     ],
     [
-      'a grant naming it',
+      'a privilege naming it',
       'on a public table with aclexplode shadowed on the search path',
       `create function public.aclexplode(aclitem[])
          returns table (grantor oid, grantee oid, privilege_type text, is_grantable boolean)
@@ -354,7 +354,7 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
       'alter default privileges grant select, truncate on tables to public; set local role R',
     ],
     [
-      'a grant naming it',
+      'a privilege naming it',
       "in the migrating role's defaults behind a set role",
       'alter default privileges grant select, truncate on tables to anon; set local role R',
     ],
