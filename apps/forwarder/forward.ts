@@ -76,6 +76,7 @@ function signalOf({ kind, scope, weight }: Row): SecuritySignal | undefined {
     case 'authority-changed':
       return { kind, business: scope };
     case 'secret-scan-failed':
+    case 'login-in-two-businesses':
       return { kind };
     default:
       return undefined;
