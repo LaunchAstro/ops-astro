@@ -17,16 +17,28 @@ const sourcesOf = (roots: readonly string[]): string[] =>
       .map((file) => `${root}/${file}`),
   );
 
-// The one re-spelt refusal let through, by its file and its exact call: #2717's second factor in
-// sign-in re-spells a refusal that is not a standing code and drops its names. #2815 makes it
-// `refuse(context, verified)` (a hardened sign-in piece) and removes this exception.
+// The one re-spelt refusal let through, by its file and its exact statement as code: #2717's second
+// factor in sign-in re-spells a refusal that is not a standing code and drops its names. #2815
+// makes it `refuse(context, verified)` (a hardened sign-in piece) and removes this exception.
 const RESPELT = {
   file: 'apps/api/sign-in-routes.ts',
-  call: 'refuseCommand(verified.code, [], verified.fixes)',
+  statement: 'return refuse(context, refuseCommand(verified.code, [], verified.fixes));',
 };
-/** The text with the exception's one call taken out, in its own file alone. */
+const stripComments = (text: string): string => text.replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '');
+/** How many lines of `text` are the exception's statement alone. */
+const statements = (text: string): number =>
+  text.split('\n').filter((line) => line.trim() === RESPELT.statement).length;
+/**
+ * The text with the exception's statement taken out: in its own file alone, and only when that
+ * file holds it once, as code. A copy in a comment or a second copy leaves the text whole.
+ */
 const unexcepted = (file: string, text: string): string =>
-  file === RESPELT.file ? text.replace(RESPELT.call, '') : text;
+  file === RESPELT.file && statements(text) === 1 && statements(stripComments(text)) === 1
+    ? text
+        .split('\n')
+        .filter((line) => line.trim() !== RESPELT.statement)
+        .join('\n')
+    : text;
 
 describe('CQ-5 the source', () => {
   it('CQ-5 one refusal type: the register declares the only shape with a code and a refusal flag', () => {
@@ -103,11 +115,6 @@ describe('CQ-5 the source', () => {
     const rebuilt = /refuseCommand\((?:[^()]|\([^()]*\))*?\.refusal\.(?:code|names|fixes)\b/u;
     const converts = (t: string) => named.test(t) || respelled.test(t) || rebuilt.test(t);
     expect(texts.filter(([f, t]) => converts(unexcepted(f, t))).map(([f]) => f)).toEqual([]);
-    // The exception is still in use, and it lets through that one call in that one file alone:
-    // the same call in another file, or a second one in that file, is caught.
-    expect(texts.find(([f]) => f === RESPELT.file)?.[1]).toContain(RESPELT.call);
-    expect(converts(unexcepted('apps/api/answers.ts', RESPELT.call))).toBe(true);
-    expect(converts(unexcepted(RESPELT.file, `${RESPELT.call};\n${RESPELT.call}`))).toBe(true);
     // The rebuild CQ-5's first head had in `shares.ts` is caught.
     const planted = "refusal: refuseCommand('SCOPE_NOT_GRANTED', [], authorised.refusal.fixes)";
     expect(converts(planted)).toBe(true);
@@ -118,5 +125,25 @@ describe('CQ-5 the source', () => {
     const rebuilt =
       /refusal:\s*refuseCommand\(\s*'SCOPE_NOT_GRANTED',\s*\[\],\s*authorised\.refusal\.fixes\)/u;
     expect(rebuilt.test(source)).toBe(false);
+  });
+});
+
+describe('CQ-5 the source', () => {
+  it('the one re-spelt refusal let through is that statement, as code, in that file alone', () => {
+    // Still in use as code (S2816-1): a copy left only in a comment does not keep it alive.
+    const source = readFileSync(RESPELT.file, 'utf8');
+    expect(statements(stripComments(source))).toBe(1);
+    expect(unexcepted(RESPELT.file, source)).not.toContain(RESPELT.statement);
+    // In another file, twice, in a comment or in a string, nothing is taken out, so it is caught.
+    const fixed = 'return refuse(context, verified);';
+    for (const [file, text] of [
+      ['apps/api/answers.ts', RESPELT.statement],
+      [RESPELT.file, `${RESPELT.statement}\n${RESPELT.statement}`],
+      [RESPELT.file, `// ${RESPELT.statement}\n${fixed}`],
+      [RESPELT.file, `/*\n${RESPELT.statement}\n*/\n${fixed}`],
+      [RESPELT.file, `const kept = '${RESPELT.statement}';\n${fixed}`],
+    ] as const) {
+      expect(unexcepted(file, text)).toBe(text);
+    }
   });
 });
