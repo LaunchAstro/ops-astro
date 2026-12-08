@@ -137,8 +137,13 @@ export async function guardState(db: FreshDatabase): Promise<Snapshot> {
 /**
  * A fresh database with local-seed's cast on it, its files under a temporary root.
  * `users`, when given, is the sign-ins file auth:seed would have left before it.
+ * `confirm: false` leaves the new database unconfirmed, so local-seed refuses it.
  */
-export async function openCast(part: string, users?: readonly object[]): Promise<Cast> {
+export async function openCast(
+  part: string,
+  users?: readonly object[],
+  confirm = true,
+): Promise<Cast> {
   const db = await createFreshDatabase({ part });
   const root = mkdtempSync(join(tmpdir(), 'sr1-seed-'));
   for (const dir of ['scripts', 'scripts/local', '.local']) mkdirSync(join(root, dir));
@@ -158,7 +163,7 @@ export async function openCast(part: string, users?: readonly object[]): Promise
   if (users !== undefined) {
     writeFileSync(join(local, 'synthetic-users.json'), JSON.stringify(users), { mode: 0o600 });
   }
-  const cast = runSeed(join(root, 'scripts/local-seed.mjs'), { admin: db, local, confirm: true });
+  const cast = runSeed(join(root, 'scripts/local-seed.mjs'), { admin: db, local, confirm });
   expect(cast.status, cast.out).toBe(0);
   return { db, root, local, business: (await businessOf(db, 'alpha')) as BusinessId };
 }
