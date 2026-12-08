@@ -7,8 +7,9 @@
 // records, so an API role reads no relation outside `public` (`pg_catalog` and
 // `information_schema` aside) unless the hosted platform owns it: a superuser
 // other than the migrating role, or a role the migrating role is no member
-// of. Realtime's messages, which `authenticated` reads and writes, is the one
-// named exception. Plain Postgres, with no API role, passes it.
+// of. Two named exceptions: Realtime's messages, which `authenticated` reads
+// and writes, and what the `pg_stat_statements` extension grants as it
+// installs (`pg_init_privs`). Plain Postgres, with no API role, passes it.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -103,6 +104,19 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
        grant Q to R; grant usage on schema R_s to R; set local session authorization R`,
       'anon SELECT on R_s.t, owned by Q',
     ],
+    [
+      'pg_stat_statements, with a grant beyond what the extension installs',
+      `create schema R_s; create extension pg_stat_statements schema R_s;
+       grant select on R_s.pg_stat_statements to anon`,
+      'anon SELECT on R_s.pg_stat_statements, owned by',
+    ],
+    [
+      'another extension, for a grant its install records',
+      `create schema R_s; create extension hstore schema R_s;
+       create table R_s.t (id int); grant select on R_s.t to public;
+       alter extension hstore add table R_s.t`,
+      'PUBLIC SELECT on R_s.t, owned by',
+    ],
   ])('fails the check on %s', async (_, plant, hit) => {
     const error = await runCheck(db, plant).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
@@ -131,6 +145,10 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
     [
       'Realtime messages, read and written by authenticated, as the platform grants',
       'grant select, insert on realtime.messages to authenticated',
+    ],
+    [
+      'pg_stat_statements as the extension installs it, PUBLIC reading its two views',
+      'create schema R_s; create extension pg_stat_statements schema R_s',
     ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
