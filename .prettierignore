@@ -197,3 +197,7 @@ tests/web/a-dock-switch-keeps-no-earlier-persons-words-or-writes-proof.test.tsx
 # The voice app's v5 question bank, copied byte for byte from voice-generator at e7f9870 (#2714);
 # tests/records/voice-bank-digest.test.ts holds its digest.
 packages/core-records/src/voice/questionnaire-v5.json
+# The voice app's website onboarding bank and its two fictional samples, copied from voice-generator
+# at 0cef403 (#2732); tests/records/website-onboarding-digest.test.ts holds the bank's digest.
+packages/core-records/src/voice/website-onboarding-v1.json
+tests/records/website-onboarding-samples/*.json
