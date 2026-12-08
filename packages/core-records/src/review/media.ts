@@ -210,7 +210,7 @@ export async function startMediaUpload<R>(
   const holder = await holderOfTask(tx, input.taskId);
   if (holder === undefined) return mediaRefusal('NOT_FOUND');
   const review = await lockMediaReview(tx, input.taskId, holder.partyId, writer);
-  // #2123: planted off for the red head: the review's holder is not asked again.
+  if (review.partyId !== holder.partyId) return mediaRefusal('NOT_FOUND');
   const judged = await judge(review);
   if (judged !== undefined) return { judged } as JudgedOf<R>;
   const assetId = randomUUID();
