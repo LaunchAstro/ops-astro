@@ -19,6 +19,11 @@ import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 /** #2678's check, run again by the cases that plant reach that names no API role. */
 const REACH = new URL('../../migrations/20261208150000_api_roles_reach_check.sql', import.meta.url);
+/** #2682's check, which refuses every one of those routes again (`hosted-api-role-indirect-reach.test.ts`). */
+const INDIRECT = new URL(
+  '../../migrations/20261208170000_api_roles_indirect_reach_check.sql',
+  import.meta.url,
+);
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -174,14 +179,18 @@ describe.skipIf(serverUrl === undefined)('API-role reach into public, hosted-sha
        revoke all on public.R_t from R; grant R to anon with admin true, inherit false, set false`,
     ],
   ])('fails the reach check through %s, %s', async (route, _, plant) => {
-    const role = `planted_api_reach_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
-    await expect(
-      db.admin.transaction(async (execute) => {
-        await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
-        await execute(readFileSync(REACH, 'utf8'));
-        throw new Error('the migration ran');
-      }),
-    ).rejects.toThrow(`an API role may reach public through ${route}`);
+    for (const check of [REACH, INDIRECT]) {
+      const role = `planted_api_reach_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+      // eslint-disable-next-line no-await-in-loop -- one at a time: plants change shared objects
+      await expect(
+        db.admin.transaction(async (execute) => {
+          await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
+          await execute(readFileSync(check, 'utf8'));
+          throw new Error('the migration ran');
+        }),
+        check.pathname,
+      ).rejects.toThrow(`an API role may reach public through ${route}`);
+    }
   });
 
   it('passes the reach check on the migrated database with nothing planted', async () => {

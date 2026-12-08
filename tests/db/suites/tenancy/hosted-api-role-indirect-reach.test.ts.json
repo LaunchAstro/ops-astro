@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "with a hosted project's default grants in place before the migrations, the indirect reach check refuses each route into public around the reach check (views, materialized views and rules elsewhere over public, security definer routines an API role may run whose owner reaches public, membership in the owner of a checked relation's schema or of a function, type or collation public depends on or its schema, REPLICATION, pg_monitor and pg_read_all_stats, defaults to PUBLIC or an API role by any role a migration may act as), leaves the platform's superuser's definers and defaults alone, passes on the migrated database leaving search_path as found, and passes where no API role exists"
+}
