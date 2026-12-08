@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Reach into `public` through a `pg_catalog` relation, on a database shaped as
+// a hosted project (`hosted-shaped-database.ts`). `pg_statistic` holds sampled
+// values of every analysed column (most common values, histogram bounds),
+// whatever the grants on the table they came from; the server keeps it, and
+// the columns of `pg_subscription` that hold a connection string, from
+// everyone but their owner. A grant on such a relation, or on a column of one,
+// to an API role (`anon`, `authenticated`, `service_role`) or a role one is a
+// member of shows `public`'s rows around every grant and policy on them, and
+// so does a grant to PUBLIC beyond what the server started with
+// (`pg_init_privs`, else the default). Only a superuser can make one, so each
+// case is planted as one, then rolled back.
+
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
+import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
+
+const CHECK = new URL(
+  '../../migrations/20261209005000_api_roles_catalog_relation_check.sql',
+  import.meta.url,
+);
+const ROUTE = 'an API role may reach public through a pg_catalog relation the server withholds';
+
+/** A planted role's mark: a capital R standing alone or before `_`. */
+const PLANTED = /\bR(?=\b|_)/gu;
+
+const serverUrl = databaseUrlFromEnvironment();
+
+/** What the check raised, or `the migration ran` when it passed. */
+async function outcome(db: EmptyDatabase, plant: string, check = readFileSync(CHECK, 'utf8')) {
+  const failure = await db.admin
+    .transaction(async (execute) => {
+      await execute(plant);
+      await execute(check);
+      throw new Error('the migration ran');
+    })
+    .catch((error: unknown) => error);
+  const { message, detail } = failure as { message?: string; detail?: string };
+  return { message: String(message), detail: String(detail) };
+}
+
+// eslint-disable-next-line max-lines-per-function -- one hosted database's cases
+describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog relations', () => {
+  let db: EmptyDatabase;
+
+  beforeAll(async () => {
+    db = await createHostedShapedDatabase('hosted_api_catalog');
+  }, 240_000);
+
+  afterAll(async () => {
+    await db?.drop();
+  });
+
+  // Plants are lower case: every capital R standing alone or before `_` names
+  // a role made for the case. Each
+  // refusal names the relation (or column) and the role in its detail.
+  it.each([
+    [
+      'SELECT on pg_statistic to an API role',
+      'grant select on pg_catalog.pg_statistic to anon',
+      ['pg_catalog.pg_statistic', 'SELECT', 'anon'],
+    ],
+    [
+      'any other privilege on pg_statistic to an API role',
+      'grant update on pg_catalog.pg_statistic to service_role',
+      ['pg_catalog.pg_statistic', 'UPDATE', 'service_role'],
+    ],
+    [
+      'a column of pg_statistic to an API role',
+      'grant select (stavalues1) on pg_catalog.pg_statistic to authenticated',
+      ['pg_catalog.pg_statistic.stavalues1', 'SELECT', 'authenticated'],
+    ],
+    [
+      'a relation the server shows everyone, for a privilege it does not, to an API role',
+      'grant select, insert on pg_catalog.pg_description to anon',
+      ['pg_catalog.pg_description', 'anon'],
+    ],
+    [
+      'pg_statistic to a role an API role is a member of',
+      'create role R nologin; grant select on pg_catalog.pg_statistic to R; grant R to service_role',
+      ['pg_catalog.pg_statistic', 'SELECT', 'R', 'service_role'],
+    ],
+    [
+      'pg_statistic to a role an API role joins with neither SET nor INHERIT',
+      `create role R nologin; grant select on pg_catalog.pg_statistic to R;
+       grant R to anon with admin true, inherit false, set false`,
+      ['pg_catalog.pg_statistic', 'R', 'anon'],
+    ],
+    [
+      'pg_statistic to a role an API role is a member of through another',
+      `create role R nologin; create role R_mid nologin; grant select (stanullfrac) on pg_catalog.pg_statistic to R;
+       grant R to R_mid; grant R_mid to authenticated`,
+      ['pg_catalog.pg_statistic.stanullfrac', 'R', 'authenticated'],
+    ],
+    [
+      'pg_statistic to PUBLIC',
+      'grant select on pg_catalog.pg_statistic to public',
+      ['pg_catalog.pg_statistic', 'SELECT', 'PUBLIC'],
+    ],
+    [
+      "pg_subscription's connection string to PUBLIC, beyond its other columns",
+      'grant select (subconninfo) on pg_catalog.pg_subscription to public',
+      ['pg_catalog.pg_subscription.subconninfo', 'SELECT', 'PUBLIC'],
+    ],
+    [
+      'a privilege PUBLIC did not start with, on a relation it may read',
+      'grant insert on pg_catalog.pg_description to public',
+      ['pg_catalog.pg_description', 'INSERT', 'PUBLIC'],
+    ],
+    [
+      'a relation the server did not start with, to PUBLIC',
+      `set local allow_system_table_mods = on;
+       create table pg_catalog.R_t (id int); grant select on pg_catalog.R_t to public`,
+      ['pg_catalog.R_t', 'SELECT', 'PUBLIC'],
+    ],
+  ])('fails the check on %s', async (_, plant, named) => {
+    const role = `planted_api_catalog_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const { message, detail } = await outcome(db, plant.replaceAll(PLANTED, role));
+    expect(message).toBe(ROUTE);
+    for (const name of named) expect(detail).toContain(name.replaceAll(PLANTED, role));
+  });
+
+  it('passes the check on the migrated database with nothing planted', async () => {
+    const failure = await db.admin
+      .transaction(async (execute) => {
+        await execute(readFileSync(CHECK, 'utf8'));
+        const [row] = await execute<{ path: string }>(
+          `select current_setting('search_path') as path`,
+        );
+        throw new Error(`the migration ran; search_path ${String(row?.path)}`);
+      })
+      .catch((error: unknown) => error);
+    expect(String((failure as Error).message)).toBe(
+      'the migration ran; search_path "$user", public',
+    );
+  });
+
+  it('puts back the search_path a migration before it set', async () => {
+    const failure = await db.admin
+      .transaction(async (execute) => {
+        await execute('set local search_path = public, pg_catalog');
+        await execute(readFileSync(CHECK, 'utf8'));
+        const [row] = await execute<{ path: string }>(
+          `select current_setting('search_path') as path`,
+        );
+        throw new Error(`the migration ran; search_path ${String(row?.path)}`);
+      })
+      .catch((error: unknown) => error);
+    expect(String((failure as Error).message)).toBe(
+      'the migration ran; search_path public, pg_catalog',
+    );
+  });
+
+  it.each([
+    [
+      'PUBLIC losing what the server gave it',
+      'revoke select on pg_catalog.pg_description from public',
+    ],
+    [
+      'a role no API role is a member of',
+      'create role R nologin; grant select on pg_catalog.pg_statistic to R',
+    ],
+    ['an API role a member of nothing new', 'create role R nologin; grant anon to R'],
+  ])('passes the check on %s', async (_, plant) => {
+    const role = `planted_api_catalog_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const { message } = await outcome(db, plant.replaceAll(PLANTED, role));
+    expect(message).toBe('the migration ran');
+  });
+
+  it('passes the check where no API role exists, whatever PUBLIC holds', async () => {
+    const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const text = readFileSync(CHECK, 'utf8').replaceAll(
+      /\b(anon|authenticated|service_role)\b/gu,
+      `$1${absent}`,
+    );
+    const { message } = await outcome(
+      db,
+      `grant select on pg_catalog.pg_statistic to public;
+       grant select (subconninfo) on pg_catalog.pg_subscription to public`,
+      text,
+    );
+    expect(message).toBe('the migration ran');
+  });
+});
