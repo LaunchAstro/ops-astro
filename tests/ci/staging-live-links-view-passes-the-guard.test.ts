@@ -13,7 +13,9 @@
 // role, and has rights on no guarded table but `record_links`; any other view
 // over a guarded table still refuses. The guard watches inserts and updates
 // only, so a delete through `delete_record_links`, which runs as the link
-// path, is judged exactly as the app's own delete is: not at all.
+// path, is judged exactly as the app's own delete is: not at all. An update by
+// `end_contact_link`, which also runs as the link path, is judged as the link
+// path's, which is neither the database owner nor a superuser.
 //
 // Each refusal case changes the database in one transaction that is always
 // rolled back, so the next case starts from the migrated database again.
@@ -22,7 +24,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createFreshDatabase, type FreshDatabase } from '../support/fresh-database.ts';
 import { markMadeUp, productionSigns } from '../../scripts/ops/made-up-only.ts';
-import { insertBusiness } from '../identity/fixture.ts';
+import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';
 import { serverUrl } from './staging-no-production-data.fixture.ts';
 
 const VIEW = 'a view over a private table runs as a role other than the app role';
@@ -78,6 +80,7 @@ const REFUSED: readonly (readonly [string, readonly string[], readonly string[]]
 let db: FreshDatabase;
 let business: string;
 let ends: readonly [string, string];
+let actor: string;
 
 /** The signs after `change`, read in the same transaction, which is then rolled back. */
 async function signsAfter(change: readonly string[]): Promise<string[]> {
@@ -121,6 +124,10 @@ beforeAll(async () => {
       [business, id, type],
     );
   }
+  actor = await db.app.withBusiness(
+    business,
+    async (tx) => await insertActor(tx, await insertPerson(tx, 'guard case')),
+  );
   await markMadeUp(db.admin, [business]);
 }, 60_000);
 
@@ -164,6 +171,26 @@ describe.skipIf(serverUrl === undefined)('S0-1 the live links view and the made-
           and t.tgfoid = to_regprocedure('ops_astro_made_up.guard()')`,
     );
     expect(row).toEqual({ events: 'insert update ' });
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('S0-1 the link path writing for the app', () => {
+  it('a contact link the app ends through end_contact_link, which runs as the link path, passes', async () => {
+    const ended = await db.app.withBusiness(business, async (tx) => {
+      const id = randomUUID();
+      await tx.query(
+        `insert into public.live_record_links
+           (business_id, id, link_type, from_record_id, to_record_id)
+         values ($1, $2, 'contact', $3, $4)`,
+        [tx.businessId, id, ends[0], ends[1]],
+      );
+      return await tx.query<{ readonly ended: boolean }>(
+        'select public.end_contact_link($1::uuid, $2::uuid) as ended',
+        [id, actor],
+      );
+    });
+    expect(ended).toEqual([{ ended: true }]);
+    expect(await productionSigns(db.admin)).toStrictEqual([]);
   });
 });
 

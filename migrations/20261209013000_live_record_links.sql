@@ -15,7 +15,13 @@
 --     column. The application reads and writes links only through it. It is
 --     a plain view of one table, so Postgres updates it in place: an insert,
 --     update or delete through it lands on `record_links`, under its triggers,
---     checks and row security, and can only meet a live link.
+--     checks and row security, and can only meet a live link. It is
+--     checked locally: a row written through it must stay in it, so no
+--     insert, update or upsert through it makes, changes or answers an ended
+--     link.
+--   * `public.end_contact_link(link_id, actor_id)`: ends one live contact
+--     link in the caller's business, naming who ended it. The one way the
+--     application ends a link, since the view takes no ended row.
 --   * `public.contact_link_history(client_id, person_id)`: every contact link
 --     between that client and that person in the caller's business, ended
 --     ones included. The only way the application sees an ended link.
@@ -40,7 +46,7 @@
 -- The map read models' role (20261006181500) and the backup identity keep
 -- their reads of `record_links`: neither is the application, and the map
 -- functions read `blocks` links, which never end. Roles, grants, a view and
--- two functions: no row changes.
+-- three functions: no row changes.
 
 -- The role is the cluster's, shared by every database on it: made with every
 -- attribute said out loud, altered only when one made earlier differs.
@@ -82,21 +88,31 @@ begin
   end if;
 end $$;
 
--- No API role is a member of it, directly or through a role between, as
--- 20261208150000 asks of an owner. The run stops rather than revoke. A
--- cluster with no API role has nothing to find.
+-- No role holds it, whoever granted it: a member would read `record_links`
+-- through it. Only the migrator's own membership is left, and only while it
+-- can neither act as the role nor inherit its rights (a login that is no
+-- superuser is given the right to administer each role it makes). The run
+-- stops if anything else is left.
 do $$
 declare
-  found text;
+  held record;
 begin
-  select pg_catalog.format('%s is a member of ops_astro_link_path', a.rolname) into found
-    from pg_catalog.pg_roles a
-   where a.rolname in ('anon', 'authenticated', 'service_role')
-     and pg_catalog.pg_has_role(a.oid, 'ops_astro_link_path', 'member')
-   order by a.rolname
-   limit 1;
-  if found is not null then
-    raise exception 'an API role is a member of the link path: %', found
+  for held in
+    select r.rolname as member, b.rolname as grantor
+      from pg_catalog.pg_auth_members m
+      join pg_catalog.pg_roles r on r.oid = m.member
+      join pg_catalog.pg_roles b on b.oid = m.grantor
+     where m.roleid = 'ops_astro_link_path'::pg_catalog.regrole
+       and r.rolname <> current_user
+  loop
+    execute pg_catalog.format('revoke ops_astro_link_path from %I granted by %I', held.member,
+                              held.grantor);
+  end loop;
+  if exists (select from pg_catalog.pg_auth_members m
+              where m.roleid = 'ops_astro_link_path'::pg_catalog.regrole
+                and (m.member <> (select oid from pg_catalog.pg_roles where rolname = current_user)
+                     or m.inherit_option or m.set_option)) then
+    raise exception 'a role still holds ops_astro_link_path'
       using errcode = 'insufficient_privilege';
   end if;
 end $$;
@@ -117,7 +133,8 @@ as
   select l.business_id, l.id, l.link_type, l.from_record_id, l.to_record_id, l.created_at,
          l.role, l.started_at, l.ended_at, l.ended_by_actor_id, l.is_main
     from public.record_links l
-   where l.ended_at is null;
+   where l.ended_at is null
+  with local check option;
 
 create function public.contact_link_history(client_id uuid, person_id uuid)
   returns table (role text, started_at timestamptz, ended_at timestamptz)
@@ -150,7 +167,27 @@ as $$
   select pg_catalog.count(*)::integer from gone
 $$;
 
--- Every grant and revoke on the three is made while the migrator owns them: a
+create function public.end_contact_link(link_id uuid, actor_id uuid)
+  returns boolean
+  language sql
+  volatile
+  security definer
+  set search_path = pg_catalog, pg_temp
+as $$
+  with ended as (
+    update public.record_links l
+       set ended_at = greatest(now(), l.started_at),
+           ended_by_actor_id = end_contact_link.actor_id,
+           is_main = false
+     where l.business_id = public.app_business_id()
+       and l.id = end_contact_link.link_id
+       and l.link_type = 'contact'
+       and l.ended_at is null
+    returning 1)
+  select exists (select from ended)
+$$;
+
+-- Every grant and revoke on the four is made while the migrator owns them: a
 -- migrating login that is no superuser (hosted, 20261005063514) may not make
 -- one after the owner takes them. The ownership change carries each over.
 revoke all on public.live_record_links from public;
@@ -159,6 +196,8 @@ revoke all on function public.contact_link_history(uuid, uuid) from public;
 grant execute on function public.contact_link_history(uuid, uuid) to ops_astro_app;
 revoke all on function public.delete_record_links(uuid[]) from public;
 grant execute on function public.delete_record_links(uuid[]) to ops_astro_app;
+revoke all on function public.end_contact_link(uuid, uuid) from public;
+grant execute on function public.end_contact_link(uuid, uuid) to ops_astro_app;
 
 -- A hosted project grants its API roles all on every new relation and execute
 -- on every new function by default (#2657): revoked here by name where those
@@ -176,8 +215,27 @@ begin
       'revoke all on function public.contact_link_history(uuid, uuid) from %I', api);
     execute pg_catalog.format(
       'revoke all on function public.delete_record_links(uuid[]) from %I', api);
+    execute pg_catalog.format(
+      'revoke all on function public.end_contact_link(uuid, uuid) from %I', api);
   end loop;
 end $$;
+
+-- Said while the migrator still owns them: a migrator that is no superuser
+-- may not comment on them once the owner takes them.
+comment on view public.live_record_links is
+  'The record links that have not ended: the application''s only way to read or write links.';
+comment on function public.contact_link_history(uuid, uuid) is
+  'Every contact link between a client and a person in the caller''s business, ended ones '
+  'included: the application''s only way to see an ended link.';
+comment on function public.end_contact_link(uuid, uuid) is
+  'Ends one live contact link in the caller''s business, naming who ended it: the application''s '
+  'only way to end a link.';
+comment on function public.delete_record_links(uuid[]) is
+  'Deletes every link, ended ones included, with an end among these records in the caller''s '
+  'business, before the records themselves go: trash and erasure.';
+comment on role ops_astro_link_path is
+  'Owns live_record_links, contact_link_history, delete_record_links and end_contact_link. Reads and writes record_links under row '
+  'security; no login, no member, no membership.';
 
 -- The owner takes them. A migrating login that is not a superuser needs to be
 -- able to act as the new owner, and the owner needs CREATE on the schema for
@@ -195,6 +253,7 @@ begin
   alter view public.live_record_links owner to ops_astro_link_path;
   alter function public.contact_link_history(uuid, uuid) owner to ops_astro_link_path;
   alter function public.delete_record_links(uuid[]) owner to ops_astro_link_path;
+  alter function public.end_contact_link(uuid, uuid) owner to ops_astro_link_path;
   revoke create on schema public from ops_astro_link_path;
   if not superuser then
     execute pg_catalog.format('revoke ops_astro_link_path from %I granted by %I', migrator,
@@ -213,16 +272,10 @@ begin
     raise exception 'ops_astro_app still holds a privilege on public.record_links'
       using errcode = 'insufficient_privilege';
   end if;
+  if exists (select from pg_catalog.pg_auth_members m
+              where m.roleid = 'ops_astro_link_path'::pg_catalog.regrole
+                and (m.inherit_option or m.set_option)) then
+    raise exception 'a role can still act as ops_astro_link_path'
+      using errcode = 'insufficient_privilege';
+  end if;
 end $$;
-
-comment on view public.live_record_links is
-  'The record links that have not ended: the application''s only way to read or write links.';
-comment on function public.contact_link_history(uuid, uuid) is
-  'Every contact link between a client and a person in the caller''s business, ended ones '
-  'included: the application''s only way to see an ended link.';
-comment on function public.delete_record_links(uuid[]) is
-  'Deletes every link, ended ones included, with an end among these records in the caller''s '
-  'business, before the records themselves go: trash and erasure.';
-comment on role ops_astro_link_path is
-  'Owns live_record_links, contact_link_history and delete_record_links. Reads and writes record_links under row '
-  'security; no login, no member, no membership.';

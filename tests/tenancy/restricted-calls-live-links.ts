@@ -29,10 +29,11 @@ export const LIVE_LINK_REVOKED: Readonly<
   Record<string, { readonly from: string; readonly letters: string }>
 > = { 'public.record_links': { from: '20261209013000', letters: 'siud' } };
 
-/** Executed: the history read and the delete of a record's links, both definers. */
+/** Executed: the history read, the delete of a record's links and the end of a contact link, all definers. */
 export const LIVE_LINK_EXECUTES: readonly string[] = [
   'public.contact_link_history',
   'public.delete_record_links',
+  'public.end_contact_link',
 ];
 
 /** A granted function answering a set: called with nulls, it answers no row. */

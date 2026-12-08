@@ -53,6 +53,12 @@ const FUNCTIONS: readonly FunctionRule[] = [
     body: '811dfd5f491bc803ee08c4b2f230429f',
     rule: "a record's links, ended ones included, are deleted in the caller's business alone",
   },
+  {
+    name: 'end_contact_link',
+    arguments: 'link_id uuid, actor_id uuid',
+    body: 'cf804a9cabc2bfe6275c745170423d3a',
+    rule: "a contact link is ended only through end_contact_link, in the caller's business",
+  },
 ];
 
 async function appRule(read: Read): Promise<readonly Finding[]> {
@@ -88,7 +94,7 @@ async function viewRule(read: Read): Promise<readonly Finding[]> {
   if (
     row?.definition === VIEW_DEFINITION &&
     row.owner === OWNER &&
-    options.join(',') === 'security_barrier=true,security_invoker=false'
+    options.join(',') === 'check_option=local,security_barrier=true,security_invoker=false'
   ) {
     return [];
   }
@@ -96,7 +102,7 @@ async function viewRule(read: Read): Promise<readonly Finding[]> {
     {
       rule: 'live_record_links holds only links that have not ended, read as its owner',
       object: 'live_record_links',
-      detail: `the schema no longer holds the view over record_links where ended_at is null, owned by ${OWNER}, a security barrier that runs as its owner`,
+      detail: `the schema no longer holds the view over record_links where ended_at is null, owned by ${OWNER}, a locally checked security barrier that runs as its owner`,
     },
   ];
 }
@@ -124,7 +130,7 @@ async function functionRules(read: Read): Promise<readonly Finding[]> {
             md5(p.prosrc) as body, pg_get_userbyid(p.proowner) as owner,
             p.prosecdef as definer, p.proconfig as config
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.proname in ('contact_link_history', 'delete_record_links')`,
+      where n.nspname = 'public' and p.proname in ('contact_link_history', 'delete_record_links', 'end_contact_link')`,
   );
   const byName = new Map(rows.map((row) => [row.name, row]));
   return FUNCTIONS.filter(
@@ -136,7 +142,29 @@ async function functionRules(read: Read): Promise<readonly Finding[]> {
   }));
 }
 
+/** No role may act as the owner or inherit its rights; a migrator may only administer it. */
+async function membersRule(read: Read): Promise<readonly Finding[]> {
+  const [row] = await read<{ readonly held: boolean }>(
+    `select exists (select from pg_auth_members m
+                     where m.roleid = to_regrole($1) and (m.inherit_option or m.set_option)) as held`,
+    [OWNER],
+  );
+  if (row?.held !== true) return [];
+  return [
+    {
+      rule: `no role reads record_links through ${OWNER}`,
+      object: `${OWNER}.members`,
+      detail: `a role can act as ${OWNER} or inherit its rights on record_links`,
+    },
+  ];
+}
+
 /** The rules that keep an ended link out of the application's reads, read from the catalogue. */
 export async function liveLinkConformance(read: Read): Promise<readonly Finding[]> {
-  return [...(await appRule(read)), ...(await viewRule(read)), ...(await functionRules(read))];
+  return [
+    ...(await appRule(read)),
+    ...(await membersRule(read)),
+    ...(await viewRule(read)),
+    ...(await functionRules(read)),
+  ];
 }

@@ -967,11 +967,12 @@ async function roleClasses(
  * the application only reads them. #1277 added the live updates' eight.
  */
 const DEFINERS: readonly string[] = [
-  // #2708: the one read of an ended contact link, and the delete of a record's links, each in
-  // the caller's business, proved in tests/records/live-record-links.test.ts.
+  // #2708: the one read of an ended contact link, the delete of a record's links and the end of a
+  // contact link, each in the caller's business, proved in tests/records/live-record-links.test.ts.
   'contact_link_history(uuid,uuid)',
   'conversation_agent_members_close()',
   'delete_record_links(uuid[])',
+  'end_contact_link(uuid,uuid)',
   'enrolment_token_find(text)',
   'factor_login_live_elsewhere(uuid)',
   'handback_reports_append_only()',
@@ -1335,7 +1336,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     const definer = (signature: string): CatalogueFunction | undefined =>
       definers().find((fn) => fn.signature === signature);
 
-    it('are exactly thirty-one, each with its search path pinned', () => {
+    it('are exactly thirty-two, each with its search path pinned', () => {
       expect(definers().map((fn) => fn.signature)).toStrictEqual(DEFINERS);
       expect(DEFINERS).toStrictEqual(
         expect.arrayContaining(LIVE_DEFINERS.map((fn) => fn.signature)),

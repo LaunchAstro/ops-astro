@@ -221,12 +221,11 @@ export async function endContact(
   if (locked !== undefined) return locked;
   const contact = await lockContact(tx, end.clientId, end.personId);
   if (contact === undefined) return noContact();
-  await tx.query(
-    `update public.live_record_links
-        set ended_at = greatest(now(), started_at), ended_by_actor_id = $3, is_main = false
-      where business_id = $1 and id = $2::uuid`,
-    [tx.businessId, contact.linkId, end.actorId],
-  );
+  // The live view takes no ended row, so a link is ended only through this definer.
+  await tx.query('select public.end_contact_link($1::uuid, $2::uuid)', [
+    contact.linkId,
+    end.actorId,
+  ]);
   return { ok: true, wasMain: contact.isMain };
 }
 
