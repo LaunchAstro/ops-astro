@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #1774, from Sol's review of PR #1865 (head d3c33a2): hostile connection
+// #1774, from Sol's review of PR #1865 (head 08fe660): hostile connection
 // loss. A transaction whose backend ends with statements in flight and many
 // more queued in begin()'s own queue refuses every one, and a savepoint left
 // running after its transaction's connection ended cannot write into the next
