@@ -147,6 +147,11 @@ describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog rela
        grant "PUBLIC" to anon`,
       ['pg_catalog.pg_statistic: SELECT to "PUBLIC", joined by anon'],
     ],
+    [
+      'an information_schema view of user mapping options to an API role',
+      'grant select on information_schema._pg_user_mappings to anon',
+      ['information_schema._pg_user_mappings: SELECT to anon'],
+    ],
   ])('fails the check on %s', async (_, plant, named) => {
     const role = `planted_api_catalog_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     const { message, detail } = await outcome(db, plant.replaceAll(PLANTED, role));
@@ -199,6 +204,13 @@ describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog rela
       'a view elsewhere over pg_shadow, a pg_catalog view of password hashes',
       'create schema R_s; create view R_s.v as select usename, passwd from pg_catalog.pg_shadow',
       ['R_s.v reads pg_catalog.pg_shadow'],
+    ],
+    [
+      'a view elsewhere over an information_schema view of user mapping options',
+      `create schema R_s;
+       create view R_s.v as select authorization_identifier, umoptions from information_schema._pg_user_mappings;
+       grant usage on schema R_s to anon; grant select on R_s.v to anon`,
+      ['R_s.v reads information_schema._pg_user_mappings'],
     ],
   ])('fails the check on %s', async (_, plant, named) => {
     const role = `planted_api_catalog_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
