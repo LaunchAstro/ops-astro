@@ -371,10 +371,6 @@ const NO_PRODUCT_IMPORTER_YET = new Map([
     'the scheduled occurrence sweep entry (`pnpm automations:sweep`), started by launchd rather than imported',
   ],
   [
-    'packages/core-records/src/identity/identifier-resolution.ts',
-    'kept, tested, for its named callers MP-8-6 and C48 (docs/current-decisions.md, 28 September 2026)',
-  ],
-  [
     'packages/core-records/src/records/conformance.ts',
     "the domain model's conformance proof, part of that protected component",
   ],
