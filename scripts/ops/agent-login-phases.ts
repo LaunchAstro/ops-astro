@@ -13,6 +13,7 @@ import {
   acting,
   admitted,
   liveLogins,
+  refuseHeldElsewhere,
   signedIn,
   NOT_OURS,
   subjectFree,
@@ -96,7 +97,9 @@ async function locked(execute: Execute, run: Run, id: string, admit: Admit) {
 /**
  * The provider phase judges the act's admission again under its own locks,
  * no live login on the agent but its act's included, and the operator's
- * bearer after the last of those waits, before it makes a provider user.
+ * bearer after the last of those waits, before it makes a provider user. It
+ * holds the address's lock (`acting`), and refuses an address another
+ * business holds (#1999 D3): no provider user, and the reserved act stays.
  */
 async function provide(
   execute: Execute,
@@ -108,6 +111,7 @@ async function provide(
   const decided = await admit(execute, run);
   const act = 'open' in decided ? decided.open : await actRow(execute, id);
   if (act.id !== id || act.phase !== 'reserved') return act;
+  await refuseHeldElsewhere(run, act.email);
   await signedIn(run);
   const subject = await providerUser(run, act, password);
   await at('provider');
@@ -195,11 +199,12 @@ export async function makeAct(
   let act = reserved;
   await at('reserved');
   if (act.phase === 'reserved') {
-    const { id } = act;
+    const { id, email } = act;
     act = await acting(
       run,
       null,
       async (execute) => await provide(execute, run, id, password, { at, admit }),
+      email,
     );
     await at('user_made');
   }

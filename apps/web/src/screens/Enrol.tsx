@@ -9,7 +9,10 @@
 // password is asked for here and no one is signed in: the person's login is
 // made by the service that holds the login provider's key, and a link to set
 // a password follows by email. Every link that cannot be used reads alike,
-// whatever the reason, so the page says nothing about which it was.
+// whatever the reason, so the page says nothing about which it was. An
+// address that already has an account with another business (#1999 D3) is
+// told so, as the one thing its owner can act on: ask for a different
+// address. Nothing names the business.
 
 import { useState, type ReactElement } from 'react';
 import { Button, Card } from '@launchastro/ui';
@@ -17,7 +20,7 @@ import { pathTo } from '../routes.ts';
 
 export const ENROL_API_PATH = '/api/enrol';
 
-type Stage = 'ready' | 'sending' | 'accepted' | 'invalid' | 'not-yet' | 'failed';
+type Stage = 'ready' | 'sending' | 'accepted' | 'invalid' | 'not-yet' | 'held-elsewhere' | 'failed';
 
 const WORDS: Readonly<Record<Exclude<Stage, 'ready' | 'sending'>, string>> = {
   accepted:
@@ -26,6 +29,8 @@ const WORDS: Readonly<Record<Exclude<Stage, 'ready' | 'sending'>, string>> = {
     'This invitation link cannot be used. It may have been used already, replaced by a newer one, withdrawn or expired. Ask the person who invited you to send it again.',
   'not-yet':
     'This invitation cannot be accepted yet. Ask the person who invited you; nothing has been changed.',
+  'held-elsewhere':
+    'This email address already has an Ops Astro account with another business, so it cannot join this one. Ask the person who invited you to invite a different address; nothing has been changed.',
   failed: 'Something went wrong on our side. Nothing has been changed; try again in a minute.',
 };
 
@@ -51,6 +56,20 @@ function takeToken(path: string, tab: EnrolScreenProps['tab']): string {
   return token;
 }
 
+const HELD = 'LOGIN_HELD_ELSEWHERE';
+
+/** The answer's code, or nothing when its body is not one. */
+async function codeOf(answer: Response): Promise<unknown> {
+  try {
+    const body: unknown = await answer.json();
+    return typeof body === 'object' && body !== null
+      ? (body as { code?: unknown }).code
+      : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function accept(props: EnrolScreenProps, token: string): Promise<Stage> {
   try {
     const answer = await props.fetch(`${props.apiOrigin}${ENROL_API_PATH}`, {
@@ -61,7 +80,8 @@ async function accept(props: EnrolScreenProps, token: string): Promise<Stage> {
     });
     if (answer.status === 200) return 'accepted';
     if (answer.status === 401 || answer.status === 400) return 'invalid';
-    if (answer.status === 409) return 'not-yet';
+    if (answer.status === 409)
+      return (await codeOf(answer)) === HELD ? 'held-elsewhere' : 'not-yet';
     return 'failed';
   } catch {
     return 'failed';

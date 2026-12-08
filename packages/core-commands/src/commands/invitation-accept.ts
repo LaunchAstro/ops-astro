@@ -9,15 +9,18 @@
 //    answers only for a hash exactly one business holds.
 // 2. In that business, in one transaction, take the locks in the one order
 //    every invitation writer takes them: the access lock shared, the
-//    invitation's row, the token's row. Then, after the last wait and on the
-//    clock:
+//    invitation's address (`login-address.ts`, read unlocked: it is never
+//    changed), the invitation's row, the token's row. Then, after the last
+//    wait and on the clock:
 //    - the token is unspent, inside its lifetime and its invitation's, and the
 //      invitation's newest;
 //    - the invitation is pending;
 //    - its inviter still holds `access:share`, and `access:manage` for an
 //      administrator's;
 //    - the first-client gate is open for an act that gives someone access,
-//      the invitation class, which fails closed.
+//      the invitation class, which fails closed;
+//    - no other business holds the address (#1999 D3): else
+//      `LOGIN_HELD_ELSEWHERE`, the token unspent and nothing written.
 //    Anything else is one answer and writes nothing.
 // 3. Spend the token, by its own predicate again, accept the invitation and
 //    seat the invited person: their acting identity, their address confirmed,
@@ -26,6 +29,8 @@
 //    login is owed to the provider: one `login_provisions` row, which the M5
 //    unit settles by making the provider's login under that id and mailing a
 //    link to set its password. Both acts are audited, as the business's worker.
+// 4. After those writes' waits (worker, audit chain) the lifetimes and the
+//    inviter are judged again on the clock; a lapse rolls the seat back.
 //
 // Nothing asks for or takes a password, and nothing answered holds the token.
 
@@ -43,6 +48,7 @@ import type { DataEffects } from '../../../core-wire/src/index.ts';
 import { writeAuditEvent } from './audit.ts';
 import { workerActor } from './conversation-lifecycle.ts';
 import { effectsGate } from './first-client-gate.ts';
+import { heldElsewhere, lockLoginAddress } from './login-address.ts';
 
 export const ACCEPT_OPERATION = 'invitation.accept';
 export const LOGIN_CREATE_OPERATION = 'login.create';
@@ -56,7 +62,7 @@ const TOKEN = /^[\w-]{43}$/u;
 /** A business id no business has, for the one lookup that runs before any business is known. */
 const NO_BUSINESS = '00000000-0000-0000-0000-000000000000';
 
-export type AcceptCode = 'ENROLMENT_LINK_INVALID' | 'ENROLMENT_NOT_YET';
+export type AcceptCode = 'ENROLMENT_LINK_INVALID' | 'ENROLMENT_NOT_YET' | 'LOGIN_HELD_ELSEWHERE';
 export type AcceptResult =
   { readonly ok: true } | { readonly ok: false; readonly code: AcceptCode };
 
@@ -105,6 +111,12 @@ async function find(database: Database, hash: string): Promise<Found | undefined
 /** Step 2: the locks in order, then everything judged live on the clock, after the last wait. */
 async function heldLive(tx: TenantQuery, found: Found): Promise<Held | undefined> {
   await lockAccess(tx, 'shared');
+  const [named] = await tx.query<{ address: string }>(
+    'select address from invitations where business_id = $1 and id = $2',
+    [tx.businessId, found.invitation],
+  );
+  if (named === undefined) return undefined;
+  await lockLoginAddress(tx, named.address);
   const [invitation] = await tx.query<{ id: string }>(
     'select id from invitations where business_id = $1 and id = $2 for update',
     [tx.businessId, found.invitation],
@@ -246,6 +258,32 @@ async function seat(tx: TenantQuery, found: Found, held: Held): Promise<boolean>
   return true;
 }
 
+/**
+ * Step 4: after the seat's own waits, the invitation and the token still inside their lifetimes
+ * on the clock, and the inviter still holding what the invitation asked of them.
+ */
+async function stillLive(tx: TenantQuery, found: Found, held: Held): Promise<boolean> {
+  const [live] = await tx.query<{ live: boolean }>(
+    `select i.expires_at > clock_timestamp() and t.expires_at > clock_timestamp() as live
+       from invitations i
+       join enrolment_tokens t on t.business_id = i.business_id and t.invitation_id = i.id
+      where i.business_id = $1 and i.id = $2 and t.id = $3`,
+    [tx.businessId, found.invitation, found.token],
+  );
+  return live?.live === true && (await inviterHolds(tx, held));
+}
+
+/** Seat, then judge again after the seat's waits; a lapse rolls the seat back to before it. */
+async function seatJudged(tx: TenantQuery, found: Found, held: Held): Promise<AcceptResult> {
+  await tx.query('savepoint accept_seat');
+  if ((await seat(tx, found, held)) && (await stillLive(tx, found, held))) {
+    await tx.query('release savepoint accept_seat');
+    return { ok: true };
+  }
+  await tx.query('rollback to savepoint accept_seat');
+  return INVALID;
+}
+
 /** Accept the invitation whose link carried `token`, or refuse with one answer, writing nothing. */
 export async function acceptInvitation(database: Database, token: string): Promise<AcceptResult> {
   if (!TOKEN.test(token)) return INVALID;
@@ -256,6 +294,7 @@ export async function acceptInvitation(database: Database, token: string): Promi
     const held = await heldLive(tx, found);
     if (held === undefined || !(await inviterHolds(tx, held))) return INVALID;
     if ((await effectsGate(tx, ADMITS)) !== undefined) return NOT_YET;
-    return (await seat(tx, found, held)) ? ({ ok: true } as const) : INVALID;
+    if (await heldElsewhere(tx, held.address)) return { ok: false, code: 'LOGIN_HELD_ELSEWHERE' };
+    return await seatJudged(tx, found, held);
   });
 }

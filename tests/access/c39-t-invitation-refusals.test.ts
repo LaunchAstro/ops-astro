@@ -29,6 +29,7 @@ import {
   useInvitationWorld,
   w,
 } from './c39-t-world.ts';
+import { HELD_ELSEWHERE } from './held-elsewhere-world.ts';
 
 useInvitationWorld();
 
@@ -142,7 +143,8 @@ describe.skipIf(noDatabase)('C39-T invitation refusals and isolation', () => {
       enrolment_tokens: '0',
       invitation_delivery_attempts: '0',
     });
-    // An address bravo knows is no answer about alpha, and the other way round.
+    // An address bravo holds is refused in alpha with the one answer that names no business
+    // (#1999 D3, one email, one login); once bravo's hold ends it is no answer about alpha.
     const shared = addressFor('both');
     expect(
       codeOf(
@@ -153,15 +155,19 @@ describe.skipIf(noDatabase)('C39-T invitation refusals and isolation', () => {
         }),
       ),
     ).toBe('applied');
+    const inAlpha = async () =>
+      await as(c.admin, 'invitation.create', { name: 'In alpha', email: shared, role: 'member' });
+    const refused = await inAlpha();
+    expect(refused).toStrictEqual(HELD_ELSEWHERE);
+    expect(JSON.stringify(refused)).not.toContain(w.bravo);
+    const [bravoOne] = await w.db.admin.execute<{ id: string }>(
+      'select id from public.invitations where business_id = $1 and address = $2',
+      [w.bravo, shared],
+    );
     expect(
-      codeOf(
-        await as(c.admin, 'invitation.create', {
-          name: 'In alpha',
-          email: shared,
-          role: 'member',
-        }),
-      ),
+      codeOf(await as(c.bravoAdmin, 'invitation.revoke', { invitationId: bravoOne?.id })),
     ).toBe('applied');
+    expect(codeOf(await inAlpha())).toBe('applied');
 
     // Same business, wrong client: access:share on client A reaches no invitation.
     for (const command of ['invitation.resend', 'invitation.revoke']) {

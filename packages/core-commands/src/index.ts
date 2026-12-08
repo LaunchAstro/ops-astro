@@ -171,3 +171,9 @@ export {
   LOGIN_PROVISION_CLAIM_SECONDS,
   settleLoginProvisions,
 } from './commands/login-provision-settle.ts';
+export {
+  heldElsewhere,
+  HELD_ELSEWHERE_FIX,
+  lockLoginAddress,
+  refuseHeldElsewhere,
+} from './commands/login-address.ts';

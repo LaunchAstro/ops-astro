@@ -5,7 +5,9 @@
 // clears it from the address bar and the history entry before it draws or
 // asks anything. Accepting sends the token alone, never a password, and the
 // page has no password field: the password is set from the mailed link. Every
-// link that cannot be used reads alike, whatever the answer's code.
+// link that cannot be used reads alike, whatever the answer's code. An
+// address another business holds (#1999 D3) has its own words, asking for a
+// different address, distinct from a gate that is not open yet.
 
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
@@ -18,14 +20,18 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-function answering(status: number, seen: { url: string; body: string; hashThen: string }[]) {
+function answering(
+  status: number,
+  seen: { url: string; body: string; hashThen: string }[],
+  said = '{}',
+) {
   return (async (url: string | URL, init?: RequestInit) => {
     seen.push({ url: String(url), body: String(init?.body), hashThen: window.location.hash });
-    return await Promise.resolve(new Response('{}', { status }));
+    return await Promise.resolve(new Response(said, { status }));
   }) as typeof globalThis.fetch;
 }
 
-async function arrive(status: number) {
+async function arrive(status: number, said = '{}') {
   window.history.replaceState({ at: 0 }, '', `/enrol/#${TOKEN}`);
   const seen: { url: string; body: string; hashThen: string }[] = [];
   const hashAtDraw: string[] = [];
@@ -33,7 +39,7 @@ async function arrive(status: number) {
     <EnrolScreen
       path={`/enrol/#${TOKEN}`}
       apiOrigin=""
-      fetch={answering(status, seen)}
+      fetch={answering(status, seen, said)}
       tab={{
         location: window.location,
         history: new Proxy(window.history, {
@@ -99,4 +105,26 @@ it('reads every unusable link alike', async () => {
   }
   expect(words[0]).not.toBe('');
   expect(words[1]).toBe(words[0]);
+});
+
+it('an address another business holds reads as its own answer, asking for a different address, and names no business', async () => {
+  const outcomes: string[] = [];
+  const words: string[] = [];
+  for (const said of [
+    JSON.stringify({ code: 'LOGIN_HELD_ELSEWHERE' }),
+    JSON.stringify({ code: 'ENROLMENT_NOT_YET' }),
+  ]) {
+    // eslint-disable-next-line no-await-in-loop -- one arrival at a time
+    const { view } = await arrive(409, said);
+    // eslint-disable-next-line no-await-in-loop -- one arrival at a time
+    await press(view);
+    const shown = view.find('[data-outcome]');
+    outcomes.push((shown as HTMLElement | null)?.dataset['outcome'] ?? '');
+    words.push(shown?.textContent ?? '');
+    // eslint-disable-next-line no-await-in-loop -- one arrival at a time
+    await view.unmount();
+  }
+  expect(outcomes).toStrictEqual(['held-elsewhere', 'not-yet']);
+  expect(words[0]).toContain('different address');
+  expect(words[0]).not.toMatch(/business called|named/iu);
 });

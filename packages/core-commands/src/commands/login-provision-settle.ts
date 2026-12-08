@@ -16,10 +16,22 @@
 // changes a row another settle has stamped. Made is `done`; the address under
 // another id is `held`, never retried and never mailed; a fault, a throw or a
 // provider without the call leaves the row owed until its claim lapses.
+//
+// `held` is #1999 D3's refusal at provisioning: the address is already a
+// login elsewhere, so this one can never sign in. In the stamp's own
+// transaction, and only when that stamp moved the row from owed (a late
+// `taken` after another settle stamped it changes nothing), the login's
+// person mapping is switched off, which releases this business's hold on the
+// address, and one audit event refuses `login.create` with
+// `LOGIN_HELD_ELSEWHERE`, as the business's worker, naming the login alone.
 
-import type { BusinessId, Database } from '../../../core-records/src/index.ts';
+import { payloadDigest } from '../../../core-digest/src/index.ts';
+import type { BusinessId, Database, TenantQuery } from '../../../core-records/src/index.ts';
 import type { LoginProvider, SettleReport } from './access-end.ts';
 import type { ProviderAnswer } from './account-factor-provider.ts';
+import { writeAuditEvent } from './audit.ts';
+import { workerActor } from './conversation-lifecycle.ts';
+import { LOGIN_CREATE_OPERATION } from './invitation-accept.ts';
 
 /** The provider's one call a settle makes; `LoginProvider` carries it beside C58's and C59's. */
 export interface LoginMaker {
@@ -65,11 +77,13 @@ export async function settleLoginProvisions(
     const state = answer.value === 'made' ? 'done' : 'held';
     // eslint-disable-next-line no-await-in-loop -- its stamp, before the next is claimed
     await database.withBusiness(businessId, async (tx) => {
-      await tx.query(
+      const [stamped] = await tx.query<{ login_id: string }>(
         `update public.login_provisions set state = $3, updated_at = clock_timestamp()
-          where business_id = $1 and id = $2 and state = 'owed'`,
+          where business_id = $1 and id = $2 and state = 'owed'
+          returning login_id`,
         [businessId, row.id, state],
       );
+      if (stamped !== undefined && state === 'held') await refuseHeld(tx, stamped.login_id);
     });
     if (state === 'done') settled += 1;
   }
@@ -79,6 +93,27 @@ export async function settleLoginProvisions(
     owed: await stillOwed(database, businessId, options.only),
     faults,
   };
+}
+
+/**
+ * A login the provider refused for an address it holds under another id: its mapping off, as it
+ * can never sign in, and the refusal audited once, naming the login alone.
+ */
+async function refuseHeld(tx: TenantQuery, loginId: string): Promise<void> {
+  await tx.query(
+    `update public.person_logins set active = false, deactivated_at = clock_timestamp()
+      where business_id = $1 and login_id = $2 and active`,
+    [tx.businessId, loginId],
+  );
+  await writeAuditEvent(tx, {
+    actorId: await workerActor(tx),
+    command: LOGIN_CREATE_OPERATION,
+    operationId: `${LOGIN_CREATE_OPERATION}:${loginId}:held`,
+    outcome: 'refused',
+    refusalCode: 'LOGIN_HELD_ELSEWHERE',
+    subjectRecordId: loginId,
+    payloadDigest: payloadDigest({ loginId }),
+  });
 }
 
 /** This business's rows (of `only`, when named) still owed: failed, or under another's claim. */

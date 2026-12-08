@@ -10,7 +10,9 @@
 // Answers carry a code and nothing else, and nothing is logged: 200
 // `{ accepted: true }`; 401 `ENROLMENT_LINK_INVALID` for every link that is
 // not live, whatever the reason; 409 `ENROLMENT_NOT_YET` while the
-// installation's first-client gate refuses invitations; 400
+// installation's first-client gate refuses invitations; 409
+// `LOGIN_HELD_ELSEWHERE` when another business holds the invited address
+// (#1999 D3), the link still unspent; 400
 // `ENROLMENT_MALFORMED` for a body that is not one; 413 `ENROLMENT_TOO_LARGE`;
 // 503 `ENROLMENT_FAULT` otherwise.
 
@@ -27,6 +29,7 @@ const ENROL_MAX_BYTES = 256;
 const STATUS: Readonly<Record<AcceptCode, 401 | 409>> = {
   ENROLMENT_LINK_INVALID: 401,
   ENROLMENT_NOT_YET: 409,
+  LOGIN_HELD_ELSEWHERE: 409,
 };
 
 /** The token, when the body is one JSON object holding it as a string. */

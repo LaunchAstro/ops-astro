@@ -26,7 +26,9 @@
 
 import { DEFINITION_ROWS } from './register-definitions.ts';
 import { EFFECT_ROWS } from './register-effects.ts';
+import { HANDBACK_ROWS } from './register-handback.ts';
 import { LAUNCH_ROWS } from './register-launch.ts';
+import { LOGIN_ROWS } from './register-logins.ts';
 import { TRASH_ROWS } from './register-trash.ts';
 import { LIVE_CORRECTION_ROWS } from './site/refusal-rows.ts';
 import { REVIEW_ROWS } from './review/refusal-rows.ts';
@@ -837,46 +839,6 @@ const ROWS_HEAD = [
     source: 'L4 RUNTIME.md',
     runtime: true,
   },
-  // This and `CAP_BINDING_MISMATCH` are "something on this task is bound and
-  // does not match" (a lineage of another task, an envelope on another cap or
-  // currency), not a malformed request: re-reading the task is the way forward.
-  {
-    code: 'LINEAGE_NOT_ON_TASK',
-    status: 409,
-    meaning: 'The proposal names a lineage opened on another task',
-    source: 'L4 RUNTIME.md R3',
-    runtime: true,
-  },
-  {
-    code: 'CAP_BINDING_MISMATCH',
-    status: 409,
-    meaning: 'The decision names a cap or a currency the task’s envelope does not hold',
-    source: 'L4 RUNTIME.md R2',
-    runtime: true,
-  },
-  // A hand-back never settles spend (R6). Since T2d the observed cost settles
-  // through `task.observe`, priced from the synthetic book, and hand-back keeps
-  // refusing a reported actual: the body is well formed and the caller is
-  // allowed, but the field is one hand-back cannot honestly accept. Retrying
-  // with a null actual is the fix, and no state has to move first, so it is a
-  // 422 rather than a 409.
-  {
-    code: 'ACTUAL_EXPENDITURE_UNSUPPORTED',
-    status: 422,
-    meaning: 'The handback reports spending nothing in this head could have made',
-    source: 'L4 RUNTIME.md R6',
-    runtime: true,
-  },
-  // The successor a handback asked for is outside the bounds a settlement may
-  // propose within: the cap behind the envelope, that envelope's currency, or the
-  // lineage's two formal rounds (R4, T4).
-  {
-    code: 'SUCCESSOR_OUT_OF_BOUNDS',
-    status: 409,
-    meaning: 'The successor the handback proposes falls outside the purpose it was held under',
-    source: 'L4 RUNTIME.md',
-    runtime: true,
-  },
 ] as const;
 
 // AW-02's and AW-01 J's definition codes sit here, in `register-definitions.ts`; the
@@ -884,17 +846,19 @@ const ROWS_HEAD = [
 
 /** Every registered code. Declared by the rows above and nowhere else. */
 /**
- * Every row, in register order: the head, the definition codes, the effect codes, the
- * launch, C80's, C35's, the bin's.
+ * Every row, in register order: the head and its hand-back tail, the definition codes, the
+ * effect codes, the launch, C80's, C35's, the bin's, the logins'.
  */
 type Row = (
   | typeof ROWS_HEAD
+  | typeof HANDBACK_ROWS
   | typeof DEFINITION_ROWS
   | typeof EFFECT_ROWS
   | typeof LAUNCH_ROWS
   | typeof LIVE_CORRECTION_ROWS
   | typeof REVIEW_ROWS
   | typeof TRASH_ROWS
+  | typeof LOGIN_ROWS
 )[number];
 
 export type RefusalCode = Row['code'];
@@ -922,12 +886,14 @@ export interface RegisterEntry {
 
 export const REFUSAL_REGISTER: readonly RegisterEntry[] = [
   ...ROWS_HEAD,
+  ...HANDBACK_ROWS,
   ...DEFINITION_ROWS,
   ...EFFECT_ROWS,
   ...LAUNCH_ROWS,
   ...LIVE_CORRECTION_ROWS,
   ...REVIEW_ROWS,
   ...TRASH_ROWS,
+  ...LOGIN_ROWS,
 ].map((row: Declared & { readonly code: RefusalCode }) => ({
   code: row.code,
   status: row.status,
