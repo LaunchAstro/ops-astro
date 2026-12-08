@@ -6,8 +6,9 @@
 // client's services by name, as `record.get` answers them, each with Remove
 // (`record.unlink`). Add picks one of the business's services the client does
 // not take, from `service.list` alone, so another business's service is never
-// offered (`record.link`), or makes a new one by name (`record.create` of type
-// service), then links it. A lost answer keeps its operation id, so pressing
+// offered (`record.link`), and a pick the latest list no longer offers adds
+// nothing; or makes a new one by name (`record.create` of type service), then
+// links it. A lost answer keeps its operation id, so pressing
 // again replays rather than writing twice; a made service whose link was lost
 // is linked, not made again. A refusal shows in the server's words. An
 // archived client's services read and offer no control. Every name is made up.
@@ -63,6 +64,9 @@ async function show(
   live.push(view);
   return { view, sent: stand.sent, changed: () => changed };
 }
+
+const addDisabled = (view: Mounted): boolean | undefined =>
+  (view.find('[data-service-add]') as HTMLButtonElement | null)?.disabled;
 
 const made = (recordId: string): CallResult<unknown> => ({
   ok: true,
@@ -146,6 +150,42 @@ describe("a client record's services card", () => {
     );
     expect(sent.map(({ name }) => name)).toEqual(['record.create']);
     expect(changed()).toBe(0);
+  });
+
+  it('a pick the latest list no longer offers, or a refused list, adds nothing', async () => {
+    const stand = server([]);
+    const card = (catalogue: ServiceCatalogue) => (
+      <ClientServices
+        clientId={CLIENT}
+        services={TAKEN}
+        catalogue={catalogue}
+        archived={false}
+        send={stand.send}
+        newOperationId={newOperationId}
+        onChanged={() => null}
+      />
+    );
+    const view = await mount(card(CATALOGUE));
+    live.push(view);
+    await view.choose('#service-pick', HOSTING);
+    await view.render(card({ ok: true, value: { services: TAKEN } }));
+    expect(view.find('#service-pick')).toBeNull();
+    expect(addDisabled(view)).toBe(true);
+    await view.click('[data-service-add]');
+    await view.render(card(CATALOGUE));
+    await view.choose('#service-pick', HOSTING);
+    await view.render(
+      card({
+        refused: true,
+        code: 'SCOPE_NOT_GRANTED',
+        names: [],
+        fixes: ['no live grant covers it'],
+      }),
+    );
+    expect(view.text()).toContain('no live grant covers it');
+    expect(addDisabled(view)).toBe(true);
+    await view.click('[data-service-add]');
+    expect(stand.sent).toEqual([]);
   });
 
   it("an archived client's services read and offer no control", async () => {

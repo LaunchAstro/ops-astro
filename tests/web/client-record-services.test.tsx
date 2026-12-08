@@ -6,7 +6,8 @@
 // them as `record.get` answers and offers the business's services from
 // `service.list` alone. Their writes go through the record view's own
 // operations client, each with its operation id, and after an applied write
-// the record and the business's services read again. An archived client's
+// (a service made whose link's answer is lost included) the record and the
+// business's services read again. An archived client's
 // services read with no control, and a business or person switch drops them
 // from the screen. A server stand-in answers; every name is made up.
 
@@ -19,6 +20,7 @@ import { json } from './mp-2-1-support.tsx';
 const CLIENT = { clientId: '7a3c1f0e-0000-4000-8000-000000000002', name: 'Meridian Dental' };
 const SEO = { recordId: '7a3c1f0e-0000-4000-8000-0000000005e0', name: 'SEO' };
 const HOSTING = { recordId: '7a3c1f0e-0000-4000-8000-0000000005e2', name: 'Hosting' };
+const MADE = { recordId: '7a3c1f0e-0000-4000-8000-0000000005e3', name: 'Websites' };
 
 function recordWith(services: readonly unknown[], archived = false) {
   return {
@@ -40,8 +42,11 @@ interface Stand {
   readonly sent: { readonly path: string; readonly body: Record<string, unknown> }[];
 }
 
-/** A server: one client, its record, the business's services, and each write applied. */
-function standIn(record: () => unknown): Stand {
+/**
+ * A server: one client, its record, the business's services, and each write
+ * applied; a path in `lost` is applied but its answer never comes back.
+ */
+function standIn(record: () => unknown, lost: readonly string[] = []): Stand {
   const sent: Stand['sent'] = [];
   const answers: Readonly<Record<string, () => unknown>> = {
     '/client/list': () => ({ ok: true, clients: [CLIENT] }),
@@ -49,6 +54,7 @@ function standIn(record: () => unknown): Stand {
     '/team/list': () => ({ ok: true, people: [] }),
     '/service/list': () => ({ ok: true, services: [HOSTING, SEO] }),
     '/record/link': () => ({ ok: true, detail: { linked: true } }),
+    '/record/create': () => ({ ok: true, detail: { recordId: MADE.recordId, type: 'service' } }),
   };
   const client = new OperationsClient({
     origin: 'http://api.test',
@@ -57,6 +63,9 @@ function standIn(record: () => unknown): Stand {
     fetch: (url, init) => {
       const path = new URL(String(url)).pathname;
       sent.push({ path, body: JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown> });
+      if (lost.some((end) => path.endsWith(end))) {
+        return Promise.reject(new Error('The connection dropped.'));
+      }
       const answer = Object.entries(answers).find(([end]) => path.endsWith(end))?.[1];
       return Promise.resolve(
         answer === undefined ? new Response('{}', { status: 404 }) : json(answer()),
@@ -123,6 +132,20 @@ describe("a client record's services on the Clients panel", () => {
     expect(count(stand, '/record/get')).toBe(records + 1);
     expect(count(stand, '/service/list')).toBe(catalogues + 1);
     expect(serviceRows(page)).toEqual([HOSTING.recordId, SEO.recordId]);
+  });
+
+  it("an applied make reads the record and the business's services again, even when its link's answer is lost", async () => {
+    const stand = standIn(() => recordWith([SEO]), ['/record/link']);
+    const page = await opened(stand);
+    const [records, catalogues] = [count(stand, '/record/get'), count(stand, '/service/list')];
+    await page.type('#service-new', 'Websites');
+    await page.click('[data-client-record] [data-service-make]');
+    await settle();
+    expect(count(stand, '/record/create')).toBe(1);
+    expect(count(stand, '/record/link')).toBe(1);
+    expect(page.text()).toContain('The connection dropped.');
+    expect(count(stand, '/record/get')).toBe(records + 1);
+    expect(count(stand, '/service/list')).toBe(catalogues + 1);
   });
 
   it("an archived client's record lists its services and offers no service control", async () => {

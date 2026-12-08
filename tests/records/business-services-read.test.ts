@@ -4,9 +4,9 @@
 // The business's services, the list a client's services card picks from
 // (production variant: business separation). `service.list` answers this
 // business's live services by name, names only, and never another
-// business's. It is asked as `client.list` is: a team member whose grants
-// reach any client of the business reads it, a person holding nothing is
-// refused SCOPE_NOT_GRANTED, a client login is refused NOT_FOUND, and an
+// business's. A team member whose grants reach any client of the business
+// reads it; a person holding nothing, or whose grants reach no client (a task
+// alone), is refused SCOPE_NOT_GRANTED, a client login is refused NOT_FOUND, and an
 // agent never reads it, by delegation or standing credential. Every name is
 // made up.
 
@@ -83,12 +83,33 @@ describe.skipIf(serverUrl === undefined)("the business's services", () => {
     expect(JSON.stringify(theirs)).not.toContain(alpha);
   });
 
-  it('a person whose grants reach one client reads it; a person holding nothing is refused SCOPE_NOT_GRANTED', async () => {
+  it('a person whose grants reach one client reads it; a person holding nothing, or a grant reaching no client, is refused SCOPE_NOT_GRANTED', async () => {
     const { world } = harness;
     const service = await makeService(unique('Reach Ads'));
     const refused = await listServices(tiaToken);
     expect(outcome(refused)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
     expect(refused.body['services']).toBeUndefined();
+
+    // A grant at one task reaches no client: the book is empty to it, and the
+    // business's services are refused, not listed.
+    const tom = await enrol(world.db.app, world.alpha, `tom-${randomUUID().slice(0, 8)}`);
+    await world.db.app.withBusiness(world.alpha, async (tx) => {
+      await grantTo(
+        tx,
+        member(tom),
+        'read',
+        { kind: 'record', id: harness.alphaTask.id },
+        false,
+        'task',
+      );
+    });
+    const tomToken = await tokenFor(tom.presented.subject);
+    const book = await as('/client/list', {}, tomToken, 'alpha');
+    expect(outcome(book)).toEqual(OK);
+    expect(book.body['clients']).toEqual([]);
+    const taskOnly = await listServices(tomToken);
+    expect(outcome(taskOnly)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
+    expect(JSON.stringify(taskOnly.body)).not.toContain(service);
 
     const client = await freshClient('Reached Services Client');
     const ola = await enrol(world.db.app, world.alpha, `ola-${randomUUID().slice(0, 8)}`);
