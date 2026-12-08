@@ -36,9 +36,10 @@ import { EditFacts } from './edit-facts.tsx';
 import { ClientContacts } from '../contacts/ClientContacts.tsx';
 import {
   ClientServices,
-  useServiceCatalogue,
-  type ServiceCatalogue,
+  useServiceWrites,
+  type ServiceWrites,
 } from '../services/ClientServices.tsx';
+import { useServiceCatalogue, type ServiceCatalogue } from '../services/service-catalogue.ts';
 
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
@@ -97,6 +98,7 @@ interface BodyProps {
   readonly contacts: readonly RecordContactView[];
   readonly services: readonly RecordServiceView[];
   readonly catalogue: ServiceCatalogue | null;
+  readonly serviceWrites: ServiceWrites;
   readonly team: readonly TeamMemberView[];
   readonly editing: boolean;
   readonly onEditing: (editing: boolean) => void;
@@ -166,8 +168,7 @@ function RecordBody(props: BodyProps): ReactElement {
         services={props.services}
         catalogue={props.catalogue}
         archived={record.archived}
-        send={async (name, body, options) => await client.mutate(name, body, options)}
-        newOperationId={() => client.newOperationId()}
+        writes={props.serviceWrites}
         onChanged={props.onReload}
       />
     </section>
@@ -184,6 +185,11 @@ export function ClientRecord(props: {
   const [editing, setEditing] = useState(false);
   const team = useTeam(client, props.grantKey);
   const services = useServiceCatalogue(client, props.grantKey);
+  // Held above the record's read, so a failed read again keeps them (#2703).
+  const serviceWrites = useServiceWrites(
+    async (name, body, options) => await client.mutate(name, body, options),
+    () => client.newOperationId(),
+  );
   const { state, reload } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
@@ -203,6 +209,7 @@ export function ClientRecord(props: {
             contacts={contacts}
             services={taken}
             catalogue={services.catalogue}
+            serviceWrites={serviceWrites}
             team={team}
             editing={editing}
             onEditing={setEditing}

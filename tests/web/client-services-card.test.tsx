@@ -14,10 +14,13 @@
 // archived client's services read and offer no control. Every name is made up.
 
 import { afterEach, describe, expect, it } from 'vitest';
+import type { ComponentProps, ReactElement } from 'react';
 import {
   ClientServices,
-  type ServiceCatalogue,
+  useServiceWrites,
 } from '../../apps/web/src/screens/services/ClientServices.tsx';
+import type { ServiceCatalogue } from '../../apps/web/src/screens/services/service-catalogue.ts';
+import type { ContactSend } from '../../apps/web/src/screens/contacts/contact-write.ts';
 import type { CallResult } from '../../apps/web/src/operations/client.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { CLIENT, newOperationId, server } from './client-contacts-world.tsx';
@@ -36,6 +39,15 @@ const CATALOGUE: ServiceCatalogue = {
   value: { services: [...TAKEN, { recordId: HOSTING, name: 'Hosting' }] },
 };
 
+/** The card with its writes held as the record view holds them. */
+function Card(
+  props: Omit<ComponentProps<typeof ClientServices>, 'writes'> & { readonly send: ContactSend },
+): ReactElement {
+  const { send, ...card } = props;
+  const writes = useServiceWrites(send, newOperationId);
+  return <ClientServices {...card} writes={writes} />;
+}
+
 const live: Mounted[] = [];
 afterEach(async () => {
   for (const view of live.splice(0)) {
@@ -51,13 +63,12 @@ async function show(
   const stand = server(answers);
   let changed = 0;
   const view = await mount(
-    <ClientServices
+    <Card
       clientId={CLIENT}
       services={TAKEN}
       catalogue={options.catalogue === undefined ? CATALOGUE : options.catalogue}
       archived={options.archived ?? false}
       send={stand.send}
-      newOperationId={newOperationId}
       onChanged={() => (changed += 1)}
     />,
   );
@@ -157,13 +168,12 @@ describe("a client record's services card", () => {
   it('a pick the latest list no longer offers, or a refused list, adds nothing', async () => {
     const stand = server([]);
     const card = (catalogue: ServiceCatalogue) => (
-      <ClientServices
+      <Card
         clientId={CLIENT}
         services={TAKEN}
         catalogue={catalogue}
         archived={false}
         send={stand.send}
-        newOperationId={newOperationId}
         onChanged={() => null}
       />
     );

@@ -15,44 +15,28 @@
 // nothing of this card outlives a business or person switch: the record view
 // is keyed on the grant and drops it.
 
-import { useRef, useState, type ReactElement } from 'react';
-import type {
-  RecordServiceView,
-  ServiceListResult,
-} from '../../../../../packages/core-wire/src/index.ts';
-import type { ReadState } from '../../data/authorised-read.ts';
-import { useRead } from '../../data/use-read.ts';
-import type { CallResult, OperationsClient } from '../../operations/client.ts';
+import { useRef, useState, type MutableRefObject, type ReactElement } from 'react';
+import type { RecordServiceView } from '../../../../../packages/core-wire/src/index.ts';
 import { describeFailure } from '../../records/submit.ts';
 import { useContactWrite, type ContactSend, type ContactWrite } from '../contacts/contact-write.ts';
+import type { ServiceCatalogue } from './service-catalogue.ts';
 
-/** The business's services as `service.list` answered, or null while it is read. */
-export type ServiceCatalogue = CallResult<{ readonly services: readonly RecordServiceView[] }>;
-
-/** `service.list` for the grant, kept on screen while it is read again. */
-export function useServiceCatalogue(
-  client: OperationsClient,
-  grantKey: string,
-): { readonly catalogue: ServiceCatalogue | null; readonly reload: () => void } {
-  const { state, reload } = useRead<ServiceListResult>({
-    grantKey,
-    run: async () => await client.read<ServiceListResult>('service.list', {}),
-    deps: [client],
-  });
-  return { catalogue: catalogueOf(state), reload };
+/**
+ * The card's writes, with each unanswered one's operation id and the last
+ * refusal, and the services it made by name. The record view holds them above
+ * its read, so a read again that fails and drops the card keeps them: Make
+ * again then only links the service already made, under the link's kept
+ * operation id.
+ */
+export interface ServiceWrites {
+  readonly write: ContactWrite;
+  readonly made: MutableRefObject<Map<string, string>>;
 }
 
-function catalogueOf(state: ReadState<ServiceListResult>): ServiceCatalogue | null {
-  switch (state.outcome) {
-    case 'loading':
-      return state.previous === null ? null : { ok: true, value: state.previous };
-    case 'denied':
-      return state.refusal;
-    case 'unavailable':
-      return { unavailable: true, because: state.because };
-    default:
-      return { ok: true, value: state.value };
-  }
+export function useServiceWrites(send: ContactSend, newOperationId: () => string): ServiceWrites {
+  const write = useContactWrite(send, newOperationId);
+  const made = useRef(new Map<string, string>());
+  return { write, made };
 }
 
 interface CardProps {
@@ -60,14 +44,14 @@ interface CardProps {
   readonly services: readonly RecordServiceView[];
   readonly catalogue: ServiceCatalogue | null;
   readonly archived: boolean;
-  readonly send: ContactSend;
-  readonly newOperationId: () => string;
+  readonly writes: ServiceWrites;
   readonly onChanged: () => void;
 }
 
 interface AddProps {
   readonly clientId: string;
   readonly write: ContactWrite;
+  readonly made: ServiceWrites['made'];
   readonly onChanged: () => void;
 }
 
@@ -137,7 +121,7 @@ function useAdd(props: AddProps, offered: readonly RecordServiceView[]) {
   const [choice, setPicked] = useState('');
   const picked = offered.some((service) => service.recordId === choice) ? choice : '';
   const [name, setName] = useState('');
-  const made = useRef(new Map<string, string>());
+  const { made } = props;
   const link = (serviceRecordId: string, done: () => void): void => {
     write.send('record.link', { recordId: props.clientId, serviceRecordId }, () => {
       done();
@@ -253,7 +237,7 @@ function AddArea(props: AddProps & Pick<CardProps, 'services' | 'catalogue'>): R
 }
 
 export function ClientServices(props: CardProps): ReactElement {
-  const write = useContactWrite(props.send, props.newOperationId);
+  const { write } = props.writes;
   return (
     <section className="clbook__services" aria-label="Services" data-client-services>
       <h3 className="card__title">Services</h3>
@@ -290,6 +274,7 @@ export function ClientServices(props: CardProps): ReactElement {
           services={props.services}
           catalogue={props.catalogue}
           write={write}
+          made={props.writes.made}
           onChanged={props.onChanged}
         />
       )}
