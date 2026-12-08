@@ -9,7 +9,9 @@
 // switches in that statement (`lockClient`, as a contact write does); a
 // removal deletes the link, as a Wayfinder `blocks` link is deleted, and the
 // command's audit event keeps who removed which service from which client.
-// A link never ends, so `record_links_only_contact_ends` holds as it was.
+// A link never ends, so `record_links_only_contact_ends` holds as it was. The
+// link type is written out as `'service'` (`SERVICE_LINK`) in each query, so
+// the link-read check (#2673) sees a type that never ends.
 //
 // A service is reached only within this business: an id that is not a live
 // service record of it (absent, another business's, a person, a client) is
@@ -18,7 +20,7 @@
 import type { TenantQuery } from '../tenancy/database.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import { lockClient, type ContactCall } from '../people/contacts.ts';
-import { SERVICE_LINK, SERVICE_TYPE_KEY } from './service-type.ts';
+import { SERVICE_TYPE_KEY } from './service-type.ts';
 
 type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
 
@@ -104,11 +106,11 @@ export async function addService(tx: TenantQuery, call: ServiceCall): Promise<Ch
   if (refused !== undefined) return refused;
   const rows = await tx.query(
     `insert into public.record_links (business_id, id, link_type, from_record_id, to_record_id)
-     values ($1, gen_random_uuid(), $2, $3::uuid, $4::uuid)
+     values ($1, gen_random_uuid(), 'service', $2::uuid, $3::uuid)
      on conflict (business_id, link_type, from_record_id, to_record_id) where ended_at is null
      do nothing
      returning id`,
-    [tx.businessId, SERVICE_LINK, call.clientId, call.serviceId],
+    [tx.businessId, call.clientId, call.serviceId],
   );
   return { ok: true, changed: rows.length > 0 };
 }
@@ -119,10 +121,10 @@ export async function removeService(tx: TenantQuery, call: ServiceCall): Promise
   if (refused !== undefined) return refused;
   const rows = await tx.query(
     `delete from public.record_links
-      where business_id = $1 and link_type = $2 and from_record_id = $3::uuid
-        and to_record_id = $4::uuid
+      where business_id = $1 and link_type = 'service' and from_record_id = $2::uuid
+        and to_record_id = $3::uuid
      returning id`,
-    [tx.businessId, SERVICE_LINK, call.clientId, call.serviceId],
+    [tx.businessId, call.clientId, call.serviceId],
   );
   return { ok: true, changed: rows.length > 0 };
 }
@@ -143,8 +145,8 @@ export async function listServices(
        from public.record_links l
        join public.records r
          on r.business_id = l.business_id and r.id = l.to_record_id and r.deleted_at is null
-      where l.business_id = $1 and l.link_type = $2 and l.from_record_id = $3::uuid
+      where l.business_id = $1 and l.link_type = 'service' and l.from_record_id = $2::uuid
       order by lower(r.data->>'name'), r.id`,
-    [tx.businessId, SERVICE_LINK, clientId],
+    [tx.businessId, clientId],
   );
 }
