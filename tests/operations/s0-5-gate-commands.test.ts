@@ -23,6 +23,7 @@ import {
   modeToReal,
   names,
   openGateWorld,
+  readiness,
   recordedOnce,
   RECORD,
   refusedAlike,
@@ -99,6 +100,25 @@ async function noOperatorRefused(w: GateWorld): Promise<string[]> {
   }
 }
 
+/**
+ * #2713: the opt-in's register entry with the owner's line, which closed the
+ * line before, is refused naming the item, writes nothing, and is never open.
+ */
+async function optInRefused(w: GateWorld): Promise<string[]> {
+  const body = {
+    item: 'privacy-opt-in',
+    evidence:
+      'https://www.oaic.gov.au/privacy/privacy-registers/privacy-opt-in-register?keys=Agency+Astro',
+    statement: 'The published privacy policy matches the register entry.',
+  };
+  const attempt: Attempt = ['the register entry', async () => await send(w, RECORD, body)];
+  const wrong = await refusedAlike(w, [attempt], { status: 422, code: 'FIELD_VALUE_INVALID' });
+  const named = JSON.stringify(names(await send(w, RECORD, body)));
+  if (named !== '["item"]') wrong.push(`named ${named}`);
+  if ((await readiness(w)).open_items.includes('privacy-opt-in')) wrong.push('listed open');
+  return wrong;
+}
+
 describe.skipIf(serverUrl === undefined)('S0-5 gate commands', () => {
   beforeAll(async () => {
     gate = await openGateWorld();
@@ -122,6 +142,10 @@ describe.skipIf(serverUrl === undefined)('S0-5 gate commands', () => {
 
   it('S0-5 closing lines, held by the table too: a receipt for the opt-in, or any line with no owner line, is refused by the database itself', async () => {
     expect(await tableRefusals(gate)).toStrictEqual(['refused', 'refused', 'refused', 'refused']);
+  });
+
+  it('#2713 privacy opt-in dropped: the register entry with the owner line is refused as an item the gate does not know, writes nothing, and is never listed open', async () => {
+    expect(await optInRefused(gate)).toStrictEqual([]);
   });
 
   // Leaves the procedure line open; the mode case below records it with its link.
