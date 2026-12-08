@@ -1,0 +1,185 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// #1999 PR 1 (#2717), proofs 9 and 11: the second factor before any business
+// opens, and a change committed on another connection before the business
+// transaction is seen by it. Red on main: the routes do not exist (404).
+
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import type { Database } from '../../packages/core-records/src/tenancy/database.ts';
+import { personPath, serverUrl } from '../acceptance/world.ts';
+import {
+  answerWith,
+  build,
+  ended,
+  json,
+  memberIn,
+  now,
+  OWN_PAGES,
+  post,
+  tokenFor,
+  useSignInWorld,
+  world,
+  api,
+} from './sign-in-world.ts';
+
+useSignInWorld('signin1999c');
+
+/** A member of alpha whose login has a verified authenticator factor, made through the real routes. */
+async function withVerifiedFactor(): Promise<{
+  readonly subject: string;
+  readonly personId: string;
+}> {
+  const subject = `factor-${randomUUID()}`;
+  const { personId } = await memberIn('alpha', subject);
+  const token = await tokenFor(subject);
+  const account = async (name: string, body: unknown): Promise<number> => {
+    const response = await api.fetch(
+      new Request(`http://api.test${personPath('alpha', `/account/factor/${name}`)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify(body),
+      }),
+    );
+    return response.status;
+  };
+  expect(await account('enrol', {})).toBe(200);
+  expect(await account('verify', { code: '123456' })).toBe(200);
+  return { subject, personId };
+}
+
+/** `database`, with `before` run once, committed, ahead of its first business transaction. */
+function racing(database: Database, before: () => Promise<void>): Database {
+  let done = false;
+  return new Proxy(database, {
+    get(target, property) {
+      if (property === 'withBusiness') {
+        return async (...args: Parameters<Database['withBusiness']>) => {
+          if (!done) {
+            done = true;
+            await before();
+          }
+          return await target.withBusiness(...args);
+        };
+      }
+      const value: unknown = Reflect.get(target, property, target);
+      return typeof value === 'function'
+        ? (value as (...a: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+}
+
+describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
+  it('9. a password-only token for a login with a verified factor gets code with no business, the code answers an access token only, and then the business route answers the key', async () => {
+    const { subject } = await withVerifiedFactor();
+    const session = randomUUID();
+    const password = await tokenFor(subject, session);
+    const code = await post('business', password);
+    expect([code.status, code.body]).toEqual([200, { answer: 'code' }]);
+    expect(await ended(session)).toBe(false);
+
+    const factor = await post('factor', password, { code: '123456' });
+    expect([factor.status, factor.body]).toEqual([200, { accessToken: 'aal2-access-token' }]);
+    expect(factor.setCookie).toBeNull();
+
+    const upgraded = await tokenFor(subject, session, { aal: 'aal2', totp: now() });
+    expect((await post('business', upgraded)).body).toEqual({ answer: 'business', key: 'alpha' });
+  });
+
+  it('9. a malformed aal2 claim, a wrong code and an extra body field open nothing', async () => {
+    const { subject } = await withVerifiedFactor();
+    const session = randomUUID();
+    // aal2 with no factor entry reads as the password alone.
+    const malformed = await tokenFor(subject, session, { aal: 'aal2' });
+    expect((await post('business', malformed)).body).toEqual({ answer: 'code' });
+
+    answerWith({
+      'POST /factors/factor-one/verify': json(422, { code: 'mfa_verification_failed' }),
+    });
+    const password = await tokenFor(subject, session);
+    const wrong = await post('factor', password, { code: '000000' });
+    expect(wrong.status).toBeGreaterThanOrEqual(400);
+    expect(wrong.body['refused']).toBe(true);
+    expect(wrong.text).not.toMatch(/alpha|bravo|accessToken/u);
+
+    const extra = await post('factor', password, { code: '123456', businessKey: 'bravo' });
+    expect(extra.body['code']).toBe('COMMAND_BODY_INVALID');
+    expect(extra.text).not.toMatch(/alpha|bravo|accessToken/u);
+    expect(await ended(session)).toBe(false);
+  });
+
+  it('11. a factor verified, a session ended or a membership ended on another connection before the business transaction is seen by it, with a stable control that opens once', async () => {
+    // Control: nothing changes, it opens.
+    const control = `control-${randomUUID()}`;
+    await memberIn('alpha', control);
+    const quiet = build(world.db.admin);
+    expect(
+      (await post('business', await tokenFor(control), {}, OWN_PAGES, '', quiet)).body,
+    ).toEqual({
+      answer: 'business',
+      key: 'alpha',
+    });
+
+    // A membership ended on the owner connection first.
+    const leaver = `leaver-${randomUUID()}`;
+    const { personId } = await memberIn('alpha', leaver);
+    const membershipEnds = racingApi(async () => {
+      await world.db.admin.execute(
+        `update public.memberships set active = false, ended_at = now()
+          where business_id = $1 and person_id = $2`,
+        [world.alpha, personId],
+      );
+    });
+    const left = await post('business', await tokenFor(leaver), {}, OWN_PAGES, '', membershipEnds);
+    expect([left.status, left.body['key']]).toEqual([401, undefined]);
+
+    // The session signed out elsewhere first.
+    const session = randomUUID();
+    const sessionEnds = racingApi(async () => {
+      await world.db.admin.execute(
+        'insert into ops.ended_provider_sessions (session_id) values ($1)',
+        [session],
+      );
+    });
+    const out = await post(
+      'business',
+      await tokenFor(control, session),
+      {},
+      OWN_PAGES,
+      '',
+      sessionEnds,
+    );
+    expect([out.status, out.body['key']]).toEqual([401, undefined]);
+
+    // A factor verified first: the sign-in is asked for its code.
+    const later = `later-${randomUUID()}`;
+    await memberIn('alpha', later);
+    const enrolToken = await tokenFor(later);
+    const account = async (name: string, body: unknown): Promise<number> =>
+      (
+        await api.fetch(
+          new Request(`http://api.test${personPath('alpha', `/account/factor/${name}`)}`, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', authorization: `Bearer ${enrolToken}` },
+            body: JSON.stringify(body),
+          }),
+        )
+      ).status;
+    expect(await account('enrol', {})).toBe(200);
+    const factorVerified = racingApi(async () => {
+      expect(await account('verify', { code: '123456' })).toBe(200);
+    });
+    const asked = await post('business', await tokenFor(later), {}, OWN_PAGES, '', factorVerified);
+    expect(asked.body).toEqual({ answer: 'code' });
+  });
+});
+
+/** The API, its business transaction preceded once by `before` on another connection. */
+function racingApi(before: () => Promise<void>): ReturnType<typeof build> {
+  return buildOver(racing(world.db.app, before));
+}
+
+function buildOver(database: Database): ReturnType<typeof build> {
+  return build(world.db.admin, database);
+}

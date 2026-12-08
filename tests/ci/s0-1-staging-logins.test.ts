@@ -123,10 +123,12 @@ describe('S0-1 staging logins: each login, its one group and its address', () =>
     ]);
   });
 
-  it('after the reset: lookup, backup identity, forwarder, upkeep and trace export, each only by setting its role', () => {
+  it('after the reset: lookup, sign-in, backup identity, forwarder, upkeep and trace export, each only by setting its role', () => {
     const after = LOGINS.filter((login) => login.step === 'after-reset');
     expect(after.map((login) => [login.setting, login.role, login.group, login.inherit])).toEqual([
       ['DATABASE_LOOKUP_URL', 'ops_astro_lookup_login', 'ops_astro_lookup', false],
+      // #1999 PR 1 (#2717): the sign-in lookup's own login, one group (20261208230000).
+      ['DATABASE_SIGN_IN_URL', 'ops_astro_sign_in_login', 'ops_astro_sign_in', false],
       ['BACKUP_SOURCE_URL', 'ops_astro_backup_login', 'ops_astro_backup', false],
       ['DATABASE_FORWARDER_URL', 'ops_astro_forwarder_login', 'ops_astro_forwarder', false],
       ['DATABASE_UPKEEP_URL', 'ops_astro_upkeep_login', 'ops_astro_upkeep', false],
@@ -140,6 +142,10 @@ describe('S0-1 staging logins: each login, its one group and its address', () =>
       [
         'DATABASE_LOOKUP_URL',
         `postgresql://ops_astro_lookup_login.${STAGING}:pw-1@${POOLER}:6543/postgres?sslmode=require`,
+      ],
+      [
+        'DATABASE_SIGN_IN_URL',
+        `postgresql://ops_astro_sign_in_login.${STAGING}:pw-1@${POOLER}:6543/postgres?sslmode=require`,
       ],
       [
         'BACKUP_SOURCE_URL',
@@ -271,5 +277,25 @@ describe('S0-1 staging logins: a login already there with more than its one grou
         'ops_astro_lookup_login already holds more than its one group: drop it by hand, then run this again',
       );
     }
+  });
+
+  it('17. the sign-in login is made in exactly its one group, and one holding more is refused', () => {
+    const own = { rolname: 'ops_astro_sign_in_login', groups: ['ops_astro_sign_in'] };
+    expect(loginsBeyondTheirGroup([existing(own)])).toBeUndefined();
+    for (const groups of [['ops_astro_lookup', 'ops_astro_sign_in'], ['ops_astro_lookup'], []]) {
+      expect(loginsBeyondTheirGroup([existing({ ...own, groups })])).toBe(
+        'ops_astro_sign_in_login already holds more than its one group: drop it by hand, then run this again',
+      );
+    }
+    const statements = statementsFor('after-reset', [
+      {
+        login: LOGINS.find((login) => login.role === 'ops_astro_sign_in_login')!,
+        password: 'pw',
+        address: '',
+      },
+    ]);
+    expect(statements).toContain(
+      'grant ops_astro_sign_in to ops_astro_sign_in_login with inherit false',
+    );
   });
 });
