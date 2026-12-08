@@ -179,6 +179,10 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       `create schema R_s; create table R_s.t (id int); alter table R_s.t enable row level security;
        create policy R_p on R_s.t using (true)`,
     ],
+    [
+      'the carry routine with pg_catalog alone on its path, as a later migration sets it',
+      `alter function public.ops_carry_may_join(text) set search_path = pg_catalog`,
+    ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
   });
