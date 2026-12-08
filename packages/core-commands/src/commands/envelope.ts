@@ -604,7 +604,7 @@ async function attempt(
 ): Promise<CommandResult> {
   await tx.query('savepoint command_attempt');
   try {
-    const worked = await attemptWork(tx, session, entryPoint, request, declaration);
+    const worked = await attemptWork(tx, session, entryPoint, request, declaration, standing);
     const answer = await answerOf(tx, session, request, digest, declaration, worked.outcome);
     // The handler and the audit chain can wait on locks after the door let the
     // call in, and the caller's standing can end in that wait: the session
@@ -766,9 +766,10 @@ async function attemptWork(
   entryPoint: EntryPoint,
   request: IdentifiedRequest,
   declaration: CommandDeclaration,
+  standing: Standing,
 ): Promise<Worked> {
   await tx.query('savepoint command_work');
-  const worked = await work(tx, session, entryPoint, request, declaration);
+  const worked = await work(tx, session, entryPoint, request, declaration, standing);
   const { outcome } = worked;
   await tx.query(
     // A refusal rolls back, except the one that kept something on purpose:
@@ -798,6 +799,7 @@ async function work(
   entryPoint: EntryPoint,
   request: IdentifiedRequest,
   declaration: CommandDeclaration,
+  standing: Standing,
 ): Promise<Worked> {
   const prepared = await prepareCommand(tx, session, entryPoint, request, declaration);
   if ('refusal' in prepared) return { outcome: prepared };
@@ -808,7 +810,14 @@ async function work(
   // S0-5: after authority, before the handler touches anything.
   const shut = await firstClientGate(tx, declaration.name);
   if (shut !== undefined) return { outcome: refused(shut) };
-  const outcome = await handleCommand(tx, prepared, prepared.request);
+  // The commit's own judgement, for a write that must ask it before it acts outside the database.
+  const standsNowEarly = async (): Promise<CommandRefusal | undefined> =>
+    await standsNow(tx, session, request, declaration, standing, prepared.asked);
+  const outcome = await handleCommand(
+    tx,
+    { ...prepared, standsNow: standsNowEarly },
+    prepared.request,
+  );
   return { outcome, asked: prepared.asked };
 }
 

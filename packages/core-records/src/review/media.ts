@@ -54,6 +54,7 @@ export type MediaRefusal = {
     | 'NOT_FOUND'
     | 'CAMERA_ORIGINAL'
     | 'UPLOAD_NOT_OPEN'
+    | 'UPLOAD_GONE'
     | 'UPLOAD_INCOMPLETE'
     | 'UPLOAD_MISMATCH'
     | 'STORE_REFUSED'
@@ -93,6 +94,25 @@ export const partCountOf = (byteCount: number, partBytes: number): number =>
 
 export const mediaRefusal = (code: MediaRefusal['code']): MediaRefusal => ({ code });
 
+/**
+ * The caller's judgement, asked under the records' locks and before the first store call: a store
+ * effect is never undone by a rollback, so nothing is opened, signed, completed or removed for a
+ * caller whose authority ended in a wait. Undefined lets the call go on; anything else is handed
+ * back as it is, with the store asked nothing.
+ */
+export type Judge<R> = (review: Review) => Promise<R | undefined>;
+
+/** What the judge stopped, handed back whole. */
+export interface Judged<R> {
+  readonly judged: R;
+}
+
+/** `Judged<R>`, or nothing for a judge that never stops a call (`NO_JUDGE`, records tests). */
+export type JudgedOf<R> = [R] extends [never] ? never : Judged<R>;
+
+/** The judge of a call asked with no caller's judgement: the records' own tests. */
+export const NO_JUDGE: Judge<never> = async (): Promise<undefined> => {};
+
 /** The task's media review, inserted if there is none, then locked for its next number. */
 async function lockMediaReview(
   tx: TenantQuery,
@@ -126,33 +146,20 @@ async function lockMediaReview(
   return reviewFrom(row);
 }
 
-/**
- * Start an upload of a declared asset on the task's media review. A camera original, a type its
- * kind does not take and a size past its kind's limit are refused before the store is asked
- * anything; the task is read under a share lock for its holder, as a
- * page review's open reads it. The caller's grant at that holder is the command's to judge.
- */
-export async function startMediaUpload(
+/** The asset row of an upload the store opened. */
+async function insertAsset(
   tx: TenantQuery,
-  input: {
-    readonly taskId: string;
+  asset: {
+    readonly assetId: string;
+    readonly review: Review;
+    readonly revisionId: string;
     readonly declared: DeclaredAsset;
+    readonly key: string;
     readonly writer: ReviewWriter;
   },
-  store: ObjectTransfers,
-): Promise<MediaUpload | MediaRefusal> {
-  const { declared, writer } = input;
-  if (!isReviewRender(declared)) return mediaRefusal('CAMERA_ORIGINAL');
-  const refused = refusalAtStart(declared);
-  if (refused !== null) return mediaRefusal(refused);
-  const holder = await holderOfTask(tx, input.taskId);
-  if (holder === undefined) return mediaRefusal('NOT_FOUND');
-  const review = await lockMediaReview(tx, input.taskId, holder.partyId, writer);
-  const assetId = randomUUID();
-  const revisionId = randomUUID();
-  const key = mediaObjectKey(tx.businessId, review.id, revisionId, assetId);
-  const opened = await store.open(key);
-  if ('refused' in opened) return mediaRefusal('STORE_REFUSED');
+  uploadId: string,
+): Promise<void> {
+  const { declared, writer } = asset;
   await tx.query(
     `insert into public.review_media_assets
        (business_id, id, review_id, planned_revision_id, kind, declared_type, declared_bytes,
@@ -161,21 +168,57 @@ export async function startMediaUpload(
      values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
     [
       tx.businessId,
-      assetId,
-      review.id,
-      revisionId,
+      asset.assetId,
+      asset.review.id,
+      asset.revisionId,
       declared.kind,
       declared.type,
       declared.byteCount,
       declared.codec,
       declared.digest,
-      key,
-      opened.uploadId,
+      asset.key,
+      uploadId,
       writer.actorId,
       writer.personId,
       writer.delegationId,
     ],
   );
+}
+
+/**
+ * Start an upload of a declared asset on the task's media review. A camera original, a type its
+ * kind does not take and a size past its kind's limit are refused before the store is asked
+ * anything; the task is read under a share lock for its holder, as a
+ * page review's open reads it. A review already on the task keeps its holder: one opened for
+ * another holder than the task's now is not this caller's to add to. The caller's grant at the
+ * holder is the command's to judge (`judge`), after these locks and before the store opens.
+ */
+export async function startMediaUpload<R>(
+  tx: TenantQuery,
+  input: {
+    readonly taskId: string;
+    readonly declared: DeclaredAsset;
+    readonly writer: ReviewWriter;
+  },
+  store: ObjectTransfers,
+  judge: Judge<R>,
+): Promise<MediaUpload | MediaRefusal | JudgedOf<R>> {
+  const { declared, writer } = input;
+  if (!isReviewRender(declared)) return mediaRefusal('CAMERA_ORIGINAL');
+  const refused = refusalAtStart(declared);
+  if (refused !== null) return mediaRefusal(refused);
+  const holder = await holderOfTask(tx, input.taskId);
+  if (holder === undefined) return mediaRefusal('NOT_FOUND');
+  const review = await lockMediaReview(tx, input.taskId, holder.partyId, writer);
+  // #2123: planted off for the red head: the review's holder is not asked again.
+  const judged = await judge(review);
+  if (judged !== undefined) return { judged } as JudgedOf<R>;
+  const assetId = randomUUID();
+  const revisionId = randomUUID();
+  const key = mediaObjectKey(tx.businessId, review.id, revisionId, assetId);
+  const opened = await store.open(key);
+  if ('refused' in opened) return mediaRefusal('STORE_REFUSED');
+  await insertAsset(tx, { assetId, review, revisionId, declared, key, writer }, opened.uploadId);
   return {
     reviewId: review.id,
     assetId,

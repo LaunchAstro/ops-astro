@@ -16,6 +16,7 @@ import { coveringOf, digestOf, mediaCalls, writerOf, type MediaCalls } from './m
 import { PNG_BYTES } from './media-fixtures.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import {
+  NO_JUDGE,
   abandonMediaUpload,
   completeMediaUpload,
   landMediaScan,
@@ -102,15 +103,16 @@ async function backendOf(pool: ReturnType<typeof connect>): Promise<number> {
 type Call = (tx: TenantQuery, assetId: string) => Promise<unknown>;
 const CALLS: Readonly<Record<'parts' | 'completion' | 'abandon', Call>> = {
   parts: async (tx, assetId) =>
-    await mediaUploadParts(tx, { assetId, covering: coveringOf(w.ava), want: 1 }, store),
+    await mediaUploadParts(tx, { assetId, covering: coveringOf(w.ava), want: 1 }, store, NO_JUDGE),
   completion: async (tx, assetId) =>
     await completeMediaUpload(
       tx,
       { assetId, covering: coveringOf(w.ava), writer: writerOf(w.ava) },
       store,
+      NO_JUDGE,
     ),
   abandon: async (tx, assetId) =>
-    await abandonMediaUpload(tx, { assetId, covering: coveringOf(w.ava) }, store),
+    await abandonMediaUpload(tx, { assetId, covering: coveringOf(w.ava) }, store, NO_JUDGE),
 };
 
 describe.skipIf(serverUrl === undefined)('C73 upload calls that wait on a landing scan', () => {

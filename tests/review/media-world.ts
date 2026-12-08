@@ -8,6 +8,7 @@
 
 import { createHash } from 'node:crypto';
 import {
+  NO_JUDGE,
   abandonMediaUpload,
   completeMediaUpload,
   landMediaScan,
@@ -61,23 +62,23 @@ export interface MediaCalls {
     taskId: string,
     declared: DeclaredAsset,
     business?: string,
-  ): ReturnType<typeof startMediaUpload>;
+  ): ReturnType<typeof startMediaUpload<never>>;
   parts(
     member: Member,
     assetId: string,
     want: number,
     business?: string,
-  ): ReturnType<typeof mediaUploadParts>;
+  ): ReturnType<typeof mediaUploadParts<never>>;
   complete(
     member: Member,
     assetId: string,
     business?: string,
-  ): ReturnType<typeof completeMediaUpload>;
+  ): ReturnType<typeof completeMediaUpload<never>>;
   abandon(
     member: Member,
     assetId: string,
     business?: string,
-  ): ReturnType<typeof abandonMediaUpload>;
+  ): ReturnType<typeof abandonMediaUpload<never>>;
   /** Start, send every part of `body` and complete; a refused start or parts ask throws. */
   upload(
     member: Member,
@@ -106,7 +107,7 @@ export interface MediaCalls {
   ): Promise<readonly Record<string, unknown>[]>;
 }
 
-type CompleteAnswer = Awaited<ReturnType<typeof completeMediaUpload>>;
+type CompleteAnswer = Awaited<ReturnType<typeof completeMediaUpload<never>>>;
 
 type UploadCalls = Omit<MediaCalls, 'upload' | 'sign' | 'scan' | 'read'>;
 
@@ -122,13 +123,23 @@ function uploadCalls(w: C35World, store: MediaStoreDouble): UploadCalls {
       await w.world.db.app.withBusiness(
         business,
         async (tx) =>
-          await startMediaUpload(tx, { taskId, declared, writer: writerOf(member) }, store),
+          await startMediaUpload(
+            tx,
+            { taskId, declared, writer: writerOf(member) },
+            store,
+            NO_JUDGE,
+          ),
       ),
     parts: async (member, assetId, want, business = alpha) =>
       await w.world.db.app.withBusiness(
         business,
         async (tx) =>
-          await mediaUploadParts(tx, { assetId, covering: coveringOf(member), want }, store),
+          await mediaUploadParts(
+            tx,
+            { assetId, covering: coveringOf(member), want },
+            store,
+            NO_JUDGE,
+          ),
       ),
     complete: async (member, assetId, business = alpha) =>
       await w.world.db.app.withBusiness(
@@ -138,25 +149,31 @@ function uploadCalls(w: C35World, store: MediaStoreDouble): UploadCalls {
             tx,
             { assetId, covering: coveringOf(member), writer: writerOf(member) },
             store,
+            NO_JUDGE,
           ),
       ),
     abandon: async (member, assetId, business = alpha) =>
       await w.world.db.app.withBusiness(
         business,
         async (tx) =>
-          await abandonMediaUpload(tx, { assetId, covering: coveringOf(member) }, store),
+          await abandonMediaUpload(tx, { assetId, covering: coveringOf(member) }, store, NO_JUDGE),
       ),
-    send: (signed, body) =>
-      signed.map((part) => {
-        const from = (part.partNumber - 1) * store.partBytes;
-        return store.send('PUT', part.url, body.subarray(from, from + store.partBytes)).status;
-      }),
+    send: sendParts(store),
     // A plain array: the driver's result carries its own fields, which a strict match counts.
     rows: async (table, business) => [
       ...(await w.world.db.admin.execute<Record<string, unknown>>(MEDIA_ROWS[table], [business])),
     ],
   };
 }
+
+/** Each signed part's slice of `body` sent to the stand-in, answering its statuses. */
+const sendParts =
+  (store: MediaStoreDouble): UploadCalls['send'] =>
+  (signed, body) =>
+    signed.map((part) => {
+      const from = (part.partNumber - 1) * store.partBytes;
+      return store.send('PUT', part.url, body.subarray(from, from + store.partBytes)).status;
+    });
 
 /** The administrator's read of each media table, for one business. */
 const MEDIA_ROWS = {

@@ -58,6 +58,7 @@ import type {
   AdminConnection,
   BusinessId,
   Database,
+  ObjectTransfers,
   QuotaOptions,
 } from '../../packages/core-records/src/index.ts';
 import { createApi, type LiveOptions, type ReadAdmitter, type ReadExecutor } from './app.ts';
@@ -71,6 +72,7 @@ import {
   type ModelCallExecutor,
   admitReads,
   withCarrier,
+  withMediaStore,
   type LoginProvider,
 } from '../../packages/core-commands/src/index.ts';
 import type { Carrier } from '../../packages/core-custody/src/index.ts';
@@ -251,6 +253,8 @@ export interface ApiConfig {
   readonly answerConversation?: ConversationExchange;
   /** The model agent that carries this deployment's conversations (#1531); absent, none joins. */
   readonly carrier?: Carrier;
+  /** The media store the upload commands use (#2123); absent, they answer `MEDIA_STORE_OFF`. */
+  readonly mediaStore?: ObjectTransfers;
   /** The error sink and the security detections (ticket S0-2); absent without a sink. */
   readonly alerts?: Alerts;
   /** The agent credential's limits in this process (API-2); absent, the defaults. */
@@ -308,6 +312,8 @@ export function composeApi(config: ApiConfig): ComposedApi {
   server.use(async (_context, next) => await withRuntimeKeys(config.keys, next));
   // And its carrier (#1531), which the conversation commands read from their context.
   server.use(async (_context, next) => await withCarrier(config.carrier, next));
+  // And its media store (#2123), none until custody carries one (#2773).
+  server.use(async (_context, next) => await withMediaStore(config.mediaStore, next));
   // Each request charged once to its quotas, after login resolution admits it.
   const quota = createQuotaGate(config.quota);
   server.use(async (_context, next) => await withQuotaScope(quota, next));

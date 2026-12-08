@@ -63,6 +63,7 @@ export const STOP_CONTROLS: ReadonlySet<CommandName> = new Set<CommandName>([
   'budget.write_off',
   'task.trash',
   'task.purge',
+  // #2123: planted off for the red head: the abandon is not a stop control.
 ]);
 
 const GATE_FIXES: readonly string[] = [

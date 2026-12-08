@@ -13,7 +13,11 @@ import { c35World, type C35World } from './c35-world.ts';
 import { mediaStoreDouble, type MediaStoreDouble } from './media-store-double.ts';
 import { coveringOf, mediaCalls, renderOf, writerOf, type MediaCalls } from './media-world.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
-import { completeMediaUpload, type Database } from '../../packages/core-records/src/index.ts';
+import {
+  NO_JUDGE,
+  completeMediaUpload,
+  type Database,
+} from '../../packages/core-records/src/index.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 if (serverUrl === undefined)
@@ -111,6 +115,7 @@ async function completeAtOnce(
                     writer: writerOf(w.ava),
                   },
                   store,
+                  NO_JUDGE,
                 ),
             ),
         ),

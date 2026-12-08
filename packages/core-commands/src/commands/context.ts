@@ -20,10 +20,12 @@ import {
   COMMENT_TYPE_KEY,
 } from '../../../core-records/src/index.ts';
 import type {
-  TenantQuery,
+  CommandRefusal,
+  EntryPoint,
+  ObjectTransfers,
   Session,
   TaskStateRow,
-  EntryPoint,
+  TenantQuery,
 } from '../../../core-records/src/index.ts';
 import type { CommandDeclaration } from '../../../core-wire/src/index.ts';
 
@@ -62,6 +64,13 @@ export interface CommandContext {
   readonly target: TaskRow | undefined;
   /** The deployment's model agent and its people (#1531), from the composition root, never a body. */
   readonly carrier: Carrier | undefined;
+  /**
+   * The person envelope's own judgement at commit (`envelope.ts` `standsNow`), asked early by a
+   * write that acts outside the database (#2123, the media store) before it acts: the sign-in with
+   * its ending keys held to commit, the credential, and the grant and step-up the door asked.
+   * Absent on any other entry.
+   */
+  readonly standsNow?: () => Promise<CommandRefusal | undefined>;
 }
 
 const deployment = new AsyncLocalStorage<Carrier | undefined>();
@@ -73,6 +82,16 @@ export function withCarrier<T>(carrier: Carrier | undefined, run: () => T): T {
 
 /** The carrier of the composition this command runs under, if it has one. */
 export const deploymentCarrier = (): Carrier | undefined => deployment.getStore();
+
+const mediaStores = new AsyncLocalStorage<ObjectTransfers | undefined>();
+
+/** Runs `run` with the deployment's media store (#2123), as `withCarrier` runs it with the carrier. */
+export function withMediaStore<T>(store: ObjectTransfers | undefined, run: () => T): T {
+  return mediaStores.run(store, run);
+}
+
+/** The media store of the composition this command runs under; none until one is set up. */
+export const deploymentMediaStore = (): ObjectTransfers | undefined => mediaStores.getStore();
 
 /**
  * The type's identifiers for this business.
