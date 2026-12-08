@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // API-1 isolation, the delegation crossing: an agent under a live delegation reaches only
-// its picked-up task, never another Alpha person's held reservation, live lease, run or review;
-// the control reaches the lease and run operations on its own. In api-1-isolation.test.ts.
+// its picked-up task, never another Alpha person's held reservation, live lease, run or review,
+// nor the Docs or a client's facts through another task or client (#2519, #2522, #2642); the
+// control reaches the lease and run operations on its own. In api-1-isolation.test.ts.
 
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
@@ -26,7 +27,14 @@ import { SHAPE, asAgent, canonical, foreign, type Heard } from './api-1-isolatio
 import { requestBody as correction } from '../site/c80-world.ts';
 import { foreignOnboarding, foreignStep } from './api-1-isolation-steps.ts';
 import { REVIEW_REASONS, reviewBodies, revision } from './api-1-isolation-review.ts';
-import { FIELD_WRITES, deleteRequestsOn } from './api-1-isolation-writes.ts';
+import {
+  DOCS_AND_FACTS,
+  DOCS_AND_FACTS_REASONS,
+  FIELD_WRITES,
+  deleteRequestsOn,
+  linkClientsBehind,
+  writtenRows,
+} from './api-1-isolation-writes.ts';
 
 let attemptedForeignLeaseId = '';
 let attemptedForeignReservationId = '';
@@ -102,6 +110,7 @@ const bodies = (claim: Claim): Record<string, Body> => ({
 const withStop = (claim: Claim): Record<string, Body> => ({
   ...bodies(claim),
   ...reviewBodies(claim.lease, revision.foreign),
+  ...DOCS_AND_FACTS,
   'run.end': () => ({ ...claim.lease, endCode: 'TOOL_REFUSED' }),
 });
 
@@ -140,6 +149,8 @@ export function delegationCrossing(): void {
       );
     const before = await claims();
     expect(before).toHaveLength(1);
+    await linkClientsBehind([task.client1, task.client2]);
+    const rowsBefore = await writtenRows();
     // And the other person's onboarding, whose ready agent step is a step result's crossing.
     const stepsBefore = await foreignOnboarding();
     expect(stepsBefore).toContainEqual(
@@ -165,6 +176,7 @@ export function delegationCrossing(): void {
       // A take presents no credential: under one it is refused before a launch is read.
       'task.take_launch': 'SCOPE_NOT_GRANTED',
       ...REVIEW_REASONS,
+      ...DOCS_AND_FACTS_REASONS,
     };
     for (const row of agentRows) {
       // A step result's crossing is the other person's ready agent step.
@@ -208,6 +220,8 @@ export function delegationCrossing(): void {
     expect(await claims()).toEqual(before);
     // And no refused ask opened a delete request on a task the delegation does not reach.
     expect(await deleteRequestsOn([task.client1, task.client2, task.bravo])).toBe(0);
+    // Nor filed a Docs folder or page, changed a client's facts or made a change task.
+    expect(await writtenRows()).toEqual(rowsBefore);
     expect(await foreignOnboarding()).toEqual(stepsBefore);
   }, 60_000);
 
