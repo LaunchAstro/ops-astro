@@ -93,6 +93,7 @@ async function voiceRecordOf(tx: TenantQuery, clientId: string): Promise<VoiceRe
        join public.record_types t
          on t.business_id = r.business_id and t.id = r.record_type_id and t.key = $3
       where l.business_id = $1 and l.link_type = $3 and l.from_record_id = $2::uuid
+        and l.ended_at is null
       order by l.created_at, l.id
       limit 1`,
     [tx.businessId, clientId, BRAND_VOICE_TYPE_KEY],
