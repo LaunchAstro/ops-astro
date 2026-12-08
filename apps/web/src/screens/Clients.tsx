@@ -195,9 +195,12 @@ interface ClientsProps {
   readonly at?: string | undefined;
 }
 
-/** One business's book and Add client: a grant change starts both afresh, so nothing carries across. */
+/**
+ * One business's book and Add client: a grant change, or the panel opened at
+ * another client, starts both afresh, so no record or unsaved line carries across.
+ */
 export function ClientsScreen(props: ClientsProps): ReactElement {
-  return <ClientsOf key={props.grantKey} {...props} />;
+  return <ClientsOf key={`${props.grantKey} ${props.at ?? ''}`} {...props} />;
 }
 
 function ClientsOf(props: ClientsProps): ReactElement {

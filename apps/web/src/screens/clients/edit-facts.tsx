@@ -5,7 +5,8 @@
 // `record.update` against the revision the record was read at, Cancel throws
 // them away. One set of changes is one attempt: an answer lost on the way
 // keeps its `operationId` until an answer comes back, so Save again replays
-// rather than writing twice.
+// rather than writing twice. While a save is on its way the boxes take no
+// typing, so nothing typed after it is dropped when it closes.
 
 import { useRef, useState, type ReactElement } from 'react';
 import type {
@@ -23,66 +24,107 @@ const INPUT_TYPE: Partial<Record<RecordFieldView['format'], string>> = {
   date: 'date',
 };
 
-function FieldBox(props: {
+interface BoxProps {
   readonly field: RecordFieldView;
   readonly value: string;
   readonly team: readonly TeamMemberView[];
+  readonly disabled: boolean;
   readonly onChange: (value: string) => void;
-}): ReactElement {
-  const { field } = props;
-  const id = `client-field-${field.key}`;
+}
+
+/** A choice of fixed options: yes or no, or a team member. */
+function ChoiceBox(props: BoxProps & { readonly id: string }): ReactElement {
+  const options =
+    props.field.format === 'flag'
+      ? [
+          { value: 'true', name: 'Yes' },
+          { value: 'false', name: 'No' },
+        ]
+      : props.team.map((person) => ({ value: person.personId, name: person.name }));
+  return (
+    <select
+      className="tf"
+      id={props.id}
+      value={props.value}
+      disabled={props.disabled}
+      onChange={(event) => {
+        props.onChange(event.target.value);
+      }}
+    >
+      <option value="">Not set</option>
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.name}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+/** A box typed into: long text as a text area, the rest as one line of their kind. */
+function TypedBox(props: BoxProps & { readonly id: string }): ReactElement {
+  const { field, id, value, disabled } = props;
   const change = (event: { readonly target: { readonly value: string } }): void => {
     props.onChange(event.target.value);
   };
-  let box: ReactElement;
-  if (field.format === 'person') {
-    box = (
-      <select className="tf" id={id} value={props.value} onChange={change}>
-        <option value="">Not set</option>
-        {props.team.map((person) => (
-          <option key={person.personId} value={person.personId}>
-            {person.name}
-          </option>
-        ))}
-      </select>
-    );
-  } else if (field.format === 'long_text') {
-    box = <textarea className="tf" id={id} rows={3} value={props.value} onChange={change} />;
-  } else {
-    const numeric = field.format === 'money' || field.format === 'number';
-    box = (
-      <input
+  if (field.format === 'long_text') {
+    return (
+      <textarea
         className="tf"
         id={id}
-        type={INPUT_TYPE[field.format] ?? 'text'}
-        inputMode={numeric ? 'decimal' : field.format === 'url' ? 'url' : undefined}
-        value={props.value}
+        rows={3}
+        value={value}
+        disabled={disabled}
         onChange={change}
       />
     );
   }
+  const numeric = field.format === 'money' || field.format === 'number';
+  return (
+    <input
+      className="tf"
+      id={id}
+      type={INPUT_TYPE[field.format] ?? 'text'}
+      inputMode={numeric ? 'decimal' : field.format === 'url' ? 'url' : undefined}
+      value={value}
+      disabled={disabled}
+      onChange={change}
+    />
+  );
+}
+
+function FieldBox(props: BoxProps): ReactElement {
+  const { field } = props;
+  const id = `client-field-${field.key}`;
+  const choice = field.format === 'flag' || field.format === 'person';
   return (
     <div className="tf__row" data-field={field.key}>
       <label className="tf__k" htmlFor={id}>
         {field.label}
       </label>
-      {box}
+      {choice ? <ChoiceBox {...props} id={id} /> : <TypedBox {...props} id={id} />}
     </div>
   );
 }
 
-/** The lines whose box differs from the record: their typed value, or null to clear. */
+type Sent = string | boolean | null;
+
+/** A box's text as the value `record.update` takes: null to clear, a yes-or-no as true or false. */
+function sentOf(field: RecordFieldView, draft: string): Sent {
+  if (draft.trim() === '') return null;
+  if (field.format === 'flag') return draft === 'true';
+  return draft;
+}
+
+/** The lines whose box differs from the record, each as the value it sends. */
 function changedFields(
   record: ClientRecordView,
   drafts: Readonly<Record<string, string>>,
-): Readonly<Record<string, string | null>> {
+): Readonly<Record<string, Sent>> {
   return Object.fromEntries(
     record.fields
       .filter((field) => (drafts[field.key] ?? '') !== draftOf(field.value))
-      .map((field) => [
-        field.key,
-        (drafts[field.key] ?? '').trim() === '' ? null : (drafts[field.key] ?? null),
-      ]),
+      .map((field) => [field.key, sentOf(field, drafts[field.key] ?? '')]),
   );
 }
 
@@ -90,7 +132,7 @@ function changedFields(
 function useSave(
   client: OperationsClient,
   record: ClientRecordView,
-  changed: Readonly<Record<string, string | null>>,
+  changed: Readonly<Record<string, Sent>>,
   onSaved: () => void,
 ) {
   const { busy, because, run } = useCommand();
@@ -179,6 +221,7 @@ export function EditFacts(props: {
             key={field.key}
             field={field}
             team={props.team}
+            disabled={busy}
             value={drafts[field.key] ?? ''}
             onChange={(value) => {
               setDrafts((now) => ({ ...now, [field.key]: value }));
