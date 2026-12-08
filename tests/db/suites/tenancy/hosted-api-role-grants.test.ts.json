@@ -1,5 +1,5 @@
 {
   "kind": "invariant",
   "isolation": true,
-  "why": "with a hosted project's default grants in place before the migrations, no API role is named on a public table, sequence or function but the Realtime receive checks for authenticated, none can read or truncate a public table, and objects made later start with nothing"
+  "why": "with a hosted project's default grants in place before the migrations, no API role is named on a public table, sequence or function but the Realtime receive checks for authenticated, none can read or truncate a public table, and objects made later start with nothing; and the reach check refuses each route that names no API role (PUBLIC, an owner, a superuser, a predefined role, the migrating role's defaults to PUBLIC) where an API role exists, and passes where none does"
 }

@@ -9,6 +9,9 @@
 // contract: the API roles hold nothing on a `public` table or sequence, and no
 // `public` function names them, except the two Realtime receive checks, which
 // Realtime evaluates as `authenticated`. Objects made later start with nothing.
+// #2678 and #2677: reach that names no API role (PUBLIC, an owner, a superuser,
+// a predefined role, the migrating role's defaults to PUBLIC) fails the reach
+// check, and plain Postgres, with no API role, passes it.
 //
 // The application reaches its tables through its own roles, never an API role;
 // its writes are asked again here after the revoke.
