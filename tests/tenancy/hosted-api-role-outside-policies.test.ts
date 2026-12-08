@@ -128,6 +128,37 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
          language sql set search_path = pg_catalog as 'select null::text'`,
       'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
     ],
+    [
+      'an operator in public named as one in pg_catalog, which a pinned routine may pick on its path',
+      `create function public.R_lt(numeric, bigint) returns boolean language sql
+         as 'select $1 < $2::numeric';
+       create operator public.< (leftarg = numeric, rightarg = bigint, function = public.R_lt)`,
+      'operator public.<(numeric, bigint), named as one in pg_catalog',
+    ],
+    [
+      'a routine in public named as one in pg_catalog',
+      `create function public.current_setting(text, boolean) returns text language sql
+         as 'select null::text'`,
+      'routine public.current_setting(text, boolean), named as one in pg_catalog',
+    ],
+    [
+      'a stored search_path that puts pg_catalog after public',
+      `alter role R set search_path = public, pg_catalog`,
+      'search_path public, pg_catalog stored for role R',
+    ],
+    [
+      'a table a pinned routine reads, put aside for a view',
+      `alter table public.logins rename to R_aside;
+       create view public.logins as select * from public.R_aside`,
+      'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
+      'a policy on a table owned by a role an API role is a member of, with no grant',
+      `create schema R_s; create table R_s.t (id int); alter table R_s.t owner to R;
+       grant R to anon; alter table R_s.t enable row level security;
+       create policy R_p on R_s.t using (true)`,
+      'R_p on R_s.t, for ALL, to PUBLIC',
+    ],
   ])('fails the check on %s', async (_, plant, hit) => {
     const error = await runCheck(db, plant).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
