@@ -70,7 +70,7 @@ const pairsOf = (d: {
 /** A fresh purpose word, in the shape `delegations_purpose_shape` allows. */
 const purpose = (prefix: string): string => `${prefix}_${randomUUID().slice(0, 8)}`;
 
-describe.skipIf(serverUrl === undefined)('#2649 attack: a delegation key no agent may hold', () => {
+describe.skipIf(serverUrl === undefined)('attack: a delegation key no agent may hold', () => {
   let db: FreshDatabase;
   let business: string;
   let ada: string;

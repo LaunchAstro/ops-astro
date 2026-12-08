@@ -62,7 +62,7 @@ const ADA_HOLDS: readonly (readonly [string, Action])[] = [
 ];
 
 describe.skipIf(serverUrl === undefined)(
-  '#2649 a delegation never carries a key no agent may hold',
+  'a delegation never carries a key no agent may hold',
   () => {
     let db: FreshDatabase;
     let business: string;
@@ -392,6 +392,101 @@ describe.skipIf(serverUrl === undefined)(
         );
         expect(child.ok || child.refusal.code).toBe('DELEGATION_WIDENS');
         expect(await delegationsOf(helper)).toBe(before);
+      });
+    });
+
+    /** A live launch, for the child mints below. */
+    const launched = async (): Promise<Delegation> => {
+      const launch = await mint(asking(['task', 'run'], ['read', 'comment', 'write']));
+      if (!launch.ok) throw new Error(`fixture: ${launch.refusal.code}`);
+      return launch.value.delegation;
+    };
+
+    /** The three ways a delegation is minted, each asked the same request. */
+    const MINTS = {
+      mint: async (collections: readonly string[], actions: readonly Action[]) =>
+        await mint(asking(collections, actions)),
+      helper: async (collections: readonly string[], actions: readonly Action[]) => {
+        const parent = await launched();
+        return await db.app.withBusiness(
+          business,
+          async (tx) =>
+            await mintChildDelegation(tx, parent, {
+              agentActorId: helper,
+              purpose: `child_${randomUUID().slice(0, 8)}`,
+              collections,
+              actions,
+              expiresAt: new Date(Date.now() + 1_800_000),
+            }),
+        );
+      },
+      pickup: async (collections: readonly string[], actions: readonly Action[]) => {
+        const parent = await launched();
+        return await db.app.withBusiness(
+          business,
+          async (tx) =>
+            await mintPickupChild(tx, parent.id, {
+              agentActorId: helper,
+              purpose: `pick_${randomUUID().slice(0, 8)}`,
+              collections,
+              actions,
+              expiresAt: new Date(Date.now() + 1_800_000),
+              delegatePersonId: ada,
+              mintedByActorId: adaActor,
+              taskId: task,
+            }),
+        );
+      },
+    } as const;
+
+    const EVERY_MINT = Object.keys(MINTS) as readonly (keyof typeof MINTS)[];
+
+    describe('run asked for a key no agent holds', () => {
+      // Sol r2 on a36bdc7, S2655-4: run asked for manage or share alone was told
+      // only the ceiling's words, never which pair no agent holds.
+      it.each(EVERY_MINT.flatMap((how) => (['manage', 'share'] as const).map((a) => [how, a])))(
+        'the %s refuses run:%s once, naming the pair and the ceiling, and writes nothing',
+        async (how, action) => {
+          const before = (await delegationsOf(agent)) + (await delegationsOf(helper));
+          const minted = await MINTS[how as keyof typeof MINTS](['run'], [action as Action]);
+          expect(minted.ok || minted.refusal.code).toBe('DELEGATION_WIDENS');
+          if (minted.ok) return;
+          const words = minted.refusal.fixes.join(' ');
+          expect(words).toContain(`no agent holds run:${action}`);
+          expect(words).toContain('run carries write only');
+          // The launch each child mint stands on is the only new row.
+          const after = (await delegationsOf(agent)) + (await delegationsOf(helper));
+          expect(after - before).toBe(how === 'mint' ? 0 : 1);
+        },
+      );
+    });
+
+    describe("a collection named for an object's own property", () => {
+      // Sol r2 on a36bdc7, S2655-5: the run ceiling was read before the key's
+      // shape, and without an own-property check, so these names threw a
+      // TypeError where a refusal belongs.
+      it.each(
+        EVERY_MINT.flatMap((how) => (['__proto__', 'toString'] as const).map((c) => [how, c])),
+      )('the %s refuses %s as a key no agent holds, not a TypeError', async (how, collection) => {
+        const minted = await MINTS[how as keyof typeof MINTS]([collection], ['read']);
+        expect(minted.ok || minted.refusal.code).toBe('DELEGATION_WIDENS');
+        if (minted.ok) return;
+        expect(minted.refusal.fixes.join(' ')).toContain(`no agent holds ${collection}:read`);
+      });
+
+      it.each(EVERY_MINT)(
+        'the %s refuses constructor, a key-shaped name, as a refusal, not a TypeError',
+        async (how) => {
+          const minted = await MINTS[how](['constructor'], ['read']);
+          expect(minted.ok).toBe(false);
+        },
+      );
+
+      it('a pre-rule row carrying constructor answers a refusal at its call, not a TypeError', async () => {
+        const old = await preRuleRow(['task', 'constructor'], ['read']);
+        const answer = await ask(old, 'constructor', 'read');
+        expect(answer.ok).toBe(false);
+        expect((await ask(old, 'task', 'read')).ok).toBe(true);
       });
     });
   },
