@@ -5,7 +5,7 @@
 // for its line cap. An agent reads a client's answers only inside a delegation minted for that
 // client's record that carries `questionnaire:read`, asked of the client its body names in
 // `clientId` (`subjectTask: 'party'`, `agent-authority.ts`) and drawn from its delegating
-// person's live grant there. A delegation minted for a task or for another client is
+// person's live grant at that client's party scope, where the key is held. A delegation minted for a task or for another client is
 // DELEGATION_OUT_OF_PURPOSE. A standing agent credential names no client, so it never reaches
 // this read (`credential-envelope.ts`). An agent never answers: `questionnaire.answer` is a
 // client person's only and has no row here.

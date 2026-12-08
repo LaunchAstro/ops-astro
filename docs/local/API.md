@@ -4068,9 +4068,13 @@ clientId, version, archived, recordId, answers, shows, followups, progress }
   their own client. A client the caller's grants do not reach, another
   business's and an id naming nothing are all `NOT_FOUND` 404. An archived
   client's answers read. An agent reads them on the agent path only, under a
-  delegation minted for that client's record carrying `questionnaire:read`;
-  another client's or a task's delegation is `DELEGATION_OUT_OF_PURPOSE`, and a
-  standing credential is `DELEGATION_EXCLUDES_OPERATION`.
+  delegation minted for that client's record carrying `questionnaire:read`,
+  while its delegating person holds `questionnaire:read` at that client's party
+  scope or business-wide (otherwise `DELEGATION_NARROWED`); another client's or
+  a task's delegation is `DELEGATION_OUT_OF_PURPOSE`, and a standing credential
+  is `DELEGATION_EXCLUDES_OPERATION`. A refused answer names its question and
+  never repeats the value sent; text holding a NUL or an unpaired surrogate is
+  refused `VOICE_ANSWER_REFUSED` the same way.
 
 ### Ending a person's access (C58)
 
