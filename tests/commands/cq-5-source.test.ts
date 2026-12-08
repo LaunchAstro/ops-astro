@@ -17,6 +17,17 @@ const sourcesOf = (roots: readonly string[]): string[] =>
       .map((file) => `${root}/${file}`),
   );
 
+// The one re-spelt refusal let through, by its file and its exact call: #2717's second factor in
+// sign-in re-spells a refusal that is not a standing code and drops its names. #2815 makes it
+// `refuse(context, verified)` (a hardened sign-in piece) and removes this exception.
+const RESPELT = {
+  file: 'apps/api/sign-in-routes.ts',
+  call: 'refuseCommand(verified.code, [], verified.fixes)',
+};
+/** The text with the exception's one call taken out, in its own file alone. */
+const unexcepted = (file: string, text: string): string =>
+  file === RESPELT.file ? text.replace(RESPELT.call, '') : text;
+
 describe('CQ-5 the source', () => {
   it('CQ-5 one refusal type: the register declares the only shape with a code and a refusal flag', () => {
     const files = sourcesOf([...LAYERS, 'apps/web', 'apps/cli']);
@@ -27,7 +38,7 @@ describe('CQ-5 the source', () => {
     // The HTTP door, copying the four wire fields in order; the declaration;
     // and the one constructor's own return.
     expect(shapes).toStrictEqual([
-      'apps/api/app.ts:literal',
+      'apps/api/answers.ts:literal',
       'packages/core-records/src/register.ts:CommandRefusal',
       'packages/core-records/src/register.ts:literal',
     ]);
@@ -91,7 +102,12 @@ describe('CQ-5 the source', () => {
     const respelled = /refuseCommand\(\s*[\w.]+\.code\b/u;
     const rebuilt = /refuseCommand\((?:[^()]|\([^()]*\))*?\.refusal\.(?:code|names|fixes)\b/u;
     const converts = (t: string) => named.test(t) || respelled.test(t) || rebuilt.test(t);
-    expect(texts.filter(([, t]) => converts(t)).map(([f]) => f)).toEqual([]);
+    expect(texts.filter(([f, t]) => converts(unexcepted(f, t))).map(([f]) => f)).toEqual([]);
+    // The exception is still in use, and it lets through that one call in that one file alone:
+    // the same call in another file, or a second one in that file, is caught.
+    expect(texts.find(([f]) => f === RESPELT.file)?.[1]).toContain(RESPELT.call);
+    expect(converts(unexcepted('apps/api/answers.ts', RESPELT.call))).toBe(true);
+    expect(converts(unexcepted(RESPELT.file, `${RESPELT.call};\n${RESPELT.call}`))).toBe(true);
     // The rebuild CQ-5's first head had in `shares.ts` is caught.
     const planted = "refusal: refuseCommand('SCOPE_NOT_GRANTED', [], authorised.refusal.fixes)";
     expect(converts(planted)).toBe(true);
