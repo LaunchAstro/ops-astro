@@ -22,7 +22,7 @@ const CHECK = new URL(
   import.meta.url,
 );
 
-const ROUTE = 'an API role may reach public through a relation outside public';
+const ROUTE = 'an API role may reach public through a privilege outside public';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -133,6 +133,34 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
       'default privileges for sequences made later in a schema outside public, for PUBLIC',
       `create schema R_s; alter default privileges in schema R_s grant usage on sequences to public`,
       'PUBLIC USAGE on new sequences in R_s, by default for',
+    ],
+    [
+      'a large object an API role may read',
+      `do $$ begin
+         execute format('grant select on large object %s to anon', lo_from_bytea(0, 'x'));
+       end $$`,
+      'anon SELECT on large object',
+    ],
+    [
+      'a large object PUBLIC may write',
+      `do $$ begin
+         execute format('grant update on large object %s to public', lo_from_bytea(0, 'x'));
+       end $$`,
+      'PUBLIC UPDATE on large object',
+    ],
+    [
+      'a toast table an API role may read, as a superuser may grant',
+      `create schema R_s; create table R_s.t (note text);
+       do $$ begin
+         execute format('grant select on %s to anon',
+                        (select reltoastrelid::regclass from pg_class where oid = 'R_s.t'::regclass));
+       end $$`,
+      'anon SELECT on pg_toast.pg_toast_',
+    ],
+    [
+      'Realtime messages, where another API role is a member of authenticated',
+      'grant authenticated to anon',
+      'authenticated INSERT on realtime.messages, owned by',
     ],
   ])('fails the check on %s', async (_, plant, hit) => {
     const error = await runCheck(db, plant).catch((caught: unknown) => caught);
