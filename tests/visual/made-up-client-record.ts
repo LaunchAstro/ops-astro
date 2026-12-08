@@ -44,6 +44,7 @@ const HARBOUR_RECORD: RecordGetResult = {
     ],
   },
   contacts: [],
+  services: [],
 };
 
 /** The client reads the harness answers. */

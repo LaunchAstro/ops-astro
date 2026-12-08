@@ -15,8 +15,20 @@
 // nothing about who Y's contacts are, not even whether a person they reach
 // through client X is also Y's. The handler asks the link again under the
 // client's lock, so a link ended while this waited is refused too.
+//
+// #2646: `record.link` and `record.unlink` name either a person
+// (`contactRecordId`) or a service (`serviceRecordId`), never both or
+// neither. A service must be a live service record of this business, else
+// SERVICE_NOT_FOUND here, before any handler: one answer for a made-up id,
+// another business's service, a person and a client.
 
-import { isContactOf, isUuid, refuseCommand } from '../../../core-records/src/index.ts';
+import {
+  isContactOf,
+  isService,
+  isUuid,
+  noService,
+  refuseCommand,
+} from '../../../core-records/src/index.ts';
 import type { CommandRefusal, TenantQuery } from '../../../core-records/src/index.ts';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -47,12 +59,38 @@ export const notOfThisClient = (field: string): CommandRefusal =>
     ['This client has no contact with that id. Name the client the person is a contact of.'],
   );
 
-/** The refusal when the person a contact command names is not the named client's contact. */
+const ONE_OF_THEM = refuseCommand(
+  'FIELD_VALUE_INVALID',
+  ['contactRecordId', 'serviceRecordId'],
+  ['Send contactRecordId for a contact or serviceRecordId for a service: one of them.'],
+);
+
+/** For a link command naming a service, its refusal or `null` (it is this business's). */
+async function refuseService(
+  tx: TenantQuery,
+  command: string,
+  body: Body,
+): Promise<CommandRefusal | null | undefined> {
+  if (command !== 'record.link' && command !== 'record.unlink') return undefined;
+  const service = body['serviceRecordId'];
+  if ((service === undefined) === (body['contactRecordId'] === undefined)) return ONE_OF_THEM;
+  if (service === undefined) return undefined;
+  if (!isUuid(service) || !(await isService(tx, service.toLowerCase()))) return noService();
+  return null;
+}
+
+/**
+ * The refusal when the person a contact command names is not the named
+ * client's contact, or (#2646) the service a link command names is not one of
+ * this business's.
+ */
 export async function refuseNotThisClientsContact(
   tx: TenantQuery,
   command: string,
   body: Body,
 ): Promise<CommandRefusal | undefined> {
+  const service = await refuseService(tx, command, body);
+  if (service !== undefined) return service ?? undefined;
   const named = namedContact(command, body);
   if (named === undefined) return undefined;
   const field = command === 'record.update' ? 'recordId' : 'contactRecordId';

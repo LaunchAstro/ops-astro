@@ -295,3 +295,4 @@ export * from './mandates/writes.ts';
 export * from './docs/index.ts';
 // A client's contacts and the person type (#2644).
 export * from './people/index.ts';
+export * from './services/index.ts';

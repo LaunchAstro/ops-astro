@@ -17,9 +17,10 @@ export const CLIENT_OPERANDS = {
     expectedRevision: 'any',
     fields: 'map',
   },
-  // #2644: a client's contact links, the client record as `recordId`.
-  'record.link': { recordId: 'id', contactRecordId: 'id', role: 'any?' },
-  'record.unlink': { recordId: 'id', contactRecordId: 'id' },
+  // #2644: a client's contact links, the client record as `recordId`. #2646: or its service
+  // links, the service as `serviceRecordId`; the door takes one of the two, never both.
+  'record.link': { recordId: 'id', contactRecordId: 'id?', serviceRecordId: 'id?', role: 'any?' },
+  'record.unlink': { recordId: 'id', contactRecordId: 'id?', serviceRecordId: 'id?' },
   'record.set_main_contact': { recordId: 'id', contactRecordId: 'id' },
   'client.set_privacy': {
     clientId: 'id',

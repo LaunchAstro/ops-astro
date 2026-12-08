@@ -869,6 +869,15 @@ applied audit event itself names the changed fields in `field_changes`
 `record.update` to `audit_events_field_changes_supported`'s commands, as
 `FIELD_WRITES` lists it.
 
+A service the business sells (#2646, migration `20261208180000_service_type`)
+is a `records` row of the `service` type (origin `core`, one `field_defs` row,
+`name`, in `data` with no slot), its name once per business in any letter
+case, checked under a lock on the type's row. A client takes a service by a
+`record_links` row of link type `service` from the client's record to the
+service's; removing it deletes that row, so `record_links_only_contact_ends`
+holds as it was. `installTaskSpine` installs the type on a new business and
+the migration on every installed one.
+
 ## Access endings (0056, C58)
 
 `access_endings` holds one row per login of a person whose access was ended

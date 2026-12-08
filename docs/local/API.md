@@ -1939,8 +1939,8 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `task.share_with_client`                   | `shareWithClient` (`commands/tasks-client-access.ts`)                                     | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `task.revoke_client_share`                 | `revokeClientShare` (`commands/tasks-client-access.ts`)                                   | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, under a live delegation for that client record; never a client                                                                  |
-| `record.link`                              | `recordLink` (`commands/contact-handlers.ts`)                                             | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
-| `record.unlink`                            | `recordUnlink` (`commands/contact-handlers.ts`)                                           | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
+| `record.link`                              | `recordLink` (`commands/service-handlers.ts`)                                             | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
+| `record.unlink`                            | `recordUnlink` (`commands/service-handlers.ts`)                                           | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.set_main_contact`                  | `recordSetMainContact` (`commands/contact-handlers.ts`)                                   | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `onboarding.start`                         | `startOnboarding` (`commands/onboarding.ts`)                                              | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `onboarding.step_result`                   | `recordStepResult` (`commands/onboarding.ts`)                                             | served under a live delegation on the step's task (the row's `serve`, `writeStepResult`)                                                                                               |
@@ -3908,6 +3908,28 @@ agent reaches all five only under a delegation minted for that client record
 (another client's or a task's is `DELEGATION_OUT_OF_PURPOSE`), never on a client
 with "no agent edits" on (`CLIENT_NO_AGENT_EDITS` 403, a standing credential
 too), and never makes a client.
+
+A client's services (#2646; CS-7.7, R-CRM-4) are records of the `service` type
+linked from the client's record:
+
+- `record.create` with `{ operationId, type: 'service', fields: { name } }`
+  makes a service, asked of the business (`record:write` business-wide, never
+  an agent's). The name is 1 to 120 characters, trimmed, and once per business
+  in any letter case (`SERVICE_NAME_TAKEN` 409). It answers `{ recordId, type }`.
+- `record.link` and `record.unlink` with `{ operationId, recordId,
+serviceRecordId }`, the client record and the service, add the service to the
+  client and remove it (the link is deleted; the service stays). A second add
+  or removal answers `linked: false` or `removed: false` and writes nothing.
+  A link command names `contactRecordId` or `serviceRecordId`, never both or
+  neither (`FIELD_VALUE_INVALID`).
+
+The grant (or an agent's delegation) is asked at the client first, as for a
+contact; then the service must be a live service record of this business, or
+the write is `SERVICE_NOT_FOUND` 404 with nothing written: another business's
+service, a person, a client and a made-up id alike. An archived client is
+`CLIENT_ARCHIVED`, and an agent meets the same delegation, "no agent edits"
+and first-client gate as for contacts. `record.get` of a client answers
+`services`, `{ recordId, name }` by name.
 
 ### Ending a person's access (C58)
 

@@ -54,8 +54,17 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   declare('record.update', 'write', CLIENT_TARGET(['recordId', 'clientRecordId'])),
   // #2644: a client's contact links, each asked of the client record (`recordId`), the
   // person (`contactRecordId`) that client's contact or, to link back, one it held before.
-  declare('record.link', 'write', CLIENT_TARGET(['recordId', 'contactRecordId'])),
-  declare('record.unlink', 'write', CLIENT_TARGET(['recordId', 'contactRecordId'])),
+  // #2646: or its services, the service (`serviceRecordId`) one of this business's.
+  declare(
+    'record.link',
+    'write',
+    CLIENT_TARGET(['recordId', 'contactRecordId', 'serviceRecordId']),
+  ),
+  declare(
+    'record.unlink',
+    'write',
+    CLIENT_TARGET(['recordId', 'contactRecordId', 'serviceRecordId']),
+  ),
   declare('record.set_main_contact', 'write', CLIENT_TARGET(['recordId', 'contactRecordId'])),
   // #2642: a client's record in its type's layout, for a caller whose grants
   // reach that client (as `client.list` answers), never an agent's. Like

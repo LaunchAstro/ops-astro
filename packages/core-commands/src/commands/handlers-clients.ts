@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // A client's own writes (C60 privacy, #2316 site, #2209 archive, #2642 facts, #2644 contact
-// links), spread into `handlers.ts`'s table, which is at its line cap.
+// links, #2646 service links), spread into `handlers.ts`'s table, which is at its line cap.
 
 import type { Handler } from './handler-types.ts';
 import { setClientArchived } from './client-archive.ts';
 import { setClientPrivacy } from './client-privacy-write.ts';
 import { bindClientSite } from './site-bind-write.ts';
 import { updateRecord } from './record-update.ts';
-import { recordLink, recordSetMainContact, recordUnlink } from './contact-handlers.ts';
+import { recordSetMainContact } from './contact-handlers.ts';
+import { recordLink, recordUnlink } from './service-handlers.ts';
 
 export const CLIENT_HANDLERS: {
   readonly [

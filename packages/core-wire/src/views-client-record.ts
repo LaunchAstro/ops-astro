@@ -69,8 +69,15 @@ export interface RecordContactView {
   readonly startedAt: string;
 }
 
+/** #2646: one service the client takes, by name. */
+export interface RecordServiceView {
+  readonly recordId: string;
+  readonly name: string;
+}
+
 export interface RecordGetResult {
   readonly ok: true;
   readonly record: ClientRecordView;
   readonly contacts: readonly RecordContactView[];
+  readonly services: readonly RecordServiceView[];
 }
