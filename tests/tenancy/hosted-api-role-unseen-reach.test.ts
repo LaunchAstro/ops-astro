@@ -69,6 +69,25 @@ describe.skipIf(serverUrl === undefined)('API-role reach no grant or dependency 
     ],
     [
       'a security definer routine',
+      "run as a type's output function, which no grant guards (S2746-1)",
+      `create schema R_s; create type R_s.t;
+       create function R_s.tin(cstring) returns R_s.t language internal immutable strict as 'int4in';
+       create function R_s.tout(R_s.t) returns cstring language internal immutable strict security definer
+         as 'int4out';
+       create type R_s.t (input = R_s.tin, output = R_s.tout, like = int4);
+       revoke all on function R_s.tout(R_s.t) from public`,
+    ],
+    [
+      'a security definer routine',
+      'run as a role that may use a public sequence (S2746-2)',
+      `create sequence public.R_q; grant usage on sequence public.R_q to R;
+       create schema R_s; grant usage on schema R_s to public;
+       create function R_s.f() returns bigint language sql security definer
+         as 'select nextval(''public.R_q'')';
+       alter function R_s.f() owner to R`,
+    ],
+    [
+      'a security definer routine',
       'run as a role in a server-wide predefined role',
       `grant pg_execute_server_program to R; create schema R_s;
        create function R_s.f() returns int language sql security definer as 'select 1';
