@@ -15,7 +15,12 @@ import { describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { delegationFor, freshClient, standingCredential } from './client-record-world.ts';
-import { actionsOf, sendAsAgent, sendWithCredential } from './client-contacts-commands-world.ts';
+import {
+  actionsOf,
+  send,
+  sendAsAgent,
+  sendWithCredential,
+} from './client-contacts-commands-world.ts';
 import {
   LINK_COMMANDS,
   NO_SERVICE,
@@ -113,6 +118,40 @@ describe.skipIf(serverUrl === undefined)("a client's services kept by an agent",
     }
     expect(await stored()).toEqual(before);
     expect((await servicesOf(client.id)).map((row) => row.service)).toEqual([kept]);
+  });
+
+  it("a standing credential with record:write keeps an ordinary client's services, as client facts and contacts allow, and is refused an archived client or a foreign service", async () => {
+    const { world } = harness;
+    const open = await freshClient('Standing Open Services');
+    const serviceId = await makeService(unique('Standing SEO'));
+    const secret = await standingCredential();
+    for (const [name, command] of LINK_COMMANDS(open.id, serviceId)) {
+      // oxlint-disable-next-line no-await-in-loop -- in order: add, then remove
+      expect(outcome(await sendWithCredential(secret, command)), name).toEqual(OK);
+    }
+    const [ada] = await actionsOf('record.link', open.id);
+    expect(ada?.['actor']).not.toBe(world.ada.actorId);
+    expect(await servicesOf(open.id)).toEqual([]);
+    const archived = await freshClient('Standing Archived Services');
+    await linkService(archived.id, serviceId);
+    expect(outcome(await send(['/client/archive', { clientId: archived.id }]))).toEqual(OK);
+    const foreign = await makeService(unique('Standing Bravo'), {
+      token: world.bea.token,
+      key: 'bravo',
+    });
+    const before = await stored();
+    for (const [name, command] of LINK_COMMANDS(archived.id, serviceId)) {
+      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
+      expect(outcome(await sendWithCredential(secret, command)), name).toEqual({
+        status: 409,
+        code: 'CLIENT_ARCHIVED',
+      });
+    }
+    for (const [name, command] of LINK_COMMANDS(open.id, foreign)) {
+      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
+      expect(outcome(await sendWithCredential(secret, command)), name).toEqual(NO_SERVICE);
+    }
+    expect(await stored()).toEqual(before);
   });
 
   it('an agent never makes a service, by delegation or with a standing credential, and learns no service name', async () => {
