@@ -143,6 +143,39 @@ export async function clientsReached(
   );
 }
 
+/**
+ * #2703: whether these subjects' live grants can reach a client, by the rule
+ * `clientsReached` lists them with: a grant over the whole business reaches
+ * every client (none made yet included), a grant at a client reaches it while
+ * it is live, and a grant at anything else (a task alone) reaches none. Null
+ * when they hold no live grant at all.
+ */
+export async function reachesClients(
+  tx: TenantQuery,
+  subjects: readonly Subject[],
+): Promise<boolean | null> {
+  const asked = subjects.filter((subject) => subject.within === undefined);
+  const rows = await tx.query<{ readonly held: boolean; readonly reaches: boolean }>(
+    `${EFFECTIVE},
+     mine as (
+       select e.scope_kind, e.scope_id from effective e
+        where e.business_id = $1
+          and exists (select 1 from unnest($2::text[], $3::uuid[]) as s (kind, id)
+                       where s.kind = e.subject_kind and s.id = e.subject_id)
+     )
+     select exists (select 1 from mine) as held,
+            exists (select 1 from mine m
+                     where m.scope_kind = 'business'
+                        or (m.scope_kind = 'party'
+                            and exists (select 1 from public.clients c
+                                         where c.business_id = $1 and c.id = m.scope_id
+                                           and c.archived_at is null))) as reaches`,
+    [tx.businessId, asked.map((subject) => subject.kind), asked.map((subject) => subject.id)],
+  );
+  const [row] = rows;
+  return row?.held === true ? row.reaches : null;
+}
+
 /** Whether an id names a client of this business; another business's is not one. */
 export async function isClientHere(tx: TenantQuery, clientId: string): Promise<boolean> {
   const rows = await tx.query<{ readonly id: string }>(

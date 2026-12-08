@@ -937,8 +937,8 @@ whole business, never an agent's, so a grant held at one client makes none. Read
 record (`record.get`) asks a live grant of any kind, then whether the caller's
 grants reach that client, as `client.list` does. The business's services, the
 list a client's card picks from (`service.list`, #2703), ask a live grant
-that reaches a live client, as `client.list` reaches them: a grant at a task
-alone reads none. Names only, this business's alone, never an outside
+that can reach a client, as `client.list` reaches them: one over the whole
+business, or one at a live client. A grant at a task alone reads none. Names only, this business's alone, never an outside
 party's or an agent's.
 
 Settings ▸ Access also makes an agent credential (API-2, owner check U18) for a
