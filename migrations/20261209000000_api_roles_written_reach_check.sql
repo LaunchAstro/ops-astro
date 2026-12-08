@@ -38,9 +38,9 @@
 --     relation whose owner, or a partition's (REINDEX rebuilds each as its
 --     owner), reaches `public`, whatever that relation runs;
 --   - an expression or partial index, expression statistics or a range
---     column's subtype difference outside `pg_catalog`, on a table an API
---     role writes, which autovacuum's ANALYZE runs as the table's owner,
---     where that owner reaches `public`.
+--     column's subtype difference (through any domains) outside
+--     `pg_catalog`, on a table an API role writes, which autovacuum's
+--     ANALYZE runs as the table's owner, where that owner reaches `public`.
 -- A role reaches `public` as 20261208220000 reads it, and also through a
 -- membership it can't inherit (SET or ADMIN only) in a role granted a
 -- checked relation: it may set that role, or grant itself one it can.
@@ -340,9 +340,14 @@ begin
                           where x.stxrelid = c.oid and x.stxexprs is not null)
               or exists (select 1
                            from pg_attribute t
-                           join pg_type y on y.oid = t.atttypid
-                           join pg_range g on g.rngtypid in (y.oid, y.typbasetype)
-                                           or g.rngmultitypid in (y.oid, y.typbasetype)
+                           cross join lateral (
+                             with recursive b(typ) as (
+                               select t.atttypid
+                               union
+                               select y.typbasetype from b join pg_type y on y.oid = b.typ
+                                where y.typbasetype <> 0)
+                             select typ from b) y
+                           join pg_range g on y.typ in (g.rngtypid, g.rngmultitypid)
                            join pg_proc d on d.oid = g.rngsubdiff
                           where t.attrelid = c.oid and t.attnum > 0 and not t.attisdropped
                             and d.pronamespace <> 'pg_catalog'::regnamespace))),
