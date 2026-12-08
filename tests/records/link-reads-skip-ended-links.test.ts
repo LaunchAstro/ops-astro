@@ -120,6 +120,14 @@ const KEEPS: readonly (readonly [string, string])[] = [
     'a read that only selects whether a link is live',
     "select l.id, l.ended_at is null as live from record_links l where l.link_type = 'contact'",
   ],
+  [
+    'a read that selects a liveness joined by and',
+    "select l.id, true and l.ended_at is null as live from record_links l where l.link_type = 'contact'",
+  ],
+  [
+    'a read that only selects whether a link is of a type that never ends',
+    "select l.id, l.link_type = 'blocks' as blocking from record_links l where l.business_id = $1",
+  ],
 ];
 
 const SKIPS: readonly (readonly [string, string])[] = [
