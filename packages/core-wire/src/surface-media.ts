@@ -11,7 +11,7 @@ import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare } from './surface-builders.ts';
 
 const AT_THE_REVIEW = {
-  collection: 'task',
+  collection: 'review',
   targetsExistingRecord: false,
   authorisedOn: 'target',
   audited: false,
