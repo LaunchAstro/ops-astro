@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Business separation for the services list: service.list answers this business's live services by name and never a second business's; a person holding nothing is refused SCOPE_NOT_GRANTED, a client login NOT_FOUND, and an agent never reads it."
+}

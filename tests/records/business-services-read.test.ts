@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
+//
+// The business's services, the list a client's services card picks from
+// (production variant: business separation). `service.list` answers this
+// business's live services by name, names only, and never another
+// business's. It is asked as `client.list` is: a team member whose grants
+// reach any client of the business reads it, a person holding nothing is
+// refused SCOPE_NOT_GRANTED, a client login is refused NOT_FOUND, and an
+// agent never reads it, by delegation or standing credential. Every name is
+// made up.
+
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { enrol, grantTo } from '../commands/fixture.ts';
+import { tokenFor } from '../acceptance/cast.ts';
+import { agentPath, bearer, call, serverUrl, type Answer } from '../acceptance/world.ts';
+import {
+  as,
+  clientToken,
+  credential,
+  harness,
+  member,
+  outcome,
+  tiaToken,
+  useClientsWorld,
+} from '../authority/c32-clients-world.ts';
+import { freshClient, standingCredential } from './client-record-world.ts';
+import { makeService } from './client-services-world.ts';
+
+useClientsWorld();
+
+const OK = { status: 200, code: 'ok' };
+
+interface Listed {
+  readonly recordId: string;
+  readonly name: string;
+}
+
+const listServices = async (token: string, key = 'alpha'): Promise<Answer> =>
+  await as('/service/list', {}, token, key);
+
+/** The services a caller reads; the read must answer. */
+async function servicesFor(token: string, key = 'alpha'): Promise<readonly Listed[]> {
+  const answer = await listServices(token, key);
+  expect(outcome(answer), `service.list ${key}`).toEqual(OK);
+  return answer.body['services'] as readonly Listed[];
+}
+
+const unique = (name: string): string => `${name} ${randomUUID().slice(0, 6)}`;
+
+describe.skipIf(serverUrl === undefined)("the business's services", () => {
+  it("service.list answers this business's live services by name, and a second business's never appear", async () => {
+    const { world } = harness;
+    const zeta = await makeService(unique('zeta Hosting'));
+    const alpha = await makeService(unique('Alpha Ads'));
+    const gone = await makeService(unique('Gone Socials'));
+    await world.db.admin.execute('update public.records set deleted_at = now() where id = $1', [
+      gone,
+    ]);
+    const bravoName = unique('Bravo Only Websites');
+    const bravo = await makeService(bravoName, { token: world.bea.token, key: 'bravo' });
+
+    const listed = await servicesFor(world.ada.token);
+    const ids = listed.map((row) => row.recordId);
+    expect(ids).toContain(alpha);
+    expect(ids).toContain(zeta);
+    expect(ids).not.toContain(gone);
+    expect(ids.indexOf(alpha)).toBeLessThan(ids.indexOf(zeta));
+    expect(Object.keys(listed[0] ?? {}).toSorted()).toEqual(['name', 'recordId']);
+    const names = listed.map((row) => row.name.toLowerCase());
+    expect(names).toEqual(names.toSorted());
+    const raw = JSON.stringify(listed);
+    expect(raw).not.toContain(bravo);
+    expect(raw).not.toContain(bravoName);
+
+    const theirs = await servicesFor(world.bea.token, 'bravo');
+    expect(theirs.map((row) => row.recordId)).toContain(bravo);
+    expect(JSON.stringify(theirs)).not.toContain(alpha);
+  });
+
+  it('a person whose grants reach one client reads it; a person holding nothing is refused SCOPE_NOT_GRANTED', async () => {
+    const { world } = harness;
+    const service = await makeService(unique('Reach Ads'));
+    const refused = await listServices(tiaToken);
+    expect(outcome(refused)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
+    expect(refused.body['services']).toBeUndefined();
+
+    const client = await freshClient('Reached Services Client');
+    const ola = await enrol(world.db.app, world.alpha, `ola-${randomUUID().slice(0, 8)}`);
+    await world.db.app.withBusiness(world.alpha, async (tx) => {
+      await grantTo(tx, member(ola), 'write', { kind: 'party', id: client.id }, false, 'record');
+    });
+    const olaToken = await tokenFor(ola.presented.subject);
+    expect((await servicesFor(olaToken)).map((row) => row.recordId)).toContain(service);
+  });
+
+  it('a client login is refused NOT_FOUND, and an agent never reads it, by delegation or standing credential', async () => {
+    await makeService(unique('Hidden From Outsiders'));
+    const outsider = await listServices(clientToken);
+    expect(outcome(outsider)).toEqual({ status: 404, code: 'NOT_FOUND' });
+    expect(outsider.body['services']).toBeUndefined();
+    const secret = await standingCredential();
+    for (const [name, token] of [
+      ['delegation', credential],
+      ['standing credential', secret],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
+      const agent = await call(
+        harness.world.api,
+        agentPath('alpha', '/service/list'),
+        {},
+        bearer(token),
+      );
+      expect(agent.status, name).toBeGreaterThanOrEqual(400);
+      expect(agent.status, name).toBeLessThan(500);
+      expect(agent.body['services'], name).toBeUndefined();
+    }
+  });
+});
