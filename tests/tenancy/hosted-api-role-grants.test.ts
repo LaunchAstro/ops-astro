@@ -210,6 +210,24 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
     ).rejects.toThrow(/an API role may still reach a public table, sequence or function/u);
   });
 
+  // Plain Postgres has no API role. The roles are the cluster's here, so the
+  // migration's text names three that do not exist instead.
+  it('does nothing where no API role exists, whatever PUBLIC holds', async () => {
+    const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const text = readFileSync(REVOKE, 'utf8').replaceAll(
+      /\b(anon|authenticated|service_role)\b/gu,
+      `$1${absent}`,
+    );
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute('grant select (id) on public.businesses to public');
+        await execute('grant select on public.businesses to public');
+        await execute(text);
+        throw new Error('the migration ran');
+      }),
+    ).rejects.toThrow('the migration ran');
+  });
+
   it('revokes a public procedure from the API roles', async () => {
     const procedure = `public.planted_api_proc_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     await expect(
