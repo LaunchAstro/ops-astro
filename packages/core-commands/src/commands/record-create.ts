@@ -19,11 +19,12 @@ const CLIENT_TYPE_KEY = 'client';
 const FIXES: Readonly<Record<string, string>> = {
   type: 'Send type as client, or as person with the clientRecordId of the client they are a contact of.',
   clientRecordId: 'Send clientRecordId only with type person: a client is made on its own.',
+  agent: 'An agent makes a person, with the clientRecordId of the client they are a contact of.',
   fields: `Send fields as { name }: the client name, 1 to ${String(CLIENT_NAME_MOST)} characters.`,
 };
 
-const invalid = (field: string): HandlerOutcome =>
-  refused(refuseCommand('FIELD_VALUE_INVALID', [field], [FIXES[field] ?? '']));
+const invalid = (field: string, fix = FIXES[field]): HandlerOutcome =>
+  refused(refuseCommand('FIELD_VALUE_INVALID', [field], [fix ?? '']));
 
 // jsonb and Postgres text refuse a NUL, and jsonb a lone surrogate.
 const UNSTORABLE = /[\0\p{Surrogate}]/u;
@@ -38,7 +39,7 @@ export function textOf(value: unknown, most: number): string | null {
 /**
  * A new client; or (#2644) a person, a contact of the client named in
  * `clientRecordId`. A client is never made through another client: a body
- * naming one was asked of that client, not of the business.
+ * naming one was asked of that client, not of the business; nor by an agent.
  */
 export async function createRecord(
   tx: TenantQuery,
@@ -53,6 +54,9 @@ export async function createRecord(
   if (request.type === PERSON_TYPE_KEY && request.clientRecordId !== undefined) {
     return await createContact(tx, personCaller(context), request);
   }
+  // An agent never makes a client: a standing credential reaches this command for a contact
+  // only, and is refused before a name is read, so a taken name is never told apart.
+  if (context.session.credentialScope !== undefined) return invalid('type', FIXES['agent']);
   if (request.clientRecordId !== undefined) return invalid('clientRecordId');
   if (request.type !== CLIENT_TYPE_KEY) return invalid('type');
   const keys = Object.keys(request.fields);
