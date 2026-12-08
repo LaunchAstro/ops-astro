@@ -183,6 +183,15 @@ describe.skipIf(serverUrl === undefined)('API-role reach through what it writes'
        create type R_s.r as range (subtype = int, subtype_diff = R_s.d);
        create table R_s.t (v R_s.r); grant insert on R_s.t to anon`,
     ],
+    [
+      "a routine autovacuum's ANALYZE runs as its table's owner",
+      "a range type's subtype difference, under two domains, on a table an API role may insert into",
+      `create schema R_s; grant usage on schema R_s to anon;
+       create function R_s.d(int, int) returns float8 language sql immutable as 'select ($1 - $2)::float8';
+       create type R_s.r as range (subtype = int, subtype_diff = R_s.d);
+       create domain R_s.d1 as R_s.r; create domain R_s.d2 as R_s.d1;
+       create table R_s.t (v R_s.d2); grant insert on R_s.t to anon`,
+    ],
     // kept from the indirect check, whose definer walk this check carries on
     [
       'a security definer routine',
