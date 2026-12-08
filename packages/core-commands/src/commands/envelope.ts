@@ -448,15 +448,6 @@ async function replay(
   // The original result, returned exactly. A caller cannot tell a replay from
   // the first call, which is the point; the chain can, which is also the point.
   const { stored, subject } = keptApart(seen.result);
-  // S0-5 (#2691): a stored success is a gated command's answer, so a shut gate
-  // refuses its replay as it refuses a fresh attempt, and on both prefixes.
-  // Asked before `release`, which can serve a row again (an agent's take), so
-  // a shut gate runs nothing. The register keeps the success: the gate open
-  // again, the same identity answers it as stored.
-  const shut = isCommandRefusal(stored)
-    ? undefined
-    : await firstClientGate(tx, declarationOf(request.command).name);
-  if (shut !== undefined) return await settle(tx, caller, request, digest, shut, 'registered');
   // A stored refusal carries nothing protected (`Refused.kept`: a refusal
   // naming what only the caller's rights then could see is kept without it,
   // so its replay names less than the first answer). A stored success is released
@@ -571,6 +562,11 @@ async function withheldNow(
     targetsExistingRecord: false,
   });
   if ('refusal' in prepared) return { released: prepared };
+  // S0-5 (#2691): asked where `work()` asks it, after authority, so a shut
+  // gate withholds a stored success as it refuses a fresh attempt. The
+  // register keeps the success: the gate open again, it answers as stored.
+  const shut = await firstClientGate(tx, declaration.name);
+  if (shut !== undefined) return { released: refused(shut) };
   const { asked } = prepared;
   if (declaration.name === 'credential.issue') {
     return { released: await replayIssue(tx, session, stored), asked };
