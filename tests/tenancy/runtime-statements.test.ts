@@ -71,17 +71,23 @@ const WRITTEN = [
 /**
  * A character that carries a PostgreSQL identifier on: an ASCII letter, a
  * digit, `_`, `$`, or any character outside ASCII (scan.l's ident_cont).
- * JavaScript's `\b` stops before `$` and `é`, so a table's name is ended by
- * this instead (S2702-1).
+ * Nothing of a name may come before a matched verb.
  */
 const IDENT = String.raw`[A-Za-z0-9_$]|[^\x00-\x7F]`;
+
+/**
+ * What may follow a written table's name in these statements: whitespace, the
+ * column list's `(`, or the end of the text. An allow-list, so `$`, `é` and a
+ * schema's `.` all leave the name another table's (S2702-1, S2702-2).
+ */
+const AFTER_TABLE = String.raw`(?=[\s(]|$)`;
 
 /**
  * Each write, matched by its table with or without its schema: a command may
  * name it either way (task.create's INSERT_TASK says `public.records`, #2690).
  */
 const WRITES: readonly RegExp[] = WRITTEN.map(
-  ([verb, table]) => new RegExp(`(?<!${IDENT})${verb} (?:public\\.)?${table}(?!${IDENT})`, 'u'),
+  ([verb, table]) => new RegExp(`(?<!${IDENT})${verb} (?:public\\.)?${table}${AFTER_TABLE}`, 'u'),
 );
 
 describe('the write matchers', () => {
@@ -89,6 +95,7 @@ describe('the write matchers', () => {
     for (const [at, [verb, table]] of WRITTEN.entries()) {
       expect(WRITES[at]?.test(`${verb} ${table} (id)`)).toBe(true);
       expect(WRITES[at]?.test(`${verb} public.${table}\n  (id)`)).toBe(true);
+      expect(WRITES[at]?.test(`${verb} public.${table}`)).toBe(true);
     }
   });
 
