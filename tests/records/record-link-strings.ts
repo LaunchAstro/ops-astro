@@ -8,8 +8,10 @@
 // object's values, both arms of a conditional, and calls of a `const` arrow
 // function whose body is one of these. A query whose texts name record_links
 // beside a SQL keyword is judged. One with a part that does not resolve is
-// named when its text names the table, or when, with the part replaced by a
-// placeholder, it parses as a query that reads the placeholder as a table.
+// taken apart through every bracket, `+` and template, each piece that does
+// not resolve becoming a placeholder. It is named when any piece names the
+// table, or when it parses, whole or as a query's FROM clause or join, with a
+// placeholder read as a table.
 
 import {
   child,
@@ -26,6 +28,13 @@ import {
 import { isNode, program, type Scope, scopeOf, type TsNode } from './record-link-scope.ts';
 
 const SQL_WORD = /\b(?:select|from|join|delete|update|insert|with|copy|merge|table)\b/iu;
+/** Wrappers whose value is the expression they hold. */
+const WRAPS: ReadonlySet<string> = new Set([
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSNonNullExpression',
+]);
 /** More texts than this from one query and it is named rather than read. */
 const MOST_TEXTS = 64;
 
@@ -74,9 +83,7 @@ class Resolver {
       if (joined.length > MOST_TEXTS) throw unresolved('too many texts');
       return joined;
     }
-    if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') {
-      return this.texts(node['expression'], scope, bound, depth + 1);
-    }
+    if (WRAPS.has(node.type)) return this.texts(node['expression'], scope, bound, depth + 1);
     throw unresolved(node.type);
   }
 
@@ -179,34 +186,43 @@ class Resolver {
   }
 }
 
-/** The direct parts of a template or a `+`: what a sketch puts a placeholder for. */
-function partsOf(node: TsNode): readonly unknown[] {
-  return node.type === 'TemplateLiteral'
-    ? list(node, 'expressions')
-    : [node['left'], node['right']];
+/**
+ * A query's atomic pieces, taken apart through every bracket, `+` and
+ * template down to the parts that resolve: each piece is the texts it can
+ * take, or a placeholder name (`__part0`, ...) for one that does not resolve.
+ */
+function pieces(node: unknown, resolver: Resolver, scope: Scope, out: string[][] = []): string[][] {
+  try {
+    out.push(resolver.texts(node, scope, new Map()));
+    return out;
+  } catch {
+    // Taken apart below; what cannot be is a placeholder.
+  }
+  if (isNode(node) && WRAPS.has(node.type)) return pieces(node['expression'], resolver, scope, out);
+  if (isNode(node) && node.type === 'BinaryExpression' && node['operator'] === '+') {
+    pieces(node['left'], resolver, scope, out);
+    return pieces(node['right'], resolver, scope, out);
+  }
+  const quasis = isNode(node) && node.type === 'TemplateLiteral' ? list(node, 'quasis') : [];
+  const cooked = quasis.map((quasi) => text(child(quasi, 'value'), 'cooked'));
+  if (quasis.length === 0 || cooked.some((each) => each === undefined)) {
+    out.push([`${PART}${out.length}`]);
+    return out;
+  }
+  for (const [i, expression] of list(node, 'expressions').entries()) {
+    out.push([cooked[i] ?? '']);
+    pieces(expression, resolver, scope, out);
+  }
+  out.push([cooked.at(-1) ?? '']);
+  return out;
 }
 
-/**
- * The texts a query can take with each direct part that does not resolve
- * replaced by a placeholder name (`__part0`, ...), so it can still be parsed
- * to see what such a part fills.
- */
-function sketches(node: TsNode, resolver: Resolver, scope: Scope): string[] {
-  const parts = partsOf(node).map((part, i) => {
-    try {
-      return resolver.texts(part, scope, new Map());
-    } catch {
-      return [`${PART}${i}`];
-    }
-  });
-  if (node.type === 'BinaryExpression') {
-    return (parts[0] ?? []).flatMap((head) => (parts[1] ?? []).map((tail) => head + tail));
-  }
-  const quasis = list(node, 'quasis').map((quasi) => text(child(quasi, 'value'), 'cooked') ?? '');
-  let out = [quasis[0] ?? ''];
-  for (const [i, texts] of parts.entries()) {
-    out = out.flatMap((head) => texts.map((each) => head + each + (quasis[i + 1] ?? '')));
-    if (out.length > MOST_TEXTS) return out.slice(0, MOST_TEXTS);
+/** Every text a query can take with its unresolved pieces as placeholders; undefined past MOST_TEXTS. */
+function sketches(node: TsNode, resolver: Resolver, scope: Scope): string[] | undefined {
+  let out = [''];
+  for (const texts of pieces(node, resolver, scope)) {
+    out = out.flatMap((head) => texts.map((each) => head + each));
+    if (out.length > MOST_TEXTS) return undefined;
   }
   return out;
 }
@@ -262,7 +278,8 @@ export function judgeTypeScript(
       if (node.type === 'Literal' || !SQL_WORD.test(own)) continue;
       const part = error instanceof Error && error.name === 'Unresolved' ? error.message : 'a part';
       const drafts = sketches(node, resolver, scope);
-      if (NAMES_TABLE.test(own) || drafts.some((each) => NAMES_TABLE.test(each))) {
+      const seen = drafts === undefined ? [] : [own, ...drafts];
+      if (drafts === undefined || seen.some((each) => NAMES_TABLE.test(each))) {
         found.add(`${file}:${line}\ta query built from ${part}, which this reader cannot resolve`);
       } else if (drafts.some((each) => tableUnknown(each))) {
         found.add(`${file}:${line}\ta table named by ${part}, which this reader cannot resolve`);

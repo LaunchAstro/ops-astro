@@ -70,14 +70,19 @@ const isHole = (range: Tree | undefined): boolean =>
     (name) => name?.startsWith(PART) === true,
   );
 
-/** Whether a sketched query parses with a placeholder where a table is read. */
+/**
+ * Whether a sketched query parses with a placeholder where a table is read:
+ * whole, or as the FROM clause or the join of a query it is a fragment of.
+ */
 export function tableUnknown(sql: string): boolean {
-  let tree: unknown;
-  try {
-    tree = parseSync(sql);
-  } catch {
-    return false;
-  }
-  const holes = rangesOfTable(tree, isHole);
-  return holes.all.some((byte) => !holes.placed.includes(byte));
+  return [sql, `select * ${sql}`, `select * from t ${sql}`].some((each) => {
+    let tree: unknown;
+    try {
+      tree = parseSync(each);
+    } catch {
+      return false;
+    }
+    const holes = rangesOfTable(tree, isHole);
+    return holes.all.some((byte) => !holes.placed.includes(byte));
+  });
 }

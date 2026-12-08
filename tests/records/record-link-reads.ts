@@ -281,7 +281,6 @@ export function readsKeepingEnded(
   read: ReadFile = NO_MODULES,
 ): KeptRead[] {
   if (!file.endsWith('.sql')) {
-    if (!/record_links|\$\{/iu.test(source)) return [];
     return judgeTypeScript(file, source, read, judgeSql, tableUnknown);
   }
   if (!/record_links/iu.test(source)) return [];

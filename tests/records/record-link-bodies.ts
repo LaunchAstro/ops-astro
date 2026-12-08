@@ -51,12 +51,25 @@ function bodyQueries(tree: unknown, out: BodyQuery[] = []): BodyQuery[] {
   return out;
 }
 
-/** The text a constant expression makes: string literals joined with `||`, or undefined. */
+/** A cast to plain `text`, which keeps every character; any other cast can change what runs. */
+function toText(cast: Tree): boolean {
+  const type = child(cast, 'typeName');
+  const names = list(type, 'names')
+    .map((each) => text(child(each, 'String'), 'sval'))
+    .join('.');
+  const bare = type?.['typmods'] === undefined && type?.['arrayBounds'] === undefined;
+  return bare && (names === 'text' || names === 'pg_catalog.text');
+}
+
+/**
+ * The text a constant expression makes: string literals joined with `||`,
+ * through casts to plain `text` only; or undefined for anything else.
+ */
 function fold(node: unknown): string | undefined {
   const value = text(child(child(node, 'A_Const'), 'sval'), 'sval');
   if (value !== undefined) return value;
   const cast = child(node, 'TypeCast');
-  if (cast !== undefined) return fold(cast['arg']);
+  if (cast !== undefined) return toText(cast) ? fold(cast['arg']) : undefined;
   const join = child(node, 'A_Expr');
   const operator = list(join, 'name').map((each) => text(child(each, 'String'), 'sval'));
   if (text(join, 'kind') !== 'AEXPR_OP' || operator.join() !== '||') return undefined;
