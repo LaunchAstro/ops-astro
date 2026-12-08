@@ -74,10 +74,12 @@ The order of its checks matters:
    `DELEGATION_WIDENS` naming the ceiling. A key no agent may hold is outside
    every purpose (#2649): `decide`, `share` or `manage`, a money key, or a key
    the catalogue gives no agent, the rule an agent credential keeps
-   (`agentMayHold`). A mint asking any such pair of its collections times
-   actions is `DELEGATION_WIDENS` naming it, before a grant is read and
-   whatever its person holds, and a child mint is a mint. A call on such a key
-   is refused here, so a row minted before the rule reaches nothing on it.
+   (`agentMayHold`). `decide` keeps item 1's refusal. A mint asking any other
+   such pair of its collections times actions, or a pair that is not
+   key-shaped, is `DELEGATION_WIDENS` naming it, before a grant is read and
+   whatever its person holds; `run` asked for `manage` or `share` alone names
+   the pair and the ceiling. A child mint is a mint. A call on such a key is
+   refused here, so a row minted before the rule reaches nothing on it.
 3. `DELEGATION_ALREADY_LIVE`: the agent already holds a live delegation for
    this purpose. `delegations_one_live_per_purpose_idx` (`0008:195`) is unique
    on `(business_id, agent_actor_id, purpose)` where

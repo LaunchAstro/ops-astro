@@ -37,11 +37,13 @@
 //
 // A delegation never carries a key no agent may hold (#2649): never `decide`,
 // `share` or `manage`, a money key, or a catalogue key no agent holds, the
-// rule an agent credential keeps (`agentMayHold`, agent-credentials.ts). A
-// mint asking any such pair of its collections times actions is
-// `DELEGATION_WIDENS` before a grant is read, whatever its person holds, and
-// a child mint is a mint. Every call asks the rule again, so a row written
-// before it answers `DELEGATION_OUT_OF_PURPOSE` on such a key.
+// rule an agent credential keeps (`agentMayHold`, agent-credentials.ts).
+// `decide` keeps its own `DELEGATION_EXCLUDES_DECISION`, first (I07). A mint
+// asking any other such pair of its collections times actions, or a pair
+// that is not key-shaped, is `DELEGATION_WIDENS` naming the pair, before a
+// grant is read, whatever its person holds; `run` asked for one adds the
+// ceiling's words. A child mint is a mint. Every call asks the rule again, so
+// a row written before it answers `DELEGATION_OUT_OF_PURPOSE` on such a key.
 //
 // The intersection is the whole mechanism. `effectiveGrants` is asked, inside
 // the serving transaction, what the *person* holds right now; the delegation
@@ -94,14 +96,21 @@ export type DelegableAction = Exclude<Action, 'decide'>;
  */
 const CEILING: Readonly<Record<string, readonly DelegableAction[]>> = { run: ['write'] };
 
+/** A collection's own ceiling: never one it inherits, as `constructor` would from Object. */
+const ceilingOf = (collection: string): readonly DelegableAction[] | undefined =>
+  Object.hasOwn(CEILING, collection) ? CEILING[collection] : undefined;
+
 const withinCeiling = (collection: string, action: string): boolean =>
-  CEILING[collection]?.includes(action as DelegableAction) ?? true;
+  ceilingOf(collection)?.includes(action as DelegableAction) ?? true;
 
 const ceilingWords = (collection: string): string =>
-  `${collection} carries ${(CEILING[collection] ?? []).join(' and ')} only`;
+  `${collection} carries ${(ceilingOf(collection) ?? []).join(' and ')} only`;
 
 /** A collection or an action as a key spells it: no `:` to move the split `agentMayHold` reads. */
 const KEY_PART = /^[a-z][a-z0-9_]*$/u;
+
+const keyShaped = (collection: string, action: string): boolean =>
+  KEY_PART.test(collection) && KEY_PART.test(action);
 
 /**
  * Whether an agent may hold `collection:action`: each part key-shaped, then
@@ -109,15 +118,16 @@ const KEY_PART = /^[a-z][a-z0-9_]*$/u;
  * ceiling would answer nothing on is still never written into a delegation.
  */
 const agentMay = (collection: string, action: string): boolean =>
-  KEY_PART.test(collection) && KEY_PART.test(action) && agentMayHold(`${collection}:${action}`);
+  keyShaped(collection, action) && agentMayHold(`${collection}:${action}`);
 
-/** The first pair of these that no agent may hold, as `collection:action`. */
-function keyNoAgentHolds(
+/** The first pair of these that `may` refuses, as `collection:action`. */
+function firstPairNot(
   collections: readonly string[],
   actions: readonly string[],
+  may: (collection: string, action: string) => boolean,
 ): string | undefined {
   for (const collection of collections) {
-    const action = actions.find((one) => !agentMay(collection, one));
+    const action = actions.find((one) => !may(collection, one));
     if (action !== undefined) return `${collection}:${action}`;
   }
   return undefined;
@@ -129,27 +139,40 @@ const NO_AGENT_KEY_FIX =
 
 /**
  * What a mint refuses from its own request, before any row or grant is read,
- * for a mint, a helper child and a pickup child alike: a collection its
- * ceiling leaves none of the asked actions on, in the ceiling's words, then
- * any pair no agent may hold (#2649). `decide` is refused first, on its own
- * ground (I07), so it is never reported as one of these.
+ * for a mint, a helper child and a pickup child alike (#2649). `decide` is
+ * refused first, on its own ground (I07), so it is never reported as a key.
+ * Then a pair that is not key-shaped, before anything looks a collection up;
+ * then a collection its ceiling leaves none of the asked actions on, in the
+ * ceiling's words, naming the pair no agent holds where there is one; then
+ * any other pair no agent may hold. Each refusal is `DELEGATION_WIDENS`.
  */
 function refusedAsAsked(
   collections: readonly string[],
   actions: readonly string[],
 ): DelegationDecision<never> | undefined {
   if (actions.includes('decide')) return decideRefused();
+  const misshapen = firstPairNot(collections, actions, keyShaped);
+  if (misshapen !== undefined) {
+    return refuse('DELEGATION_WIDENS', `no agent holds ${misshapen}`, NO_AGENT_KEY_FIX);
+  }
   const bare = collections.find((collection) =>
     actions.every((action) => !withinCeiling(collection, action)),
   );
   if (bare !== undefined) {
-    return refuse(
-      'DELEGATION_WIDENS',
-      `${ceilingWords(bare)}, and the purpose asks for none of it`,
-      'narrow the purpose, or grant the person that authority first',
-    );
+    const also = firstPairNot([bare], actions, agentMay);
+    return also === undefined
+      ? refuse(
+          'DELEGATION_WIDENS',
+          `${ceilingWords(bare)}, and the purpose asks for none of it`,
+          'narrow the purpose, or grant the person that authority first',
+        )
+      : refuse(
+          'DELEGATION_WIDENS',
+          `no agent holds ${also}, and ${ceilingWords(bare)}`,
+          NO_AGENT_KEY_FIX,
+        );
   }
-  const forbidden = keyNoAgentHolds(collections, actions);
+  const forbidden = firstPairNot(collections, actions, agentMay);
   return forbidden === undefined
     ? undefined
     : refuse('DELEGATION_WIDENS', `no agent holds ${forbidden}`, NO_AGENT_KEY_FIX);
