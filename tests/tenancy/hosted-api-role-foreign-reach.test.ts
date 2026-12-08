@@ -132,6 +132,18 @@ describe.skipIf(serverUrl === undefined)('API-role reach through foreign data', 
          options (schema_name 'public', table_name 'businesses');
        grant select, delete on R_s.par to anon`,
     ],
+    [
+      'a user mapping for a role other than the migrating role',
+      'that may import a foreign table at run time, in a definer or a cascade it owns',
+      `${SERVER}; grant usage on foreign server R_srv to R; create user mapping for R server R_srv`,
+    ],
+    [
+      'a relation over a foreign table',
+      'a table whose row security policy reads one, under a view an API role may read',
+      `${TABLE}; create table R_s.t (k text); alter table R_s.t enable row level security;
+       create policy R_p on R_s.t using ((select count(*) from R_s.ft) > 0);
+       create view R_s.v as select k from R_s.t; grant select on R_s.v to anon`,
+    ],
   ])('fails the check through %s, %s', async (route, _, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(
       `an API role may reach public through ${route}`,
@@ -142,8 +154,8 @@ describe.skipIf(serverUrl === undefined)('API-role reach through foreign data', 
   it.each([
     ['a foreign table mapped for its owner only, with no API-role privilege', TABLE],
     [
-      'USAGE on a foreign server for a role no API role is a member of',
-      `${SERVER}; grant usage on foreign server R_srv to R; create user mapping for R server R_srv`,
+      'USAGE on a foreign server for a role no API role is a member of, with no user mapping',
+      `${SERVER}; grant usage on foreign server R_srv to R`,
     ],
     [
       'a view an API role may read over a table elsewhere that is not foreign',
@@ -152,6 +164,12 @@ describe.skipIf(serverUrl === undefined)('API-role reach through foreign data', 
     ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
+  });
+
+  it('passes the check as a migrating role that is not a superuser, as hosted postgres is', async () => {
+    await expect(runCheck(db, 'set local session authorization R')).rejects.toThrow(
+      /^the migration ran$/u,
+    );
   });
 
   it('passes the check on the migrated database, leaving search_path as found', async () => {
