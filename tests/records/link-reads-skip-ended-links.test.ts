@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync } from 'libpg-query';
 import { describe, expect, it } from 'vitest';
+import { ASSEMBLED } from './record-link-assembled-cases.ts';
 import { BUILT } from './record-link-built-cases.ts';
 import { FILES, KEEPS, SKIPS, TICKET } from './record-link-reads-cases.ts';
 import { ENDING_TYPE, readsKeepingEnded } from './record-link-reads.ts';
@@ -115,7 +116,7 @@ describe('every read of record links leaves ended links out', () => {
   it.each(SKIPS)('passes %s', (_name, query) => {
     expect(named(query)).toEqual([]);
   });
-  it.each([...FILES, ...BUILT])('reads %s', (_name, file, source, expected) => {
+  it.each([...FILES, ...BUILT, ...ASSEMBLED])('reads %s', (_name, file, source, expected) => {
     expect(readsKeepingEnded(file, source).map((read) => read.at)).toEqual(expected);
   });
 });
