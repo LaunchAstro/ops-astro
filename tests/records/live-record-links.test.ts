@@ -150,25 +150,33 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
         where business_id = $1 and from_record_id = $2 and to_record_id = $3`,
       [theWorld().alpha, clientId, ended],
     );
-    const writes = [
-      `insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
+    const conflict = `insert into public.live_record_links
+         (business_id, id, link_type, from_record_id, to_record_id)
        values ($1, '${String(link?.id)}', 'contact', '${clientId}', '${ended}')
-       on conflict (business_id, id) do update set role = live_record_links.role
-       returning id, role, ended_at`,
-      `insert into public.live_record_links
-         (business_id, id, link_type, from_record_id, to_record_id, ended_at, ended_by_actor_id)
-       values ($1, gen_random_uuid(), 'contact', '${clientId}', '${ended}', now(),
-               '${theWorld().ada.actorId}')
-       returning id, role, ended_at`,
+       on conflict (business_id, id) do update set role =`;
+    // An upsert needs UPDATE on the view, which the app does not hold, so
+    // Postgres refuses it before any expression reads the row it met.
+    const writes: readonly (readonly [string, string])[] = [
+      [`${conflict} (row_to_json(live_record_links)::text::integer)::text returning id`, '42501'],
+      [`${conflict} live_record_links.role returning id, role, ended_at`, '42501'],
+      [
+        `insert into public.live_record_links
+           (business_id, id, link_type, from_record_id, to_record_id, ended_at, ended_by_actor_id)
+         values ($1, gen_random_uuid(), 'contact', '${clientId}', '${ended}', now(),
+                 '${theWorld().ada.actorId}')
+         returning id, role, ended_at`,
+        '44000',
+      ],
     ];
-    for (const statement of writes) {
+    for (const [statement, code] of writes) {
       // oxlint-disable-next-line no-await-in-loop -- each refusal alone, in its own transaction
       const refused = await inAlpha(async (tx) => await tx.query(statement, [tx.businessId])).then(
         (rows) => ({ rows }),
-        (error: unknown) => error as { readonly code?: string; readonly detail?: string },
+        (error: unknown) => error as { readonly code?: string; readonly message?: string },
       );
-      expect(refused, statement).toMatchObject({ code: '44000' });
-      expect(JSON.stringify(refused), statement).not.toContain('Reception');
+      const said = `${String((refused as { readonly message?: string }).message)} ${JSON.stringify(refused)}`;
+      expect(said, statement).not.toContain('Reception');
+      expect(refused, statement).toMatchObject({ code });
     }
   });
 
