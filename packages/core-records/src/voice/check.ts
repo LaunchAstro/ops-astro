@@ -137,7 +137,8 @@ export function checkVoiceAnswer(
   const { main, followup, note } = value as Record<string, unknown>;
   if (typeof followup !== 'string' || typeof note !== 'string')
     return refuse('followup and note must be text');
-  const rows = Array.isArray(main) ? (main as unknown[]) : [main];
+  // Array.from reads a hole as undefined, so a sparse list is refused here, never skipped (S2729-1).
+  const rows: unknown[] = Array.isArray(main) ? Array.from(main as unknown[]) : [main];
   if (!rows.every((row) => typeof row === 'string'))
     return refuse('main must be text or a list of text');
   if (rows.length > VOICE_MAX_ROWS) return refuse(`main holds over ${VOICE_MAX_ROWS} rows`);

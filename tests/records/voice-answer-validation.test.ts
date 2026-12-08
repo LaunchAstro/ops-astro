@@ -185,6 +185,20 @@ describe('#2714 answer shape and size', () => {
     }
   });
 
+  it('S2729-1: a main list with holes is refused, naming the question, never thrown', () => {
+    for (const code of ['q_270322b82284', 'q_ee397d1525e7', 'q_1ae197140bda']) {
+      // A hole the JSON parser never makes, and one beside real rows.
+      for (const main of [Object.assign([], { length: 1 }), Object.assign(['a'], { 2: 'b' })]) {
+        const value = { main: main as unknown, followup: '', note: '' };
+        expect(checkVoiceAnswer(VOICE_V5, {}, code, value)).toMatchObject({
+          ok: false,
+          code: 'VOICE_ANSWER_REFUSED',
+          questionCode: code,
+        });
+      }
+    }
+  });
+
   it('an over-long text or too many rows is refused', () => {
     expect(checkVoiceAnswer(VOICE_V5, {}, 'q_9b3091711feb', v('x'.repeat(20_001)))).toMatchObject({
       ok: false,
