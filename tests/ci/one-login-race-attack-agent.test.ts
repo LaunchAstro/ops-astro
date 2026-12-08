@@ -20,6 +20,7 @@ import {
   type FactorProvider,
 } from '../../packages/core-commands/src/index.ts';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { connect, type Database } from '../../packages/core-records/src/index.ts';
 import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { insertActor, insertMembership, insertPerson } from '../identity/fixture.ts';
@@ -40,6 +41,8 @@ Reflect.set(globalThis, Symbol.for('ops-astro.test.plaintext-at-loopback'), true
 
 let world: World;
 let operatorSubject: string;
+/** One connection each for the seeding, the accept and the ending: the world's app pool is one. */
+const pools = {} as { seeder: Database; accepter: Database; ender: Database };
 const users = providerUsers();
 const BOUND = 30_000;
 const posts = (from: number): string[] =>
@@ -151,7 +154,7 @@ async function invitedInBeta(address: string): Promise<{ id: string; token: stri
   const token = randomBytes(32).toString('base64url');
   const hash = createHash('sha256').update(token).digest('hex');
   const id = randomUUID();
-  await world.db.app.withBusiness(world.beta, async (tx) => {
+  await pools.seeder.withBusiness(world.beta, async (tx) => {
     const inviter = await insertPerson(tx, 'Ines Inviter');
     const inviterActor = await insertActor(tx, inviter);
     await insertMembership(tx, inviter);
@@ -201,7 +204,7 @@ const signOutOnly = {
 const endOthers = async () =>
   await endOtherSessions(
     {
-      database: world.db.app,
+      database: pools.ender,
       businessId: world.alpha,
       presented: {
         provider: 'supabase',
@@ -225,6 +228,8 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
   beforeAll(async () => {
     world = await makeWorld(serverUrl ?? '', users.handle);
     users.world = world;
+    for (const name of ['seeder', 'accepter', 'ender'] as const)
+      pools[name] = connect(world.db.appUrl);
     const [row] = await world.db.admin.execute<{ subject: string }>(
       `select l.subject from public.logins l
          join public.person_logins pl on pl.business_id = l.business_id and pl.login_id = l.id
@@ -233,7 +238,10 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
     );
     operatorSubject = row?.subject ?? '';
   }, 60_000);
-  afterAll(async () => await world?.close());
+  afterAll(async () => {
+    await Promise.all(Object.values(pools).map(async (pool) => await pool.close()));
+    await world?.close();
+  });
 
   it('the provider phase holding the address while its operator hold waits, beside an accept in beta of that address, refuses the make with no provider user and seats beta', async () => {
     const agent = await agentOf(world);
@@ -251,7 +259,7 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
         },
       });
       await until('row', 1, "the provider phase's operator hold waits on the grant");
-      const accepting = acceptInvitation(world.db.app, beta.token);
+      const accepting = acceptInvitation(pools.accepter, beta.token);
       await until('advisory', 1, 'the accept waits on the address');
       await grants?.release();
       const [made, accepted] = await within(Promise.all([make, accepting]), 'make beside accept');
@@ -279,7 +287,7 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
       beta.id,
     ]);
     try {
-      const accepting = acceptInvitation(world.db.app, beta.token);
+      const accepting = acceptInvitation(pools.accepter, beta.token);
       await until('row', 1, 'the accept holds the address');
       const make = runAct(world, {
         args: makeArgs(agent, `${local.toUpperCase()}@Example.TEST`),
@@ -314,7 +322,7 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
         },
       });
       await until('advisory', 1, "the provider phase's operator hold waits on the ending key");
-      const accepting = acceptInvitation(world.db.app, beta.token);
+      const accepting = acceptInvitation(pools.accepter, beta.token);
       await until('advisory', 2, 'the accept waits on the address');
       const endingOthers = endOthers();
       const endingSaid = { value: 'pending' as unknown };
@@ -361,7 +369,7 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
       });
       // Beta invites the address while the phase holds it: an agent's address is not counted.
       const beta = await within(invitedInBeta(address), 'inviting in beta beside the held phase');
-      const accepting = acceptInvitation(world.db.app, beta.token);
+      const accepting = acceptInvitation(pools.accepter, beta.token);
       await until('advisory', 2, 'the accept waits on the address');
       proceed.resolve();
       const [made, ended, accepted] = await within(
