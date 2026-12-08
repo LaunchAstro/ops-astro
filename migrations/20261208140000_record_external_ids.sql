@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- 20261208110000 record external identifiers (#2643, spec #2641; CS-12.30,
+-- 20261208140000 record external identifiers (#2643, spec #2641; CS-12.30,
 -- RC-16; roadmap#980 answer 6).
 --
 -- An outside system's stable id for a record, kept on the record as source

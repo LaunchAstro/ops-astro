@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // A record's external identifiers (#2643, CS-12.30, RC-16; migration
-// 20261208110000): an outside system's stable id kept on the record as source
+// 20261208140000): an outside system's stable id kept on the record as source
 // system plus source id. The first is a client's Xero ContactID, pasted by a
 // person and saved unverified; nothing here calls Xero.
 //
