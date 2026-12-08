@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "the made-up guard (NATHAN-GUARD-A) passes #2708's live_record_links by exact name and owner only while ops_astro_link_path is no superuser, no BYPASSRLS, no member of the database owner, holds no role and has rights on no guarded table but record_links; a write through it is judged as its writer's; any other view over a guarded table still refuses"
+}
