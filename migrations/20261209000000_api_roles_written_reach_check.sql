@@ -8,10 +8,11 @@
 --     parent writes its inheritance children; writing a view writes its base
 --     table, and a rule's action writes its target; a foreign key that
 --     cascades, sets null or sets a default writes the referencing table, and
---     does it as that table's owner, so even a trigger routine that is not a
---     security definer, a column default or a constraint's routine runs with
---     the owner's rights there. 20261208220000 counts a trigger only on a
---     table the role holds a grant on.
+--     does it as that table's owner, so whatever runs there (a trigger or its
+--     condition, a default, a check, a domain's check or default, a rule, even
+--     a `pg_catalog` routine that runs a query) runs with the owner's rights.
+--     20261208220000 counts a trigger only on a table the role holds a grant
+--     on, and an owner holds its table whatever its grants say.
 --   - #2696: MAINTAIN lets a role run REINDEX, ANALYZE, CLUSTER, VACUUM FULL
 --     and REFRESH MATERIALIZED VIEW, which run the relation's index and
 --     query routines as its owner (a routine falsely marked immutable can do
@@ -31,9 +32,8 @@
 --     rules' targets and cascading foreign keys, to any depth, and a trigger
 --     on any of them counts; and MAINTAIN on a checked relation counts as
 --     reach;
---   - a routine a cascade runs as its table's owner, on a table an API role
---     writes that way (a trigger, default, constraint or index routine of
---     that table, outside `pg_catalog`), where that owner reaches `public`.
+--   - a foreign-key cascade from what an API role writes, which writes a
+--     table as an owner who reaches `public`, whatever that table runs.
 -- The relations it checks, the owners that reach `public` and who may run a
 -- definer are read as 20261208220000 reads them. Its other checks ran at their
 -- own place and are not repeated here.
@@ -226,7 +226,8 @@ begin
 
     -- What a role writes: a table, view or foreign table it, PUBLIC or a role
     -- it is a member of may insert into, update, delete from or truncate, or
-    -- a column of one, then, to any depth, every partition or inheritance
+    -- a column of one, or owns (an owner may grant itself back what it
+    -- revoked), then, to any depth, every partition or inheritance
     -- child of one, every relation a rule on one (a view's included) reads or
     -- writes, and every table a foreign key that cascades, sets null or sets a
     -- default on one writes. A cascade writes as the referencing table's
@@ -237,6 +238,8 @@ begin
         from pg_class c
         cross join lateral (
           select coalesce(c.relacl, acldefault('r', c.relowner)) as acl
+          union all
+          select acldefault('r', c.relowner)
           union all
           select t.attacl from pg_attribute t
            where t.attrelid = c.oid and t.attnum > 0 and not t.attisdropped) l
@@ -266,10 +269,10 @@ begin
     -- trigger's table as above; and, as Postgres checks no grant there, an
     -- event trigger's routine and an operator class's, range type's,
     -- operator's or type's support routine, and a type's input, output,
-    -- receive or send routine. A cascade runs the routines of the table it
-    -- writes (triggers, defaults, constraints, indexes) as that table's
-    -- owner, or a definer's. The platform's superusers' definers and tables
-    -- are its own, and the two Realtime receive checks are authenticated's.
+    -- receive or send routine. A cascade runs whatever the table it writes
+    -- runs as that table's owner, so a role that sets one off runs as that
+    -- owner. The platform's superusers' definers and tables are its own, and
+    -- the two Realtime receive checks are authenticated's.
     runs(role, fn, owner, via) as (
       select r.oid, f.oid, f.proowner, null::text
         from pg_proc f
@@ -312,31 +315,15 @@ begin
                            union all select p.typanalyze from pg_type p
                            union all select p.typsubscript from pg_type p))
       union
-      select w.role, f.oid, x.owner, w.rel::regclass::text
-        from writes w
-        cross join lateral (
-          select t.tgfoid as fn from pg_trigger t where t.tgrelid = w.rel and not t.tgisinternal
-          union all
-          select d.refobjid
-            from pg_depend d
-           where d.refclassid = 'pg_proc'::regclass
-             and ((d.classid = 'pg_attrdef'::regclass
-                   and d.objid in (select a.oid from pg_attrdef a where a.adrelid = w.rel))
-                  or (d.classid = 'pg_constraint'::regclass
-                      and d.objid in (select k.oid from pg_constraint k where k.conrelid = w.rel))
-                  or (d.classid = 'pg_class'::regclass
-                      and d.objid in (select i.indexrelid from pg_index i where i.indrelid = w.rel)))) c
-        join pg_proc f on f.oid = c.fn
-        cross join lateral (select case when f.prosecdef then f.proowner else w.runas end as owner) x
-        join pg_roles o on o.oid = x.owner
-       where w.runas is not null
-         and f.pronamespace <> 'pg_catalog'::regnamespace
-         and not (o.rolsuper and not o.oid = any (mig))),
+      select w.role, null::oid, w.runas, w.rel::regclass::text
+        from writes w join pg_roles o on o.oid = w.runas
+       where not (o.rolsuper and not o.oid = any (mig))),
     -- A role reaches public if it holds a privilege on one of those
     -- relations or a column of one (on a sequence, usage too; MAINTAIN
     -- included), or is a member of an owner above or of a role that reaches
     -- past the grants (a superuser, REPLICATION, a predefined role); so does
-    -- a role that may run a routine that runs as a role that reaches it.
+    -- a role that may run a routine, or set off a cascade, that runs as a
+    -- role that reaches it.
     reach(role) as (
       select r.oid
         from pg_roles r
@@ -358,12 +345,12 @@ begin
       union
       select runs.role from runs join reach on reach.role = runs.owner)
     select case when runs.via is null then 'a security definer routine'
-                else 'a routine a foreign-key cascade runs as its table''s owner' end,
+                else 'a foreign-key cascade run as its table''s owner' end,
            case when runs.via is null
                 then format('%s may run %s, which runs as %s', r.rolname, runs.fn::regprocedure,
                             pg_get_userbyid(runs.owner))
-                else format('%s writes %s by a cascade, which runs %s as %s', r.rolname, runs.via,
-                            runs.fn::regprocedure, pg_get_userbyid(runs.owner)) end
+                else format('%s writes %s by a cascade, as %s', r.rolname, runs.via,
+                            pg_get_userbyid(runs.owner)) end
       into route, hit
       from runs join pg_roles r on r.oid = runs.role
      where runs.role = any (api) and runs.owner in (select role from reach)
