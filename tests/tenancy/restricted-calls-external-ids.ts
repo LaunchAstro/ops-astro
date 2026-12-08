@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #2643's part of the restricted-calls contract (20261208155000): a record's
+// #2643's part of the restricted-calls contract (20261208200000): a record's
 // outside ids (a client's Xero ContactID) and each set, replace and clear of
 // one, kept with its old and new id. Gathered with the other parts in
 // `restricted-calls-mandates.ts` and spread into the main lists; the seeds are
