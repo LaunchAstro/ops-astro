@@ -4,7 +4,7 @@
 // #2649 race attack: a delegation never carries a key no agent may hold. Each
 // attack below states its schedule; a concurrent one is shown in
 // pg_stat_activity (a backend waiting on a named holder), never assumed after
-// a sleep. Four found defects at 9a5accfc4 (the run ceiling hiding manage and
+// a sleep. Four found defects on the first build (the run ceiling hiding manage and
 // share, a collection with a colon) and pass since the fix. Every name and id
 // is made up.
 

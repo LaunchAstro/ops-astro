@@ -284,7 +284,7 @@ describe.skipIf(serverUrl === undefined)(
         expect(await delegationsOf(helper)).toBe(before);
       });
 
-      // Sol r1 on 1a1c964, S2655-2: a pickup child dropped asked collections its
+      // Sol round 1, S2655-2: a pickup child dropped asked collections its
       // launch does not carry before the rule saw them, so a request naming
       // billing, or a collection spelled task:x, wrote a narrower child.
       it.each([
@@ -339,7 +339,7 @@ describe.skipIf(serverUrl === undefined)(
         expect(await delegationsOf(helper)).toBe(before);
       });
 
-      // Sol r1 on 1a1c964, S2655-3: a helper child's refusal waited on its
+      // Sol round 1, S2655-3: a helper child's refusal waited on its
       // parent's run authority, a grant read, so a person who lost run:write
       // was told DELEGATION_NARROWED instead.
       it("refuses a helper child asking billing:manage before its parent's authority is read", async () => {
@@ -442,7 +442,7 @@ describe.skipIf(serverUrl === undefined)(
     const EVERY_MINT = Object.keys(MINTS) as readonly (keyof typeof MINTS)[];
 
     describe('run asked for a key no agent holds', () => {
-      // Sol r2 on a36bdc7, S2655-4: run asked for manage or share alone was told
+      // Sol round 2, S2655-4: run asked for manage or share alone was told
       // only the ceiling's words, never which pair no agent holds.
       it.each(EVERY_MINT.flatMap((how) => (['manage', 'share'] as const).map((a) => [how, a])))(
         'the %s refuses run:%s once, naming the pair and the ceiling, and writes nothing',
@@ -462,7 +462,7 @@ describe.skipIf(serverUrl === undefined)(
     });
 
     describe("a collection named for an object's own property", () => {
-      // Sol r2 on a36bdc7, S2655-5: the run ceiling was read before the key's
+      // Sol round 2, S2655-5: the run ceiling was read before the key's
       // shape, and without an own-property check, so these names threw a
       // TypeError where a refusal belongs.
       it.each(
@@ -481,6 +481,16 @@ describe.skipIf(serverUrl === undefined)(
           expect(minted.ok).toBe(false);
         },
       );
+
+      // With the shape check passed, a pickup keeps only the collections its
+      // launch carries; asking none of them left nothing to write, and the
+      // insert threw on the table's own check.
+      it('a pickup asking only collections its launch does not carry is refused, and writes no child', async () => {
+        const before = await delegationsOf(helper);
+        const child = await MINTS.pickup(['record'], ['read']);
+        expect(child.ok || child.refusal.code).toBe('DELEGATION_WIDENS');
+        expect(await delegationsOf(helper)).toBe(before);
+      });
 
       it('a pre-rule row carrying constructor answers a refusal at its call, not a TypeError', async () => {
         const old = await preRuleRow(['task', 'constructor'], ['read']);
