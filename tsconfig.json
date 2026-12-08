@@ -12,6 +12,9 @@
        that exists. Carried from the T1a draft with the core-records port. */
     "allowImportingTsExtensions": true,
 
+    /* The brand voice v5 bank is content, imported as JSON with a type attribute (#2714). */
+    "resolveJsonModule": true,
+
     /* The three flags plan section 4 pins, and the rest of strict. */
     "strict": true,
     "noUncheckedIndexedAccess": true,

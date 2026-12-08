@@ -193,3 +193,7 @@ tests/review/stop-ended-by-a-signal-records-nothing-proof.test.ts
 tests/site/fixtures/agency-about/about.live.html
 # Sol's #2159 r1 proof (S2159-2, S2159-3), as the review patch held it apart from its titles
 tests/web/a-dock-switch-keeps-no-earlier-persons-words-or-writes-proof.test.tsx
+
+# The voice app's v5 question bank, copied byte for byte from voice-generator at e7f9870 (#2714);
+# tests/records/voice-bank-digest.test.ts holds its digest.
+packages/core-records/src/voice/questionnaire-v5.json
