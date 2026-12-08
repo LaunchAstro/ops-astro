@@ -35,10 +35,12 @@
 --   - a foreign-key cascade from what an API role writes, which writes a
 --     table as an owner who reaches `public`, whatever that table runs;
 --   - MAINTAIN for PUBLIC, an API role or a role one is a member of, on a
---     relation whose owner reaches `public`, whatever that relation runs;
---   - an expression or partial index, or expression statistics, on a table
---     an API role writes, which autovacuum's ANALYZE runs as the table's
---     owner, where that owner reaches `public`.
+--     relation whose owner, or a partition's (REINDEX rebuilds each as its
+--     owner), reaches `public`, whatever that relation runs;
+--   - an expression or partial index, expression statistics or a range
+--     column's subtype difference outside `pg_catalog`, on a table an API
+--     role writes, which autovacuum's ANALYZE runs as the table's owner,
+--     where that owner reaches `public`.
 -- A role reaches `public` as 20261208220000 reads it, and also through a
 -- membership it can't inherit (SET or ADMIN only) in a role granted a
 -- checked relation: it may set that role, or grant itself one it can.
@@ -92,7 +94,7 @@ begin
            end
      limit 1;
     if hit is not null then
-      raise exception 'an API role may reach public through a grant on a pg_catalog routine'
+      raise exception 'an API role may reach public through a pg_catalog routine the server withholds'
         using detail = hit;
     end if;
 
@@ -267,7 +269,9 @@ begin
     -- owner; so does a role that may maintain a relation, and one that
     -- writes a table whose index or statistics expressions autovacuum runs
     -- as its owner. The platform's superusers' definers and tables are its own, and
-    -- the two Realtime receive checks are authenticated's.
+    -- the two Realtime receive checks are authenticated's, so a role that may
+    -- become authenticated (Storage does, through authenticator) gains nothing
+    -- by running them.
     runs(role, fn, owner, via, how) as (
       select r.oid, f.oid, f.proowner, null::text, 'definer'
         from pg_proc f
@@ -275,7 +279,8 @@ begin
         cross join pg_roles r
        where f.prosecdef
          and not (o.rolsuper and not o.oid = any (mig))
-         and not (r.rolname = 'authenticated'
+         and not (exists (select 1 from pg_roles a
+                           where a.rolname = 'authenticated' and pg_has_role(r.oid, a.oid, 'member'))
                   and f.oid::regprocedure::text in ('public.ops_carry_may_join(text)',
                                                     'ops_carry_may_join(text)',
                                                     'public.ops_live_may_receive(text)',
@@ -314,11 +319,13 @@ begin
         from writes w join pg_roles o on o.oid = w.runas
        where not (o.rolsuper and not o.oid = any (mig))
       union
-      select r.oid, null::oid, c.relowner, c.oid::regclass::text, 'maintain'
+      select r.oid, null::oid, k.relowner, k.oid::regclass::text, 'maintain'
         from pg_class c
-        join pg_roles o on o.oid = c.relowner
         cross join lateral aclexplode(c.relacl) a
         join pg_roles r on not r.rolsuper and (a.grantee = 0 or pg_has_role(r.oid, a.grantee, 'member'))
+        cross join lateral (select c.oid union select t.relid from pg_partition_tree(c.oid) t) d
+        join pg_class k on k.oid = d.oid
+        join pg_roles o on o.oid = k.relowner
        where a.privilege_type = 'MAINTAIN'
          and not (o.rolsuper and not o.oid = any (mig))
       union
@@ -330,7 +337,15 @@ begin
          and (exists (select 1 from pg_index i
                        where i.indrelid = c.oid and (i.indexprs is not null or i.indpred is not null))
               or exists (select 1 from pg_statistic_ext x
-                          where x.stxrelid = c.oid and x.stxexprs is not null))),
+                          where x.stxrelid = c.oid and x.stxexprs is not null)
+              or exists (select 1
+                           from pg_attribute t
+                           join pg_type y on y.oid = t.atttypid
+                           join pg_range g on g.rngtypid in (y.oid, y.typbasetype)
+                                           or g.rngmultitypid in (y.oid, y.typbasetype)
+                           join pg_proc d on d.oid = g.rngsubdiff
+                          where t.attrelid = c.oid and t.attnum > 0 and not t.attisdropped
+                            and d.pronamespace <> 'pg_catalog'::regnamespace))),
     -- A role reaches public if it holds a privilege on one of those
     -- relations or a column of one (on a sequence, usage too; MAINTAIN
     -- included), or is a member, of any kind, of a role granted one, or a
@@ -369,7 +384,7 @@ begin
       select runs.role from runs join reach on reach.role = runs.owner)
     select case runs.how when 'definer' then 'a security definer routine'
                          when 'cascade' then 'a foreign-key cascade run as its table''s owner'
-                         when 'analyze' then 'an expression index autovacuum runs as its table''s owner'
+                         when 'analyze' then 'a routine autovacuum''s ANALYZE runs as its table''s owner'
                          else 'MAINTAIN on a relation, run as its owner' end,
            case runs.how when 'definer'
                 then format('%s may run %s, which runs as %s', r.rolname, runs.fn::regprocedure,

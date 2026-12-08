@@ -98,18 +98,18 @@ describe.skipIf(serverUrl === undefined)('API-role reach through whose rights ru
        grant R_p to R with admin true, inherit false, set false`,
     ],
     [
-      'a grant on a pg_catalog routine',
+      'a pg_catalog routine the server withholds',
       'to an API role, on one that reads server files',
       'grant execute on function pg_catalog.pg_read_binary_file(text) to anon',
     ],
     [
-      'a grant on a pg_catalog routine',
+      'a pg_catalog routine the server withholds',
       'to a role an API role is a member of',
       'grant execute on function pg_catalog.pg_ls_dir(text) to R; grant R to authenticated',
     ],
     [
-      'a grant on a pg_catalog routine',
-      'to PUBLIC, on one the server withholds from it',
+      'a pg_catalog routine the server withholds',
+      'to PUBLIC, beyond what the server gave it',
       'grant execute on function pg_catalog.pg_read_binary_file(text) to public',
     ],
   ])('fails the check through %s, %s', async (route, _, plant) => {
