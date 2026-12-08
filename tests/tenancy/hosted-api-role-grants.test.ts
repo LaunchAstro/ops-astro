@@ -295,6 +295,12 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
        grant select, truncate on R_s.p1 to public`,
     ],
     [
+      'a grant to PUBLIC',
+      "on another parent of a public table's inheritance child",
+      `create table public.R_t (id int); create schema R_s; create table R_s.o (id int);
+       create table R_s.d () inherits (public.R_t, R_s.o); grant select, truncate on R_s.o to public`,
+    ],
+    [
       'membership in an owner',
       'of an inheritance child in another schema of a public table',
       `create table public.R_t (id int); create schema R_s; create table R_s.c () inherits (public.R_t);
@@ -379,6 +385,19 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
         throw new Error(`the migration ran; search_path ${String(row?.path)}`);
       }),
     ).rejects.toThrow('the migration ran; search_path "$user", public');
+  });
+
+  it('puts back the search_path a migration before it set', async () => {
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute('set local search_path = public, pg_catalog');
+        await execute(readFileSync(REACH, 'utf8'));
+        const [row] = await execute<{ path: string }>(
+          `select current_setting('search_path') as path`,
+        );
+        throw new Error(`the migration ran; search_path ${String(row?.path)}`);
+      }),
+    ).rejects.toThrow('the migration ran; search_path public, pg_catalog');
   });
 
   // S2670-1: PUBLIC counts only where an API role exists.
