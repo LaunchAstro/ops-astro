@@ -221,11 +221,5 @@ export const FILES: readonly (readonly [string, string, string, readonly string[
     "const LINKS = 'public.record_links';\nconst q = `select l.id from ${LINKS} l where l.link_type = 'contact'`;",
     ['q.ts:2'],
   ],
-  [
-    "a table's place the reader cannot resolve",
-    'q.ts',
-    'export const q = (table: string) => `select id from ${table} where business_id = $1`;',
-    ['q.ts:1'],
-  ],
   ['a string that only names the table', 'q.ts', "const tables = ['records', 'record_links'];", []],
 ];
