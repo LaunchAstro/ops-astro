@@ -8,7 +8,7 @@
 // changes the field store, link conformance or `record.update`.
 //
 // A business gets the type with its first answer (`brand-voice-type.ts`), as a service type
-// comes with the first service; migration `20261208234800_brand_voice_record` writes the same
+// comes with the first service; migration `20261208235500_brand_voice_record` writes the same
 // rows for the businesses installed before it. Every write locks the client row first, `for
 // update`, as `client.archive` and `record.update` lock it, so two first answers on one client
 // make one record and one link, and an archive and an answer never cross. The answer is

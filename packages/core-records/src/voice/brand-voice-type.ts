@@ -3,7 +3,7 @@
 // The `agency` preset's `brand_voice` record type (#2715, spec #2712), re-exported by
 // `answers-store.ts`: one json field per question code of the current questionnaire and the
 // questionnaire version, each with no slot and owned by `questionnaire.answer`, so
-// `record.update` writes none of them. Migration `20261208234800_brand_voice_record` writes the
+// `record.update` writes none of them. Migration `20261208235500_brand_voice_record` writes the
 // same rows for the businesses that kept clients before it.
 
 import type { TenantQuery } from '../tenancy/database.ts';

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The brand voice migration's field rows are generated (#2715): migration
-// `20261208234800_brand_voice_record` lists one `(key, label)` row per field of the type, and
+// `20261208235500_brand_voice_record` lists one `(key, label)` row per field of the type, and
 // this holds that list to `brandVoiceFields()`, the questionnaire version then every v5
 // question code with its prompt, in order. A question added, dropped, renamed or reworded in
 // the definition without the migration, or a row edited by hand, fails here. No database.
@@ -14,7 +14,7 @@ import { VOICE_V5 } from '../../packages/core-records/src/voice/index.ts';
 
 const MIGRATION = resolve(
   import.meta.dirname,
-  '../../migrations/20261208234800_brand_voice_record.sql',
+  '../../migrations/20261208235500_brand_voice_record.sql',
 );
 
 /** Every `('key', 'label')` row of the migration's values list, quotes undone. */

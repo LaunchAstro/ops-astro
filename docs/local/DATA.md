@@ -922,7 +922,7 @@ and when; keyed by business then id; select and insert only, written once.
 Both tenancy-keyed with the restrictive policy.
 
 A client's brand voice answers (#2715, migration
-`20261208234800_brand_voice_record`) are one `records` row of the `agency`
+`20261208235500_brand_voice_record`) are one `records` row of the `agency`
 preset's `brand_voice` type (origin `preset`), joined to the client's record by
 one `record_links` row of link type `brand_voice`. The type has one
 `field_defs` row per question code of the current questionnaire (value type
