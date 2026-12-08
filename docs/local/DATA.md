@@ -907,7 +907,7 @@ task spine's: the migration writes it for each business that has the client
 type, and any other business gets it with the first service it makes
 (`createService`); a business that keeps no clients has none.
 
-#2643 (20261208200000) adds a record's external identifiers.
+#2643 (20261208234500) adds a record's external identifiers.
 `record_external_ids` keeps an outside system's id for a record, source
 system plus source id (CS-12.30, RC-16): today only `xero`, a client's Xero
 ContactID, a lower-cased GUID. One per record per system (the primary key),
