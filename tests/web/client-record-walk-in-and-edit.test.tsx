@@ -41,6 +41,7 @@ function recordAt(revision: number, values: Readonly<Record<string, unknown>> = 
           history: [],
         },
         field('referral_partner', 'Referral partner', 'text', values['referral_partner'] ?? null),
+        field('priority_client', 'Priority client', 'flag', values['priority_client'] ?? null),
       ],
     },
   };
@@ -54,7 +55,8 @@ interface Stand {
 /** A server: one client in the book, its record, and `record.update` answered by `onUpdate`. */
 function standIn(
   record: () => unknown,
-  onUpdate: (body: Record<string, unknown>) => Response = () => json({ ok: true }),
+  onUpdate: (body: Record<string, unknown>) => Response | Promise<Response> = () =>
+    json({ ok: true }),
 ): Stand {
   const sent: Stand['sent'] = [];
   const client = new OperationsClient({
@@ -88,8 +90,8 @@ afterEach(async () => {
   }
 });
 
-async function opened(stand: Stand, grantKey = 'alpha:ada'): Promise<Mounted> {
-  const page = await mount(<ClientsScreen client={stand.client} grantKey={grantKey} />);
+async function opened(stand: Stand, grantKey = 'alpha:ada', at?: string): Promise<Mounted> {
+  const page = await mount(<ClientsScreen client={stand.client} grantKey={grantKey} at={at} />);
   live.push(page);
   await settle();
   await page.click(`[aria-label="Open ${CLIENT.name}'s record"]`);
@@ -193,6 +195,54 @@ describe('a client record on the Clients panel', () => {
     expect(page.text()).toContain('Northside GP');
     await page.render(<ClientsScreen client={stand.client} grantKey="bravo:bea" />);
     expect(page.find('[data-client-record]')).toBeNull();
+    expect(page.text()).not.toContain('Northside GP');
+  });
+
+  it('a yes-or-no field the business adds saves as true or false, not as text', async () => {
+    const stand = standIn(
+      () => recordAt(3, { priority_client: false }),
+      () => json({ ok: true, recordId: CLIENT.clientId, revision: 4 }),
+    );
+    const page = await opened(stand);
+    expect(page.find('[data-field="priority_client"] dd')?.textContent).toBe('No');
+    await page.click('[data-client-record] button.btn--secondary');
+    await page.choose('#client-field-priority_client', 'true');
+    await page.click('[data-client-edit] button[type="submit"]');
+    await settle();
+    const updates = stand.sent.filter((each) => each.path.endsWith('/record/update'));
+    expect(updates.map((each) => each.body['fields'])).toEqual([{ priority_client: true }]);
+  });
+
+  it('while a save is on its way the boxes take no typing, so nothing typed after it is lost', async () => {
+    const held: { answer?: (response: Response) => void } = {};
+    const stand = standIn(
+      () => recordAt(3, { referral_partner: 'Northside GP' }),
+      async () =>
+        await new Promise<Response>((resolve) => {
+          held.answer = resolve;
+        }),
+    );
+    const page = await opened(stand);
+    await page.click('[data-client-record] button.btn--secondary');
+    await page.type('#client-field-referral_partner', 'Southside GP');
+    await page.click('[data-client-edit] button[type="submit"]');
+    await settle();
+    expect(page.find('#client-field-referral_partner')?.matches(':disabled')).toBe(true);
+    held.answer?.(json({ ok: true, recordId: CLIENT.clientId, revision: 4 }));
+    await settle();
+    expect(page.find('[data-client-edit]')).toBeNull();
+  });
+
+  it('the panel opened at another client drops the record open before, and its unsaved lines', async () => {
+    const stand = standIn(() => recordAt(3, { referral_partner: 'Northside GP' }));
+    const page = await opened(stand);
+    await page.click('[data-client-record] button.btn--secondary');
+    await page.type('#client-field-referral_partner', 'Unsaved line');
+    const other = '7a3c1f0e-0000-4000-8000-000000000003';
+    await page.render(<ClientsScreen client={stand.client} grantKey="alpha:ada" at={other} />);
+    await settle();
+    expect(page.find('[data-client-record]')).toBeNull();
+    expect(page.find('[data-client-edit]')).toBeNull();
     expect(page.text()).not.toContain('Northside GP');
   });
 });
