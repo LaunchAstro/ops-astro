@@ -5,10 +5,11 @@
 // leaves the tables, the made-up guard and the mark exactly as they were:
 // an address that reaches another database, a role past row security, a
 // missing or half key, another run in progress, an item left halfway, and a
-// guard ledger with an entry.
+// guard ledger with an entry. A cast local-seed refuses leaves no folder or
+// database behind.
 
-import { randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -57,6 +58,7 @@ describe.skipIf(serverUrl === undefined)('SR-1 click-through seed refusals', () 
 
   addressAndKeyCases();
   runCases();
+  castCases();
 });
 
 function addressAndKeyCases() {
@@ -130,4 +132,48 @@ function runCases() {
     );
     await refusedUnchanged({}, /not provably made-up data/u);
   });
+}
+
+/** The databases and roles a cast of this part left on the server, dropped here as they are read. */
+async function leftBy(part: string): Promise<readonly string[]> {
+  const server = connectAsAdmin(serverUrl as string);
+  try {
+    const left = await server.execute<{ readonly kind: string; readonly name: string }>(
+      `select 'database' as kind, datname as name from pg_database where starts_with(datname, $1)
+       union all select 'role', rolname from pg_roles where starts_with(rolname, $1)`,
+      [`t1_${part}_`],
+    );
+    for (const { kind, name } of left) {
+      // oxlint-disable-next-line no-await-in-loop -- a database before its roles
+      await server.execute(
+        kind === 'database' ? `drop database "${name}" with (force)` : `drop role "${name}"`,
+      );
+    }
+    return left.map(({ name }) => name);
+  } finally {
+    await server.close();
+  }
+}
+
+function castCases() {
+  // Under a TMPDIR of its own, so a root another file's cast holds is never counted.
+  it('a cast local-seed refuses removes its sr1-seed folder and drops its database before the refusal reaches the caller', async () => {
+    const part = `sr1refused${randomBytes(4).toString('hex')}`;
+    const home = mkdtempSync(join(tmpdir(), 'sr1-refused-'));
+    const was = process.env['TMPDIR'];
+    process.env['TMPDIR'] = home;
+    let roots: readonly string[];
+    try {
+      // Unconfirmed, the new database is refused before local-seed writes a row.
+      await expect(openCast(part, undefined, false)).rejects.toThrow(
+        /local-seed: REFUSED, not provably made-up data/u,
+      );
+      roots = readdirSync(home).filter((name) => name.startsWith('sr1-seed-'));
+    } finally {
+      if (was === undefined) delete process.env['TMPDIR'];
+      else process.env['TMPDIR'] = was;
+      rmSync(home, { recursive: true, force: true });
+    }
+    expect({ roots, databases: await leftBy(part) }).toStrictEqual({ roots: [], databases: [] });
+  }, 300_000);
 }
