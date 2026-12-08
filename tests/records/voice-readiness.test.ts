@@ -94,6 +94,14 @@ describe('the module is pure, so the server and the web use it unchanged', () =>
     expect(globalProblems(DIR)).toEqual([]);
   });
 
+  it('the loaded definition is frozen, so no caller can change it for another', () => {
+    expect(Object.isFrozen(VOICE_V5)).toBe(true);
+    expect(Object.isFrozen(VOICE_V5.questions[0])).toBe(true);
+    expect(Object.isFrozen(VOICE_V5.questions[0]?.options)).toBe(true);
+  });
+});
+
+describe('a planted folder is walked and refused as the module itself would be', () => {
   it('a file the index reaches is still refused an import from outside the folder, or a banned global', () => {
     const planted = mkdtempSync(join(tmpdir(), 'voice-purity-'));
     try {
@@ -130,12 +138,6 @@ describe('the module is pure, so the server and the web use it unchanged', () =>
     } finally {
       rmSync(planted, { recursive: true, force: true });
     }
-  });
-
-  it('the loaded definition is frozen, so no caller can change it for another', () => {
-    expect(Object.isFrozen(VOICE_V5)).toBe(true);
-    expect(Object.isFrozen(VOICE_V5.questions[0])).toBe(true);
-    expect(Object.isFrozen(VOICE_V5.questions[0]?.options)).toBe(true);
   });
 });
 
