@@ -226,7 +226,12 @@ describe.skipIf(serverUrl === undefined)('M01/M02: every migration prefix', () =
 });
 
 // The harness is only worth running if a prefix can fail it. This is the case
-// M02 names: something permissive in the middle, repaired before the end.
+// M02 names: something permissive in the middle, repaired before the end. The
+// repair lands just before 20261208150000_api_roles_reach_check, which refuses
+// a grant to PUBLIC on a public table wherever an API role exists, as one may
+// on this cluster: a window open across it would fail the migration itself.
+const reachCheck = onDisk.findIndex((m) => m.version === '20261208150000_api_roles_reach_check');
+
 describe.skipIf(serverUrl === undefined)('M02: a permissive intermediate prefix', () => {
   let db: EmptyDatabase;
   let proofs: readonly PrefixProof[];
@@ -244,7 +249,7 @@ describe.skipIf(serverUrl === undefined)('M02: a permissive intermediate prefix'
     db = await createEmptyDatabase({ part: 'q' });
     const spliced = spliceAfter(
       spliceAfter(onDisk, onDisk[1]?.version ?? '', [opened]),
-      onDisk.at(-1)?.version ?? '',
+      onDisk[reachCheck - 1]?.version ?? '',
       [repaired],
     );
     proofs = await proveEachPrefix(db, spliced);
@@ -267,7 +272,8 @@ describe.skipIf(serverUrl === undefined)('M02: a permissive intermediate prefix'
     const opensAt = proofs.findIndex((proof) => proof.version === '0002_5_permissive');
     const repairsAt = proofs.findIndex((proof) => proof.version === '0007_5_repair');
     expect(opensAt).toBeGreaterThan(0);
-    expect(repairsAt).toBe(proofs.length - 1);
+    expect(reachCheck).toBeGreaterThan(1);
+    expect(proofs[repairsAt + 1]?.version).toBe('20261208150000_api_roles_reach_check');
     for (const proof of proofs.slice(opensAt, repairsAt)) {
       expect({ version: proof.version, clean: proof.findings.length === 0 }).toStrictEqual({
         version: proof.version,

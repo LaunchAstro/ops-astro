@@ -344,7 +344,10 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
     [
       'membership in an owner',
       'of the database',
-      `do $d$ begin execute format('alter database %I owner to R', current_database()); end $d$;
+      // Schema public is pg_database_owner's, so it gets an owner of its own
+      // here: the case then fails only through the database's owner (S2686-1).
+      `alter schema public owner to current_user;
+       do $d$ begin execute format('alter database %I owner to R', current_database()); end $d$;
        grant R to anon`,
     ],
     // W6: a role set before the check does not hide the migrating role's defaults.
