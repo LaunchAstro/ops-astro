@@ -35,7 +35,13 @@
 --   - a foreign-key cascade from what an API role writes, which writes a
 --     table as an owner who reaches `public`, whatever that table runs;
 --   - MAINTAIN for PUBLIC, an API role or a role one is a member of, on a
---     relation whose owner reaches `public`, whatever that relation runs.
+--     relation whose owner reaches `public`, whatever that relation runs;
+--   - an expression or partial index, or expression statistics, on a table
+--     an API role writes, which autovacuum's ANALYZE runs as the table's
+--     owner, where that owner reaches `public`.
+-- A role reaches `public` as 20261208220000 reads it, and also through a
+-- membership it can't inherit (SET or ADMIN only) in a role granted a
+-- checked relation: it may set that role, or grant itself one it can.
 -- The relations it checks, the owners that reach `public` and who may run a
 -- definer are read as 20261208220000 reads them. Its other checks ran at their
 -- own place and are not repeated here.
@@ -258,7 +264,9 @@ begin
     -- operator's or type's support routine, and a type's input, output,
     -- receive or send routine. A cascade runs whatever the table it writes
     -- runs as that table's owner, so a role that sets one off runs as that
-    -- owner; so does a role that may maintain a relation. The platform's superusers' definers and tables are its own, and
+    -- owner; so does a role that may maintain a relation, and one that
+    -- writes a table whose index or statistics expressions autovacuum runs
+    -- as its owner. The platform's superusers' definers and tables are its own, and
     -- the two Realtime receive checks are authenticated's.
     runs(role, fn, owner, via, how) as (
       select r.oid, f.oid, f.proowner, null::text, 'definer'
@@ -312,10 +320,21 @@ begin
         cross join lateral aclexplode(c.relacl) a
         join pg_roles r on not r.rolsuper and (a.grantee = 0 or pg_has_role(r.oid, a.grantee, 'member'))
        where a.privilege_type = 'MAINTAIN'
-         and not (o.rolsuper and not o.oid = any (mig))),
+         and not (o.rolsuper and not o.oid = any (mig))
+      union
+      select w.role, null::oid, c.relowner, c.oid::regclass::text, 'analyze'
+        from writes w
+        join pg_class c on c.oid = w.rel
+        join pg_roles o on o.oid = c.relowner
+       where not (o.rolsuper and not o.oid = any (mig))
+         and (exists (select 1 from pg_index i
+                       where i.indrelid = c.oid and (i.indexprs is not null or i.indpred is not null))
+              or exists (select 1 from pg_statistic_ext x
+                          where x.stxrelid = c.oid and x.stxexprs is not null))),
     -- A role reaches public if it holds a privilege on one of those
     -- relations or a column of one (on a sequence, usage too; MAINTAIN
-    -- included), or is a member of an owner above or of a role that reaches
+    -- included), or is a member, of any kind, of a role granted one, or a
+    -- member of an owner above or of a role that reaches
     -- past the grants (a superuser, REPLICATION, a predefined role); so does
     -- a role that may run a routine, set off a cascade or maintain a
     -- relation that runs as a role that reaches it.
@@ -329,6 +348,15 @@ begin
                          or case when k.relkind = 'S'
                                  then has_sequence_privilege(r.oid, c, 'usage, select, update')
                                  else false end)
+          or exists (select 1 from unnest(rels) c
+                       join pg_class k on k.oid = c
+                       cross join lateral (
+                         select k.relacl as acl
+                         union all
+                         select t.attacl from pg_attribute t
+                          where t.attrelid = k.oid and t.attnum > 0 and not t.attisdropped) l
+                       cross join lateral aclexplode(l.acl) a
+                      where a.grantee <> 0 and pg_has_role(r.oid, a.grantee, 'member'))
           or exists (select 1 from unnest(own_oids) o where pg_has_role(r.oid, o, 'member'))
           or exists (select 1 from pg_roles s
                       where (s.rolsuper or s.rolreplication
@@ -341,12 +369,16 @@ begin
       select runs.role from runs join reach on reach.role = runs.owner)
     select case runs.how when 'definer' then 'a security definer routine'
                          when 'cascade' then 'a foreign-key cascade run as its table''s owner'
+                         when 'analyze' then 'an expression index autovacuum runs as its table''s owner'
                          else 'MAINTAIN on a relation, run as its owner' end,
            case runs.how when 'definer'
                 then format('%s may run %s, which runs as %s', r.rolname, runs.fn::regprocedure,
                             pg_get_userbyid(runs.owner))
                 when 'cascade'
                 then format('%s writes %s by a cascade, as %s', r.rolname, runs.via,
+                            pg_get_userbyid(runs.owner))
+                when 'analyze'
+                then format('%s writes %s, which autovacuum analyzes as %s', r.rolname, runs.via,
                             pg_get_userbyid(runs.owner))
                 else format('%s may maintain %s, as %s', r.rolname, runs.via,
                             pg_get_userbyid(runs.owner)) end
