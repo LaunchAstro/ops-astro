@@ -119,9 +119,12 @@ begin
               from pg_proc p join pg_namespace n on n.oid = p.pronamespace
              where n.nspname = 'public') o,
            aclexplode(o.acl) a
-           -- PUBLIC on a relation or column, which every API role holds; PUBLIC's
-           -- execute on a routine is each definer's own migration's to revoke
-     where ((a.grantee = 0 and o.kind <> 'routine')
+           -- PUBLIC on a relation or column, which every API role holds, where
+           -- one exists; PUBLIC's execute on a routine is each definer's own
+           -- migration's to revoke
+     where ((a.grantee = 0 and o.kind <> 'routine'
+             and exists (select 1 from pg_roles r
+                          where r.rolname in ('anon', 'authenticated', 'service_role')))
             -- an API role itself, or any role one of them is a member of,
             -- inherited or SET only
             or exists (select 1 from pg_roles r
