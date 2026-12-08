@@ -23,7 +23,15 @@
 -- the exact routines each calls, and the full definition (an md5 of
 -- `pg_get_functiondef`) of every routine of this repo's each reaches, callees
 -- included, so a migration cannot widen one under the same name or text. A
--- new policy, or a changed routine, is one reviewed line here.
+-- new policy, or a changed routine, is one reviewed line here. What those
+-- routines do must not change under them either, so it also refuses:
+--   - an operator or routine in `public` named as one in `pg_catalog`
+--     (`ops_carry_may_join` runs with `public` on its path, where an exact
+--     match beats `pg_catalog`'s implicit cast);
+--   - a stored `search_path` (for a role or this database) naming
+--     `pg_catalog` after another schema (Realtime's `topic()` sets none);
+--   - the tables the carry routines read other than ordinary tables owned by
+--     the role that owns those routines.
 -- It fails on the first it finds, naming the policy, relation, command and
 -- roles. It changes nothing, reads the catalogue with `search_path` set to
 -- `pg_catalog, pg_temp`, and puts the caller's back. Plain Postgres, with no
@@ -53,7 +61,9 @@ begin
        where n.nspname not in ('public', 'pg_catalog', 'information_schema')
          and exists (
            select 1
-             from (select c.relacl as acl
+             from (select coalesce(c.relacl,
+                                   acldefault(case when c.relkind = 'S' then 's'::"char"
+                                                   else 'r'::"char" end, c.relowner)) as acl
                    union all
                    select t.attacl from pg_attribute t
                     where t.attrelid = c.oid and t.attnum > 0 and not t.attisdropped) l
@@ -90,6 +100,20 @@ begin
       union all
       values ('ops_live_receive', 'public.ops_live_may_receive(text)',
               '5f661d4c5796de7bcd9c0c7f747e1b13')),
+    -- the tables the carry routines above read, which must stay ordinary tables owned by the
+    -- role that owns those routines (a view in one's place answers as it likes)
+    reads(policy, rel) as (
+      select k.policy, r.rel
+        from (values ('ops_carry_receive'), ('ops_carry_send')) k(policy)
+        cross join (values
+          ('ops', 'ended_provider_sessions'), ('ops', 'ended_subject_sessions'),
+          ('ops', 'second_factor_subjects'), ('ops', 'subject_resets'),
+          ('public', 'access_endings'), ('public', 'actor_logins'), ('public', 'actors'),
+          ('public', 'conversation_agent_members'), ('public', 'conversations'),
+          ('public', 'leases'), ('public', 'logins'), ('public', 'memberships'),
+          ('public', 'model_call_carriers'), ('public', 'model_calls'),
+          ('public', 'person_logins')) x(nsp, rel_name)
+        cross join lateral (select array[x.nsp, x.rel_name] as rel) r),
     found(h) as (
       select format('%s on %s, for %s, to %s', p.polname, c.oid::regclass,
                     case p.polcmd when 'r' then 'SELECT' when 'a' then 'INSERT'
@@ -122,7 +146,45 @@ begin
                                          where s.sig = x.fn
                                            -- pg_get_functiondef refuses aggregates
                                            and case when f.prokind in ('f', 'p')
-                                                    then md5(pg_get_functiondef(f.oid)) end = x.sum))))
+                                                    then md5(pg_get_functiondef(f.oid)) end = x.sum))
+                                 and not exists (
+                                   select 1 from reads t
+                                    where t.policy = p.polname
+                                      and not exists (
+                                        select 1 from pg_class c2
+                                          join pg_namespace n2 on n2.oid = c2.relnamespace
+                                         where n2.nspname = t.rel[1] and c2.relname = t.rel[2]
+                                           and c2.relkind = 'r'
+                                           and c2.relowner = (select f.proowner from pg_proc f
+                                                                join sigs s on s.fn = f.oid
+                                                               where s.sig = 'public.ops_carry_may_join(text)')))))
+      union all
+      -- a routine with public on its path, or a session's path, may pick these over pg_catalog's
+      select format('operator public.%s(%s, %s), named as one in pg_catalog', o.oprname,
+                    coalesce(format_type(nullif(o.oprleft, 0), null), 'none'),
+                    coalesce(format_type(nullif(o.oprright, 0), null), 'none'))
+        from pg_operator o
+       where o.oprnamespace = (select oid from pg_namespace where nspname = 'public')
+         and exists (select 1 from pg_operator x
+                      where x.oprnamespace = 'pg_catalog'::regnamespace and x.oprname = o.oprname)
+      union all
+      select format('routine public.%s(%s), named as one in pg_catalog', f.proname,
+                    oidvectortypes(f.proargtypes))
+        from pg_proc f
+       where f.pronamespace = (select oid from pg_namespace where nspname = 'public')
+         and exists (select 1 from pg_proc x
+                      where x.pronamespace = 'pg_catalog'::regnamespace and x.proname = f.proname)
+      union all
+      -- unnamed, pg_catalog is searched first; named after another schema, it is not
+      select format('search_path %s stored for %s', v.path,
+                    case when g.setrole <> 0 then 'role ' || pg_get_userbyid(g.setrole)
+                         else 'database ' || (select datname from pg_database where oid = g.setdatabase) end)
+        from pg_db_role_setting g
+        cross join lateral unnest(g.setconfig) e(config)
+        cross join lateral (select substr(e.config, length('search_path=') + 1) as path) v
+       where g.setdatabase in (0, (select oid from pg_database where datname = current_database()))
+         and e.config like 'search_path=%'
+         and array_position(regexp_split_to_array(replace(v.path, '"', ''), '\s*,\s*'), 'pg_catalog') > 1
       union all
       select format('%s without row security', c.oid::regclass)
         from pg_class c
