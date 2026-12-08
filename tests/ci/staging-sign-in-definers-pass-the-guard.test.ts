@@ -27,6 +27,47 @@ const ROLLED_BACK = 'rolled back';
 /** What each sign-in definer is: one STABLE SQL select, a definer, writing nothing. */
 const WRITES_NOTHING = { owner: 'ops_astro_sign_in_owner', shape: 'sql/s/true', writes: false };
 
+/** Another definer, STABLE SQL, owned by the sign-in owner. */
+const PLANTED_BY_OWNER = [
+  'create function public.planted_by_owner() returns int language sql stable security definer as $$ select 1 $$',
+  'alter function public.planted_by_owner() owner to ops_astro_sign_in_owner',
+];
+
+/** What the guard must still refuse, each by the definer sign. */
+const REFUSED: readonly (readonly [string, readonly string[]])[] = [
+  ['another definer the sign-in owner owns', PLANTED_BY_OWNER],
+  ['the lookup made volatile', ['alter function ops.sign_in_businesses(text, text) volatile']],
+  [
+    'the sign-in owner granted a write on a guarded table',
+    ['grant insert on public.people to ops_astro_sign_in_owner'],
+  ],
+  [
+    'the lookup handed to another bypass-RLS role',
+    [
+      `do $$ begin create role planted_bypass_owner nologin bypassrls;
+     exception when duplicate_object then null; end $$`,
+      'grant usage, create on schema ops to planted_bypass_owner',
+      'alter function ops.sign_in_businesses(text, text) owner to planted_bypass_owner',
+    ],
+  ],
+  [
+    'the sign-in owner granted a column insert on a guarded table',
+    ['grant insert (display_name) on public.people to ops_astro_sign_in_owner'],
+  ],
+  [
+    'the sign-in owner granted a column update on a guarded table',
+    ['grant update (display_name) on public.people to ops_astro_sign_in_owner'],
+  ],
+  [
+    'another definer the sign-in owner owns, with the lookup gone',
+    [...PLANTED_BY_OWNER, 'drop function ops.sign_in_businesses(text, text)'],
+  ],
+  [
+    'another definer the sign-in owner owns, with the address check gone',
+    [...PLANTED_BY_OWNER, 'drop function public.login_address_held_elsewhere(text)'],
+  ],
+];
+
 let db: FreshDatabase;
 
 /** The signs after `change`, read in the same transaction, which is then rolled back. */
@@ -86,11 +127,13 @@ describe.skipIf(serverUrl === undefined)('S0-1 the sign-in definers and the made
     ]);
   });
 
-  it('their owner holds no write on any table and no membership in the database owner', async () => {
+  it('their owner holds no write on any table or column and no membership in the database owner', async () => {
     const [row] = await db.admin.execute<{ readonly writable: string[]; readonly owner: boolean }>(
       `select coalesce(array_agg(c.oid::regclass::text order by 1)
                 filter (where has_table_privilege('ops_astro_sign_in_owner', c.oid,
-                                                  'INSERT,UPDATE,DELETE,TRUNCATE')), '{}') as writable,
+                                                  'INSERT,UPDATE,DELETE,TRUNCATE')
+                           or has_any_column_privilege('ops_astro_sign_in_owner', c.oid,
+                                                       'INSERT,UPDATE')), '{}') as writable,
               pg_has_role('ops_astro_sign_in_owner',
                           (select datdba from pg_database where datname = current_database()),
                           'member') as owner
@@ -105,29 +148,7 @@ describe.skipIf(serverUrl === undefined)('S0-1 the sign-in definers and the made
 describe.skipIf(serverUrl === undefined)(
   'S0-1 the guard still refuses any other definer past row security',
   () => {
-    it.each([
-      [
-        'another definer the sign-in owner owns',
-        [
-          'create function public.planted_by_owner() returns int language sql stable security definer as $$ select 1 $$',
-          'alter function public.planted_by_owner() owner to ops_astro_sign_in_owner',
-        ],
-      ],
-      ['the lookup made volatile', ['alter function ops.sign_in_businesses(text, text) volatile']],
-      [
-        'the sign-in owner granted a write on a guarded table',
-        ['grant insert on public.people to ops_astro_sign_in_owner'],
-      ],
-      [
-        'the lookup handed to another bypass-RLS role',
-        [
-          `do $$ begin create role planted_bypass_owner nologin bypassrls;
-         exception when duplicate_object then null; end $$`,
-          'grant usage, create on schema ops to planted_bypass_owner',
-          'alter function ops.sign_in_businesses(text, text) owner to planted_bypass_owner',
-        ],
-      ],
-    ])('refuses %s, by name', async (_, change) => {
+    it.each(REFUSED)('refuses %s, by name', async (_, change) => {
       expect(await signsAfter(change)).toStrictEqual([DEFINER]);
     });
   },
