@@ -11,10 +11,12 @@ import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createWorld, serverUrl, type World } from '../acceptance/world.ts';
 import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
-import { classify } from './restricted-calls-cases.ts';
+import { callAs, judge, OWNER, rolesBut } from './sign-in-definers-roles.ts';
 
-const OWNER = 'ops_astro_sign_in_owner';
 const CALLER = 'ops_astro_sign_in';
+const APP = 'ops_astro_app';
+const SIGN_IN_CALL = `select * from ops.sign_in_businesses('supabase', 'x')`;
+const LINK_CALL = `select public.login_address_held_elsewhere('someone@example.test')`;
 const SIGN_IN = 'ops.sign_in_businesses(text,text)';
 const LINK = 'public.login_address_held_elsewhere(text)';
 const DUPLICATES = readFileSync(
@@ -32,60 +34,20 @@ afterAll(async () => {
   await world?.close();
 });
 
-/** Every role on the cluster but the superusers, the built-ins, the owner, `allowed` and its members. */
-async function rolesBut(allowed: string): Promise<readonly string[]> {
-  const rows = await world.db.admin.execute<{ readonly rolname: string }>(
-    `select rolname from pg_roles
-      where rolname !~ '^pg_' and not rolsuper and rolname <> all($1::text[])
-        and not pg_has_role(rolname, $2, 'usage') order by 1`,
-    [[allowed, OWNER], allowed],
-  );
-  return rows.map((row) => row.rolname);
-}
-
-async function callAs(
-  role: string | undefined,
-  text: string,
-  parameters: unknown[],
-): Promise<string> {
-  try {
-    await world.db.admin.transaction(async (execute) => {
-      if (role !== undefined) await execute(`set local role ${role}`);
-      await execute(text, parameters);
-    });
-    return 'ran';
-  } catch (error) {
-    return classify(error).kind;
-  }
-}
-
 describe.skipIf(serverUrl === undefined)('the sign-in definers', () => {
   it('6. every role but the sign-in role is denied the sign-in function, and every role but the application role the link-time function', async () => {
     // PUBLIC: a role holding nothing at all.
     const stranger = `stranger_${randomUUID().slice(0, 8)}`;
     await world.db.admin.execute(`create role ${stranger} nologin`);
     try {
-      for (const role of await rolesBut(CALLER)) {
-        // oxlint-disable-next-line no-await-in-loop -- one role after another
-        const outcome = await callAs(
-          role,
-          `select * from ops.sign_in_businesses('supabase', 'x')`,
-          [],
-        );
-        expect(outcome, role).toBe('denied');
-      }
-      expect(
-        await callAs(CALLER, `select * from ops.sign_in_businesses('supabase', 'x')`, []),
-      ).toBe('ran');
-      for (const role of await rolesBut('ops_astro_app')) {
-        // oxlint-disable-next-line no-await-in-loop -- one role after another
-        const outcome = await callAs(
-          role,
-          `select public.login_address_held_elsewhere('someone@example.test')`,
-          [],
-        );
-        expect(outcome, role).toBe('denied');
-      }
+      const admin = world.db.admin;
+      // Each judged as sign-in-definers-roles.ts says: other files' roles that are gone, or
+      // superusers, by the time they are called are left out and named there.
+      expect((await judge(admin, await rolesBut(admin, CALLER), SIGN_IN_CALL)).undenied).toEqual(
+        [],
+      );
+      expect(await callAs(admin, CALLER, SIGN_IN_CALL)).toBe('ran');
+      expect((await judge(admin, await rolesBut(admin, APP), LINK_CALL)).undenied).toEqual([]);
     } finally {
       await world.db.admin.execute(`drop role ${stranger}`);
     }
