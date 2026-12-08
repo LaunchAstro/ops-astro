@@ -6,7 +6,8 @@
 // fog views and their two writes (another business, another client, a live
 // delegation, and person to person inside one client, with a change of reader
 // through the screen registry), statuses checked, canaries absent from every
-// page and answer.
+// page and answer. A refused page says so in plain words and carries its code
+// in `data-refusal` (#2579), which is where the code is read.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
@@ -62,7 +63,7 @@ describe.skipIf(serverUrl === undefined)('WF-4 isolation', () => {
     // cannot name alpha's ticket as a blocker of its own.
     const bea = await w.outsider('wf4-bea');
     const bravoPage = await openMap(w, open, bea, b.key, `${w.key}-bravo`);
-    expect(bravoPage.find('[data-map-refused]')?.textContent).toContain('NOT_FOUND');
+    expect(bravoPage.find('[data-map-refused] [data-refusal="NOT_FOUND"]')).not.toBeNull();
     expect(bravoPage.find('[role="tab"]')).toBeNull();
     clean('bravo page', bravoPage.text());
     const own = await w.as(
@@ -98,7 +99,7 @@ describe.skipIf(serverUrl === undefined)('WF-4 isolation', () => {
     expect(readsA.find('[role="tab"]')).not.toBeNull();
     expect(codeOf(await w.read(scoped, { read: 'map.frontier', recordId: a.map }))).toBe('applied');
     const other = await openMap(w, open, scoped, b.key);
-    expect(other.find('[data-map-refused]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect(other.find('[data-map-refused] [data-refusal="SCOPE_NOT_GRANTED"]')).not.toBeNull();
     expect(other.find('[role="tab"]')).toBeNull();
     clean('other client page', other.text());
     const frontierB = await w.read(scoped, { read: 'map.frontier', recordId: b.map });
@@ -231,7 +232,7 @@ describe.skipIf(serverUrl === undefined)('WF-4 isolation', () => {
     // The crossing: Q, in the same business and client, reads and writes none of map A.
     const crossed = await openMap(w, open, q, a.key);
     expect(crossed.find('[role="tab"]')).toBeNull();
-    expect(crossed.find('[data-map-refused]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect(crossed.find('[data-map-refused] [data-refusal="SCOPE_NOT_GRANTED"]')).not.toBeNull();
     clean('Q on map A', crossed.text());
     const frontier = await w.read(q, { read: 'map.frontier', recordId: a.map });
     expect(codeOf(frontier)).toBe('SCOPE_NOT_GRANTED');
@@ -262,7 +263,9 @@ describe.skipIf(serverUrl === undefined)('WF-4 isolation', () => {
     await registered.page.type('input[name="ticket-title-0"]', draft);
     expect(shown(registered.page)).toContain(draft);
     await registered.switchTo(q);
-    expect(registered.page.find('[data-map-refused]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect(
+      registered.page.find('[data-map-refused] [data-refusal="SCOPE_NOT_GRANTED"]'),
+    ).not.toBeNull();
     expect(shown(registered.page)).not.toContain(draft);
     clean('Q after the switch', shown(registered.page));
     const next = await w.member('wf4-person-p2', ['read', 'write'], { kind: 'record', id: a.map });
