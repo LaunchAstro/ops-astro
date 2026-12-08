@@ -20,6 +20,7 @@ import { describe, expect, it } from 'vitest';
 import { ASSEMBLED } from './record-link-assembled-cases.ts';
 import { BUILT } from './record-link-built-cases.ts';
 import { FILES, KEEPS, SKIPS, TICKET } from './record-link-reads-cases.ts';
+import { REVIEWED } from './record-link-reviewed-cases.ts';
 import { ENDING_TYPE, readsKeepingEnded } from './record-link-reads.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -72,6 +73,9 @@ function sources(): string[] {
 const named = (query: string): string[] =>
   readsKeepingEnded('q.ts', `const q = \`${query}\`;`).map((read) => read.at);
 
+/** Every whole-file case: the reader's own, built queries, assembled queries and Sol's review findings. */
+const WHOLE_FILES = [...FILES, ...BUILT, ...ASSEMBLED, ...REVIEWED];
+
 describe('every read of record links leaves ended links out', () => {
   it('holds over every query in packages/, apps/ and migrations/', () => {
     const kept = sources().flatMap((file) =>
@@ -116,7 +120,7 @@ describe('every read of record links leaves ended links out', () => {
   it.each(SKIPS)('passes %s', (_name, query) => {
     expect(named(query)).toEqual([]);
   });
-  it.each([...FILES, ...BUILT, ...ASSEMBLED])('reads %s', (_name, file, source, expected) => {
+  it.each(WHOLE_FILES)('reads %s', (_name, file, source, expected) => {
     expect(readsKeepingEnded(file, source).map((read) => read.at)).toEqual(expected);
   });
 });

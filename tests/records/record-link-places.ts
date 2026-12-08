@@ -124,11 +124,38 @@ const NAME_AFTER = new Set([...OPENS, ',', '(', '.']);
 /** A bracket opened after these, in an open list, holds tables too: `from (`, `only (`, `, (`. */
 const KEEPS_OPEN = new Set(['from', 'join', 'only', ',', '(']);
 
+/** One bracket of a sketch, as tableInList reads it. */
+type Level = { query: boolean; open: boolean; paused: boolean };
+
 /** Whether a word opens a list of tables here, not `is distinct from` or `for update`. */
 const opens = (word: string, before: string | undefined): boolean =>
   OPENS.has(word) &&
   !(word === 'from' && before === 'distinct') &&
   !(word === 'update' && ['for', 'key', 'do'].includes(before ?? ''));
+
+/** Move a sketch's brackets and lists of tables on by one word that is not a placeholder. */
+function advance(levels: Level[], word: string, before: string | undefined, first: boolean): void {
+  const level = levels.at(-1) as Level;
+  if (word === '(') {
+    const table = level.open && KEEPS_OPEN.has(before ?? '');
+    levels.push({ query: table, open: table, paused: false });
+  } else if (word === ')') {
+    if (levels.length > 1) levels.pop();
+  } else if (STATEMENT.has(word) && before === '(' && !first) {
+    level.query = true;
+    level.open = OPENS.has(word) && word !== 'select';
+    level.paused = false;
+  } else if ((level.query || level.open) && opens(word, before)) {
+    level.open = true;
+    level.paused = false;
+  } else if (word === ',' && level.paused) {
+    level.open = true;
+    level.paused = false;
+  } else if (ENDS.has(word)) {
+    level.paused = word === 'on' && level.open && before !== 'distinct';
+    level.open = false;
+  }
+}
 
 /**
  * Whether a sketch that begins as a statement holds a placeholder where a
@@ -140,7 +167,9 @@ const opens = (word: string, before: string | undefined): boolean =>
  * table (#2695, D2695-7, S2726-3, S2726-4). Each bracket keeps its own list:
  * a column list, a call's arguments and a condition's brackets hold none,
  * and a list opens only in a statement or subquery, never in a call's
- * arguments (`extract(epoch from x)`).
+ * arguments (`extract(epoch from x)`). A join's ON pauses the list rather
+ * than ending it: a comma at the same bracket after the condition opens it
+ * again (S2726-4), while WHERE and the other clause words end it.
  */
 export function tableInList(sql: string, mark: string): boolean {
   let tokens: readonly { readonly text: string; readonly tokenName?: string }[];
@@ -153,25 +182,16 @@ export function tableInList(sql: string, mark: string): boolean {
     .filter((token) => !['SQL_COMMENT', 'C_COMMENT'].includes(token.tokenName ?? ''))
     .map((token) => token.text.toLowerCase());
   if (!STATEMENT.has(words.find((word) => word !== '(') ?? '')) return false;
-  // One entry per bracket: whether it is a statement and whether a list of tables is open in it.
-  const levels: { query: boolean; open: boolean }[] = [{ query: true, open: false }];
+  // One entry per bracket: whether it is a statement, whether a list of tables
+  // is open in it, and whether a join's ON has paused that list until a comma.
+  const levels: Level[] = [{ query: true, open: false, paused: false }];
   for (const [i, word] of words.entries()) {
-    const level = levels.at(-1) as { query: boolean; open: boolean };
+    const level = levels.at(-1) as Level;
     const before = words[i - 1];
     if (word.includes(mark)) {
       if (level.open && NAME_AFTER.has(before ?? '')) return true;
-    } else if (word === '(') {
-      const table = level.open && KEEPS_OPEN.has(before ?? '');
-      levels.push({ query: table, open: table });
-    } else if (word === ')') {
-      if (levels.length > 1) levels.pop();
-    } else if (STATEMENT.has(word) && before === '(' && i > 0) {
-      level.query = true;
-      level.open = OPENS.has(word) && word !== 'select';
-    } else if ((level.query || level.open) && opens(word, before)) {
-      level.open = true;
-    } else if (ENDS.has(word)) {
-      level.open = false;
+    } else {
+      advance(levels, word, before, i === 0);
     }
   }
   return false;
