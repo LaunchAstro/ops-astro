@@ -1,15 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// S0-5's three closing lines (migration 0060) and item 3's procedure line
-// (0071) as `s0-5-gate-commands.test.ts` runs them: each try that must keep a
-// line shut, the record that closes it, and the rows the table refuses by itself.
+// S0-5's two closing lines left of migration 0060's three (the privacy opt-in
+// is gone, #2713) and item 3's procedure line (0071) as
+// `s0-5-gate-commands.test.ts` runs them: each try that must keep a line shut,
+// the record that closes it, and the rows the table refuses by itself.
 
-import {
-  gateEvidence,
-  gateRecordBody,
-  OPT_IN_REGISTER,
-  OWNER_LINES,
-} from '../acceptance/role-case-gate-bodies.ts';
+import { gateEvidence, gateRecordBody, OWNER_LINES } from '../acceptance/role-case-gate-bodies.ts';
 import {
   admin,
   CHANGE,
@@ -25,31 +21,6 @@ import {
 } from './s0-5-gate-world.ts';
 
 const line = (item: string): string => OWNER_LINES[item]!;
-
-/** A lodged form or a receipt keeps it shut; only the register entry, with the owner's line. */
-const OPT_IN_TRIES: readonly Try[] = [
-  ['no evidence', { statement: line('privacy-opt-in') }, 'evidence'],
-  [
-    'a receipt',
-    { evidence: 'https://mail.example/oaic/receipt-1', statement: line('privacy-opt-in') },
-    'evidence',
-  ],
-  [
-    'an OAIC page past the register',
-    { evidence: `${OPT_IN_REGISTER}/lodge`, statement: line('privacy-opt-in') },
-    'evidence',
-  ],
-  [
-    'a look-alike host',
-    {
-      evidence: OPT_IN_REGISTER.replace('oaic.gov.au', 'oaic.gov.au.example'),
-      statement: line('privacy-opt-in'),
-    },
-    'evidence',
-  ],
-  ["the register entry, no owner's line", { evidence: OPT_IN_REGISTER }, 'statement'],
-  ["an empty owner's line", { evidence: OPT_IN_REGISTER, statement: '' }, 'statement'],
-];
 
 const CLOUDFLARE_TRIES: readonly Try[] = [
   ['no evidence', {}, 'evidence'],
@@ -82,12 +53,6 @@ const TRAINING_TRIES: readonly Try[] = [
 
 /** Each named test: its title, the line, what keeps it shut, and the record that closes it. */
 export const CLOSING_LINES: readonly (readonly [string, string, readonly Try[], () => object])[] = [
-  [
-    "S0-5 privacy opt-in: no evidence, a receipt only and a register entry each tried; only the register entry, with the owner's line that the published policy matches it, closes it",
-    'privacy-opt-in',
-    OPT_IN_TRIES,
-    () => ({ evidence: `${OPT_IN_REGISTER}?keys=Agency+Astro`, statement: line('privacy-opt-in') }),
-  ],
   [
     'S0-5 Cloudflare credential rolled: with no evidence, with the new credential in custody but the old not shown refused, and with the old refused but no custody line, the gate stays shut; with both it may close',
     'cloudflare-rolled',
@@ -136,13 +101,17 @@ export async function closingLine(
 }
 
 /**
- * Rows the table refuses by itself, whatever writes them: a receipt for the
- * opt-in, a line with no owner's line or no date, and a line on one of the
+ * Rows the table refuses by itself, whatever writes them: the dropped opt-in
+ * (#2713), a line with no owner's line or no date, and a line on one of the
  * eight. The check fires before the key, so a recorded item still answers it.
  */
 export async function tableRefusals(w: GateWorld): Promise<string[]> {
   const rows: readonly (readonly [string, string, string | null])[] = [
-    ['privacy-opt-in', 'https://mail.example/receipt', line('privacy-opt-in')],
+    [
+      'privacy-opt-in',
+      'https://www.oaic.gov.au/privacy/privacy-registers/privacy-opt-in-register',
+      'The published privacy policy matches the register entry.',
+    ],
     ['training-line', evidence('t'), null],
     ['training-line', evidence('t'), 'Training is off.'],
     ['phone-alerts', evidence('p'), 'a line on one of the eight'],

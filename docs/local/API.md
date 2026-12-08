@@ -4139,16 +4139,18 @@ gives no one anything and is not gated.
 
 The eight items are `ops.gate_items` rows, each with an `https` evidence link:
 `tested-backups`, `second-factor`, `legal-basics`, `privacy-act-statement`,
-`overseas-register`, `breach-runbook`, `security-pass`, `phone-alerts`. Three
+`overseas-register`, `breach-runbook`, `security-pass`, `phone-alerts`. Two
 closing lines are rows too (migration 0060), each with the owner's one line
 (`statement`, at most 500 characters, no line breaks) as well as its link, and
-open until recorded like any item: `privacy-opt-in` (the link is the OAIC's
-public Privacy Opt-In Register page, where the entry is listed; a lodged form
-or a receipt is refused; the line says the published policy matches it),
-`cloudflare-rolled` (the link shows the old credential refused; the line
-records the new one in custody) and `training-line` (item 5's dated line that
+open until recorded like any item: `cloudflare-rolled` (the link shows the old
+credential refused; the line records the new one in custody) and `training-line` (item 5's dated line that
 model training is off on both model accounts, carrying a real `YYYY-MM-DD`
-date, with its evidence link). The eight items carry no line. Item 3's tested
+date, with its evidence link). The eight items carry no line. 0060's third
+closing line, `privacy-opt-in` (an entry on the OAIC's Privacy Opt-In
+Register), is gone (#2713, migration 20261208190000): the owner is not
+required to opt in, so the gate does not ask for it, and recording it is
+refused naming `item`. A row an installation had recorded for it is kept in
+`ops.gate_items_retired`, which the application cannot read. Item 3's tested
 manual privacy-request procedure has a line of its own (migration 0071),
 `privacy-procedure`: the procedure's dry run ([PRIVACY-RUNBOOK.md](PRIVACY-RUNBOOK.md)),
 recorded with its `https` link and no owner's line, and open until recorded,
@@ -4163,7 +4165,7 @@ agent's or a delegation's; any other caller, and every caller while no business
 operates it, is refused `SCOPE_NOT_GRANTED` 403 and writes nothing:
 
 - `operations.record_gate_item` takes `{ operationId, item, evidence,
-statement? }`: one of the eight items, three closing lines or the procedure
+statement? }`: one of the eight items, two closing lines or the procedure
   line, one `https` link of at most 2000 characters with no spaces, and the
   owner's line on a closing line only, each refused `FIELD_VALUE_INVALID` 422 naming the field.
   Items 3 to 6 take only the link to their document's version published in the
