@@ -3,9 +3,9 @@
 // A CLIENT RECORD'S SERVICES (#2703; CS-7.7, R-CRM-4): the services the client
 // takes, by name, as `record.get` lists them, each with Remove
 // (`record.unlink`). Add picks one of the business's services the client does
-// not take, from `service.list` alone, so another business's service is never
-// offered (`record.link`), or makes a new name (`record.create` of type
-// service) and links it. Every write is one attempt with its own operation id,
+// not take, from the latest `service.list` alone, so another business's
+// service is never offered or sent (`record.link`), or makes a new name
+// (`record.create` of type service) and links it. Every write is one attempt with its own operation id,
 // kept until an answer comes (`contacts/contact-write.ts`); a service made
 // whose link's answer was lost is linked on the next press, not made again.
 // The record and the business's services read again after each applied write.
@@ -78,19 +78,31 @@ function madeId(answer: unknown): string | null {
   return typeof id === 'string' ? id : null;
 }
 
-/** The pick's box: the business's services the client does not take, or why there are none. */
+/**
+ * What Add offers: the business's services, as the latest `service.list`
+ * answered, that the client does not take; none while that list is unread or
+ * refused.
+ */
+function offeredOf(
+  catalogue: ServiceCatalogue | null,
+  taken: readonly RecordServiceView[],
+): readonly RecordServiceView[] {
+  if (catalogue === null || !('ok' in catalogue)) return [];
+  const takes = new Set(taken.map((service) => service.recordId));
+  return catalogue.value.services.filter((service) => !takes.has(service.recordId));
+}
+
+/** The pick's box: the services offered, or why there are none. */
 function PickBox(props: {
   readonly catalogue: ServiceCatalogue | null;
-  readonly taken: readonly RecordServiceView[];
+  readonly offered: readonly RecordServiceView[];
   readonly picked: string;
   readonly busy: boolean;
   readonly onPick: (id: string) => void;
 }): ReactElement {
-  const { catalogue } = props;
+  const { catalogue, offered } = props;
   if (catalogue === null) return <p className="card__sub">Reading the business’s services…</p>;
   if (!('ok' in catalogue)) return <p className="card__sub">{describeFailure(catalogue)}</p>;
-  const taken = new Set(props.taken.map((service) => service.recordId));
-  const offered = catalogue.value.services.filter((service) => !taken.has(service.recordId));
   if (offered.length === 0) {
     return <p className="card__sub">The client takes every service the business has.</p>;
   }
@@ -115,12 +127,15 @@ function PickBox(props: {
 }
 
 /**
- * Add's writes: a picked service linked, or a new name made once and linked;
- * a made one whose link's answer was lost is only linked on the next press.
+ * Add's writes: a picked service linked, only while the latest list still
+ * offers it; or a new name made once and linked, the record and the list read
+ * again once it is made; a made one whose link's answer was lost is only
+ * linked on the next press.
  */
-function useAdd(props: AddProps) {
+function useAdd(props: AddProps, offered: readonly RecordServiceView[]) {
   const { write } = props;
-  const [picked, setPicked] = useState('');
+  const [choice, setPicked] = useState('');
+  const picked = offered.some((service) => service.recordId === choice) ? choice : '';
   const [name, setName] = useState('');
   const made = useRef(new Map<string, string>());
   const link = (serviceRecordId: string, done: () => void): void => {
@@ -130,6 +145,7 @@ function useAdd(props: AddProps) {
     });
   };
   const addPicked = (): void => {
+    if (picked === '') return;
     link(picked, () => {
       setPicked('');
     });
@@ -152,6 +168,7 @@ function useAdd(props: AddProps) {
         return;
       }
       made.current.set(typed, id);
+      props.onChanged();
       link(id, linked);
     });
   };
@@ -160,7 +177,8 @@ function useAdd(props: AddProps) {
 
 /** The two boxes: a service to pick, or a new one's name. */
 function AddBoxes(
-  props: Pick<CardProps, 'services' | 'catalogue'> & {
+  props: Pick<CardProps, 'catalogue'> & {
+    readonly offered: readonly RecordServiceView[];
     readonly add: ReturnType<typeof useAdd>;
     readonly busy: boolean;
   },
@@ -175,7 +193,7 @@ function AddBoxes(
         <dd className="clbook__fact">
           <PickBox
             catalogue={props.catalogue}
-            taken={props.services}
+            offered={props.offered}
             picked={add.picked}
             busy={props.busy}
             onPick={add.setPicked}
@@ -204,11 +222,12 @@ function AddBoxes(
 
 /** Pick from the business's services, once read, or make a new one. */
 function AddArea(props: AddProps & Pick<CardProps, 'services' | 'catalogue'>): ReactElement {
-  const add = useAdd(props);
+  const offered = offeredOf(props.catalogue, props.services);
+  const add = useAdd(props, offered);
   const { busy } = props.write;
   return (
     <div className="taskform" data-service-new-area>
-      <AddBoxes services={props.services} catalogue={props.catalogue} add={add} busy={busy} />
+      <AddBoxes catalogue={props.catalogue} offered={offered} add={add} busy={busy} />
       <div className="form__actions">
         <button
           className="btn btn--secondary btn--sm"

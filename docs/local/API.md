@@ -4003,10 +4003,10 @@ and first-client gate as for contacts. `record.get` of a client answers
 
 `service.list` takes `{}` and answers `{ services }`, the business's live
 services as `{ recordId, name }` by name (#2703): the list a client's services
-card picks from, this business's alone. It is asked as `client.list` is: a
-team member holding any live grant reads it, a caller holding none is refused
-`SCOPE_NOT_GRANTED`, a client login is refused `NOT_FOUND`, and an agent never
-reads it.
+card picks from, this business's alone. A team member whose grants reach a
+live client (as `client.list` reaches them) reads it; a caller holding none,
+or whose grants reach no client, is refused `SCOPE_NOT_GRANTED`, a client
+login is refused `NOT_FOUND`, and an agent never reads it.
 
 ### Ending a person's access (C58)
 

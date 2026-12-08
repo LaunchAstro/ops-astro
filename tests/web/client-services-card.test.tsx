@@ -109,7 +109,8 @@ describe("a client record's services card", () => {
       ['record.create', { type: 'service', fields: { name: 'Websites' } }],
       ['record.link', { recordId: CLIENT, serviceRecordId: MADE }],
     ]);
-    expect(changed()).toBe(1);
+    // Read again once made, and again once linked.
+    expect(changed()).toBe(2);
   });
 
   it('a lost answer keeps its operation id, and a made service whose link was lost is not made again', async () => {
@@ -132,7 +133,8 @@ describe("a client record's services card", () => {
     expect(sent[3]?.operationId).toBe(sent[2]?.operationId);
     expect(sent[3]?.body).toEqual({ recordId: CLIENT, serviceRecordId: MADE });
     expect(sent[4]?.operationId).toBe(sent[0]?.operationId);
-    expect(changed()).toBe(2);
+    // The make, the made service's link, and the picked one's.
+    expect(changed()).toBe(3);
   });
 
   it('a refusal shows in the server words and links nothing', async () => {

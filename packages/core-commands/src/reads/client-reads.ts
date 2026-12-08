@@ -11,8 +11,8 @@
 // (`clientsReached`). A caller holding nothing is refused, not shown an empty
 // book. A record of a client the caller's grants do not reach, of another
 // business, or of nothing answers alike, NOT_FOUND. The business's services are
-// read as the book is: names only, this business's alone, for a team member
-// whose grants reach a client; an outside party is told NOT_FOUND. An agent
+// read beside the book: names only, this business's alone, for a team member
+// whose grants reach a live client; an outside party is told NOT_FOUND. An agent
 // reaches none of them: its credential's subject is held within named keys,
 // and none names a client.
 
@@ -94,9 +94,10 @@ export const CLIENT_READS: {
       };
     },
   },
-  // #2703: the business's live services by name, names only. Asked as the
-  // book is: a caller whose grants reach no client is refused, and an outside
-  // party sharing one task is told nothing.
+  // #2703: the business's live services by name, names only, for a team
+  // member whose grants reach a live client: a caller holding nothing, or
+  // whose grants reach no client (a task alone, an empty book), is refused,
+  // and an outside party sharing one task is told nothing.
   'service.list': {
     identifiers: [],
     parse: () => ({ ok: true, operands: {} }),
@@ -105,9 +106,8 @@ export const CLIENT_READS: {
     outsiderNotFound: true,
     async serve(tx, session) {
       if (!isInternalReader(session.roleKey)) return refuseNotFound();
-      if ((await clientsReached(tx, subjectsOf(session), null, true)) === null) {
-        return NO_GRANT_AT_ALL;
-      }
+      const reached = await clientsReached(tx, subjectsOf(session), null, true);
+      if (reached === null || reached.length === 0) return NO_GRANT_AT_ALL;
       return { ok: true, services: await listBusinessServices(tx) };
     },
   },
