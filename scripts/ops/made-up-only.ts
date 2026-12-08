@@ -66,11 +66,22 @@ const OWNER = '(select datdba from pg_database where datname = current_database(
  * while an object that writes past the guard's judgement of the writer exists.
  */
 const SPECIAL: Readonly<Record<string, string>> = {
+  // #2708's live links view passes, by exact name and owner, while its owner stays a role under
+  // row security that belongs to no role and has rights on no guarded table but record_links: a
+  // write through a view still runs as its writer, so the guard judges the app's write as the app's.
   'a view over a private table runs as a role other than the app role': `exists (select
       from pg_rewrite w join pg_class v on v.oid = w.ev_class
       join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.objid = w.oid
      where d.refobjid in (${GUARDED}) and v.relowner is distinct from
-       (select oid from pg_roles where rolname = 'ops_astro_app'))`,
+       (select oid from pg_roles where rolname = 'ops_astro_app')
+       and not (v.oid = to_regclass('public.live_record_links') and exists (select
+         from pg_roles r where r.oid = v.relowner and r.rolname = 'ops_astro_link_path'
+          and not r.rolsuper and not r.rolbypassrls and not pg_has_role(r.oid, ${OWNER}, 'member')
+          and not exists (select from pg_auth_members m where m.member = r.oid)
+          and not exists (select from (${GUARDED}) g
+            where g.oid is distinct from to_regclass('public.record_links')
+              and (has_table_privilege(r.oid, g.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+                or has_any_column_privilege(r.oid, g.oid, 'SELECT,INSERT,UPDATE,REFERENCES'))))))`,
   // The owner's definer functions are the guard's to judge: their writes are noted. So are
   // hosted Supabase's own: superuser supabase_admin, exact name (supabase/postgres@9b0996e).
   // And #2717's two sign-in definers, by exact name and owner, while they stay SQL reads whose owner writes nothing.
