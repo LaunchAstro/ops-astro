@@ -165,15 +165,7 @@ export {
 } from './records/business-settings.ts';
 export { writeRecordData, type DataWrite } from './records/data-write.ts';
 export { readFieldDefinitions } from './records/field-store.ts';
-export {
-  EXTERNAL_SYSTEMS,
-  readExternalIds,
-  setExternalId,
-  xeroContactIdOf,
-  type ExternalId,
-  type ExternalIdChanged,
-  type ExternalSystem,
-} from './records/external-ids.ts';
+export * from './records/external-ids.ts';
 export { isLive, refuseGenericWrite, type FieldDefinition } from './records/fields.ts';
 export { planPresetSync, type PresetField, type PresetPlan } from './records/preset-plan.ts';
 export { isRecordsRefusal, type RecordsRefusal } from './records/refusals.ts';

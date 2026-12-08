@@ -188,6 +188,10 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // exclusive for the install and shared for the sign-off and four-eyes reads,
   // so a first settings row cannot commit past a decision that found none.
   'packages/core-records/src/records/business-settings.ts',
+  // #2643: one Xero ContactID's key (`external-id:<business>:<system>:<id>`),
+  // taken after the client's row and before the check that no other client
+  // holds it, so every setter of one ContactID queues and the check is exact.
+  'packages/core-records/src/records/external-ids.ts',
   'packages/core-records/src/tasks/placement.ts',
   // C71-D: a direct pair's one lock, so two first messages start one conversation, and a
   // conversation's one lock, so a message and a read marker are stamped in commit order.
