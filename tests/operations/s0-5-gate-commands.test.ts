@@ -144,7 +144,7 @@ describe.skipIf(serverUrl === undefined)('S0-5 gate commands', () => {
     expect(await tableRefusals(gate)).toStrictEqual(['refused', 'refused', 'refused', 'refused']);
   });
 
-  it('#2713 privacy opt-in dropped: the register entry with the owner line is refused as an item the gate does not know, writes nothing, and is never listed open', async () => {
+  it('S0-5 privacy opt-in dropped: the register entry with the owner line is refused as an item the gate does not know, writes nothing, and is never listed open', async () => {
     expect(await optInRefused(gate)).toStrictEqual([]);
   });
 

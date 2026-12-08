@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The first-client gate no longer asks for the OAIC opt-in: from empty the readiness function and the table drop it, and a database that recorded it keeps the row whole in ops.gate_items_retired, out of the application's reach, with every other item's row unchanged"
+}

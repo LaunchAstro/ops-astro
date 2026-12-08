@@ -59,7 +59,7 @@ const UNTOUCHED = {
   },
 };
 
-describe('#2713 the gate drops the privacy opt-in (no database)', () => {
+describe('the first-client gate drops the privacy opt-in (no database)', () => {
   it('lists every other item and line as before, and no privacy-opt-in', () => {
     expect([...GATE_ITEMS]).toStrictEqual([...KEPT]);
   });
@@ -109,10 +109,18 @@ interface Row {
   readonly recorded_at: Date;
 }
 
+/** A gate table's rows in item order, as plain objects. */
 const rows = async (db: EmptyDatabase, table: string): Promise<readonly Row[]> =>
-  await db.admin.execute<Row & Record<string, unknown>>(
-    `select item, evidence, statement, recorded_at from ${table} order by item`,
-  );
+  (
+    await db.admin.execute<Row & Record<string, unknown>>(
+      `select item, evidence, statement, recorded_at from ${table} order by item`,
+    )
+  ).map(({ item, evidence, statement, recorded_at }) => ({
+    item,
+    evidence,
+    statement,
+    recorded_at,
+  }));
 
 const openItems = async (db: EmptyDatabase): Promise<readonly string[]> => {
   const [row] = await db.admin.execute<{ open_items: string[] }>(
@@ -178,7 +186,7 @@ async function appAnswers(db: EmptyDatabase): Promise<string[]> {
   );
 }
 
-describe.skipIf(!configured)('#2713 the gate drops the privacy opt-in (database)', () => {
+describe.skipIf(!configured)('the first-client gate drops the privacy opt-in (database)', () => {
   let empty: EmptyDatabase;
   let upgraded: EmptyDatabase;
   let recorded: readonly Row[];
