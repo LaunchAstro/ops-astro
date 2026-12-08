@@ -91,7 +91,7 @@ describe.skipIf(serverUrl === undefined)('API-role reach into public, hosted-sha
       'for every new sequence in public',
       'alter default privileges in schema public grant usage, select on sequences to public',
     ],
-    // The race at 282800f (W1): a public table's partitions and inheritance
+    // The race at fe3bc9c (W1): a public table's partitions and inheritance
     // children in another schema hold rows the public table shows.
     [
       'a grant to PUBLIC',
