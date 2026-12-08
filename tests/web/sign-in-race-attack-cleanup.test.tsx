@@ -1,12 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// Race attack on the sign-in page's cleanup and its edges (#2719, #1999 D4),
-// over the real API (`sign-in-page-world.tsx`): cleanup retries racing a
-// newer sign-in, keepalive on every duty a departure sends, a page shown again
-// after `pagehide`, the tab-level cleanup map after attempts that left
-// nothing, the cookie rewrite after a sign-out still on its way racing an
-// attempt's cleanup, and the words the first read's outage shows.
+// Race attack on the sign-in page's cleanup and its edges (#2719, #1999 D4), over the
+// real API (`sign-in-page-world.tsx`): retries, keepalive, pagehide, what is owed, the
+// cookie rewrite, and the first read's outage.
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -109,36 +106,42 @@ describe.skipIf(serverUrl === undefined)('attack: the cleanup and its edges', ()
     expect(await readsIn(using, 'alpha', landed?.sessionId)).toBe(200);
   });
 
-  it('an account sign-out lost on the way, its abandon lost too, is sent again before its cookie is ended, and answered', async () => {
-    CLEANUP_TIMING.retryAfterMs = [50, 50, 50];
-    const ann = person();
-    await memberIn('alpha', ann.subject);
-    const using = browser([ann]);
-    const page = await openFor(using);
-    // The first read is lost too: the attempt ends on the page, which stays.
-    using.drop((path) => path.endsWith('/session/person'));
-    using.drop(SIGN_OUT);
-    using.drop((path) => path === '/api/session/abandon');
-    await signInAs(page, ann);
-    await until(() => said(page) === UNAVAILABLE, 'the attempt ends on the page');
-    await until(() => count(using, '/api/session/end') === 1, 'the cookie end is sent');
-    await until(() => sessionCookies(using).length === 0, 'the cookie end lands');
-    const order = using.sent
-      .filter((one) => SIGN_OUT(one.path) || one.path === '/api/session/end')
-      .map((one) => (SIGN_OUT(one.path) ? 'sign-out' : 'cookie end'));
-    expect(order, 'the cookie end waits for the account sign-out sent again').toEqual([
-      'sign-out',
-      'sign-out',
-      'cookie end',
-    ]);
-    const signOuts = using.answered.filter((one) => SIGN_OUT(one.path));
-    expect(
-      signOuts.map((one) => one.status),
-      'the resend found its cookie still held',
-    ).toEqual([200]);
-    await until(async () => await ended(using.grants[0]?.sessionId ?? ''), 'the session is ended');
-    expect(page.landed).toEqual([]);
-  });
+  const FIRST_SIGN_OUT = {
+    'lost on the way': (using: Browser) => using.drop(SIGN_OUT),
+    // A stand-in answers the 429: the real API cannot be made to rate-limit on cue.
+    'answered too many requests': (using: Browser) =>
+      using.instead(
+        SIGN_OUT,
+        async () => await Promise.resolve(new Response('{}', { status: 429 })),
+      ),
+  };
+  it.each(Object.keys(FIRST_SIGN_OUT) as (keyof typeof FIRST_SIGN_OUT)[])(
+    'an account sign-out %s, its abandon lost too, is sent again before its cookie is ended, and answered',
+    async (how) => {
+      CLEANUP_TIMING.retryAfterMs = [50, 50, 50];
+      const ann = person();
+      await memberIn('alpha', ann.subject);
+      const using = browser([ann]);
+      const page = await openFor(using);
+      // The first read is lost too: the attempt ends on the page, which stays.
+      using.drop((path) => path.endsWith('/session/person'));
+      FIRST_SIGN_OUT[how](using);
+      using.drop((path) => path === '/api/session/abandon');
+      await signInAs(page, ann);
+      await until(() => said(page) === UNAVAILABLE, 'the attempt ends on the page');
+      await until(() => count(using, '/api/session/end') === 1, 'the cookie end is sent');
+      await until(() => sessionCookies(using).length === 0, 'the cookie end lands');
+      const order = using.sent
+        .filter((one) => SIGN_OUT(one.path) || one.path === '/api/session/end')
+        .map((one) => (SIGN_OUT(one.path) ? 'sign-out' : 'cookie end'));
+      const why = 'the cookie end waits for the account sign-out sent again';
+      expect(order.join(', '), why).toBe('sign-out, sign-out, cookie end');
+      const signOuts = using.answered.filter((one) => SIGN_OUT(one.path));
+      expect(signOuts.at(-1)?.status, 'the resend found its cookie still held').toBe(200);
+      await until(async () => await ended(using.grants[0]?.sessionId ?? ''), 'the session ends');
+      expect(page.landed).toEqual([]);
+    },
+  );
 
   it('a cleanup already finished sends nothing again when its attempt’s late answer arrives', async () => {
     const bo = person();

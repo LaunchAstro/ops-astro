@@ -234,8 +234,11 @@ export async function endAccountSession(
     keepalive,
   });
   // Refused (its abandon landed first, or its standing has ended): the session admits nothing
-  // there, so nothing is left for this route to end, and sending it again changes nothing.
-  return response !== undefined && response.status < 500;
+  // there, so nothing is left for this route to end, and sending it again changes nothing. A
+  // timeout or too many requests is no answer yet, and is sent again.
+  const later =
+    response === undefined || response.status >= 500 || [408, 429].includes(response.status);
+  return !later;
 }
 
 /**
