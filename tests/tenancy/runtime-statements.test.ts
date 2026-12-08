@@ -60,6 +60,42 @@ function transactions(entries: readonly RecordedStatement[]): readonly RecordedS
   return found;
 }
 
+/** The writes the task commands make: a verb and the table it writes. */
+const WRITTEN = [
+  ['insert into', 'records'],
+  ['insert into', 'operations'],
+  ['insert into', 'audit_events'],
+  ['update', 'records'],
+] as const;
+
+/**
+ * Each write, matched by its table with or without its schema: a command may
+ * name it either way (task.create's INSERT_TASK says `public.records`, #2690).
+ */
+const WRITES: readonly RegExp[] = WRITTEN.map(
+  ([verb, table]) => new RegExp(`\\b${verb} (?:public\\.)?${table}\\b`, 'u'),
+);
+
+describe('the write matchers', () => {
+  it('match each write to its table, with or without its schema', () => {
+    for (const [at, [verb, table]] of WRITTEN.entries()) {
+      expect(WRITES[at]?.test(`${verb} ${table} (id)`)).toBe(true);
+      expect(WRITES[at]?.test(`${verb} public.${table}\n  (id)`)).toBe(true);
+    }
+  });
+
+  it('match no other table, whose name runs on past it', () => {
+    for (const [at, [verb, table]] of WRITTEN.entries()) {
+      for (const tail of ['$shadow', 'é', '·', '_shadow', '2']) {
+        expect(WRITES[at]?.test(`${verb} ${table}${tail} (id)`), `${table}${tail}`).toBe(false);
+        expect(WRITES[at]?.test(`${verb} public.${table}${tail} (id)`), `${table}${tail}`).toBe(
+          false,
+        );
+      }
+    }
+  });
+});
+
 describe.skipIf(serverUrl === undefined)('T04/M03: what a production operation sends', () => {
   let db: FreshDatabase;
   let app: Database;
@@ -155,12 +191,7 @@ describe.skipIf(serverUrl === undefined)('T04/M03: what a production operation s
       const text = runtime()
         .map((entry) => entry.text.toLowerCase())
         .join('\n');
-      // A command may name a table with its schema or without it (task.create's
-      // INSERT_TASK says `public.records`, #2690); either is the same write.
-      expect(text).toMatch(/\binsert into (?:public\.)?records\b/u);
-      expect(text).toMatch(/\binsert into (?:public\.)?operations\b/u);
-      expect(text).toMatch(/\binsert into (?:public\.)?audit_events\b/u);
-      expect(text).toMatch(/\bupdate (?:public\.)?records\b/u);
+      for (const write of WRITES) expect(text).toMatch(write);
     });
   });
 
