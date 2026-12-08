@@ -117,6 +117,22 @@ export const KEEPS: readonly (readonly [string, string])[] = [
   ],
   ['a read that does not parse', 'select l.id from record_links l where'],
   ['a copy out of every link', 'copy record_links to stdout'],
+  [
+    'a sampled read after a comma',
+    "select l.id from (values (1)) p(n), record_links l tablesample system (100) where l.link_type = 'contact'",
+  ],
+  [
+    'a read qualified by its database',
+    "select l.id from postgres.public.record_links l where l.link_type = 'contact'",
+  ],
+  [
+    'a join alias whose column list renames ended_at',
+    'select l.id from ((select null::timestamptz as blank) p cross join record_links l) as l (ended_at, business_id, id, link_type, from_record_id, to_record_id, created_at, role, started_at, actual_end) where l.ended_at is null',
+  ],
+  [
+    'a purge that returns the links it removes',
+    'delete from record_links l where l.business_id = $1 returning l.id',
+  ],
 ];
 
 /** Reads that cannot return an ended link. */
@@ -158,6 +174,18 @@ export const SKIPS: readonly (readonly [string, string])[] = [
   [
     'a liveness test in nested ands',
     "select l.id from record_links l where (l.business_id = $1 and (l.ended_at is null and l.role = 'x'))",
+  ],
+  [
+    'a sampled read of live links',
+    'select l.id from record_links l tablesample system (100) where l.ended_at is null',
+  ],
+  [
+    'a live read qualified by its database',
+    'select l.id from postgres.public.record_links l where l.ended_at is null',
+  ],
+  [
+    'a purge that returns only live links',
+    'delete from record_links l where l.ended_at is null returning l.id',
   ],
   [
     'a recursive read of blocks links',
@@ -222,4 +250,46 @@ export const FILES: readonly (readonly [string, string, string, readonly string[
     ['q.ts:2'],
   ],
   ['a string that only names the table', 'q.ts', "const tables = ['records', 'record_links'];", []],
+  [
+    'a local declaration that shadows a live constant',
+    'q.ts',
+    "const LIVE = 'l.ended_at is null';\nfunction read(): string {\n  const LIVE = 'true';\n  return `select l.id from record_links l where l.link_type = 'contact' and ${LIVE}`;\n}",
+    ['q.ts:4'],
+  ],
+  [
+    'a query joined from strings with +',
+    'q.ts',
+    "const table = 'record_links';\nconst q = `select l.id from ` + table + ` l where l.link_type = 'contact'`;",
+    ['q.ts:2'],
+  ],
+  [
+    'a live query joined from strings with +',
+    'q.ts',
+    "const table = 'record_links';\nconst q = 'select l.id from ' + table + ' l where l.ended_at is null';",
+    [],
+  ],
+  [
+    "a parameter in a table's place",
+    'q.ts',
+    "const read = (table: string) => `select l.id from ${table} l where l.link_type = 'contact'`;\nread('record_links');",
+    ['q.ts:1'],
+  ],
+  [
+    'a block whose language comes first',
+    'f.sql',
+    "do language plpgsql $$ begin raise notice 'ended ids: %', (select array_agg(l.id) from record_links l where l.link_type = 'contact'); end $$;",
+    ['f.sql:1'],
+  ],
+  [
+    'SQL a function joins with || and runs',
+    'f.sql',
+    "create function pg_temp.dynamic_links() returns setof uuid language plpgsql as $$ begin return query execute 'select l.id from ' || 'record_links l where l.link_type = ''contact'''; end $$;",
+    ['f.sql:1'],
+  ],
+  [
+    'SQL a function formats and runs',
+    'f.sql',
+    "create function pg_temp.formatted() returns setof uuid language plpgsql as $$ begin return query execute format('select l.id from %I l', 'record_links'); end $$;",
+    ['f.sql:1'],
+  ],
 ];
