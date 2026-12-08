@@ -130,7 +130,10 @@ describe('a planted folder is walked and refused as the module itself would be',
         'export * from "./clock.ts";\nimport \'./timer.ts\';\nimport "./store.ts";\n',
       );
       writeFileSync(join(planted, 'clock.ts'), 'export const at = Date.now();\n');
-      writeFileSync(join(planted, 'timer.ts'), 'setTimeout(() => null, 1);\n');
+      writeFileSync(
+        join(planted, 'timer.ts'),
+        "setTimeout(() => null, 1);\nexport const first = ({ from: [1] })['from'][0];\nexport const label = 'x';\n",
+      );
       writeFileSync(join(planted, 'store.ts'), 'import { x } from "../tenancy/database.ts";\n');
       expect(pureFiles(planted)).toEqual(['clock.ts', 'index.ts', 'store.ts', 'timer.ts']);
       expect(importProblems(planted)).toEqual(['store.ts imports ../tenancy/database.ts']);
@@ -162,11 +165,12 @@ function pureFiles(dir: string): readonly string[] {
 
 /**
  * Every module a file names statically, in either quote: `import … from`, `export … from` and a
- * bare side-effect `import '…'`.
+ * bare side-effect `import '…'`. The keyword stands alone, never inside a quoted key such as
+ * `raw['from']`, and a specifier never runs past its line.
  */
 function specifiers(text: string): readonly string[] {
   return Array.from(
-    text.matchAll(/\b(?:from|import)\s*(['"])([^'"]+)\1/gu),
+    text.matchAll(/(?<![\w'".])(?:from|import)\s*(['"])([^'"\n]+)\1/gu),
     ([, , target]) => target ?? '',
   );
 }
