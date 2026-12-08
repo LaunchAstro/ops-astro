@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "with a hosted project's default grants in place before the migrations, the reach check refuses each route into public that names no API role (a grant to PUBLIC, membership in an owner, a superuser, a predefined role, the migrating role's defaults to PUBLIC) over public's relations, their partitions and children and every parent of those, cannot be blinded by an earlier migration's shadowed catalogue or set role, passes on the migrated database leaving search_path as found, and passes where no API role exists"
+}
