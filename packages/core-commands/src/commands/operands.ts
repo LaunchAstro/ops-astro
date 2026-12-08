@@ -144,6 +144,8 @@ export const IDENTIFIER_FIELDS: readonly string[] = [
   'stateId',
   'itemId',
   'requestId',
+  // #2644: the client a contact command is asked of.
+  'clientRecordId',
 ];
 
 /**

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A client's contacts over the real application: a contact added with hand-entered addresses and no login, membership or grant; one main contact under concurrent moves; an email changed by observation with old and new value kept; removal keeps the person; a shared address never merges; every command repeat-safe on operationId."
+}

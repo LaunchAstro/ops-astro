@@ -6,6 +6,7 @@
 // edits"; another business's client; a teammate linked by hand. And an email
 // already on another person is a second observation, never a merge.
 
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import {
@@ -39,7 +40,10 @@ async function staleRefused(): Promise<void> {
   const personId = await add(clientId, { name: 'Sal' });
   const change = { ...call(clientId), personId, lines: lines({ name: 'Sally' }, false) };
   expect(
-    await inAlpha(async (tx) => await updateContact(tx, { ...change, expectedRevision: 1 })),
+    await inAlpha(
+      async (tx) =>
+        await updateContact(tx, { ...change, expectedRevision: 1, operationId: randomUUID() }),
+    ),
   ).toMatchObject({
     ok: true,
   });
@@ -50,6 +54,7 @@ async function staleRefused(): Promise<void> {
         ...change,
         lines: lines({ name: 'S' }, false),
         expectedRevision: 1,
+        operationId: randomUUID(),
       }),
   );
   expect(stale).toMatchObject({ ok: false, refusal: { code: 'VERSION_STALE' } });
@@ -67,6 +72,7 @@ async function throughOtherClient(): Promise<void> {
     await updateContact(tx, {
       ...viaY,
       expectedRevision: 1,
+      operationId: randomUUID(),
       lines: lines({ name: 'Moved' }, false),
     }),
     await setMainContact(tx, viaY),
@@ -75,7 +81,7 @@ async function throughOtherClient(): Promise<void> {
   for (const outcome of tried) {
     expect(outcome).toMatchObject({
       ok: false,
-      refusal: { code: 'NOT_FOUND', names: ['personId'] },
+      refusal: { code: 'CONTACT_NOT_OF_THIS_CLIENT', names: ['personId'] },
     });
   }
   expect(await footprint()).toEqual(before);
@@ -164,6 +170,7 @@ async function foreignAndTeam(): Promise<void> {
       ...call(mine),
       personId: theWorld().ada.personId,
       expectedRevision: 1,
+      operationId: randomUUID(),
       lines: lines({ name: 'Renamed' }, false),
     }),
   ]);
@@ -193,7 +200,7 @@ describe.skipIf(serverUrl === undefined)('client contacts refused in the records
     archivedAndAgent,
   );
   it(
-    "another business's client and a teammate are NOT_FOUND and nothing is written",
+    "another business's client is NOT_FOUND, a teammate no contact, and nothing is written",
     foreignAndTeam,
   );
 });

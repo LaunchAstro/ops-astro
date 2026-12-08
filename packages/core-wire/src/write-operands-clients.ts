@@ -9,8 +9,18 @@ export const CLIENT_OPERANDS = {
   'client.unarchive': { clientId: 'id' },
   // #2642: the client record's id, its revision as read, and the fields to change.
   // `recordId` is checked by the handler, as `onboarding.step_result`'s is: absent is a
-  // missing field, present and not a client record's id is NOT_FOUND.
-  'record.update': { recordId: 'any', expectedRevision: 'any', fields: 'map' },
+  // missing field, present and not a client record's id is NOT_FOUND. #2644: or a contact's
+  // person record, through the client named in `clientRecordId`.
+  'record.update': {
+    recordId: 'any',
+    clientRecordId: 'id?',
+    expectedRevision: 'any',
+    fields: 'map',
+  },
+  // #2644: a client's contact links, the client record as `recordId`.
+  'record.link': { recordId: 'id', contactRecordId: 'id', role: 'any?' },
+  'record.unlink': { recordId: 'id', contactRecordId: 'id' },
+  'record.set_main_contact': { recordId: 'id', contactRecordId: 'id' },
   'client.set_privacy': {
     clientId: 'id',
     modelEgress: 'any',

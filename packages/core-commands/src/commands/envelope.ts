@@ -79,6 +79,7 @@ import { isRefused, refused, type Applied, type Refused } from './outcome.ts';
 import { leaseLapsed } from './lease-replay.ts';
 import { pickupReceiptBinding } from './pickup-receipt.ts';
 import { REVISION_FIXES, askedAtCommit, expectedRevisionOf, prepareCommand } from './prepare.ts';
+import { refuseNotThisClientsContact } from './contact-door.ts';
 
 const IDENTITY_FIXES: readonly string[] = [
   'Send an operation_id: 8 to 200 characters of letters, digits, dot, colon, dash or underscore.',
@@ -795,6 +796,10 @@ async function work(
 ): Promise<Worked> {
   const prepared = await prepareCommand(tx, session, entryPoint, request, declaration);
   if ('refusal' in prepared) return { outcome: prepared };
+  // #2644: past the grant at the client, the person named must be its contact.
+  // Here and not in the preparation a replay shares: a replay answers as stored.
+  const notContact = await refuseNotThisClientsContact(tx, declaration.name, request);
+  if (notContact !== undefined) return { outcome: refused(notContact) };
   // S0-5: after authority, before the handler touches anything.
   const shut = await firstClientGate(tx, declaration.name);
   if (shut !== undefined) return { outcome: refused(shut) };

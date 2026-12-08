@@ -9,6 +9,7 @@
 // person stays; only this same client links them back. The refusals are in
 // client-contacts-refused.test.ts; the command seam's cases in tests/authority.
 
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import {
@@ -23,11 +24,8 @@ import {
   useWorld,
 } from './contacts-fixture.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
-import {
-  endContact,
-  relinkContact,
-  setMainContact,
-} from '../../packages/core-records/src/people/contacts.ts';
+import { endContact, setMainContact } from '../../packages/core-records/src/people/contacts.ts';
+import { relinkContact } from '../../packages/core-records/src/people/contact-relink.ts';
 import { updateContact } from '../../packages/core-records/src/people/contact-update.ts';
 import { listContacts } from '../../packages/core-records/src/people/contact-reads.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
@@ -129,6 +127,7 @@ async function emailRetires(): Promise<void> {
         ...call(clientId),
         personId,
         expectedRevision: 1,
+        operationId: randomUUID(),
         lines: lines({ email: 'mo.new@example.test', job_title: 'Owner' }, false),
       }),
   );
@@ -187,7 +186,7 @@ async function endKeepsPerson(): Promise<void> {
   );
   expect(stranger).toMatchObject({
     ok: false,
-    refusal: { code: 'NOT_FOUND', names: ['personId'] },
+    refusal: { code: 'CONTACT_NOT_OF_THIS_CLIENT', names: ['personId'] },
   });
   expect(await footprint()).toEqual(before);
 }

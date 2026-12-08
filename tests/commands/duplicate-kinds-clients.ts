@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client's own writes in `duplicate-kinds.ts`'s table (C60, #2316, #2209),
+// A client's own writes in `duplicate-kinds.ts`'s table (C60, #2316, #2209, #2642, #2644),
 // spread into `DECLARED`, which is at its line cap. None is task content.
 
 import type { Carry } from './duplicate-kinds.ts';
@@ -13,4 +13,10 @@ export const CLIENT_KINDS: Readonly<
   'client.archive': { carry: 'not carried', plant: 'a client set aside, not task content' },
   'client.unarchive': { carry: 'not carried', plant: 'a client brought back, not task content' },
   'record.update': { carry: 'not carried', plant: "a client's facts, not task content" },
+  'record.link': { carry: 'not carried', plant: "a client's contact back, not task content" },
+  'record.unlink': { carry: 'not carried', plant: "a client's contact ended, not task content" },
+  'record.set_main_contact': {
+    carry: 'not carried',
+    plant: "a client's main contact, not task content",
+  },
 };

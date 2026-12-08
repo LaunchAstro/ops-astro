@@ -921,7 +921,14 @@ a client's facts (`record.update`, #2642) is `record:write` asked at that
 client's party scope, so a grant held at one client reaches that client's
 record alone; an agent reaches it under a delegation minted for that client
 record or a standing credential with `record:write` ticked, and never on a
-client with "no agent edits" on. Reading the
+client with "no agent edits" on. A client's contacts (#2644: `record.create`
+of a person and `record.update` of one, naming the client in
+`clientRecordId`; `record.link`, `record.unlink` and `record.set_main_contact`,
+naming it in `recordId`) are `record:write` asked at that client's party scope
+the same way, and then the person must be that client's contact or the write
+is `CONTACT_NOT_OF_THIS_CLIENT` with nothing written; the grant is asked first,
+so a caller holding nothing at a client learns nothing of its contacts. A
+contact is never given a login, a membership or a grant. Reading the
 record (`record.get`) asks a live grant of any kind, then whether the caller's
 grants reach that client, as `client.list` does.
 

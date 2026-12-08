@@ -63,6 +63,13 @@ export const TRASH_ROWS = [
     meaning: 'The client is archived, so its record does not change',
     source: '#2642',
   },
+  // #2644: a person reached through a client must be that client's contact.
+  {
+    code: 'CONTACT_NOT_OF_THIS_CLIENT',
+    status: 404,
+    meaning: 'The person is not a contact of the client the request names',
+    source: '#2644',
+  },
   // #2209: a tag of the vocabulary set aside and brought back.
   {
     code: 'TAG_ARCHIVED',

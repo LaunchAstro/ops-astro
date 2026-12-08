@@ -2,7 +2,8 @@
 //
 // The matrix's positive recipes for new client onboarding (C41-A): a client
 // record, an onboarding started on one, and a result on its first ready
-// step; and a client record's facts changed (#2642). Each is written through
+// step; a client record's facts changed (#2642); and a client's contact
+// brought back, ended and made main (#2644). Each is written through
 // the commands by the caller the context posts as; a context that cannot
 // write one gets a fabricated identifier, which the recipe survives. Every
 // client takes a name of its own (one name per business). Reached from
@@ -30,6 +31,23 @@ async function newClient(context: BodyContext): Promise<string> {
   });
   const id = detailOf(made)['recordId'];
   return typeof id === 'string' ? id : randomUUID();
+}
+
+/** #2644: a fresh client and a contact on it; with `ended`, the contact's link ended first. */
+async function clientContact(
+  context: BodyContext,
+  ended: boolean,
+): Promise<{ readonly recordId: string; readonly contactRecordId: string }> {
+  const recordId = await newClient(context);
+  const added = await context.asPerson('record.create', {
+    type: 'person',
+    clientRecordId: recordId,
+    fields: { name: 'A contact the matrix adds' },
+  });
+  const id = detailOf(added)['personId'];
+  const contactRecordId = typeof id === 'string' ? id : randomUUID();
+  if (ended) await context.asPerson('record.unlink', { recordId, contactRecordId });
+  return { recordId, contactRecordId };
 }
 
 async function readyStep(context: BodyContext): Promise<string> {
@@ -61,6 +79,12 @@ export async function onboardingBody(
       return {
         body: { recordId: await newClient(context), expectedRevision: 1, fields: { tier: 'Gold' } },
       };
+    // #2644: a fresh client's contact, brought back, ended, and made main.
+    case 'record.link':
+      return { body: await clientContact(context, true) };
+    case 'record.unlink':
+    case 'record.set_main_contact':
+      return { body: await clientContact(context, false) };
     case 'onboarding.step_result':
       return {
         body: {

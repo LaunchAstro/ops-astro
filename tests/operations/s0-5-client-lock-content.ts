@@ -21,13 +21,17 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   // WF-2: a chart files a new map and its tickets; it names no existing task.
   'map.chart': 'the creation of a map and its tickets, as task.create',
   'client.create': 'writes a client, not a task',
-  'record.create': 'writes a client, not a task',
+  'record.create': "writes a client, or a client's contact (#2644), not a task",
   'onboarding.start': "lays a template out as new tasks on the client, each one's creation",
   'client.set_privacy': "a client's privacy settings, not a task",
   'client.bind_site': "a client's site and its pages, not a task",
   'client.archive': 'a client set aside, not a task',
   'client.unarchive': 'a client brought back, not a task',
-  'record.update': "a client's facts on its record, not a task",
+  'record.update': "a client's facts on its record, or a contact's card (#2644), not a task",
+  // #2644: a client's contact links, from the client's record to a person's, never a task's.
+  'record.link': "a client's contact brought back, not a task",
+  'record.unlink': "a client's contact ended, not a task",
+  'record.set_main_contact': "a client's main contact, not a task",
   'secret.set': 'a key held for a client or the business, not a task (C31)',
   // MP-14-10a: a client's standing mandates and graduation rows, not a task.
   'mandate.file': "a client's standing mandate, not a task",

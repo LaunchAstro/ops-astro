@@ -585,13 +585,16 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
   it('C41-A parity: each new write is one surface row, reachable by API and command line alike', () => {
     const rows = Object.fromEntries(COMMAND_SURFACE.map((row) => [row.name, row]));
     // A delegation is narrowed to one task (0016), so none reaches a
-    // business-wide create yet: both are a person's until the agent's reach
-    // widens (flagged against the ticket's table, which allows an agent).
+    // business-wide create yet: a client and an onboarding's start are a
+    // person's until the agent's reach widens (flagged against the ticket's
+    // table, which allows an agent). record.create's agent row makes only a
+    // contact, under a delegation for that client's record (#2644); a client
+    // it refuses to any agent.
     expect(rows['record.create']).toMatchObject({
       kind: 'write',
       collection: 'record',
       action: 'write',
-      agent: 'never',
+      agent: 'delegated',
     });
     expect(rows['onboarding.start']).toMatchObject({
       kind: 'write',

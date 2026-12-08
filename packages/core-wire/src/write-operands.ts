@@ -167,7 +167,8 @@ export const WRITE_OPERANDS: Readonly<Partial<Record<CommandName, OperandSpec>>>
   'operations.change_installation_mode': { mode: 'any' },
   ...CLIENT_OPERANDS,
   // Type and outcome are checked by value in the command; `recordId` is `any` so a missing one is refused by name.
-  'record.create': { type: 'any', fields: 'map' },
+  // #2644: a person, a contact of the client named in `clientRecordId`, made main on `main`.
+  'record.create': { type: 'any', clientRecordId: 'id?', main: 'any?', fields: 'map' },
   'onboarding.start': { clientId: 'id', templateKey: 'any' },
   'onboarding.step_result': { recordId: 'any', outcome: 'any', result: 'any' },
   'access.grant': { holderId: 'id', collection: 'any', action: 'any', clientId: 'id?|null' },

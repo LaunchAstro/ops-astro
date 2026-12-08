@@ -56,7 +56,7 @@ import type {
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { refused, type Refused } from './outcome.ts';
 import { REVIEW_TARGET_LOOKUPS } from './review-lookups.ts';
-import { CLIENT_TARGET_LOOKUPS } from './client-lookups.ts';
+import { CLIENT_FIRST_LOOKUPS, CLIENT_TARGET_LOOKUPS } from './client-lookups.ts';
 import { deploymentCarrier, readTaskSpine, type CommandContext, type TaskRow } from './context.ts';
 import {
   admitsSelfWrite,
@@ -581,8 +581,13 @@ const SCOPE_OF: Readonly<
     ),
   business: () => Promise.resolve(BUSINESS),
   target: (tx, request, declaration) => {
+    const first: ScopeLookup | undefined = CLIENT_FIRST_LOOKUPS[declaration.name];
     const own = TARGET_LOOKUPS[declaration.name];
-    return firstScope(tx, request, own === undefined ? [] : [own]);
+    return firstScope(
+      tx,
+      request,
+      [first, own].filter((each) => each !== undefined),
+    );
   },
   claim: (tx, request) => firstScope(tx, request, CLAIM_LOOKUPS),
 };

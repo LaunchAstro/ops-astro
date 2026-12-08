@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "An agent keeps a client's contacts only inside its delegation for that client's record: another client, a task, the other client of a two-client contact and a contact of another client are refused; no agent edits refuses delegations and standing credentials; an agent never creates a client; nothing is written on any refusal."
+}

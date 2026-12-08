@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A client's contacts behind the first-client gate: the five contact commands are client data, so with a gate item open on real data a person and an agent inside its delegation are refused GATE_SHUT and nothing is written."
+}

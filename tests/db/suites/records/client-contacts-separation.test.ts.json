@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Person and client separation for contacts: no record:write, a client outside the caller's grants, a contact of one client through another (CONTACT_NOT_OF_THIS_CLIENT), another business's ids and an archived client are each refused with nothing written; a person linked to two clients is reached only through the one the caller holds; record.update of a client record is unchanged."
+}

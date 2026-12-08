@@ -78,10 +78,18 @@ export type PrivacyRequest<E> =
   // handler in its own words (`access-write.ts`).
   | ({ readonly command: 'client.create'; readonly name: unknown } & E)
   | ({ readonly command: 'client.archive' | 'client.unarchive'; readonly clientId: string } & E)
+  // #2644: a client's contact links, the client record as `recordId`.
+  | ({
+      readonly command: 'record.link' | 'record.unlink' | 'record.set_main_contact';
+      readonly recordId: string;
+      readonly contactRecordId: string;
+      readonly role?: unknown;
+    } & E)
   // #2642: a client's facts, each value checked against its field by the store.
   | ({
       readonly command: 'record.update';
       readonly recordId: string;
+      readonly clientRecordId?: string;
       readonly expectedRevision?: unknown;
       readonly fields: Readonly<Record<string, unknown>>;
     } & E)

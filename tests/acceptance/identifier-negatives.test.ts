@@ -62,6 +62,8 @@ interface Cell {
 }
 
 const NOBODY = 'text nobody should find in an audit row';
+/** A person who is nobody's contact: the link writes name it beside a client. */
+const NOBODY_HERE = randomUUID();
 /** A tag no business has: the task is what these cells compare. */
 const TAG = randomUUID();
 
@@ -90,6 +92,24 @@ const pair = (
   operand,
   forms: { foreign: body(foreignId), fabricated: body(randomUUID()) },
 });
+
+/** #2644: bravo's client named in an alpha contact add, and in each link write. */
+const contactCells = (client: string): [CommandName, ReturnType<typeof pair>][] => [
+  [
+    'record.create',
+    pair('clientRecordId', client, (clientRecordId) => ({
+      type: 'person',
+      clientRecordId,
+      fields: { name: 'A contact never made' },
+    })),
+  ],
+  ...(['record.link', 'record.unlink', 'record.set_main_contact'] as const).map(
+    (op): [CommandName, ReturnType<typeof pair>] => [
+      op,
+      pair('recordId', client, (recordId) => ({ recordId, contactRecordId: NOBODY_HERE })),
+    ],
+  ),
+];
 
 /** MP-14-10a's four: bravo's mandate, class and client named in an alpha change. */
 function mandateCells(f: IdentWorld['foreign']): [CommandName, ReturnType<typeof pair>][] {
@@ -625,6 +645,13 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
       for (const [op, { operand, forms }] of cells) {
         // eslint-disable-next-line no-await-in-loop
         await refuses(op, operand, ada, 'NOT_FOUND', forms);
+      }
+      // #2644: no client of alpha's is NOT_FOUND to an add; to a link write, the person named
+      // is no contact of a client by that id, foreign or fabricated alike.
+      for (const [op, { operand, forms }] of contactCells(f.clientId)) {
+        const code = op === 'record.create' ? 'NOT_FOUND' : 'CONTACT_NOT_OF_THIS_CLIENT';
+        // eslint-disable-next-line no-await-in-loop
+        await refuses(op, operand, ada, code, forms);
       }
     },
     300_000,

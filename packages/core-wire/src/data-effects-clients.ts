@@ -12,7 +12,14 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'client.bind_site': writing(client('party_sites', 'party_site_pages')),
   'client.archive': writing(client('clients')),
   'client.unarchive': writing(client('clients')),
-  // #2642: a client's facts, each changed field's old and new value beside them.
-  'record.update': writing(client('records', 'record_field_changes')),
+  // #2642: a client's facts, each changed field's old and new value beside them;
+  // #2644: or a contact's card, their name and addresses, and their role on the link.
+  'record.update': writing(
+    client('records', 'record_field_changes', 'people', 'person_identifiers', 'record_links'),
+  ),
   'record.get': READ,
+  // #2644: a client's contact links, brought back, ended and marked main.
+  'record.link': writing(client('record_links')),
+  'record.unlink': writing(client('record_links')),
+  'record.set_main_contact': writing(client('record_links')),
 };

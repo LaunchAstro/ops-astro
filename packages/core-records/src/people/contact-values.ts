@@ -41,6 +41,8 @@ export type CheckedLines = ReadonlyMap<ContactLine, CheckedLine>;
 
 const ADDRESS = /^[^\s@]+@[^\s@]+\.[^\s@]+$/u;
 const PHONE = /^\+?[\d\s().-]+$/u;
+// Postgres text refuses a NUL, and a lone surrogate is no character at all.
+const UNSTORABLE = /[\0\p{Surrogate}]/u;
 
 interface Rule {
   readonly max: number;
@@ -90,7 +92,11 @@ export function checkLine(key: ContactLine, sent: unknown): CheckedLine | Comman
   }
   if (typeof sent !== 'string') return invalid(key, rule.fix);
   const value = sent.trim();
-  if (value.length > rule.max || (rule.test !== undefined && !rule.test(value))) {
+  if (
+    value.length > rule.max ||
+    UNSTORABLE.test(value) ||
+    (rule.test !== undefined && !rule.test(value))
+  ) {
     return invalid(key, rule.fix);
   }
   const kind = IDENTIFIER_LINES[key];

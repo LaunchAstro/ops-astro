@@ -73,6 +73,7 @@ async function joinedWhileWaiting(): Promise<void> {
       async (tx) =>
         await updateContact(tx, {
           ...call(clientId),
+          operationId: randomUUID(),
           personId,
           expectedRevision: 1,
           lines: change,
@@ -82,9 +83,47 @@ async function joinedWhileWaiting(): Promise<void> {
     await inAlpha(async (tx) => await insertMembership(tx, personId));
     const before = await footprint();
     await holder.letGo();
-    expect(await changing).toMatchObject({ ok: false, refusal: { code: 'NOT_FOUND' } });
+    expect(await changing).toMatchObject({
+      ok: false,
+      refusal: { code: 'CONTACT_NOT_OF_THIS_CLIENT' },
+    });
     expect(await footprint()).toEqual(before);
     expect(await stored(personId)).toEqual([{ display_name: 'Before', revision: 1 }]);
+  } finally {
+    await holder.letGo();
+    await writer.close();
+  }
+}
+
+async function joinedWhileLinkBackWaits(): Promise<void> {
+  const { db, alpha } = theWorld();
+  const clientId = await clientWithRecord(alpha, theWorld().ada);
+  const personId = await add(clientId, { name: 'Former' });
+  await inAlpha(async (tx) => await endContact(tx, { ...call(clientId), personId }));
+  const holder = await hold(
+    db.appUrl,
+    alpha,
+    async (tx) =>
+      await tx.query(
+        'select id from public.records where business_id = $1 and id = $2 for update',
+        [tx.businessId, personId],
+      ),
+  );
+  const writer = connect(db.appUrl);
+  try {
+    const linking = writer.withBusiness(
+      alpha,
+      async (tx) => await relinkContact(tx, { ...call(clientId), personId, role: undefined }),
+    );
+    await waitingOn(db.admin, 'transactionid', 'public.record_links');
+    await inAlpha(async (tx) => await insertMembership(tx, personId));
+    const before = await footprint();
+    await holder.letGo();
+    expect(await linking).toMatchObject({
+      ok: false,
+      refusal: { code: 'CONTACT_NOT_OF_THIS_CLIENT' },
+    });
+    expect(await footprint()).toEqual(before);
   } finally {
     await holder.letGo();
     await writer.close();
@@ -122,6 +161,7 @@ async function joinWaitsForTheEdit(): Promise<void> {
       async (tx) =>
         await updateContact(tx, {
           ...call(clientId),
+          operationId: randomUUID(),
           personId,
           expectedRevision: 1,
           lines: change,
@@ -165,7 +205,13 @@ async function otherSourceTyped(): Promise<void> {
   const change = lines({ email: 'next@example.test' }, false);
   const saved = await inAlpha(
     async (tx) =>
-      await updateContact(tx, { ...call(clientId), personId, expectedRevision: 1, lines: change }),
+      await updateContact(tx, {
+        ...call(clientId),
+        operationId: randomUUID(),
+        personId,
+        expectedRevision: 1,
+        lines: change,
+      }),
   );
   expect(saved).toMatchObject({ ok: true, revision: 2 });
   const [card] = await inAlpha(async (tx) => await listContacts(tx, clientId));
@@ -189,7 +235,7 @@ async function trashedNotRelinked(): Promise<void> {
   const linked = await inAlpha(
     async (tx) => await relinkContact(tx, { ...call(clientId), personId, role: undefined }),
   );
-  expect(linked).toMatchObject({ ok: false, refusal: { code: 'NOT_FOUND' } });
+  expect(linked).toMatchObject({ ok: false, refusal: { code: 'CONTACT_NOT_OF_THIS_CLIENT' } });
   expect(await footprint()).toEqual(before);
 }
 
@@ -223,6 +269,10 @@ describe.skipIf(serverUrl === undefined)('client contacts at their edges', () =>
   it(
     'a person cannot join the team while a card edit holds them: the join waits for the edit',
     joinWaitsForTheEdit,
+  );
+  it(
+    'a person who joins the team while a link back waits is refused once the lock comes',
+    joinedWhileLinkBackWaits,
   );
   it("a teammate never shows on a client's contact list", teammateNotListed);
   it("an address another source holds, typed on the card, is the card's address", otherSourceTyped);

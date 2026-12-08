@@ -13,7 +13,10 @@ type OnboardingCommand = Extract<
 
 export const ONBOARDING_EFFECTS: { readonly [Name in OnboardingCommand]: DataEffects } = {
   // C41-A: the client row, its step tasks, a result comment, and the inbox item parking a step with its owner.
-  'record.create': writing(client('clients', 'records')),
+  // #2644: or a client's contact, their person, addresses and link.
+  'record.create': writing(
+    client('clients', 'records', 'people', 'person_identifiers', 'record_links'),
+  ),
   // A step task moved to another client is no longer anyone's move.
   'task.set_party': writing([...TASK.writes, ...client('inbox_items')]),
   // A step that opened while its task was in the trash is parked with its owner on restore.

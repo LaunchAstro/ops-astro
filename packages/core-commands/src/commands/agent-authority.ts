@@ -248,6 +248,12 @@ async function namedTaskId(
   if (subjectTask === 'lease') {
     return isUuid(leaseId) ? await taskOfLease(tx, leaseId) : undefined;
   }
+  // #2644: a contact command is checked on the client it names in `clientRecordId`, never on
+  // the person; one naming none falls to `recordId` (a client's own facts, as before).
+  if (subjectTask === 'client' && request['clientRecordId'] !== undefined) {
+    const clientRecordId = request['clientRecordId'];
+    return isUuid(clientRecordId) ? clientRecordId.toLowerCase() : '';
+  }
   // A pin names its task through its revision (C35): a stored pin replayed under another
   // task's delegation is judged on the revision's task, never the presenting delegation's.
   if (subjectTask === 'revision') {

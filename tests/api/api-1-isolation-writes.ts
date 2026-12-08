@@ -84,12 +84,29 @@ export const DOCS_AND_FACTS: Record<string, (record: string) => Record<string, u
   'docs.tree': (record) => ({ taskId: record }),
   'docs.page': (record) => ({ pageId: randomUUID(), taskId: record }),
   'record.update': (record) => written(clientBehind.get(record) ?? record, { tier: 'made-up' }),
+  // A client's contacts, kept only under a delegation minted for that client's record: a person
+  // made, linked back, made main or unlinked at the client behind another person's task.
+  'record.create': (record) => ({
+    type: 'person',
+    clientRecordId: clientBehind.get(record) ?? record,
+    fields: { name: 'made-up' },
+  }),
+  ...Object.fromEntries(
+    ['record.link', 'record.set_main_contact', 'record.unlink'].map((command) => [
+      command,
+      (record: string) => ({
+        recordId: clientBehind.get(record) ?? record,
+        contactRecordId: randomUUID(),
+      }),
+    ]),
+  ),
 };
 
 /**
  * A pickup's delegation carries no `docs`, so a Docs crossing is refused before its task is asked
  * (#2519); the task crossing under a `docs` delegation is docs-agent.test.ts's and
- * docs-agent-reads.test.ts's. A client's facts: the delegation is a task's, not that client's.
+ * docs-agent-reads.test.ts's. A client's facts and contacts: the delegation is a task's, not that
+ * client's, so it is refused before the person is asked.
  */
 export const DOCS_AND_FACTS_REASONS: Record<string, string> = Object.fromEntries(
   Object.keys(DOCS_AND_FACTS).map((command) => [
@@ -98,7 +115,7 @@ export const DOCS_AND_FACTS_REASONS: Record<string, string> = Object.fromEntries
   ]),
 );
 
-/** Row counts a refused Docs, facts or change-task write must leave as they were. */
+/** Row counts a refused Docs, facts, contact or change-task write must leave as they were. */
 export async function writtenRows(): Promise<Record<string, unknown>> {
   const tables = [
     'docs_folders',
@@ -107,6 +124,8 @@ export async function writtenRows(): Promise<Record<string, unknown>> {
     'record_field_changes',
     'review_change_requests',
     'records',
+    'people',
+    'record_links',
   ];
   const counts = tables.map((table) => `(select count(*)::int from public.${table}) as ${table}`);
   const [row] = await fixture.db.admin.execute<Record<string, unknown>>(

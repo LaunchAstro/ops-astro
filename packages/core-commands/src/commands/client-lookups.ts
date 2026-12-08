@@ -16,13 +16,37 @@ const atClient = (field: string): Lookup => [
   (_tx, id) => Promise.resolve({ kind: 'party', id: id.toLowerCase() }),
 ];
 
-export const CLIENT_TARGET_LOOKUPS: Readonly<
-  Record<'client.set_privacy' | 'client.bind_site' | 'record.update', Lookup>
-> = {
+type ClientWrite =
+  | 'client.set_privacy'
+  | 'client.bind_site'
+  | 'record.create'
+  | 'record.update'
+  | 'record.link'
+  | 'record.unlink'
+  | 'record.set_main_contact';
+
+export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   // C60: a client's privacy settings.
   'client.set_privacy': atClient('clientId'),
   // #2316: a client's site, bound under the key asked of that client.
   'client.bind_site': atClient('clientId'),
+  // #2644: a contact made at the client the body names; a body naming none
+  // (a client created) is asked of the business, as before.
+  'record.create': atClient('clientRecordId'),
   // #2642: a client's facts; the client record shares the client's id.
   'record.update': atClient('recordId'),
+  // #2644: a client's contact links, at the client record.
+  'record.link': atClient('recordId'),
+  'record.unlink': atClient('recordId'),
+  'record.set_main_contact': atClient('recordId'),
+};
+
+/**
+ * #2644: asked before the command's own lookup when the body names it. A
+ * contact's card (`record.update` naming a person) is asked of the client in
+ * `clientRecordId`, never of the person; the door then asks that the person
+ * is that client's contact (`contact-door.ts`).
+ */
+export const CLIENT_FIRST_LOOKUPS: Readonly<Partial<Record<string, Lookup>>> = {
+  'record.update': atClient('clientRecordId'),
 };

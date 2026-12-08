@@ -10,7 +10,7 @@ import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 type Body = Readonly<Record<string, unknown>>;
 
 /**
- * The sixty-three operations that name no identifier, each with a minimal valid body.
+ * The sixty-two operations that name no identifier, each with a minimal valid body.
  * A positive request moves and shows nothing of bravo's, and a `recordId` aimed at bravo is
  * refused `COMMAND_BODY_INVALID` (SC2, TRANSACTION-CONTRACT line 113, root ruling 3). There is no
  * foreign target to compare with a fabricated one, so their matrix row is "not applicable".
@@ -87,7 +87,6 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['client.list', {}],
   ['client.create', { name: 'A made-up client made while bravo is watched' }],
   // The one record-create command (C41-A) names no row; a name of its own each run.
-  ['record.create', { type: 'client', fields: { name: `a target-free client ${randomUUID()}` } }],
   [
     'privacy.draft_breach_notices',
     {
