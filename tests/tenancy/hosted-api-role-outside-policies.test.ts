@@ -122,6 +122,11 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       'ops_live_receive on realtime.messages, for SELECT, to authenticated',
     ],
     [
+      'a pinned policy whose routine has two accepted definitions, set to a third',
+      `alter function public.ops_carry_may_join(text) set search_path = public, pg_catalog`,
+      'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
       "a pinned policy whose routine's callee was replaced",
       `create or replace function ops.session_refusal(subject text, session uuid, signed_in bigint,
            aal2 boolean, factor_asked boolean, judge_limit boolean) returns text
