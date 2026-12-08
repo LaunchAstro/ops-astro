@@ -130,7 +130,7 @@ export async function addService(tx: TenantQuery, call: ServiceCall): Promise<Ch
   const refused = await lockBoth(tx, call);
   if (refused !== undefined) return refused;
   const rows = await tx.query(
-    `insert into public.record_links (business_id, id, link_type, from_record_id, to_record_id)
+    `insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
      values ($1, gen_random_uuid(), 'service', $2::uuid, $3::uuid)
      on conflict (business_id, link_type, from_record_id, to_record_id) where ended_at is null
      do nothing
@@ -145,7 +145,7 @@ export async function removeService(tx: TenantQuery, call: ServiceCall): Promise
   const refused = await lockBoth(tx, call);
   if (refused !== undefined) return refused;
   const rows = await tx.query(
-    `delete from public.record_links
+    `delete from public.live_record_links
       where business_id = $1 and link_type = 'service' and from_record_id = $2::uuid
         and to_record_id = $3::uuid
      returning id`,
@@ -183,7 +183,7 @@ export async function listServices(
 ): Promise<readonly ServiceView[]> {
   return await tx.query<ServiceView>(
     `select r.id::text as "recordId", r.data->>'name' as name
-       from public.record_links l
+       from public.live_record_links l
        join public.records r
          on r.business_id = l.business_id and r.id = l.to_record_id and r.deleted_at is null
       where l.business_id = $1 and l.link_type = 'service' and l.from_record_id = $2::uuid

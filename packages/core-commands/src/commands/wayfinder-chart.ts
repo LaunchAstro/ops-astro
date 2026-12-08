@@ -57,7 +57,7 @@ export async function fileTicket(
 
 export async function linkBlocks(tx: TenantQuery, blocker: string, blocked: string): Promise<void> {
   await tx.query(
-    `insert into record_links (business_id, id, link_type, from_record_id, to_record_id)
+    `insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
      values ($1, gen_random_uuid(), 'blocks', $2, $3)`,
     [tx.businessId, blocker, blocked],
   );

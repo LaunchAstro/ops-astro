@@ -157,7 +157,7 @@ async function retire(
 /** Clear the client's main mark, so the next one can be set under the same lock. */
 async function clearMain(tx: TenantQuery, clientId: string): Promise<void> {
   await tx.query(
-    `update public.record_links set is_main = false
+    `update public.live_record_links set is_main = false
       where business_id = $1 and link_type = $2 and from_record_id = $3::uuid and is_main`,
     [tx.businessId, CONTACT_LINK, clientId],
   );
@@ -193,7 +193,7 @@ export async function addContact(
   }
   if (add.main) await clearMain(tx, add.clientId);
   await tx.query(
-    `insert into public.record_links
+    `insert into public.live_record_links
        (business_id, id, link_type, from_record_id, to_record_id, role, is_main)
      values ($1, gen_random_uuid(), $2, $3::uuid, $4::uuid, $5, $6)`,
     [
@@ -222,7 +222,7 @@ export async function endContact(
   const contact = await lockContact(tx, end.clientId, end.personId);
   if (contact === undefined) return noContact();
   await tx.query(
-    `update public.record_links
+    `update public.live_record_links
         set ended_at = greatest(now(), started_at), ended_by_actor_id = $3, is_main = false
       where business_id = $1 and id = $2::uuid`,
     [tx.businessId, contact.linkId, end.actorId],
@@ -242,7 +242,7 @@ export async function setMainContact(
   if (contact.isMain) return { ok: true, changed: false };
   await clearMain(tx, set.clientId);
   await tx.query(
-    `update public.record_links set is_main = true where business_id = $1 and id = $2::uuid`,
+    `update public.live_record_links set is_main = true where business_id = $1 and id = $2::uuid`,
     [tx.businessId, contact.linkId],
   );
   return { ok: true, changed: true };

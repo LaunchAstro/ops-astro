@@ -106,7 +106,7 @@ const HISTORY_SQL = `select e.id, e.occurred_at, e.actor_id, a.person_id, e.comm
      from public.audit_events e
      left join public.actors a on a.business_id = e.business_id and a.id = e.actor_id
      ${ACTOR_PERSON_JOIN}
-     left join public.record_links l
+     left join public.live_record_links l
        on l.business_id = e.business_id and e.command = 'task.duplicate'
       and l.link_type = 'duplicated_from' and l.from_record_id = e.subject_record_id
     where e.business_id = $1 and e.subject_record_id = $2 and e.outcome = 'applied'

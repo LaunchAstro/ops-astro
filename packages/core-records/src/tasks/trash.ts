@@ -563,11 +563,9 @@ export async function purgeTrashedRecords(
 
   // Links first: both ends carry a composite foreign key to `records`, so a
   // link outliving its record is refused by the server rather than dangling.
-  await tx.query(
-    `delete from record_links
-      where business_id = $1 and (from_record_id = any ($2::uuid[]) or to_record_id = any ($2::uuid[]))`,
-    [tx.businessId, gone],
-  );
+  // Every link goes, ended ones included, through the one definer that may
+  // reach them (#2708).
+  await tx.query(`select public.delete_record_links($1::uuid[])`, [gone]);
   // A grant's scope carries no foreign key, and 0003 leaves revocation on a
   // deleted record to the operation that deletes it. A grant naming a record
   // that no longer exists would keep its holder's standing.

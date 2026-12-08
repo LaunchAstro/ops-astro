@@ -177,7 +177,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['siud', 'actors businesses field_defs logins memberships people person_identifiers'],
   // 0028 revokes delete on these two: identity history is kept (0002).
   ['siu', 'person_logins person_merges'],
-  ['siud', 'record_links record_types record_unique_values'],
+  ['siud', 'record_types record_unique_values'],
   ['siud', 'records'],
   // 20261005023013 (C31): custody's select is a column grant without the sealed
   // columns, proved by name in `tests/custody/c31-credentials.test.ts`.
@@ -210,6 +210,8 @@ const REVOKED: Readonly<Record<string, { readonly from: string; readonly letters
   'public.planned_runs': { from: '0086', letters: 'u' },
   // 20261004040200 takes back insert and update on the whole lease and grants update by column.
   'public.leases': { from: '20261004040200', letters: 'iu' },
+  // 20261209013000 (#2708) takes back every grant on the links table: the live view carries them.
+  'public.record_links': { from: '20261209013000', letters: 'siud' },
 };
 
 /**

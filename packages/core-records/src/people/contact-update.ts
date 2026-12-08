@@ -117,7 +117,7 @@ async function writeIdentity(
   }
   if (changes.some((each) => each.key === 'role')) {
     await tx.query(
-      `update public.record_links set role = $3 where business_id = $1 and id = $2::uuid`,
+      `update public.live_record_links set role = $3 where business_id = $1 and id = $2::uuid`,
       [tx.businessId, contact.linkId, change.lines.get('role')?.value ?? null],
     );
   }

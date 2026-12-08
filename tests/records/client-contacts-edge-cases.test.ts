@@ -79,7 +79,7 @@ async function joinedWhileWaiting(): Promise<void> {
           lines: change,
         }),
     );
-    await waitingOn(db.admin, 'transactionid', 'from public.record_links l');
+    await waitingOn(db.admin, 'transactionid', 'from public.live_record_links l');
     await inAlpha(async (tx) => await insertMembership(tx, personId));
     const before = await footprint();
     await holder.letGo();
@@ -115,7 +115,7 @@ async function joinedWhileLinkBackWaits(): Promise<void> {
       alpha,
       async (tx) => await relinkContact(tx, { ...call(clientId), personId, role: undefined }),
     );
-    await waitingOn(db.admin, 'transactionid', 'public.record_links');
+    await waitingOn(db.admin, 'transactionid', 'public.contact_link_history');
     await inAlpha(async (tx) => await insertMembership(tx, personId));
     const before = await footprint();
     await holder.letGo();

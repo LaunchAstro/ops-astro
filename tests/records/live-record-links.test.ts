@@ -141,35 +141,77 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
     expect(history).toEqual([{ role: 'Reception', ended: true }]);
   });
 
-  it("another business's links never appear through the view or the history function", async () => {
+  it("another business's links are never read, made, changed or deleted through the view or either function", async () => {
     const { db, bravo, bea } = theWorld();
     const clientId = await clientWithRecord(bravo, bea);
-    const person = randomUUID();
-    await db.admin.execute(
-      `insert into public.people (business_id, id, display_name) values ($1, $2, 'Bravo Only Contact')`,
-      [bravo, person],
-    );
-    await db.admin.execute(
-      `insert into public.records (business_id, id, record_type_id)
-       select $1, $2::uuid, id from public.record_types where business_id = $1 and key = 'person'`,
-      [bravo, person],
-    );
+    const [gone, kept] = [randomUUID(), randomUUID()];
+    for (const person of [gone, kept]) {
+      // oxlint-disable-next-line no-await-in-loop -- two people, in order
+      await db.admin.execute(
+        `insert into public.people (business_id, id, display_name) values ($1, $2, 'Bravo Only')`,
+        [bravo, person],
+      );
+      // oxlint-disable-next-line no-await-in-loop -- two people, in order
+      await db.admin.execute(
+        `insert into public.records (business_id, id, record_type_id)
+         select $1, $2::uuid, id from public.record_types where business_id = $1 and key = 'person'`,
+        [bravo, person],
+      );
+    }
     await db.admin.execute(
       `insert into public.record_links (business_id, id, link_type, from_record_id, to_record_id,
                                         ended_at, ended_by_actor_id)
-       values ($1, gen_random_uuid(), 'contact', $2, $3, now(), $4)`,
-      [bravo, clientId, person, bea.actorId],
+       values ($1, gen_random_uuid(), 'contact', $2, $3, now(), $4),
+              ($1, gen_random_uuid(), 'contact', $2, $5, null, null)`,
+      [bravo, clientId, gone, bea.actorId, kept],
     );
+    const theirs = async (): Promise<unknown> =>
+      await db.admin.execute(
+        `select to_record_id::text as person, role, ended_at is not null as ended
+           from public.record_links where business_id = $1 order by 1`,
+        [bravo],
+      );
+    const before = await theirs();
     const seen = await inAlpha(
       async (tx) =>
         await tx.query<{ readonly n: number }>(
           `select (select count(*)::int from public.live_record_links where business_id <> $1)
                 + (select count(*)::int from public.live_record_links where from_record_id = $2)
-                + (select count(*)::int from public.contact_link_history($2, $3)) as n`,
-          [tx.businessId, clientId, person],
+                + (select count(*)::int from public.contact_link_history($2, $3))
+                + (select count(*)::int from public.contact_link_history($2, $4)) as n`,
+          [tx.businessId, clientId, gone, kept],
         ),
     );
     expect(seen).toEqual([{ n: 0 }]);
+    const written = await inAlpha(async (tx) => [
+      (
+        await tx.query(
+          `update public.live_record_links set role = 'Taken' where from_record_id = $1 returning id`,
+          [clientId],
+        )
+      ).length,
+      (
+        await tx.query(
+          'delete from public.live_record_links where from_record_id = $1 returning id',
+          [clientId],
+        )
+      ).length,
+      await tx.query('select public.delete_record_links($1::uuid[]) as n', [
+        [clientId, gone, kept],
+      ]),
+    ]);
+    expect(written).toEqual([0, 0, [{ n: 0 }]]);
+    await expect(
+      inAlpha(
+        async (tx) =>
+          await tx.query(
+            `insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
+             values ($1, gen_random_uuid(), 'contact', $2, $3)`,
+            [bravo, clientId, gone],
+          ),
+      ),
+    ).rejects.toMatchObject(DENIED);
+    expect(await theirs()).toEqual(before);
   });
 
   it('the conformance set holds, and names a grant given back, a view holding ended links and a history reaching past the business', async () => {

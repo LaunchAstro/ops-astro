@@ -63,6 +63,7 @@ import { describeLiveCorrectionLows } from '../site/live-correction-lows.ts';
 import { describeLiveCorrectionLowsRoundTwo } from '../site/live-correction-lows-2.ts';
 import { describeLiveCorrectionSolRoundOne } from '../site/live-correction-lows-sol.ts';
 import { describeLiveDefiners, LIVE_DEFINERS } from './restricted-calls-live.ts';
+import { SET_ANSWERS, VIEW_OF, VIEWS } from './restricted-calls-live-links.ts';
 
 /**
  * One owner-written row per business in the tables the journey leaves
@@ -948,6 +949,7 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_trace' then 'trace'
                  when r.rolname = 'ops_astro_sign_in' then 'sign-in'
                  when r.rolname = 'ops_astro_sign_in_owner' then 'sign-in owner'
+                 when r.rolname = 'ops_astro_link_path' then 'link path'
                  when r.rolcanlogin and not r.rolbypassrls and not r.rolcreaterole
                       and not r.rolcreatedb then 'outsider'
                  else 'unclassified' end as class
@@ -965,7 +967,11 @@ async function roleClasses(
  * the application only reads them. #1277 added the live updates' eight.
  */
 const DEFINERS: readonly string[] = [
+  // #2708: the one read of an ended contact link, and the delete of a record's links, each in
+  // the caller's business, proved in tests/records/live-record-links.test.ts.
+  'contact_link_history(uuid,uuid)',
   'conversation_agent_members_close()',
+  'delete_record_links(uuid[])',
   'enrolment_token_find(text)',
   'factor_login_live_elsewhere(uuid)',
   'handback_reports_append_only()',
@@ -1004,6 +1010,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
   let world: World;
   let callers: Callers;
   let tables: readonly CatalogueTable[];
+  let relations: readonly CatalogueTable[];
   let functions: readonly CatalogueFunction[];
   const executed: string[] = [];
 
@@ -1028,7 +1035,9 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
       if (seeded.length !== 1) throw new Error(`no seed row for ${table}`);
     }
     callers = openCallers(world.db, { own: world.alpha, other: world.bravo });
-    tables = await catalogueTables(world.db.admin);
+    relations = await catalogueTables(world.db.admin);
+    // The one view runs as its owner under the table's row security: walked in its own case.
+    tables = relations.filter((table) => table.kind === 'r');
     functions = await catalogueFunctions(world.db.admin);
   }, 180_000);
 
@@ -1049,10 +1058,12 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
         .filter((name) => name.endsWith('.sql'))
         .toSorted(),
     );
-    expect(tables.map((table) => table.qualified)).toStrictEqual(
+    expect(relations.map((table) => table.qualified)).toStrictEqual(
       Object.keys(APPLICATION_GRANTS).toSorted(),
     );
-    expect(tables.filter((table) => table.kind !== 'r')).toStrictEqual([]);
+    expect(
+      relations.filter((table) => table.kind !== 'r').map((table) => table.qualified),
+    ).toStrictEqual(VIEWS);
     for (const table of tables.filter((each) => each.tenant)) {
       expect({ table: table.qualified, forced: table.forced }).toStrictEqual({
         table: table.qualified,
@@ -1095,6 +1106,9 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // proved in tests/tenancy/sign-in-definers.test.ts.
     expect(classes['sign-in']).toStrictEqual(['ops_astro_sign_in']);
     expect(classes['sign-in owner']).toStrictEqual(['ops_astro_sign_in_owner']);
+    // 20261209013000 (#2708): the links' path owns the live view and its two definers and holds
+    // only record_links, proved in tests/records/live-record-links.test.ts.
+    expect(classes['link path']).toStrictEqual(['ops_astro_link_path']);
     expect(classes['application login']).toContain(world.db.loginRole);
     expect(classes['outsider']).toContain(world.db.restrictedRole);
   });
@@ -1126,6 +1140,39 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     expect(wrong).toStrictEqual([]);
     expect(executed.length).toBe(tables.length * OPERATIONS.length * TABLE_CALLERS.length);
   }, 120_000);
+
+  // The view runs as its owner under its table's row security, so the owner counts and
+  // fingerprints the table it reads, and a write through it that landed would move that table.
+  it('answers every caller on the one view as the contract says, and no write lands', async () => {
+    const wrong: string[] = [];
+    for (const view of relations.filter((table) => table.kind !== 'r')) {
+      const of = VIEW_OF[view.qualified];
+      if (of === undefined) throw new Error(`no table named for the view ${view.qualified}`);
+      // oxlint-disable-next-line no-await-in-loop
+      const [counted] = await world.db.admin.execute<{ readonly n: number }>(
+        `select count(*)::int as n from ${of.table} where business_id = $1 and ${of.holds}`,
+        [world.alpha],
+      );
+      const own = counted?.n ?? 0;
+      if (own === 0) wrong.push(`${view.qualified}\tno own row to read`);
+      for (const operation of OPERATIONS) {
+        for (const caller of TABLE_CALLERS) {
+          // oxlint-disable-next-line no-await-in-loop
+          const before = await fingerprint(world.db.admin, of.table);
+          // oxlint-disable-next-line no-await-in-loop
+          const outcome = await callers.call(caller, statementFor(view, operation), [world.alpha]);
+          // oxlint-disable-next-line no-await-in-loop
+          const after = await fingerprint(world.db.admin, of.table);
+          const expected = expectedOutcome(caller, view, operation, own);
+          const line = `${view.qualified}\t${operation}\t${caller}\t${describeOutcome(outcome)}\town=${String(own)}`;
+          executed.push(line);
+          if (!meets(expected, outcome)) wrong.push(`${line}\texpected ${expected}`);
+          if (before !== after) wrong.push(`${line}\tthe table changed`);
+        }
+      }
+    }
+    expect(wrong).toStrictEqual([]);
+  });
 
   it('grants update column by column only as the contract says, and answers every caller on it', async () => {
     const wrong = await columnUpdateFindings(world.db.admin, callers, TABLE_CALLERS, world.alpha);
@@ -1250,7 +1297,9 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
           caller === 'owner' || (application && APPLICATION_EXECUTES.includes(fn.qualified))
             ? fn.trigger
               ? 'trigger-only'
-              : 'rows 1'
+              : SET_ANSWERS.includes(fn.qualified)
+                ? 'rows 0'
+                : 'rows 1'
             : 'denied';
         const line = `${fn.signature}\tcall\t${caller}\t${describeOutcome(outcome)}`;
         executed.push(line);
@@ -1286,7 +1335,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     const definer = (signature: string): CatalogueFunction | undefined =>
       definers().find((fn) => fn.signature === signature);
 
-    it('are exactly twenty-nine, each with its search path pinned', () => {
+    it('are exactly thirty-one, each with its search path pinned', () => {
       expect(definers().map((fn) => fn.signature)).toStrictEqual(DEFINERS);
       expect(DEFINERS).toStrictEqual(
         expect.arrayContaining(LIVE_DEFINERS.map((fn) => fn.signature)),

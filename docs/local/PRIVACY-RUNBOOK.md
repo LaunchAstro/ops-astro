@@ -152,14 +152,15 @@ by kind. A copy not on the list is a copy the reply missed.
    - a person: their `person_identifiers` rows, then their `people` row;
    - a record: first lock it (`select 1 from records where business_id =
 <business> and id = <record> for update`), so no command writes under it
-     while it goes; then its `record_unique_values` rows, its `record_links`
-     rows (either end), then the `records` row, which takes its search column
-     with it, and its field history (`record_field_changes`, each edited
-     fact's old and new value, #2681). A record other rows still reference
-     (a run's proposals, reservations or leases) is refused by the database;
-     keep it, with the reason recorded, until the copy register's erasure
-     fan-out (C84) is live.
-     So is a client record that holds or once held a Xero contact (a
+     while it goes; then its `record_unique_values` rows, its links (either
+     end, ended ones included) with `select public.delete_record_links(<record
+     ids>)`, since the application holds nothing on `record_links` itself,
+     then the `records` row, which takes its search column with it, and its
+     field history (`record_field_changes`, each edited fact's old and new
+     value, #2681). A record other rows still reference (a run's proposals,
+     reservations or leases) is refused by the database; keep it, with the
+     reason recorded, until the copy register's erasure fan-out (C84) is
+     live. So is a client record that holds or once held a Xero contact (a
      `record_external_ids` or `record_external_id_changes` row, #2643): the
      change log of a money mapping is never deleted on the application's
      connection, and its key to the record refuses the delete, so keep the

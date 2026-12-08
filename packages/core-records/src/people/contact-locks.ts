@@ -74,14 +74,14 @@ export async function lockContact(
   }>(
     `select l.id::text as link_id, l.is_main, l.role, p.display_name as name,
             r.revision::text as revision, r.data
-       from public.record_links l
+       from public.live_record_links l
        join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
        join public.records r on r.business_id = l.business_id and r.id = l.to_record_id
         and r.deleted_at is null
        join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
         and t.key = 'person'
       where l.business_id = $1 and l.link_type = 'contact' and l.from_record_id = $2::uuid
-        and l.to_record_id = $3::uuid and l.ended_at is null and ${NOT_A_MEMBER}
+        and l.to_record_id = $3::uuid and ${NOT_A_MEMBER}
       for update of l, r, p`,
     [tx.businessId, clientId, personId],
   );
@@ -107,14 +107,19 @@ export async function isContactOf(
   personId: string,
   ended: boolean,
 ): Promise<boolean> {
+  // An ended link is seen only through the history function (#2708).
   const rows = await tx.query(
-    `select 1 from public.record_links l
-       -- reads ended links on purpose: with ended, whether the person ever was this client's contact
-       join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
-      where l.business_id = $1 and l.link_type = 'contact' and l.from_record_id = $2::uuid
-        and l.to_record_id = $3::uuid and (l.ended_at is null or $4) and ${NOT_A_MEMBER}
-      limit 1`,
-    [tx.businessId, clientId, personId, ended],
+    ended
+      ? `select 1 from public.contact_link_history($2::uuid, $3::uuid) l
+           join public.people p on p.business_id = $1 and p.id = $3::uuid
+          where ${NOT_A_MEMBER}
+          limit 1`
+      : `select 1 from public.live_record_links l
+           join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
+          where l.business_id = $1 and l.link_type = 'contact' and l.from_record_id = $2::uuid
+            and l.to_record_id = $3::uuid and ${NOT_A_MEMBER}
+          limit 1`,
+    [tx.businessId, clientId, personId],
   );
   return rows.length > 0;
 }

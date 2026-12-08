@@ -278,7 +278,7 @@ withDatabase('WF-1 map revise and view, under review proofs', () => {
     const ticket = await w.create(owner, { title: 'blocked ticket' }, { parentId: parent.id });
     await w.db.app.withBusiness(w.business, async (tx) => {
       await tx.query(
-        `insert into public.record_links
+        `insert into public.live_record_links
         (business_id, id, link_type, from_record_id, to_record_id)
         values ($1, $2, 'blocks', $3, $4)`,
         [w.business, randomUUID(), nested.id, ticket.id],

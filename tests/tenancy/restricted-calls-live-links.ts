@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// #2708's part of the restricted-calls contract (20261209013000): the
+// application holds nothing on `record_links`, reads and writes links through
+// the view `live_record_links`, sees an ended link through
+// `contact_link_history` and deletes a record's links through
+// `delete_record_links`. Gathered with the other parts in
+// `restricted-calls-mandates.ts` and spread into the main lists. Apart from
+// them to keep each under the line limit.
+
+/**
+ * Table grants: nothing on the table, every write and read on the view. The
+ * view runs as `ops_astro_link_path` under the table's row security, so it is
+ * walked in its own case (`restricted-calls.test.ts`), not with the tables.
+ */
+export const LIVE_LINK_GROUPS: readonly (readonly [string, string])[] = [
+  ['', 'record_links'],
+  ['siud', 'live_record_links'],
+];
+
+/** The one view in the schema, the table it reads and the rows of it the view holds. */
+export const VIEW_OF: Readonly<Record<string, { readonly table: string; readonly holds: string }>> =
+  { 'public.live_record_links': { table: 'public.record_links', holds: 'ended_at is null' } };
+
+export const VIEWS: readonly string[] = Object.keys(VIEW_OF);
+
+/** Executed: the history read and the delete of a record's links, both definers. */
+export const LIVE_LINK_EXECUTES: readonly string[] = [
+  'public.contact_link_history',
+  'public.delete_record_links',
+];
+
+/** A granted function answering a set: called with nulls, it answers no row. */
+export const SET_ANSWERS: readonly string[] = ['public.contact_link_history'];
