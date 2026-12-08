@@ -559,6 +559,13 @@ export async function mintPickupChild(
     );
   }
   const collections = request.collections.filter((name) => parent.collections.includes(name));
+  if (collections.length === 0) {
+    return refuse(
+      'DELEGATION_WIDENS',
+      'the launch carries none of the collections this pickup asks for',
+      'ask only for what the launch carries',
+    );
+  }
   return await mintUnder(tx, parent, { ...request, collections }, keys);
 }
 
