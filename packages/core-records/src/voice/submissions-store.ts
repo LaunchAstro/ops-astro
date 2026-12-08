@@ -15,7 +15,7 @@
 
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
-import { CURRENT_VOICE, lockVoiceAnswers } from './answers-store.ts';
+import { CURRENT_VOICE, readVoiceAnswers } from './answers-store.ts';
 import { voiceReadiness, type VoiceAnswers } from './rules.ts';
 
 const NOT_FOUND = refuseCommand(
@@ -70,7 +70,7 @@ export async function submitVoiceQuestionnaire(
   tx: TenantQuery,
   submit: VoiceSubmit,
 ): Promise<VoiceSubmitted> {
-  const held = await lockVoiceAnswers(tx, submit.clientId);
+  const held = await readVoiceAnswers(tx, submit.clientId, { lock: true });
   if (held === undefined) return { ok: false, refusal: NOT_FOUND };
   if (held.archived) return { ok: false, refusal: ARCHIVED };
   const readiness = voiceReadiness(CURRENT_VOICE, held.answers);
