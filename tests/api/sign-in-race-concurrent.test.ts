@@ -254,7 +254,8 @@ describe.skipIf(serverUrl === undefined)('#2717 race: sign-ins at once', () => {
       await post('business', token, {}, OWN_PAGES, '', api),
       await post('business', token, {}, OWN_PAGES, '', api),
     ];
-    noServerError(answers);
+    // The failed ending is an outage (F2): 503, so the page sends it again, and that replay ends it.
+    expect(answers.map((answer) => answer.status)).toEqual([503, 401]);
     expect(await ended(session)).toBe(true);
     expect(logouts()).toBe(1);
     expect(twoSignals(), 'one half-made sign-in, alerted twice').toBe(1);

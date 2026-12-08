@@ -40,6 +40,7 @@ export {
 export {
   endProvisionalSession,
   findSignInBusiness,
+  heldInTwoBusinesses,
   SIGN_IN_ROLE,
   type SignInFound,
   type SignInLookup,

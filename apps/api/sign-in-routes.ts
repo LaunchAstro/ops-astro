@@ -20,6 +20,7 @@ import {
   EXPIRED_FIXES,
   endProvisionalSession,
   findSignInBusiness,
+  heldInTwoBusinesses,
   type Database,
   type SignInFound,
   type SignInLookup,
@@ -146,7 +147,7 @@ export function mountSignInRoutes(api: Hono, options: SignInRouteOptions): void 
       // Nothing claimed: the page may send it again.
       return unavailable(context);
     }
-    if (ended) await signOutAtProvider(options, token);
+    if (ended) await afterEnding(options, lookup, presented, token);
     return context.json({ ok: true });
   });
 }
@@ -182,8 +183,8 @@ async function attemptOf(
 /**
  * Every answer but a business or a code. An outage ends nothing. Otherwise the
  * wrong-password answer, with the half-made sign-in ended where there is
- * nowhere for it to go (D4), the provider asked once, and a login in two
- * businesses reported to the operator by kind alone (D3).
+ * nowhere for it to go (D4). An ending that fails is an outage too, so the page
+ * sends the step again rather than leave the session live.
  */
 async function notFound(
   context: Context,
@@ -194,20 +195,41 @@ async function notFound(
   if (found.found === 'unavailable') return unavailable(context);
   if (found.found !== 'none') return refuse(context, unknownLogin());
   const { sessionId } = attempt.presented;
-  let ended: boolean | undefined;
   if (found.end && sessionId !== undefined) {
+    let ended: boolean;
     try {
       ended = await endProvisionalSession(attempt.lookup, sessionId);
     } catch {
-      ended = undefined;
+      return unavailable(context);
     }
-    if (ended === true) await signOutAtProvider(options, attempt.token);
-  }
-  // Once per half-made sign-in: a replay of an ended one raises nothing more.
-  if (found.twoBusinesses && ended !== false) {
-    options.observe?.({ kind: 'login-in-two-businesses' });
+    if (ended) await afterEnding(options, attempt.lookup, attempt.presented, attempt.token, found);
   }
   return refuse(context, unknownLogin());
+}
+
+/**
+ * What the call that wrote a half-made sign-in's ending does once, whichever
+ * route it came by: the provider's sign-out, and a login in two businesses
+ * reported to the operator by kind alone (D3). A replay, or the other of two
+ * calls at once, wrote nothing and does neither.
+ */
+async function afterEnding(
+  options: SignInRouteOptions,
+  lookup: SignInLookup,
+  presented: VerifiedSubject,
+  token: string,
+  found?: SignInFound,
+): Promise<void> {
+  await signOutAtProvider(options, token);
+  let two = found?.found === 'none' && found.twoBusinesses;
+  if (found === undefined) {
+    try {
+      two = await heldInTwoBusinesses(lookup, presented);
+    } catch {
+      // The ending holds; an outage here loses only the report of this one sign-in.
+    }
+  }
+  if (two) options.observe?.({ kind: 'login-in-two-businesses' });
 }
 
 /** The provider's local sign-out, once the local ending holds; a failure there changes nothing. */

@@ -17,13 +17,25 @@
 //
 // **One business, one transaction.** The admission and the key read run in
 // the one business's transaction, as the application role, under its row
-// security, so no key leaves that a check in the same snapshot refused, and
-// the session rule (`ops.session_refusal`, with its reset window) runs exactly
-// as the door runs it. No business and a refusing business end the half-made
-// sign-in; two businesses are a data error, refused and never picked from.
+// security, and the session rule (`ops.session_refusal`, with its reset
+// window) runs exactly as the door runs it. That transaction first holds, shared,
+// the keys every ending and every command's commit take exclusively, in their
+// order: the business's audit chain, the subject, the session (`holdEnding`,
+// `sessionEndedHeld`). So an ending, a revoked share or a membership change is
+// either committed before the admission reads (and refuses it) or waits until
+// the sign-in has committed, as the door then refuses the token's next call.
+// The login's businesses are asked again once it commits, so a login made in
+// a second business meanwhile gets no key. No business and a refusing business
+// end the half-made sign-in; two businesses are a data error, refused and
+// never picked from.
 
-import { isBusinessId, type AdminConnection, type Database } from '../tenancy/database.ts';
-import { sessionKey } from './ending-keys.ts';
+import {
+  advisoryLock,
+  isBusinessId,
+  type AdminConnection,
+  type Database,
+} from '../tenancy/database.ts';
+import { sessionKey, subjectKey } from './ending-keys.ts';
 import { standingOf, type SecondFactorRule } from './login-resolution.ts';
 import { madeByVerifier, type VerifiedSubject } from './verified-subject.ts';
 
@@ -65,7 +77,8 @@ export async function findSignInBusiness(
   rule: SecondFactorRule,
 ): Promise<SignInFound> {
   if (!madeByVerifier(presented) || presented.provider !== PROVIDER) return REFUSED;
-  if (presented.sessionId === undefined) return REFUSED;
+  const { sessionId } = presented;
+  if (sessionId === undefined) return REFUSED;
   let ids: readonly string[];
   try {
     ids = await businessesOf(lookup, presented);
@@ -75,8 +88,13 @@ export async function findSignInBusiness(
   const [businessId] = ids;
   if (businessId === undefined || !isBusinessId(businessId)) return ENDED;
   if (ids.length > 1) return TWO;
+  let found: SignInFound;
   try {
-    return await database.withBusiness(businessId, async (tx): Promise<SignInFound> => {
+    found = await database.withBusiness(businessId, async (tx): Promise<SignInFound> => {
+      // The endings' keys, shared, before the first read (above).
+      await advisoryLock(tx, tx.businessId.toLowerCase(), 'shared');
+      await advisoryLock(tx, subjectKey(presented.subject), 'shared');
+      await advisoryLock(tx, sessionKey(sessionId), 'shared');
       const standing = await standingOf(tx, presented, rule);
       if ('refused' in standing) {
         if (standing.code === 'AUTH_SECOND_FACTOR_REQUIRED') return { found: 'code', businessId };
@@ -90,9 +108,27 @@ export async function findSignInBusiness(
       );
       return row === undefined ? ENDED : { found: 'business', businessId, key: row.key };
     });
+    if (found.found !== 'business' && found.found !== 'code') return found;
+    // Still the one business, now the admission has committed.
+    const again = await businessesOf(lookup, presented);
+    if (again.length > 1) return TWO;
+    if (again.length === 0 || again[0] !== businessId) return ENDED;
   } catch {
     return UNAVAILABLE;
   }
+  return found;
+}
+
+/**
+ * Whether the verified subject's login is held in more than one business: the
+ * data error a half-made sign-in's ending reports, whichever call wrote it.
+ */
+export async function heldInTwoBusinesses(
+  lookup: SignInLookup,
+  presented: VerifiedSubject,
+): Promise<boolean> {
+  if (!madeByVerifier(presented) || presented.provider !== PROVIDER) return false;
+  return (await businessesOf(lookup, presented)).length > 1;
 }
 
 /** The distinct businesses the subject has a login row in, as the sign-in role. */

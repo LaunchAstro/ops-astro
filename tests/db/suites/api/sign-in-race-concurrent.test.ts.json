@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "sign-ins at once (#2717): two calls on one session end it once, sign out once and report a two-business login once, an ending that fails is retried rather than lost, and a login made in a second business mid-sign-in gets no key"
+}

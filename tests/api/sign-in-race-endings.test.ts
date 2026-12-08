@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { endProviderSession } from '../../packages/core-records/src/identity/sessions.ts';
+import { advisoryLock } from '../../packages/core-records/src/tenancy/database.ts';
 import type { SignInLookup } from '../../packages/core-records/src/identity/sign-in.ts';
 import {
   connect,
@@ -207,6 +208,16 @@ async function client(): Promise<Target> {
   return { subject, ...made, sessionId: randomUUID(), grantId };
 }
 
+/** `text` on the owner connection, with alpha's audit chain held as a command holds it. */
+async function asAWrite(text: string, values: readonly unknown[]): Promise<void> {
+  await world.db.admin.transaction(async (execute) => {
+    await execute('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+      world.alpha.toLowerCase(),
+    ]);
+    await execute(text, values);
+  });
+}
+
 const ENDINGS: Readonly<Record<string, (target: Target) => Promise<void>>> = {
   'access.end (membership, actor and access ending in one act)': async (target) => {
     const result = await executeCommand(world.db.app, world.alpha, world.ada.presented, 'api', {
@@ -216,15 +227,17 @@ const ENDINGS: Readonly<Record<string, (target: Target) => Promise<void>>> = {
     });
     if (isCommandRefusal(result)) throw new Error(`access.end refused: ${JSON.stringify(result)}`);
   },
+  // A write straight to a table, holding the business's audit chain as every command does at
+  // commit (`envelope.ts`) and every ending does (`holdEnding`).
   'membership ended': async (target) => {
-    await world.db.admin.execute(
+    await asAWrite(
       `update public.memberships set active = false, ended_at = now()
         where business_id = $1 and person_id = $2`,
       [world.alpha, target.personId],
     );
   },
   'actor deactivated': async (target) => {
-    await world.db.admin.execute(
+    await asAWrite(
       `update public.actors set active = false, deactivated_at = now()
         where business_id = $1 and id = $2`,
       [world.alpha, target.actorId],
@@ -274,6 +287,7 @@ describe.skipIf(serverUrl === undefined)('#2717 race: sign-in against an ending'
         await client(),
         async (target) => {
           await world.db.app.withBusiness(world.alpha, async (tx) => {
+            await advisoryLock(tx, tx.businessId.toLowerCase());
             await tx.query(
               'update public.grants set revoked_at = now() where business_id = $1 and id = $2',
               [tx.businessId, target.grantId],
@@ -291,6 +305,7 @@ describe.skipIf(serverUrl === undefined)('#2717 race: sign-in against an ending'
       const token = await tokenFor(target.subject, target.sessionId);
       const raced = racedAt(point, async () => {
         await world.db.app.withBusiness(world.alpha, async (tx) => {
+          await advisoryLock(tx, tx.businessId.toLowerCase());
           await tx.query(
             `insert into public.memberships (business_id, id, person_id, role_key, active)
              values ($1, $2, $3, 'member', true)`,
