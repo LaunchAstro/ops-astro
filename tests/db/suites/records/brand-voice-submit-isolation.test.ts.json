@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "brand-voice submit isolation: two businesses and two clients with one grant each, plus a same-business wrong client: through questionnaire.submit and questionnaire.get, on the route and the command line, no submission or snapshot of another is read, counted or written."
+}

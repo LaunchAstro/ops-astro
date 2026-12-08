@@ -104,7 +104,9 @@
 // `answerQuestionnaire` with its request; and the `questionnaire.get` read, which an agent
 // reaches inside a delegation minted for that client's record. One row each in the tables
 // that list every write, every untargeted one, every agent operation or every operation with
-// no expected revision.
+// no expected revision. The twenty-fifth is its submit: `questionnaire.submit`, an untargeted,
+// audited write naming the client in `clientId`, which no agent reaches, to
+// `submitQuestionnaire` with its request.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -420,6 +422,10 @@ vi.mock('../../packages/core-commands/src/commands/questionnaire-answer.ts', asy
   ...(await original<object>()),
   answerQuestionnaire: recorder('answerQuestionnaire'),
 }));
+vi.mock('../../packages/core-commands/src/commands/questionnaire-submit.ts', async (original) => ({
+  ...(await original<object>()),
+  submitQuestionnaire: recorder('submitQuestionnaire'),
+}));
 vi.mock('../../packages/core-commands/src/commands/access-end.ts', async (original) => ({
   ...(await original<object>()),
   endAccessOnSettings: recorder('endAccessOnSettings'),
@@ -620,6 +626,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'record.set_main_contact': ['recordId', 'contactRecordId'],
   'record.set_external_id': ['recordId'],
   'questionnaire.answer': ['clientId'],
+  'questionnaire.submit': ['clientId'],
   'conversation.message': ['conversationId'],
   'conversation.archive': ['conversationId'],
   'conversation.rename': ['conversationId'],
@@ -837,6 +844,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'privacy.set_overseas_service',
   'questionnaire.answer',
   'questionnaire.get',
+  'questionnaire.submit',
   'record.create',
   'record.get',
   'record.link',
@@ -1159,6 +1167,7 @@ const REQUESTS: readonly CommandRequest[] = [
     questionCode: 'q-answer',
     value: { main: 'm-answer', followup: '', note: '' },
   },
+  { command: 'questionnaire.submit', operationId: 'op', clientId: 'c' },
   {
     command: 'client.set_privacy',
     operationId: 'op',
@@ -1514,6 +1523,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'record.unlink': ['recordUnlink', 'request'],
   'record.set_main_contact': ['recordSetMainContact', 'request'],
   'questionnaire.answer': ['answerQuestionnaire', 'request'],
+  'questionnaire.submit': ['submitQuestionnaire', 'request'],
   'access.grant': ['grantOnAccess', 'request'],
   'access.grant_preset': ['grantPresetOnAccess', 'request'],
   'access.revoke': ['revokeGrantOnAccess', 'grant'],

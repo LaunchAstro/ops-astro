@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // A client's own writes (C60 privacy, #2316 site, #2209 archive, #2642 facts, #2644 contact
-// links, #2646 service links, #2643 Xero id, #2715 brand voice answers), spread into
-// `handlers.ts`'s table, which is at its line cap.
+// links, #2646 service links, #2643 Xero id, #2715 brand voice answers, #2716 their submit),
+// spread into `handlers.ts`'s table, which is at its line cap.
 
 import type { Handler } from './handler-types.ts';
 import { setClientArchived } from './client-archive.ts';
@@ -13,6 +13,7 @@ import { recordSetMainContact } from './contact-handlers.ts';
 import { recordLink, recordUnlink } from './service-handlers.ts';
 import { setRecordExternalId } from './record-external-id.ts';
 import { answerQuestionnaire } from './questionnaire-answer.ts';
+import { submitQuestionnaire } from './questionnaire-submit.ts';
 
 export const CLIENT_HANDLERS: {
   readonly [
@@ -27,6 +28,7 @@ export const CLIENT_HANDLERS: {
       | 'record.set_main_contact'
       | 'record.set_external_id'
       | 'questionnaire.answer'
+      | 'questionnaire.submit'
   ]: Handler<K>;
 } = {
   'client.set_privacy': setClientPrivacy,
@@ -39,4 +41,5 @@ export const CLIENT_HANDLERS: {
   'record.set_main_contact': recordSetMainContact,
   'record.set_external_id': setRecordExternalId,
   'questionnaire.answer': answerQuestionnaire,
+  'questionnaire.submit': submitQuestionnaire,
 };

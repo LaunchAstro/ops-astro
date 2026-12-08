@@ -25,7 +25,8 @@ type ClientWrite =
   | 'record.unlink'
   | 'record.set_main_contact'
   | 'record.set_external_id'
-  | 'questionnaire.answer';
+  | 'questionnaire.answer'
+  | 'questionnaire.submit';
 
 export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   // C60: a client's privacy settings.
@@ -45,6 +46,8 @@ export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   'record.set_external_id': atClient('recordId'),
   // #2715: a brand voice answer, under the key asked of that client.
   'questionnaire.answer': atClient('clientId'),
+  // The submit of those answers, under the same key at that client.
+  'questionnaire.submit': atClient('clientId'),
 };
 
 /**

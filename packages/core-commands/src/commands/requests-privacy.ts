@@ -99,6 +99,8 @@ export type PrivacyRequest<E> =
       readonly questionCode: unknown;
       readonly value: unknown;
     } & E)
+  // #2716: the client's brand voice answers submitted, the readiness checked by the store.
+  | ({ readonly command: 'questionnaire.submit'; readonly clientId: string } & E)
   // #2642: a client's facts, each value checked against its field by the store.
   | ({
       readonly command: 'record.update';

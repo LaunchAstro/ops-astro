@@ -254,7 +254,7 @@ export async function voiceDelegation(
 
 /** A brand voice command on the agent path, under a delegation or a bare credential. */
 export const asAgent = async (
-  path: '/questionnaire/get' | '/questionnaire/answer',
+  path: '/questionnaire/get' | '/questionnaire/answer' | '/questionnaire/submit',
   body: Readonly<Record<string, unknown>>,
   delegation?: string,
   token: string = harness.world.agent.token,

@@ -2,7 +2,8 @@
 //
 // #2642's part of the restricted-calls contract (20261208100000): each changed
 // field of a client record, its old and new value, and the one function that
-// installs the client type. Gathered with the other parts in
+// installs the client type. With it, each submission of a client's brand voice
+// questionnaire and its answer snapshot (20261209002000). Gathered with the other parts in
 // `restricted-calls-mandates.ts` and spread into the main lists; the seeds are
 // spread into each suite's own. Apart from them to keep each under the line
 // limit.
@@ -12,6 +13,8 @@ import { randomUUID } from 'node:crypto';
 /** Table grants: a field change is written once and read, never changed or removed. */
 export const CLIENT_RECORD_GROUPS: readonly (readonly [string, string])[] = [
   ['si', 'record_field_changes'],
+  // A brand voice submission is written once and never changed or removed (20261209002000).
+  ['si', 'questionnaire_submissions'],
 ];
 
 /**
@@ -33,6 +36,12 @@ export const CLIENT_RECORD_SEEDS: Readonly<Record<string, string>> = {
        from (select id, revision from public.records where business_id = $1 order by id limit 1) r,
             (select id from public.actors where business_id = $1 order by id limit 1) a
      returning 1`,
+  'public.questionnaire_submissions': `insert into public.questionnaire_submissions
+       (business_id, id, client_id, version, answers, record_revision, submitted_by_actor_id,
+        operation_id)
+     values ($1, gen_random_uuid(), gen_random_uuid(), 'voice-2026-10-22-v5', '{}'::jsonb, 1,
+             gen_random_uuid(), 'restricted-calls-seed')
+     returning 1`,
 };
 
 /** The same at each migration prefix (`restricted-calls-prefixes.test.ts`), foreign keys off. */
@@ -46,6 +55,14 @@ export const CLIENT_RECORD_PREFIX_SEEDS: Readonly<
     new_value: 'Gold',
     revision: 1,
     actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+  },
+  'public.questionnaire_submissions': {
+    client_id: randomUUID(),
+    version: 'voice-2026-10-22-v5',
+    answers: {},
+    record_revision: 1,
+    submitted_by_actor_id: randomUUID(),
     operation_id: 'restricted-calls-seed',
   },
 };

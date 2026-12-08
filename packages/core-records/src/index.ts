@@ -298,3 +298,4 @@ export * from './people/index.ts';
 export * from './services/index.ts';
 export * from './voice/index.ts';
 export * from './voice/answers-store.ts';
+export * from './voice/submissions-store.ts';

@@ -639,6 +639,8 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
           })),
         ],
         ['questionnaire.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
+        // Bravo's client named in an alpha brand voice submit.
+        ['questionnaire.submit', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         ...automationCells(f),
       );
       // AW-05's answers name the task and the run on it. Bravo's run is the
