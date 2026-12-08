@@ -196,4 +196,37 @@ describe.skipIf(serverUrl === undefined)("a client's Xero contact id, pasted by 
     // The grant reaches its own client.
     expect(outcome(await setXero(client.id, contactId(), { token: tiaStepped }))).toEqual(ok);
   });
+
+  // The director's answer to ORCH-2679-RACE-2: the change log of a money id is
+  // append-only for the application, and its record key keeps guarding it, so
+  // a bug that deletes a client record fails instead of taking the log along.
+  it('the application connection cannot delete a kept change, nor the record a Xero id hangs on', async () => {
+    const { world } = harness;
+    const client = await freshClient('Kept Log Clinic');
+    expect(outcome(await setXero(client.id, contactId()))).toEqual(ok);
+    const before = await storedIds();
+    const failure = async (statement: string): Promise<Record<string, unknown>> => {
+      try {
+        await world.db.app.withBusiness(world.alpha, async (tx) => {
+          await tx.query(statement, [world.alpha, client.id]);
+        });
+      } catch (error) {
+        const { code, constraint_name: constraint } = error as Record<string, unknown>;
+        return { code, constraint };
+      }
+      return { code: 'none' };
+    };
+    expect(
+      await failure(
+        'delete from public.record_external_id_changes where business_id = $1 and record_id = $2',
+      ),
+    ).toEqual({ code: '42501', constraint: undefined });
+    const record = await failure('delete from public.records where business_id = $1 and id = $2');
+    expect(record['code']).toBe('23503');
+    expect(['record_external_ids_record_fkey', 'record_external_id_changes_record_fkey']).toContain(
+      record['constraint'],
+    );
+    expect(await storedIds()).toEqual(before);
+    expect(await idChangesOf(client.id)).toHaveLength(1);
+  });
 });

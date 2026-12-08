@@ -87,7 +87,7 @@ const TAKEN = refuseCommand(
   ['sourceId'],
   [
     'That Xero contact is already on another client of this business; one Xero contact maps to one client.',
-    'Check the ContactID, or clear it on the other client first.',
+    'Check the ContactID, or clear it on the other client first, unarchiving that client if it is archived.',
   ],
 );
 
