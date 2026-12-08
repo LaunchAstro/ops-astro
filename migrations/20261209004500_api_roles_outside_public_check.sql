@@ -26,8 +26,12 @@
 -- unless the owner, and the grantor of that privilege, each pass as the
 -- platform's: a superuser the migrating role is no member of, or one of the
 -- named platform owners `supabase_auth_admin`, `supabase_storage_admin`,
--- `supabase_realtime_admin`, `supabase_functions_admin` that the migrating
--- role is no member of in any way. Hosted `postgres` is a member of none of
+-- `supabase_realtime_admin` that the migrating role is no member of in any
+-- way. `supabase_functions_admin` is not named: production has no such role,
+-- and where a named role is absent a migration may make one (through a role
+-- it then drops) and pass as the platform. If database webhooks are turned on
+-- and Supabase makes it, its privileges fail this check and come to review as
+-- one more named line. Hosted `postgres` is a member of none of
 -- them, and may make roles it is then no member of (a role made by a role it
 -- drops), so any other owner is checked; a new platform owner is one
 -- reviewed line here. Two named exceptions:
@@ -65,8 +69,7 @@ begin
       select r.oid from pg_roles r
        where (r.rolsuper
               and not exists (select 1 from unnest(mig) m(x) where pg_has_role(m.x, r.oid, 'member')))
-          or (r.rolname in ('supabase_auth_admin', 'supabase_storage_admin',
-                            'supabase_realtime_admin', 'supabase_functions_admin')
+          or (r.rolname in ('supabase_auth_admin', 'supabase_storage_admin', 'supabase_realtime_admin')
               and not exists (select 1 from unnest(mig) m(x) where pg_has_role(m.x, r.oid, 'member')))),
     reached(role) as (
       select 0::oid
@@ -173,7 +176,9 @@ begin
          and not (p.proowner in (select role from exempt) and g.grantor in (select role from exempt)))
     select found.h into hit from found order by 1 limit 1;
     if hit is not null then
-      raise exception 'an API role may reach public through a privilege outside public: %', hit;
+      raise exception 'an API role may reach public through a privilege outside public: %', hit
+        using hint = 'A privilege the hosted platform made, such as supabase_functions_admin''s once '
+                     'database webhooks are on, is named in this check after review, never let through by default.';
     end if;
   end if;
 
