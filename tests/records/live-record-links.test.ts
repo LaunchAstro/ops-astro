@@ -8,7 +8,9 @@
 // and sees an ended contact link only through `contact_link_history`. Neither
 // shows another business's links. The catalogue says so too: the conformance
 // set names a grant given back, a view that holds ended links and a history
-// function that reaches past the caller's business. Every name is made up.
+// function that reaches past the caller's business, and a role that holds the
+// view's owner. No write through the view makes, changes or returns an ended
+// link. Every name is made up.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -141,6 +143,35 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
     expect(history).toEqual([{ role: 'Reception', ended: true }]);
   });
 
+  it('no write through live_record_links makes, changes or returns an ended link', async () => {
+    const { clientId, ended } = await clientWithAnEndedContact();
+    const [link] = await theWorld().db.admin.execute<{ readonly id: string }>(
+      `select id::text as id from public.record_links
+        where business_id = $1 and from_record_id = $2 and to_record_id = $3`,
+      [theWorld().alpha, clientId, ended],
+    );
+    const writes = [
+      `insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
+       values ($1, '${String(link?.id)}', 'contact', '${clientId}', '${ended}')
+       on conflict (business_id, id) do update set role = live_record_links.role
+       returning id, role, ended_at`,
+      `insert into public.live_record_links
+         (business_id, id, link_type, from_record_id, to_record_id, ended_at, ended_by_actor_id)
+       values ($1, gen_random_uuid(), 'contact', '${clientId}', '${ended}', now(),
+               '${theWorld().ada.actorId}')
+       returning id, role, ended_at`,
+    ];
+    for (const statement of writes) {
+      // oxlint-disable-next-line no-await-in-loop -- each refusal alone, in its own transaction
+      const refused = await inAlpha(async (tx) => await tx.query(statement, [tx.businessId])).then(
+        (rows) => ({ rows }),
+        (error: unknown) => error as { readonly code?: string; readonly detail?: string },
+      );
+      expect(refused, statement).toMatchObject({ code: '44000' });
+      expect(JSON.stringify(refused), statement).not.toContain('Reception');
+    }
+  });
+
   it("another business's links are never read, made, changed or deleted through the view or either function", async () => {
     const { db, bravo, bea } = theWorld();
     const clientId = await clientWithRecord(bravo, bea);
@@ -243,5 +274,11 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
         );
       }),
     ).toEqual(['contact_link_history']);
+    expect(
+      await objects(async (execute) => {
+        await execute('create role planted_link_member nologin');
+        await execute('grant ops_astro_link_path to planted_link_member');
+      }),
+    ).toEqual(['ops_astro_link_path.members']);
   });
 });
