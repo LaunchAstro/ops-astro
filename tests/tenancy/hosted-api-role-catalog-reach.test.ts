@@ -25,6 +25,8 @@ const CHECK = new URL(
   import.meta.url,
 );
 const ROUTE = 'an API role may reach public through a pg_catalog relation the server withholds';
+const VIEW_ROUTE =
+  'an API role may reach public through a view of a pg_catalog relation the server withholds';
 
 /** A planted role's mark: a capital R standing alone or before `_`. */
 const PLANTED = /\bR(?=\b|_)/gu;
@@ -139,10 +141,59 @@ describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog rela
          (select reltoastrelid::regclass from pg_class where oid = 'public.R_big'::regclass)); end $d$`,
       ['pg_toast.pg_toast_', 'public.R_big', 'SELECT', 'PUBLIC'],
     ],
+    [
+      'pg_statistic to a role named like PUBLIC, which the detail quotes',
+      `create role "PUBLIC" nologin; grant select on pg_catalog.pg_statistic to "PUBLIC";
+       grant "PUBLIC" to anon`,
+      ['pg_catalog.pg_statistic: SELECT to "PUBLIC", joined by anon'],
+    ],
   ])('fails the check on %s', async (_, plant, named) => {
     const role = `planted_api_catalog_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     const { message, detail } = await outcome(db, plant.replaceAll(PLANTED, role));
     expect(message).toBe(ROUTE);
+    for (const name of named) expect(detail).toContain(name.replaceAll(PLANTED, role));
+  });
+
+  // A view, materialized view or rule reads as its owner, and hosted `postgres`
+  // is a member of `pg_read_all_data`, so it may read every relation the
+  // server withholds. R stands for it: a role in `pg_read_all_data`.
+  it.each([
+    [
+      'a view elsewhere over pg_statistic, owned by a role that may read it',
+      `create role R nologin; grant pg_read_all_data to R; create schema R_s;
+       create view R_s.v as select starelid, stavalues1::text as v from pg_catalog.pg_statistic;
+       alter view R_s.v owner to R; grant usage on schema R_s to anon; grant select on R_s.v to anon`,
+      ['R_s.v reads pg_catalog.pg_statistic as R'],
+    ],
+    [
+      'a materialized view elsewhere over pg_authid',
+      `create schema R_s;
+       create materialized view R_s.m as select rolname, rolpassword from pg_catalog.pg_authid with no data;
+       grant usage on schema R_s to authenticated; grant select on R_s.m to authenticated`,
+      ['R_s.m reads pg_catalog.pg_authid'],
+    ],
+    [
+      'a rule on a table elsewhere that reads pg_authid',
+      `create schema R_s; create table R_s.t (id int); create table R_s.log (n name);
+       create rule R_r as on insert to R_s.t do also insert into R_s.log select rolname from pg_catalog.pg_authid;
+       grant usage on schema R_s to anon; grant insert on R_s.t to anon`,
+      ['R_s.t reads pg_catalog.pg_authid'],
+    ],
+    [
+      "a public view over pg_statistic's TOAST table",
+      `do $d$ begin execute format('create view public.R_v as select chunk_id from %s',
+         (select reltoastrelid::regclass from pg_class where oid = 'pg_catalog.pg_statistic'::regclass)); end $d$`,
+      ['public.R_v reads pg_toast.pg_toast_'],
+    ],
+    [
+      'a view elsewhere over pg_shadow, a pg_catalog view of password hashes',
+      'create schema R_s; create view R_s.v as select usename, passwd from pg_catalog.pg_shadow',
+      ['R_s.v reads pg_catalog.pg_shadow'],
+    ],
+  ])('fails the check on %s', async (_, plant, named) => {
+    const role = `planted_api_catalog_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const { message, detail } = await outcome(db, plant.replaceAll(PLANTED, role));
+    expect(message).toBe(VIEW_ROUTE);
     for (const name of named) expect(detail).toContain(name.replaceAll(PLANTED, role));
   });
 
@@ -187,6 +238,13 @@ describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog rela
       'create role R nologin; grant select on pg_catalog.pg_statistic to R',
     ],
     ['an API role a member of nothing new', 'create role R nologin; grant anon to R'],
+    [
+      'a view elsewhere over pg_class and pg_stats, which everyone may read',
+      `create schema R_s;
+       create view R_s.v as select c.relname, s.attname from pg_catalog.pg_class c
+         join pg_catalog.pg_stats s on s.tablename = c.relname;
+       grant usage on schema R_s to anon; grant select on R_s.v to anon`,
+    ],
   ])('passes the check on %s', async (_, plant) => {
     const role = `planted_api_catalog_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     const { message } = await outcome(db, plant.replaceAll(PLANTED, role));
