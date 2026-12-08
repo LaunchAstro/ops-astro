@@ -67,9 +67,14 @@ function standIn(record: () => unknown, lost: readonly string[] = []): Stand {
         return Promise.reject(new Error('The connection dropped.'));
       }
       const answer = Object.entries(answers).find(([end]) => path.endsWith(end))?.[1];
-      return Promise.resolve(
-        answer === undefined ? new Response('{}', { status: 404 }) : json(answer()),
-      );
+      try {
+        return Promise.resolve(
+          answer === undefined ? new Response('{}', { status: 404 }) : json(answer()),
+        );
+      } catch (error) {
+        // An answer that throws is one that never came back.
+        return Promise.reject(error instanceof Error ? error : new Error(String(error)));
+      }
     },
   });
   return { client, sent };
@@ -146,6 +151,30 @@ describe("a client record's services on the Clients panel", () => {
     expect(page.text()).toContain('The connection dropped.');
     expect(count(stand, '/record/get')).toBe(records + 1);
     expect(count(stand, '/service/list')).toBe(catalogues + 1);
+  });
+
+  it("a made service whose link's answer and the record's read again are both lost is only linked on the next Make", async () => {
+    let reads = 0;
+    const record = () => {
+      reads += 1;
+      if (reads === 2) throw new Error('The record read dropped.');
+      return recordWith([]);
+    };
+    const stand = standIn(record, ['/record/link']);
+    const page = await opened(stand);
+    await page.type('#service-new', 'Websites');
+    await page.click('[data-client-record] [data-service-make]');
+    await settle();
+    await page.click('[data-client-record] [data-outcome="unavailable"] button');
+    await settle();
+    await page.type('#service-new', 'Websites');
+    await page.click('[data-client-record] [data-service-make]');
+    await settle();
+    expect(count(stand, '/record/create')).toBe(1);
+    const links = stand.sent.filter((each) => each.path.endsWith('/record/link'));
+    expect(links).toHaveLength(2);
+    expect(links[1]?.body['serviceRecordId']).toBe(MADE.recordId);
+    expect(links[1]?.body['operationId']).toBe(links[0]?.body['operationId']);
   });
 
   it("an archived client's record lists its services and offers no service control", async () => {
