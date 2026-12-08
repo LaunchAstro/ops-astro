@@ -239,6 +239,13 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
          select i.dealloc, i.stats_reset, R_s.g() as g from R_s.pg_stat_statements_info() i`,
       'PUBLIC SELECT on R_s.pg_stat_statements_info, owned by',
     ],
+    [
+      'a table owned by a role named supabase_functions_admin, which a migration may make where it is absent',
+      `${TABLE}; create role supabase_functions_admin nologin;
+       alter table R_s.t owner to supabase_functions_admin; grant select on R_s.t to anon;
+       set local session authorization R`,
+      'anon SELECT on R_s.t, owned by supabase_functions_admin',
+    ],
   ])('fails the check on %s', async (_, plant, hit) => {
     const error = await runCheck(db, plant).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
