@@ -15,7 +15,8 @@
 --     `information_schema`, or on a column of one (an owner's own
 --     privileges included);
 --   - default privileges for tables or sequences made later in a schema
---     outside those three;
+--     outside those three, by a role that may make them there (Supabase
+--     sets defaults for `postgres` in `storage`, where it may not);
 --   - any privilege on a large object;
 -- unless the owner, and the grantor of that privilege, each pass as the
 -- platform's: a superuser other than the migrating role, or one of the
@@ -117,6 +118,7 @@ begin
          and n.nspname not in ('public', 'pg_catalog', 'information_schema')
          and g.grantee in (select role from reached)
          and d.defaclrole not in (select role from exempt)
+         and has_schema_privilege(d.defaclrole, n.oid, 'CREATE')
       union all
       select format('%s %s on large object %s, owned by %s',
                     case when g.grantee = 0 then 'PUBLIC' else pg_get_userbyid(g.grantee) end,
