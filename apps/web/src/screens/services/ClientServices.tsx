@@ -78,121 +78,158 @@ function madeId(answer: unknown): string | null {
   return typeof id === 'string' ? id : null;
 }
 
-/** One of the business's services the client does not take, chosen, then linked. */
-function PickService(props: AddProps & { readonly offered: readonly RecordServiceView[] }) {
-  const [picked, setPicked] = useState('');
-  if (props.offered.length === 0) {
+/** The pick's box: the business's services the client does not take, or why there are none. */
+function PickBox(props: {
+  readonly catalogue: ServiceCatalogue | null;
+  readonly taken: readonly RecordServiceView[];
+  readonly picked: string;
+  readonly busy: boolean;
+  readonly onPick: (id: string) => void;
+}): ReactElement {
+  const { catalogue } = props;
+  if (catalogue === null) return <p className="card__sub">Reading the business’s services…</p>;
+  if (!('ok' in catalogue)) return <p className="card__sub">{describeFailure(catalogue)}</p>;
+  const taken = new Set(props.taken.map((service) => service.recordId));
+  const offered = catalogue.value.services.filter((service) => !taken.has(service.recordId));
+  if (offered.length === 0) {
     return <p className="card__sub">The client takes every service the business has.</p>;
   }
   return (
-    <div className="form__actions">
-      <label htmlFor="service-pick">Add a service</label>
-      <select
-        className="tf"
-        id="service-pick"
-        value={picked}
-        disabled={props.write.busy}
-        onChange={(event) => {
-          setPicked(event.target.value);
-        }}
-      >
-        <option value="">Choose a service</option>
-        {props.offered.map((service) => (
-          <option key={service.recordId} value={service.recordId}>
-            {service.name}
-          </option>
-        ))}
-      </select>
-      <button
-        className="btn btn--secondary btn--sm"
-        type="button"
-        data-service-add
-        disabled={props.write.busy || picked === ''}
-        onClick={() => {
-          const body = { recordId: props.clientId, serviceRecordId: picked };
-          props.write.send('record.link', body, () => {
-            setPicked('');
-            props.onChanged();
-          });
-        }}
-      >
-        Add service
-      </button>
-    </div>
+    <select
+      className="tf"
+      id="service-pick"
+      value={props.picked}
+      disabled={props.busy}
+      onChange={(event) => {
+        props.onPick(event.target.value);
+      }}
+    >
+      <option value="">Choose a service</option>
+      {offered.map((service) => (
+        <option key={service.recordId} value={service.recordId}>
+          {service.name}
+        </option>
+      ))}
+    </select>
   );
 }
 
-/** A new name: made once, then linked; a made one whose link was lost is only linked. */
-function MakeService(props: AddProps): ReactElement {
+/**
+ * Add's writes: a picked service linked, or a new name made once and linked;
+ * a made one whose link's answer was lost is only linked on the next press.
+ */
+function useAdd(props: AddProps) {
+  const { write } = props;
+  const [picked, setPicked] = useState('');
   const [name, setName] = useState('');
   const made = useRef(new Map<string, string>());
-  const link = (typed: string, serviceRecordId: string): void => {
-    props.write.send('record.link', { recordId: props.clientId, serviceRecordId }, () => {
-      made.current.delete(typed);
-      setName('');
+  const link = (serviceRecordId: string, done: () => void): void => {
+    write.send('record.link', { recordId: props.clientId, serviceRecordId }, () => {
+      done();
       props.onChanged();
+    });
+  };
+  const addPicked = (): void => {
+    link(picked, () => {
+      setPicked('');
     });
   };
   const make = (): void => {
     const typed = name.trim();
+    const linked = (): void => {
+      made.current.delete(typed);
+      setName('');
+    };
     const known = made.current.get(typed);
     if (known !== undefined) {
-      link(typed, known);
+      link(known, linked);
       return;
     }
-    props.write.send('record.create', { type: 'service', fields: { name: typed } }, (answer) => {
+    write.send('record.create', { type: 'service', fields: { name: typed } }, (answer) => {
       const id = madeId(answer);
       if (id === null) {
         props.onChanged();
         return;
       }
       made.current.set(typed, id);
-      link(typed, id);
+      link(id, linked);
     });
   };
+  return { picked, setPicked, name, setName, addPicked, make };
+}
+
+/** The two boxes: a service to pick, or a new one's name. */
+function AddBoxes(
+  props: Pick<CardProps, 'services' | 'catalogue'> & {
+    readonly add: ReturnType<typeof useAdd>;
+    readonly busy: boolean;
+  },
+): ReactElement {
+  const { add } = props;
   return (
-    <div className="form__actions">
-      <label htmlFor="service-new">New service</label>
-      <input
-        className="tf"
-        id="service-new"
-        value={name}
-        disabled={props.write.busy}
-        onChange={(event) => {
-          setName(event.target.value);
-        }}
-      />
-      <button
-        className="btn btn--secondary btn--sm"
-        type="button"
-        data-service-make
-        disabled={props.write.busy || name.trim() === ''}
-        onClick={make}
-      >
-        Make and add
-      </button>
-    </div>
+    <dl className="tf__grid">
+      <div className="tf__row">
+        <dt className="tf__k">
+          <label htmlFor="service-pick">Add a service</label>
+        </dt>
+        <dd className="clbook__fact">
+          <PickBox
+            catalogue={props.catalogue}
+            taken={props.services}
+            picked={add.picked}
+            busy={props.busy}
+            onPick={add.setPicked}
+          />
+        </dd>
+      </div>
+      <div className="tf__row">
+        <dt className="tf__k">
+          <label htmlFor="service-new">Or a new service</label>
+        </dt>
+        <dd className="clbook__fact">
+          <input
+            className="tf"
+            id="service-new"
+            value={add.name}
+            disabled={props.busy}
+            onChange={(event) => {
+              add.setName(event.target.value);
+            }}
+          />
+        </dd>
+      </div>
+    </dl>
   );
 }
 
 /** Pick from the business's services, once read, or make a new one. */
 function AddArea(props: AddProps & Pick<CardProps, 'services' | 'catalogue'>): ReactElement {
-  const { catalogue } = props;
-  const taken = new Set(props.services.map((service) => service.recordId));
-  let pick: ReactElement;
-  if (catalogue === null) {
-    pick = <p className="card__sub">Reading the business’s services…</p>;
-  } else if ('ok' in catalogue) {
-    const offered = catalogue.value.services.filter((service) => !taken.has(service.recordId));
-    pick = <PickService {...props} offered={offered} />;
-  } else {
-    pick = <p className="card__sub">{describeFailure(catalogue)}</p>;
-  }
+  const add = useAdd(props);
+  const { busy } = props.write;
   return (
-    <>
-      {pick}
-      <MakeService clientId={props.clientId} write={props.write} onChanged={props.onChanged} />
-    </>
+    <div className="taskform" data-service-new-area>
+      <AddBoxes services={props.services} catalogue={props.catalogue} add={add} busy={busy} />
+      <div className="form__actions">
+        <button
+          className="btn btn--secondary btn--sm"
+          type="button"
+          data-service-add
+          disabled={busy || add.picked === ''}
+          onClick={add.addPicked}
+        >
+          Add service
+        </button>
+        <button
+          className="btn btn--secondary btn--sm"
+          type="button"
+          data-service-make
+          disabled={busy || add.name.trim() === ''}
+          onClick={add.make}
+        >
+          Make and add
+        </button>
+      </div>
+    </div>
   );
 }
 
