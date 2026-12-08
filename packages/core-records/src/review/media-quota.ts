@@ -5,7 +5,7 @@
 // same rows. The caller holds the business's chain lock (`judge`, after `standsAfterWaits`), so
 // two starts in one business, from any processes, are counted one after the other. Only a
 // committed start counts: a refused or rolled-back one leaves no row, and a replay runs no handler.
-// The time is read in the statement, after every wait.
+// Each row is timed when written (`insertAsset`), and the count reads the clock after every wait.
 
 import type { MediaUploadLimits } from '../identity/quota.ts';
 import type { TenantQuery } from '../tenancy/database.ts';

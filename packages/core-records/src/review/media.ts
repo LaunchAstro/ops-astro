@@ -152,8 +152,8 @@ async function insertAsset(
     `insert into public.review_media_assets
        (business_id, id, review_id, planned_revision_id, kind, declared_type, declared_bytes,
         declared_codec, declared_digest, object_key, upload_id, created_by_actor_id,
-        created_by_person_id, delegation_id)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+        created_by_person_id, delegation_id, created_at)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, clock_timestamp())`,
     [
       tx.businessId,
       asset.assetId,
