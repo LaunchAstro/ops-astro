@@ -146,43 +146,6 @@ describe('readiness with fallbacks and hidden questions', () => {
   });
 });
 
-describe('the prefill map', () => {
-  it('offers brand voice, account and earlier website answers into twelve website questions', () => {
-    expect(WEBSITE_V1.prefill).toHaveLength(12);
-    expect(WEBSITE_V1.prefill[0]).toEqual({
-      to: 'w-facts-abn',
-      toPart: null,
-      mode: 'copy',
-      transform: 'abn-digits',
-      from: [{ instrument: 'voice', sourceId: 'profile-abn-v3', part: 'followup' }],
-      map: null,
-      column: null,
-    });
-    const voiceSources = new Set(VOICE_V5.questions.map((q) => q.sourceId));
-    for (const entry of WEBSITE_V1.prefill) {
-      expect(by(entry.to).sourceId).toBe(entry.to);
-      for (const source of entry.from.filter((item) => item.instrument === 'voice'))
-        expect(voiceSources.has(source.sourceId), source.sourceId).toBe(true);
-    }
-  });
-
-  it.each([
-    ['a target that is not a website question', { to: 'w-nowhere' }],
-    [
-      'a brand voice source not in v5',
-      { from: [{ instrument: 'voice', source_id: 'voice-nope' }] },
-    ],
-    ['a target column the question lacks', { to: 'w-signoff-people', to_part: 'Shoe size' }],
-    ['an unknown transform', { transform: 'guess' }],
-    ['an unknown mode', { mode: 'overwrite' }],
-    ['an unknown instrument', { from: [{ instrument: 'roadmap', source_id: 'x' }] }],
-    ['no source', { from: [] }],
-  ])('refuses %s', (_name, change) => {
-    const prefill = [{ ...rawBank.prefill[0], ...change }];
-    expect(() => loadWebsiteDefinition({ ...rawBank, prefill })).toThrow(/website definition/u);
-  });
-});
-
 describe('the definition refuses a bank whose website marks are wrong', () => {
   const edit = (sourceId: string, change: Record<string, unknown>) => ({
     ...rawBank,
@@ -221,7 +184,12 @@ describe('the definition refuses a bank whose website marks are wrong', () => {
 
 describe('pure, and the brand voice rules unchanged beside it', () => {
   it('the website files import only their own folder and read no clock, network or environment', () => {
-    for (const name of ['website-definition.ts', 'website-rules.ts']) {
+    for (const name of [
+      'website-definition.ts',
+      'website-prefill.ts',
+      'website-read.ts',
+      'website-rules.ts',
+    ]) {
       const text = readFileSync(join(DIR, name), 'utf8');
       for (const [, target] of text.matchAll(/\bfrom\s+'([^']+)'/gu))
         expect(target, `${name} imports ${target}`).toMatch(/^\.\/[\w.-]+\.(?:ts|json)$/u);

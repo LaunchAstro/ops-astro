@@ -2,9 +2,9 @@
 //
 // The website onboarding questionnaire as content (#2732, spec #2712): the voice app's second
 // client form, `website-2026-11-30-v1` (voice-generator content/website-onboarding-v1.json at
-// 0cef403), copied beside the brand voice bank byte for byte but for one example (a fictional
-// phone and address written in shapes the client-material gate accepts; the digest test names it). It loads through the brand voice
-// loader, so the same shape and cross-reference checks hold and the same show rules read it, and
+// 0cef403), copied beside the brand voice bank byte for byte but for the spans the repository's
+// content gates refuse, which the digest test names. It loads through the brand voice loader, so
+// the same shape and cross-reference checks hold and the same show rules read it, and
 // gains what only this form has: required questions, link questions with their host list,
 // fallback questions that stand in for a link, the section list with minutes, and the prefill map
 // (which brand voice, account and earlier website answers are offered into which question).
@@ -19,6 +19,10 @@ import {
   type VoiceQuestion,
   type VoiceSection,
 } from './definition.ts';
+import { readPrefill, type WebsitePrefill } from './website-prefill.ts';
+import { fail, optionalText, record, rowFieldsOf, text, texts, type Raw } from './website-read.ts';
+
+export type { PrefillInstrument, WebsitePrefill } from './website-prefill.ts';
 
 /** The voice app commit the website bank and its link cases were copied from. */
 export const WEBSITE_V1_SOURCE_COMMIT = '0cef403e2d448a08a369d94f7f50aa1dd387d3fb';
@@ -43,70 +47,12 @@ export interface WebsiteSection extends VoiceSection {
   readonly minutes: number;
 }
 
-export type PrefillInstrument = 'voice' | 'website' | 'account';
-
-export interface WebsitePrefill {
-  /** The website question offered into, by source_id; `toPart` names one of its row fields. */
-  readonly to: string;
-  readonly toPart: string | null;
-  /** `copy` fills a question the client never saved; `show` offers it ("Use this"). */
-  readonly mode: 'copy' | 'show';
-  readonly transform: string;
-  /** The sources in order of preference. */
-  readonly from: readonly {
-    readonly instrument: PrefillInstrument;
-    readonly sourceId: string;
-    readonly part: string | null;
-  }[];
-  readonly map: Readonly<Record<string, string>> | null;
-  readonly column: string | null;
-}
-
 export interface WebsiteDefinition extends VoiceDefinition {
   /** The brand voice version its prefill reads. */
   readonly voiceVersion: string;
   readonly questions: readonly WebsiteQuestion[];
   readonly sections: readonly WebsiteSection[];
   readonly prefill: readonly WebsitePrefill[];
-}
-
-const TRANSFORMS: ReadonlySet<string> = new Set([
-  'text',
-  'abn-digits',
-  'au-address',
-  'ticks-to-rows',
-  'domain',
-  'field',
-]);
-const ACCOUNT_SOURCES: ReadonlySet<string> = new Set(['login-email']);
-
-type Raw = Readonly<Record<string, unknown>>;
-
-function fail(where: string, message: string): never {
-  throw new Error(`website definition: ${where}: ${message}`);
-}
-
-function record(value: unknown, where: string): Raw {
-  if (value === null || typeof value !== 'object' || Array.isArray(value))
-    fail(where, 'is not an object');
-  return value as Raw;
-}
-
-function text(raw: Raw, key: string, where: string, fallback?: string): string {
-  const value = raw[key] ?? fallback;
-  if (typeof value !== 'string') fail(where, `${key} is not text`);
-  return value;
-}
-
-function texts(raw: Raw, key: string, where: string): readonly string[] {
-  const value = raw[key] ?? [];
-  if (!Array.isArray(value) || !value.every((item) => typeof item === 'string'))
-    fail(where, `${key} is not a list of text`);
-  return value as readonly string[];
-}
-
-function optionalText(raw: Raw, key: string, where: string): string | null {
-  return raw[key] === undefined ? null : text(raw, key, where);
 }
 
 function freeze<T>(value: T): T {
@@ -116,9 +62,6 @@ function freeze<T>(value: T): T {
   }
   return value;
 }
-
-const rowFieldsOf = (question: VoiceQuestion): readonly string[] =>
-  question.control.kind === 'repeatable-fields' ? question.control.fields : [];
 
 function readMarks(raw: Raw, question: VoiceQuestion): WebsiteQuestion {
   const where = question.code;
@@ -169,78 +112,6 @@ function readSections(rawBank: Raw, derived: readonly VoiceSection[]): readonly 
       id: text(raw, 'id', section.title),
       intro: text(raw, 'intro', section.title, ''),
       minutes: minutes as number,
-    };
-  });
-}
-
-function readStringMap(raw: Raw, key: string, where: string): Record<string, string> | null {
-  if (raw[key] === undefined) return null;
-  const map = record(raw[key], `${where} ${key}`);
-  if (!Object.values(map).every((value) => typeof value === 'string'))
-    fail(where, `${key} holds a non-text value`);
-  return map as Record<string, string>;
-}
-
-// An entry's sources in order of preference, each one a question or account field that exists.
-function readSources(
-  raw: Raw,
-  where: string,
-  known: (instrument: unknown, sourceId: string) => boolean,
-): WebsitePrefill['from'] {
-  const sources = raw['from'];
-  if (!Array.isArray(sources) || sources.length === 0) fail(where, 'from names no source');
-  return sources.map((item) => {
-    const source = record(item, where);
-    const instrument = source['instrument'];
-    const sourceId = text(source, 'source_id', where);
-    if (!known(instrument, sourceId))
-      fail(where, `source ${String(instrument)} ${sourceId} is unknown`);
-    return {
-      instrument: instrument as PrefillInstrument,
-      sourceId,
-      part: optionalText(source, 'part', where),
-    };
-  });
-}
-
-function readPrefill(
-  rawBank: Raw,
-  questions: readonly WebsiteQuestion[],
-  voice: VoiceDefinition,
-): readonly WebsitePrefill[] {
-  const listed = rawBank['prefill'] ?? [];
-  if (!Array.isArray(listed)) fail('bank', 'prefill is not a list');
-  const website = new Map(questions.map((question) => [question.sourceId, question]));
-  const voiceSources = new Set(voice.questions.map((question) => question.sourceId));
-  return listed.map((entry, index): WebsitePrefill => {
-    const raw = record(entry, `prefill ${index}`);
-    const where = `prefill ${index}`;
-    const to = website.get(text(raw, 'to', where));
-    if (to === undefined) fail(where, `to ${String(raw['to'])} is not a website question`);
-    const toPart = optionalText(raw, 'to_part', where);
-    const column = optionalText(raw, 'column', where);
-    for (const field of [toPart, column])
-      if (field !== null && !rowFieldsOf(to).includes(field))
-        fail(where, `${field} is not a row field of ${to.sourceId}`);
-    const mode = raw['mode'];
-    if (mode !== 'copy' && mode !== 'show') fail(where, 'mode is not copy or show');
-    const transform = text(raw, 'transform', where);
-    if (!TRANSFORMS.has(transform)) fail(where, `transform ${transform} is unknown`);
-    const from = readSources(raw, where, (instrument, sourceId) =>
-      instrument === 'voice'
-        ? voiceSources.has(sourceId)
-        : instrument === 'website'
-          ? website.has(sourceId)
-          : instrument === 'account' && ACCOUNT_SOURCES.has(sourceId),
-    );
-    return {
-      to: to.sourceId,
-      toPart,
-      mode,
-      transform,
-      from,
-      map: readStringMap(raw, 'map', where),
-      column,
     };
   });
 }
