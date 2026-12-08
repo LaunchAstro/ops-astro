@@ -153,6 +153,31 @@ describe.skipIf(serverUrl === undefined)('an agent and a brand voice questionnai
     expect(refused.text).not.toContain('"questionnaire"');
   });
 
+  it('an agent is refused at a client whose delegating person holds questionnaire:read only at another client of the same business, and reaches that other client through no delegation of the first', async () => {
+    const client = await freshClient('Voice Agent Asked');
+    const sibling = await freshClient('Voice Agent Sibling');
+    const person = await clientPerson(sibling.id);
+    expect(
+      outcome(await answer(sibling.id, LINE, said('Sibling Words'), { token: person.token })),
+    ).toEqual(OK);
+    await grantAtClient(tia, sibling.id, 'questionnaire', 'read');
+    const wide = await grantWide(tia, 'questionnaire', 'read');
+    const forClient = await voiceDelegation(client.id, 'voice_asked', ['read'], tia.personId);
+    await lapseGrant(wide);
+
+    const cases = [
+      ['the delegation’s own client', client.id, 'DELEGATION_NARROWED'],
+      ['the sibling the person’s grant reaches', sibling.id, 'DELEGATION_OUT_OF_PURPOSE'],
+    ] as const;
+    for (const [name, clientId, code] of cases) {
+      // oxlint-disable-next-line no-await-in-loop -- one client after another
+      const refused = await asAgent('/questionnaire/get', { clientId }, forClient);
+      expect(outcome(refused), name).toEqual({ status: 403, code });
+      expect(refused.text, name).not.toContain('Sibling Words');
+      expect(refused.text, name).not.toContain(sibling.id);
+    }
+  });
+
   it("outside its delegation an agent reads nothing: another client's, a task's delegation, a standing credential", async () => {
     const client = await freshClient('Voice Agent Mine');
     const other = await freshClient('Voice Agent Other');
