@@ -10,17 +10,20 @@
 -- `authenticated`. Forced row security kept their reads empty, but TRUNCATE
 -- ignores it. So every table, sequence and routine privilege in `public` is
 -- revoked from the three roles, each named in its own statements; the
--- defaults that grant them are withdrawn for the migrating role (and for the
--- platform's own role where the migrating role may); and the two receive
+-- defaults that grant them are withdrawn for the migrating role, in `public`
+-- and for every schema (and for the platform's own role in `public` where the
+-- migrating role may); and the two receive
 -- checks are granted back to `authenticated` where Realtime is installed.
 --
 -- Plain Postgres and the self-hosted server have none of these roles, and the
 -- block does nothing there. The migration fails if an API role may still reach
 -- a `public` table, view, foreign table, sequence, column, function or
--- procedure afterwards, but through the two checks: named on it, itself or
--- through any role it is a member of; through a grant to PUBLIC on a relation
--- or column; as a member of the object's owner; or as a member of a superuser
--- or of a predefined role that reads, writes or maintains every table.
+-- procedure afterwards, but through the two checks: named on it, or on a
+-- relation it inherits from in any schema, itself or through any role it is a
+-- member of; through a grant to PUBLIC on a relation or column; as a member of
+-- the object's owner; as a member of a superuser or of a predefined role that
+-- reads, writes or maintains every table; or through the migrating role's own
+-- defaults, in `public` or for every schema, for objects made later.
 --
 -- It is named to run after every migration on main when it was written, so
 -- its revokes and its check see their objects. An object a later migration
@@ -32,9 +35,9 @@
 -- of, whether the membership is inherited or SET only. The execute Postgres
 -- gives `public` on every new function is each definer's own migration's to
 -- revoke (`tests/tenancy/hosted-definer-grants.test.ts` holds that). The
--- defaults are withdrawn for the role running this migration (and the
--- platform's where it may); an object another role makes in `public` later
--- keeps that role's own.
+-- defaults are withdrawn and checked for the role running this migration (and
+-- withdrawn for the platform's where it may); an object another role makes in
+-- `public` later keeps that role's own.
 
 do $$
 begin
@@ -45,6 +48,9 @@ begin
     alter default privileges in schema public revoke all on tables from anon;
     alter default privileges in schema public revoke all on sequences from anon;
     alter default privileges in schema public revoke all on functions from anon;
+    alter default privileges revoke all on tables from anon;
+    alter default privileges revoke all on sequences from anon;
+    alter default privileges revoke all on functions from anon;
     begin
       alter default privileges for role supabase_admin in schema public
         revoke all on tables from anon;
@@ -63,6 +69,9 @@ begin
     alter default privileges in schema public revoke all on tables from authenticated;
     alter default privileges in schema public revoke all on sequences from authenticated;
     alter default privileges in schema public revoke all on functions from authenticated;
+    alter default privileges revoke all on tables from authenticated;
+    alter default privileges revoke all on sequences from authenticated;
+    alter default privileges revoke all on functions from authenticated;
     begin
       alter default privileges for role supabase_admin in schema public
         revoke all on tables from authenticated;
@@ -81,6 +90,9 @@ begin
     alter default privileges in schema public revoke all on tables from service_role;
     alter default privileges in schema public revoke all on sequences from service_role;
     alter default privileges in schema public revoke all on functions from service_role;
+    alter default privileges revoke all on tables from service_role;
+    alter default privileges revoke all on sequences from service_role;
+    alter default privileges revoke all on functions from service_role;
     begin
       alter default privileges for role supabase_admin in schema public
         revoke all on tables from service_role;
@@ -101,19 +113,25 @@ begin
   end if;
   if exists (
     select 1
-      from (select 'relation' as kind, c.oid::regclass::text as name,
+      from (with recursive rel(oid) as (
+              -- public's relations, and every relation one inherits from in any
+              -- schema: a grant on a parent reaches its children's rows
+              select c.oid
+                from pg_class c join pg_namespace n on n.oid = c.relnamespace
+               where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+              union
+              select i.inhparent from pg_inherits i join rel on rel.oid = i.inhrelid)
+            select 'relation' as kind, c.oid::regclass::text as name,
                    coalesce(c.relacl,
                             acldefault((case when c.relkind = 'S' then 's' else 'r' end)::"char",
                                        c.relowner)) as acl
-              from pg_class c join pg_namespace n on n.oid = c.relnamespace
-             where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+              from pg_class c join rel on rel.oid = c.oid
             union all
             select 'column', c.oid::regclass::text || '.' || quote_ident(t.attname), t.attacl
               from pg_attribute t
               join pg_class c on c.oid = t.attrelid
-              join pg_namespace n on n.oid = c.relnamespace
-             where n.nspname = 'public' and t.attnum > 0 and not t.attisdropped
-               and t.attacl is not null
+              join rel on rel.oid = c.oid
+             where t.attnum > 0 and not t.attisdropped and t.attacl is not null
             union all
             select 'routine', p.oid::regprocedure::text, coalesce(p.proacl, acldefault('f', p.proowner))
               from pg_proc p join pg_namespace n on n.oid = p.pronamespace
@@ -155,6 +173,21 @@ begin
        and p.oid <> r.oid
        and (p.rolsuper or p.rolname in ('pg_read_all_data', 'pg_write_all_data', 'pg_maintain'))
        and pg_has_role(r.oid, p.oid, 'member')
+  ) or exists (
+    -- the migrating role's own defaults, for every schema or for public, still
+    -- giving an API role, a role one is a member of, or PUBLIC (where an API
+    -- role exists) a new table or sequence, or an API role a new routine
+    select 1
+      from pg_default_acl d, aclexplode(d.defaclacl) a
+     where d.defaclrole = (select oid from pg_roles where rolname = current_user)
+       and (d.defaclnamespace = 0
+            or d.defaclnamespace = (select oid from pg_namespace where nspname = 'public'))
+       and ((a.grantee = 0 and d.defaclobjtype in ('r', 'S')
+             and exists (select 1 from pg_roles r
+                          where r.rolname in ('anon', 'authenticated', 'service_role')))
+            or exists (select 1 from pg_roles r
+                        where r.rolname in ('anon', 'authenticated', 'service_role')
+                          and pg_has_role(r.oid, a.grantee, 'member')))
   ) then
     raise exception 'an API role may still reach a public table, sequence or function';
   end if;
