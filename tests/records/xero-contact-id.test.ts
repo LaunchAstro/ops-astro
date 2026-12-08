@@ -229,4 +229,28 @@ describe.skipIf(serverUrl === undefined)("a client's Xero contact id, pasted by 
     expect(await storedIds()).toEqual(before);
     expect(await idChangesOf(client.id)).toHaveLength(1);
   });
+
+  // S2679-1: the change log keeps the command's operation identity exactly as
+  // sent, as record_field_changes does: an operationId is any text, and an
+  // upper-case one stays upper-case.
+  it('the operation id is kept exactly as sent, text or any case, and its resend replays', async () => {
+    const client = await freshClient('Operation Clinic');
+    const first = contactId();
+    const named = `crm-2643-paste-${randomUUID()}`;
+    expect(outcome(await setXero(client.id, first, { operationId: named }))).toEqual(ok);
+    expect(outcome(await setXero(client.id, first, { operationId: named }))).toEqual(ok);
+    const upper = randomUUID().toUpperCase();
+    expect(outcome(await setXero(client.id, contactId(), { operationId: upper }))).toEqual(ok);
+    expect((await idChangesOf(client.id)).map(({ op }) => op)).toEqual([named, upper]);
+  });
+
+  // S2679-2: the change log is keyed by business, then id, like every key on
+  // the two tables, so no business's change row can stand in another's way.
+  it('the change log is keyed by business, then id', async () => {
+    const [key] = await harness.world.db.admin.execute<{ readonly def: string }>(
+      `select pg_get_constraintdef(oid) as def from pg_constraint
+        where conrelid = 'public.record_external_id_changes'::regclass and contype = 'p'`,
+    );
+    expect(key?.def).toBe('PRIMARY KEY (business_id, id)');
+  });
 });

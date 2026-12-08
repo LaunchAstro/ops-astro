@@ -155,7 +155,7 @@ export async function setExternalId(
     `insert into public.record_external_id_changes
        (business_id, record_id, source_system, old_source_id, new_source_id,
         operation_id, changed_by_actor_id)
-     values ($1, $2::uuid, $3, $4, $5, $6::uuid, $7::uuid)`,
+     values ($1, $2::uuid, $3, $4, $5, $6, $7::uuid)`,
     [tx.businessId, set.recordId, set.system, from, to, set.operationId, set.actorId],
   );
   return { ok: true, changed: true, from, to };

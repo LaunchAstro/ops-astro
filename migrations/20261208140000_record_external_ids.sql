@@ -83,11 +83,10 @@ create table public.record_external_id_changes (
   source_system    text        not null,
   old_source_id    text,
   new_source_id    text,
-  operation_id     uuid        not null,
+  operation_id     text        not null,
   changed_by_actor_id uuid     not null,
   changed_at       timestamptz not null default clock_timestamp(),
-  constraint record_external_id_changes_pkey primary key (id),
-  constraint record_external_id_changes_tenant_id_key unique (business_id, id),
+  constraint record_external_id_changes_pkey primary key (business_id, id),
   constraint record_external_id_changes_business_fkey foreign key (business_id, business_id)
     references public.businesses (business_id, id),
   constraint record_external_id_changes_record_fkey foreign key (business_id, record_id)

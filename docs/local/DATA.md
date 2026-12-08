@@ -916,9 +916,10 @@ and one source id to one record of a business per system
 `verified_at` stays null until the Xero connection can check the contact's
 name (#589). Written only by `record.set_external_id`, under the client row's
 lock and, to set one, the source id's own key. `record_external_id_changes`
-keeps each set, replace and clear with its old and new id, the operation, who
-and when; select and insert only, written once. Both tenancy-keyed with the
-restrictive policy.
+keeps each set, replace and clear with its old and new id, the operation (its
+`operationId` exactly as sent, text, as `record_field_changes` keeps it), who
+and when; keyed by business then id; select and insert only, written once.
+Both tenancy-keyed with the restrictive policy.
 
 ## Access endings (0056, C58)
 
