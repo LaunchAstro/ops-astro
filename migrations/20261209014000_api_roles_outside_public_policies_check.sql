@@ -93,6 +93,8 @@ begin
         from (values ('ops_carry_receive'), ('ops_carry_send')) k(policy)
         cross join (values
           ('public.ops_carry_may_join(text)', '9c5cf27c1e16bb14048919d1e3248059'),
+          -- the same with pg_catalog alone on its path, as 20261209014200 sets it
+          ('public.ops_carry_may_join(text)', '1402cbd87e26bc62d755a11caac2d8d4'),
           ('ops.session_refusal(text, uuid, bigint, boolean, boolean, boolean)',
            '237dd3a162c4ae7dc69d2565bf3a7abf'),
           ('ops.session_ended(uuid, text, bigint, integer)', 'ec953d2ac89334daef8ec78887523b74'),
@@ -142,11 +144,13 @@ begin
                                    select 1 from defs x
                                     where x.policy = p.polname
                                       and not exists (
-                                        select 1 from pg_proc f join sigs s on s.fn = f.oid
-                                         where s.sig = x.fn
+                                        select 1 from defs y
+                                          join sigs s on s.sig = y.fn
+                                          join pg_proc f on f.oid = s.fn
+                                         where y.policy = x.policy and y.fn = x.fn
                                            -- pg_get_functiondef refuses aggregates
                                            and case when f.prokind in ('f', 'p')
-                                                    then md5(pg_get_functiondef(f.oid)) end = x.sum))
+                                                    then md5(pg_get_functiondef(f.oid)) end = y.sum))
                                  and not exists (
                                    select 1 from reads t
                                     where t.policy = p.polname
