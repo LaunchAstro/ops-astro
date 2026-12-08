@@ -973,7 +973,8 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at every pre
         .length === 1;
     const activeCallers = CALLERS.filter((caller) => caller !== 'worker' || workerExists);
 
-    const tables = await catalogueTables(db.admin);
+    // The live links view runs as its owner under the table's row security: restricted-calls walks it.
+    const tables = (await catalogueTables(db.admin)).filter((table) => table.kind === 'r');
     const functions = await catalogueFunctions(db.admin);
     const wrong: string[] = [...(await seedPrefix(db.admin, tables, reference, [alpha, bravo]))];
     let calls = 0;
