@@ -79,8 +79,8 @@ export const OWNER_GRANTS: readonly (readonly [string, Action])[] = [
   ['proposal', 'decide'],
   ['docs', 'write'],
   ['docs', 'read'],
-  ['operations', 'manage'],
   ['questionnaire', 'read'],
+  ['operations', 'manage'],
 ];
 
 type Environment = Readonly<Record<string, string | undefined>>;
