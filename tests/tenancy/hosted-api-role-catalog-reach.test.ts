@@ -9,8 +9,10 @@
 // to an API role (`anon`, `authenticated`, `service_role`) or a role one is a
 // member of shows `public`'s rows around every grant and policy on them, and
 // so does a grant to PUBLIC beyond what the server started with
-// (`pg_init_privs`, else the default). Only a superuser can make one, so each
-// case is planted as one, then rolled back.
+// (`pg_init_privs`, else the default). The same holds for a TOAST table, which
+// keeps a row's larger values out of line: `pg_statistic`'s keeps its larger
+// samples, and a `public` table's keeps that table's own. Only a superuser can
+// make one, so each case is planted as one, then rolled back.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -55,8 +57,8 @@ describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog rela
   });
 
   // Plants are lower case: every capital R standing alone or before `_` names
-  // a role made for the case. Each
-  // refusal names the relation (or column) and the role in its detail.
+  // a role (or table) made for the case. Each refusal names the relation (or
+  // column) and the role in its detail.
   it.each([
     [
       'SELECT on pg_statistic to an API role',
@@ -115,6 +117,19 @@ describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog rela
       `set local allow_system_table_mods = on;
        create table pg_catalog.R_t (id int); grant select on pg_catalog.R_t to public`,
       ['pg_catalog.R_t', 'SELECT', 'PUBLIC'],
+    ],
+    [
+      "pg_statistic's TOAST table, which keeps its larger sampled values, to an API role",
+      `do $d$ begin execute format('grant select on %s to anon',
+         (select reltoastrelid::regclass from pg_class where oid = 'pg_catalog.pg_statistic'::regclass)); end $d$`,
+      ['pg_toast.pg_toast_', 'pg_catalog.pg_statistic', 'SELECT', 'anon'],
+    ],
+    [
+      "a public table's TOAST table, which keeps its larger values, to PUBLIC",
+      `create table public.R_big (id int, body text);
+       do $d$ begin execute format('grant select on %s to public',
+         (select reltoastrelid::regclass from pg_class where oid = 'public.R_big'::regclass)); end $d$`,
+      ['pg_toast.pg_toast_', 'public.R_big', 'SELECT', 'PUBLIC'],
     ],
   ])('fails the check on %s', async (_, plant, named) => {
     const role = `planted_api_catalog_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
