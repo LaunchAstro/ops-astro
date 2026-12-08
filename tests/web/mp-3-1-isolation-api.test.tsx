@@ -196,9 +196,12 @@ async function step(heard: readonly Heard[], doing: () => Promise<void>) {
     ]);
   }
   for (const path of paths) {
-    // The stream, and Settings' own-sessions list (C58): an account read, not a
-    // command, that writes nothing; any audit it made fails the loop above.
-    if (path.endsWith('/live') || path.endsWith('/account/sessions/list')) continue;
+    // The stream, its Realtime token where no stream is served (#1277, #2635:
+    // the hub mints one in its place, which this server answers with a bare
+    // 404), and Settings' own-sessions list (C58): none a command, none writes;
+    // any audit one made fails the loop above.
+    const routes = ['/live', '/live/realtime', '/account/sessions/list'];
+    if (routes.some((route) => path.endsWith(route))) continue;
     const command = commandAt(path);
     expect([path, command !== undefined && COMMAND_EFFECTS[command.name]]).toEqual([
       path,
