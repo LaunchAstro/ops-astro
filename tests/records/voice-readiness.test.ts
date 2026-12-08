@@ -114,6 +114,24 @@ describe('the module is pure, so the server and the web use it unchanged', () =>
     }
   });
 
+  it('a file reached through double quotes or a side-effect import is walked and checked too', () => {
+    const planted = mkdtempSync(join(tmpdir(), 'voice-purity-'));
+    try {
+      writeFileSync(
+        join(planted, 'index.ts'),
+        'export * from "./clock.ts";\nimport \'./timer.ts\';\nimport "./store.ts";\n',
+      );
+      writeFileSync(join(planted, 'clock.ts'), 'export const at = Date.now();\n');
+      writeFileSync(join(planted, 'timer.ts'), 'setTimeout(() => null, 1);\n');
+      writeFileSync(join(planted, 'store.ts'), 'import { x } from "../tenancy/database.ts";\n');
+      expect(pureFiles(planted)).toEqual(['clock.ts', 'index.ts', 'store.ts', 'timer.ts']);
+      expect(importProblems(planted)).toEqual(['store.ts imports ../tenancy/database.ts']);
+      expect(globalProblems(planted)).toEqual(['clock.ts', 'timer.ts']);
+    } finally {
+      rmSync(planted, { recursive: true, force: true });
+    }
+  });
+
   it('the loaded definition is frozen, so no caller can change it for another', () => {
     expect(Object.isFrozen(VOICE_V5)).toBe(true);
     expect(Object.isFrozen(VOICE_V5.questions[0])).toBe(true);
@@ -131,20 +149,31 @@ function pureFiles(dir: string): readonly string[] {
   const walk = (name: string): void => {
     if (seen.has(name)) return;
     seen.add(name);
-    const text = readFileSync(join(dir, name), 'utf8');
-    for (const [, target] of text.matchAll(/\bfrom\s+'\.\/([\w.-]+\.ts)'/gu)) {
-      if (target !== undefined) walk(target);
+    for (const target of specifiers(readFileSync(join(dir, name), 'utf8'))) {
+      const own = /^\.\/([\w.-]+\.ts)$/u.exec(target)?.[1];
+      if (own !== undefined) walk(own);
     }
   };
   walk('index.ts');
   return [...seen].toSorted();
 }
 
+/**
+ * Every module a file names statically, in either quote: `import … from`, `export … from` and a
+ * bare side-effect `import '…'`.
+ */
+function specifiers(text: string): readonly string[] {
+  return Array.from(
+    text.matchAll(/\b(?:from|import)\s*(['"])([^'"]+)\1/gu),
+    ([, , target]) => target ?? '',
+  );
+}
+
 /** Each import in a pure file that is not one of its own files or a content file. */
 function importProblems(dir: string): readonly string[] {
   return pureFiles(dir).flatMap((name) => {
     const text = readFileSync(join(dir, name), 'utf8');
-    const outside = Array.from(text.matchAll(/\bfrom\s+'([^']+)'/gu), ([, target]) => target ?? '')
+    const outside = specifiers(text)
       .filter((target) => !/^\.\/[\w.-]+\.(?:ts|json)$/u.test(target))
       .map((target) => `${name} imports ${target}`);
     return /\bimport\s*\(|\brequire\s*\(/u.test(text)
