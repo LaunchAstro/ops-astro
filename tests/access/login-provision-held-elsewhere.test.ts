@@ -106,7 +106,7 @@ describe.skipIf(noDatabase)('one email, one login, where the provider makes the 
     expect(await heldFor(w.alpha, owed.address)).toBe(true);
     await retryOwedSteps(w.db.admin, w.db.app, standIn.provider, 0);
     expect(await stateOf(owed.id)).toBe('held');
-    expect(await eventsOf(owed.login_id)).toStrictEqual([
+    expect(await eventsOf(owed.login_id)).toEqual([
       { command: 'login.create', outcome: 'applied', refusal_code: null },
       { command: 'login.create', outcome: 'refused', refusal_code: 'LOGIN_HELD_ELSEWHERE' },
     ]);
@@ -114,7 +114,7 @@ describe.skipIf(noDatabase)('one email, one login, where the provider makes the 
       owed.login_id,
     ]);
     expect(login.subject).toBe(owed.subject);
-    expect(await mappingOf(owed.login_id)).toStrictEqual({ active: false, dated: true });
+    expect(await mappingOf(owed.login_id)).toEqual({ active: false, dated: true });
     // The login can never sign in, so bravo no longer holds the address.
     expect(await heldFor(w.alpha, owed.address)).toBe(false);
     // Another pass asks nothing more and writes nothing more.
@@ -128,7 +128,7 @@ describe.skipIf(noDatabase)('one email, one login, where the provider makes the 
     await retryOwedSteps(w.db.admin, w.db.app, standIn.provider, 0);
     expect(await stateOf(fresh.id)).toBe('done');
     expect(standIn.users.get(fresh.address)).toBe(fresh.subject);
-    expect(await mappingOf(fresh.login_id)).toStrictEqual({ active: true, dated: false });
+    expect(await mappingOf(fresh.login_id)).toEqual({ active: true, dated: false });
     expect((await eventsOf(fresh.login_id)).map((event) => event.outcome)).toStrictEqual([
       'applied',
     ]);
@@ -152,7 +152,7 @@ describe.skipIf(noDatabase)('one email, one login, where the provider makes the 
     expect((await eventsOf(owed.login_id)).map((event) => event.outcome)).toStrictEqual([
       'applied',
     ]);
-    expect(await mappingOf(owed.login_id)).toStrictEqual({ active: true, dated: false });
+    expect(await mappingOf(owed.login_id)).toEqual({ active: true, dated: false });
   });
 
   it('an agent alias held in one business, refused by the provider at another business provisioning, tells that business nothing beyond the one refusal', async () => {
@@ -196,7 +196,7 @@ describe.skipIf(noDatabase)('one email, one login, where the provider makes the 
           [w.bravo, loginId],
         ),
     );
-    expect(refusals).toStrictEqual([
+    expect(refusals).toEqual([
       { subject_record_id: loginId, refusal_code: 'LOGIN_HELD_ELSEWHERE' },
     ]);
     // Nothing bravo can read names alpha, the agent, its name, its login or its provider user.

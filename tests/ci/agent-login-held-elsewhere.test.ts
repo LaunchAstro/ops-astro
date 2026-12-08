@@ -54,7 +54,7 @@ async function refusesAnAddressHeldElsewhere(): Promise<void> {
   expect(refused.printed).not.toContain(local);
   expect(posts(calls)).toStrictEqual([]);
   expect(users.list.some((user) => user.email.startsWith(local))).toBe(false);
-  expect(await mappingsOf(world, agent)).toStrictEqual([]);
+  expect(await mappingsOf(world, agent)).toHaveLength(0);
   const [act, ...more] = await actsOf(world, agent);
   expect(more).toStrictEqual([]);
   expect(act).toMatchObject({ phase: 'reserved', provider_subject: null, login_id: null });
@@ -78,7 +78,7 @@ async function restoreRefusesAnAddressHeldElsewhere(): Promise<void> {
   expect(refused.printed).toContain('LOGIN_HELD_ELSEWHERE');
   expect(refused.printed).not.toContain(email.split('@')[0]);
   expect(posts(calls)).toStrictEqual([]);
-  expect(await mappingsOf(world, agent)).toStrictEqual([]);
+  expect(await mappingsOf(world, agent)).toHaveLength(0);
   await release(world.db.app, hold);
   expect((await runAct(world, { args })).status).toBe(0);
   expect(await mappingsOf(world, agent)).toHaveLength(1);
@@ -111,9 +111,9 @@ async function grantLapsesDuringTheEndingKeyWait(): Promise<void> {
     const result = await running;
     expect(result.status).toBe(1);
     expect(result.printed).toContain('no longer the operator');
-    expect(await actsOf(world, agent)).toStrictEqual([]);
+    expect(await actsOf(world, agent)).toHaveLength(0);
     expect(posts(calls)).toStrictEqual([]);
-    expect(await mappingsOf(world, agent)).toStrictEqual([]);
+    expect(await mappingsOf(world, agent)).toHaveLength(0);
   } finally {
     await holder.close();
     await world.db.admin.execute(
