@@ -21,16 +21,58 @@ import {
 /** record-link-reads.ts's judgeSql, given in so the two modules do not import each other. */
 export type JudgeSql = (sql: string, found: Found) => void;
 
-/** Every query text a PL/pgSQL function's tree holds. */
-function bodyQueries(tree: unknown, out: string[] = []): string[] {
+/** A query a PL/pgSQL function holds; `dynamic` when it is an expression whose value is run as SQL. */
+interface BodyQuery {
+  readonly query: string;
+  readonly dynamic: boolean;
+}
+
+/** The PL/pgSQL statements that run a string as SQL, and the field holding it. */
+const DYNAMIC: readonly (readonly [string, string])[] = [
+  ['PLpgSQL_stmt_dynexecute', 'query'],
+  ['PLpgSQL_stmt_dynfors', 'query'],
+  ['PLpgSQL_stmt_return_query', 'dynquery'],
+  ['PLpgSQL_stmt_open', 'dynquery'],
+];
+
+/** Every query a PL/pgSQL function's tree holds. */
+function bodyQueries(tree: unknown, out: BodyQuery[] = []): BodyQuery[] {
   if (Array.isArray(tree)) {
     for (const item of tree) bodyQueries(item, out);
   } else if (isTree(tree)) {
     const query = text(child(tree, 'PLpgSQL_expr'), 'query');
-    if (query !== undefined) out.push(query);
+    if (query !== undefined) out.push({ query, dynamic: false });
+    for (const [kind, field] of DYNAMIC) {
+      const run = text(child(child(child(tree, kind), field), 'PLpgSQL_expr'), 'query');
+      if (run !== undefined) out.push({ query: run, dynamic: true });
+    }
     for (const value of Object.values(tree)) bodyQueries(value, out);
   }
   return out;
+}
+
+/** The text a constant expression makes: string literals joined with `||`, or undefined. */
+function fold(node: unknown): string | undefined {
+  const value = text(child(child(node, 'A_Const'), 'sval'), 'sval');
+  if (value !== undefined) return value;
+  const cast = child(node, 'TypeCast');
+  if (cast !== undefined) return fold(cast['arg']);
+  const join = child(node, 'A_Expr');
+  const operator = list(join, 'name').map((each) => text(child(each, 'String'), 'sval'));
+  if (text(join, 'kind') !== 'AEXPR_OP' || operator.join() !== '||') return undefined;
+  const [left, right] = [fold(join?.['lexpr']), fold(join?.['rexpr'])];
+  return left === undefined || right === undefined ? undefined : left + right;
+}
+
+/** The SQL a dynamic statement runs, when its expression folds to one text. */
+function folded(expression: string): string | undefined {
+  try {
+    const stmt = child(list(parseSync(`select ${expression}`), 'stmts')[0], 'stmt');
+    const target = list(child(stmt, 'SelectStmt'), 'targetList');
+    return target.length === 1 ? fold(child(target[0], 'ResTarget')?.['val']) : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 const parses = (sql: string): boolean => {
@@ -48,14 +90,21 @@ const parses = (sql: string): boolean => {
  * PL/pgSQL runs them as.
  */
 function judgeFunction(create: string, judge: JudgeSql, found: (why: string) => void): void {
-  let queries: string[];
+  let queries: BodyQuery[];
   try {
     queries = bodyQueries(parsePlPgSQLSync(create));
   } catch {
     found('a PL/pgSQL body that does not parse');
     return;
   }
-  for (const query of queries.filter((each) => NAMES_TABLE.test(each))) {
+  for (const { query } of queries.filter((each) => each.dynamic)) {
+    const sql = folded(query);
+    if (sql === undefined) found('SQL built at run time that this reader cannot fold to one text');
+    else if (NAMES_TABLE.test(sql)) judge(sql, (_byte, why) => found(`run as SQL: ${why}`));
+  }
+  const run = new Set(queries.filter((each) => each.dynamic).map((each) => each.query));
+  const read = queries.filter((each) => !run.has(each.query) && NAMES_TABLE.test(each.query));
+  for (const { query } of read) {
     const value = query.replace(/^\s*[\w.]+\s*:=/u, '');
     const sql = [query, `select ${value}`].find((each) => parses(each));
     if (sql === undefined) found('a PL/pgSQL query that does not parse');
@@ -101,9 +150,14 @@ export function judgeRun(node: Tree, statement: Statement, judge: JudgeSql, foun
       found(statement.start, `a ${language ?? 'unnamed'} function body this reader does not read`);
     }
   }
-  const run = child(list(child(node, 'DoStmt'), 'args')[0], 'DefElem');
-  const block = text(child(run?.['arg'], 'String'), 'sval');
-  if (block !== undefined && NAMES_TABLE.test(block)) {
+  const args = list(child(node, 'DoStmt'), 'args').map((each) => child(each, 'DefElem'));
+  const arg = (name: string): string | undefined =>
+    text(child(args.find((each) => text(each, 'defname') === name)?.['arg'], 'String'), 'sval');
+  const block = arg('as');
+  const blockLanguage = arg('language') ?? 'plpgsql';
+  if (block !== undefined && NAMES_TABLE.test(block) && blockLanguage !== 'plpgsql') {
+    found(statement.start, `a ${blockLanguage} block this reader does not read`);
+  } else if (block !== undefined && NAMES_TABLE.test(block)) {
     const quote = quoteFor(block);
     const create = `create function pg_temp.block() returns void language plpgsql as ${quote}${block}${quote}`;
     judgeFunction(create, judge, (why) => found(statement.start, why));

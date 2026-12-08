@@ -1,19 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The queries a TypeScript file holds, for record-link-reads.ts (#2673). The
-// file is read with vite's parser; its queries are its strings and templates.
-// A template's parts are resolved to every text they can take: literals,
-// templates, `const`s of the module or of a relative import, a `const`
+// file is read with vite's parser; its queries are its strings, templates
+// and `+` joins. Their parts are resolved to every text they can take:
+// literals, templates, `+`, `const`s of the module or of a relative import
+// (a name bound more than once in a module is never resolved), a `const`
 // object's values, both arms of a conditional, and calls of a `const` arrow
-// function whose body is one of these. A string or template is read as a
-// query when one of its texts names record_links beside a SQL keyword, or
-// when a part sits in a table's place (`from ${...}`) and any text it can
-// take names the table. A query with a part that does not resolve is named
-// when its own text names the table beside a SQL keyword. Its limit: a table
-// named only through a part that does not resolve (a parameter in a table's
-// place) is not seen.
+// function whose body is one of these. A query whose texts name record_links
+// beside a SQL keyword is judged. One with a part that does not resolve is
+// named when its text names the table, or when, with the part replaced by a
+// placeholder, it parses as a query that reads the placeholder as a table.
 
-import { parseSync } from 'vite';
 import {
   child,
   type Found,
@@ -22,61 +19,18 @@ import {
   lineOf,
   list,
   NAMES_TABLE,
+  PART,
   type ReadFile,
   text,
-  type Tree,
 } from './record-link-tree.ts';
-
-type TsNode = Tree & { readonly type: string; readonly start: number; readonly end: number };
+import { isNode, program, type Scope, scopeOf, type TsNode } from './record-link-scope.ts';
 
 const SQL_WORD = /\b(?:select|from|join|delete|update|insert|with|copy|merge|table)\b/iu;
-/** A template's text just before a part, when the part fills a table's place. */
-const TABLE_PLACE = /\b(?:from|join|only|using|update|into|table)\s+(?:[\w"]+\s*\.\s*)?$/iu;
 /** More texts than this from one query and it is named rather than read. */
 const MOST_TEXTS = 64;
 
-const isNode = (value: unknown): value is TsNode =>
-  isTree(value) && typeof value['type'] === 'string' && typeof value['start'] === 'number';
-
 /** A part of a query this reader cannot resolve, by what it is. */
 const unresolved = (what: string): Error => Object.assign(new Error(what), { name: 'Unresolved' });
-
-/** A module's top-level constants and its relative named imports. */
-interface Scope {
-  readonly constants: ReadonlyMap<string, TsNode>;
-  readonly imports: ReadonlyMap<string, { readonly path: string; readonly name: string }>;
-}
-
-function program(file: string, source: string): TsNode | undefined {
-  const parsed = parseSync(file, source, { lang: file.endsWith('x') ? 'tsx' : 'ts' });
-  return parsed.errors.length > 0 ? undefined : (parsed.program as unknown as TsNode);
-}
-
-function scopeOf(file: string, tree: TsNode): Scope {
-  const constants = new Map<string, TsNode>();
-  const imports = new Map<string, { path: string; name: string }>();
-  for (const statement of list(tree, 'body')) {
-    const exported = text(statement, 'type') === 'ExportNamedDeclaration';
-    const declaration = exported ? child(statement, 'declaration') : statement;
-    if (text(declaration, 'kind') === 'const') {
-      for (const each of list(declaration, 'declarations')) {
-        const name = text(child(each, 'id'), 'name');
-        const init = child(each, 'init');
-        if (name !== undefined && isNode(init)) constants.set(name, init);
-      }
-    }
-    const from = text(child(statement, 'source'), 'value');
-    if (text(statement, 'type') === 'ImportDeclaration' && from?.startsWith('.') === true) {
-      const path = new URL(from, `file:///${file}`).pathname.slice(1);
-      for (const specifier of list(statement, 'specifiers')) {
-        const local = text(child(specifier, 'local'), 'name');
-        const name = text(child(specifier, 'imported'), 'name');
-        if (local !== undefined && name !== undefined) imports.set(local, { path, name });
-      }
-    }
-  }
-  return { constants, imports };
-}
 
 /** Resolves a module's parts, reading the modules it imports from through `read`. */
 class Resolver {
@@ -112,6 +66,14 @@ class Resolver {
       return this.named(text(node, 'name') ?? '', scope, bound, depth);
     if (node.type === 'MemberExpression') return this.member(node, scope, depth);
     if (node.type === 'CallExpression') return this.call(node, scope, bound, depth);
+    if (node.type === 'BinaryExpression' && node['operator'] === '+') {
+      const [left, right] = [node['left'], node['right']].map((side) =>
+        this.texts(side, scope, bound, depth + 1),
+      );
+      const joined = (left ?? []).flatMap((head) => (right ?? []).map((tail) => head + tail));
+      if (joined.length > MOST_TEXTS) throw unresolved('too many texts');
+      return joined;
+    }
     if (node.type === 'TSAsExpression' || node.type === 'TSSatisfiesExpression') {
       return this.texts(node['expression'], scope, bound, depth + 1);
     }
@@ -153,11 +115,13 @@ class Resolver {
 
   /** A `const` of this module, or one a relative import names, with the module it lives in. */
   private constant(name: string, scope: Scope): { node: TsNode; scope: Scope } | undefined {
+    if (scope.bindings.get(name) !== 1) return undefined;
     const node = scope.constants.get(name);
     if (node !== undefined) return { node, scope };
     const imported = scope.imports.get(name);
     const target = imported === undefined ? undefined : this.scope(imported.path);
-    const exported = imported === undefined ? undefined : target?.constants.get(imported.name);
+    const once = imported !== undefined && target?.bindings.get(imported.name) === 1;
+    const exported = once ? target?.constants.get(imported.name) : undefined;
     return target === undefined || exported === undefined
       ? undefined
       : { node: exported, scope: target };
@@ -215,19 +179,46 @@ class Resolver {
   }
 }
 
-/** Whether a template has a part in a table's place. */
-function fillsTablePlace(node: TsNode): boolean {
-  const quasis = list(node, 'quasis').slice(0, -1);
-  return quasis.some((quasi) => TABLE_PLACE.test(text(child(quasi, 'value'), 'cooked') ?? ''));
+/** The direct parts of a template or a `+`: what a sketch puts a placeholder for. */
+function partsOf(node: TsNode): readonly unknown[] {
+  return node.type === 'TemplateLiteral'
+    ? list(node, 'expressions')
+    : [node['left'], node['right']];
 }
 
-/** Every string literal and outermost template of a tree; a template's parts are resolved, not walked. */
+/**
+ * The texts a query can take with each direct part that does not resolve
+ * replaced by a placeholder name (`__part0`, ...), so it can still be parsed
+ * to see what such a part fills.
+ */
+function sketches(node: TsNode, resolver: Resolver, scope: Scope): string[] {
+  const parts = partsOf(node).map((part, i) => {
+    try {
+      return resolver.texts(part, scope, new Map());
+    } catch {
+      return [`${PART}${i}`];
+    }
+  });
+  if (node.type === 'BinaryExpression') {
+    return (parts[0] ?? []).flatMap((head) => (parts[1] ?? []).map((tail) => head + tail));
+  }
+  const quasis = list(node, 'quasis').map((quasi) => text(child(quasi, 'value'), 'cooked') ?? '');
+  let out = [quasis[0] ?? ''];
+  for (const [i, texts] of parts.entries()) {
+    out = out.flatMap((head) => texts.map((each) => head + each + (quasis[i + 1] ?? '')));
+    if (out.length > MOST_TEXTS) return out.slice(0, MOST_TEXTS);
+  }
+  return out;
+}
+
+/** Every string literal, outermost template and outermost `+` of a tree; their parts are resolved, not walked. */
 function strings(node: unknown, out: TsNode[] = []): TsNode[] {
   if (Array.isArray(node)) {
     for (const item of node) strings(item, out);
     return out;
   }
-  if (isNode(node) && node.type === 'TemplateLiteral') {
+  const joined = isNode(node) && node.type === 'BinaryExpression' && node['operator'] === '+';
+  if (isNode(node) && (node.type === 'TemplateLiteral' || joined)) {
     out.push(node);
     return out;
   }
@@ -245,6 +236,7 @@ export function judgeTypeScript(
   source: string,
   read: ReadFile,
   judge: (sql: string, found: Found) => void,
+  tableUnknown: (sql: string) => boolean,
 ): KeptRead[] {
   const tree = program(file, source);
   if (tree === undefined) {
@@ -253,20 +245,28 @@ export function judgeTypeScript(
       : [];
   }
   const resolver = new Resolver(read);
-  const scope = resolver.scope(file, source) ?? { constants: new Map(), imports: new Map() };
+  const scope = resolver.scope(file, source) ?? {
+    constants: new Map(),
+    imports: new Map(),
+    bindings: new Map(),
+  };
   const found = new Set<string>();
   for (const node of strings(tree)) {
     const own = source.slice(node.start, node.end);
-    const tablePlace = node.type === 'TemplateLiteral' && fillsTablePlace(node);
-    if (!NAMES_TABLE.test(own) && !tablePlace) continue;
+    if (!SQL_WORD.test(own) && !NAMES_TABLE.test(own)) continue;
     const line = lineOf(source, node.start);
     let texts: string[];
     try {
       texts = resolver.texts(node, scope, new Map());
     } catch (error) {
-      if (!NAMES_TABLE.test(own) || !SQL_WORD.test(own)) continue;
+      if (node.type === 'Literal' || !SQL_WORD.test(own)) continue;
       const part = error instanceof Error && error.name === 'Unresolved' ? error.message : 'a part';
-      found.add(`${file}:${line}\ta query built from ${part}, which this reader cannot resolve`);
+      const drafts = sketches(node, resolver, scope);
+      if (NAMES_TABLE.test(own) || drafts.some((each) => NAMES_TABLE.test(each))) {
+        found.add(`${file}:${line}\ta query built from ${part}, which this reader cannot resolve`);
+      } else if (drafts.some((each) => tableUnknown(each))) {
+        found.add(`${file}:${line}\ta table named by ${part}, which this reader cannot resolve`);
+      }
       continue;
     }
     for (const sql of texts.filter((each) => NAMES_TABLE.test(each) && SQL_WORD.test(each))) {

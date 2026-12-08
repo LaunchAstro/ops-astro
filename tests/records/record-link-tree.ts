@@ -18,6 +18,8 @@ export type Found = (byte: number, why: string) => void;
 export type Tree = Readonly<Record<string, unknown>>;
 
 export const TABLE = 'record_links';
+/** The name a sketch gives a part it cannot resolve (record-link-strings.ts). */
+export const PART = '__part';
 export const NAMES_TABLE: RegExp = /\brecord_links\b/iu;
 
 export const isTree = (value: unknown): value is Tree =>

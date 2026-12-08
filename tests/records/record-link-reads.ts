@@ -19,11 +19,14 @@
 // Anything else is named: the test under NOT, OR, CASE or a subquery, in a
 // select list, or in the ON of an outer join's kept side; renamed columns; a
 // statement that does not parse; a query built from a part this reader
-// cannot resolve. As a cross-check, every FROM or JOIN of record_links that
-// the SQL scanner sees must be a read the walker judged.
+// cannot resolve. An update or delete that returns rows reads its target.
+// As a cross-check, every range of record_links anywhere in a statement must
+// be a read the walk judged or a write's or a definition's own target, so a
+// shape the walk does not know is named, never passed.
 
 import { loadModule, parseSync, scanSync } from 'libpg-query';
 import { judgeRun, type Statement } from './record-link-bodies.ts';
+import { isLinks, rangesOfTable, tableUnknown } from './record-link-places.ts';
 import { judgeTypeScript } from './record-link-strings.ts';
 import {
   charOffset,
@@ -52,35 +55,44 @@ const ON_PURPOSE = /^--\s*reads ended links on purpose:\s*\S/u;
 const KEEPS =
   'can return an ended link: no top-level `ended_at is null`, no never-ending type, no marker';
 
-/** A record_links range in a FROM, and the ON conditions that filter every row it gives. */
+/**
+ * A record_links range and the ON conditions that filter every row it gives.
+ * `hidden` when a join alias above it renames its columns: the select's
+ * WHERE then cannot name them, so only the ONs inside that join count.
+ */
 interface Range {
   readonly node: Tree;
   readonly filters: readonly unknown[];
   readonly lone: boolean;
+  readonly hidden: boolean;
 }
-
-const isLinks = (node: Tree | undefined): node is Tree =>
-  node !== undefined &&
-  text(node, 'relname') === TABLE &&
-  (text(node, 'schemaname') ?? 'public') === 'public' &&
-  text(node, 'catalogname') === undefined;
 
 /**
  * The record_links ranges under one FROM item, each with the ON conditions
  * that filter it: an inner join's ON filters both sides, a left join's only
  * the side it nulls, a right join's its left side, and a full join's neither.
+ * A sampled range is the range it samples.
  */
-function rangesIn(item: unknown, filters: readonly unknown[], out: Range[], lone: boolean): void {
-  const range = child(item, 'RangeVar');
-  if (isLinks(range)) out.push({ node: range, filters, lone });
+function rangesIn(
+  item: unknown,
+  filters: readonly unknown[],
+  out: Range[],
+  shape: { readonly lone: boolean; readonly hidden: boolean },
+): void {
+  const sampled = child(child(item, 'RangeTableSample')?.['relation'], 'RangeVar');
+  const range = child(item, 'RangeVar') ?? sampled;
+  if (isLinks(range)) out.push({ node: range, filters, ...shape });
   const join = child(item, 'JoinExpr');
   if (join === undefined) return;
+  const aliased = join['alias'] !== undefined;
+  const above = aliased ? [] : filters;
   const on = join['quals'] === undefined ? [] : [join['quals']];
   const kind = text(join, 'jointype');
-  const left = kind === 'JOIN_INNER' || kind === 'JOIN_RIGHT' ? [...filters, ...on] : filters;
-  const right = kind === 'JOIN_INNER' || kind === 'JOIN_LEFT' ? [...filters, ...on] : filters;
-  rangesIn(join['larg'], left, out, false);
-  rangesIn(join['rarg'], right, out, false);
+  const left = kind === 'JOIN_INNER' || kind === 'JOIN_RIGHT' ? [...above, ...on] : above;
+  const right = kind === 'JOIN_INNER' || kind === 'JOIN_LEFT' ? [...above, ...on] : above;
+  const inner = { lone: false, hidden: shape.hidden || aliased };
+  rangesIn(join['larg'], left, out, inner);
+  rangesIn(join['rarg'], right, out, inner);
 }
 
 /** A condition's top-level AND conjuncts: nested ANDs flattened, nothing under NOT or OR. */
@@ -100,7 +112,10 @@ function isColumn(node: unknown, range: Range, column: string): boolean {
   if (qualifier === '') return range.lone;
   const alias = text(child(range.node, 'alias'), 'aliasname');
   if (alias !== undefined) return qualifier === alias;
-  return qualifier === TABLE || qualifier === `public.${TABLE}`;
+  const written = ['catalogname', 'schemaname', 'relname'].map((key) => text(range.node, key));
+  return (
+    qualifier === TABLE || qualifier === written.filter((word) => word !== undefined).join('.')
+  );
 }
 
 /** A string literal, bare or cast. */
@@ -147,7 +162,8 @@ function keepsEnded(sql: string, range: Range, where: unknown): string | undefin
   if (list(child(range.node, 'alias'), 'colnames').length > 0) {
     return 'renames the columns of record_links, so its ended_at cannot be told';
   }
-  const all = [where, ...range.filters].flatMap((condition) => conjuncts(condition));
+  const conditions = range.hidden ? range.filters : [where, ...range.filters];
+  const all = conditions.flatMap((condition) => conjuncts(condition));
   const live = all.some((conjunct) => {
     const test = child(conjunct, 'NullTest');
     return text(test, 'nulltesttype') === 'IS_NULL' && isColumn(test?.['arg'], range, 'ended_at');
@@ -157,6 +173,21 @@ function keepsEnded(sql: string, range: Range, where: unknown): string | undefin
     return types !== undefined && !types.includes(ENDING_TYPE);
   });
   return live || confined || markedOnPurpose(sql, range) ? undefined : KEEPS;
+}
+
+/** A merge from record_links or a copy out of it reads every link: named outright. */
+function judgeWhole(node: Tree, found: Found, seen: number[]): void {
+  const source = child(child(node, 'MergeStmt')?.['sourceRelation'], 'RangeVar');
+  if (isLinks(source)) {
+    seen.push(location(source));
+    found(location(source), 'a merge from every link');
+  }
+  const copy = child(node, 'CopyStmt');
+  const copied = child(copy, 'relation');
+  if (copy !== undefined && copy['is_from'] !== true && isLinks(copied)) {
+    seen.push(location(copied));
+    found(location(copied), 'a copy out of every link');
+  }
 }
 
 /** Visit every node of one statement, judging each read and each body or string it runs. */
@@ -186,40 +217,26 @@ function visit(
   for (const [stmt, from] of bodies) {
     const items = list(stmt, from);
     const ranges: Range[] = [];
-    for (const item of items) rangesIn(item, [], ranges, items.length === 1);
+    for (const item of items)
+      rangesIn(item, [], ranges, { lone: items.length === 1, hidden: false });
+    // An update or delete that returns rows reads its own target too.
+    const target = child(stmt, 'relation');
+    const returning = [
+      ...list(stmt, 'returningList'),
+      ...list(child(stmt, 'returningClause'), 'exprs'),
+    ];
+    if (isLinks(target) && returning.length > 0) {
+      ranges.push({ node: target, filters: [], lone: items.length === 0, hidden: false });
+    }
     for (const range of ranges) {
       seen.push(location(range.node));
       const why = keepsEnded(sql, range, stmt?.['whereClause']);
       if (why !== undefined) found(location(range.node), why);
     }
   }
-  const source = child(child(node, 'MergeStmt')?.['sourceRelation'], 'RangeVar');
-  if (isLinks(source)) found(location(source), 'a merge from every link');
-  const copy = child(node, 'CopyStmt');
-  const copied = child(copy, 'relation');
-  if (copy !== undefined && copy['is_from'] !== true && isLinks(copied)) {
-    found(location(copied), 'a copy out of every link');
-  }
+  judgeWhole(node, found, seen);
   judgeRun(node, statement, judgeSql, found);
   for (const each of Object.values(node)) visit(sql, each, statement, found, seen);
-}
-
-/** The FROM and JOIN reads of record_links the scanner sees in a SQL text (a delete's target left out). */
-function scannedReads(sql: string): number[] {
-  const tokens = scanSync(sql).tokens.filter(
-    (token) => token.tokenName !== 'SQL_COMMENT' && token.tokenName !== 'C_COMMENT',
-  );
-  const at: number[] = [];
-  for (const [i, token] of tokens.entries()) {
-    const word = token.text.toLowerCase();
-    if ((word === 'from' || word === 'join') && tokens[i - 1]?.text.toLowerCase() !== 'delete') {
-      const name = tokens.slice(i + 1, i + 4).map((each) => each.text.toLowerCase());
-      const bare = name[0] === TABLE && name[1] !== '.';
-      const qualified = name[0] === 'public' && name[1] === '.' && name[2] === TABLE;
-      if (bare || qualified) at.push(tokens[i + 1]?.start ?? token.start);
-    }
-  }
-  return at;
 }
 
 /** Judge every statement of one SQL text; each finding is a byte offset into it. */
@@ -241,8 +258,11 @@ export function judgeSql(sql: string, found: Found): void {
     const statement = { start, text: bytes.subarray(start, end).toString('utf8') };
     visit(sql, child(each, 'stmt'), statement, found, seen);
   }
-  for (const byte of scannedReads(sql)) {
-    if (!seen.includes(byte)) found(byte, 'a read of record_links this reader could not place');
+  const ranges = rangesOfTable(stmts);
+  for (const byte of ranges.all) {
+    if (!seen.includes(byte) && !ranges.placed.includes(byte)) {
+      found(byte, 'a read of record_links this reader could not place');
+    }
   }
 }
 
@@ -262,7 +282,7 @@ export function readsKeepingEnded(
 ): KeptRead[] {
   if (!file.endsWith('.sql')) {
     if (!/record_links|\$\{/iu.test(source)) return [];
-    return judgeTypeScript(file, source, read, judgeSql);
+    return judgeTypeScript(file, source, read, judgeSql, tableUnknown);
   }
   if (!/record_links/iu.test(source)) return [];
   const found: KeptRead[] = [];
