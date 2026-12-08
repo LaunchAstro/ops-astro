@@ -1,20 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Sol's rounds 1 and 2 on #2752 (#2717): S2752-2 (twice: a long wait, then a
-// short one) and S2752-3, each Sol's own failing scenario as a named test.
-// S2752-1 and S2752-4 are in sign-in-code-step.test.ts.
+// Sol's rounds 1 to 3 on #2752 (#2717): S2752-2 (twice: a long wait, then a
+// short one), S2752-3 and S2752-7, each Sol's own failing scenario as a named
+// test. S2752-1 and S2752-4 are in sign-in-code-step.test.ts.
 
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { connectAsAdmin, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import type { SignInLookup } from '../../packages/core-records/src/identity/sign-in.ts';
-import { serverUrl } from '../acceptance/world.ts';
+import { personPath, serverUrl } from '../acceptance/world.ts';
 import { addClient } from '../commands/fixture.ts';
 import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
 import {
+  api,
   build,
   ended,
+  endingsBackdated,
   memberIn,
   OWN_PAGES,
   post,
@@ -90,6 +92,48 @@ function watchingTheChain(
       };
     },
   });
+}
+
+/** A business call that holds the business's chain until `release`, as every command does at commit. */
+async function holdingTheChain(blocker: ReturnType<typeof connectAsAdmin>): Promise<{
+  readonly release: () => void;
+  readonly held: Promise<void>;
+}> {
+  let release: () => void = waitsForNothing;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let locked: () => void = waitsForNothing;
+  const holding = new Promise<void>((resolve) => {
+    locked = resolve;
+  });
+  const held = blocker.transaction(async (execute) => {
+    await execute('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+      world.alpha.toLowerCase(),
+    ]);
+    locked();
+    await released;
+  });
+  await holding;
+  return { release, held };
+}
+
+/** The subject's factor, enrolled and verified through the API, as the person does it. */
+async function verifyFactorOf(subject: string): Promise<void> {
+  const token = await tokenFor(subject);
+  for (const step of ['enrol', 'verify'] as const) {
+    // oxlint-disable-next-line no-await-in-loop -- enrol, then verify
+    const response = await api.fetch(
+      new Request(`http://api.test${personPath('alpha', `/account/factor/${step}`)}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify(step === 'enrol' ? {} : { code: '123456' }),
+      }),
+    );
+    expect(response.status, `factor ${step}`).toBe(200);
+  }
+  // The factor change ends the sessions it was made in; later tokens are new ones.
+  await endingsBackdated(subject);
 }
 
 /** How long until the subject's one share lapses, by the database's clock, in ms. */
@@ -209,6 +253,51 @@ describe.skipIf(serverUrl === undefined)('Sol round 1 on #2752', () => {
       const answer = await pending;
       expect(answer.body['key'], 'the share lapsed during the wait').toBeUndefined();
       expect(answer.status).toBe(401);
+    } finally {
+      await blocker.close();
+    }
+  });
+
+  it('Sol proof, round 3, criterion 4: a sole share that lapses while a client with a verified factor waits for the business asks for no code and ends the half-made sign-in', async () => {
+    const subject = await clientWithShareLapsing(60);
+    await verifyFactorOf(subject);
+    await world.db.admin.execute(
+      `update public.grants set expires_at = clock_timestamp() + interval '1 second'
+        where subject_id in (select m.person_id from public.person_logins m
+                               join public.logins l
+                                 on l.business_id = m.business_id and l.id = m.login_id
+                              where l.subject = $1)`,
+      [subject],
+    );
+    const url = new URL(process.env['DATABASE_ADMIN_URL'] ?? '');
+    url.pathname = `/${world.db.name}`;
+    const blocker = connectAsAdmin(url.toString(), { source: 'sol-2752-7' });
+    try {
+      const { release, held } = await holdingTheChain(blocker);
+      let reached: () => void = waitsForNothing;
+      const atTheChain = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const session = randomUUID();
+      const token = await tokenFor(subject, session);
+      const pending = post(
+        'business',
+        token,
+        {},
+        OWN_PAGES,
+        '',
+        build(world.db.admin, watchingTheChain(reached)),
+      );
+      await atTheChain;
+      await delay(2000);
+      release();
+      await held;
+      const answer = await pending;
+      expect(
+        [answer.status, answer.body['code'], answer.body['answer']],
+        'the share lapsed while the admission waited: no code asked for',
+      ).toEqual([401, 'AUTH_UNKNOWN_LOGIN', undefined]);
+      expect(await ended(session), 'the half-made sign-in is ended').toBe(true);
     } finally {
       await blocker.close();
     }

@@ -112,26 +112,31 @@ export async function findSignInBusiness(
 const ADMISSION_ATTEMPTS = 3;
 
 /**
- * Whether one of the person's grants lapsed after the transaction began. The
- * share rule reads `now()`, the transaction's start, which comes before any
- * wait for the endings' keys; a grant whose expiry falls between that and the
- * clock was judged live when it no longer is, so the admission starts again
- * and its `now()` sees it lapsed. The session rule reads the clock itself.
+ * Whether a grant of the login's person lapsed after the transaction began.
+ * The share rule reads `now()`, the transaction's start, which comes before
+ * any wait for the endings' keys; a grant whose expiry falls between that and
+ * the clock was judged live when it no longer is, so the admission starts
+ * again and its `now()` sees it lapsed. The session rule reads the clock
+ * itself. Keyed by the login, as `standingOf` finds the person.
  */
 const LAPSED_SINCE_START = `
   select exists (
-    select 1 from public.grants g
+    select 1 from public.logins l
+      join public.person_logins pl on pl.business_id = l.business_id and pl.login_id = l.id
+      join public.grants g on g.business_id = l.business_id
       left join public.actors a
         on a.business_id = g.business_id and a.id = g.subject_id and a.kind = 'person'
-     where g.revoked_at is null
+     where l.provider = $1 and l.subject = $2
+       and g.revoked_at is null
        and g.expires_at > now() and g.expires_at <= clock_timestamp()
-       and ((g.subject_kind = 'person' and g.subject_id = $1)
-            or (g.subject_kind = 'actor' and a.person_id = $1))) as lapsed`;
+       and ((g.subject_kind = 'person' and g.subject_id = pl.person_id)
+            or (g.subject_kind = 'actor' and a.person_id = pl.person_id))) as lapsed`;
 
 /**
  * One admission in the one business: the endings' keys, shared, then
- * `standingOf` and the key. `undefined` when one of the person's grants lapsed
- * after the transaction began, for the caller to try again.
+ * `standingOf` and the key. `undefined` when the subject was admitted or asked
+ * for its code and one of its person's grants lapsed after the transaction
+ * began, for the caller to try again.
  */
 async function admit(
   database: Database,
@@ -146,10 +151,10 @@ async function admit(
     await advisoryLock(tx, subjectKey(presented.subject), 'shared');
     await advisoryLock(tx, sessionKey(sessionId), 'shared');
     const standing = await standingOf(tx, presented, rule);
-    // A refusal stands: it was true when the transaction began, and leaves no key.
-    if (!('refused' in standing) && (await lapsedSinceStart(tx, standing.personId))) {
-      return undefined;
-    }
+    // An admission, or the code it waits on, was judged by the start; a refusal
+    // that ends the sign-in stands, for it was true then and leaves no key.
+    const goesOn = !('refused' in standing) || standing.code === 'AUTH_SECOND_FACTOR_REQUIRED';
+    if (goesOn && (await lapsedSinceStart(tx, presented))) return undefined;
     if ('refused' in standing) {
       if (standing.code === 'AUTH_SECOND_FACTOR_REQUIRED') return { found: 'code', businessId };
       // The session rule has judged, and recorded any ending itself (D4).
@@ -164,9 +169,12 @@ async function admit(
   });
 }
 
-/** Whether a grant of the admitted person lapsed since the transaction began. */
-async function lapsedSinceStart(tx: TenantQuery, personId: string): Promise<boolean> {
-  const [row] = await tx.query<{ readonly lapsed: boolean }>(LAPSED_SINCE_START, [personId]);
+/** Whether a grant of the login's person lapsed since the transaction began. */
+async function lapsedSinceStart(tx: TenantQuery, presented: VerifiedSubject): Promise<boolean> {
+  const [row] = await tx.query<{ readonly lapsed: boolean }>(LAPSED_SINCE_START, [
+    presented.provider,
+    presented.subject,
+  ]);
   return row?.lapsed !== false;
 }
 
