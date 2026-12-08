@@ -19,9 +19,9 @@
 --     `pg_write_server_files`), which reach data around the grant system;
 --   - the migrating role's own defaults, for every schema or for `public`,
 --     granting PUBLIC new tables or sequences.
--- A `public` relation here includes every relation one inherits from and
--- every partition or inheritance child of one, in any schema: a grant on
--- any of them reaches rows a `public` table shows.
+-- A `public` relation here includes every partition or inheritance child of
+-- one, in any schema, and every relation any of those inherits from: a grant
+-- on any of them reaches rows a `public` table shows.
 --
 -- The check runs again what 20261208130000 checks, over those relations, as
 -- a grant naming an API role or a role one is a member of: an earlier
@@ -50,9 +50,9 @@
 
 do $$
 declare
-  caller_path text := pg_catalog.current_setting('search_path');
-  rels oid[];
-  hit text;
+  caller_path pg_catalog.text := pg_catalog.current_setting('search_path');
+  rels pg_catalog.oid[];
+  hit pg_catalog.text;
 begin
   set local search_path = pg_catalog, pg_temp;
 
@@ -84,22 +84,21 @@ begin
         using detail = hit;
     end if;
 
-    -- public's relations, every relation one inherits from, and every
-    -- partition or child of one, in any schema
+    -- public's relations and every partition or child of one, in any
+    -- schema, then every relation any of those inherits from
     with recursive pub as (
       select c.oid
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
        where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')),
-    up(oid) as (
-      select oid from pub
-      union
-      select i.inhparent from pg_inherits i join up on up.oid = i.inhrelid),
     down(oid) as (
       select oid from pub
       union
-      select i.inhrelid from pg_inherits i join down on down.oid = i.inhparent)
-    select array_agg(oid) into rels
-      from (select oid from up union select oid from down) r;
+      select i.inhrelid from pg_inherits i join down on down.oid = i.inhparent),
+    up(oid) as (
+      select oid from down
+      union
+      select i.inhparent from pg_inherits i join up on up.oid = i.inhrelid)
+    select array_agg(oid) into rels from up;
 
     -- a grant naming an API role, or a role one is a member of, on one of
     -- those relations, a column of one or a public routine, but the two
