@@ -6,8 +6,11 @@
 // accepted in alpha is made at GoTrue under the accept's subject by the
 // endings loop's pass, its address confirmed; a second pass asks nothing; a
 // repeat of the call after a lost answer meets GoTrue's own `email_exists`
-// and reads our id back as made; the same address accepted in bravo, under
-// another subject, is held, and GoTrue still holds alpha's user alone.
+// and reads our id back as made. Bravo is refused the address while alpha
+// holds it (#1999 D3); once alpha switches the login's mapping off, bravo
+// invites and accepts it under another subject, and the pass meets GoTrue's
+// own user for it: held, the mapping off, GoTrue still holding alpha's user
+// alone.
 
 import { readFileSync } from 'node:fs';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -55,8 +58,8 @@ async function acceptedAs(address: string, business: BusinessId) {
   expect(await send(id, business)).toMatchObject({ ok: true });
   const { token } = linkIn(w.provider.outbox.at(-1)?.body);
   expect(await acceptInvitation(w.db.app, token)).toStrictEqual({ ok: true });
-  return await one<{ id: string; subject: string }>(
-    `select p.id, l.subject from login_provisions p
+  return await one<{ id: string; login_id: string; subject: string }>(
+    `select p.id, p.login_id, l.subject from login_provisions p
        join logins l on l.business_id = p.business_id and l.id = p.login_id
       where p.invitation_id = $1`,
     [id],
@@ -90,12 +93,32 @@ async function madeAtTheRealProvider(): Promise<void> {
   expect(await stateOf(alpha.id)).toEqual({ state: 'done', tries: 1 });
   // The call again, as after a lost answer: GoTrue's email_exists, our id read back, made.
   expect(await logins.createUser?.(alpha.subject, address)).toEqual({ ok: true, value: 'made' });
-  // The same address accepted in bravo, under bravo's own subject: held, nothing made for it.
+  // Bravo is refused the address while alpha holds it.
+  const refused = await as(c.bravoAdmin, 'invitation.create', {
+    name: 'Jo Joiner',
+    email: address,
+    role: 'member',
+  });
+  expect(refused).toMatchObject({ refused: true, code: 'LOGIN_HELD_ELSEWHERE' });
+  // Alpha switches the login's mapping off; GoTrue keeps alpha's user.
+  await w.db.app.withBusiness(w.alpha, async (tx) => {
+    await tx.query(
+      `update person_logins set active = false, deactivated_at = clock_timestamp()
+        where business_id = $1 and login_id = $2`,
+      [w.alpha, alpha.login_id],
+    );
+  });
+  // Bravo accepts it under its own subject; the pass meets GoTrue's user: held, nothing made.
   const bravo = await acceptedAs(address, w.bravo);
   expect(bravo.subject).not.toBe(alpha.subject);
   await retryOwedSteps(w.db.admin, w.db.app, logins, 0);
   expect(await stateOf(bravo.id)).toEqual({ state: 'held', tries: 1 });
   expect(await providerUser(bravo.subject)).toBeUndefined();
+  expect(
+    await one<{ active: boolean }>('select active from person_logins where login_id = $1', [
+      bravo.login_id,
+    ]),
+  ).toEqual({ active: false });
   expect(await providerUser(alpha.subject)).toMatchObject({ id: alpha.subject });
 }
 
