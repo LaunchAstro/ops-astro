@@ -8,6 +8,7 @@
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseSync } from '@swc/core';
 import { describe, expect, it } from 'vitest';
 import {
   VOICE_V5,
@@ -144,6 +145,90 @@ describe('a planted folder is walked and refused as the module itself would be',
   });
 });
 
+/** A planted file's text, one argument per line. */
+const lines = (...each: string[]): string => `${each.join('\n')}\n`;
+
+describe('imports are read as the language reads them', () => {
+  it('a continued line is followed, and a comment or a string is not an import', () => {
+    const planted = mkdtempSync(join(tmpdir(), 'voice-purity-'));
+    try {
+      writeFileSync(
+        join(planted, 'index.ts'),
+        lines(
+          "export * from './cl\\",
+          "ock.ts';",
+          "// from './comment-only.ts'",
+          "export const t = `import './template-only.ts'`;",
+        ),
+      );
+      writeFileSync(
+        join(planted, 'clock.ts'),
+        lines(
+          "import { readFileSync } from 'node:\\",
+          "fs';",
+          'export type R = typeof readFileSync;',
+          'export const at = D\\u0061te.now();',
+        ),
+      );
+      writeFileSync(join(planted, 'comment-only.ts'), lines('export const at = Date.now();'));
+      writeFileSync(join(planted, 'template-only.ts'), lines('export const at = Date.now();'));
+      expect(pureFiles(planted)).toEqual(['clock.ts', 'index.ts']);
+      expect(importProblems(planted)).toEqual(['clock.ts imports node:fs']);
+      expect(globalProblems(planted)).toEqual(['clock.ts']);
+    } finally {
+      rmSync(planted, { recursive: true, force: true });
+    }
+  });
+});
+
+/**
+ * What one file names, read by a real parser (swc, as the build reads TypeScript), never by
+ * pattern: the modules it imports or re-exports statically, whether it loads one at run time
+ * (`import()` or `require`), and every identifier it uses, escapes decoded. A comment or a
+ * string that only looks like an import is not one; a specifier continued across a line is.
+ */
+interface ModuleFacts {
+  readonly specifiers: readonly string[];
+  readonly loadsAtRunTime: boolean;
+  readonly identifiers: ReadonlySet<string>;
+}
+
+type AstNode = { readonly type?: unknown; readonly [key: string]: unknown };
+
+const STATIC_SOURCES = new Set([
+  'ImportDeclaration',
+  'ExportAllDeclaration',
+  'ExportNamedDeclaration',
+]);
+
+function factsOf(dir: string, name: string): ModuleFacts {
+  const program = parseSync(readFileSync(join(dir, name), 'utf8'), { syntax: 'typescript' });
+  const specifiers: string[] = [];
+  const identifiers = new Set<string>();
+  let loadsAtRunTime = false;
+  const visit = (node: unknown): void => {
+    if (Array.isArray(node)) {
+      for (const one of node) visit(one);
+      return;
+    }
+    if (typeof node !== 'object' || node === null) return;
+    const at = node as AstNode;
+    const source = at['source'] as { readonly value?: unknown } | null | undefined;
+    if (STATIC_SOURCES.has(String(at.type)) && typeof source?.value === 'string') {
+      specifiers.push(source.value);
+    }
+    const callee = at['callee'] as AstNode | undefined;
+    if (at.type === 'CallExpression' && callee !== undefined) {
+      loadsAtRunTime ||=
+        callee.type === 'Import' || (callee.type === 'Identifier' && callee['value'] === 'require');
+    }
+    if (at.type === 'Identifier' && typeof at['value'] === 'string') identifiers.add(at['value']);
+    for (const value of Object.values(at)) visit(value);
+  };
+  visit(program.body);
+  return { specifiers, loadsAtRunTime, identifiers };
+}
+
 /**
  * The pure module's files: `index.ts` and every file it reaches through a `./` import, the
  * web's entry. The server's stores beside it write through the database and are never
@@ -154,7 +239,7 @@ function pureFiles(dir: string): readonly string[] {
   const walk = (name: string): void => {
     if (seen.has(name)) return;
     seen.add(name);
-    for (const target of specifiers(readFileSync(join(dir, name), 'utf8'))) {
+    for (const target of factsOf(dir, name).specifiers) {
       const own = /^\.\/([\w.-]+\.ts)$/u.exec(target)?.[1];
       if (own !== undefined) walk(own);
     }
@@ -163,36 +248,48 @@ function pureFiles(dir: string): readonly string[] {
   return [...seen].toSorted();
 }
 
-/**
- * Every module a file names statically, in either quote: `import … from`, `export … from` and a
- * bare side-effect `import '…'`. The keyword stands alone, never inside a quoted key such as
- * `raw['from']`, and a specifier never runs past its line.
- */
-function specifiers(text: string): readonly string[] {
-  return Array.from(
-    text.matchAll(/(?<![\w'".])(?:from|import)\s*(['"])([^'"\n]+)\1/gu),
-    ([, , target]) => target ?? '',
-  );
-}
-
 /** Each import in a pure file that is not one of its own files or a content file. */
 function importProblems(dir: string): readonly string[] {
   return pureFiles(dir).flatMap((name) => {
-    const text = readFileSync(join(dir, name), 'utf8');
-    const outside = specifiers(text)
+    const facts = factsOf(dir, name);
+    const outside = facts.specifiers
       .filter((target) => !/^\.\/[\w.-]+\.(?:ts|json)$/u.test(target))
       .map((target) => `${name} imports ${target}`);
-    return /\bimport\s*\(|\brequire\s*\(/u.test(text)
-      ? outside.concat(`${name} loads a module at run time`)
-      : outside;
+    return facts.loadsAtRunTime ? outside.concat(`${name} loads a module at run time`) : outside;
   });
 }
 
-/** The pure files that name a clock, randomness, the network, the environment or a timer. */
+/** Names a pure file may not use: a clock, the network, the environment or a timer. */
+const BANNED_NAMES = new Set([
+  'Date',
+  'performance',
+  'crypto',
+  'fetch',
+  'XMLHttpRequest',
+  'WebSocket',
+  'process',
+  'globalThis',
+  'setTimeout',
+  'setInterval',
+  'queueMicrotask',
+]);
+
+/**
+ * The pure files that name a clock, randomness, the network, the environment or a timer: by
+ * the text with its line comments taken out, as before, and by the parsed identifiers, so a
+ * name written with escapes is caught too.
+ */
 function globalProblems(dir: string): readonly string[] {
   const banned =
     /\b(?:Date|performance|Math\.random|crypto|fetch|XMLHttpRequest|WebSocket|process|globalThis|setTimeout|setInterval|queueMicrotask)\b/u;
-  return pureFiles(dir).filter((name) =>
-    banned.test(readFileSync(join(dir, name), 'utf8').replaceAll(/\/\/.*$/gmu, '')),
-  );
+  return pureFiles(dir).filter((name) => {
+    const { identifiers } = factsOf(dir, name);
+    const named = [...identifiers].some((one) => BANNED_NAMES.has(one));
+    const random = identifiers.has('Math') && identifiers.has('random');
+    return (
+      named ||
+      random ||
+      banned.test(readFileSync(join(dir, name), 'utf8').replaceAll(/\/\/.*$/gmu, ''))
+    );
+  });
 }
