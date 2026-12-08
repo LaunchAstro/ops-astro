@@ -545,8 +545,9 @@ const ROWS_HEAD = [
   {
     code: 'CLIENT_NO_AGENT_EDITS',
     status: 403,
-    meaning: 'No agent edits is on for this client, so no edit run works on its media',
-    source: 'C60 O2',
+    meaning:
+      'No agent edits is on for this client, so no edit run works on its media and no agent changes its record',
+    source: 'C60 O2, #2642',
   },
   // S0-6c. 403s: the session may be good, and ending it would hand the sign-out to others.
   {

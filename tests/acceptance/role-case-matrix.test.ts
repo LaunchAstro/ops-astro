@@ -427,6 +427,30 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           expect(Array.isArray(listed.body['clients']), caller.name).toBe(true);
           continue;
         }
+        if (declaration.name === 'record.get' && grants !== undefined) {
+          // #2642: one client's record, asked of the clients a caller's grants
+          // reach, as `client.list` asks. `noah` holds nothing and is refused;
+          // `mia` holds the task keys over the whole business, so the probe's
+          // made-up id is a client of nobody's and her row is NOT_FOUND, never
+          // an empty success.
+          // eslint-disable-next-line no-await-in-loop
+          const read = await call(
+            harness.world.api,
+            personPath('alpha', pathOf(declaration.name)),
+            harness.probeBody(declaration),
+            bearer(caller.token),
+          );
+          const none = grants.size === 0;
+          observe(
+            caller.name,
+            'e-no-grant',
+            declaration.name,
+            read,
+            refusal(none ? 'SCOPE_NOT_GRANTED' : 'NOT_FOUND'),
+          );
+          expect(read.body['record'], caller.name).toBeUndefined();
+          continue;
+        }
         if (declaration.name === 'session.capabilities' && grants !== undefined) {
           // The read with no collection of its own: it reports the caller's
           // grants, so the grant it takes is holding one at all. `noah`, a

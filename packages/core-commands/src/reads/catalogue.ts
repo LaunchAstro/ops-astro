@@ -15,7 +15,6 @@
 // inventory read. This row says only how the check is asked.
 
 import {
-  clientsReached,
   planPresetSync,
   isUuid,
   listTags,
@@ -70,6 +69,7 @@ import { BIN_READS } from './bin.ts';
 import { TIME_READS } from './time-running.ts';
 import { DOCS_READS } from './docs.ts';
 import { MENTIONABLE_READS } from './mentionable.ts';
+import { CLIENT_READS } from './client-reads.ts';
 import {
   parseHistoryOperands,
   readAutomationHistory,
@@ -789,23 +789,6 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
     outsiderNotFound: false,
     serve: async (tx) => ({ ok: true, ...(await readAccess(tx)) }),
   },
-  // C32. The clients the caller's live grants reach, asked inside the query:
-  // every client for a business-wide grant of any key, one client for a grant
-  // over it. No one collection is asked, and a caller holding nothing is
-  // refused rather than shown an empty list.
-  'client.list': {
-    identifiers: [],
-    parse: NONE,
-    spine: false,
-    authority: 'holds-any-grant',
-    outsiderNotFound: false,
-    async serve(tx, session) {
-      // An archived client is left out: this is the list a client is picked from (#2209).
-      const clients = await clientsReached(tx, subjectsOf(session), null, true);
-      if (clients === null) return NO_GRANT_AT_ALL;
-      return { ok: true, clients };
-    },
-  },
   // C39-T. The business's invitations, under `access:share` on the business,
   // which no agent holds. No subject record, as for `access.read`.
   'invitation.list': {
@@ -962,6 +945,7 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
   ...DOCS_READS,
   // #1245: the staff an internal comment on this task may name.
   ...MENTIONABLE_READS,
+  ...CLIENT_READS,
   // The business's definitions, versions and activations (C33): asked like
   // `settings.read`, at the business, since no row carries a client.
   'automation.registry': {

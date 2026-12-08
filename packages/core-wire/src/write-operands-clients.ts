@@ -7,6 +7,10 @@ export const CLIENT_OPERANDS = {
   'client.create': { name: 'any' },
   'client.archive': { clientId: 'id' },
   'client.unarchive': { clientId: 'id' },
+  // #2642: the client record's id, its revision as read, and the fields to change.
+  // `recordId` is checked by the handler, as `onboarding.step_result`'s is: absent is a
+  // missing field, present and not a client record's id is NOT_FOUND.
+  'record.update': { recordId: 'any', expectedRevision: 'any', fields: 'map' },
   'client.set_privacy': {
     clientId: 'id',
     modelEgress: 'any',

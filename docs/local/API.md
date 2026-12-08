@@ -3826,6 +3826,47 @@ client is `CLIENT_ALREADY_ARCHIVED` 409 and unarchiving a live one
 `CLIENT_NOT_ARCHIVED` 409. A client of another business answers as a made-up
 one. A client is never deleted.
 
+### A client's facts on its record (#2642)
+
+Every client has a record of the `client` type that shares its id (DATA.md).
+`record.get` takes `{ recordId }`, a client's id from `client.list`, and
+answers `{ ok: true, record: { recordId, name, revision, archived, fields } }`:
+each field of the business's client type, in the preset's layout and then by
+label, with its `key`, `label`, `format` (`text`, `long_text`, `abn`, `email`,
+`url`, `phone`, `date`, `money`, `person`, `number` or `flag`) and `value`
+(null when not set). Billing email, owner and lifecycle also carry `history`,
+their last ten changes newest first, each `{ from, to, by, byKind, at }`. A
+caller holding no grant is `SCOPE_NOT_GRANTED`; a client the caller's grants do
+not reach, an id of another business, of a task or of nothing is `NOT_FOUND`.
+An archived client's record reads, marked `archived: true`.
+
+`record.update` takes `{ operationId, recordId, expectedRevision, fields }`
+under `record:write` asked at that client (a grant over the whole business or
+over that client), and answers `{ recordId, type: 'client', version, fields }`
+naming the fields that changed, never a value. `fields` maps field keys to
+values; `null` or `""` clears one. Each value is checked by its field's format:
+an ABN is 11 digits passing the ATO check digit (stored without spaces), an
+email has one `@` and a dotted domain, a website is an `http` or `https`
+address with a dotted host and no sign-in details (`https://` added when typed
+bare), a phone number 6 to 15 digits, a date `YYYY-MM-DD`, money dollars and
+cents from 0, an owner a member of the team, text one line of at most 500
+characters and an address at most 1,000. A bad value is `FIELD_VALUE_INVALID`
+422 naming the field, and a key the client type does not have is refused by
+name. The client's row and its record are locked and `expectedRevision`
+compared: a record saved since is `VERSION_STALE` 409 (`revision=n`). An
+archived client is `CLIENT_ARCHIVED` 409. No `recordId` is `FIELD_VALUE_INVALID`
+422 naming it; an id of another business, of a task or of nothing is
+`NOT_FOUND`. All or nothing: a refusal writes no field. Each changed field's old and new value is kept (`record_field_changes`).
+
+An agent reaches `record.update` under a delegation minted for that client
+record (`purposeScope` the record, `record` among its collections and `write`
+among its actions), or under a standing credential (API-2) a person issued with
+`record:write` ticked. A delegation minted for another client or a task is
+`DELEGATION_OUT_OF_PURPOSE`. A client with "no agent edits" on is
+`CLIENT_NO_AGENT_EDITS` 403 to either, whatever the delegation or credential
+says. Both are client data, so the first-client gate stands in front: shut,
+either is `GATE_SHUT`.
+
 ### Ending a person's access (C58)
 
 `access.end` takes `{ operationId, holderId }` under `access:manage`, never an

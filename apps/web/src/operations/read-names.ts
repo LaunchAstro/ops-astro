@@ -92,6 +92,8 @@ export const READ_NAMES = [
   // Settings ▸ Access (C32), under `access:manage` on the server.
   'access.read',
   'client.list',
+  // One client's record in its type's layout (#2642).
+  'record.get',
   // The operations view (C55), under `operations:read` on the server.
   'operations.read',
   // The breach drill's notices (C81), under `privacy:manage` on the server.

@@ -33,7 +33,8 @@ const held = (role: string): readonly string[] =>
  * asks its own rule too (`conversation:write`, the caller's own only), and so
  * does `conversation.allowance` (AW-04), the team's only, and `conversation.models`
  * (CS-7.30), the owner's own;
- * nor does `client.list` (C32), which answers the clients the caller's grants reach.
+ * nor does `client.list` (C32), which answers the clients the caller's grants reach,
+ * nor `record.get` (#2642), which reads a client's record where those grants reach it.
  */
 const NOT_SEEDED = new Set([
   'session.capabilities',
@@ -42,7 +43,11 @@ const NOT_SEEDED = new Set([
   'conversation.allowance',
   'conversation.models',
 ]);
-const ASKS_NOTHING: ReadonlySet<string> = new Set(['session.capabilities', 'client.list']);
+const ASKS_NOTHING: ReadonlySet<string> = new Set([
+  'session.capabilities',
+  'client.list',
+  'record.get',
+]);
 // A `self` row (the inbox) asks no grant either: it answers about the caller's own rows.
 const asked = COMMAND_SURFACE.filter(
   // The `self` operations ask about nothing either: the caller's own account

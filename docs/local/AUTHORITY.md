@@ -916,7 +916,14 @@ client's party scope, never an agent's. Binding a client's site and pages
 at that client's party scope the same way, never an agent's. Archiving a client
 and bringing it back (`client.archive`, `client.unarchive`, #2209) is
 `record:manage` over the whole business, the owner's and the administrators'
-key, never an agent's: a grant held at one client does not reach it.
+key, never an agent's: a grant held at one client does not reach it. Changing
+a client's facts (`record.update`, #2642) is `record:write` asked at that
+client's party scope, so a grant held at one client reaches that client's
+record alone; an agent reaches it under a delegation minted for that client
+record or a standing credential with `record:write` ticked, and never on a
+client with "no agent edits" on. Reading the
+record (`record.get`) asks a live grant of any kind, then whether the caller's
+grants reach that client, as `client.list` does.
 
 Settings ▸ Access also makes an agent credential (API-2, owner check U18) for a
 session holding `credential:write`: `credential.issue` with task access only,

@@ -56,6 +56,7 @@ import type {
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { refused, type Refused } from './outcome.ts';
 import { REVIEW_TARGET_LOOKUPS } from './review-lookups.ts';
+import { CLIENT_TARGET_LOOKUPS } from './client-lookups.ts';
 import { deploymentCarrier, readTaskSpine, type CommandContext, type TaskRow } from './context.ts';
 import {
   admitsSelfWrite,
@@ -492,16 +493,7 @@ const TARGET_LOOKUPS: Readonly<Record<string, ScopeLookup>> = {
         id,
       ),
   ],
-  // C60: a client's privacy settings are asked of that client, at party scope.
-  'client.set_privacy': [
-    'clientId',
-    (_tx, id) => Promise.resolve({ kind: 'party', id: id.toLowerCase() }),
-  ],
-  // #2316: a client's site is bound under the key asked of that client, at party scope.
-  'client.bind_site': [
-    'clientId',
-    (_tx, id) => Promise.resolve({ kind: 'party', id: id.toLowerCase() }),
-  ],
+  ...CLIENT_TARGET_LOOKUPS,
   'delegation.revoke': [
     'delegationId',
     (tx, id) =>

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Client facts by an agent (#2642, round register 38): inside a delegation minted for the client record the write lands as the agent's; a delegation for another client or a task, and a client with no agent edits on, are refused and change nothing."
+}

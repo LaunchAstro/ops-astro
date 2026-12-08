@@ -2,11 +2,12 @@
 //
 // The matrix's positive recipes for new client onboarding (C41-A): a client
 // record, an onboarding started on one, and a result on its first ready
-// step. Each is written through the commands by the caller the context posts
-// as; a context that cannot write one gets a fabricated identifier, which the
-// recipe survives. Every client takes a name of its own (one name per
-// business). Reached from `role-case-positive-body.ts`'s last case, so that
-// file stays under the per-file cap; any other name goes on to `laterBody`.
+// step; and a client record's facts changed (#2642). Each is written through
+// the commands by the caller the context posts as; a context that cannot
+// write one gets a fabricated identifier, which the recipe survives. Every
+// client takes a name of its own (one name per business). Reached from
+// `role-case-positive-body.ts`'s last case, so that file stays under the
+// per-file cap; any other name goes on to `laterBody`.
 //
 // A harness, not a suite: nothing here runs on its own.
 
@@ -52,6 +53,14 @@ export async function onboardingBody(
       return { body: { type: 'client', fields: { name: clientName() } } };
     case 'onboarding.start':
       return { body: { clientId: await newClient(context), templateKey: 'standard' } };
+    // #2642: a fresh client's record, read.
+    case 'record.get':
+      return { body: { recordId: await newClient(context) } };
+    // #2642: a fresh client's record, its facts changed from the revision it was made at.
+    case 'record.update':
+      return {
+        body: { recordId: await newClient(context), expectedRevision: 1, fields: { tier: 'Gold' } },
+      };
     case 'onboarding.step_result':
       return {
         body: {

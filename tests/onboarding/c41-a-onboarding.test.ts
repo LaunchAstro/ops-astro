@@ -333,9 +333,22 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
     const again = await start(clientA);
     expect(again.status).toBe(409);
     expect(again.body['code']).toBe('TRANSITION_NOT_PERMITTED');
+    expect(await tableRows('records')).toBe(tasksBefore);
     const clientsBefore = await tableRows('clients');
     const fresh = await newClient('Made-up Client C');
     expect(await tableRows('clients')).toBe(clientsBefore + 1);
+    // A client comes with its client record (#2642), the one records row a
+    // new client adds; the refused start below adds none.
+    expect(
+      await controls.count(
+        `select count(*) as n from public.records r
+          join public.record_types t on t.id = r.record_type_id and t.key = 'client'
+         where r.id = $1`,
+        [fresh],
+      ),
+    ).toBe(1);
+    const recordsBefore = await tableRows('records');
+    expect(recordsBefore).toBe(tasksBefore + 1);
     const unknown = await as(admin, 'onboarding.start', {
       clientId: fresh,
       templateKey: 'no-such-template',
@@ -345,7 +358,7 @@ describe.skipIf(serverUrl === undefined)('C41-A new client onboarding', () => {
     expect([await tableRows('onboardings'), await tableRows('onboarding_steps')]).toStrictEqual(
       before,
     );
-    expect(await tableRows('records')).toBe(tasksBefore);
+    expect(await tableRows('records')).toBe(recordsBefore);
   });
 
   it('C41-A refusal record:write: without it a client is not created and onboarding does not start', async () => {

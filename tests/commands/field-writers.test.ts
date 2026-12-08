@@ -11,6 +11,7 @@ import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { agentWorld, type AgentWorld, type Decider } from './agent-fixture.ts';
 import { addClient, grantTo } from './fixture.ts';
 import { eventsOf, made, type Made } from './field-changes-world.ts';
+import { clientRecordCase, type Body, type Case } from './field-writers-client-record.ts';
 import { FIELD_WRITES } from '../../packages/core-commands/src/commands/outcome.ts';
 import { readTaskSpine } from '../../packages/core-commands/src/commands/context.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
@@ -18,19 +19,6 @@ import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 
 const configured = databaseUrlFromEnvironment() !== undefined;
 const DUE = '2026-11-01T00:00:00.000Z';
-
-type Body = Readonly<Record<string, unknown>>;
-/** The write to send, and the field names it should record. */
-interface Write {
-  readonly body: Body;
-  readonly keys: readonly string[];
-}
-interface Case {
-  /** A write that changes something (or, for a command that writes no field, the write itself). */
-  readonly change: () => Promise<Write>;
-  /** The same command sent with what is already stored, where the command allows it. */
-  readonly noop?: () => Promise<Body>;
-}
 
 let world: AgentWorld;
 let writer: Decider;
@@ -232,6 +220,8 @@ const CASES: Readonly<Record<string, Case>> = {
       keys: ['closed_as', 'completed_at', 'state'],
     }),
   },
+  // #2642 (S2650-2): a client record's facts, on the client the world adds.
+  'record.update': clientRecordCase(() => ({ world, writer, client })),
 };
 
 /** The field names the applied event of this write recorded, or the refusal code. */
@@ -250,6 +240,8 @@ describe.skipIf(!configured)('P21 every task field writer records what it change
     await world.db.app.withBusiness(world.business, async (tx) => {
       await grantTo(tx, writer, 'assign');
       await grantTo(tx, writer, 'share');
+      // #2642: a client's facts, `record:write` (S2650-2).
+      await grantTo(tx, writer, 'write', undefined, false, 'record');
     });
     client = randomUUID();
     await addClient(world.db.app, world.business, client, writer);
@@ -282,6 +274,8 @@ describe.skipIf(!configured)('P21 every task field writer records what it change
         ['applied', command, { version: 1, keys: write.keys }],
       ]);
       const [event] = await eventsOf(world.db.admin, [String(write.body['operationId'])]);
+      const shown = CASES[command]?.shown;
+      if (shown !== undefined) return await shown(write);
       const answer = await executeRead(world.db.app, world.business, writer.presented, {
         read: 'task.read',
         recordId: event?.row['subject_record_id'],

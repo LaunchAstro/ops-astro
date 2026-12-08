@@ -2,7 +2,13 @@
 //
 // A client's own writes by name, joined into `CommandName` in
 // `command-names.ts`, which is at its line cap: C60's privacy settings,
-// #2316's site and pages bound by an operator, and #2209's archive.
+// #2316's site and pages bound by an operator, #2209's archive, and #2642's
+// client record: its facts changed and read.
 
 export type ClientCommandName =
-  'client.set_privacy' | 'client.bind_site' | 'client.archive' | 'client.unarchive';
+  | 'client.set_privacy'
+  | 'client.bind_site'
+  | 'client.archive'
+  | 'client.unarchive'
+  | 'record.update'
+  | 'record.get';

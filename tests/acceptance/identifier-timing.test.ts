@@ -579,6 +579,13 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     // #2209: bravo's client named in an alpha archive, and in an alpha unarchive.
     byAda('client.archive', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('client.unarchive', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    // #2642: bravo's client record read, and its facts changed, from alpha.
+    byAda('record.get', 'recordId', f.clientId, (recordId) => ({ recordId }));
+    byAda('record.update', 'recordId', f.clientId, (recordId) => ({
+      recordId,
+      expectedRevision: 1,
+      fields: { tier: 'G' },
+    }));
     byAda('delegation.revoke', 'delegationId', f.picked.delegationId, (delegationId) => ({
       delegationId,
     }));
@@ -785,11 +792,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 151 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 153 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(151);
-    expect(names).toHaveLength(151);
+    expect(new Set(names).size, 'distinct operations').toBe(153);
+    expect(names).toHaveLength(153);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

@@ -32,7 +32,13 @@ import { invalid, isFieldMap } from './operands.ts';
 import { handbackLease } from './tasks-handback.ts';
 import { pickupReservation } from './tasks-pickup.ts';
 import { heartbeatLease } from './tasks-lease.ts';
-import { handbackOperands, leaseSecondsOperand, pickupOperands } from './agent-operands.ts';
+import {
+  handbackOperands,
+  leaseSecondsOperand,
+  pickupOperands,
+  recordIdOperand,
+} from './agent-operands.ts';
+import { RECORD_UPDATE } from './record-agent.ts';
 import { TAKE_LAUNCH_ROW } from './tasks-take-launch.ts';
 import { dispatchLease } from './tasks-dispatch.ts';
 import { observeLease } from './tasks-observe.ts';
@@ -194,25 +200,6 @@ export function isOperandRefusal<O extends object>(parsed: O | Refused): parsed 
 
 /** The operands of a row that reads none beyond its identifiers. */
 const NONE = (): NoOperands => ({});
-/**
- * A `recordId` that is present and not a string, refused before any authority
- * in the words the person prefix answers the same body with (`refusal`).
- *
- * `String(["<sibling>"])` is the sibling's id: checking the agent's own task
- * for a non-string while `serve` acted on the id the value prints as would let
- * an agent comment on and read a sibling task. Absent stays absent: it is
- * checked on the
- * delegation's own task and names nothing to serve.
- */
-function recordIdOperand(
-  refusal: (request: AgentRequest) => CommandRefusal | undefined,
-): (request: AgentRequest) => NoOperands | Refused {
-  return (request) => {
-    if (!('recordId' in request) || typeof request['recordId'] === 'string') return {};
-    return refused(refusal(request) ?? refuseNotFound());
-  };
-}
-
 /**
  * The request's system-owned fields refused, then its operands read.
  *
@@ -898,6 +885,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
   ['task.request_delete', row({ authority: 'business', replay: 'reauthorise', operands: NONE })],
   ['live_correction.request', row(CORRECTION_REQUEST)],
   ['run.end', row(RUN_END)],
+  ['record.update', row(RECORD_UPDATE)],
   ...reviewAgentRows(row),
   ...docsAgentRows(row),
   [

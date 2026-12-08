@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Client facts (#2642) separation: a person without record:write, another business's client, a client outside the caller's grants, an archived client and a task record are each refused and change nothing; two businesses with a client each and one grant each never cross."
+}

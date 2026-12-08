@@ -12,4 +12,5 @@ export const CLIENT_KINDS: Readonly<
   'client.bind_site': { carry: 'not carried', plant: "a client's site, not task content" },
   'client.archive': { carry: 'not carried', plant: 'a client set aside, not task content' },
   'client.unarchive': { carry: 'not carried', plant: 'a client brought back, not task content' },
+  'record.update': { carry: 'not carried', plant: "a client's facts, not task content" },
 };
