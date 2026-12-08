@@ -20,7 +20,6 @@
 import {
   abandonMediaUpload,
   completeMediaUpload,
-  DATABASE_STORAGE,
   isUuid,
   MEDIA_KINDS,
   mediaUploadLimits,
@@ -107,8 +106,7 @@ function outcomeOf<T extends object>(
 }
 
 /** The deployment's store, or the refusal for an installation with none. */
-const storeOr = (): ObjectTransfers | CommandRefusal =>
-  deploymentMediaStore() ?? (STORE_OFF && DATABASE_STORAGE);
+const storeOr = (): ObjectTransfers | CommandRefusal => deploymentMediaStore() ?? STORE_OFF;
 
 const isStore = (value: ObjectTransfers | CommandRefusal): value is ObjectTransfers =>
   'partBytes' in value;
