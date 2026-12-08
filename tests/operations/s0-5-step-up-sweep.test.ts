@@ -38,8 +38,10 @@ import { serverUrl, tokenFor } from '../acceptance/world.ts';
  * run's top-up at its budget stop is `billing:decide` (AW-05), and so is the
  * business's planning cap (AW-04, U10). Standing mandates and graduation
  * are `mandate:manage` (MP-14-10a): the harness's `readyClass` gives each its
- * client and class, and revoke and demote file or promote first. The switch
- * asks the step-up too, so a stale sign-in cannot turn it off (C59).
+ * client and class, and revoke and demote file or promote first. A client's
+ * Xero contact pasted (#2643) is `billing:manage`: the harness gives a fresh
+ * client and its own ContactID. The switch asks the step-up too, so a stale
+ * sign-in cannot turn it off (C59).
  */
 const SWEPT: readonly string[] = [
   'budget.top_up',
@@ -52,6 +54,7 @@ const SWEPT: readonly string[] = [
   'mandate.revoke',
   'graduation.promote',
   'graduation.demote',
+  'record.set_external_id',
   'settings.set_money_step_up',
 ];
 
