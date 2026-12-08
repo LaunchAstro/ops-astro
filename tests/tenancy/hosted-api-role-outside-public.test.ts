@@ -117,6 +117,23 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
        alter extension hstore add table R_s.t`,
       'PUBLIC SELECT on R_s.t, owned by',
     ],
+    [
+      'a table added to pg_stat_statements with a grant, which its install did not make',
+      `create schema R_s; create extension pg_stat_statements schema R_s;
+       create table R_s.t (id int); grant select on R_s.t to anon;
+       alter extension pg_stat_statements add table R_s.t`,
+      'anon SELECT on R_s.t, owned by',
+    ],
+    [
+      'default privileges for tables made later in a schema outside public',
+      `create schema R_s; alter default privileges in schema R_s grant select on tables to anon`,
+      'anon SELECT on new tables in R_s, by default for',
+    ],
+    [
+      'default privileges for sequences made later in a schema outside public, for PUBLIC',
+      `create schema R_s; alter default privileges in schema R_s grant usage on sequences to public`,
+      'PUBLIC USAGE on new sequences in R_s, by default for',
+    ],
   ])('fails the check on %s', async (_, plant, hit) => {
     const error = await runCheck(db, plant).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
