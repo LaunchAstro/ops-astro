@@ -190,6 +190,47 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
        set local session authorization R; grant select on R_s.t to anon`,
       'anon SELECT on R_s.t, owned by R_su',
     ],
+    [
+      'a security definer routine outside public that PUBLIC may run, as routines are made',
+      `${TABLE}; create function R_s.f() returns bigint language sql security definer
+         as 'select count(*) from R_s.t'`,
+      'PUBLIC EXECUTE on function R_s.f(), owned by',
+    ],
+    [
+      'a table named as pg_stat_statements elsewhere, added to the extension with its grant',
+      `create schema R_s; create schema R_x; create extension pg_stat_statements schema R_s;
+       create table R_x.pg_stat_statements (id int); grant select on R_x.pg_stat_statements to public;
+       alter extension pg_stat_statements add table R_x.pg_stat_statements`,
+      'PUBLIC SELECT on R_x.pg_stat_statements, owned by',
+    ],
+    [
+      'a view put in place of one of pg_stat_statements, reading a table',
+      `create schema R_s; create extension pg_stat_statements schema R_s;
+       alter extension pg_stat_statements drop view R_s.pg_stat_statements_info;
+       drop view R_s.pg_stat_statements_info; create table R_s.t (id int);
+       create view R_s.pg_stat_statements_info as select id from R_s.t;
+       grant select on R_s.pg_stat_statements_info to public;
+       alter extension pg_stat_statements add view R_s.pg_stat_statements_info`,
+      'PUBLIC SELECT on R_s.pg_stat_statements_info, owned by',
+    ],
+    [
+      'default privileges in a schema whose owner revoked its own CREATE there',
+      `create schema R_s authorization R; set local session authorization R;
+       alter default privileges in schema R_s grant select on tables to anon;
+       revoke create on schema R_s from R`,
+      'anon SELECT on new tables in R_s, by default for R',
+    ],
+    [
+      'a table owned by a superuser the migrating role is a member of',
+      `${TABLE}; create role R_su superuser nologin; alter table R_s.t owner to R_su;
+       grant select on R_s.t to anon; grant R_su to R; set local session authorization R`,
+      'anon SELECT on R_s.t, owned by R_su',
+    ],
+    [
+      'a large object while lo_compat_privileges lets anyone read it',
+      `set local lo_compat_privileges = on; select lo_from_bytea(0, 'x')`,
+      'with lo_compat_privileges on',
+    ],
   ])('fails the check on %s', async (_, plant, hit) => {
     const error = await runCheck(db, plant).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
@@ -204,7 +245,7 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
     [
       'a table a superuser other than the migrating role owns, as the platform owns its own',
       `${TABLE}; create role R_su superuser nologin; alter table R_s.t owner to R_su;
-       grant select on R_s.t to anon`,
+       grant select on R_s.t to anon; set local session authorization R`,
     ],
     [
       'a table owned by a platform role the migrating role, not a superuser, is no member of',
@@ -226,7 +267,9 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
     ],
     [
       'default privileges for a role that may not make tables in that schema, as the platform sets for storage',
-      `create schema R_s; alter default privileges for role R in schema R_s grant all on tables to anon`,
+      `create role R_su superuser nologin; create schema R_s authorization R_su;
+       alter default privileges for role R in schema R_s grant all on tables to anon;
+       set local session authorization R`,
     ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
