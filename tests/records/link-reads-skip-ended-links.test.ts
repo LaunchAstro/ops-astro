@@ -26,12 +26,17 @@ const READ = /\b(?:from|join)\s+(?:public\.)?record_links\b/giu;
 const DELETE_BEFORE = /\bdelete\s+$/iu;
 const TYPE_LITERAL = /\blink_type\s*=\s*'([a-z_]+)'/gu;
 
-/** The statement around `at`: from the last `;` or backtick before it to the next one after. */
-function statementAt(text: string, at: number): string {
+/**
+ * The statement around `at` (from the last `;` or backtick before it to the
+ * next one after), and its conditions: the text from the read of
+ * record_links on (its join's `on` and the `where`), never the select list
+ * before it, where `ended_at is null` or a type test is only a column.
+ */
+function statementAt(text: string, at: number): { whole: string; conditions: string } {
   const before = Math.max(text.lastIndexOf(';', at), text.lastIndexOf('`', at));
   const ends = [text.indexOf(';', at), text.indexOf('`', at)].filter((i) => i !== -1);
   const after = ends.length === 0 ? text.length : Math.min(...ends);
-  return text.slice(before + 1, after);
+  return { whole: text.slice(before + 1, after), conditions: text.slice(at, after) };
 }
 
 /** `ended_at is null` as a condition (after where, and or on), never as a selected column. */
@@ -41,15 +46,16 @@ const ANY_OR = /\bor\b/iu;
 const ON_PURPOSE = /--\s*reads ended links on purpose:\s*\S/u;
 
 /**
- * True when the statement leaves ended links out: it asks for `ended_at is
- * null`, or reads only link types that never end, with no `or` that could
- * let an ended link back in; or it says it reads ended links on purpose.
+ * True when the statement leaves ended links out: its conditions ask for
+ * `ended_at is null`, or read only link types that never end, with no `or`
+ * anywhere that could let an ended link back in; or it says it reads ended
+ * links on purpose.
  */
-function skipsEnded(statement: string): boolean {
-  if (ON_PURPOSE.test(statement)) return true;
-  if (ANY_OR.test(statement)) return false;
-  if (LIVE_ONLY.test(statement)) return true;
-  const types = [...statement.matchAll(TYPE_LITERAL)].map((match) => match[1]);
+function skipsEnded({ whole, conditions }: { whole: string; conditions: string }): boolean {
+  if (ON_PURPOSE.test(whole)) return true;
+  if (ANY_OR.test(whole)) return false;
+  if (LIVE_ONLY.test(conditions)) return true;
+  const types = [...conditions.matchAll(TYPE_LITERAL)].map((match) => match[1]);
   return types.length > 0 && !types.includes(ENDING_TYPE);
 }
 
