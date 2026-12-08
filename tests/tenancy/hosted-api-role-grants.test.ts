@@ -285,6 +285,79 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
       'for every new sequence in public',
       'alter default privileges in schema public grant usage, select on sequences to public',
     ],
+    // The race at 282800f (W1): a public table's partitions and inheritance
+    // children in another schema hold rows the public table shows.
+    [
+      'a grant to PUBLIC',
+      'on a partition in another schema of a public table',
+      `create table public.R_pt (id int) partition by list (id); create schema R_s;
+       create table R_s.p1 partition of public.R_pt for values in (1);
+       grant select, truncate on R_s.p1 to public`,
+    ],
+    [
+      'membership in an owner',
+      'of an inheritance child in another schema of a public table',
+      `create table public.R_t (id int); create schema R_s; create table R_s.c () inherits (public.R_t);
+       alter table R_s.c owner to R; revoke all on R_s.c from R; grant R to anon`,
+    ],
+    [
+      'a grant naming it',
+      'on a partition in another schema of a public table',
+      `create table public.R_pt (id int) partition by list (id); create schema R_s;
+       create table R_s.p1 partition of public.R_pt for values in (1);
+       grant select, truncate on R_s.p1 to anon`,
+    ],
+    // W3: an earlier migration in the same transaction shadows the catalogue.
+    [
+      'a predefined role',
+      'with pg_has_role shadowed on the search path',
+      `create function public.pg_has_role(oid, oid, text) returns boolean language sql as 'select false';
+       set local search_path = public, pg_catalog; grant pg_read_all_data to anon`,
+    ],
+    [
+      'a grant to PUBLIC',
+      'with pg_roles shadowed by a temporary view',
+      `create temporary view pg_roles as select * from pg_catalog.pg_roles where false;
+       grant select, truncate on public.businesses to public`,
+    ],
+    [
+      'a grant naming it',
+      'on a public table with aclexplode shadowed on the search path',
+      `create function public.aclexplode(aclitem[])
+         returns table (grantor oid, grantee oid, privilege_type text, is_grantable boolean)
+         language sql as 'select null::oid, null::oid, null::text, null::boolean where false';
+       set local search_path = public, pg_catalog;
+       grant select, truncate on public.businesses to R; grant R to anon`,
+    ],
+    // W5: the owner of schema public, or of the database, may drop and swap its tables.
+    [
+      'membership in an owner',
+      'of the schema public',
+      'alter schema public owner to R; grant R to anon',
+    ],
+    [
+      'membership in an owner',
+      'of the database',
+      `do $d$ begin execute format('alter database %I owner to R', current_database()); end $d$;
+       grant R to anon`,
+    ],
+    // W6: a role set before the check does not hide the migrating role's defaults.
+    [
+      "the migrating role's defaults to PUBLIC",
+      'behind a set role',
+      'alter default privileges grant select, truncate on tables to public; set local role R',
+    ],
+    [
+      'a grant naming it',
+      "in the migrating role's defaults behind a set role",
+      'alter default privileges grant select, truncate on tables to anon; set local role R',
+    ],
+    [
+      'membership in an owner',
+      'held with admin only',
+      `create table public.R_t (id int); alter table public.R_t owner to R;
+       revoke all on public.R_t from R; grant R to anon with admin true, inherit false, set false`,
+    ],
   ])('fails the reach check through %s, %s', async (route, _, plant) => {
     const role = `planted_api_reach_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     await expect(
@@ -294,6 +367,18 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
         throw new Error('the migration ran');
       }),
     ).rejects.toThrow(`an API role may reach public through ${route}`);
+  });
+
+  it('passes the reach check on the migrated database with nothing planted', async () => {
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute(readFileSync(REACH, 'utf8'));
+        const [row] = await execute<{ path: string }>(
+          `select current_setting('search_path') as path`,
+        );
+        throw new Error(`the migration ran; search_path ${String(row?.path)}`);
+      }),
+    ).rejects.toThrow('the migration ran; search_path "$user", public');
   });
 
   // S2670-1: PUBLIC counts only where an API role exists.
