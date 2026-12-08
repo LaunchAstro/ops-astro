@@ -78,7 +78,7 @@ describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog rela
     [
       'a relation the server shows everyone, for a privilege it does not, to an API role',
       'grant select, insert on pg_catalog.pg_description to anon',
-      ['pg_catalog.pg_description', 'anon'],
+      ['pg_catalog.pg_description', 'INSERT', 'anon'],
     ],
     [
       'pg_statistic to a role an API role is a member of',
@@ -116,6 +116,14 @@ describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog rela
       'a relation the server did not start with, to PUBLIC',
       `set local allow_system_table_mods = on;
        create table pg_catalog.R_t (id int); grant select on pg_catalog.R_t to public`,
+      ['pg_catalog.R_t', 'SELECT', 'PUBLIC'],
+    ],
+    [
+      'a grant to PUBLIC an extension recorded as its own start, not the server',
+      `set local allow_system_table_mods = on;
+       create table pg_catalog.R_t (id int); grant select on pg_catalog.R_t to public;
+       insert into pg_catalog.pg_init_privs (objoid, classoid, objsubid, privtype, initprivs)
+         select oid, 'pg_class'::regclass, 0, 'e', relacl from pg_class where oid = 'pg_catalog.R_t'::regclass`,
       ['pg_catalog.R_t', 'SELECT', 'PUBLIC'],
     ],
     [
