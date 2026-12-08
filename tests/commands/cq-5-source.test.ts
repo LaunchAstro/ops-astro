@@ -24,7 +24,40 @@ const RESPELT = {
   file: 'apps/api/sign-in-routes.ts',
   statement: 'return refuse(context, refuseCommand(verified.code, [], verified.fixes));',
 };
-const stripComments = (text: string): string => text.replaceAll(/\/\*[\s\S]*?\*\/|\/\/.*$/gmu, '');
+/** Where each comment, string and template literal that opens with the key closes. */
+const CLOSER: Readonly<Record<string, string>> = {
+  '//': '\n',
+  '/*': '*/',
+  "'": "'",
+  '"': '"',
+  '`': '`',
+};
+/** `text` as code alone (S2816-2): comments, strings and templates blanked, their lines kept. */
+function codeOnly(text: string): string {
+  let out = '';
+  let open: string | undefined;
+  for (let i = 0; i < text.length; i += 1) {
+    const char = text[i] ?? '';
+    if (open === undefined) {
+      open = Object.keys(CLOSER).find((opener) => text.startsWith(opener, i));
+      out += open === undefined ? char : ' '.repeat(open.length);
+      i += open === undefined ? 0 : open.length - 1;
+    } else if (char === '\\' && open.length === 1) {
+      out += text[i + 1] === '\n' ? ' \n' : '  ';
+      i += 1;
+    } else if (text.startsWith(CLOSER[open] ?? '\n', i)) {
+      const closer = CLOSER[open] ?? '\n';
+      out += closer === '\n' ? '\n' : ' '.repeat(closer.length);
+      i += closer.length - 1;
+      open = undefined;
+    } else {
+      // A quote left open at a line's end is closed there, as the language closes it.
+      if (char === '\n' && (open === "'" || open === '"')) open = undefined;
+      out += char === '\n' ? '\n' : ' ';
+    }
+  }
+  return out;
+}
 /** How many lines of `text` are the exception's statement alone. */
 const statements = (text: string): number =>
   text.split('\n').filter((line) => line.trim() === RESPELT.statement).length;
@@ -33,7 +66,7 @@ const statements = (text: string): number =>
  * file holds it once, as code. A copy in a comment or a second copy leaves the text whole.
  */
 const unexcepted = (file: string, text: string): string =>
-  file === RESPELT.file && statements(text) === 1 && statements(stripComments(text)) === 1
+  file === RESPELT.file && statements(text) === 1 && statements(codeOnly(text)) === 1
     ? text
         .split('\n')
         .filter((line) => line.trim() !== RESPELT.statement)
@@ -130,11 +163,11 @@ describe('CQ-5 the source', () => {
 
 describe('CQ-5 the source', () => {
   it('the one re-spelt refusal let through is that statement, as code, in that file alone', () => {
-    // Still in use as code (S2816-1): a copy left only in a comment does not keep it alive.
+    // Still in use as code (S2816-1, S2816-2): a copy in a comment or a string does not keep it alive.
     const source = readFileSync(RESPELT.file, 'utf8');
-    expect(statements(stripComments(source))).toBe(1);
+    expect(statements(codeOnly(source))).toBe(1);
     expect(unexcepted(RESPELT.file, source)).not.toContain(RESPELT.statement);
-    // In another file, twice, in a comment or in a string, nothing is taken out, so it is caught.
+    // In another file, twice, in a comment, a string or a template, nothing is taken out, so it is caught.
     const fixed = 'return refuse(context, verified);';
     for (const [file, text] of [
       ['apps/api/answers.ts', RESPELT.statement],
@@ -142,6 +175,7 @@ describe('CQ-5 the source', () => {
       [RESPELT.file, `// ${RESPELT.statement}\n${fixed}`],
       [RESPELT.file, `/*\n${RESPELT.statement}\n*/\n${fixed}`],
       [RESPELT.file, `const kept = '${RESPELT.statement}';\n${fixed}`],
+      [RESPELT.file, `void \`\n${RESPELT.statement}\n\`;\n${fixed}`],
     ] as const) {
       expect(unexcepted(file, text)).toBe(text);
     }
