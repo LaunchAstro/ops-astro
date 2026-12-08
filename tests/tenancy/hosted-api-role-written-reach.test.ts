@@ -249,6 +249,11 @@ describe.skipIf(serverUrl === undefined)('API-role reach through what it writes'
        reset role; revoke create on schema R_s from R`,
     ],
     [
+      'MAINTAIN for an API role on a table whose owner reaches nothing in public',
+      `create schema R_s; grant usage on schema R_s to anon; create table R_s.t (id int);
+       alter table R_s.t owner to R; grant all on R_s.t to anon, authenticated, service_role`,
+    ],
+    [
       'a grant on a pg_catalog routine to a role no API role is a member of',
       'grant execute on function pg_catalog.pg_read_binary_file(text) to R',
     ],
