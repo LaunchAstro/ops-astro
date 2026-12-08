@@ -7,7 +7,7 @@
 // Postgres runs with no check on who may run it (a trigger on a table an API
 // role may write, a range type's support function, an event trigger); a
 // table elsewhere a foreign key ties to a public table; a materialized view
-// built on a routine; a routine a public routine's body calls, which no
+// built on a routine, or a foreign table, whose server may be this database; a routine a public routine's body calls, which no
 // dependency records; an operator; CREATE on a schema or the database; and a
 // definer's owner who reaches past the grants with a server-wide role.
 
@@ -91,6 +91,13 @@ describe.skipIf(serverUrl === undefined)('API-role reach no grant or dependency 
       `create schema R_s;
        create function R_s.f() returns bigint language sql as 'select count(*) from public.businesses';
        create materialized view R_s.m as select R_s.f() as n; grant select on R_s.m to public`,
+    ],
+    [
+      'a privilege naming it',
+      'on a view elsewhere over a foreign table, whose server may be this database',
+      `create foreign data wrapper R_w; create server R_sv foreign data wrapper R_w;
+       create schema R_s; create foreign table R_s.ft (id int) server R_sv;
+       create view R_s.v as select * from R_s.ft; grant select on R_s.v to anon`,
     ],
     [
       'membership in an owner',
