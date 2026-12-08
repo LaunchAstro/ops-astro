@@ -79,6 +79,9 @@ const REVOKE = new URL(
   import.meta.url,
 );
 
+/** #2678's check, run again by the cases that plant reach that names no API role. */
+const REACH = new URL('../../migrations/20261208150000_api_roles_reach_check.sql', import.meta.url);
+
 const serverUrl = databaseUrlFromEnvironment();
 
 // eslint-disable-next-line max-lines-per-function -- one hosted database's cases
@@ -216,6 +219,92 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
       db.admin.transaction(async (execute) => {
         await execute('grant select (id) on public.businesses to public');
         await execute('grant select on public.businesses to public');
+        await execute(text);
+        throw new Error('the migration ran');
+      }),
+    ).rejects.toThrow('the migration ran');
+  });
+
+  // Reach that names no API role still stops #2678's check, each route with its
+  // own message: planted, then rolled back whatever the migration does. R is a
+  // role made for the case.
+  it.each([
+    [
+      'a grant to PUBLIC',
+      'on a public table',
+      'grant select, truncate on public.businesses to public',
+    ],
+    [
+      'a grant to PUBLIC',
+      'on one column of a public table',
+      'grant select (id) on public.businesses to public',
+    ],
+    [
+      'a grant to PUBLIC',
+      'on a table in another schema that a public table inherits',
+      `create schema R_s; create table R_s.p (id int); create table public.R_c () inherits (R_s.p);
+       grant select, truncate on R_s.p to public`,
+    ],
+    [
+      'membership in an owner',
+      'of a public table that revoked its own privileges',
+      `create table public.R_t (id int); alter table public.R_t owner to R;
+       revoke all on public.R_t from R; grant R to anon`,
+    ],
+    [
+      'membership in an owner',
+      'of a table in another schema that a public table inherits',
+      `create schema R_s; create table R_s.p (id int); alter table R_s.p owner to R;
+       revoke all on R_s.p from R; create table public.R_c () inherits (R_s.p); grant R to anon`,
+    ],
+    [
+      'membership in an owner',
+      'of a public function',
+      `create function public.R_f() returns int language sql as 'select 1';
+       alter function public.R_f() owner to R; revoke all on function public.R_f() from R, public;
+       grant R to service_role with inherit false, set true`,
+    ],
+    ['a superuser', 'by membership', 'alter role R superuser; grant R to authenticated'],
+    ['a superuser', 'itself', 'alter role anon superuser'],
+    ['a predefined role', 'that reads every table', 'grant pg_read_all_data to anon'],
+    ['a predefined role', 'that writes every table', 'grant pg_write_all_data to authenticated'],
+    ['a predefined role', 'that maintains every table', 'grant pg_maintain to service_role'],
+    ['a predefined role', 'that runs server programs', 'grant pg_execute_server_program to anon'],
+    ['a predefined role', 'that reads server files', 'grant pg_read_server_files to anon'],
+    ['a predefined role', 'that writes server files', 'grant pg_write_server_files to anon'],
+    [
+      "the migrating role's defaults to PUBLIC",
+      'for every new table',
+      'alter default privileges grant select, truncate on tables to public',
+    ],
+    [
+      "the migrating role's defaults to PUBLIC",
+      'for every new sequence in public',
+      'alter default privileges in schema public grant usage, select on sequences to public',
+    ],
+  ])('fails the reach check through %s, %s', async (route, _, plant) => {
+    const role = `planted_api_reach_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
+        await execute(readFileSync(REACH, 'utf8'));
+        throw new Error('the migration ran');
+      }),
+    ).rejects.toThrow(`an API role may reach public through ${route}`);
+  });
+
+  // S2670-1: PUBLIC counts only where an API role exists.
+  it('passes the reach check where no API role exists, whatever PUBLIC holds', async () => {
+    const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const text = readFileSync(REACH, 'utf8').replaceAll(
+      /\b(anon|authenticated|service_role)\b/gu,
+      `$1${absent}`,
+    );
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute('grant select (id) on public.businesses to public');
+        await execute('grant select, truncate on public.businesses to public');
+        await execute('alter default privileges grant select, truncate on tables to public');
         await execute(text);
         throw new Error('the migration ran');
       }),
