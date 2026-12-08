@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+/* eslint-disable max-lines-per-function -- one suite on one stand-in, its cases in order */
 //
 // A client record shows its services (CS-7.7, R-CRM-4): the record view lists
 // them as `record.get` answers and offers the business's services from
@@ -128,7 +129,7 @@ describe("a client record's services on the Clients panel", () => {
     const page = await opened(standIn(() => recordWith([SEO], true)));
     expect(serviceRows(page)).toEqual([SEO.recordId]);
     for (const control of ['[data-service-remove]', '#service-pick', '#service-new']) {
-      expect(page.find(control), control).toBeNull();
+      expect(page.all(control), control).toHaveLength(0);
     }
   });
 

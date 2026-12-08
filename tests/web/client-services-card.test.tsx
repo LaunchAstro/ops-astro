@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+/* eslint-disable max-lines-per-function -- one suite on one stand-in, its cases in order */
 //
 // #2703: a client record's services card (CS-7.7, R-CRM-4). It lists the
 // client's services by name, as `record.get` answers them, each with Remove
@@ -157,7 +158,7 @@ describe("a client record's services card", () => {
       '#service-new',
       '[data-service-make]',
     ]) {
-      expect(view.find(control), control).toBeNull();
+      expect(view.all(control), control).toHaveLength(0);
     }
   });
 
