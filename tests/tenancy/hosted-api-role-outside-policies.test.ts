@@ -68,8 +68,8 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
     [
       'a policy for a role an API role is a member of',
       `grant R to authenticated;
-       create policy R_p on realtime.messages for insert to R with check (true)`,
-      'R_p on realtime.messages, for INSERT, to R',
+       create policy R_p on realtime.messages for update to R using (true)`,
+      'R_p on realtime.messages, for UPDATE, to R',
     ],
     [
       'a policy for PUBLIC on a table outside public an API role may read',
