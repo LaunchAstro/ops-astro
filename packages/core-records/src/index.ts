@@ -288,10 +288,9 @@ export * from './connections/fleet.ts';
 export * from './connections/signal.ts';
 // What agent runs cost, per run from the broker's settled calls (MP-14-9, MP-14-6).
 export { listRunCosts, type CostPeriod, type RunCostRow } from './costs/run-costs.ts';
-// Graduation and standing mandates (MP-14-10a): the region's rows and core's check.
+// Graduation and standing mandates (MP-14-10a): rows, check, writers in core's lock order.
 export * from './mandates/mandates.ts';
 export * from './mandates/question.ts';
-// The mandate writers (MP-14-10a), each in core's lock order.
 export * from './mandates/writes.ts';
 export * from './docs/index.ts';
 // A client's contacts and the person type (#2644).
