@@ -33,6 +33,7 @@ import {
   advisoryLock,
   isBusinessId,
   type AdminConnection,
+  type BusinessId,
   type Database,
 } from '../tenancy/database.ts';
 import { sessionKey, subjectKey } from './ending-keys.ts';
@@ -88,26 +89,13 @@ export async function findSignInBusiness(
   const [businessId] = ids;
   if (businessId === undefined || !isBusinessId(businessId)) return ENDED;
   if (ids.length > 1) return TWO;
-  let found: SignInFound;
+  let found: SignInFound | undefined;
   try {
-    found = await database.withBusiness(businessId, async (tx): Promise<SignInFound> => {
-      // The endings' keys, shared, before the first read (above).
-      await advisoryLock(tx, tx.businessId.toLowerCase(), 'shared');
-      await advisoryLock(tx, subjectKey(presented.subject), 'shared');
-      await advisoryLock(tx, sessionKey(sessionId), 'shared');
-      const standing = await standingOf(tx, presented, rule);
-      if ('refused' in standing) {
-        if (standing.code === 'AUTH_SECOND_FACTOR_REQUIRED') return { found: 'code', businessId };
-        // The session rule has judged, and recorded any ending itself (D4).
-        return standing.code === 'AUTH_SESSION_EXPIRED' ? REFUSED : ENDED;
-      }
-      // The key under the snapshot that admitted the subject: the business's own row.
-      const [row] = await tx.query<{ readonly key: string }>(
-        'select key from public.businesses where id = $1',
-        [tx.businessId],
-      );
-      return row === undefined ? ENDED : { found: 'business', businessId, key: row.key };
-    });
+    for (let attempt = 0; found === undefined && attempt < ADMISSION_ATTEMPTS; attempt += 1) {
+      // oxlint-disable-next-line no-await-in-loop -- one admission after another, never two at once
+      found = await admit(database, businessId, sessionId, presented, rule);
+    }
+    if (found === undefined) return UNAVAILABLE;
     if (found.found !== 'business' && found.found !== 'code') return found;
     // Still the one business, now the admission has committed.
     const again = await businessesOf(lookup, presented);
@@ -119,16 +107,53 @@ export async function findSignInBusiness(
   return found;
 }
 
+/** Admissions tried before an outage is answered, each after a lock wait went stale. */
+const ADMISSION_ATTEMPTS = 3;
+
 /**
- * Whether the verified subject's login is held in more than one business: the
- * data error a half-made sign-in's ending reports, whichever call wrote it.
+ * Longest wait for the endings' keys an admission may judge after. A
+ * transaction's `now()` is its start, and the share and session rules read it:
+ * an admission that waited longer starts again, so a share that lapsed during
+ * the wait is judged lapsed.
  */
-export async function heldInTwoBusinesses(
-  lookup: SignInLookup,
+const STALE_AFTER_MS = 200;
+
+/**
+ * One admission in the one business: the endings' keys, shared, then
+ * `standingOf` and the key. `undefined` when the keys took longer than
+ * `STALE_AFTER_MS` to come, for the caller to try again.
+ */
+async function admit(
+  database: Database,
+  businessId: BusinessId,
+  sessionId: string,
   presented: VerifiedSubject,
-): Promise<boolean> {
-  if (!madeByVerifier(presented) || presented.provider !== PROVIDER) return false;
-  return (await businessesOf(lookup, presented)).length > 1;
+  rule: SecondFactorRule,
+): Promise<SignInFound | undefined> {
+  return await database.withBusiness(businessId, async (tx): Promise<SignInFound | undefined> => {
+    // The endings' keys, shared, before the first read (above).
+    await advisoryLock(tx, tx.businessId.toLowerCase(), 'shared');
+    await advisoryLock(tx, subjectKey(presented.subject), 'shared');
+    await advisoryLock(tx, sessionKey(sessionId), 'shared');
+    const [waited] = await tx.query<{ readonly stale: boolean }>(
+      `select clock_timestamp() - now() > make_interval(secs => $1::double precision / 1000)
+              as stale`,
+      [STALE_AFTER_MS],
+    );
+    if (waited?.stale !== false) return undefined;
+    const standing = await standingOf(tx, presented, rule);
+    if ('refused' in standing) {
+      if (standing.code === 'AUTH_SECOND_FACTOR_REQUIRED') return { found: 'code', businessId };
+      // The session rule has judged, and recorded any ending itself (D4).
+      return standing.code === 'AUTH_SESSION_EXPIRED' ? REFUSED : ENDED;
+    }
+    // The key under the snapshot that admitted the subject: the business's own row.
+    const [row] = await tx.query<{ readonly key: string }>(
+      'select key from public.businesses where id = $1',
+      [tx.businessId],
+    );
+    return row === undefined ? ENDED : { found: 'business', businessId, key: row.key };
+  });
 }
 
 /** The distinct businesses the subject has a login row in, as the sign-in role. */
@@ -146,23 +171,45 @@ async function businessesOf(
   return rows.map((row) => row.id);
 }
 
+/** What ending a half-made sign-in did: whether this call wrote it, and found the login in two businesses. */
+export interface ProvisionalEnding {
+  readonly ended: boolean;
+  readonly twoBusinesses: boolean;
+}
+
 /**
- * End one provider session in every business (0061's ending, D4), as the
- * sign-in role, under the session's ending key. True only when this call
- * wrote the ending, so the provider is asked to sign it out once.
+ * End the verified token's provider session in every business (0061's ending,
+ * D4), as the sign-in role, under the session's ending key. `ended` only when
+ * this call wrote the ending, so the provider is asked to sign it out once;
+ * then whether the login is in two businesses, the data error that call alone
+ * reports (D3): as the caller already found it (`seenInTwo`), or read in the
+ * same transaction. An outage at either rolls both back, so a retry finds the
+ * ending unwritten and reports it then.
  */
 export async function endProvisionalSession(
   lookup: SignInLookup,
-  sessionId: string,
-): Promise<boolean> {
-  const rows = await lookup.transaction(async (execute) => {
+  presented: VerifiedSubject,
+  seenInTwo = false,
+): Promise<ProvisionalEnding> {
+  const { sessionId } = presented;
+  if (sessionId === undefined) return { ended: false, twoBusinesses: false };
+  return await lookup.transaction(async (execute) => {
     await execute(`set local role ${SIGN_IN_ROLE}`);
     await execute('select pg_advisory_xact_lock(hashtextextended($1, 0))', [sessionKey(sessionId)]);
-    return await execute(
+    const rows = await execute(
       `insert into ops.ended_provider_sessions (session_id) values ($1::uuid)
        on conflict (session_id) do nothing returning session_id`,
       [sessionId],
     );
+    if (rows.length === 0) return { ended: false, twoBusinesses: false };
+    if (seenInTwo) return { ended: true, twoBusinesses: true };
+    if (!madeByVerifier(presented) || presented.provider !== PROVIDER) {
+      return { ended: true, twoBusinesses: false };
+    }
+    const [held] = await execute<{ readonly n: number }>(
+      'select coalesce(cardinality(ops.sign_in_businesses($1, $2)), 0) as n',
+      [presented.provider, presented.subject],
+    );
+    return { ended: true, twoBusinesses: (held?.n ?? 0) > 1 };
   });
-  return rows.length > 0;
 }

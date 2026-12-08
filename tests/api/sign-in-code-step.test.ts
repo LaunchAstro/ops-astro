@@ -12,10 +12,11 @@ import {
   answerWith,
   build,
   endingsBackdated,
+  seen,
+  UPGRADING,
   ended,
   json,
   memberIn,
-  now,
   OWN_PAGES,
   post,
   tokenFor,
@@ -81,12 +82,59 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
     expect([code.status, code.body]).toEqual([200, { answer: 'code' }]);
     expect(await ended(session)).toBe(false);
 
+    answerWith({ 'POST /factors/factor-one/verify': UPGRADING });
     const factor = await post('factor', password, { code: '123456' });
-    expect([factor.status, factor.body]).toEqual([200, { accessToken: 'aal2-access-token' }]);
+    expect(factor.status).toBe(200);
+    expect(Object.keys(factor.body)).toEqual(['accessToken']);
     expect(factor.setCookie).toBeNull();
 
-    const upgraded = await tokenFor(subject, session, { aal: 'aal2', totp: now() });
+    // The token the factor step handed back, as the page goes on with it.
+    const upgraded = String(factor.body['accessToken']);
     expect((await post('business', upgraded)).body).toEqual({ answer: 'business', key: 'alpha' });
+    expect(await ended(session)).toBe(false);
+  });
+
+  it('13. abandon after the code step ends the upgraded token’s session too: the provider keeps one session id', async () => {
+    const { subject } = await withVerifiedFactor();
+    const session = randomUUID();
+    const password = await tokenFor(subject, session);
+    answerWith({ 'POST /factors/factor-one/verify': UPGRADING });
+    const factor = await post('factor', password, { code: '123456' });
+    const upgraded = String(factor.body['accessToken']);
+    expect((await post('abandon', password)).body).toEqual({ ok: true });
+    expect(await ended(session)).toBe(true);
+    const after = await post('business', upgraded);
+    expect([after.status, after.body['key']]).toEqual([401, undefined]);
+  });
+
+  it('Sol proof, criterion 4: a standing refusal from the factor act, committed after the business was found, ends the half-made sign-in and signs it out once', async () => {
+    const { subject, personId } = await withVerifiedFactor();
+    const session = randomUUID();
+    const password = await tokenFor(subject, session);
+    const leaves = buildOver(
+      racingAt(world.db.app, 2, async () => {
+        await world.db.admin.execute(
+          `update public.memberships set active = false, ended_at = now()
+            where business_id = $1 and person_id = $2`,
+          [world.alpha, personId],
+        );
+      }),
+    );
+    const before = seen.length;
+    const refused = await post('factor', password, { code: '123456' }, OWN_PAGES, '', leaves);
+    expect([refused.status, refused.body['code']]).toEqual([401, 'AUTH_UNKNOWN_LOGIN']);
+    expect(await ended(session)).toBe(true);
+    expect(
+      seen.slice(before).filter((each) => each.route === 'POST /logout?scope=local'),
+    ).toHaveLength(1);
+    // Membership back: the same token stays refused, for its session has ended.
+    await world.db.admin.execute(
+      `update public.memberships set active = true, ended_at = null
+        where business_id = $1 and person_id = $2`,
+      [world.alpha, personId],
+    );
+    const again = await post('business', password);
+    expect([again.status, again.body['key']]).toEqual([401, undefined]);
   });
 
   it('9. a malformed aal2 claim, a wrong code and an extra body field open nothing', async () => {
@@ -177,6 +225,26 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
     expect(asked.body).toEqual({ answer: 'code' });
   });
 });
+
+/** `database`, with `before` run once, committed, ahead of its `n`th business transaction. */
+function racingAt(database: Database, n: number, before: () => Promise<void>): Database {
+  let calls = 0;
+  return new Proxy(database, {
+    get(target, property) {
+      if (property === 'withBusiness') {
+        return async (...args: Parameters<Database['withBusiness']>) => {
+          calls += 1;
+          if (calls === n) await before();
+          return await target.withBusiness(...args);
+        };
+      }
+      const value: unknown = Reflect.get(target, property, target);
+      return typeof value === 'function'
+        ? (value as (...a: unknown[]) => unknown).bind(target)
+        : value;
+    },
+  });
+}
 
 /** The API, its business transaction preceded once by `before` on another connection. */
 function racingApi(before: () => Promise<void>): ReturnType<typeof build> {

@@ -374,7 +374,8 @@ and signed out at the provider once, so a replay of the token opens nothing. A
 lapsed session (`AUTH_SESSION_EXPIRED`) is left as the door left it. A login in
 two businesses is a data error: it is refused, never picked from, and raises
 the operator alert `login-in-two-businesses` once per sign-in, by kind alone,
-from whichever call writes the ending (`abandon` included). An outage at either
+from whichever call writes the ending (`abandon` included), read in the
+ending's own transaction. An outage at either
 read is 503 and ends nothing, and an ending that fails is 503 too, so the page
 sends the step again rather than leave the session live.
 
@@ -382,7 +383,10 @@ The business step holds, shared, the keys every ending and every command's
 commit take exclusively: the business's audit chain, the subject, then the
 session. An ending, a revoked share or a membership change is either committed
 before the admission reads, and refuses it, or waits until the sign-in has
-committed, and the door refuses the token's next call. The login's businesses
+committed, and the door refuses the token's next call. An admission whose
+wait for those keys took over 200 ms starts again, so a share that lapsed
+while it waited is judged lapsed. A standing that changes between the business
+found and the code act ends the half-made sign-in as the business step does. The login's businesses
 are asked again once the admission commits, so a login made in a second
 business meanwhile gets no key (`tests/api/sign-in-race-*.test.ts`).
 

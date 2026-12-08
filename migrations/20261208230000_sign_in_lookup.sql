@@ -74,13 +74,14 @@ declare
   held record;
 begin
   for held in
-    select m.roleid::pg_catalog.regrole::text as granted, m.member::pg_catalog.regrole::text as member,
-           m.grantor::pg_catalog.regrole::text as grantor
+    select g.rolname as granted, r.rolname as member, b.rolname as grantor
       from pg_catalog.pg_auth_members m
-     where m.member in ('ops_astro_sign_in_owner'::pg_catalog.regrole,
-                        'ops_astro_sign_in'::pg_catalog.regrole)
+      join pg_catalog.pg_roles g on g.oid = m.roleid
+      join pg_catalog.pg_roles r on r.oid = m.member
+      join pg_catalog.pg_roles b on b.oid = m.grantor
+     where r.rolname in ('ops_astro_sign_in_owner', 'ops_astro_sign_in')
   loop
-    execute pg_catalog.format('revoke %s from %s granted by %s', held.granted, held.member,
+    execute pg_catalog.format('revoke %I from %I granted by %I', held.granted, held.member,
                               held.grantor);
   end loop;
   if exists (select from pg_catalog.pg_auth_members

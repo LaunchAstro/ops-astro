@@ -321,12 +321,7 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: sign-in finds the one busi
     expect((await post('abandon', token)).body).toEqual({ ok: true });
     expect(seen.filter((each) => each.route === LOGOUT)).toHaveLength(1);
 
-    // Abandon after the code step ends the upgraded token's session too: one session id.
-    const upgraded = randomUUID();
-    const aal1 = await tokenFor(world.mia.subject, upgraded);
-    const aal2 = await tokenFor(world.mia.subject, upgraded, { aal: 'aal2', totp: now() });
-    expect((await post('abandon', aal1)).body).toEqual({ ok: true });
-    expect((await post('business', aal2)).text).toBe(await refusal());
+    // Abandon after the code step, with the token that step returns: sign-in-code-step.test.ts.
 
     // An abandon whose local ending cannot commit.
     const broken = build({

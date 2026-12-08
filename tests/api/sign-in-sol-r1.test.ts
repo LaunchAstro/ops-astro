@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Sol's round 1 on #2752 (#2717): S2752-2 and S2752-3, each Sol's own failing
+// scenario as a named test. S2752-1 and S2752-4 are in sign-in-code-step.test.ts.
+
+import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { describe, expect, it } from 'vitest';
+import { connectAsAdmin, type Database } from '../../packages/core-records/src/tenancy/database.ts';
+import type { SignInLookup } from '../../packages/core-records/src/identity/sign-in.ts';
+import { serverUrl } from '../acceptance/world.ts';
+import { addClient } from '../commands/fixture.ts';
+import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
+import {
+  build,
+  ended,
+  memberIn,
+  OWN_PAGES,
+  post,
+  signals,
+  tokenFor,
+  useSignInWorld,
+  world,
+} from './sign-in-world.ts';
+
+useSignInWorld('signin2752s');
+
+/** A promise's resolver until the promise is made. */
+const waitsForNothing = (): void => {};
+
+const twoSignals = (): number =>
+  signals.filter((each) => String(each.kind) === 'login-in-two-businesses').length;
+
+/** A client login of alpha whose one party-scoped share lapses `seconds` from now. */
+async function clientWithShareLapsing(seconds: number): Promise<string> {
+  const subject = `lapsing-${randomUUID()}`;
+  const clientId = randomUUID();
+  await addClient(world.db.app, world.alpha, clientId, world.ada as never);
+  await world.db.app.withBusiness(world.alpha, async (tx) => {
+    const personId = await insertPerson(tx, 'client-contact');
+    await insertActor(tx, personId);
+    await insertMapping(tx, await insertLogin(tx, subject), personId, world.ada.actorId as string);
+    await tx.query(
+      `insert into public.grants (business_id, id, subject_kind, subject_id, scope_kind, scope_id,
+                                  collection, action, granted_by_actor_id, expires_at)
+       values ($1, $2, 'person', $3, 'party', $4, 'client', 'read', $5,
+               clock_timestamp() + make_interval(secs => $6))`,
+      [tx.businessId, randomUUID(), personId, clientId, world.ada.actorId, seconds],
+    );
+  });
+  return subject;
+}
+
+/** The world's database, with `reached` called when the sign-in asks for the business's chain. */
+function watchingTheChain(reached: () => void): Database {
+  return new Proxy(world.db.app, {
+    get(target, property) {
+      if (property !== 'withBusiness') {
+        const value: unknown = Reflect.get(target, property, target);
+        return typeof value === 'function'
+          ? (value as (...a: unknown[]) => unknown).bind(target)
+          : value;
+      }
+      return async (...[id, run, options]: Parameters<Database['withBusiness']>) =>
+        await target.withBusiness(
+          id,
+          async (tx) =>
+            await run({
+              ...tx,
+              query: async (text: string, values?: readonly unknown[]) => {
+                if (text.includes('pg_advisory_xact_lock_shared')) reached();
+                return await tx.query(text, values as unknown[]);
+              },
+            } as typeof tx),
+          options,
+        );
+    },
+  });
+}
+
+describe.skipIf(serverUrl === undefined)('Sol round 1 on #2752', () => {
+  it('Sol proof, criterion 2: a sole share that lapses while the admission waits for the business is judged when the wait ends, and no key leaves', async () => {
+    const subject = await clientWithShareLapsing(1);
+    const url = new URL(process.env['DATABASE_ADMIN_URL'] ?? '');
+    url.pathname = `/${world.db.name}`;
+    const blocker = connectAsAdmin(url.toString(), { source: 'sol-2752-2' });
+    try {
+      let release: () => void = waitsForNothing;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let locked: () => void = waitsForNothing;
+      const holding = new Promise<void>((resolve) => {
+        locked = resolve;
+      });
+      // A write in alpha holds the business's chain, as every command does at commit.
+      const held = blocker.transaction(async (execute) => {
+        await execute('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+          world.alpha.toLowerCase(),
+        ]);
+        locked();
+        await released;
+      });
+      await holding;
+      let reached: () => void = waitsForNothing;
+      const atTheChain = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const token = await tokenFor(subject);
+      const pending = post(
+        'business',
+        token,
+        {},
+        OWN_PAGES,
+        '',
+        build(world.db.admin, watchingTheChain(reached)),
+      );
+      await atTheChain;
+      await delay(2000);
+      release();
+      await held;
+      const answer = await pending;
+      expect(answer.body['key'], 'the share lapsed before the admission read it').toBeUndefined();
+      expect(answer.status).toBe(401);
+    } finally {
+      await blocker.close();
+    }
+  });
+
+  it('Sol proof, criterion 3: an outage while abandon learns of a login in two businesses loses neither the ending nor the one report', async () => {
+    const subject = `dup-abandon-${randomUUID()}`;
+    await memberIn('alpha', subject);
+    await memberIn('bravo', subject);
+    const session = randomUUID();
+    const token = await tokenFor(subject, session);
+    let failing = true;
+    const lookup: SignInLookup = {
+      transaction: async (run) =>
+        await world.db.admin.transaction(
+          async (execute) =>
+            await run(async (text, values) => {
+              if (failing && text.includes('sign_in_businesses')) {
+                throw new Error('the sign-in login dropped');
+              }
+              return await execute(text, values);
+            }),
+        ),
+    } as SignInLookup;
+    const abandoned = await post('abandon', token, {}, OWN_PAGES, '', build(lookup));
+    expect([200, 503]).toContain(abandoned.status);
+    failing = false;
+    const again = await post('business', token);
+    expect(again.status).toBe(401);
+    if (abandoned.status === 503) {
+      expect((await post('abandon', token)).body).toEqual({ ok: true });
+    }
+    expect(await ended(session)).toBe(true);
+    expect(twoSignals(), 'the login in two businesses is reported once').toBe(1);
+  });
+});

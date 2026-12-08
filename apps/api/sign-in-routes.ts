@@ -20,8 +20,8 @@ import {
   EXPIRED_FIXES,
   endProvisionalSession,
   findSignInBusiness,
-  heldInTwoBusinesses,
   type Database,
+  type ProvisionalEnding,
   type SignInFound,
   type SignInLookup,
   type VerifiedSubject,
@@ -75,6 +75,12 @@ const STANDING_CODES: ReadonlySet<string> = new Set([
   'AUTH_SESSION_EXPIRED',
 ]);
 
+/** The refusals the session rule gives, which end nothing more here (`findSignInBusiness`). */
+const SESSION_RULE_CODES: ReadonlySet<string> = new Set([
+  'AUTH_SECOND_FACTOR_REQUIRED',
+  'AUTH_SESSION_EXPIRED',
+]);
+
 export function mountSignInRoutes(api: Hono, options: SignInRouteOptions): void {
   api.post(SIGN_IN_PATHS.business, async (context) => {
     const attempt = await attemptOf(context, options);
@@ -117,11 +123,17 @@ export function mountSignInRoutes(api: Hono, options: SignInRouteOptions): void 
       factors,
     );
     if (isCommandRefusal(verified)) {
-      const folded = STANDING_CODES.has(verified.code);
-      return refuse(
-        context,
-        folded ? unknownLogin() : refuseCommand(verified.code, [], verified.fixes),
-      );
+      if (!STANDING_CODES.has(verified.code)) {
+        return refuse(context, refuseCommand(verified.code, [], verified.fixes));
+      }
+      // The standing changed between the business found and the code act: nowhere to go now,
+      // so the half-made sign-in ends as the business step ends it, unless the session rule judged.
+      const end = !SESSION_RULE_CODES.has(verified.code);
+      return await notFound(context, options, attempt, {
+        found: 'none',
+        end,
+        twoBusinesses: false,
+      });
     }
     // The upgraded token alone: no business, factor or session field leaves.
     return context.json({ accessToken: verified.accessToken });
@@ -136,18 +148,17 @@ export function mountSignInRoutes(api: Hono, options: SignInRouteOptions): void 
     const presented = await options.verify(context.req);
     if (presented === 'unavailable') return unavailable(context);
     if (typeof presented !== 'object' || presented === null) return context.json({ ok: true });
-    const { sessionId } = presented;
-    if (sessionId === undefined) return context.json({ ok: true });
+    if (presented.sessionId === undefined) return context.json({ ok: true });
     const lookup = options.signInLookup;
     if (lookup === undefined) return unavailable(context);
-    let ended: boolean;
+    let ending: ProvisionalEnding;
     try {
-      ended = await endProvisionalSession(lookup, sessionId);
+      ending = await endProvisionalSession(lookup, presented);
     } catch {
       // Nothing claimed: the page may send it again.
       return unavailable(context);
     }
-    if (ended) await afterEnding(options, lookup, presented, token);
+    if (ending.ended) await afterEnding(options, token, ending);
     return context.json({ ok: true });
   });
 }
@@ -194,42 +205,32 @@ async function notFound(
 ): Promise<Response> {
   if (found.found === 'unavailable') return unavailable(context);
   if (found.found !== 'none') return refuse(context, unknownLogin());
-  const { sessionId } = attempt.presented;
-  if (found.end && sessionId !== undefined) {
-    let ended: boolean;
+  if (found.end) {
+    let ending: ProvisionalEnding;
     try {
-      ended = await endProvisionalSession(attempt.lookup, sessionId);
+      ending = await endProvisionalSession(attempt.lookup, attempt.presented, found.twoBusinesses);
     } catch {
       return unavailable(context);
     }
-    if (ended) await afterEnding(options, attempt.lookup, attempt.presented, attempt.token, found);
+    if (ending.ended) await afterEnding(options, attempt.token, ending);
   }
   return refuse(context, unknownLogin());
 }
 
 /**
  * What the call that wrote a half-made sign-in's ending does once, whichever
- * route it came by: the provider's sign-out, and a login in two businesses
- * reported to the operator by kind alone (D3). A replay, or the other of two
- * calls at once, wrote nothing and does neither.
+ * route it came by: the provider's sign-out, and a login in two businesses,
+ * read in the ending's own transaction, reported to the operator by kind alone
+ * (D3). A replay, or the other of two calls at once, wrote nothing and does
+ * neither.
  */
 async function afterEnding(
   options: SignInRouteOptions,
-  lookup: SignInLookup,
-  presented: VerifiedSubject,
   token: string,
-  found?: SignInFound,
+  ending: ProvisionalEnding,
 ): Promise<void> {
   await signOutAtProvider(options, token);
-  let two = found?.found === 'none' && found.twoBusinesses;
-  if (found === undefined) {
-    try {
-      two = await heldInTwoBusinesses(lookup, presented);
-    } catch {
-      // The ending holds; an outage here loses only the report of this one sign-in.
-    }
-  }
-  if (two) options.observe?.({ kind: 'login-in-two-businesses' });
+  if (ending.twoBusinesses) options.observe?.({ kind: 'login-in-two-businesses' });
 }
 
 /** The provider's local sign-out, once the local ending holds; a failure there changes nothing. */

@@ -72,6 +72,31 @@ export const GOOD: Readonly<Record<string, Reply>> = {
   }),
 };
 
+/**
+ * The factor verify as GoTrue answers it: the presented password token's own
+ * claims, session id included, signed again at aal2 with the code's time.
+ */
+export const UPGRADING: Reply = (request, response) => {
+  const [, payload = ''] = (request.headers.authorization ?? '')
+    .replace(/^Bearer /u, '')
+    .split('.');
+  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+    readonly amr?: readonly unknown[];
+  };
+  const answer = async (): Promise<void> => {
+    const token = await signBearer({
+      ...claims,
+      aal: 'aal2',
+      amr: [...(claims.amr ?? []), { method: 'totp', timestamp: now() }],
+    });
+    json(200, { access_token: token, refresh_token: 'refresh-token', expires_in: 3600 })(
+      request,
+      response,
+    );
+  };
+  void answer();
+};
+
 export interface Seen {
   readonly route: string;
   readonly authorization: string | undefined;

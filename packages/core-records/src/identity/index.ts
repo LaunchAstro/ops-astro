@@ -40,8 +40,8 @@ export {
 export {
   endProvisionalSession,
   findSignInBusiness,
-  heldInTwoBusinesses,
   SIGN_IN_ROLE,
+  type ProvisionalEnding,
   type SignInFound,
   type SignInLookup,
 } from './sign-in.ts';
