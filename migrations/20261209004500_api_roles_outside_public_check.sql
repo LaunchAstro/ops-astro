@@ -15,11 +15,16 @@
 --     `information_schema`, or on a column of one (an owner's own
 --     privileges included);
 --   - default privileges for tables or sequences made later in a schema
---     outside those three, by a role that may make them there (Supabase
---     sets defaults for `postgres` in `storage`, where it may not);
---   - any privilege on a large object;
+--     outside those three, by a role that may make them there, or in a
+--     schema whose owner is not the platform's (an owner may grant itself
+--     CREATE back); Supabase sets defaults for `postgres` in `storage`, a
+--     platform schema where it may not make tables;
+--   - any privilege on a large object, and any large object at all while
+--     `lo_compat_privileges` lets every role read it;
+--   - running a security definer routine outside those three schemas (it
+--     reads what its owner may, and PUBLIC may run a routine as made);
 -- unless the owner, and the grantor of that privilege, each pass as the
--- platform's: a superuser other than the migrating role, or one of the
+-- platform's: a superuser the migrating role is no member of, or one of the
 -- named platform owners `supabase_auth_admin`, `supabase_storage_admin`,
 -- `supabase_realtime_admin`, `supabase_functions_admin` that the migrating
 -- role is no member of in any way. Hosted `postgres` is a member of none of
@@ -28,11 +33,12 @@
 -- reviewed line here. Two named exceptions:
 --   - SELECT and INSERT on Realtime's `realtime.messages` for
 --     `authenticated`, while no other API role is a member of it;
---   - PUBLIC's SELECT on the `pg_stat_statements` extension's two views,
---     where they belong to it and `pg_init_privs` records that grant as its
---     install's: on a hosted project `postgres` owns them. (ALTER EXTENSION
---     ... ADD writes a relation's privileges of the time there, so a
---     relation added to it, or another grant, is not let through.)
+--   - PUBLIC's SELECT on the `pg_stat_statements` extension's two views, on
+--     a hosted project `postgres`'s: only a view of that name in the
+--     extension's schema that belongs to it, reads no relation and runs no
+--     routine but the extension's own C ones (its owner may replace it, and
+--     ALTER EXTENSION ... ADD writes a relation's privileges of the time
+--     into `pg_init_privs`), where `pg_init_privs` records that grant.
 -- Any other extension's install grant still fails, as does a platform
 -- privilege added later where the owner or grantor does not pass, until it
 -- is named here.
@@ -57,7 +63,8 @@ begin
     select array_agg(oid) into mig from pg_roles where rolname in (current_user, session_user);
     with exempt(role) as (
       select r.oid from pg_roles r
-       where (r.rolsuper and not r.oid = any (mig))
+       where (r.rolsuper
+              and not exists (select 1 from unnest(mig) m(x) where pg_has_role(m.x, r.oid, 'member')))
           or (r.rolname in ('supabase_auth_admin', 'supabase_storage_admin',
                             'supabase_realtime_admin', 'supabase_functions_admin')
               and not exists (select 1 from unnest(mig) m(x) where pg_has_role(m.x, r.oid, 'member')))),
@@ -95,12 +102,31 @@ begin
                   and not exists (select 1 from unnest(api) a(x)
                                    where a.x <> g.grantee and pg_has_role(a.x, g.grantee, 'member')))
          and not (c.relname in ('pg_stat_statements', 'pg_stat_statements_info')
+                  and c.relkind = 'v'
                   and l.sub = 0 and g.grantee = 0 and g.privilege_type = 'SELECT'
                   and exists (select 1 from pg_depend d
                                 join pg_extension e on e.oid = d.refobjid
                                where d.classid = 'pg_class'::regclass and d.objid = c.oid
                                  and d.refclassid = 'pg_extension'::regclass and d.deptype = 'e'
-                                 and e.extname = 'pg_stat_statements')
+                                 and e.extname = 'pg_stat_statements'
+                                 and e.extnamespace = c.relnamespace)
+                  -- the view reads no relation, and runs only the extension's own C routines
+                  and not exists (select 1 from pg_rewrite w
+                                    join pg_depend d on d.classid = 'pg_rewrite'::regclass
+                                                    and d.objid = w.oid
+                                   where w.ev_class = c.oid
+                                     and ((d.refclassid = 'pg_class'::regclass and d.refobjid <> c.oid)
+                                          or (d.refclassid = 'pg_proc'::regclass
+                                              and not exists (
+                                                select 1 from pg_proc f
+                                                  join pg_language g2 on g2.oid = f.prolang
+                                                  join pg_depend x on x.classid = 'pg_proc'::regclass
+                                                                  and x.objid = f.oid
+                                                                  and x.refclassid = 'pg_extension'::regclass
+                                                                  and x.deptype = 'e'
+                                                  join pg_extension e2 on e2.oid = x.refobjid
+                                                 where f.oid = d.refobjid and g2.lanname = 'c'
+                                                   and e2.extname = 'pg_stat_statements'))))
                   and exists (select 1 from pg_init_privs i
                                cross join lateral aclexplode(i.initprivs) p
                                where i.classoid = 'pg_class'::regclass and i.objoid = c.oid
@@ -118,7 +144,8 @@ begin
          and n.nspname not in ('public', 'pg_catalog', 'information_schema')
          and g.grantee in (select role from reached)
          and d.defaclrole not in (select role from exempt)
-         and has_schema_privilege(d.defaclrole, n.oid, 'CREATE')
+         and (has_schema_privilege(d.defaclrole, n.oid, 'CREATE')
+              or n.nspowner not in (select role from exempt))
       union all
       select format('%s %s on large object %s, owned by %s',
                     case when g.grantee = 0 then 'PUBLIC' else pg_get_userbyid(g.grantee) end,
@@ -126,7 +153,24 @@ begin
         from pg_largeobject_metadata m
         cross join lateral aclexplode(coalesce(m.lomacl, acldefault('L', m.lomowner))) g
        where g.grantee in (select role from reached)
-         and not (m.lomowner in (select role from exempt) and g.grantor in (select role from exempt)))
+         and not (m.lomowner in (select role from exempt) and g.grantor in (select role from exempt))
+      union all
+      select format('PUBLIC SELECT on large object %s, owned by %s, with lo_compat_privileges on',
+                    m.oid, pg_get_userbyid(m.lomowner))
+        from pg_largeobject_metadata m
+       where current_setting('lo_compat_privileges')::boolean
+         and m.lomowner not in (select role from exempt)
+      union all
+      select format('%s %s on function %s, owned by %s',
+                    case when g.grantee = 0 then 'PUBLIC' else pg_get_userbyid(g.grantee) end,
+                    g.privilege_type, p.oid::regprocedure, pg_get_userbyid(p.proowner))
+        from pg_proc p
+        join pg_namespace n on n.oid = p.pronamespace
+        cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) g
+       where p.prosecdef
+         and n.nspname not in ('public', 'pg_catalog', 'information_schema')
+         and g.grantee in (select role from reached)
+         and not (p.proowner in (select role from exempt) and g.grantor in (select role from exempt)))
     select found.h into hit from found order by 1 limit 1;
     if hit is not null then
       raise exception 'an API role may reach public through a privilege outside public: %', hit;
