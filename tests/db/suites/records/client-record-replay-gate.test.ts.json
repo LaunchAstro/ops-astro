@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A replay behind the first-client gate (#2691): a client-data write applied with the gate open, resent under its operation id once the gate shuts, is refused GATE_SHUT on the person and agent paths and writes nothing; reopened, the resend answers its stored result."
+}

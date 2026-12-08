@@ -27,6 +27,7 @@ import { replayChildHandback, replayChildPickup } from './agent-child.ts';
 import { replayRefusal } from './live-correction-agent.ts';
 import { JUDGED_AGAIN, replaySettledHandback } from './agent-replay-again.ts';
 import { presentedCredential } from './tasks-take-launch.ts';
+import { firstClientGate } from './first-client-gate.ts';
 
 /**
  * The stored success as the rights held now release it: the answer to hand
@@ -88,8 +89,13 @@ export function replaying(
 ): Replaying {
   let released: CommandHandle | undefined;
   const release = async (stored: CommandHandle, request: IdentifiedRequest) => {
+    const call = callOf(request);
+    // S0-5 (#2691): the gate `runRow` asks a fresh call, asked before any row
+    // is served again (a take's serve can write), so a shut gate runs nothing.
+    const shut = await firstClientGate(tx, call.declaration.name);
+    if (shut !== undefined) return shut;
     released = stored;
-    return await releaseReplay(tx, callOf(request), operation, stored, presented);
+    return await releaseReplay(tx, call, operation, stored, presented);
   };
   const again = operation.replay === 'serveAgain' ? servedAgain : JUDGED_AGAIN[operation.replay];
   if (again === undefined) return { release };

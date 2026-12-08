@@ -562,6 +562,11 @@ async function withheldNow(
     targetsExistingRecord: false,
   });
   if ('refusal' in prepared) return { released: prepared };
+  // S0-5 (#2691): asked where `work()` asks it, after authority, so a shut
+  // gate withholds a stored success as it refuses a fresh attempt. The
+  // register keeps the success: the gate open again, it answers as stored.
+  const shut = await firstClientGate(tx, declaration.name);
+  if (shut !== undefined) return { released: refused(shut) };
   const { asked } = prepared;
   if (declaration.name === 'credential.issue') {
     return { released: await replayIssue(tx, session, stored), asked };

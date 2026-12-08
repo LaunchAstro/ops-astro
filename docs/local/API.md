@@ -4097,6 +4097,17 @@ row refuses them too, naming `installation`, and one whose readiness function
 is gone fails them. Only a database from before 0058, with neither the
 function nor `ops.installation`, runs them, as 0058 provisions it made-up.
 
+A replay of a stored success asks the gate too, for the same commands (#2691):
+on the person route after the door's preparation, where a fresh attempt asks
+it (`withheldNow`, `commands/envelope.ts`), and on the agent route before any
+row is served again (`replaying`, `commands/agent-replay.ts`). A write applied
+while the gate was open and sent again under the same `operationId` once it
+shuts is refused `GATE_SHUT` 409 and writes nothing. The audit row is
+`refused`, as a fresh refused attempt's is, and the register row keeps the
+success, so the same resend answers it again once the gate opens. A stored
+refusal replays as stored, and the shared `enter` holds no gate of its own.
+`tests/records/client-record-replay-gate.test.ts` holds it.
+
 `task.share_with_client` is `client-data` (MP-4-10): a share gives the task to
 the client's existing people and enrols or invites no one, so it is shut while
 an item is open and is never an `invitation`. `task.revoke_client_share`
