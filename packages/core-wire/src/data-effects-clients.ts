@@ -22,4 +22,6 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'record.link': writing(client('record_links')),
   'record.unlink': writing(client('record_links')),
   'record.set_main_contact': writing(client('record_links')),
+  // #2703: the business's services, read.
+  'service.list': READ,
 };

@@ -75,6 +75,12 @@ export interface RecordServiceView {
   readonly name: string;
 }
 
+/** #2703: `service.list`'s answer, the business's live services by name. */
+export interface ServiceListResult {
+  readonly ok: true;
+  readonly services: readonly RecordServiceView[];
+}
+
 export interface RecordGetResult {
   readonly ok: true;
   readonly record: ClientRecordView;

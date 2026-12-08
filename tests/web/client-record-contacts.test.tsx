@@ -47,6 +47,7 @@ function recordWith(contacts: readonly unknown[], archived = false) {
       fields: [{ key: 'abn', label: 'ABN', format: 'abn', value: null }],
     },
     contacts,
+    services: [],
   };
 }
 

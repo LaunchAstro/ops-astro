@@ -42,6 +42,7 @@ export const DECLARED_READS: string[] = [
   'review.picture',
   'review.read',
   'secret.list',
+  'service.list',
   'session.capabilities',
   'session.person',
   'settings.read',

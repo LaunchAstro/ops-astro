@@ -59,6 +59,7 @@ const PINNED_IDENTIFIERS = {
   'review.picture': ['pictureId'],
   'review.read': ['reviewId'],
   'secret.list': [],
+  'service.list': [],
   'session.capabilities': [],
   'session.person': [],
   'settings.read': [],
@@ -221,6 +222,8 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'client.list': BODIES.map(() => null),
   // #2642: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
+  // #2703: the business's services take nothing.
+  'service.list': BODIES.map(() => null),
   'inbox.read': BODIES.map(() => null),
   'inbox.count': BODIES.map(() => null),
   'inbox.unattended': BODIES.map(() => null),
@@ -255,8 +258,8 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same fifty-eight reads', () => {
-    expect(READS).toHaveLength(58);
+  it('names the same fifty-nine reads', () => {
+    expect(READS).toHaveLength(59);
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 
@@ -264,7 +267,7 @@ describe('the per-read facts at 06ab232', () => {
     expect({ ...READ_IDENTIFIERS }).toStrictEqual(PINNED_IDENTIFIERS);
   });
 
-  it('tells an outsider NOT_FOUND on the same thirteen', () => {
+  it('tells an outsider NOT_FOUND on the same fourteen', () => {
     expect([...OUTSIDER_NOT_FOUND].toSorted()).toStrictEqual(PINNED_OUTSIDER_NOT_FOUND);
   });
 

@@ -3,12 +3,20 @@
 // client scope ask them, and one client's record (#2642), as the Clients
 // screen opens Harbour Physio's:
 // the client type's fields in its layout, some set and some not, with the
-// history of billing email and lifecycle. Every name and address is made up.
+// history of billing email and lifecycle, and the services it takes, picked
+// from the business's own (`service.list`). Every name and address is made up.
 
-import type { ClientListResult, RecordGetResult } from '../../packages/core-wire/src/index.ts';
+import type {
+  ClientListResult,
+  RecordGetResult,
+  ServiceListResult,
+} from '../../packages/core-wire/src/index.ts';
 import { HARBOUR, MERIDIAN, MIA, NATHAN } from './made-up-access.ts';
 
 const AT = '2026-09-24T03:00:00.000Z';
+
+const SEO = { recordId: 's-seo', name: 'SEO' };
+const WEBSITES = { recordId: 's-websites', name: 'Websites' };
 
 const HARBOUR_RECORD: RecordGetResult = {
   ok: true,
@@ -44,14 +52,16 @@ const HARBOUR_RECORD: RecordGetResult = {
     ],
   },
   contacts: [],
-  services: [],
+  services: [SEO],
 };
 
 /** The client reads the harness answers. */
 export const CLIENT_READS: {
   readonly 'client.list': ClientListResult;
   readonly 'record.get': RecordGetResult;
+  readonly 'service.list': ServiceListResult;
 } = {
   'client.list': { ok: true, clients: [HARBOUR, MERIDIAN] },
   'record.get': HARBOUR_RECORD,
+  'service.list': { ok: true, services: [SEO, WEBSITES] },
 };

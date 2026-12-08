@@ -45,6 +45,7 @@ function recordAt(revision: number, values: Readonly<Record<string, unknown>> = 
       ],
     },
     contacts: [],
+    services: [],
   };
 }
 
