@@ -59,10 +59,12 @@ describe.skipIf(serverUrl === undefined)(
       db = await createEmptyDatabase({ part: 'signin_hosted' });
       await db.admin.transaction(async (execute) => {
         await execute(SHIM);
-        for (const role of API_ROLES) {
+        // The cluster's API roles, made as hosted-definer-grants makes them (the shim makes
+        // `authenticated`): logins, so the role census sorts them as outsiders.
+        for (const role of ['anon', 'service_role']) {
           // oxlint-disable-next-line no-await-in-loop -- one role after another
           await execute(
-            `do $$ begin create role ${role} nologin;
+            `do $$ begin create role ${role} login;
            exception when duplicate_object or unique_violation then null; end $$`,
           );
         }
