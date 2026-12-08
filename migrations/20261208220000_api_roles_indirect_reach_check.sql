@@ -17,7 +17,7 @@
 --     security definer routine runs with its owner's rights, whether an API
 --     role calls it, an aggregate built on it, or Postgres runs it with no
 --     grant checked (a trigger on a table the role may write, an event
---     trigger, a support routine).
+--     trigger, a type's input, output or support routine).
 --   - #2685: the owner of anything `public` stands on (a schema, or a
 --     routine, type, collation, operator or relation a column, default,
 --     constraint, trigger, policy, rule or index depends on) can drop it and
@@ -336,7 +336,7 @@ begin
 
     -- a security definer routine runs with its owner's rights. A role reaches
     -- public if it holds a privilege on one of those relations or a column of
-    -- one, or is a member of an owner above or of a role that reaches past the
+    -- one (on a sequence, usage too), or is a member of an owner above or of a role that reaches past the
     -- grants (a superuser, REPLICATION, a predefined role above); so does a
     -- role that may run a definer whose owner reaches it. A role may run a
     -- routine PUBLIC, it or a role it is a member of is granted (every grant
@@ -344,7 +344,8 @@ begin
     -- on it; a trigger's routine, where it may insert, update, delete or
     -- truncate the trigger's table or a column of it; and, as Postgres checks
     -- no grant there, an event trigger's routine and an operator class's,
-    -- range type's, operator's or type's support routine. The platform's
+    -- range type's, operator's or type's support routine, and a type's input,
+    -- output, receive or send routine. The platform's
     -- superusers' definers are its own, and the two Realtime receive checks
     -- are authenticated's.
     with recursive runs(role, fn, owner) as (
@@ -389,6 +390,10 @@ begin
                            union all select g.rngcanonical from pg_range g
                            union all select p.oprrest from pg_operator p
                            union all select p.oprjoin from pg_operator p
+                           union all select p.typinput from pg_type p
+                           union all select p.typoutput from pg_type p
+                           union all select p.typreceive from pg_type p
+                           union all select p.typsend from pg_type p
                            union all select p.typmodin from pg_type p
                            union all select p.typmodout from pg_type p
                            union all select p.typanalyze from pg_type p
@@ -397,8 +402,12 @@ begin
       select r.oid
         from pg_roles r
        where exists (select 1 from unnest(rels) c
+                       join pg_class k on k.oid = c
                       where has_table_privilege(r.oid, c, 'select, insert, update, delete, truncate, references, trigger')
-                         or has_any_column_privilege(r.oid, c, 'select, insert, update, references'))
+                         or has_any_column_privilege(r.oid, c, 'select, insert, update, references')
+                         or case when k.relkind = 'S'
+                                 then has_sequence_privilege(r.oid, c, 'usage, select, update')
+                                 else false end)
           or exists (select 1 from unnest(own_oids) o where pg_has_role(r.oid, o, 'member'))
           or exists (select 1 from pg_roles s
                       where (s.rolsuper or s.rolreplication
