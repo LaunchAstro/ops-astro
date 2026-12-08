@@ -18,11 +18,16 @@
 --   - held by an API role or a role one is a member of, by any kind of
 --     membership (SET or INHERIT or neither), the relation's owner included;
 --   - held by PUBLIC, where the server did not start with that privilege
---     there (`pg_init_privs`, else the default, which gives PUBLIC nothing).
--- Only a superuser can make one. A platform grant made after this file lands
--- is refused, never let through: the detail names the relation or column, the
+--     there: its own row in `pg_init_privs` (`privtype` 'i', never one an
+--     extension records, which `ALTER EXTENSION ... ADD` writes from the
+--     privileges an object holds then), else the default, which gives PUBLIC
+--     nothing.
+-- Only a superuser can make one. A platform grant in place when this runs is
+-- refused, never let through: the detail names the relation or column, the
 -- privilege and the role, so an exemption, if one is ever right, is one
--- reviewed line. A revoke from PUBLIC is not refused.
+-- reviewed line. A revoke from PUBLIC is not refused. Like the other reach
+-- checks it runs once, at its place in the migration order (#2757 runs them
+-- again after later migrations).
 --
 -- Like 20261208220000 it changes nothing, reads the catalogue with
 -- `search_path` set to `pg_catalog, pg_temp` and puts the caller's back when
@@ -62,13 +67,15 @@ begin
         from rel
         left join pg_init_privs i
           on i.objoid = rel.oid and i.classoid = 'pg_class'::regclass and i.objsubid = 0
+         and i.privtype = 'i'
       union all
       select format('%s.%I%s', rel.name, t.attname, rel.keeps), t.attacl,
              coalesce(i.initprivs, acldefault('c', rel.relowner))
         from rel
         join pg_attribute t on t.attrelid = rel.oid and t.attacl is not null
         left join pg_init_privs i
-          on i.objoid = rel.oid and i.classoid = 'pg_class'::regclass and i.objsubid = t.attnum)
+          on i.objoid = rel.oid and i.classoid = 'pg_class'::regclass and i.objsubid = t.attnum
+         and i.privtype = 'i')
     select format('%s: %s to %s', p.name, a.privilege_type,
                   case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end)
            || coalesce((select format(', joined by %s', string_agg(x.rolname, ', ' order by x.rolname))
