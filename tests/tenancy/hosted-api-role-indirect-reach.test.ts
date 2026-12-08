@@ -108,6 +108,14 @@ describe.skipIf(serverUrl === undefined)('API-role reach around the reach check'
     ],
     [
       'a security definer routine',
+      'that an API role may run only after a set role',
+      `create schema R_s; create function R_s.f() returns bigint language sql security definer
+         as 'select count(*) from public.businesses';
+       revoke all on function R_s.f() from public; grant execute on function R_s.f() to R;
+       grant R to anon with inherit false, set true`,
+    ],
+    [
+      'a security definer routine',
       'behind an aggregate an API role may run',
       `create schema R_s;
        create function R_s.sf(bigint, int) returns bigint language sql security definer
