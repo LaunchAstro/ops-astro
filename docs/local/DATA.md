@@ -869,6 +869,18 @@ applied audit event itself names the changed fields in `field_changes`
 `record.update` to `audit_events_field_changes_supported`'s commands, as
 `FIELD_WRITES` lists it.
 
+A service the business sells (#2646, migration `20261208180000_service_type`)
+is a `records` row of the `agency` preset's `service` type (origin `preset`,
+one `field_defs` row,
+`name`, in `data` with no slot), its name once per business in any letter
+case, checked under a lock on the type's row. A client takes a service by a
+`record_links` row of link type `service` from the client's record to the
+service's; removing it deletes that row, so `record_links_only_contact_ends`
+holds as it was. The type is the preset's, as the client type is, never the
+task spine's: the migration writes it for each business that has the client
+type, and any other business gets it with the first service it makes
+(`createService`); a business that keeps no clients has none.
+
 ## Access endings (0056, C58)
 
 `access_endings` holds one row per login of a person whose access was ended

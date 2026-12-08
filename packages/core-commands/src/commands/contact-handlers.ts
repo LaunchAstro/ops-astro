@@ -193,19 +193,7 @@ export async function makeMainContact(
   });
 }
 
-/** The link commands on the person envelope, each the handler table's shape. */
-export const recordLink = async (
-  tx: TenantQuery,
-  context: CommandContext,
-  request: RequestOf<'record.link'>,
-): Promise<HandlerOutcome> => await linkContact(tx, personCaller(context), request);
-
-export const recordUnlink = async (
-  tx: TenantQuery,
-  context: CommandContext,
-  request: RequestOf<'record.unlink'>,
-): Promise<HandlerOutcome> => await unlinkContact(tx, personCaller(context), request);
-
+/** `record.set_main_contact` on the person envelope; the link and unlink are `service-handlers.ts`'s. */
 export const recordSetMainContact = async (
   tx: TenantQuery,
   context: CommandContext,

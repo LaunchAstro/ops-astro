@@ -18,11 +18,10 @@ import { recordIdOperand } from './agent-operands.ts';
 import {
   changeContact,
   createContact,
-  linkContact,
   makeMainContact,
-  unlinkContact,
   type ContactCaller,
 } from './contact-handlers.ts';
+import { linkEither, unlinkEither } from './service-handlers.ts';
 import { refuseNotThisClientsContact } from './contact-door.ts';
 import { refused, type HandlerOutcome, type Refused } from './outcome.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
@@ -76,9 +75,9 @@ const RECORD_CREATE: ContactAgentRow = {
   },
 };
 
-type LinkWrite = typeof linkContact | typeof unlinkContact | typeof makeMainContact;
+type LinkWrite = typeof linkEither | typeof unlinkEither | typeof makeMainContact;
 
-/** A link command on the client record checked, once the person is its contact. */
+/** A link command on the client record checked, once the person is its contact or the service its business's (#2646). */
 const linkRow = (write: LinkWrite): ContactAgentRow => ({
   authority: 'record',
   subjectTask: 'record',
@@ -92,6 +91,7 @@ const linkRow = (write: LinkWrite): ContactAgentRow => ({
     return await write(tx, agentCaller(call), {
       recordId: clientId,
       contactRecordId: call.request['contactRecordId'],
+      serviceRecordId: call.request['serviceRecordId'],
       role: call.request['role'],
     });
   },
@@ -122,7 +122,7 @@ export const contactAgentRows = <T>(
   close: (typed: ContactAgentRow) => T,
 ): readonly (readonly [ContactAgentName, T])[] => [
   ['record.create', close(RECORD_CREATE)],
-  ['record.link', close(linkRow(linkContact))],
-  ['record.unlink', close(linkRow(unlinkContact))],
+  ['record.link', close(linkRow(linkEither))],
+  ['record.unlink', close(linkRow(unlinkEither))],
   ['record.set_main_contact', close(linkRow(makeMainContact))],
 ];

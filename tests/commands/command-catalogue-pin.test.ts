@@ -394,9 +394,12 @@ vi.mock('../../packages/core-commands/src/commands/record-update.ts', async (ori
 }));
 vi.mock('../../packages/core-commands/src/commands/contact-handlers.ts', async (original) => ({
   ...(await original<object>()),
+  recordSetMainContact: recorder('recordSetMainContact'),
+}));
+vi.mock('../../packages/core-commands/src/commands/service-handlers.ts', async (original) => ({
+  ...(await original<object>()),
   recordLink: recorder('recordLink'),
   recordUnlink: recorder('recordUnlink'),
-  recordSetMainContact: recorder('recordSetMainContact'),
 }));
 vi.mock('../../packages/core-commands/src/commands/access-end.ts', async (original) => ({
   ...(await original<object>()),
@@ -593,8 +596,8 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'client.archive': ['clientId'],
   'client.unarchive': ['clientId'],
   'record.update': ['recordId', 'clientRecordId'],
-  'record.link': ['recordId', 'contactRecordId'],
-  'record.unlink': ['recordId', 'contactRecordId'],
+  'record.link': ['recordId', 'contactRecordId', 'serviceRecordId'],
+  'record.unlink': ['recordId', 'contactRecordId', 'serviceRecordId'],
   'record.set_main_contact': ['recordId', 'contactRecordId'],
   'conversation.message': ['conversationId'],
   'conversation.archive': ['conversationId'],

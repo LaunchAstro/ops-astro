@@ -22,6 +22,7 @@ import {
   sendAsAgent,
   stored,
 } from './client-contacts-commands-world.ts';
+import { LINK_COMMANDS, linkService, makeService } from './client-services-world.ts';
 
 useClientsWorld();
 
@@ -69,11 +70,15 @@ describe.skipIf(serverUrl === undefined)("a client's contacts behind the first-c
     const client = await freshClient('Gated Contacts');
     const personId = await addTo(client.id, { name: 'Gil Gated' });
     const credential = await delegationFor(client.id, 'contacts_gated');
+    // #2646: a client's services, and the service list, behind the same gate.
+    const serviceId = await makeService('Gated Service');
+    await linkService(client.id, serviceId);
     await shutGateOnPhoneAlerts();
     const before = await stored();
     for (const [name, command] of [
       ['record.create', CONTACT.add(client.id, { name: 'Never Added' })] as const,
       ...PERSON_COMMANDS(client.id, personId),
+      ...LINK_COMMANDS(client.id, serviceId),
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
       const byPerson = await send(command);

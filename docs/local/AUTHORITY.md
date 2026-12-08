@@ -928,7 +928,12 @@ naming it in `recordId`) are `record:write` asked at that client's party scope
 the same way, and then the person must be that client's contact or the write
 is `CONTACT_NOT_OF_THIS_CLIENT` with nothing written; the grant is asked first,
 so a caller holding nothing at a client learns nothing of its contacts. A
-contact is never given a login, a membership or a grant. Reading the
+contact is never given a login, a membership or a grant. A client's services
+(#2646: `record.link` and `record.unlink` naming the service in
+`serviceRecordId`) are asked at the client the same way, and then the service
+must be one of this business's or the write is `SERVICE_NOT_FOUND`; making a
+service (`record.create` of type `service`) is `record:write` asked of the
+whole business, never an agent's, so a grant held at one client makes none. Reading the
 record (`record.get`) asks a live grant of any kind, then whether the caller's
 grants reach that client, as `client.list` does.
 

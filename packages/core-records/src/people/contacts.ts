@@ -84,7 +84,7 @@ export async function lockClient(tx: TenantQuery, call: ContactCall): Promise<Re
         'CLIENT_ARCHIVED',
         ['clientId'],
         [
-          'This client is archived, so its contacts read and do not change.',
+          'This client is archived, so its contacts and services read and do not change.',
           'Send client.unarchive to bring it back first.',
         ],
       ),
@@ -95,7 +95,7 @@ export async function lockClient(tx: TenantQuery, call: ContactCall): Promise<Re
       refuseCommand(
         'CLIENT_NO_AGENT_EDITS',
         ['clientId'],
-        ['This client has no agent edits on: a person changes its contacts.'],
+        ['This client has no agent edits on: a person changes its contacts and services.'],
       ),
     );
   }

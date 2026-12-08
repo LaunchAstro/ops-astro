@@ -313,11 +313,15 @@ async function ensureConversationType(tx: TenantQuery): Promise<void> {
 /**
  * The types added after the task spine, once each per business: the team
  * conversation (C71) and the person (#2644, CS-7.10), a contact's card lines.
+ * The service type (#2646) is the `agency` preset's, as the client type is,
+ * so it is never the spine's: it comes with a business's first service
+ * (`createService`) or its migration.
  */
 async function ensureLaterTypes(tx: TenantQuery): Promise<void> {
   await ensureConversationType(tx);
-  if ((await findRecordType(tx, PERSON_TYPE_KEY)) !== undefined) return;
-  await addType(tx, PERSON_TYPE_KEY, 'Person', PERSON_FIELDS);
+  if ((await findRecordType(tx, PERSON_TYPE_KEY)) === undefined) {
+    await addType(tx, PERSON_TYPE_KEY, 'Person', PERSON_FIELDS);
+  }
 }
 
 /**

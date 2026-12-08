@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A client's services over the real application: a service is a record of the service type, its name taken once per business whatever its case; adding and removing one on a client is an audited link change read back by record.get; every command repeat-safe on operationId; a service is never reached as a contact nor a contact as a service."
+}

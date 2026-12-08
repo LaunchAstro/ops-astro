@@ -70,6 +70,19 @@ export const TRASH_ROWS = [
     meaning: 'The person is not a contact of the client the request names',
     source: '#2644',
   },
+  // #2646: a service named on a client must be one of this business's.
+  {
+    code: 'SERVICE_NOT_FOUND',
+    status: 404,
+    meaning: 'The service is not a service of this business',
+    source: '#2646',
+  },
+  {
+    code: 'SERVICE_NAME_TAKEN',
+    status: 409,
+    meaning: 'The business already has a service of that name, in any letter case',
+    source: '#2646',
+  },
   // #2209: a tag of the vocabulary set aside and brought back.
   {
     code: 'TAG_ARCHIVED',
