@@ -52,10 +52,20 @@
 // path here reads a permission the delegation stored.
 
 import { randomUUID } from 'node:crypto';
-import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
-import { agentMayHold } from './agent-credentials.ts';
 import { digestOf } from './credential-digest.ts';
+import {
+  agentMay,
+  ceilingWords,
+  DECISION_FIX,
+  decideRefused,
+  NO_AGENT_KEY_FIX,
+  refuse,
+  refusedAsAsked,
+  withinCeiling,
+  type DelegableAction,
+  type DelegationDecision,
+} from './delegation-keys.ts';
 import {
   configuredCredentialKeys,
   DERIVED_SCHEME,
@@ -68,115 +78,6 @@ import {
   type ScopeRequest,
   type Subject,
 } from './grants.ts';
-
-export type DelegationRefusalCode =
-  | 'DELEGATION_EXCLUDES_DECISION'
-  | 'DELEGATION_OUT_OF_PURPOSE'
-  | 'DELEGATION_NARROWED'
-  | 'DELEGATION_NOT_LIVE'
-  | 'DELEGATION_WIDENS'
-  | 'DELEGATION_ALREADY_LIVE'
-  | 'DELEGATION_EXPIRED'
-  | 'DELEGATION_REVOKED';
-
-/** The same shape `grants.ts` returns, with this module's codes. Returned, never thrown. */
-export type DelegationDecision<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly refusal: CommandRefusal<DelegationRefusalCode> };
-
-/** The actions a delegation may carry. `decide` is not one of them (I07). */
-export type DelegableAction = Exclude<Action, 'decide'>;
-
-/**
- * The actions a collection carries in a delegation, where that is fewer than
- * every action. A delegation's reach is its collections times its actions, so
- * `run` is held to `write` (MP-6-2's `state revised`, ORCH34): an agent whose
- * person holds `run:write` may revise its run's state, and reaches nothing
- * else on `run`, since no other `run` key exists.
- */
-const CEILING: Readonly<Record<string, readonly DelegableAction[]>> = { run: ['write'] };
-
-/** A collection's own ceiling: never one it inherits, as `constructor` would from Object. */
-const ceilingOf = (collection: string): readonly DelegableAction[] | undefined =>
-  Object.hasOwn(CEILING, collection) ? CEILING[collection] : undefined;
-
-const withinCeiling = (collection: string, action: string): boolean =>
-  ceilingOf(collection)?.includes(action as DelegableAction) ?? true;
-
-const ceilingWords = (collection: string): string =>
-  `${collection} carries ${(ceilingOf(collection) ?? []).join(' and ')} only`;
-
-/** A collection or an action as a key spells it: no `:` to move the split `agentMayHold` reads. */
-const KEY_PART = /^[a-z][a-z0-9_]*$/u;
-
-const keyShaped = (collection: string, action: string): boolean =>
-  KEY_PART.test(collection) && KEY_PART.test(action);
-
-/**
- * Whether an agent may hold `collection:action`: each part key-shaped, then
- * `agentMayHold`. Every pair is asked, the `run` ceiling's too: a pair the
- * ceiling would answer nothing on is still never written into a delegation.
- */
-const agentMay = (collection: string, action: string): boolean =>
-  keyShaped(collection, action) && agentMayHold(`${collection}:${action}`);
-
-/** The first pair of these that `may` refuses, as `collection:action`. */
-function firstPairNot(
-  collections: readonly string[],
-  actions: readonly string[],
-  may: (collection: string, action: string) => boolean,
-): string | undefined {
-  for (const collection of collections) {
-    const action = actions.find((one) => !may(collection, one));
-    if (action !== undefined) return `${collection}:${action}`;
-  }
-  return undefined;
-}
-
-const NO_AGENT_KEY_FIX =
-  'An agent never holds decide, share or manage, a money key, or a key the catalogue gives no ' +
-  'agent: a person does that work, or narrow the purpose.';
-
-/**
- * What a mint refuses from its own request, before any row or grant is read,
- * for a mint, a helper child and a pickup child alike (#2649). `decide` is
- * refused first, on its own ground (I07), so it is never reported as a key.
- * Then a pair that is not key-shaped, before anything looks a collection up;
- * then a collection its ceiling leaves none of the asked actions on, in the
- * ceiling's words, naming the pair no agent holds where there is one; then
- * any other pair no agent may hold. Each refusal is `DELEGATION_WIDENS`.
- */
-function refusedAsAsked(
-  collections: readonly string[],
-  actions: readonly string[],
-): DelegationDecision<never> | undefined {
-  if (actions.includes('decide')) return decideRefused();
-  const misshapen = firstPairNot(collections, actions, keyShaped);
-  if (misshapen !== undefined) {
-    return refuse('DELEGATION_WIDENS', `no agent holds ${misshapen}`, NO_AGENT_KEY_FIX);
-  }
-  const bare = collections.find((collection) =>
-    actions.every((action) => !withinCeiling(collection, action)),
-  );
-  if (bare !== undefined) {
-    const also = firstPairNot([bare], actions, agentMay);
-    return also === undefined
-      ? refuse(
-          'DELEGATION_WIDENS',
-          `${ceilingWords(bare)}, and the purpose asks for none of it`,
-          'narrow the purpose, or grant the person that authority first',
-        )
-      : refuse(
-          'DELEGATION_WIDENS',
-          `no agent holds ${also}, and ${ceilingWords(bare)}`,
-          NO_AGENT_KEY_FIX,
-        );
-  }
-  const forbidden = firstPairNot(collections, actions, agentMay);
-  return forbidden === undefined
-    ? undefined
-    : refuse('DELEGATION_WIDENS', `no agent holds ${forbidden}`, NO_AGENT_KEY_FIX);
-}
 
 /**
  * The one resource a delegation was minted for.
@@ -273,20 +174,17 @@ function delegationColumns(alias?: string): string {
   ).join(', ');
 }
 
-const DECISION_FIX = 'A person decides. Propose the change and let one of them decide it.';
-
-function refuse(
-  code: DelegationRefusalCode,
-  reason: string,
-  fix: string,
-): DelegationDecision<never> {
-  return { ok: false, refusal: refuseCommand(code, [], [reason, fix]) };
-}
-
-const decideRefused = (): DelegationDecision<never> =>
-  refuse('DELEGATION_EXCLUDES_DECISION', 'a delegation never carries decide', DECISION_FIX);
-
 export { digestOf } from './credential-digest.ts';
+export {
+  DELEGATION_STANDS,
+  DELEGATION_STANDS_AT_CHECK,
+  delegationStandsAt,
+} from './delegation-standing.ts';
+export type {
+  DelegableAction,
+  DelegationDecision,
+  DelegationRefusalCode,
+} from './delegation-keys.ts';
 
 function delegationOf(row: DelegationRow): Delegation {
   return {
@@ -610,34 +508,6 @@ const strictlyNarrower = (child: ChildMintRequest, parent: Delegation): boolean 
   !(within(parent.collections, child.collections) && within(parent.actions, child.actions));
 
 const PARENT_FIX = 'the work this helper was given has ended; hand back what it has';
-
-/**
- * SQL that holds while the delegation aliased `d` stands: not revoked, handed
- * back or expired, nor its parent (children go one level deep), as
- * `checkDelegatedAuthority` asks at each of a child's calls. For what a read
- * lists or offers and what an assignment accepts, and for a lease's
- * re-check after its lock wait, judged at the instant read after the locks
- * (#2195); a call still asks `checkDelegatedAuthority` at its start.
- */
-export const delegationStandsAt = (
-  clock: string,
-): string => `(d.revoked_at is null and d.settled_at is null and d.expires_at > ${clock}
-   and (d.parent_delegation_id is null
-        or exists (select 1 from public.delegations stands_parent
-                    where stands_parent.business_id = d.business_id
-                      and stands_parent.id = d.parent_delegation_id
-                      and stands_parent.revoked_at is null and stands_parent.settled_at is null
-                      and stands_parent.expires_at > ${clock})))`;
-
-/** Judged as the statement starts, so a read after a lock wait sees an expiry during it. */
-export const DELEGATION_STANDS: string = delegationStandsAt('statement_timestamp()');
-
-/**
- * `DELEGATION_STANDS` on the clock as it is evaluated, not the statement's
- * start: for a write that may wait on a lock within the statement, so an
- * expiry during the wait counts.
- */
-export const DELEGATION_STANDS_AT_CHECK: string = delegationStandsAt('clock_timestamp()');
 
 /**
  * A child's parent as it stands in this transaction (the U6 fallback: the row,

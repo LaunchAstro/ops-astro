@@ -69,7 +69,7 @@ The order of its checks matters:
    exactly as a call on the picked-up task does. A business- or party-scoped
    request under a delegation is refused here too. A collection may also carry
    fewer actions than the delegation lists: `run` carries `write` only (MP-6-2,
-   `CEILING` in `delegations.ts`), so a delegation that reaches `run` answers
+   `CEILING` in `delegation-keys.ts`), so a delegation that reaches `run` answers
    any other action on it here, and a mint that asks `run` for no `write` is
    `DELEGATION_WIDENS` naming the ceiling. A key no agent may hold is outside
    every purpose (#2649): `decide`, `share` or `manage`, a money key, or a key
