@@ -64,6 +64,32 @@ function namings(file: string, text: string): string[] {
   );
 }
 
+/** The check that only a contact link may end, added once and never changed. */
+function onlyAContactEnds(): void {
+  const touching = sources('migrations')
+    .filter((file) => read(file).includes(CHECK))
+    .flatMap((file) =>
+      statements(read(file))
+        .filter((stmt) => JSON.stringify(stmt).includes(CHECK))
+        .map((stmt) => ({ file, stmt })),
+    );
+  const commands = touching.flatMap(({ file, stmt }) =>
+    nodes(stmt, 'AlterTableCmd')
+      .filter((cmd) => JSON.stringify(cmd).includes(CHECK))
+      .map((cmd) => [file, cmd['subtype']]),
+  );
+  expect(touching.map(({ file, stmt }) => [file, Object.keys(stmt)[0]])).toEqual([
+    ['migrations/20261208090000_contact_links.sql', 'AlterTableStmt'],
+  ]);
+  expect(commands).toEqual([['migrations/20261208090000_contact_links.sql', 'AT_AddConstraint']]);
+  const check = nodes(touching[0]?.stmt, 'Constraint').find((each) => each['conname'] === CHECK);
+  const expected = nodes(
+    statements(`select ended_at is null or link_type = 'contact'`),
+    'ResTarget',
+  )[0];
+  expect(strip(check?.['raw_expr'])).toBe(strip(expected?.['val']));
+}
+
 describe('every read of record links leaves ended links out', () => {
   beforeAll(async () => {
     await loadModule();
@@ -96,28 +122,8 @@ describe('every read of record links leaves ended links out', () => {
     expect(namings('q.ts', text)).toEqual([]);
   });
 
-  it('the schema lets only a contact link end, and no later migration changes that', () => {
-    const touching = sources('migrations')
-      .filter((file) => read(file).includes(CHECK))
-      .flatMap((file) =>
-        statements(read(file))
-          .filter((stmt) => JSON.stringify(stmt).includes(CHECK))
-          .map((stmt) => ({ file, stmt })),
-      );
-    const commands = touching.flatMap(({ file, stmt }) =>
-      nodes(stmt, 'AlterTableCmd')
-        .filter((cmd) => JSON.stringify(cmd).includes(CHECK))
-        .map((cmd) => [file, cmd['subtype']]),
-    );
-    expect(touching.map(({ file, stmt }) => [file, Object.keys(stmt)[0]])).toEqual([
-      ['migrations/20261208090000_contact_links.sql', 'AlterTableStmt'],
-    ]);
-    expect(commands).toEqual([['migrations/20261208090000_contact_links.sql', 'AT_AddConstraint']]);
-    const check = nodes(touching[0]?.stmt, 'Constraint').find((each) => each['conname'] === CHECK);
-    const expected = nodes(
-      statements(`select ended_at is null or link_type = 'contact'`),
-      'ResTarget',
-    )[0];
-    expect(strip(check?.['raw_expr'])).toBe(strip(expected?.['val']));
-  });
+  it(
+    'the schema lets only a contact link end, and no later migration changes that',
+    onlyAContactEnds,
+  );
 });

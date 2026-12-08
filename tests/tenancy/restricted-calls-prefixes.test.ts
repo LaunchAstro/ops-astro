@@ -80,6 +80,7 @@ import {
   type Callers,
 } from './restricted-calls-callers.ts';
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
+import { SET_ANSWERS } from './restricted-calls-live-links.ts';
 import { CLIENT_RECORD_PREFIX_SEEDS } from './restricted-calls-client-records.ts';
 import { EXTERNAL_ID_PREFIX_SEEDS } from './restricted-calls-external-ids.ts';
 import { oneAtATime } from '../support/one-at-a-time.ts';
@@ -1033,7 +1034,8 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at every pre
         const runs =
           caller === 'owner' ||
           (APPLICATION_CALLERS.has(caller) && APPLICATION_EXECUTES.includes(fn.qualified));
-        const expected = runs ? (fn.trigger ? 'trigger-only' : 'rows 1') : 'denied';
+        const answer = SET_ANSWERS.includes(fn.qualified) ? 'rows 0' : 'rows 1';
+        const expected = runs ? (fn.trigger ? 'trigger-only' : answer) : 'denied';
         if (describeOutcome(outcome) !== expected) {
           wrong.push(
             `${fn.signature} call ${caller}: ${describeOutcome(outcome)}, expected ${expected}`,

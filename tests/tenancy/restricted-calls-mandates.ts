@@ -13,7 +13,11 @@ import {
 import { SITE_EXECUTES, SITE_GROUPS, SITE_UPDATES } from './restricted-calls-sites.ts';
 import { CLIENT_RECORD_EXECUTES, CLIENT_RECORD_GROUPS } from './restricted-calls-client-records.ts';
 import { EXTERNAL_ID_GROUPS } from './restricted-calls-external-ids.ts';
-import { LIVE_LINK_EXECUTES, LIVE_LINK_GROUPS } from './restricted-calls-live-links.ts';
+import {
+  LIVE_LINK_EXECUTES,
+  LIVE_LINK_GROUPS,
+  LIVE_LINK_REVOKED,
+} from './restricted-calls-live-links.ts';
 import { LOGIN_UPDATES } from './restricted-calls-logins.ts';
 import { SIGN_IN_EXECUTES, SIGN_IN_GRANTS } from './restricted-calls-sign-in.ts';
 import { TRACE_GRANTS } from './restricted-calls-trace.ts';
@@ -108,3 +112,6 @@ export const PART_UPDATES: readonly {
   readonly from: string;
   readonly columns: readonly string[];
 }[] = [...MANDATE_UPDATES, ...CARRIAGE_UPDATES, ...SITE_UPDATES, ...LOGIN_UPDATES];
+
+/** Grants a part's migration takes back, keyed by table: the live links' (#2708). */
+export const PART_REVOKED: typeof LIVE_LINK_REVOKED = LIVE_LINK_REVOKED;

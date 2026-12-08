@@ -12,7 +12,7 @@
 // contract does not name fails rather than being skipped. Nothing here asserts.
 
 import { type AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
-import { PART_EXECUTES, PART_GROUPS } from './restricted-calls-mandates.ts';
+import { PART_EXECUTES, PART_GROUPS, PART_REVOKED } from './restricted-calls-mandates.ts';
 export { PART_GRANTS, PART_UPDATES } from './restricted-calls-mandates.ts';
 
 export const WORKER_ROLE = 'ops_astro_worker';
@@ -210,8 +210,6 @@ const REVOKED: Readonly<Record<string, { readonly from: string; readonly letters
   'public.planned_runs': { from: '0086', letters: 'u' },
   // 20261004040200 takes back insert and update on the whole lease and grants update by column.
   'public.leases': { from: '20261004040200', letters: 'iu' },
-  // 20261209013000 (#2708) takes back every grant on the links table: the live view carries them.
-  'public.record_links': { from: '20261209013000', letters: 'siud' },
 };
 
 /**
@@ -229,7 +227,7 @@ const ADDED: Readonly<Record<string, { readonly from: string; readonly letters: 
 export function applicationGrantsAt(qualified: string, at?: string): string | undefined {
   const granted = APPLICATION_GRANTS[qualified];
   if (granted === undefined || at === undefined) return granted;
-  const revoked = REVOKED[qualified];
+  const revoked = REVOKED[qualified] ?? PART_REVOKED[qualified];
   const added = ADDED[qualified];
   if (revoked !== undefined && at < revoked.from) return granted + revoked.letters;
   if (added !== undefined && at < added.from) return granted.replace(added.letters, '');

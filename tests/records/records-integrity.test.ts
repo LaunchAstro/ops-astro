@@ -195,7 +195,7 @@ describe.skipIf(serverUrl === undefined)('records integrity', () => {
         db.app.withBusiness(businessId, async (tx) => {
           const mine = await insertRecord(tx, typeId, {});
           await tx.query(
-            `insert into record_links (business_id, id, link_type, from_record_id, to_record_id)
+            `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id)
              values ($1, $2, 'subtask_of', $3, $4)`,
             [businessId, crypto.randomUUID(), mine, strangerId],
           );
@@ -207,7 +207,7 @@ describe.skipIf(serverUrl === undefined)('records integrity', () => {
       const link = async (from: string, to: string): Promise<void> => {
         await db.app.withBusiness(businessId, async (tx) => {
           await tx.query(
-            `insert into record_links (business_id, id, link_type, from_record_id, to_record_id)
+            `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id)
              values ($1, $2, 'subtask_of', $3, $4)`,
             [businessId, crypto.randomUUID(), from, to],
           );
@@ -411,7 +411,7 @@ interface LinkSeed {
 async function contactLink(tx: TenantQuery, seed: LinkSeed): Promise<string> {
   const id = crypto.randomUUID();
   await tx.query(
-    `insert into record_links
+    `insert into live_record_links
        (business_id, id, link_type, from_record_id, to_record_id, role, is_main, ended_at,
         ended_by_actor_id)
      values ($1, $2, 'contact', $3, $4, $5, $6, $7, $8)`,
@@ -431,7 +431,7 @@ async function contactLink(tx: TenantQuery, seed: LinkSeed): Promise<string> {
 
 async function endLink(tx: TenantQuery, id: string, actorId: string): Promise<void> {
   await tx.query(
-    `update record_links set ended_at = now(), ended_by_actor_id = $3
+    `update live_record_links set ended_at = now(), ended_by_actor_id = $3
       where business_id = $1 and id = $2`,
     [tx.businessId, id, actorId],
   );
@@ -478,7 +478,7 @@ async function periodStartsOpen(): Promise<void> {
     const id = await contactLink(tx, { from: client, to: one, role: 'Accounts', isMain: true });
     const [read] = await tx.query<Record<string, unknown>>(
       `select role, is_main, ended_at is null as open, started_at = created_at as started
-         from record_links where business_id = $1 and id = $2`,
+         from live_record_links where business_id = $1 and id = $2`,
       [tx.businessId, id],
     );
     return read;
@@ -544,18 +544,29 @@ async function endFreesTheEdge(): Promise<void> {
   ).rejects.toThrow(/record_links_edge_idx/u);
 }
 
+/** The application never reaches an ended link, so the owner tries to reopen it. */
 async function endedIsFinal(): Promise<void> {
   const { client, one } = await threeRecords();
-  await expect(
-    asApp(async (tx) => {
-      const id = await contactLink(tx, { from: client, to: one });
-      await endLink(tx, id, contacts.actorId);
+  const id = await asApp(async (tx) => {
+    const made = await contactLink(tx, { from: client, to: one });
+    await endLink(tx, made, contacts.actorId);
+    return made;
+  });
+  const reopened = await asApp(
+    async (tx) =>
       await tx.query(
-        `update record_links set ended_at = null, ended_by_actor_id = null
-          where business_id = $1 and id = $2`,
+        `update live_record_links set ended_at = null, ended_by_actor_id = null
+          where business_id = $1 and id = $2 returning id`,
         [tx.businessId, id],
-      );
-    }),
+      ),
+  );
+  expect(reopened).toEqual([]);
+  await expect(
+    contacts.db.admin.execute(
+      `update public.record_links set ended_at = null, ended_by_actor_id = null
+        where business_id = $1 and id = $2`,
+      [contacts.businessId, id],
+    ),
   ).rejects.toThrow(/record_links_ended_is_final/u);
 }
 
@@ -563,7 +574,7 @@ async function endedIsFinal(): Promise<void> {
 async function otherLink(tx: TenantQuery, from: string, to: string): Promise<string> {
   const id = crypto.randomUUID();
   await tx.query(
-    `insert into record_links (business_id, id, link_type, from_record_id, to_record_id)
+    `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id)
      values ($1, $2, 'blocks', $3, $4)`,
     [tx.businessId, id, from, to],
   );
@@ -581,7 +592,7 @@ async function onlyContactEnds(): Promise<void> {
   await expect(
     asApp(async (tx) => {
       await tx.query(
-        `insert into record_links (business_id, id, link_type, from_record_id, to_record_id,
+        `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id,
            ended_at, ended_by_actor_id)
          values ($1, $2, 'blocks', $3, $4, $5, $6)`,
         [tx.businessId, crypto.randomUUID(), client, two, ended.endedAt, ended.endedBy],
@@ -602,11 +613,10 @@ async function endsNeverMove(column: string): Promise<void> {
   await expect(
     asApp(async (tx) => {
       const id = await contactLink(tx, { from: client, to: one });
-      await tx.query(`update record_links set ${column} = $3 where business_id = $1 and id = $2`, [
-        tx.businessId,
-        id,
-        MOVED[column]?.(two),
-      ]);
+      await tx.query(
+        `update live_record_links set ${column} = $3 where business_id = $1 and id = $2`,
+        [tx.businessId, id, MOVED[column]?.(two)],
+      );
     }),
   ).rejects.toThrow(/IMMUTABLE_FIELD: record_links\./u);
 }

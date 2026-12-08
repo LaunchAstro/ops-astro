@@ -24,6 +24,11 @@ export const VIEW_OF: Readonly<Record<string, { readonly table: string; readonly
 
 export const VIEWS: readonly string[] = Object.keys(VIEW_OF);
 
+/** 20261209013000 takes back every grant the application held on the table. */
+export const LIVE_LINK_REVOKED: Readonly<
+  Record<string, { readonly from: string; readonly letters: string }>
+> = { 'public.record_links': { from: '20261209013000', letters: 'siud' } };
+
 /** Executed: the history read and the delete of a record's links, both definers. */
 export const LIVE_LINK_EXECUTES: readonly string[] = [
   'public.contact_link_history',
