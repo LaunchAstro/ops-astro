@@ -4032,9 +4032,11 @@ the client holds, or a clear where none is held, changes nothing. Every
 change keeps its old and new id, by whom and when
 (`record_external_id_changes`). Classed `client-data`, so the first-client
 gate stands in front. `record.get` carries the record's `externalIds`, each
-`{ system, sourceId, verified, setAt }`, and the client's record shows the
-Xero contact under its facts, marked Unverified, with Paste, Change and Clear
-for a session holding `billing:manage`.
+`{ system, sourceId, verified, setAt }`, to an internal team reader (owner,
+admin or member) whose grant reaches that client, with any key: no billing
+key is needed to see it. No agent reads it, delegated or standing; a client
+login, an outside party and a member whose grants reach other clients only
+are told `NOT_FOUND` (`tests/records/xero-contact-id-reach.test.ts`).
 
 ### Ending a person's access (C58)
 
