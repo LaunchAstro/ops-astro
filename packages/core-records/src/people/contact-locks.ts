@@ -35,7 +35,7 @@ export interface LockedContact {
  * person by foreign key, so adding one takes a key-share lock on the `people`
  * row, which waits on the update lock this write holds until it ends.
  */
-async function stillOutsideTheTeam(tx: TenantQuery, personId: string): Promise<boolean> {
+export async function stillOutsideTheTeam(tx: TenantQuery, personId: string): Promise<boolean> {
   const [row] = await tx.query<{ readonly outside: boolean }>(
     `select ${NOT_A_MEMBER} as outside from public.people p
       where p.business_id = $1 and p.id = $2::uuid`,

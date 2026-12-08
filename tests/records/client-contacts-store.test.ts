@@ -24,11 +24,8 @@ import {
   useWorld,
 } from './contacts-fixture.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
-import {
-  endContact,
-  relinkContact,
-  setMainContact,
-} from '../../packages/core-records/src/people/contacts.ts';
+import { endContact, setMainContact } from '../../packages/core-records/src/people/contacts.ts';
+import { relinkContact } from '../../packages/core-records/src/people/contact-relink.ts';
 import { updateContact } from '../../packages/core-records/src/people/contact-update.ts';
 import { listContacts } from '../../packages/core-records/src/people/contact-reads.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
