@@ -119,6 +119,12 @@ describe.skipIf(serverUrl === undefined)('API-role reach through whose rights ru
        alter table R_s.t owner to R; grant all on R_s.t to anon, authenticated, service_role`,
     ],
     [
+      'MAINTAIN for an API role on a table whose owner may become authenticated, as Storage is',
+      `create schema R_s; grant usage on schema R_s to anon; create table R_s.t (id int);
+       alter table R_s.t owner to R; grant all on R_s.t to anon, authenticated, service_role;
+       grant authenticated to R with inherit false, set true`,
+    ],
+    [
       'a grant on a pg_catalog routine to a role no API role is a member of',
       'grant execute on function pg_catalog.pg_read_binary_file(text) to R',
     ],
