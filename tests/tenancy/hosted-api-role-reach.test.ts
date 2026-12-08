@@ -21,7 +21,7 @@ import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 const REACH = new URL('../../migrations/20261208150000_api_roles_reach_check.sql', import.meta.url);
 /** #2682's check, which refuses every one of those routes again (`hosted-api-role-indirect-reach.test.ts`). */
 const INDIRECT = new URL(
-  '../../migrations/20261208170000_api_roles_indirect_reach_check.sql',
+  '../../migrations/20261208220000_api_roles_indirect_reach_check.sql',
   import.meta.url,
 );
 

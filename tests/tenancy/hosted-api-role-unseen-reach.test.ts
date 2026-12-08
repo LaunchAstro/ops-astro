@@ -2,7 +2,7 @@
 //
 // #2682 and #2685: reach into `public` that neither a grant to run a routine
 // nor a recorded dependency shows, found by the race on
-// `20261208170000_api_roles_indirect_reach_check.sql`, on a database shaped as
+// `20261208220000_api_roles_indirect_reach_check.sql`, on a database shaped as
 // a hosted project (`hosted-shaped-database.ts`): a security definer routine
 // Postgres runs with no check on who may run it (a trigger on a table an API
 // role may write, a range type's support function, an event trigger); a
@@ -20,7 +20,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261208170000_api_roles_indirect_reach_check.sql',
+  '../../migrations/20261208220000_api_roles_indirect_reach_check.sql',
   import.meta.url,
 );
 

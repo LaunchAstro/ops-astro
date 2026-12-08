@@ -3,7 +3,7 @@
 // #2682, #2683, #2684 and #2685: reach into `public` that goes around the
 // checks of `20261208150000_api_roles_reach_check.sql`, on a database shaped as
 // a hosted project (`hosted-shaped-database.ts`).
-// `20261208170000_api_roles_indirect_reach_check.sql` refuses it: a view, a
+// `20261208220000_api_roles_indirect_reach_check.sql` refuses it: a view, a
 // materialized view or a rule elsewhere over a public relation; a security
 // definer routine an API role may run whose owner reaches public; membership
 // in the owner of a checked relation's schema, or of a function, type or
@@ -20,7 +20,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261208170000_api_roles_indirect_reach_check.sql',
+  '../../migrations/20261208220000_api_roles_indirect_reach_check.sql',
   import.meta.url,
 );
 
