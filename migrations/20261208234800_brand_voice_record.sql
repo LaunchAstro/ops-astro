@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- 20261208234000 brand voice record (#2715, spec #2712; CS-2.20, CS-2.21).
+-- 20261208234800 brand voice record (#2715, spec #2712; CS-2.20, CS-2.21).
 --
 -- A client's brand voice answers live on the client's record: a record of the
 -- `agency` preset's `brand_voice` type, joined to the client's record by one
