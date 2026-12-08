@@ -10,17 +10,20 @@
 -- policy that lets an API role read them, with no privilege of its own.
 --
 -- This block refuses, where an API role exists:
---   - a permissive row security policy for PUBLIC, an API role or a role
---     one is a member of, on a relation outside `public`, `pg_catalog` and
---     `information_schema` that PUBLIC, an API role or a role one is a member
---     of holds any privilege on (a restrictive policy only narrows, and on a
---     relation no such role may use a policy opens nothing);
+--   - a permissive row security policy, whatever roles it names, on a
+--     relation outside `public`, `pg_catalog` and `information_schema` that
+--     PUBLIC, an API role or a role one is a member of holds any privilege on
+--     (a policy for another role opens once a later grant makes an API role
+--     its member; a restrictive policy only narrows, and on a relation no
+--     such role may use a policy opens nothing);
 --   - Realtime's `realtime.messages` without row security, where
 --     20261209004500 lets `authenticated` read and write it.
 -- This repo's three Realtime policies pass, pinned as written: name,
--- command, roles and the text of their conditions as Postgres prints them
--- here, so a migration cannot widen one under the same name. A new policy is
--- one reviewed line in the list.
+-- command, roles, the text of their conditions as Postgres prints them here,
+-- the exact routines each calls, and the full definition (an md5 of
+-- `pg_get_functiondef`) of every routine of this repo's each reaches, callees
+-- included, so a migration cannot widen one under the same name or text. A
+-- new policy, or a changed routine, is one reviewed line here.
 -- It fails on the first it finds, naming the policy, relation, command and
 -- roles. It changes nothing, reads the catalogue with `search_path` set to
 -- `pg_catalog, pg_temp`, and puts the caller's back. Plain Postgres, with no
@@ -56,15 +59,37 @@ begin
                     where t.attrelid = c.oid and t.attnum > 0 and not t.attisdropped) l
              cross join lateral aclexplode(l.acl) g
             where g.grantee in (select role from reached))),
-    pinned(name, cmd, qual, chk) as (
+    -- a routine's schema, name and argument types, printed alike under any search_path
+    sigs(fn, sig) as (
+      select f.oid, format('%s.%s(%s)', n.nspname, f.proname, oidvectortypes(f.proargtypes))
+        from pg_proc f join pg_namespace n on n.oid = f.pronamespace),
+    pinned(name, cmd, qual, chk, calls) as (
       values
         ('ops_carry_receive', 'r',
-         '((extension = ''broadcast''::text) AND public.ops_carry_may_join(realtime.topic()))', ''),
+         '((extension = ''broadcast''::text) AND public.ops_carry_may_join(realtime.topic()))', '',
+         array['public.ops_carry_may_join(text)', 'realtime.topic()']),
         ('ops_carry_send', 'a', '',
          '((extension = ''broadcast''::text) AND (realtime.topic() ~~ ''carry:%:call:%''::text)'
-         ' AND public.ops_carry_may_join(realtime.topic()))'),
+         ' AND public.ops_carry_may_join(realtime.topic()))',
+         array['public.ops_carry_may_join(text)', 'realtime.topic()']),
         ('ops_live_receive', 'r',
-         '((extension = ''broadcast''::text) AND public.ops_live_may_receive(realtime.topic()))', '')),
+         '((extension = ''broadcast''::text) AND public.ops_live_may_receive(realtime.topic()))', '',
+         array['public.ops_live_may_receive(text)', 'realtime.topic()'])),
+    -- the full definition of every routine of this repo's that a pinned policy reaches, its
+    -- callees included (pg_get_functiondef under this block's search_path: body, SET, SECURITY
+    -- DEFINER, volatility, language); Realtime's topic() is the platform's, pinned by name
+    defs(policy, fn, sum) as (
+      select k.policy, x.fn, x.sum
+        from (values ('ops_carry_receive'), ('ops_carry_send')) k(policy)
+        cross join (values
+          ('public.ops_carry_may_join(text)', '9c5cf27c1e16bb14048919d1e3248059'),
+          ('ops.session_refusal(text, uuid, bigint, boolean, boolean, boolean)',
+           '237dd3a162c4ae7dc69d2565bf3a7abf'),
+          ('ops.session_ended(uuid, text, bigint, integer)', 'ec953d2ac89334daef8ec78887523b74'),
+          ('ops.login_verified_factors(text)', 'ae7dd457a011019026989a0dc52d86ba')) x(fn, sum)
+      union all
+      values ('ops_live_receive', 'public.ops_live_may_receive(text)',
+              '5f661d4c5796de7bcd9c0c7f747e1b13')),
     found(h) as (
       select format('%s on %s, for %s, to %s', p.polname, c.oid::regclass,
                     case p.polcmd when 'r' then 'SELECT' when 'a' then 'INSERT'
@@ -77,13 +102,27 @@ begin
         join pg_namespace n on n.oid = c.relnamespace
        where p.polpermissive
          and c.oid in (select rel from used)
-         and exists (select 1 from unnest(p.polroles) u(x) where u.x in (select role from reached))
          and not (n.nspname = 'realtime' and c.relname = 'messages'
                   and p.polroles = array[(select oid from pg_roles where rolname = 'authenticated')]
                   and exists (select 1 from pinned k
                                where k.name = p.polname and k.cmd = p.polcmd::text
                                  and k.qual = coalesce(pg_get_expr(p.polqual, p.polrelid), '')
-                                 and k.chk = coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')))
+                                 and k.chk = coalesce(pg_get_expr(p.polwithcheck, p.polrelid), '')
+                                 and k.calls = (select array_agg(distinct s.sig order by s.sig)
+                                                  from pg_depend d
+                                                  join sigs s on s.fn = d.refobjid
+                                                 where d.classid = 'pg_policy'::regclass
+                                                   and d.objid = p.oid
+                                                   and d.refclassid = 'pg_proc'::regclass)
+                                 and not exists (
+                                   select 1 from defs x
+                                    where x.policy = p.polname
+                                      and not exists (
+                                        select 1 from pg_proc f join sigs s on s.fn = f.oid
+                                         where s.sig = x.fn
+                                           -- pg_get_functiondef refuses aggregates
+                                           and case when f.prokind in ('f', 'p')
+                                                    then md5(pg_get_functiondef(f.oid)) end = x.sum))))
       union all
       select format('%s without row security', c.oid::regclass)
         from pg_class c
