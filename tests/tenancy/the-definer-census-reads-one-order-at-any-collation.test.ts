@@ -18,7 +18,9 @@ it.skipIf(databaseUrlFromEnvironment() === undefined)(
         /const DEFINERS: readonly string\[\] = \[([\s\S]*?)\];/u,
       )?.[1];
       expect(declaration).toBeDefined();
-      const intended = [...(declaration ?? '').matchAll(/'([^']+)'/gu)].map((one) => one[1]);
+      // A comment's apostrophe is not a quote: comments go before the names are read.
+      const names = (declaration ?? '').replaceAll(/\/\/.*$/gmu, '');
+      const intended = [...names.matchAll(/'([^']+)'/gu)].map((one) => one[1]);
       const actual = (await catalogueFunctions(db.admin))
         .filter((one) => one.definer)
         .map((one) => one.signature);

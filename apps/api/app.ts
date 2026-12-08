@@ -39,9 +39,12 @@ import {
   NO_AGENT_FIXES,
   EXPIRED_FIXES,
   recordBodyRefusal,
-  statusOf,
 } from '../../packages/core-records/src/index.ts';
-import type { Database, VerifiedSubject } from '../../packages/core-records/src/index.ts';
+import type {
+  Database,
+  SignInLookup,
+  VerifiedSubject,
+} from '../../packages/core-records/src/index.ts';
 import {
   agentAnswer,
   isCommandRefusal,
@@ -66,7 +69,6 @@ import {
   SESSION_PATH,
   pathOf,
 } from '../../packages/core-wire/src/index.ts';
-import { canonicalPayload } from '../../packages/core-digest/src/index.ts';
 import type { CommandDeclaration } from '../../packages/core-wire/src/index.ts';
 import type {
   executeCommand,
@@ -114,16 +116,28 @@ import {
   sessionCookieOf,
   cookieMaxAge,
   cookieNameFor,
-  CROSS_SITE_FIXES,
   crossSiteSession,
   fromOwnPages,
-  MISMATCH_FIXES,
   namedSession,
   sessionIdOf,
   staleSessions,
   unnamedSession,
   SESSION_COOKIE_OPTIONS,
 } from './auth/session.ts';
+import {
+  CROSS_SITE,
+  HANDED_OUT,
+  MISMATCH,
+  NO_CREDENTIAL,
+  OBJECT,
+  PRESENTED,
+  readObject,
+  refuse,
+  REFUSAL,
+  SIGN_IN,
+  unavailable,
+} from './answers.ts';
+import { mountSignInRoutes } from './sign-in-routes.ts';
 
 /**
  * A read, run under the same tenancy wrapper and the same grant path:
@@ -212,6 +226,12 @@ export interface ApiOptions extends AgentAnswerOptions {
    */
   readonly sharedLogin?: (subject: string, businessId: string) => Promise<boolean>;
   readonly live?: LiveOptions;
+  /**
+   * #1999 PR 1: the sign-in login (`ops_astro_sign_in`, taken by name), the
+   * owner's connection locally and `DATABASE_SIGN_IN_URL` hosted. Absent, the
+   * three sign-in routes answer unavailable and nothing else changes.
+   */
+  readonly signInLookup?: SignInLookup;
   /** #1277: a hosted page's Realtime token; absent (no signing key), unmounted. */
   readonly liveRealtime?: LiveRealtimeOptions;
   /**
@@ -660,6 +680,8 @@ export function createApi(options: ApiOptions): Hono {
     });
   }
   mountPublicLegal(api, options);
+  // #1999 PR 1: the login's one business found after sign-in, and the installation's legal pages.
+  mountSignInRoutes(api, options);
 
   // MP-7-10: the person's own availability, on the person prefix alone (their
   // own account; no agent holds it), audited with its row.
@@ -866,45 +888,10 @@ async function deliver(
   return true;
 }
 
-/**
- * One way out for every refusal, so the ones the boundary raises itself go
- * through the register's constructor and the status table like any other,
- * and none of them mints a code by hand.
- */
-function refuse(context: Context, refusal: CommandRefusal): Response {
-  context.set(REFUSAL, refusal.code);
-  // `refused: true` is the flag that makes this a refusal on the wire and not
-  // merely a status code. A caller reading the status alone cannot tell a
-  // decision the server made from a server that fell over, and the mounted
-  // app's client says so in as many words: a non-2xx with no refusal body is
-  // drawn as *unavailable*, because calling it denied would invent an
-  // authority decision nobody made. Without the flag every refusal this
-  // boundary returns arrived there as an outage.
-  return context.json(
-    { refused: true, code: refusal.code, names: refusal.names, fixes: refusal.fixes },
-    statusOf(refusal.code),
-  );
-}
-
-/**
- * The provider's key set could not be reached, so no credential was checked.
- * Not a refusal: no `refused` flag, the page keeps its session, nothing counted.
- */
-function unavailable(context: Context): Response {
-  context.set(REFUSAL, 'SERVICE_UNAVAILABLE');
-  return context.json({ code: 'SERVICE_UNAVAILABLE', names: [], fixes: [RETRY] }, 503);
-}
-
-const RETRY =
-  'The service could not complete the request. Retry; if it persists, check /api/health.';
-const PRESENTED = 'presented';
-const REFUSAL = 'refusal';
-const HANDED_OUT = 'handed-out';
-const NO_CREDENTIAL = 'no-credential';
-
 /** The person prefix's routes beside the surface, each with the name the detector reads it by. */
 const BESIDE_THE_SURFACE = [
-  [SESSION_PATH, 'session'],
+  // The trade, its end and the sign-in steps (#1999); Hono's `/*` takes the path itself too.
+  [`${SESSION_PATH}/*`, 'session'],
   // Hono's `/live/*` takes `/live` itself too.
   [`${PREFIX.person}:businessKey/live/*`, 'live'],
   [`${PREFIX.person}:businessKey/account/*`, 'account'],
@@ -933,59 +920,4 @@ function outcomeOf(context: Context, command: string): Outcome {
     items: (context.get(HANDED_OUT) as number | undefined) ?? 0,
     command,
   };
-}
-
-const SIGN_IN = 'Sign in. This endpoint reads the caller from verified authentication only.';
-const CROSS_SITE = (): CommandRefusal => refuseCommand('AUTH_CROSS_SITE', [], CROSS_SITE_FIXES);
-const MISMATCH = (): CommandRefusal => refuseCommand('AUTH_SESSION_MISMATCH', [], MISMATCH_FIXES);
-const OBJECT = 'Send a JSON object holding the command’s own fields.';
-
-/** The largest body a surface route reads. Files go by signed link, never through the API. */
-export const MAX_BODY_BYTES = 1_048_576;
-
-/**
- * A body that is not an object is refused rather than coerced into one, and
- * so is one over `MAX_BODY_BYTES`.
- *
- * So is one with no canonical form. `JSON.parse` reads a number too large for
- * a double, 1e400, as Infinity, and every entry takes the payload digest
- * before anything else, so that body would fault with nothing recorded.
- * Here it is a malformed body like any other.
- */
-async function readObject(
-  context: Context,
-): Promise<Readonly<Record<string, unknown>> | undefined> {
-  try {
-    const text = await readLimited(context.req.raw, MAX_BODY_BYTES);
-    if (text === undefined) return undefined;
-    const parsed: unknown = JSON.parse(text);
-    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined;
-    canonicalPayload(parsed);
-    return parsed as Readonly<Record<string, unknown>>;
-  } catch {
-    return undefined;
-  }
-}
-
-/**
- * The body as text, or nothing past `limit` bytes: counted as they arrive, so
- * a body with no Content-Length, or a wrong one, stops at the limit.
- */
-async function readLimited(request: Request, limit: number): Promise<string | undefined> {
-  if (Number(request.headers.get('content-length')) > limit) return undefined;
-  let total = 0;
-  const counted = request.body?.pipeThrough(
-    new TransformStream<Uint8Array, Uint8Array>({
-      transform(chunk, controller) {
-        total += chunk.byteLength;
-        if (total > limit) controller.error(new RangeError('over the body limit'));
-        else controller.enqueue(chunk);
-      },
-    }),
-  );
-  try {
-    return await new Response(counted).text();
-  } catch {
-    return undefined;
-  }
 }

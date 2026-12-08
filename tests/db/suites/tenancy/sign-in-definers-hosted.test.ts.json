@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the sign-in definers migrated by a login shaped like the hosted admin (no superuser): each grant and revoke lands before the owner takes them, so neither keeps PUBLIC or an API role's execute"
+}

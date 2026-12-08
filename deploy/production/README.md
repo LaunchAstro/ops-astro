@@ -27,8 +27,18 @@ The command makes the same logins in the same groups as staging's
 ([staging README](../staging/README.md), `staging-logins.ts`). `before-reset`
 makes the app group and the runtime login before the first migration.
 `after-reset` makes one login for each group the migrations made: the lookup,
-the backup identity, the forwarder and the upkeep job. Production has no reset,
-so the step names keep staging's names.
+the backup identity, the forwarder, the upkeep job, the trace export and the
+sign-in lookup. Production has no reset, so the step names keep staging's
+names. The sign-in login's address goes on the Vercel function as
+`DATABASE_SIGN_IN_URL`; unset, nobody signs in without a business key.
+
+Before each release, the owner runs `scripts/ops/duplicate-logins.sql` against
+production as its own login (`psql -f`). It lists every provider subject, and
+every confirmed email of a live login, held in more than one business, by
+business key. An empty answer is the only pass: sign-in refuses a login in two
+businesses and alerts `login-in-two-businesses`, so a row means a person who
+cannot sign in. The owner ends the login in the wrong business before the
+release goes on.
 
 `DATABASE_ADMIN_URL` is production's own login through Supabase's Sydney
 session pooler, with `sslmode=require` or stricter. The command refuses an

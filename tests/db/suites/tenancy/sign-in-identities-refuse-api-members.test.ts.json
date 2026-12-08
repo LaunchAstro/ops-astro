@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "migration 20261208230000 refuses to grant its two sign-in identities anything while an API role is a member of either, directly or through a role between, so no API role takes the read across businesses"
+}

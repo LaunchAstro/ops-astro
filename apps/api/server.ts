@@ -201,6 +201,12 @@ export interface ApiConfig {
    * route, mounted only by `main`, reads the migration ledger on it too.
    */
   readonly admin: AdminConnection;
+  /**
+   * #1999 PR 1: the connection the sign-in lookup takes `ops_astro_sign_in` on
+   * by name: the owner's locally, `DATABASE_SIGN_IN_URL`'s login on Vercel.
+   * Absent, the three sign-in routes answer unavailable.
+   */
+  readonly signInLookup?: AdminConnection;
   /** The issuer and published key set bearers are checked against: public keys only. */
   readonly signIn: Omit<SupabaseVerifierOptions, 'onRefusal'>;
   /** The provider's publishable key the page sends with a sign-in: public; '' or absent, none. */
@@ -264,6 +270,21 @@ export interface ComposedApi {
    * follow share one lookup.
    */
   readonly resolveBusiness: (businessKey: string) => Promise<string | undefined>;
+}
+
+/**
+ * The admin connections a hosted function hands `composeApi`: the lookup's,
+ * and (#1999 PR 1) the sign-in login's (`ops_astro_sign_in`) at `signInUrl`.
+ * Unset, the three sign-in routes answer unavailable.
+ */
+export function adminConnections(
+  admin: AdminConnection,
+  signInUrl: string | undefined,
+  idleSeconds: number,
+): Pick<ApiConfig, 'admin' | 'signInLookup'> {
+  return signInUrl === undefined || signInUrl === ''
+    ? { admin }
+    : { admin, signInLookup: connectAsAdmin(signInUrl, { source: 'sign-in', idleSeconds }) };
 }
 
 /**
@@ -428,6 +449,7 @@ export function composeApi(config: ApiConfig): ComposedApi {
           : { tracing: createLangfuseHealth({ baseUrl: config.tracingUrl }) },
       ...(config.errorSink === undefined ? {} : { errorSink: config.errorSink }),
       ...(config.alerts === undefined ? {} : { observe: config.alerts.observe }),
+      ...(config.signInLookup === undefined ? {} : { signInLookup: config.signInLookup }),
     }),
   );
 
@@ -640,6 +662,8 @@ async function main(): Promise<void> {
     identity,
     database,
     admin,
+    // Locally the owner's connection takes the sign-in role by name, as it takes the lookup's.
+    signInLookup: admin,
     ...live,
     providerKey,
     keys,

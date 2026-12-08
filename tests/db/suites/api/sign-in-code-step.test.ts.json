@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the sign-in code step (#2717): a password-only token for a login with a verified factor is asked for its code with no business named, and a factor, session or membership change committed first is seen by the business transaction"
+}

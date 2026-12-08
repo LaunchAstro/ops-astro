@@ -932,6 +932,8 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_lease_path' then 'lease path'
                  when r.rolname = 'ops_astro_map_path' then 'map path'
                  when r.rolname = 'ops_astro_trace' then 'trace'
+                 when r.rolname = 'ops_astro_sign_in' then 'sign-in'
+                 when r.rolname = 'ops_astro_sign_in_owner' then 'sign-in owner'
                  when r.rolcanlogin and not r.rolbypassrls and not r.rolcreaterole
                       and not r.rolcreatedb then 'outsider'
                  else 'unclassified' end as class
@@ -961,6 +963,9 @@ const DEFINERS: readonly string[] = [
   'live_inbox_emit()',
   'live_scope_left()',
   'live_settings_emit()',
+  // #2717: the address check the commands that make logins call (#2718), and the sign-in's one
+  // read across businesses, each proved in tests/tenancy/sign-in-definers.test.ts.
+  'login_address_held_elsewhere(text)',
   'map_summary_on_link()',
   'map_summary_on_map_part()',
   'map_summary_on_record()',
@@ -971,6 +976,7 @@ const DEFINERS: readonly string[] = [
   'ops.expire_auth_hook_messages()',
   'ops.expire_second_factor_codes()',
   'ops.record_tested_restore()',
+  'ops.sign_in_businesses(text,text)',
   'ops_carry_may_join(text)',
   'ops_carry_ring(uuid,uuid,uuid,uuid)',
   'ops_live_emit(text,text)',
@@ -1070,6 +1076,11 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // 20261018222300: the trace export's role reads the run-event cells and call counts a span is made
     // of and writes its own cursor, gaps and retention record, proved in tests/db/trace-export-login.test.ts.
     expect(classes['trace']).toStrictEqual(['ops_astro_trace']);
+    // 20261208230000 (#2717): the sign-in role runs the one read across businesses and ends a
+    // half-made sign-in; its owner owns the two definers and reads only the columns they name,
+    // proved in tests/tenancy/sign-in-definers.test.ts.
+    expect(classes['sign-in']).toStrictEqual(['ops_astro_sign_in']);
+    expect(classes['sign-in owner']).toStrictEqual(['ops_astro_sign_in_owner']);
     expect(classes['application login']).toContain(world.db.loginRole);
     expect(classes['outsider']).toContain(world.db.restrictedRole);
   });
@@ -1261,7 +1272,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     const definer = (signature: string): CatalogueFunction | undefined =>
       definers().find((fn) => fn.signature === signature);
 
-    it('are exactly twenty-seven, each with its search path pinned', () => {
+    it('are exactly twenty-nine, each with its search path pinned', () => {
       expect(definers().map((fn) => fn.signature)).toStrictEqual(DEFINERS);
       expect(DEFINERS).toStrictEqual(
         expect.arrayContaining(LIVE_DEFINERS.map((fn) => fn.signature)),

@@ -55,6 +55,15 @@ export const LOGINS: readonly Login[] = [
     port: 6543,
   },
   {
+    // 20261208230000 (#1999 PR 1): the Vercel function's sign-in lookup, its one group.
+    step: 'after-reset',
+    setting: 'DATABASE_SIGN_IN_URL',
+    role: 'ops_astro_sign_in_login',
+    group: 'ops_astro_sign_in',
+    inherit: false,
+    port: 6543,
+  },
+  {
     step: 'after-reset',
     setting: 'BACKUP_SOURCE_URL',
     role: 'ops_astro_backup_login',

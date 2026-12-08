@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #2657: every security definer function in `public`, on a database shaped as
-// a hosted project. A hosted project grants execute on each new function in
-// `public` to its API roles (`anon`, `authenticated`, `service_role`) by
-// default; a migration that revokes from `public` alone leaves that grant in
-// place. Here the Realtime shim, the three roles and that default are in place
-// before every migration runs, so each definer is asked of the roles exactly as
-// a hosted project holds them. The class proof: a new definer whose migration
-// does not revoke from the API roles by name fails this suite.
+// #2657: every security definer function in `public`, on a database shaped as a hosted project. A
+// hosted project grants execute on each new function in `public` to its API roles (`anon`,
+// `authenticated`, `service_role`) by default; a migration that revokes from `public` alone leaves
+// that grant in place. Here the Realtime shim, the three roles and that default are in place before
+// every migration runs, so each definer is asked of the roles exactly as a hosted project holds
+// them. The class proof: a new definer whose migration does not revoke from the API roles by name
+// fails this suite.
 //
 // The application's own paths reach these definers through its own roles, never
 // an API role, so they are asked again here after the revoke, as the
@@ -72,6 +71,7 @@ const API_CONTRACT: Readonly<Record<string, readonly ApiRole[]>> = {
 const APPLICATION_CONTRACT: readonly (readonly [string, string])[] = [
   ['public.enrolment_token_find(text)', 'ops_astro_app'],
   ['public.factor_login_live_elsewhere(uuid)', 'ops_astro_app'],
+  ['public.login_address_held_elsewhere(text)', 'ops_astro_app'],
   ['public.model_route_room(text,integer)', 'ops_astro_broker'],
   ['public.password_reset_token_find(text)', 'ops_astro_app'],
   ['public.take_lease(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,text)', 'ops_astro_app'],

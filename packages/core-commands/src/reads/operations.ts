@@ -44,6 +44,8 @@ const ALERT_CONCERNS: ReadonlyMap<string, string> = new Map(
     'authority-changed': 'A permission, grant or custody changed.',
     'secret-scan-failed':
       'The secret scan failed: a password or key may have been written where it should not be.',
+    'login-in-two-businesses':
+      'A sign-in was refused because its login belongs to two businesses; run the duplicate-login check.',
     'signals-dropped':
       'The forwarder dropped security signals it did not handle in time, so some were not counted.',
   }),

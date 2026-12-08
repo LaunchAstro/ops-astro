@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the sign-in definers (#2717): only the sign-in role runs the read across businesses and only the application the address check; their owner's exact grants, pinned search path and row security, and the duplicate-login check"
+}

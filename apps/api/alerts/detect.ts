@@ -26,6 +26,8 @@ export type SecuritySignal =
       readonly business: string;
       readonly source: string;
     }
+  // #1999 D3: a sign-in refused because its login is in two businesses; the installation's, naming no one.
+  | { readonly kind: 'login-in-two-businesses' }
   | {
       readonly kind: 'export';
       readonly business: string;
@@ -102,6 +104,12 @@ export const RULES: Readonly<Record<SecuritySignal['kind'], Rule>> = {
     threshold: 5,
     windowMs: 15 * MINUTE,
   },
+  // A data error a person fixes: one signal raises, at once.
+  'login-in-two-businesses': {
+    alert: 'login-in-two-businesses',
+    threshold: 1,
+    windowMs: MINUTE,
+  },
   // A starting figure for the owner to tune: a busy person refreshing lists stays under it.
   export: { alert: 'export-volume', threshold: 5000, windowMs: 60 * MINUTE },
 };
@@ -128,6 +136,7 @@ export function scopeOf(signal: SecuritySignal): string {
     case 'authority-changed':
       return signal.business;
     case 'secret-scan-failed':
+    case 'login-in-two-businesses':
       return '';
   }
 }

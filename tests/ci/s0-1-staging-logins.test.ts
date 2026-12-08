@@ -123,23 +123,31 @@ describe('S0-1 staging logins: each login, its one group and its address', () =>
     ]);
   });
 
-  it('after the reset: lookup, backup identity, forwarder, upkeep and trace export, each only by setting its role', () => {
+  it('after the reset: lookup, sign-in, backup identity, forwarder, upkeep and trace export, each only by setting its role', () => {
     const after = LOGINS.filter((login) => login.step === 'after-reset');
     expect(after.map((login) => [login.setting, login.role, login.group, login.inherit])).toEqual([
       ['DATABASE_LOOKUP_URL', 'ops_astro_lookup_login', 'ops_astro_lookup', false],
+      // #1999 PR 1 (#2717): the sign-in lookup's own login, one group (20261208230000).
+      ['DATABASE_SIGN_IN_URL', 'ops_astro_sign_in_login', 'ops_astro_sign_in', false],
       ['BACKUP_SOURCE_URL', 'ops_astro_backup_login', 'ops_astro_backup', false],
       ['DATABASE_FORWARDER_URL', 'ops_astro_forwarder_login', 'ops_astro_forwarder', false],
       ['DATABASE_UPKEEP_URL', 'ops_astro_upkeep_login', 'ops_astro_upkeep', false],
       ['DATABASE_TRACE_URL', 'ops_astro_trace_login', 'ops_astro_trace', false],
     ]);
   });
+});
 
+describe('S0-1 staging logins: each login, its one group and its address', () => {
   it("gives each address the pooler's <login>.<reference> form over TLS, Vercel's on the transaction port", () => {
     const addresses = loginAddresses(admin(STAGING), STAGING, 'after-reset', () => 'pw-1');
     expect(addresses.map(({ login, address }) => [login.setting, address])).toEqual([
       [
         'DATABASE_LOOKUP_URL',
         `postgresql://ops_astro_lookup_login.${STAGING}:pw-1@${POOLER}:6543/postgres?sslmode=require`,
+      ],
+      [
+        'DATABASE_SIGN_IN_URL',
+        `postgresql://ops_astro_sign_in_login.${STAGING}:pw-1@${POOLER}:6543/postgres?sslmode=require`,
       ],
       [
         'BACKUP_SOURCE_URL',
@@ -193,7 +201,7 @@ describe('S0-1 staging logins: a password reaches the database only as a SCRAM v
     const addresses = loginAddresses(admin(STAGING), STAGING, 'after-reset', () => 'pw-plain');
     const statements = statementsFor('after-reset', addresses).join('\n');
     expect(statements).not.toContain('pw-plain');
-    expect(statements.match(/password 'SCRAM-SHA-256\$4096:/gu)).toHaveLength(5);
+    expect(statements.match(/password 'SCRAM-SHA-256\$4096:/gu)).toHaveLength(6);
   });
 });
 

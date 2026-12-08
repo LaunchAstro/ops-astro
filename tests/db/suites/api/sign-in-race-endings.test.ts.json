@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "sign-in racing an ending (#2717): an access ending, a session ending, a revoked share or a membership change committed on another connection at each point of the business step either refuses the sign-in or waits until it commits, after which the door refuses the token"
+}

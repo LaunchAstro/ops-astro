@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a login's businesses changing under a sign-in (#2717): a login made in a second business mid-sign-in gets no key, one removed is ended and reported once, and an abandon mid-call ends only its own session while the two-business error is still reported once"
+}

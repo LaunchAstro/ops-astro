@@ -13,6 +13,7 @@ import {
 import { SITE_EXECUTES, SITE_GROUPS, SITE_UPDATES } from './restricted-calls-sites.ts';
 import { CLIENT_RECORD_EXECUTES, CLIENT_RECORD_GROUPS } from './restricted-calls-client-records.ts';
 import { LOGIN_UPDATES } from './restricted-calls-logins.ts';
+import { SIGN_IN_EXECUTES, SIGN_IN_GRANTS } from './restricted-calls-sign-in.ts';
 import { TRACE_GRANTS } from './restricted-calls-trace.ts';
 
 /**
@@ -70,10 +71,11 @@ export const MANDATE_GRANTS: readonly { readonly from: string; readonly line: st
   })),
 ];
 
-/** Every part's role column grants: the mandates' and the trace export's (#1708). */
+/** Every part's role column grants: the mandates', the trace export's (#1708) and sign-in's (#2717). */
 export const PART_GRANTS: readonly { readonly from: string; readonly line: string }[] = [
   ...MANDATE_GRANTS,
   ...TRACE_GRANTS,
+  ...SIGN_IN_GRANTS,
 ];
 
 /**
@@ -93,6 +95,7 @@ export const PART_EXECUTES: readonly string[] = [
   ...CARRIAGE_EXECUTES,
   ...SITE_EXECUTES,
   ...CLIENT_RECORD_EXECUTES,
+  ...SIGN_IN_EXECUTES,
 ];
 export const PART_UPDATES: readonly {
   readonly table: string;

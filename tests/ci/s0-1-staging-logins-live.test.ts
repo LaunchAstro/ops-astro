@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// S0-1 staging logins, run for real (STAGING-PREP B3). The command runs
-// against a throwaway database whose admin login carries the pooler's
-// `<login>.<reference>` form, with the pooler's name sent to loopback
-// (`tests/support/pooler-at-loopback.mjs`), so nothing hosted is reached. The
-// pooler's own login mapping is not there, so each address is proved by its
-// bare login and password. Production's run (`--production`) goes last, by the
-// same admin renamed onto production's project, in this file because the logins
-// are the server's, shared by every database on it.
+// S0-1 staging logins, run for real (STAGING-PREP B3). The command runs against a throwaway
+// database whose admin login carries the pooler's `<login>.<reference>` form, with the pooler's
+// name sent to loopback (`tests/support/pooler-at-loopback.mjs`), so nothing hosted is reached. The
+// pooler's own login mapping is not there, so each address is proved by its bare login and
+// password. Production's run (`--production`) goes last, by the same admin renamed onto
+// production's project, in this file because the logins are the server's, shared by every database
+// on it.
 
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -52,6 +51,7 @@ const LOGINS = [
   'ops_astro_forwarder_login',
   'ops_astro_upkeep_login',
   'ops_astro_trace_login',
+  'ops_astro_sign_in_login',
 ];
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -196,6 +196,7 @@ const AFTER_RESET = [
   ['DATABASE_FORWARDER_URL', 'ops_astro_forwarder'],
   ['DATABASE_UPKEEP_URL', 'ops_astro_upkeep'],
   ['DATABASE_TRACE_URL', 'ops_astro_trace'],
+  ['DATABASE_SIGN_IN_URL', 'ops_astro_sign_in'],
 ] as const;
 
 describeLive('S0-1 staging logins after the reset, run for real', () => {
