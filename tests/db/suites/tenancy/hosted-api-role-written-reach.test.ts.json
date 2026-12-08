@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "with a hosted project's default grants in place before the migrations, the written reach check refuses reach into public through what an API role writes without a grant on it (a partition, an inheritance child, a view's base table, a rule's target, a table a foreign-key cascade writes as its owner), through MAINTAIN on any relation, and through grants on pg_catalog routines the server withholds"
+}
