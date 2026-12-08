@@ -56,6 +56,21 @@ const OTHERS = [
   'POST /api/session/end',
   'POST /api/session/factor',
 ];
+// A route whose name starts with either word could carry a worker's or a service role's identity.
+// `privacy/set_overseas_service` (C81) is a command's own name. `service/list` (#2703, #2798) is a
+// person's command, the business's services by name; it is let through by its exact name alone.
+const NAMED_FOR_A_PERSON = ['service/list'];
+const workerShaped = (routes: readonly string[]): readonly string[] =>
+  routes.filter(
+    (route) =>
+      /(?<![a-z_])(?:worker|service)/iu.test(route) &&
+      !(COMMAND.test(route) && NAMED_FOR_A_PERSON.some((name) => route.endsWith(`/${name}`))),
+  );
+/** A command's two routes, the person's and the agent's. */
+const named = (name: string): readonly string[] => [
+  `POST /api/b/:businessKey/${name}`,
+  `POST /api/a/b/:businessKey/${name}`,
+];
 const SETTINGS = [
   // API-2: the function's instance ceiling, a number that divides the agent limits.
   'AGENT_QUOTA_INSTANCES',
@@ -103,8 +118,24 @@ it("G4: every route the API serves is a person's or an agent's command, or one o
   const routes = [...new Set(app.routes.map((route) => `${route.method} ${route.path}`))];
   expect(routes.filter((route) => COMMAND.test(route)).length).toBeGreaterThan(40);
   expect(routes.filter((route) => !COMMAND.test(route)).toSorted()).toStrictEqual(OTHERS);
-  // A name that starts with either word; `privacy/set_overseas_service` (C81) is a command's own name.
-  expect(routes.filter((route) => /(?<![a-z_])(?:worker|service)/iu.test(route))).toStrictEqual([]);
+  expect(workerShaped(routes)).toStrictEqual([]);
+});
+
+it('G4: of the routes named for a worker or a service, only the service.list command passes', () => {
+  expect(
+    workerShaped([...named('service/list'), ...named('privacy/set_overseas_service')]),
+  ).toStrictEqual([]);
+  const refused = [
+    ...named('service/create'),
+    ...named('service/list_all'),
+    ...named('services/list'),
+    ...named('worker/list'),
+    ...named('record/service_list'),
+    'GET /api/service/list',
+    'ALL /api/b/:businessKey/service/*',
+    'POST /api/b/:businessKey/service/list/extra',
+  ];
+  expect(workerShaped(refused)).toStrictEqual(refused);
 });
 
 it('G4: the function entry reads no setting that could hold a worker identity', () => {
