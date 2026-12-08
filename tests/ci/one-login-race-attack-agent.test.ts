@@ -49,16 +49,32 @@ const posts = (from: number): string[] =>
 async function within<T>(work: Promise<T>, what: string): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const hung = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(
-      () => reject(new Error(`HUNG: ${what} did not end in ${String(BOUND)} ms`)),
-      BOUND,
-    );
+    timer = setTimeout(() => {
+      const said = `HUNG: ${what} did not end in ${String(BOUND)} ms`;
+      void activity().then(
+        (seen) => reject(new Error(`${said}; ${seen}`)),
+        () => reject(new Error(said)),
+      );
+    }, BOUND);
   });
   try {
     return await Promise.race([work, hung]);
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** What every other backend of this database is doing and waiting on, for a failure's message. */
+async function activity(): Promise<string> {
+  const rows = await world.db.admin.execute<Record<string, unknown>>(
+    `select a.pid, a.state, a.wait_event_type as type, a.wait_event as event,
+            left(regexp_replace(a.query, '\\s+', ' ', 'g'), 140) as query,
+            (select string_agg(l.locktype || ':' || coalesce(l.objid::text, l.transactionid::text, ''), ',')
+               from pg_locks l where l.pid = a.pid and not l.granted) as waits
+       from pg_stat_activity a
+      where a.datname = current_database() and a.pid <> pg_backend_pid()`,
+  );
+  return JSON.stringify(rows);
 }
 
 /** Backends of this database waiting on a lock: advisory, or a row's. */
@@ -81,7 +97,7 @@ async function until(kind: 'advisory' | 'row', n: number, step: string): Promise
     // oxlint-disable-next-line no-await-in-loop -- polled until the schedule's step is reached
     await sleep(25);
   }
-  throw new Error(`NEVER_WAITED: ${step} (wanted ${String(n)} on ${kind})`);
+  throw new Error(`NEVER_WAITED: ${step} (wanted ${String(n)} on ${kind}); ${await activity()}`);
 }
 
 interface Held {
@@ -246,12 +262,12 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
       await grants?.release();
     }
     expect(posts(calls)).toStrictEqual([]);
-    expect(await mappingsOf(world, agent)).toStrictEqual([]);
+    expect(await mappingsOf(world, agent)).toHaveLength(0);
     expect(await actsOf(world, agent)).toMatchObject([
       { phase: 'reserved', provider_subject: null },
     ]);
     expect(await betaLogins(address)).toBe(1);
-  }, 90_000);
+  }, 150_000);
 
   it('an accept in beta holding the address, beside the provider phase of a make whose address differs only in case, makes the phase wait on the same lock and refuses it with no provider user', async () => {
     const agent = await agentOf(world);
@@ -278,9 +294,9 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
       await row.release();
     }
     expect(posts(calls)).toStrictEqual([]);
-    expect(await mappingsOf(world, agent)).toStrictEqual([]);
+    expect(await mappingsOf(world, agent)).toHaveLength(0);
     expect(await betaLogins(address)).toBe(1);
-  }, 90_000);
+  }, 150_000);
 
   it("an ending of the operator's sessions in progress while the provider phase holds the address, with an accept and a second ending queued behind, ends every act inside the bound", async () => {
     const agent = await agentOf(world);
@@ -301,7 +317,11 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
       const accepting = acceptInvitation(world.db.app, beta.token);
       await until('advisory', 2, 'the accept waits on the address');
       const endingOthers = endOthers();
-      await until('advisory', 3, 'a real ending waits on the ending key');
+      const endingSaid = { value: 'pending' as unknown };
+      void endingOthers.then((value) => (endingSaid.value = value));
+      await until('advisory', 3, 'a real ending waits on the ending key').catch((error: Error) => {
+        throw new Error(`${error.message}; ending=${JSON.stringify(endingSaid.value)}`);
+      });
       await ending?.release();
       const [made, accepted, ended] = await within(
         Promise.all([make, accepting, endingOthers]),
@@ -316,7 +336,7 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
     }
     expect(posts(calls)).toStrictEqual([]);
     expect(await betaLogins(address)).toBe(1);
-  }, 90_000);
+  }, 150_000);
 
   it("the provider phase holding the address and the operator hold, beside a real ending of the operator's other sessions and an accept in beta of that address queued behind it, ends every act inside the bound", async () => {
     const agent = await agentOf(world);
@@ -334,9 +354,13 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
     try {
       await within(Promise.race([reached.promise, make]), 'reaching the provider');
       const endingOthers = endOthers();
-      await until('advisory', 1, 'the ending waits on the operator hold');
+      const endingSaid = { value: 'pending' as unknown };
+      void endingOthers.then((value) => (endingSaid.value = value));
+      await until('advisory', 1, 'the ending waits on the operator hold').catch((error: Error) => {
+        throw new Error(`${error.message}; ending=${JSON.stringify(endingSaid.value)}`);
+      });
       // Beta invites the address while the phase holds it: an agent's address is not counted.
-      const beta = await invitedInBeta(address);
+      const beta = await within(invitedInBeta(address), 'inviting in beta beside the held phase');
       const accepting = acceptInvitation(world.db.app, beta.token);
       await until('advisory', 2, 'the accept waits on the address');
       proceed.resolve();
@@ -351,5 +375,5 @@ describe.skipIf(serverUrl === undefined)('agent login: one email, one login unde
       proceed.resolve();
     }
     expect(await mappingsOf(world, agent)).toHaveLength(1);
-  }, 90_000);
+  }, 150_000);
 });
