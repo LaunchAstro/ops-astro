@@ -55,6 +55,23 @@ describe.skipIf(serverUrl === undefined)("a client's services", () => {
     expect(await stored()).toEqual(before);
   });
 
+  it('two makes of one service name at once leave one service; the other is refused by name', async () => {
+    const name = `Websites ${randomUUID().slice(0, 6)}`;
+    const both = await Promise.all([
+      send(SERVICE.make(name)),
+      send(SERVICE.make(name.toLowerCase())),
+    ]);
+    const codes = both.map((answer) => outcome(answer).code).toSorted();
+    expect(codes).toEqual(['SERVICE_NAME_TAKEN', 'ok'].toSorted());
+    const [row] = await harness.world.db.admin.execute<{ readonly n: number }>(
+      `select count(*)::int as n from public.records r
+         join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
+        where t.key = 'service' and lower(r.data->>'name') = lower($1)`,
+      [name],
+    );
+    expect(row?.n).toBe(1);
+  });
+
   it('a service name that is empty, too long, not text, or sent with other fields is refused by name', async () => {
     const before = await stored();
     for (const fields of [
