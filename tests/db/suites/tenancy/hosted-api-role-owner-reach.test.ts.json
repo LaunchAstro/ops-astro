@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "with a hosted project's default grants in place before the migrations, the written reach check refuses reach into public through whose rights things run: MAINTAIN on a relation whose owner reaches public, a definer whose owner reaches public only through a membership it can't inherit, and grants on pg_catalog routines the server withholds; it leaves MAINTAIN on a table whose owner reaches nothing, as a hosted project's storage tables have it"
+}

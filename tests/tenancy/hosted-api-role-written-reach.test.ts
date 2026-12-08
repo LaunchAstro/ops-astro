@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Reach into `public` around `20261208220000_api_roles_indirect_reach_check.sql`,
-// on a hosted-shaped database (`hosted-shaped-database.ts`), that
-// `20261209000000_api_roles_written_reach_check.sql` refuses: a trigger on a
-// table an API role writes with no grant on it (a partition, a child, a view's
-// base table, a rule's target, a cascade's target); a foreign-key cascade,
-// which writes as the referencing table's owner, whatever runs there; MAINTAIN
-// for PUBLIC or an API role on any relation, or on a public one as reach; and
-// a grant on a `pg_catalog` routine the server withholds. Plain Postgres, with
-// no API role, passes it.
+// on a hosted-shaped database (`hosted-shaped-database.ts`), through what an
+// API role writes, that `20261209000000_api_roles_written_reach_check.sql`
+// refuses: a trigger on a table it writes with no grant on it (a partition, a
+// child, a view's base table, a rule's target, a cascade's target); a
+// foreign-key cascade, which writes as the referencing table's owner, whatever
+// runs there; and an expression index, which autovacuum's ANALYZE runs as the
+// table's owner. `hosted-api-role-owner-reach.test.ts` holds its other routes.
+// Plain Postgres, with no API role, passes it.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -168,41 +168,12 @@ describe.skipIf(serverUrl === undefined)('API-role reach through what it writes'
        alter table R_s.y owner to anon; revoke all on R_s.y from anon`,
     ],
     [
-      'MAINTAIN on a relation',
-      'for an API role, on a table in another schema',
-      'create schema R_s; create table R_s.t (id int); grant maintain on R_s.t to anon',
-    ],
-    [
-      'MAINTAIN on a relation',
-      'for PUBLIC, on a table in another schema',
-      'create schema R_s; create table R_s.t (id int); grant maintain on R_s.t to public',
-    ],
-    [
-      'MAINTAIN on a relation',
-      'for a role an API role is a member of',
-      'create schema R_s; create table R_s.t (id int); grant maintain on R_s.t to R; grant R to anon',
-    ],
-    [
-      'a security definer routine',
-      'run as a role that may maintain a public table',
-      `grant maintain on public.businesses to R; create schema R_s; grant usage on schema R_s to public;
-       create function R_s.f() returns int language sql security definer as 'select 1';
-       alter function R_s.f() owner to R`,
-    ],
-    [
-      'a grant on a pg_catalog routine',
-      'to an API role, on one that reads server files',
-      'grant execute on function pg_catalog.pg_read_binary_file(text) to anon',
-    ],
-    [
-      'a grant on a pg_catalog routine',
-      'to a role an API role is a member of',
-      'grant execute on function pg_catalog.pg_ls_dir(text) to R; grant R to authenticated',
-    ],
-    [
-      'a grant on a pg_catalog routine',
-      'to PUBLIC, on one the server withholds from it',
-      'grant execute on function pg_catalog.pg_read_binary_file(text) to public',
+      "an expression index autovacuum runs as its table's owner",
+      'on a table an API role may insert into',
+      `create schema R_s; grant usage on schema R_s to anon;
+       create function R_s.i(int) returns int language sql immutable as 'select $1';
+       create table R_s.t (id int); create index on R_s.t (R_s.i(id));
+       grant insert on R_s.t to anon`,
     ],
     // kept from the indirect check, whose definer walk this check carries on
     [
@@ -247,20 +218,6 @@ describe.skipIf(serverUrl === undefined)('API-role reach through what it writes'
        create table R_s.x (yid int references R_s.y on delete cascade);
        create trigger R_tr before delete on R_s.x for each row execute function R_s.g();
        reset role; revoke create on schema R_s from R`,
-    ],
-    [
-      'MAINTAIN for an API role on a table whose owner reaches nothing in public',
-      `create schema R_s; grant usage on schema R_s to anon; create table R_s.t (id int);
-       alter table R_s.t owner to R; grant all on R_s.t to anon, authenticated, service_role`,
-    ],
-    [
-      'a grant on a pg_catalog routine to a role no API role is a member of',
-      'grant execute on function pg_catalog.pg_read_binary_file(text) to R',
-    ],
-    [
-      'PUBLIC on a pg_catalog routine the server granted it, revoked and granted again',
-      `revoke execute on function pg_catalog.now() from public;
-       grant execute on function pg_catalog.now() to public`,
     ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
