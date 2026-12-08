@@ -231,6 +231,14 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
       `set local lo_compat_privileges = on; select lo_from_bytea(0, 'x')`,
       'with lo_compat_privileges on',
     ],
+    [
+      "one of pg_stat_statements' views replaced to call a routine of the migrating role's",
+      `create schema R_s; create extension pg_stat_statements schema R_s;
+       create function R_s.g() returns bigint language sql as 'select 1::bigint';
+       create or replace view R_s.pg_stat_statements_info as
+         select i.dealloc, i.stats_reset, R_s.g() as g from R_s.pg_stat_statements_info() i`,
+      'PUBLIC SELECT on R_s.pg_stat_statements_info, owned by',
+    ],
   ])('fails the check on %s', async (_, plant, hit) => {
     const error = await runCheck(db, plant).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
