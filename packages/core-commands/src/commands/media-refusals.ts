@@ -12,7 +12,7 @@ export const REFUSALS: Readonly<Record<MediaRefusal['code'], CommandRefusal>> = 
   CAMERA_ORIGINAL: refuseCommand(
     'CAMERA_ORIGINAL',
     ['codec'],
-    [`This is a camera original (${REVIEW_RENDER_PRESET.length}).`],
+    [`This is a camera original. Export a ${REVIEW_RENDER_PRESET} and upload that.`],
   ),
   TYPE_UNSUPPORTED: refuseCommand(
     'TYPE_UNSUPPORTED',
