@@ -1,0 +1,80 @@
+{
+  "version": "voice-2026-10-22-v5",
+  "source": "voice-generator src/questionnaire-controls.ts overrides at e7f9870e2f287b05da1db694ca84dfe0ffb4d46c, the entries whose source_id is in the v5 bank",
+  "overrides": {
+    "profile-service-area": {
+      "prompt": "Which places or regions do you serve?"
+    },
+    "voice-2-14": {
+      "prompt": "Complete your voice boundaries.",
+      "note": "Finish at least three sentences. We are …, but never … . Add more if useful."
+    },
+    "brandscript-6-2": {
+      "prompt": "How do customers see themselves differently afterwards?",
+      "note": "Finish it. From … to … ."
+    },
+    "brandscript-7-0": {
+      "prompt": "Write a short summary of what you do.",
+      "note": "Complete this sentence. Most … struggle with … . We …, so you can … ."
+    },
+    "objections-0-1": {
+      "prompt": "How do you answer those common questions?",
+      "note": "Give a separate answer for each selected question."
+    },
+    "claims-1-15": {
+      "prompt": "Which qualifications, memberships, licences or registrations may we name?",
+      "note": "Include the exact name and an identifier where applicable."
+    },
+    "claims-1-24": {
+      "prompt": "What accessibility or cultural requirements must your writing meet?",
+      "note": "For example, plain English, translations or acknowledgements."
+    },
+    "proof-1-0": {
+      "prompt": "Which numbers about your work may we quote?",
+      "note": "Add the last checked date or a description of when each number was verified."
+    },
+    "offers-1-1": {
+      "prompt": "What are the typical prices of your main offers?",
+      "note": "Add each offer name and its typical price or range. This does not grant public pricing permission."
+    },
+    "objections-1-5": {
+      "prompt": "How do people describe their problem in their own words?",
+      "note": "Paste actual quotes, emails or messages exactly, including any typos. Only share material you may provide."
+    },
+    "proof-1-6": {
+      "prompt": "Tell us about a piece of work you are proud of.",
+      "note": "Names are not needed."
+    },
+    "voice-1-0": {
+      "prompt": "Why should someone choose your business?",
+      "note": "Aim for at least three specific reasons. Add more if useful."
+    },
+    "brandscript-1-0": {
+      "prompt": "What problem or unmet desire brings people to you?",
+      "note": "It might be something broken, something missing, or an opportunity they want to pursue."
+    },
+    "brandscript-1-1": {
+      "prompt": "How does that problem or unmet desire make them feel?"
+    },
+    "brandscript-5-0": {
+      "prompt": "If they leave this problem unresolved, what happens over time?",
+      "note": "Describe what stays difficult, gets worse, or remains out of reach. Use honest consequences."
+    },
+    "offers-0-0": {
+      "prompt": "What products or services do you offer?",
+      "note": "List each offer separately. The next question asks which should lead."
+    },
+    "voice-2-12": {
+      "kind": "yn",
+      "followup": "What should we steer clear of, and why?"
+    },
+    "voice-2-3": {
+      "kind": "yn",
+      "followup": "Page URL and words to change"
+    },
+    "objections-0-7": {
+      "prompt": "When someone first contacts your business, what do they usually say?",
+      "note": "Think about their opening line in an email, message, phone call or first conversation. Use the words you actually hear."
+    }
+  }
+}

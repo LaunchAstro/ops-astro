@@ -1,0 +1,4270 @@
+{
+  "source_commit": "2137c28e632eafb7e97df1f4ebc9272da47df690",
+  "audit_commit": "60bae2f8d8cd1c4aeeeb8fba90e07edf3a5731a6",
+  "version": "voice-2026-10-22-v5",
+  "revision": "One questionnaire in five sections: story and shoot first, the Scaling Roadmap folded in.",
+  "questions": [
+    {
+      "section": "Your story and your shoot",
+      "group": "Who you are",
+      "optional_step": false,
+      "code": "q_9b3091711feb",
+      "source_id": "profile-public-name-v3",
+      "prompt": "What name does your business use publicly?",
+      "type": "line",
+      "options": [],
+      "note": "Write the exact spelling and capitals people should see.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "code": "q_a51c4298157c",
+      "source_id": "offers-0-0",
+      "section": "Your story and your shoot",
+      "group": "Who you are",
+      "prompt": "What do you sell or offer?",
+      "type": "short",
+      "options": [],
+      "note": "Add each offer separately. The next question asks which should lead.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false,
+      "control": "repeatable-text",
+      "minimum_rows": 1
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "The person, and what they want",
+      "optional_step": false,
+      "code": "q_e63dcb08db96",
+      "source_id": "brandscript-customer-wants-v3",
+      "prompt": "What do customers want from this service?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-text"
+    },
+    {
+      "code": "q_05268226b798",
+      "source_id": "brandscript-1-0",
+      "section": "Your story and your shoot",
+      "group": "The problem, at three levels",
+      "prompt": "What problem or unmet desire brings people to you?",
+      "type": "short",
+      "options": [],
+      "note": "It might be something broken, something missing, or an opportunity they want to pursue.",
+      "followup": "",
+      "examples": [
+        [
+          "For example",
+          "Something is broken, missing, slow, confusing, or costing more than it should. Plain and visible."
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_629253e77376",
+      "source_id": "brandscript-1-1",
+      "section": "Your story and your shoot",
+      "group": "The problem, at three levels",
+      "prompt": "How does that problem or unmet desire make them feel?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [
+        [
+          "The vocabulary that usually fits",
+          "embarrassed · overwhelmed · anxious · behind · stuck · uncertain · not taken seriously · out of their depth"
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_ee7e8763abf1",
+      "source_id": "brandscript-1-2",
+      "section": "Your story and your shoot",
+      "group": "The problem, at three levels",
+      "prompt": "Why is it simply wrong that anyone should have to put up with this?",
+      "type": "short",
+      "options": [],
+      "note": "The one that turns a purchase into something that feels right. Skip it and the writing stays transactional.",
+      "followup": "",
+      "examples": [
+        [
+          "The shape it takes",
+          "\"Nobody should have to ___ just to ___.\" · \"People deserve ___ without ___.\""
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_979a98502977",
+      "source_id": "brandscript-2-0",
+      "section": "Your story and your shoot",
+      "group": "Why you are the one to help",
+      "prompt": "In one sentence, show them you understand what they are going through.",
+      "type": "short",
+      "options": [],
+      "note": "Think of a time you were in your customers' shoes. What was it like?",
+      "followup": "",
+      "examples": [
+        [
+          "Openers that work",
+          "\"We know how it feels to ___.\" · \"Nobody should have to deal with ___.\" · \"Like you, we were frustrated by ___.\""
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_786d201f2d85",
+      "source_id": "brandscript-2-1",
+      "section": "Your story and your shoot",
+      "group": "Why you are the one to help",
+      "prompt": "Now the proof: why can you actually solve it?",
+      "type": "short",
+      "options": [],
+      "note": "Stated as fact, briefly. This is the second half of the job: they need to feel understood first, and then confident.",
+      "followup": "",
+      "examples": [
+        [
+          "What counts",
+          "How many you have helped. How long you have done it. A specific result. A qualification that genuinely matters. Two strong ones beat a list of ten."
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_7a30ef82910b",
+      "source_id": "brandscript-3-0",
+      "section": "Your story and your shoot",
+      "group": "The plan you put in front of them",
+      "prompt": "What are the three or four steps, from first getting in touch to being helped?",
+      "type": "short",
+      "options": [],
+      "note": "This becomes the \"how it works\" section every service page needs, and it is the most common thing missing from a website.",
+      "followup": "",
+      "examples": [
+        [
+          "Keep it to three or four",
+          "Step one should ask almost nothing of them. Step two is what you do. Step three is what they end up with. A plan with seven steps reads as work."
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_962ec72f0330",
+      "source_id": "brandscript-4-0",
+      "section": "Your story and your shoot",
+      "group": "What you want them to do",
+      "prompt": "What is the one action you want someone to take?",
+      "type": "line",
+      "options": [],
+      "note": "One per page, said plainly. A vague ask reads as a lack of conviction rather than good manners.",
+      "followup": "",
+      "examples": [
+        [
+          "Be specific",
+          "\"Book your free 30-minute call\" beats \"Contact us\". \"Get your quote\" beats \"Learn more\". Name the thing."
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_0b53ad848858",
+      "source_id": "brandscript-4-1",
+      "section": "Your story and your shoot",
+      "group": "What you want them to do",
+      "prompt": "And for someone not ready yet, what smaller step could they take instead?",
+      "type": "line",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [
+        [
+          "For example",
+          "a guide, a checklist, a short video, a price list, a self-assessment: something useful that costs them nothing but their email"
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_0cc9ec8270df",
+      "source_id": "brandscript-5-0",
+      "section": "Your story and your shoot",
+      "group": "What happens if they do nothing",
+      "prompt": "If they leave this problem unresolved, what happens over time?",
+      "type": "short",
+      "options": [],
+      "note": "Describe what stays difficult, gets worse, or remains out of reach. Use honest consequences.",
+      "followup": "",
+      "examples": [
+        [
+          "The shape it takes",
+          "\"Without ___, you will keep ___.\" · \"Every month without ___ is another month of ___.\""
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "What life looks like afterwards",
+      "optional_step": false,
+      "code": "q_94458ec47e58",
+      "source_id": "brandscript-practical-benefits-v3",
+      "prompt": "What practical changes do customers gain?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "code": "q_da829335bf69",
+      "source_id": "brandscript-6-2",
+      "section": "Your story and your shoot",
+      "group": "What life looks like afterwards",
+      "prompt": "How do customers see themselves differently afterwards?",
+      "type": "line",
+      "options": [],
+      "note": "Finish it. From … to … .",
+      "followup": "",
+      "examples": [
+        [
+          "For example",
+          "From \"anxious and putting it off\" to \"in control and getting on with life\". From \"a donor who hopes it helps\" to \"a donor who has seen it work\"."
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "Who and what to show",
+      "optional_step": false,
+      "code": "q_7ae636034949",
+      "source_id": "creative-people",
+      "prompt": "Who should be in the photos?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_6c2d1bda1b85",
+          "text": "You, the owner or founder"
+        },
+        {
+          "code": "opt_208e4585b6c5",
+          "text": "Your team"
+        },
+        {
+          "code": "opt_ac839ba2fb09",
+          "text": "Customers or clients, with their permission"
+        },
+        {
+          "code": "opt_7c9941b375fb",
+          "text": "Models we book"
+        },
+        {
+          "code": "opt_950e9c7f1aa4",
+          "text": "Nobody: just the place and the work"
+        },
+        {
+          "code": "opt_6a764ee38bf4",
+          "text": "Other"
+        }
+      ],
+      "note": "",
+      "followup": "Who else, and who should we ask for by name?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_6a764ee38bf4"
+      ],
+      "exclusive_options": [
+        "opt_950e9c7f1aa4"
+      ]
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "Who and what to show",
+      "optional_step": false,
+      "code": "q_c4d7fa131a60",
+      "source_id": "creative-spaces",
+      "prompt": "Which spaces should we show?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_0cdfc171ddf4",
+          "text": "Reception or waiting area"
+        },
+        {
+          "code": "opt_d81fd23d8735",
+          "text": "Treatment, consult or meeting rooms"
+        },
+        {
+          "code": "opt_4514728388ff",
+          "text": "Where the work happens, such as a gym, studio, workshop or kitchen"
+        },
+        {
+          "code": "opt_7dc2f80c076f",
+          "text": "The outside, signage and entrance"
+        },
+        {
+          "code": "opt_d8a5748d624b",
+          "text": "The local area"
+        },
+        {
+          "code": "opt_f33fe696977a",
+          "text": "Other"
+        }
+      ],
+      "note": "",
+      "followup": "Which other spaces?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_f33fe696977a"
+      ]
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "Who and what to show",
+      "optional_step": false,
+      "code": "q_c7491ecf0ed1",
+      "source_id": "creative-moments",
+      "prompt": "Which moments with customers should we capture?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_fbf4a81af4d9",
+          "text": "The first hello"
+        },
+        {
+          "code": "opt_4e419fa652bb",
+          "text": "An assessment or consult"
+        },
+        {
+          "code": "opt_7af26a0e147e",
+          "text": "The work or treatment itself"
+        },
+        {
+          "code": "opt_2c2bb31ea0b6",
+          "text": "Explaining a plan or result"
+        },
+        {
+          "code": "opt_708cbcb866eb",
+          "text": "The finished result"
+        },
+        {
+          "code": "opt_7c56c9f51b60",
+          "text": "The team behind the scenes"
+        },
+        {
+          "code": "opt_565fc3fd63b8",
+          "text": "Other"
+        }
+      ],
+      "note": "",
+      "followup": "Which other moments?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_565fc3fd63b8"
+      ]
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "Who and what to show",
+      "optional_step": false,
+      "code": "q_358ebad9bb6a",
+      "source_id": "creative-avoid",
+      "prompt": "Is there anything we must not photograph?",
+      "type": "yn",
+      "options": [],
+      "note": "Think of private details on screens, rooms or equipment, and anyone who should not be identifiable.",
+      "followup": "What, and why?",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "The look",
+      "optional_step": false,
+      "code": "q_5ff15c0dfb3e",
+      "source_id": "creative-feel",
+      "prompt": "Should the photos feel warm and personal, or clean and clinical?",
+      "type": "likert",
+      "options": [
+        {
+          "code": "opt_fd7b8de36251",
+          "text": "Warm and personal"
+        },
+        {
+          "code": "opt_75c4fe862fb1",
+          "text": "Clean and clinical"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "The look",
+      "optional_step": false,
+      "code": "q_72f543ba78a3",
+      "source_id": "creative-admired",
+      "prompt": "Which brands, in any field, do you admire for how they look?",
+      "type": "short",
+      "options": [],
+      "note": "Name two or three and say what you like about each: the light, the colours, the people or the mood.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "The look",
+      "optional_step": false,
+      "code": "q_d6d990af290b",
+      "source_id": "creative-colours",
+      "prompt": "Which colours should show up in the photos, and which should we avoid?",
+      "type": "line",
+      "options": [],
+      "note": "Your brand colours, uniforms, walls or props. Say if it does not matter.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "Where and when",
+      "optional_step": false,
+      "code": "q_48059a722bb2",
+      "source_id": "creative-uses",
+      "prompt": "Where will the photos be used?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_39506637a0f2",
+          "text": "Your website"
+        },
+        {
+          "code": "opt_cba5f0b20293",
+          "text": "Google Business Profile"
+        },
+        {
+          "code": "opt_058a9d4fffbd",
+          "text": "Social media"
+        },
+        {
+          "code": "opt_9a10afe1be10",
+          "text": "Ads"
+        },
+        {
+          "code": "opt_ac5ad4b06329",
+          "text": "Email"
+        },
+        {
+          "code": "opt_0ba273eeceef",
+          "text": "Print, signage or brochures"
+        },
+        {
+          "code": "opt_ae18d8703a17",
+          "text": "Other"
+        }
+      ],
+      "note": "",
+      "followup": "Where else?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_ae18d8703a17"
+      ]
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "Where and when",
+      "optional_step": false,
+      "code": "q_cc1b1349446c",
+      "source_id": "creative-shoot-day",
+      "prompt": "What do we need to know for the shoot day?",
+      "type": "line",
+      "options": [],
+      "note": "Best days and times, who needs to be rostered on, rooms to book, parking or access.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "Your story and your shoot",
+      "group": "Where and when",
+      "optional_step": false,
+      "code": "q_2f6638f460a7",
+      "source_id": "creative-consent",
+      "prompt": "Will the people in the photos agree to be photographed for your marketing?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_51d2a16e2cb7",
+          "text": "Yes, and we will get it in writing"
+        },
+        {
+          "code": "opt_14c776148050",
+          "text": "Some will; we need to check"
+        },
+        {
+          "code": "opt_e6e9a4be505e",
+          "text": "Not sure"
+        },
+        {
+          "code": "opt_76b10c38456a",
+          "text": "Nobody will be photographed"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "How you sound",
+      "group": "Who it comes from",
+      "optional_step": false,
+      "code": "q_e7de5a7208d5",
+      "source_id": "profile-founder-in-communications-v3",
+      "prompt": "Should a founder appear in your communications?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "What are their exact names?",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "How you sound",
+      "group": "Who it comes from",
+      "optional_step": false,
+      "code": "q_115e108b786e",
+      "source_id": "profile-message-sender-v3",
+      "prompt": "Who should messages normally come from?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_6ab35584162d",
+          "text": "Our team"
+        },
+        {
+          "code": "opt_9654e61f7086",
+          "text": "A named founder"
+        },
+        {
+          "code": "opt_b745d961f2a3",
+          "text": "Both, depending on the message"
+        },
+        {
+          "code": "opt_31e5fc185b4d",
+          "text": "A named staff member"
+        },
+        {
+          "code": "opt_31d8b47a3eb9",
+          "text": "Other"
+        },
+        {
+          "code": "opt_7f282951162a",
+          "text": "Not sure"
+        }
+      ],
+      "note": "",
+      "followup": "What display name should be used?",
+      "examples": [],
+      "needs_rewording": false,
+      "presentation": "searchable-dropdown",
+      "custom_detail": [
+        "opt_9654e61f7086",
+        "opt_b745d961f2a3",
+        "opt_31e5fc185b4d",
+        "opt_31d8b47a3eb9"
+      ]
+    },
+    {
+      "section": "How you sound",
+      "group": "Who it comes from",
+      "optional_step": false,
+      "code": "q_c96985d39b1e",
+      "source_id": "profile-message-signoff-v3",
+      "prompt": "What sign-off should we use for each type of message?",
+      "type": "short",
+      "options": [],
+      "note": "If messages can come from the team or a named person, say which sign-off applies when.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "optional_step": false,
+      "code": "q_942948ab6b8a",
+      "source_id": "voice-paragraph-preference-v3",
+      "prompt": "Which paragraph sounds most like your business?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_8e83be3f66fe",
+          "text": "Warm and plain"
+        },
+        {
+          "code": "opt_4a9beb7a7c47",
+          "text": "Calm and precise"
+        },
+        {
+          "code": "opt_c59d39cfebb3",
+          "text": "Confident and direct"
+        },
+        {
+          "code": "opt_2bd99a773642",
+          "text": "None of these"
+        }
+      ],
+      "note": "These illustrate different voices for the same situation. They are not claims about your business.",
+      "followup": "",
+      "examples": [
+        [
+          "Warm and plain",
+          "Tell us what you need and we’ll work it out together. We’ll explain the options, agree on a plan and keep you in the loop as we get to work."
+        ],
+        [
+          "Calm and precise",
+          "We assess your requirements, explain the available options and agree on a plan. You will receive clear progress updates while the work proceeds."
+        ],
+        [
+          "Confident and direct",
+          "Let’s get this moving. Tell us the goal, we’ll explain the options, agree on a plan and get to work. You’ll know how the work is progressing."
+        ]
+      ],
+      "needs_rewording": false,
+      "control": "paragraph-columns"
+    },
+    {
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "optional_step": false,
+      "code": "q_dd96fa0be535",
+      "source_id": "voice-paragraph-rejection-v3",
+      "prompt": "Which paragraph would your business never send?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_5d26ead8be11",
+          "text": "Warm and plain"
+        },
+        {
+          "code": "opt_ed734f586466",
+          "text": "Calm and precise"
+        },
+        {
+          "code": "opt_cbf97175dfd9",
+          "text": "Confident and direct"
+        },
+        {
+          "code": "opt_634d3b957fae",
+          "text": "None of these"
+        }
+      ],
+      "note": "These illustrate different voices for the same situation. They are not claims about your business.",
+      "followup": "",
+      "examples": [
+        [
+          "Warm and plain",
+          "Tell us what you need and we’ll work it out together. We’ll explain the options, agree on a plan and keep you in the loop as we get to work."
+        ],
+        [
+          "Calm and precise",
+          "We assess your requirements, explain the available options and agree on a plan. You will receive clear progress updates while the work proceeds."
+        ],
+        [
+          "Confident and direct",
+          "Let’s get this moving. Tell us the goal, we’ll explain the options, agree on a plan and get to work. You’ll know how the work is progressing."
+        ]
+      ],
+      "needs_rewording": false,
+      "control": "paragraph-columns"
+    },
+    {
+      "code": "q_661dc8348ba6",
+      "source_id": "voice-0-2",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Tick the words that sound like you. Leave the rest.",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_09750af28c25",
+          "text": "gentle"
+        },
+        {
+          "code": "opt_2ecfa5162d7f",
+          "text": "modern"
+        },
+        {
+          "code": "opt_3d8f96e4b59a",
+          "text": "honest"
+        },
+        {
+          "code": "opt_e94bef962b79",
+          "text": "thorough"
+        },
+        {
+          "code": "opt_99019ffe1da8",
+          "text": "friendly"
+        },
+        {
+          "code": "opt_7303a0ab07be",
+          "text": "precise"
+        },
+        {
+          "code": "opt_aed7b0ec7fe2",
+          "text": "relaxed"
+        },
+        {
+          "code": "opt_6d2a85fad1bc",
+          "text": "professional"
+        },
+        {
+          "code": "opt_2c72275af4ea",
+          "text": "independent"
+        },
+        {
+          "code": "opt_a54779877c25",
+          "text": "established"
+        },
+        {
+          "code": "opt_034bb7b981a9",
+          "text": "no-nonsense"
+        },
+        {
+          "code": "opt_4d07b16cd4ab",
+          "text": "warm"
+        },
+        {
+          "code": "opt_bc02c4e0629b",
+          "text": "expert"
+        },
+        {
+          "code": "opt_82099abe5278",
+          "text": "practical"
+        },
+        {
+          "code": "opt_c941be6cb03f",
+          "text": "ambitious"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_a894ccdd49c4",
+      "source_id": "voice-0-3",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Now tick any that would be flat wrong.",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_095bd01a4d8b",
+          "text": "gentle"
+        },
+        {
+          "code": "opt_6e3264ffb3f2",
+          "text": "modern"
+        },
+        {
+          "code": "opt_39c20352de9f",
+          "text": "honest"
+        },
+        {
+          "code": "opt_2fa6770b5be0",
+          "text": "thorough"
+        },
+        {
+          "code": "opt_dd18a711dcaf",
+          "text": "friendly"
+        },
+        {
+          "code": "opt_cec71e5a9685",
+          "text": "precise"
+        },
+        {
+          "code": "opt_226675ff2c18",
+          "text": "relaxed"
+        },
+        {
+          "code": "opt_f287ef948350",
+          "text": "professional"
+        },
+        {
+          "code": "opt_86e56ce41f7d",
+          "text": "independent"
+        },
+        {
+          "code": "opt_6af191add1e4",
+          "text": "established"
+        },
+        {
+          "code": "opt_15a3739a4f6f",
+          "text": "no-nonsense"
+        },
+        {
+          "code": "opt_5726b6436a9e",
+          "text": "warm"
+        },
+        {
+          "code": "opt_6995dc59e315",
+          "text": "expert"
+        },
+        {
+          "code": "opt_a0771619e32c",
+          "text": "practical"
+        },
+        {
+          "code": "opt_2e2ad171d0ba",
+          "text": "ambitious"
+        }
+      ],
+      "note": "The wrong ones rule out more than the right ones rule in.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_efe0f0f3bbbb",
+      "source_id": "voice-0-4",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Formal or casual?",
+      "type": "likert",
+      "options": [
+        {
+          "code": "opt_2dde43935db5",
+          "text": "Formal"
+        },
+        {
+          "code": "opt_c9af7db1dfe8",
+          "text": "Casual"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_d98c35cfcaa6",
+      "source_id": "voice-0-5",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Warm or matter-of-fact?",
+      "type": "likert",
+      "options": [
+        {
+          "code": "opt_425ecce9731c",
+          "text": "Warm"
+        },
+        {
+          "code": "opt_413b506da827",
+          "text": "Matter-of-fact"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_949ef2f80f2c",
+      "source_id": "voice-0-6",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Plain words or the proper terms?",
+      "type": "likert",
+      "options": [
+        {
+          "code": "opt_824be0bf364e",
+          "text": "Plain words"
+        },
+        {
+          "code": "opt_7178a64e4d91",
+          "text": "Proper terms"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_43dc4c95e546",
+      "source_id": "voice-0-7",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Premium or value?",
+      "type": "likert",
+      "options": [
+        {
+          "code": "opt_5b41840bda48",
+          "text": "Premium"
+        },
+        {
+          "code": "opt_564fd539926e",
+          "text": "Value"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_1d0687f8e3aa",
+      "source_id": "voice-0-8",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Calm or urgent?",
+      "type": "likert",
+      "options": [
+        {
+          "code": "opt_bbc7932c6082",
+          "text": "Calm"
+        },
+        {
+          "code": "opt_63df4dee0bbd",
+          "text": "Urgent"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_5c8a21d5afc8",
+      "source_id": "voice-0-9",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Serious or light?",
+      "type": "likert",
+      "options": [
+        {
+          "code": "opt_fdc97e6b33ef",
+          "text": "Serious"
+        },
+        {
+          "code": "opt_ff3d59b5aa85",
+          "text": "Light"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_cb6c36bd0bab",
+      "source_id": "voice-0-10",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Do you use people's first names when you write to them?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_42ee3c3cbef8",
+      "source_id": "voice-0-11",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Are contractions fine (\"we'll\", \"you're\", \"it's\")?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_8770dd45f433",
+      "source_id": "voice-0-12",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Is humour ever alright in your marketing?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Where would it never be alright?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_45bb62d83ea2",
+      "source_id": "voice-0-14",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Do you ever write in the first person (\"I\" rather than \"we\")?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_28af6046c839",
+      "source_id": "voice-0-16",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Do you want questions used as headlines?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_58a579b6bf17",
+      "source_id": "voice-0-17",
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "prompt": "Are exclamation marks acceptable?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "section": "How you sound",
+      "group": "The fastest read on your tone",
+      "optional_step": false,
+      "code": "q_024dd86890e1",
+      "source_id": "voice-habitual-phrase-v3",
+      "prompt": "Is there a phrase you often say to customers?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "What is the phrase?",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "code": "q_270322b82284",
+      "source_id": "voice-1-0",
+      "section": "How you sound",
+      "group": "What you stand on",
+      "prompt": "Why should someone choose your business?",
+      "type": "short",
+      "options": [],
+      "note": "Give at least three reasons, each with a real example of it showing up for a customer.",
+      "followup": "",
+      "examples": [
+        [
+          "The shape of a good answer",
+          "Not services, and not values. The things that would make someone pick you: \"we can usually see you this week\", \"we do the hard cases other people turn away\", \"you always deal with the same person\"."
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false,
+      "control": "repeatable-text",
+      "minimum_rows": 3
+    },
+    {
+      "code": "q_0d86fa073fe9",
+      "source_id": "voice-1-4",
+      "section": "How you sound",
+      "group": "What you stand on",
+      "prompt": "Finish this: people choose us over the alternative because…",
+      "type": "line",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_48493be6c873",
+      "source_id": "voice-1-5",
+      "section": "How you sound",
+      "group": "What you stand on",
+      "prompt": "And finish this: people leave us for someone else when…",
+      "type": "line",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_8a5b3385e24b",
+      "source_id": "voice-1-6",
+      "section": "How you sound",
+      "group": "What you stand on",
+      "prompt": "Is price ever part of why people choose you?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_f9fc03ee668a",
+      "source_id": "voice-1-7",
+      "section": "How you sound",
+      "group": "What you stand on",
+      "prompt": "Which practical reasons make you easy to reach?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_f10827b9b638",
+          "text": "Location"
+        },
+        {
+          "code": "opt_5f7c73fce744",
+          "text": "Opening hours"
+        },
+        {
+          "code": "opt_32b04073f74c",
+          "text": "Fast replies"
+        },
+        {
+          "code": "opt_11ccc1c0928f",
+          "text": "Direct access to a person"
+        },
+        {
+          "code": "opt_cd93d5acc17c",
+          "text": "None of these"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false,
+      "exclusive_options": [
+        "opt_cd93d5acc17c"
+      ]
+    },
+    {
+      "section": "How you sound",
+      "group": "What you stand on",
+      "optional_step": false,
+      "code": "q_2eb5c221f61d",
+      "source_id": "voice-practical-priority-v3",
+      "prompt": "Which of those practical reasons should people remember first?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_4036e3e71cba",
+          "text": "Location"
+        },
+        {
+          "code": "opt_d618368268c4",
+          "text": "Opening hours"
+        },
+        {
+          "code": "opt_54474b9c8fa6",
+          "text": "Fast replies"
+        },
+        {
+          "code": "opt_fc82ceb08c4d",
+          "text": "Direct access to a person"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "dependent-priority",
+      "dependency": {
+        "source_id": "voice-1-7",
+        "mode": "selected-options",
+        "option_map": {
+          "opt_4036e3e71cba": "opt_f10827b9b638",
+          "opt_d618368268c4": "opt_5f7c73fce744",
+          "opt_54474b9c8fa6": "opt_32b04073f74c",
+          "opt_fc82ceb08c4d": "opt_11ccc1c0928f"
+        }
+      }
+    },
+    {
+      "section": "How you sound",
+      "group": "What you stand on",
+      "optional_step": false,
+      "code": "q_ea80d2c0e649",
+      "source_id": "voice-field-belief-v3",
+      "prompt": "What common belief in your field do you think is wrong?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "How you sound",
+      "group": "What you stand on",
+      "optional_step": false,
+      "code": "q_b1dd47d343f7",
+      "source_id": "voice-field-alternative-v3",
+      "prompt": "What do you believe or do instead?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "code": "q_218b8b512372",
+      "source_id": "voice-2-0",
+      "section": "How you sound",
+      "group": "Words to keep off the page",
+      "prompt": "What do you call the people you serve?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_025c77cbfeba",
+          "text": "Customers"
+        },
+        {
+          "code": "opt_4936d42029db",
+          "text": "Clients"
+        },
+        {
+          "code": "opt_8ae520644a07",
+          "text": "Patients"
+        },
+        {
+          "code": "opt_295cd47eaafd",
+          "text": "Members"
+        },
+        {
+          "code": "opt_fe5b2f164d74",
+          "text": "Guests"
+        },
+        {
+          "code": "opt_487368984ee1",
+          "text": "Partners"
+        },
+        {
+          "code": "opt_b5ab5b4b05e4",
+          "text": "Something else"
+        }
+      ],
+      "note": "",
+      "followup": "If something else, what?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_48ec1ec694ad",
+      "source_id": "voice-2-2",
+      "section": "How you sound",
+      "group": "Words to keep off the page",
+      "prompt": "Do you have a tagline you want used every time?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Write it exactly as it should appear.",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_1ae197140bda",
+      "source_id": "voice-2-4",
+      "section": "How you sound",
+      "group": "Words to keep off the page",
+      "prompt": "Which of these price words may we use when they are true?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_61e3b5d2b404",
+          "text": "Affordable"
+        },
+        {
+          "code": "opt_8786b55b1e99",
+          "text": "Good value"
+        },
+        {
+          "code": "opt_576844f73c10",
+          "text": "Premium"
+        },
+        {
+          "code": "opt_56eaf09f8177",
+          "text": "Low-cost"
+        },
+        {
+          "code": "opt_baa80ba48529",
+          "text": "Budget"
+        },
+        {
+          "code": "opt_29f4e9178b04",
+          "text": "None of these"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_034e9f384b08",
+      "source_id": "voice-2-9",
+      "section": "How you sound",
+      "group": "Words to keep off the page",
+      "prompt": "Can we ever name a competitor?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_588d0637db70",
+      "source_id": "voice-2-14",
+      "section": "How you sound",
+      "group": "Words to keep off the page",
+      "prompt": "Complete your voice boundaries.",
+      "type": "short",
+      "options": [],
+      "note": "Finish at least three: \"We are ___, but never ___.\" Think of a real moment where it mattered.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false,
+      "control": "repeatable-text",
+      "minimum_rows": 3
+    },
+    {
+      "section": "How you sound",
+      "group": "Words to keep off the page",
+      "optional_step": false,
+      "code": "q_7ea8edccd7fb",
+      "source_id": "voice-prohibited-causes-v3",
+      "prompt": "Are there topics or causes we must avoid associating with your business?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Which topics or causes?",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "How you sound",
+      "group": "Words to keep off the page",
+      "optional_step": false,
+      "code": "q_10130ee62b92",
+      "source_id": "voice-supported-causes-v3",
+      "prompt": "Are there topics or causes you want your business to support?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Which topics or causes?",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "code": "q_8bb658771fa7",
+      "source_id": "voice-1-12",
+      "section": "How you sound",
+      "group": "Your beginnings",
+      "prompt": "Why did you start this business?",
+      "type": "short",
+      "options": [],
+      "note": "The real story, in your own words. Why this, and why your way?",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_86eccd95955f",
+      "source_id": "brandscript-1-3",
+      "section": "How you sound",
+      "group": "The rest of your story",
+      "prompt": "Is there something or someone you would name as the thing standing in their way?",
+      "type": "yn",
+      "options": [],
+      "note": "Not a competitor: the underlying cause. Time, cost, confusion, an industry habit, bad advice they were given.",
+      "followup": "What is it?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_8c87c74b68d1",
+      "source_id": "brandscript-3-1",
+      "section": "How you sound",
+      "group": "The rest of your story",
+      "prompt": "What could you promise that would settle their biggest worry about starting?",
+      "type": "short",
+      "options": [],
+      "note": "Risk is what stops people, not price. A promise removes more of it than a discount does.",
+      "followup": "",
+      "examples": [
+        [
+          "Worked examples",
+          "\"You will always deal with the same person.\" · \"We will tell you if you do not need us.\" · \"Nothing is charged until you have agreed the plan.\""
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_b839c704d1ae",
+      "source_id": "brandscript-7-0",
+      "section": "How you sound",
+      "group": "The rest of your story",
+      "prompt": "Write a short summary of what you do.",
+      "type": "short",
+      "options": [],
+      "note": "Complete this sentence. Most … struggle with … . We …, so you can … .",
+      "followup": "",
+      "examples": [
+        [
+          "The rule",
+          "Under 30 words, and understandable by someone who knows nothing about you. This replaces the awkward answer to \"so what do you do?\", and it goes on your website header, your email signature and the first line of every proposal."
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_3b3c99032624",
+      "source_id": "profile-service-area",
+      "section": "Your customers",
+      "group": "Where they come from",
+      "prompt": "Which places or regions do you serve?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "section": "Your customers",
+      "group": "The groups we can already see",
+      "optional_step": false,
+      "code": "q_79e6caaaa1b5",
+      "source_id": "audience-desired-v3",
+      "prompt": "Who would you like to attract more of?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-text"
+    },
+    {
+      "section": "Your customers",
+      "group": "The groups we can already see",
+      "optional_step": false,
+      "code": "q_f24afd35d2cb",
+      "source_id": "audience-undesired-v3",
+      "prompt": "Who would you like to attract fewer of?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-text"
+    },
+    {
+      "code": "q_0e7d828f3a11",
+      "source_id": "audience-2-0",
+      "section": "Your customers",
+      "group": "How they arrive",
+      "prompt": "Do people travel to reach you?",
+      "type": "yn",
+      "options": [],
+      "note": "Almost always worth a page of its own, and it is almost always missing.",
+      "followup": "From where?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_ef68d647730a",
+      "source_id": "audience-2-1",
+      "section": "Your customers",
+      "group": "How they arrive",
+      "prompt": "Who usually makes contact?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_f7f2d361e514",
+          "text": "The person themselves"
+        },
+        {
+          "code": "opt_de4f92a8b8e2",
+          "text": "Someone on their behalf"
+        },
+        {
+          "code": "opt_a2305d92123c",
+          "text": "About even"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_ce45a5891401",
+      "source_id": "audience-2-3",
+      "section": "Your customers",
+      "group": "How they arrive",
+      "prompt": "Do people usually compare you against others before deciding?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Who comes up most?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_fbe64a037b06",
+      "source_id": "audience-2-4",
+      "section": "Your customers",
+      "group": "How they arrive",
+      "prompt": "Is there a moment in someone's life that triggers needing you?",
+      "type": "yn",
+      "options": [],
+      "note": "Timing beats targeting. If we know the trigger we can be there for it.",
+      "followup": "What is it?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_a4b9b5914579",
+      "source_id": "audience-2-5",
+      "section": "Your customers",
+      "group": "How they arrive",
+      "prompt": "Is there a seasonal pattern?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "When? (end of year, new financial year, school holidays…)",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_87a893207fdf",
+      "source_id": "audience-2-10",
+      "section": "Your customers",
+      "group": "How they arrive",
+      "prompt": "Are there areas you want more work from?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Which?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "section": "Your customers",
+      "group": "How they arrive",
+      "optional_step": false,
+      "code": "q_c2abce257fe3",
+      "source_id": "audience-current-referrers-v3",
+      "prompt": "Do other businesses or organisations refer work to you?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Who refers work to you?",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "code": "q_c2d5bcdbf1eb",
+      "source_id": "objections-0-0",
+      "section": "Your customers",
+      "group": "The questions you hear",
+      "prompt": "Tick every question you hear more than once a week.",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_f28b451e916e",
+          "text": "How much does it cost"
+        },
+        {
+          "code": "opt_7c830935db28",
+          "text": "How long does it take"
+        },
+        {
+          "code": "opt_846495b0d8b9",
+          "text": "Can you do it sooner"
+        },
+        {
+          "code": "opt_25c3c4d8853d",
+          "text": "Do you have availability"
+        },
+        {
+          "code": "opt_85b711a3e7e8",
+          "text": "What does the price include"
+        },
+        {
+          "code": "opt_af09a3d145ba",
+          "text": "Do you offer payment plans"
+        },
+        {
+          "code": "opt_ad32af3366a9",
+          "text": "Can I get a quote first"
+        },
+        {
+          "code": "opt_f58ebc439260",
+          "text": "Have you done this before"
+        },
+        {
+          "code": "opt_2ecfba718619",
+          "text": "What happens if it goes wrong"
+        },
+        {
+          "code": "opt_a27ff1bf2dd8",
+          "text": "Who exactly will I be dealing with"
+        },
+        {
+          "code": "opt_c3a12acf34a2",
+          "text": "Where are you located"
+        },
+        {
+          "code": "opt_d2521435a610",
+          "text": "Do you come to me"
+        },
+        {
+          "code": "opt_e2f1e60d1fa1",
+          "text": "Can I speak to someone who has used you"
+        },
+        {
+          "code": "opt_27b481dff790",
+          "text": "What makes you different from the others"
+        },
+        {
+          "code": "opt_dfcc2f7cfd23",
+          "text": "Is there a guarantee"
+        },
+        {
+          "code": "opt_d1e3c608baa3",
+          "text": "Can I change my mind"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_c9f1b12b7c29",
+      "source_id": "objections-0-1",
+      "section": "Your customers",
+      "group": "The questions you hear",
+      "prompt": "How do you answer those common questions?",
+      "type": "short",
+      "options": [],
+      "note": "Give a separate answer for each selected question.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Question",
+        "Answer"
+      ]
+    },
+    {
+      "code": "q_15281c26a0d1",
+      "source_id": "objections-0-4",
+      "section": "Your customers",
+      "group": "The questions you hear",
+      "prompt": "Is there a question you dread being asked?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "What is it?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_3e1828b09041",
+      "source_id": "objections-0-6",
+      "section": "Your customers",
+      "group": "The questions you hear",
+      "prompt": "Do people arrive with a wrong idea about what you do?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "What do they think?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_8997a265d2f4",
+      "source_id": "objections-0-8",
+      "section": "Your customers",
+      "group": "The questions you hear",
+      "prompt": "Do people say they have been putting it off?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Usually because of what? (cost, nerves, time, not knowing where to start)",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_b4426c11fe88",
+      "source_id": "objections-0-9",
+      "section": "Your customers",
+      "group": "The questions you hear",
+      "prompt": "Do enquiries ever go quiet after the first reply?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "At what point?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_c12a4f06c3f4",
+      "source_id": "objections-1-0",
+      "section": "Your customers",
+      "group": "The words they use",
+      "prompt": "Write down the words people actually use for what you do, including the ones that are technically wrong.",
+      "type": "short",
+      "options": [],
+      "note": "Mirroring their word instead of the industry word is the cheapest improvement there is.",
+      "followup": "",
+      "examples": [
+        [
+          "The point of this",
+          "If everyone says \"getting my teeth done\" and your website says \"restorative dentistry\", the website is losing people who were already looking for you."
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_9ff033bc2f9c",
+      "source_id": "objections-1-3",
+      "section": "Your customers",
+      "group": "The words they use",
+      "prompt": "Do people ever ask for something by the wrong name?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "What do they call it?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_9d9133b7465b",
+      "source_id": "objections-2-0",
+      "section": "Your customers",
+      "group": "When someone gets in touch",
+      "prompt": "What happens first when a new enquiry arrives?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_38b002a0757e",
+          "text": "Someone calls or replies the same day"
+        },
+        {
+          "code": "opt_448b7a7644e0",
+          "text": "An automatic reply first, then a person"
+        },
+        {
+          "code": "opt_cca2b0a4db95",
+          "text": "We get to it when we can"
+        },
+        {
+          "code": "opt_5ae9314b2292",
+          "text": "It depends who sees it"
+        }
+      ],
+      "note": "Honest answers only. Speed to first reply moves more enquiries than almost anything else we could build.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "section": "Your customers",
+      "group": "When someone gets in touch",
+      "optional_step": false,
+      "code": "q_c73049d1f561",
+      "source_id": "objections-followup-permission-v3",
+      "prompt": "Do you follow up when an enquiry goes quiet?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "Your customers",
+      "group": "When someone gets in touch",
+      "optional_step": false,
+      "code": "q_efa94d473048",
+      "source_id": "objections-followup-count-v3",
+      "prompt": "How many times do you normally follow up?",
+      "type": "line",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "visible_when": {
+        "source_id": "objections-followup-permission-v3",
+        "main": "Yes"
+      }
+    },
+    {
+      "section": "What you sell and what we may say",
+      "group": "Profile",
+      "optional_step": false,
+      "code": "q_49c116fe98d6",
+      "source_id": "profile-legal-name-v3",
+      "prompt": "What is the registered legal name of the business?",
+      "type": "line",
+      "options": [],
+      "note": "If it differs from the public name, include it separately. Do not guess.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "What you sell and what we may say",
+      "group": "Profile",
+      "optional_step": false,
+      "code": "q_eb771b31ec63",
+      "source_id": "profile-abn-v3",
+      "prompt": "Does the business have an Australian Business Number (ABN)?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "What is the ABN?",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "What you sell and what we may say",
+      "group": "Profile",
+      "optional_step": false,
+      "code": "q_3f3c41c75dd6",
+      "source_id": "profile-not-for-profit-v3",
+      "prompt": "Is the business a not-for-profit organisation?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "code": "q_5698ba914d67",
+      "source_id": "profile-industry-v2",
+      "section": "What you sell and what we may say",
+      "group": "Profile",
+      "prompt": "What industry or field are you in?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_f19500fd6932",
+          "text": "Advertising, marketing and communications"
+        },
+        {
+          "code": "opt_102141a604a3",
+          "text": "Arts, entertainment and media"
+        },
+        {
+          "code": "opt_1fb4ec023155",
+          "text": "Building and construction"
+        },
+        {
+          "code": "opt_96348571c347",
+          "text": "Business and professional services"
+        },
+        {
+          "code": "opt_649d680a9f84",
+          "text": "Community and not-for-profit"
+        },
+        {
+          "code": "opt_dcd6cff7ba9a",
+          "text": "Education and training"
+        },
+        {
+          "code": "opt_703f85f8ee02",
+          "text": "Engineering and technical services"
+        },
+        {
+          "code": "opt_45615c86f4b5",
+          "text": "Finance and insurance"
+        },
+        {
+          "code": "opt_0f172bb7ee53",
+          "text": "Government and public services"
+        },
+        {
+          "code": "opt_7286096b2dff",
+          "text": "Health and allied health"
+        },
+        {
+          "code": "opt_ae46cebdd81a",
+          "text": "Hospitality, food and beverage"
+        },
+        {
+          "code": "opt_64026e1d83dd",
+          "text": "Legal services"
+        },
+        {
+          "code": "opt_56dde712851a",
+          "text": "Manufacturing and wholesale"
+        },
+        {
+          "code": "opt_4154b0149bb0",
+          "text": "Mining, energy and resources"
+        },
+        {
+          "code": "opt_0574ddfd5e12",
+          "text": "Personal care, beauty and wellness"
+        },
+        {
+          "code": "opt_ae477e100042",
+          "text": "Property and real estate"
+        },
+        {
+          "code": "opt_2617e03fb94b",
+          "text": "Retail and e-commerce"
+        },
+        {
+          "code": "opt_220c54f528c2",
+          "text": "Sport, fitness and recreation"
+        },
+        {
+          "code": "opt_2a0a5a6d56ee",
+          "text": "Technology and software"
+        },
+        {
+          "code": "opt_f34bf6db8e2d",
+          "text": "Tourism and travel"
+        },
+        {
+          "code": "opt_171e0d1b0a19",
+          "text": "Transport and logistics"
+        },
+        {
+          "code": "opt_d570178cb7c9",
+          "text": "Agriculture and primary industries"
+        },
+        {
+          "code": "opt_505aac203565",
+          "text": "Other"
+        }
+      ],
+      "note": "",
+      "followup": "Which other industry or field?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false,
+      "presentation": "searchable-dropdown",
+      "custom_detail": [
+        "opt_505aac203565"
+      ]
+    },
+    {
+      "section": "What you sell and what we may say",
+      "group": "Profile",
+      "optional_step": false,
+      "code": "q_47ba4c65b0a2",
+      "source_id": "profile-business-locations-v3",
+      "prompt": "What are your business locations and addresses?",
+      "type": "short",
+      "options": [],
+      "note": "Add each location separately. If you have no public premises, say so. Only include a private home address if you want it used.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-text"
+    },
+    {
+      "section": "What you sell and what we may say",
+      "group": "Profile",
+      "optional_step": false,
+      "code": "q_a88e5e89e29b",
+      "source_id": "profile-service-channels-v3",
+      "prompt": "How do you serve customers?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_b8d8ec7b0781",
+          "text": "Online or remotely"
+        },
+        {
+          "code": "opt_9cdc615b87cd",
+          "text": "At our storefront or premises"
+        },
+        {
+          "code": "opt_57a4f19759ab",
+          "text": "At customers’ locations"
+        },
+        {
+          "code": "opt_0d80fd01a6d7",
+          "text": "At trade shows, events or markets"
+        },
+        {
+          "code": "opt_c1a6b093b040",
+          "text": "Through partners or resellers"
+        },
+        {
+          "code": "opt_b72f39fb47d1",
+          "text": "Other"
+        }
+      ],
+      "note": "",
+      "followup": "What other ways do you serve customers?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_b72f39fb47d1"
+      ]
+    },
+    {
+      "code": "q_2b70c1bf1c73",
+      "source_id": "profile-first-job-v2",
+      "section": "What you sell and what we may say",
+      "group": "What we write first",
+      "prompt": "What would you like this voice system to write first?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_553eb7f08c13",
+          "text": "Website content"
+        },
+        {
+          "code": "opt_4e420dde3758",
+          "text": "Instagram posts"
+        },
+        {
+          "code": "opt_34f0bbce1bbb",
+          "text": "Facebook posts"
+        },
+        {
+          "code": "opt_316dd29232f2",
+          "text": "Meta ads"
+        },
+        {
+          "code": "opt_3aac00c09c28",
+          "text": "Google ads"
+        },
+        {
+          "code": "opt_ada1f7ba3e81",
+          "text": "Email newsletters"
+        },
+        {
+          "code": "opt_5e84b0e8f8a2",
+          "text": "Sales and follow-up emails"
+        },
+        {
+          "code": "opt_4ad3c2b5e536",
+          "text": "Blog articles"
+        },
+        {
+          "code": "opt_bb62b2e56472",
+          "text": "LinkedIn posts"
+        },
+        {
+          "code": "opt_77142ca11fe2",
+          "text": "Landing pages"
+        },
+        {
+          "code": "opt_33707b33b99b",
+          "text": "FAQs"
+        },
+        {
+          "code": "opt_81da4567fc01",
+          "text": "Proposals and sales documents"
+        },
+        {
+          "code": "opt_d52eb181afd3",
+          "text": "Product and service descriptions"
+        },
+        {
+          "code": "opt_d179a547ac3a",
+          "text": "Customer support replies"
+        },
+        {
+          "code": "opt_2b1297232a2a",
+          "text": "Video scripts"
+        },
+        {
+          "code": "opt_9c8ae620c704",
+          "text": "Press releases"
+        },
+        {
+          "code": "opt_34c15f2bb418",
+          "text": "Other"
+        }
+      ],
+      "note": "",
+      "followup": "What would you like it to write first?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false,
+      "presentation": "searchable-dropdown",
+      "custom_detail": [
+        "opt_34c15f2bb418"
+      ]
+    },
+    {
+      "code": "q_66fc70b8bd04",
+      "source_id": "profile-other-jobs-v2",
+      "section": "What you sell and what we may say",
+      "group": "What we write first",
+      "prompt": "What other things would you like this voice system to write?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_fbbe0f5de352",
+          "text": "Website content"
+        },
+        {
+          "code": "opt_017afc772d9b",
+          "text": "Instagram posts"
+        },
+        {
+          "code": "opt_2d8cba37b98f",
+          "text": "Facebook posts"
+        },
+        {
+          "code": "opt_e8eac49131d7",
+          "text": "Meta ads"
+        },
+        {
+          "code": "opt_0182c315104d",
+          "text": "Google ads"
+        },
+        {
+          "code": "opt_60d7712e3e7d",
+          "text": "Email newsletters"
+        },
+        {
+          "code": "opt_56d729f660d7",
+          "text": "Sales and follow-up emails"
+        },
+        {
+          "code": "opt_4c0227cecd2a",
+          "text": "Blog articles"
+        },
+        {
+          "code": "opt_eabc86e1367e",
+          "text": "LinkedIn posts"
+        },
+        {
+          "code": "opt_e0c17ae7c09f",
+          "text": "Landing pages"
+        },
+        {
+          "code": "opt_e0453aaff75e",
+          "text": "FAQs"
+        },
+        {
+          "code": "opt_a878a5b36ab5",
+          "text": "Proposals and sales documents"
+        },
+        {
+          "code": "opt_783a27fb394e",
+          "text": "Product and service descriptions"
+        },
+        {
+          "code": "opt_1c30078bc386",
+          "text": "Customer support replies"
+        },
+        {
+          "code": "opt_63894afce025",
+          "text": "Video scripts"
+        },
+        {
+          "code": "opt_e76493335d93",
+          "text": "Press releases"
+        },
+        {
+          "code": "opt_0dbf08e0dad0",
+          "text": "Other"
+        },
+        {
+          "code": "opt_9e2062cf8c19",
+          "text": "None"
+        }
+      ],
+      "note": "",
+      "followup": "What else would you like it to write?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_0dbf08e0dad0"
+      ],
+      "exclusive_options": [
+        "opt_9e2062cf8c19"
+      ]
+    },
+    {
+      "code": "q_09503b7b1228",
+      "source_id": "offers-0-2",
+      "section": "What you sell and what we may say",
+      "group": "The list",
+      "prompt": "Is there a natural first thing for a new person to buy or try?",
+      "type": "yn",
+      "options": [],
+      "note": "The easiest door in. Campaigns that sell the first step outperform campaigns that sell the whole journey.",
+      "followup": "What is it?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "section": "What you sell and what we may say",
+      "group": "The list",
+      "optional_step": false,
+      "code": "q_5be412785941",
+      "source_id": "offers-change-v3",
+      "prompt": "Are you launching or changing an offer this year?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "code": "q_1142bd7a180f",
+      "source_id": "offers-1-0",
+      "section": "What you sell and what we may say",
+      "group": "Prices",
+      "prompt": "How is your pricing shaped? Tick all that apply.",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_ac9243dfd2f2",
+          "text": "Fixed prices"
+        },
+        {
+          "code": "opt_a7d48221ca48",
+          "text": "From-prices"
+        },
+        {
+          "code": "opt_215bd0ade073",
+          "text": "By the hour"
+        },
+        {
+          "code": "opt_302a5881fc30",
+          "text": "Quote per job"
+        },
+        {
+          "code": "opt_fd928c08df88",
+          "text": "Packages or tiers"
+        },
+        {
+          "code": "opt_ddc265e0aa95",
+          "text": "Subscription or retainer"
+        },
+        {
+          "code": "opt_0d094634832a",
+          "text": "Free or funded"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_ee397d1525e7",
+      "source_id": "offers-1-1",
+      "section": "What you sell and what we may say",
+      "group": "Prices",
+      "prompt": "What are the typical prices of your main offers?",
+      "type": "short",
+      "options": [],
+      "note": "Add each offer name and its typical price or range. This does not grant public pricing permission.",
+      "followup": "",
+      "examples": [
+        [
+          "The shape of a good answer",
+          "One per line. \"Initial consult: $180.\" \"Full service: usually $2,000 to $3,500.\" \"Membership: $40 a month.\" Ranges are fine."
+        ]
+      ],
+      "optional_step": false,
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Offer",
+        "Price or range"
+      ]
+    },
+    {
+      "code": "q_174eda8790ce",
+      "source_id": "offers-1-2",
+      "section": "What you sell and what we may say",
+      "group": "Prices",
+      "prompt": "Do you offer a guarantee or warranty?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Write it exactly as you would state it.",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_dbdf245919aa",
+      "source_id": "offers-1-5",
+      "section": "What you sell and what we may say",
+      "group": "Prices",
+      "prompt": "When you share prices, are they GST inclusive or exclusive?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_fb49c1e731ca",
+          "text": "Inclusive, the all-in figure"
+        },
+        {
+          "code": "opt_f9aff9bd5cdc",
+          "text": "Exclusive, plus GST on top"
+        },
+        {
+          "code": "opt_ce2ce0f6f935",
+          "text": "Depends who we are quoting"
+        }
+      ],
+      "note": "Choose the pricing convention you actually use. Confirm any legal requirements separately.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_4b828547c3dd",
+      "source_id": "claims-0-0",
+      "section": "What you sell and what we may say",
+      "group": "Who signs",
+      "prompt": "Who signs off anything that goes out publicly?",
+      "type": "line",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_85b3ba735b96",
+      "source_id": "claims-1-7",
+      "section": "What you sell and what we may say",
+      "group": "The rules you are under",
+      "prompt": "Are there claims you are legally not allowed to make?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Which?",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "section": "What you sell and what we may say",
+      "group": "The rules you are under",
+      "optional_step": false,
+      "code": "q_e9032804adbb",
+      "source_id": "claims-feedback-permissions-v3",
+      "prompt": "Which parts of customer feedback may we publish?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_6d384f6a471f",
+          "text": "Words"
+        },
+        {
+          "code": "opt_b92ae7c99927",
+          "text": "Names"
+        },
+        {
+          "code": "opt_abad67fb573a",
+          "text": "Photos"
+        },
+        {
+          "code": "opt_1c6422bbbdd3",
+          "text": "Results"
+        },
+        {
+          "code": "opt_f5eb4c59e8ee",
+          "text": "None"
+        },
+        {
+          "code": "opt_8f07f81a4487",
+          "text": "Not sure"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "exclusive_options": [
+        "opt_f5eb4c59e8ee",
+        "opt_8f07f81a4487"
+      ]
+    },
+    {
+      "code": "q_765ef2f22435",
+      "source_id": "claims-1-12",
+      "section": "What you sell and what we may say",
+      "group": "The rules you are under",
+      "prompt": "Where may we advertise prices?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_155656d9da8b",
+          "text": "Anywhere, when current"
+        },
+        {
+          "code": "opt_0ba5232dc173",
+          "text": "On the website only"
+        },
+        {
+          "code": "opt_1362de6b3ab7",
+          "text": "Only after giving a quote"
+        },
+        {
+          "code": "opt_42b944d255d8",
+          "text": "Never"
+        },
+        {
+          "code": "opt_cce36d1e7b44",
+          "text": "Not sure"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_a81ea45c708d",
+      "source_id": "claims-1-15",
+      "section": "What you sell and what we may say",
+      "group": "The rules you are under",
+      "prompt": "Which qualifications, memberships, licences or registrations may we name?",
+      "type": "short",
+      "options": [],
+      "note": "Include the exact name and an identifier where applicable. Do not assume every item needs a number.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Name",
+        "Identifier, if applicable"
+      ]
+    },
+    {
+      "code": "q_9a6524ca7cd6",
+      "source_id": "claims-1-24",
+      "section": "What you sell and what we may say",
+      "group": "The rules you are under",
+      "prompt": "What accessibility or cultural requirements must your writing meet?",
+      "type": "short",
+      "options": [],
+      "note": "For example, plain English, translations or acknowledgements.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_a48d330b11bb",
+      "source_id": "brandscript-5-1",
+      "section": "What you sell and what we may say",
+      "group": "The rules you are under",
+      "prompt": "What negative outcome would be unfair or too strong for us to suggest in your writing?",
+      "type": "short",
+      "options": [],
+      "note": "Some organisations can say very little about what happens if someone does nothing, and some should not. Tell us now and we will write within it.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_0c7953d0c7c9",
+      "source_id": "proof-0-0",
+      "section": "What you sell and what we may say",
+      "group": "Permission",
+      "prompt": "Is there anything someone has said about you that you would be glad to see quoted?",
+      "type": "short",
+      "options": [],
+      "note": "A review, an email, something said in the room. Paste it as they said it.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_95fca15d87ef",
+      "source_id": "proof-0-1",
+      "section": "What you sell and what we may say",
+      "group": "Permission",
+      "prompt": "May we use a first name and initial with a quote?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_81ed21e4f9d5",
+      "source_id": "proof-0-4",
+      "section": "What you sell and what we may say",
+      "group": "Permission",
+      "prompt": "Do you hold written consent?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "Send us the form you use, so we know what it covers.",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_1d6168d3bdfd",
+      "source_id": "proof-1-0",
+      "section": "What you sell and what we may say",
+      "group": "The proof itself",
+      "prompt": "Which numbers about your work may we quote?",
+      "type": "short",
+      "options": [],
+      "note": "Add the last checked date or a description of when each number was verified.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Number or claim",
+        "Last checked"
+      ]
+    },
+    {
+      "code": "q_250f88badafa",
+      "source_id": "proof-1-2",
+      "section": "What you sell and what we may say",
+      "group": "The proof itself",
+      "prompt": "Which brands or partners may we name publicly?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_5076076cfef3",
+      "source_id": "estate-0-6",
+      "section": "What you sell and what we may say",
+      "group": "What you run on",
+      "prompt": "Which of these are you on?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_23452d57103a",
+          "text": "Google Business Profile"
+        },
+        {
+          "code": "opt_5d2106a0bf5b",
+          "text": "Facebook"
+        },
+        {
+          "code": "opt_06a688590ed6",
+          "text": "Instagram"
+        },
+        {
+          "code": "opt_e16afac76164",
+          "text": "LinkedIn"
+        },
+        {
+          "code": "opt_88f9bb5f63ca",
+          "text": "YouTube"
+        },
+        {
+          "code": "opt_49463fe41b84",
+          "text": "TikTok"
+        },
+        {
+          "code": "opt_787ba7956c76",
+          "text": "A review platform"
+        },
+        {
+          "code": "opt_cd2d2064b0bd",
+          "text": "An industry directory"
+        },
+        {
+          "code": "opt_465b7c1bf272",
+          "text": "None of these"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_a8b27b0bc123",
+      "source_id": "estate-2-0",
+      "section": "What you sell and what we may say",
+      "group": "Working together",
+      "prompt": "If someone has done this work for you before, what went wrong?",
+      "type": "short",
+      "options": [],
+      "note": "Consistently the question clients most appreciate being asked, and the one most likely to stop us repeating it.",
+      "followup": "",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_148530924a89",
+      "source_id": "estate-2-6",
+      "section": "What you sell and what we may say",
+      "group": "Working together",
+      "prompt": "Is there anything we have not asked that we should have?",
+      "type": "yn",
+      "options": [],
+      "note": "The last question, and often the most useful one on the form.",
+      "followup": "Tell us here.",
+      "examples": [],
+      "optional_step": false,
+      "needs_rewording": false
+    },
+    {
+      "section": "What you sell and what we may say",
+      "group": "General facts",
+      "optional_step": false,
+      "code": "q_7c6044983919",
+      "source_id": "rules-regulator-registration-v3",
+      "prompt": "Is the business licensed or registered with a regulator?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "What you sell and what we may say",
+      "group": "General facts",
+      "optional_step": false,
+      "code": "q_c6488fff8397",
+      "source_id": "rules-price-conditions-v3",
+      "prompt": "Do advertised prices have additional fees or conditions?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "What fees or conditions apply?",
+      "examples": [],
+      "needs_rewording": false
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Attract",
+      "optional_step": false,
+      "code": "q_263d5cddfaf8",
+      "source_id": "roadmap-attract-search",
+      "prompt": "If someone Googles your main service in your area, not your business name, does your business come up on the first page?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "awareness"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Attract",
+      "optional_step": false,
+      "code": "q_20047e1e0a37",
+      "source_id": "roadmap-attract-reach-new",
+      "prompt": "In the last three months, have you run ads or a campaign aimed at a specific type of new customer?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "awareness"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Attract",
+      "optional_step": false,
+      "code": "q_daa716b80be6",
+      "source_id": "roadmap-attract-right-people",
+      "prompt": "Are most of the new people who contact you the kind of customer you actually want?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "awareness"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Attract",
+      "optional_step": false,
+      "code": "q_0a8a6cfa50e9",
+      "source_id": "roadmap-attract-website-clear",
+      "prompt": "Does the top of your home page say, in plain words, what you do, before anyone scrolls?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "trust"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Attract",
+      "optional_step": false,
+      "code": "q_8285e31b60b7",
+      "source_id": "roadmap-attract-media-quality",
+      "prompt": "Are the photos on your website of your own work and people, rather than stock images?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "trust"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Attract",
+      "optional_step": false,
+      "code": "q_0deb748fee55",
+      "source_id": "roadmap-attract-proof",
+      "prompt": "Does your website show proof from real customers, such as reviews, testimonials or case studies?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "trust"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Convert",
+      "optional_step": false,
+      "code": "q_3cdb170cf771",
+      "source_id": "roadmap-convert-next-step",
+      "prompt": "When someone lands on your website, is there an obvious button to call or enquire before they scroll?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "enquiries"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Convert",
+      "optional_step": false,
+      "code": "q_137b5b5d0a7f",
+      "source_id": "roadmap-convert-first-offer",
+      "prompt": "Does your website offer a specific first step, such as a free quote, consult or assessment, rather than just 'contact us'?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "enquiries"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Convert",
+      "optional_step": false,
+      "code": "q_371af84e1718",
+      "source_id": "roadmap-convert-capture",
+      "prompt": "Do all your enquiries, including missed calls and social messages, end up in one list or system?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "enquiries"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Convert",
+      "optional_step": false,
+      "code": "q_5f7c9d3375e4",
+      "source_id": "roadmap-convert-followup",
+      "prompt": "During business hours, does a person get back to new enquiries within an hour?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "sales"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Convert",
+      "optional_step": false,
+      "code": "q_be966ce68bf5",
+      "source_id": "roadmap-convert-chase",
+      "prompt": "If someone enquires or gets a quote but doesn't go ahead, do you follow them up at a set time?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "sales"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Convert",
+      "optional_step": false,
+      "code": "q_36a437a9a9c7",
+      "source_id": "roadmap-convert-pipeline",
+      "prompt": "Can you see at any time which enquiries are still open and what the next step is for each?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "sales"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Retain",
+      "optional_step": false,
+      "code": "q_d80ba2e30e59",
+      "source_id": "roadmap-retain-stay-touch",
+      "prompt": "Do customers hear from you between purchases, such as an email, a check-in or an offer, at least a few times a year?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "retention"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Retain",
+      "optional_step": false,
+      "code": "q_bbe83e3d55e6",
+      "source_id": "roadmap-retain-come-back",
+      "prompt": "Do you offer existing customers a clear next thing to buy, such as a service plan, renewal, top-up or follow-on job?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "retention"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Retain",
+      "optional_step": false,
+      "code": "q_93a919b93258",
+      "source_id": "roadmap-retain-check-in",
+      "prompt": "After a job or sale, do you check in to make sure the customer got what they needed?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "retention"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Retain",
+      "optional_step": false,
+      "code": "q_6f3600d051a1",
+      "source_id": "roadmap-retain-reviews",
+      "prompt": "Is asking the customer for a review a standard step after every job or sale?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "advocacy"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Retain",
+      "optional_step": false,
+      "code": "q_307c6018d174",
+      "source_id": "roadmap-retain-referrals",
+      "prompt": "When a customer tells you they're happy, do you ask them to recommend you to someone else?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "advocacy"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Retain",
+      "optional_step": false,
+      "code": "q_78d3183b3f8a",
+      "source_id": "roadmap-retain-referral-reward",
+      "prompt": "Do you give customers a reason to refer you, such as a thank-you gift, a discount or a referral offer?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "advocacy"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Ops",
+      "optional_step": false,
+      "code": "q_f63b87ce2153",
+      "source_id": "roadmap-infra-lead-source",
+      "prompt": "Do you record where each new enquiry came from, such as Google, social, a referral or an ad?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "tracking"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Ops",
+      "optional_step": false,
+      "code": "q_d57866584969",
+      "source_id": "roadmap-ops-enquiry-to-sale",
+      "prompt": "Can you tell from your records which enquiries turned into paying customers?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "tracking"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Ops",
+      "optional_step": false,
+      "code": "q_3ab0d66ca657",
+      "source_id": "roadmap-ops-monthly-numbers",
+      "prompt": "Do you look at your marketing numbers, such as enquiries by channel or cost per lead, at least once a month?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "tracking"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Ops",
+      "optional_step": false,
+      "code": "q_f3454c2d9041",
+      "source_id": "roadmap-infra-consistency",
+      "prompt": "Over the last few months, has your marketing kept going in the weeks you were flat out?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "systems"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Ops",
+      "optional_step": false,
+      "code": "q_ff438c880edf",
+      "source_id": "roadmap-ops-marketing-plan",
+      "prompt": "Is there a plan or calendar, written down, for what marketing goes out over the next month?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "systems"
+    },
+    {
+      "section": "Scaling Roadmap",
+      "group": "Ops",
+      "optional_step": false,
+      "code": "q_931afaea6679",
+      "source_id": "roadmap-infra-tools",
+      "prompt": "Do you have one up-to-date list of all your customers, with contact details, that you could use today?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "substage": "systems"
+    },
+    {
+      "code": "q_42b7a4e751af",
+      "source_id": "voice-0-19",
+      "section": "Paste and tell us",
+      "group": "The fastest read on your tone",
+      "prompt": "Name an organisation (any field) whose writing you would like to sound like.",
+      "type": "line",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": true,
+      "needs_rewording": false,
+      "control": "repeatable-lines",
+      "entry_label": "Organisation name or website URL",
+      "help": "Add one organisation or website per line. A new line appears as you type."
+    },
+    {
+      "code": "q_2372a45964c7",
+      "source_id": "voice-2-3",
+      "section": "Paste and tell us",
+      "group": "Words to keep off the page",
+      "prompt": "Are there words on your website right now that you have never liked?",
+      "type": "short",
+      "options": [],
+      "note": "Paste them in. Half the time it is a word a previous writer chose and nobody got around to changing.",
+      "followup": "",
+      "examples": [],
+      "optional_step": true,
+      "needs_rewording": false,
+      "control": "website-words",
+      "url_label": "Page URL",
+      "words_label": "Words to change"
+    },
+    {
+      "code": "q_4cc6d26e58d2",
+      "source_id": "voice-2-12",
+      "section": "Paste and tell us",
+      "group": "Words to keep off the page",
+      "prompt": "Is there anything in your history we should steer clear of?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": true,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_80adf364493d",
+      "source_id": "objections-0-7",
+      "section": "Paste and tell us",
+      "group": "The questions you hear",
+      "prompt": "What do people most often say when they first contact you?",
+      "type": "line",
+      "options": [],
+      "note": "Think about the opening sentence in a new enquiry, not a sentence from a finished customer story.",
+      "followup": "",
+      "examples": [],
+      "optional_step": true,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_f8993ca065c4",
+      "source_id": "objections-1-2",
+      "section": "Paste and tell us",
+      "group": "The words they use",
+      "prompt": "Is there jargon on your website that people would not use themselves?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "optional_step": true,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_74942ad6f23a",
+      "source_id": "objections-1-5",
+      "section": "Paste and tell us",
+      "group": "The words they use",
+      "prompt": "How do people describe their problem in their own words?",
+      "type": "short",
+      "options": [],
+      "note": "Paste actual quotes, emails or messages exactly, including any typos. Only share material you may provide.",
+      "followup": "",
+      "examples": [],
+      "optional_step": true,
+      "needs_rewording": false
+    },
+    {
+      "code": "q_42671301b134",
+      "source_id": "proof-1-6",
+      "section": "Paste and tell us",
+      "group": "The proof itself",
+      "prompt": "Tell us about a piece of work you are proud of.",
+      "type": "short",
+      "options": [],
+      "note": "Names are not needed.",
+      "followup": "",
+      "examples": [],
+      "optional_step": true,
+      "needs_rewording": false
+    }
+  ],
+  "historical_provenance": {
+    "versions": [
+      "voice-2026-10-13-v4",
+      "roadmap-2026-10-13-v1"
+    ],
+    "source_ids": {
+      "profile-public-name-v3": "profile-public-name-v3",
+      "offers-0-0": "offers-0-0",
+      "brandscript-customer-wants-v3": "brandscript-customer-wants-v3",
+      "brandscript-1-0": "brandscript-1-0",
+      "brandscript-1-1": "brandscript-1-1",
+      "brandscript-1-2": "brandscript-1-2",
+      "brandscript-2-0": "brandscript-2-0",
+      "brandscript-2-1": "brandscript-2-1",
+      "brandscript-3-0": "brandscript-3-0",
+      "brandscript-4-0": "brandscript-4-0",
+      "brandscript-4-1": "brandscript-4-1",
+      "brandscript-5-0": "brandscript-5-0",
+      "brandscript-practical-benefits-v3": "brandscript-practical-benefits-v3",
+      "brandscript-6-2": "brandscript-6-2",
+      "profile-founder-in-communications-v3": "profile-founder-in-communications-v3",
+      "profile-message-sender-v3": "profile-message-sender-v3",
+      "profile-message-signoff-v3": "profile-message-signoff-v3",
+      "voice-paragraph-preference-v3": "voice-paragraph-preference-v3",
+      "voice-paragraph-rejection-v3": "voice-paragraph-rejection-v3",
+      "voice-0-2": "voice-0-2",
+      "voice-0-3": "voice-0-3",
+      "voice-0-4": "voice-0-4",
+      "voice-0-5": "voice-0-5",
+      "voice-0-6": "voice-0-6",
+      "voice-0-7": "voice-0-7",
+      "voice-0-8": "voice-0-8",
+      "voice-0-9": "voice-0-9",
+      "voice-0-10": "voice-0-10",
+      "voice-0-11": "voice-0-11",
+      "voice-0-12": "voice-0-12",
+      "voice-0-14": "voice-0-14",
+      "voice-0-16": "voice-0-16",
+      "voice-0-17": "voice-0-17",
+      "voice-habitual-phrase-v3": "voice-habitual-phrase-v3",
+      "voice-1-0": "voice-1-0",
+      "voice-1-4": "voice-1-4",
+      "voice-1-5": "voice-1-5",
+      "voice-1-6": "voice-1-6",
+      "voice-1-7": "voice-1-7",
+      "voice-practical-priority-v3": "voice-practical-priority-v3",
+      "voice-field-belief-v3": "voice-field-belief-v3",
+      "voice-field-alternative-v3": "voice-field-alternative-v3",
+      "voice-2-0": "voice-2-0",
+      "voice-2-2": "voice-2-2",
+      "voice-2-4": "voice-2-4",
+      "voice-2-9": "voice-2-9",
+      "voice-2-14": "voice-2-14",
+      "voice-prohibited-causes-v3": "voice-prohibited-causes-v3",
+      "voice-supported-causes-v3": "voice-supported-causes-v3",
+      "voice-1-12": "voice-1-12",
+      "brandscript-1-3": "brandscript-1-3",
+      "brandscript-3-1": "brandscript-3-1",
+      "brandscript-7-0": "brandscript-7-0",
+      "profile-service-area": "profile-service-area",
+      "audience-desired-v3": "audience-desired-v3",
+      "audience-undesired-v3": "audience-undesired-v3",
+      "audience-2-0": "audience-2-0",
+      "audience-2-1": "audience-2-1",
+      "audience-2-3": "audience-2-3",
+      "audience-2-4": "audience-2-4",
+      "audience-2-5": "audience-2-5",
+      "audience-2-10": "audience-2-10",
+      "audience-current-referrers-v3": "audience-current-referrers-v3",
+      "objections-0-0": "objections-0-0",
+      "objections-0-1": "objections-0-1",
+      "objections-0-4": "objections-0-4",
+      "objections-0-6": "objections-0-6",
+      "objections-0-8": "objections-0-8",
+      "objections-0-9": "objections-0-9",
+      "objections-1-0": "objections-1-0",
+      "objections-1-3": "objections-1-3",
+      "objections-2-0": "objections-2-0",
+      "objections-followup-permission-v3": "objections-followup-permission-v3",
+      "objections-followup-count-v3": "objections-followup-count-v3",
+      "profile-legal-name-v3": "profile-legal-name-v3",
+      "profile-abn-v3": "profile-abn-v3",
+      "profile-not-for-profit-v3": "profile-not-for-profit-v3",
+      "profile-industry-v2": "profile-industry-v2",
+      "profile-business-locations-v3": "profile-business-locations-v3",
+      "profile-service-channels-v3": "profile-service-channels-v3",
+      "profile-first-job-v2": "profile-first-job-v2",
+      "profile-other-jobs-v2": "profile-other-jobs-v2",
+      "offers-0-2": "offers-0-2",
+      "offers-change-v3": "offers-change-v3",
+      "offers-1-0": "offers-1-0",
+      "offers-1-1": "offers-1-1",
+      "offers-1-2": "offers-1-2",
+      "offers-1-5": "offers-1-5",
+      "claims-0-0": "claims-0-0",
+      "claims-1-7": "claims-1-7",
+      "claims-feedback-permissions-v3": "claims-feedback-permissions-v3",
+      "claims-1-12": "claims-1-12",
+      "claims-1-15": "claims-1-15",
+      "claims-1-24": "claims-1-24",
+      "brandscript-5-1": "brandscript-5-1",
+      "proof-0-0": "proof-0-0",
+      "proof-0-1": "proof-0-1",
+      "proof-0-4": "proof-0-4",
+      "proof-1-0": "proof-1-0",
+      "proof-1-2": "proof-1-2",
+      "estate-0-6": "estate-0-6",
+      "estate-2-0": "estate-2-0",
+      "estate-2-6": "estate-2-6",
+      "rules-regulator-registration-v3": "rules-regulator-registration-v3",
+      "rules-price-conditions-v3": "rules-price-conditions-v3",
+      "roadmap-attract-search": "roadmap-attract-search",
+      "roadmap-attract-reach-new": "roadmap-attract-reach-new",
+      "roadmap-attract-right-people": "roadmap-attract-right-people",
+      "roadmap-attract-website-clear": "roadmap-attract-website-clear",
+      "roadmap-attract-media-quality": "roadmap-attract-media-quality",
+      "roadmap-attract-proof": "roadmap-attract-proof",
+      "roadmap-convert-next-step": "roadmap-convert-next-step",
+      "roadmap-convert-first-offer": "roadmap-convert-first-offer",
+      "roadmap-convert-capture": "roadmap-convert-capture",
+      "roadmap-convert-followup": "roadmap-convert-followup",
+      "roadmap-convert-chase": "roadmap-convert-chase",
+      "roadmap-convert-pipeline": "roadmap-convert-pipeline",
+      "roadmap-retain-stay-touch": "roadmap-retain-stay-touch",
+      "roadmap-retain-come-back": "roadmap-retain-come-back",
+      "roadmap-retain-check-in": "roadmap-retain-check-in",
+      "roadmap-retain-reviews": "roadmap-retain-reviews",
+      "roadmap-retain-referrals": "roadmap-retain-referrals",
+      "roadmap-retain-referral-reward": "roadmap-retain-referral-reward",
+      "roadmap-infra-lead-source": "roadmap-infra-lead-source",
+      "roadmap-ops-enquiry-to-sale": "roadmap-ops-enquiry-to-sale",
+      "roadmap-ops-monthly-numbers": "roadmap-ops-monthly-numbers",
+      "roadmap-infra-consistency": "roadmap-infra-consistency",
+      "roadmap-ops-marketing-plan": "roadmap-ops-marketing-plan",
+      "roadmap-infra-tools": "roadmap-infra-tools",
+      "voice-0-19": "voice-0-19",
+      "voice-2-3": "voice-2-3",
+      "voice-2-12": "voice-2-12",
+      "objections-0-7": "objections-0-7",
+      "objections-1-2": "objections-1-2",
+      "objections-1-5": "objections-1-5",
+      "proof-1-6": "proof-1-6"
+    }
+  },
+  "upgrade_policy": "Owners move a v4 space with one action. The server copies every answer whose question kept its meaning, plus their Scaling Roadmap answers, into a new v5 space. The original spaces are never changed.",
+  "carry_over": {
+    "voice-2026-10-13-v4": [
+      {
+        "from_code": "q_f3cdef69ced2",
+        "to_code": "q_9b3091711feb",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_322d685b5b1b",
+        "to_code": "q_49c116fe98d6",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_dcbbe4824234",
+        "to_code": "q_eb771b31ec63",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_b81e95109512",
+        "to_code": "q_3f3c41c75dd6",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_3834b583aadb",
+        "to_code": "q_e7de5a7208d5",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_1dce235a572c",
+        "to_code": "q_115e108b786e",
+        "option_codes": {
+          "opt_1c44bccc60fa": "opt_6ab35584162d",
+          "opt_7302131abded": "opt_9654e61f7086",
+          "opt_c8aeb14a4217": "opt_b745d961f2a3",
+          "opt_03660e25e62a": "opt_31e5fc185b4d",
+          "opt_98c067a677dd": "opt_31d8b47a3eb9",
+          "opt_1ae7c68d9154": "opt_7f282951162a"
+        }
+      },
+      {
+        "from_code": "q_9bd1ef0c5331",
+        "to_code": "q_c96985d39b1e",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_8868e7d0ffa3",
+        "to_code": "q_5698ba914d67",
+        "option_codes": {
+          "opt_93564a542384": "opt_f19500fd6932",
+          "opt_3c9ad8c58a77": "opt_102141a604a3",
+          "opt_f93b656ebb7b": "opt_1fb4ec023155",
+          "opt_8ffbb0db588c": "opt_96348571c347",
+          "opt_9d0074ec230a": "opt_649d680a9f84",
+          "opt_9fe8001cb0ab": "opt_dcd6cff7ba9a",
+          "opt_97e491b3bd26": "opt_703f85f8ee02",
+          "opt_9612936a966a": "opt_45615c86f4b5",
+          "opt_41ff3a64e9fa": "opt_0f172bb7ee53",
+          "opt_b9da70b3ead9": "opt_7286096b2dff",
+          "opt_ecf5778865e5": "opt_ae46cebdd81a",
+          "opt_ca1487b26e8c": "opt_64026e1d83dd",
+          "opt_6b96bb9fbb48": "opt_56dde712851a",
+          "opt_4dc2e653e4df": "opt_4154b0149bb0",
+          "opt_e6aefd0eab58": "opt_0574ddfd5e12",
+          "opt_565f623dd62d": "opt_ae477e100042",
+          "opt_3605576d7cd3": "opt_2617e03fb94b",
+          "opt_6b09f8303523": "opt_220c54f528c2",
+          "opt_ec5842ea86f3": "opt_2a0a5a6d56ee",
+          "opt_32fa28fcac8a": "opt_f34bf6db8e2d",
+          "opt_ab196609419d": "opt_171e0d1b0a19",
+          "opt_70d9a5fc8871": "opt_d570178cb7c9",
+          "opt_5027e41e2ff0": "opt_505aac203565"
+        }
+      },
+      {
+        "from_code": "q_33dea14628a0",
+        "to_code": "q_47ba4c65b0a2",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_e597213afbe2",
+        "to_code": "q_3b3c99032624",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_6f0c1602a5c2",
+        "to_code": "q_a88e5e89e29b",
+        "option_codes": {
+          "opt_7b29c01fc1a7": "opt_b8d8ec7b0781",
+          "opt_841b22ab5d4e": "opt_9cdc615b87cd",
+          "opt_291d3e785547": "opt_57a4f19759ab",
+          "opt_8a7d1fd15f74": "opt_0d80fd01a6d7",
+          "opt_409b8d7db2f5": "opt_c1a6b093b040",
+          "opt_cf9636894de7": "opt_b72f39fb47d1"
+        }
+      },
+      {
+        "from_code": "q_d7a5c3d86b8a",
+        "to_code": "q_2b70c1bf1c73",
+        "option_codes": {
+          "opt_080c90cd817c": "opt_553eb7f08c13",
+          "opt_a0e27c769c7f": "opt_4e420dde3758",
+          "opt_ecd2037ab3b7": "opt_34f0bbce1bbb",
+          "opt_ac024d7dddcc": "opt_316dd29232f2",
+          "opt_1a3c16b32e78": "opt_3aac00c09c28",
+          "opt_433248167b53": "opt_ada1f7ba3e81",
+          "opt_c8250488c686": "opt_5e84b0e8f8a2",
+          "opt_aea0f269242b": "opt_4ad3c2b5e536",
+          "opt_d9381cbd5f0e": "opt_bb62b2e56472",
+          "opt_98317bb9570c": "opt_77142ca11fe2",
+          "opt_e988f07c10cb": "opt_33707b33b99b",
+          "opt_fb109366d55b": "opt_81da4567fc01",
+          "opt_4b7a5901edea": "opt_d52eb181afd3",
+          "opt_76fca0217b06": "opt_d179a547ac3a",
+          "opt_91008bf4f9e2": "opt_2b1297232a2a",
+          "opt_3cbbf0aa476f": "opt_9c8ae620c704",
+          "opt_016f6a4d54ae": "opt_34c15f2bb418"
+        }
+      },
+      {
+        "from_code": "q_b85e75838e29",
+        "to_code": "q_66fc70b8bd04",
+        "option_codes": {
+          "opt_abe36a9cf6e6": "opt_fbbe0f5de352",
+          "opt_e15265e6c888": "opt_017afc772d9b",
+          "opt_915ff839be58": "opt_2d8cba37b98f",
+          "opt_88df6b330dbf": "opt_e8eac49131d7",
+          "opt_a9fd3aa3d92d": "opt_0182c315104d",
+          "opt_4d5775b705de": "opt_60d7712e3e7d",
+          "opt_4eba5da9fb40": "opt_56d729f660d7",
+          "opt_6b6e9e5fdbfa": "opt_4c0227cecd2a",
+          "opt_a1b2dbdb7ecc": "opt_eabc86e1367e",
+          "opt_f780d13de240": "opt_e0c17ae7c09f",
+          "opt_258c4719c7d8": "opt_e0453aaff75e",
+          "opt_0029cdd025fb": "opt_a878a5b36ab5",
+          "opt_9e7353e32953": "opt_783a27fb394e",
+          "opt_bb138e815297": "opt_1c30078bc386",
+          "opt_d10a7bf11b9a": "opt_63894afce025",
+          "opt_9178b2bfc3a0": "opt_e76493335d93",
+          "opt_3b704e847e0e": "opt_0dbf08e0dad0",
+          "opt_983a6d38c77f": "opt_9e2062cf8c19"
+        }
+      },
+      {
+        "from_code": "q_82b06c187a99",
+        "to_code": "q_942948ab6b8a",
+        "option_codes": {
+          "opt_ac6b123b3ada": "opt_8e83be3f66fe",
+          "opt_fa3e9f5e9b85": "opt_4a9beb7a7c47",
+          "opt_293f2283b087": "opt_c59d39cfebb3",
+          "opt_b91220040165": "opt_2bd99a773642"
+        }
+      },
+      {
+        "from_code": "q_19c78410f1a8",
+        "to_code": "q_dd96fa0be535",
+        "option_codes": {
+          "opt_a04bb8249647": "opt_5d26ead8be11",
+          "opt_336342a3a052": "opt_ed734f586466",
+          "opt_81f9c1eb2561": "opt_cbf97175dfd9",
+          "opt_885858707745": "opt_634d3b957fae"
+        }
+      },
+      {
+        "from_code": "q_9ca9fa5e1419",
+        "to_code": "q_661dc8348ba6",
+        "option_codes": {
+          "opt_bfae43bcfbb0": "opt_09750af28c25",
+          "opt_d9c8cce94181": "opt_2ecfa5162d7f",
+          "opt_f1283df8e885": "opt_3d8f96e4b59a",
+          "opt_57b3b2a07755": "opt_e94bef962b79",
+          "opt_8003dbcf4190": "opt_99019ffe1da8",
+          "opt_98b9dfd08120": "opt_7303a0ab07be",
+          "opt_9534db7232c4": "opt_aed7b0ec7fe2",
+          "opt_46d39d81fa14": "opt_6d2a85fad1bc",
+          "opt_130ec5966da2": "opt_2c72275af4ea",
+          "opt_aad00db1a1ff": "opt_a54779877c25",
+          "opt_222a939995f3": "opt_034bb7b981a9",
+          "opt_c4a116c0b172": "opt_4d07b16cd4ab",
+          "opt_e8dd51f61c6a": "opt_bc02c4e0629b",
+          "opt_576ffecc5df2": "opt_82099abe5278",
+          "opt_ecd8037bb1ad": "opt_c941be6cb03f"
+        }
+      },
+      {
+        "from_code": "q_fedbf4ba8011",
+        "to_code": "q_a894ccdd49c4",
+        "option_codes": {
+          "opt_9acf8f3d5b63": "opt_095bd01a4d8b",
+          "opt_7fce49c069ed": "opt_6e3264ffb3f2",
+          "opt_dcb03362272c": "opt_39c20352de9f",
+          "opt_b116a1caa71e": "opt_2fa6770b5be0",
+          "opt_808e4f865e54": "opt_dd18a711dcaf",
+          "opt_830456eef092": "opt_cec71e5a9685",
+          "opt_2dabba402cde": "opt_226675ff2c18",
+          "opt_2395eb4b4377": "opt_f287ef948350",
+          "opt_92f5398a190e": "opt_86e56ce41f7d",
+          "opt_69ea18e82063": "opt_6af191add1e4",
+          "opt_7f001e5cbd15": "opt_15a3739a4f6f",
+          "opt_179230aa8087": "opt_5726b6436a9e",
+          "opt_f7e5e6c0dfb3": "opt_6995dc59e315",
+          "opt_85604ef465bf": "opt_a0771619e32c",
+          "opt_e31f4d5bc0c8": "opt_2e2ad171d0ba"
+        }
+      },
+      {
+        "from_code": "q_c7f91dda4c34",
+        "to_code": "q_efe0f0f3bbbb",
+        "option_codes": {
+          "opt_1b91d73843f7": "opt_2dde43935db5",
+          "opt_56f032080083": "opt_c9af7db1dfe8"
+        }
+      },
+      {
+        "from_code": "q_9ff71a4b821b",
+        "to_code": "q_d98c35cfcaa6",
+        "option_codes": {
+          "opt_949edbd1e86f": "opt_425ecce9731c",
+          "opt_f9944f4b3b47": "opt_413b506da827"
+        }
+      },
+      {
+        "from_code": "q_f30f1aa7ba00",
+        "to_code": "q_949ef2f80f2c",
+        "option_codes": {
+          "opt_2da805559b85": "opt_824be0bf364e",
+          "opt_5993431ff80b": "opt_7178a64e4d91"
+        }
+      },
+      {
+        "from_code": "q_9f56dd28fa47",
+        "to_code": "q_43dc4c95e546",
+        "option_codes": {
+          "opt_9b91e4dc9872": "opt_5b41840bda48",
+          "opt_1b5e1679dba9": "opt_564fd539926e"
+        }
+      },
+      {
+        "from_code": "q_6fd5d4b1c0aa",
+        "to_code": "q_1d0687f8e3aa",
+        "option_codes": {
+          "opt_d9a11be9d250": "opt_bbc7932c6082",
+          "opt_3ade210e1825": "opt_63df4dee0bbd"
+        }
+      },
+      {
+        "from_code": "q_ffa56627624b",
+        "to_code": "q_5c8a21d5afc8",
+        "option_codes": {
+          "opt_75a83054c187": "opt_fdc97e6b33ef",
+          "opt_e5901dfab67b": "opt_ff3d59b5aa85"
+        }
+      },
+      {
+        "from_code": "q_4685d10660f8",
+        "to_code": "q_cb6c36bd0bab",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_ccb70d9a54eb",
+        "to_code": "q_42ee3c3cbef8",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_3171ec26b3c9",
+        "to_code": "q_8770dd45f433",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_2d5f3ccaf847",
+        "to_code": "q_45bb62d83ea2",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_5329d917134d",
+        "to_code": "q_28af6046c839",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_a7590b6e7a03",
+        "to_code": "q_58a579b6bf17",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_11f1d6e828eb",
+        "to_code": "q_024dd86890e1",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_507d450eeaec",
+        "to_code": "q_270322b82284",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_b587ce103f35",
+        "to_code": "q_0d86fa073fe9",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_bc85ae65c084",
+        "to_code": "q_48493be6c873",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_69410639b4fa",
+        "to_code": "q_8a5b3385e24b",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_1f30fd69acaf",
+        "to_code": "q_f9fc03ee668a",
+        "option_codes": {
+          "opt_1031feff6b15": "opt_f10827b9b638",
+          "opt_e8a1bac99167": "opt_5f7c73fce744",
+          "opt_ae46c17eb78c": "opt_32b04073f74c",
+          "opt_886862674201": "opt_11ccc1c0928f",
+          "opt_da68cc6fe623": "opt_cd93d5acc17c"
+        }
+      },
+      {
+        "from_code": "q_2065a15abe22",
+        "to_code": "q_2eb5c221f61d",
+        "option_codes": {
+          "opt_9de9a506c03e": "opt_4036e3e71cba",
+          "opt_97b0248b1965": "opt_d618368268c4",
+          "opt_5724d990c6cf": "opt_54474b9c8fa6",
+          "opt_d4b92e7d689f": "opt_fc82ceb08c4d"
+        }
+      },
+      {
+        "from_code": "q_31eb0a56046b",
+        "to_code": "q_ea80d2c0e649",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_67bfe8c0ea5a",
+        "to_code": "q_b1dd47d343f7",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_04220518803a",
+        "to_code": "q_218b8b512372",
+        "option_codes": {
+          "opt_1f37497dec27": "opt_025c77cbfeba",
+          "opt_1a6d3d4465dd": "opt_4936d42029db",
+          "opt_de8bcc045106": "opt_8ae520644a07",
+          "opt_1765b0012006": "opt_295cd47eaafd",
+          "opt_4c985d35af15": "opt_fe5b2f164d74",
+          "opt_a4724daf960f": "opt_487368984ee1",
+          "opt_f90fcd3787e8": "opt_b5ab5b4b05e4"
+        }
+      },
+      {
+        "from_code": "q_ba27a2e3a90f",
+        "to_code": "q_48ec1ec694ad",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_ebc693166d48",
+        "to_code": "q_1ae197140bda",
+        "option_codes": {
+          "opt_617fe88de58f": "opt_61e3b5d2b404",
+          "opt_697daf4211c5": "opt_8786b55b1e99",
+          "opt_1cc20a63d3cb": "opt_576844f73c10",
+          "opt_c3b3a69db802": "opt_56eaf09f8177",
+          "opt_72513aa9e8c7": "opt_baa80ba48529",
+          "opt_7d9a7aaa2786": "opt_29f4e9178b04"
+        }
+      },
+      {
+        "from_code": "q_50f3b40fbb9e",
+        "to_code": "q_034e9f384b08",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_35e0fcc19fe4",
+        "to_code": "q_588d0637db70",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_032339e015ec",
+        "to_code": "q_7ea8edccd7fb",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_3c38d670f8a7",
+        "to_code": "q_10130ee62b92",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_6b5a4d005f22",
+        "to_code": "q_8bb658771fa7",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_f0981e0fbd5f",
+        "to_code": "q_e63dcb08db96",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_4cfa88a9edac",
+        "to_code": "q_05268226b798",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_8509f2cb8795",
+        "to_code": "q_629253e77376",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_6f86592fbe12",
+        "to_code": "q_ee7e8763abf1",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_07def9238a88",
+        "to_code": "q_86eccd95955f",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_980fc17b08ba",
+        "to_code": "q_979a98502977",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_dc4fda559c15",
+        "to_code": "q_786d201f2d85",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_a84a5ecbf1df",
+        "to_code": "q_7a30ef82910b",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_5a07ea174179",
+        "to_code": "q_8c87c74b68d1",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_68fb1556bde4",
+        "to_code": "q_962ec72f0330",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_48c2c0727409",
+        "to_code": "q_0b53ad848858",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_991b460811d2",
+        "to_code": "q_0cc9ec8270df",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_26aba9f221e8",
+        "to_code": "q_a48d330b11bb",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_95afdcbe3029",
+        "to_code": "q_94458ec47e58",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_5b8e7b69e70e",
+        "to_code": "q_da829335bf69",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_6c43e17547c2",
+        "to_code": "q_b839c704d1ae",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_c9ebdb001638",
+        "to_code": "q_79e6caaaa1b5",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_50564050d132",
+        "to_code": "q_f24afd35d2cb",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_d345bc859953",
+        "to_code": "q_0e7d828f3a11",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_a5e6828537c6",
+        "to_code": "q_ef68d647730a",
+        "option_codes": {
+          "opt_76552f51a246": "opt_f7f2d361e514",
+          "opt_54ea1da54a9c": "opt_de4f92a8b8e2",
+          "opt_aea5ca19464a": "opt_a2305d92123c"
+        }
+      },
+      {
+        "from_code": "q_c28c3b7444c0",
+        "to_code": "q_ce45a5891401",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_b4543a945bda",
+        "to_code": "q_fbe64a037b06",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_476c18fe4eaa",
+        "to_code": "q_a4b9b5914579",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_740947830f45",
+        "to_code": "q_87a893207fdf",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_43250dda4256",
+        "to_code": "q_c2abce257fe3",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_6b768b46d1f3",
+        "to_code": "q_c2d5bcdbf1eb",
+        "option_codes": {
+          "opt_a63803908315": "opt_f28b451e916e",
+          "opt_fb9c39348fbc": "opt_7c830935db28",
+          "opt_6f9fba244b98": "opt_846495b0d8b9",
+          "opt_2a68678975f3": "opt_25c3c4d8853d",
+          "opt_59dbc8adc18c": "opt_85b711a3e7e8",
+          "opt_307dc23c627d": "opt_af09a3d145ba",
+          "opt_5ed89be57625": "opt_ad32af3366a9",
+          "opt_b315e1b272ad": "opt_f58ebc439260",
+          "opt_c87e51d77a94": "opt_2ecfba718619",
+          "opt_fa66d68a2d0c": "opt_a27ff1bf2dd8",
+          "opt_089eef3ad096": "opt_c3a12acf34a2",
+          "opt_7cb2de889414": "opt_d2521435a610",
+          "opt_bdc3187690ec": "opt_e2f1e60d1fa1",
+          "opt_a1a064e4d453": "opt_27b481dff790",
+          "opt_ebd739a4caa7": "opt_dfcc2f7cfd23",
+          "opt_fba92a774a5e": "opt_d1e3c608baa3"
+        }
+      },
+      {
+        "from_code": "q_b73a9b10f21b",
+        "to_code": "q_c9f1b12b7c29",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_7f0cb93c8820",
+        "to_code": "q_15281c26a0d1",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_1485cfe5a83d",
+        "to_code": "q_3e1828b09041",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_e5eedb4cad03",
+        "to_code": "q_8997a265d2f4",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_be17e2cae5d0",
+        "to_code": "q_b4426c11fe88",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_6b46bc4e4fda",
+        "to_code": "q_c12a4f06c3f4",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_b6499a3d2f6b",
+        "to_code": "q_9ff033bc2f9c",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_32d0ab9c8101",
+        "to_code": "q_9d9133b7465b",
+        "option_codes": {
+          "opt_c9e44975b7ed": "opt_38b002a0757e",
+          "opt_e0e0e2fcea41": "opt_448b7a7644e0",
+          "opt_1fea8dc4837b": "opt_cca2b0a4db95",
+          "opt_e5faa2b1f6e6": "opt_5ae9314b2292"
+        }
+      },
+      {
+        "from_code": "q_2e74bf64bb7c",
+        "to_code": "q_c73049d1f561",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_a38929393193",
+        "to_code": "q_efa94d473048",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_12096503d53d",
+        "to_code": "q_4b828547c3dd",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_d89b4b6eae64",
+        "to_code": "q_85b3ba735b96",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_6dc332b070a8",
+        "to_code": "q_e9032804adbb",
+        "option_codes": {
+          "opt_b7b0456f4484": "opt_6d384f6a471f",
+          "opt_eb0bfb7b7125": "opt_b92ae7c99927",
+          "opt_009abef6b373": "opt_abad67fb573a",
+          "opt_2c0a6773a6e7": "opt_1c6422bbbdd3",
+          "opt_8dbd4ff7512b": "opt_f5eb4c59e8ee",
+          "opt_a3339d4831da": "opt_8f07f81a4487"
+        }
+      },
+      {
+        "from_code": "q_7454f88fa222",
+        "to_code": "q_765ef2f22435",
+        "option_codes": {
+          "opt_d800c05cb5c9": "opt_155656d9da8b",
+          "opt_264f1b4bb184": "opt_0ba5232dc173",
+          "opt_a15c5aa95b86": "opt_1362de6b3ab7",
+          "opt_ed43d7c24ddb": "opt_42b944d255d8",
+          "opt_d6c165e5fdf6": "opt_cce36d1e7b44"
+        }
+      },
+      {
+        "from_code": "q_dac827f465a9",
+        "to_code": "q_a81ea45c708d",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_08991ca66a53",
+        "to_code": "q_9a6524ca7cd6",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_1ed8ec970eed",
+        "to_code": "q_0c7953d0c7c9",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_1a4c911bfeb2",
+        "to_code": "q_95fca15d87ef",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_8957ecb19e94",
+        "to_code": "q_81ed21e4f9d5",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_316188e79efb",
+        "to_code": "q_1d6168d3bdfd",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_a25af6855d13",
+        "to_code": "q_250f88badafa",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_a51c9c45f0c7",
+        "to_code": "q_a51c4298157c",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_784f16101959",
+        "to_code": "q_09503b7b1228",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_dfa5b510f580",
+        "to_code": "q_5be412785941",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_e8a7768beb73",
+        "to_code": "q_1142bd7a180f",
+        "option_codes": {
+          "opt_f47efd58a5e2": "opt_ac9243dfd2f2",
+          "opt_9d7ce1f3d26c": "opt_a7d48221ca48",
+          "opt_0fda125f8aba": "opt_215bd0ade073",
+          "opt_6873894f8feb": "opt_302a5881fc30",
+          "opt_25ed88ad6695": "opt_fd928c08df88",
+          "opt_2d0e797f1552": "opt_ddc265e0aa95",
+          "opt_284b096d62ff": "opt_0d094634832a"
+        }
+      },
+      {
+        "from_code": "q_e9aba1f8431c",
+        "to_code": "q_ee397d1525e7",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_85b64a7fd821",
+        "to_code": "q_174eda8790ce",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_92848e6f8721",
+        "to_code": "q_dbdf245919aa",
+        "option_codes": {
+          "opt_73a46d16755d": "opt_fb49c1e731ca",
+          "opt_aaeea75069c7": "opt_f9aff9bd5cdc",
+          "opt_1ff0d5b6e5d3": "opt_ce2ce0f6f935"
+        }
+      },
+      {
+        "from_code": "q_83bd0b34687e",
+        "to_code": "q_5076076cfef3",
+        "option_codes": {
+          "opt_50f5977545cf": "opt_23452d57103a",
+          "opt_5cff2ea91a88": "opt_5d2106a0bf5b",
+          "opt_eaccd18bbbce": "opt_06a688590ed6",
+          "opt_3db6e654e868": "opt_e16afac76164",
+          "opt_ca56ec674ea3": "opt_88f9bb5f63ca",
+          "opt_5adbee971d25": "opt_49463fe41b84",
+          "opt_341bc2bbc910": "opt_787ba7956c76",
+          "opt_c5d0b192691c": "opt_cd2d2064b0bd",
+          "opt_d5929797a73f": "opt_465b7c1bf272"
+        }
+      },
+      {
+        "from_code": "q_1f6f0d94a9db",
+        "to_code": "q_a8b27b0bc123",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_0995839b90e3",
+        "to_code": "q_148530924a89",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_2a1781ac3b9f",
+        "to_code": "q_7c6044983919",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_2b607a81c07a",
+        "to_code": "q_c6488fff8397",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_f3227fcb965b",
+        "to_code": "q_42b7a4e751af",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_d00711ae4476",
+        "to_code": "q_2372a45964c7",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_bafaf87b961c",
+        "to_code": "q_4cc6d26e58d2",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_3983d490f64d",
+        "to_code": "q_80adf364493d",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_3ddbc2757ef5",
+        "to_code": "q_f8993ca065c4",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_689a7e914831",
+        "to_code": "q_74942ad6f23a",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_8afb2639045f",
+        "to_code": "q_42671301b134",
+        "option_codes": {}
+      }
+    ],
+    "roadmap-2026-10-13-v1": [
+      {
+        "from_code": "q_202a2e741233",
+        "to_code": "q_263d5cddfaf8",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_04b5c52cf6a8",
+        "to_code": "q_20047e1e0a37",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_b64988a6b0e0",
+        "to_code": "q_daa716b80be6",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_90ba5abd14b5",
+        "to_code": "q_0a8a6cfa50e9",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_8c640f7b22e0",
+        "to_code": "q_8285e31b60b7",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_41dc50821833",
+        "to_code": "q_0deb748fee55",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_61468418bde3",
+        "to_code": "q_3cdb170cf771",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_68fd460a46dd",
+        "to_code": "q_137b5b5d0a7f",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_87f4caa5699a",
+        "to_code": "q_371af84e1718",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_18d92f0f68e2",
+        "to_code": "q_5f7c9d3375e4",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_c9459e1a0557",
+        "to_code": "q_be966ce68bf5",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_4b6b8b7de3c1",
+        "to_code": "q_36a437a9a9c7",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_2007a61229cc",
+        "to_code": "q_d80ba2e30e59",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_be4337e172b0",
+        "to_code": "q_bbe83e3d55e6",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_b1e22cc32df3",
+        "to_code": "q_93a919b93258",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_2cfc4eb4ab52",
+        "to_code": "q_6f3600d051a1",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_2b090db0f4e1",
+        "to_code": "q_307c6018d174",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_f7ac6836932a",
+        "to_code": "q_78d3183b3f8a",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_4b45bfc3aaa6",
+        "to_code": "q_f63b87ce2153",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_e163ae203a96",
+        "to_code": "q_d57866584969",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_e4fd0e9b95e7",
+        "to_code": "q_3ab0d66ca657",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_f04f4a4c7a4d",
+        "to_code": "q_f3454c2d9041",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_6d0290ee65b2",
+        "to_code": "q_ff438c880edf",
+        "option_codes": {}
+      },
+      {
+        "from_code": "q_80864b7b3185",
+        "to_code": "q_931afaea6679",
+        "option_codes": {}
+      }
+    ]
+  }
+}
