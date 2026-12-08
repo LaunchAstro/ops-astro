@@ -95,22 +95,16 @@ export const partCountOf = (byteCount: number, partBytes: number): number =>
 export const mediaRefusal = (code: MediaRefusal['code']): MediaRefusal => ({ code });
 
 /**
- * The caller's judgement, asked under the records' locks and before the first store call: a store
- * effect is never undone by a rollback, so nothing is opened, signed, completed or removed for a
- * caller whose authority ended in a wait. Undefined lets the call go on; anything else is handed
- * back as it is, with the store asked nothing.
+ * The caller's judgement, asked under the locks before the first store call (a rollback undoes no
+ * store effect). Undefined lets the call go on; anything else comes back whole, the store unasked.
  */
 export type Judge<R> = (review: Review) => Promise<R | undefined>;
-
-/** What the judge stopped, handed back whole. */
 export interface Judged<R> {
   readonly judged: R;
 }
-
-/** `Judged<R>`, or nothing for a judge that never stops a call (`NO_JUDGE`, records tests). */
+/** `Judged<R>`, or nothing for a judge that never stops a call. */
 export type JudgedOf<R> = [R] extends [never] ? never : Judged<R>;
-
-/** The judge of a call asked with no caller's judgement: the records' own tests. */
+/** No caller's judgement: the records' own tests. */
 export const NO_JUDGE: Judge<never> = async (): Promise<undefined> => {};
 
 /** The task's media review, inserted if there is none, then locked for its next number. */
@@ -149,17 +143,11 @@ async function lockMediaReview(
 /** The asset row of an upload the store opened. */
 async function insertAsset(
   tx: TenantQuery,
-  asset: {
-    readonly assetId: string;
-    readonly review: Review;
-    readonly revisionId: string;
-    readonly declared: DeclaredAsset;
-    readonly key: string;
-    readonly writer: ReviewWriter;
-  },
+  asset: Readonly<{ assetId: string; review: Review; revisionId: string; key: string }>,
+  declared: DeclaredAsset,
+  writer: ReviewWriter,
   uploadId: string,
 ): Promise<void> {
-  const { declared, writer } = asset;
   await tx.query(
     `insert into public.review_media_assets
        (business_id, id, review_id, planned_revision_id, kind, declared_type, declared_bytes,
@@ -218,7 +206,7 @@ export async function startMediaUpload<R>(
   const key = mediaObjectKey(tx.businessId, review.id, revisionId, assetId);
   const opened = await store.open(key);
   if ('refused' in opened) return mediaRefusal('STORE_REFUSED');
-  await insertAsset(tx, { assetId, review, revisionId, declared, key, writer }, opened.uploadId);
+  await insertAsset(tx, { assetId, review, revisionId, key }, declared, writer, opened.uploadId);
   return {
     reviewId: review.id,
     assetId,

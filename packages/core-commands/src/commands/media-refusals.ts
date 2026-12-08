@@ -7,50 +7,38 @@ import { REVIEW_RENDER_PRESET } from '../../../core-records/src/index.ts';
 import type { MediaRefusal } from '../../../core-records/src/index.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 
-export const REFUSALS: Readonly<Record<MediaRefusal['code'], CommandRefusal>> = {
-  NOT_FOUND: refuseCommand('NOT_FOUND', [], ['Name a task or upload you can see.']),
-  CAMERA_ORIGINAL: refuseCommand(
-    'CAMERA_ORIGINAL',
-    ['codec'],
-    [`This is a camera original. Export a ${REVIEW_RENDER_PRESET} and upload that.`],
-  ),
-  TYPE_UNSUPPORTED: refuseCommand(
-    'TYPE_UNSUPPORTED',
-    ['type'],
-    ['Declare a type this kind of asset takes.'],
-  ),
-  TOO_LARGE_FOR_CLASS: refuseCommand(
-    'TOO_LARGE_FOR_CLASS',
-    ['byteCount'],
-    ['This file is past the size limit for its kind; send a smaller render.'],
-  ),
-  UPLOAD_NOT_OPEN: refuseCommand('UPLOAD_NOT_OPEN', [], ['This upload is finished already.']),
-  UPLOAD_INCOMPLETE: refuseCommand(
-    'UPLOAD_INCOMPLETE',
-    [],
-    ['Send every part first; ask for the parts to see which are missing.'],
-  ),
-  UPLOAD_MISMATCH: refuseCommand(
-    'UPLOAD_MISMATCH',
-    [],
-    ['The stored file is not the one declared. Abandon this upload and start again.'],
-  ),
-  UPLOAD_GONE: refuseCommand(
-    'UPLOAD_GONE',
-    [],
-    ['The store no longer has this upload. Abandon it and start again.'],
-  ),
-  STORE_REFUSED: refuseCommand(
-    'STORE_REFUSED',
-    [],
-    ['The media store did not answer; nothing was recorded. Send it again.'],
-  ),
-  STORE_ANSWER_REFUSED: refuseCommand(
-    'STORE_ANSWER_REFUSED',
-    [],
-    ['The media store answered wrongly; nothing became a revision. Abandon it and start again.'],
-  ),
+type Code = MediaRefusal['code'];
+
+/** Each records refusal's one line, and the operand it names where it names one. */
+const WORDS: { readonly [C in Code]: readonly [fix: string, name?: string] } = {
+  NOT_FOUND: ['Name a task or upload you can see.'],
+  CAMERA_ORIGINAL: [
+    `This is a camera original. Export a ${REVIEW_RENDER_PRESET} and upload that.`,
+    'codec',
+  ],
+  TYPE_UNSUPPORTED: ['Declare a type this kind of asset takes.', 'type'],
+  TOO_LARGE_FOR_CLASS: [
+    'This file is past the size limit for its kind; send a smaller render.',
+    'byteCount',
+  ],
+  UPLOAD_NOT_OPEN: ['This upload is finished already.'],
+  UPLOAD_INCOMPLETE: ['Send every part first; ask for the parts to see which are missing.'],
+  UPLOAD_MISMATCH: [
+    'The stored file is not the one declared. Abandon this upload and start again.',
+  ],
+  UPLOAD_GONE: ['The store no longer has this upload. Abandon it and start again.'],
+  STORE_REFUSED: ['The media store did not answer; nothing was recorded. Send it again.'],
+  STORE_ANSWER_REFUSED: [
+    'The media store answered wrongly; nothing became a revision. Abandon it and start again.',
+  ],
 };
+
+export const REFUSALS: { readonly [C in Code]: CommandRefusal } = Object.fromEntries(
+  (Object.entries(WORDS) as [Code, readonly [string, string?]][]).map(([code, [fix, name]]) => [
+    code,
+    refuseCommand(code, name === undefined ? [] : [name], [fix]),
+  ]),
+) as { readonly [C in Code]: CommandRefusal };
 
 export const STORE_OFF: CommandRefusal = refuseCommand(
   'MEDIA_STORE_OFF',
@@ -58,11 +46,11 @@ export const STORE_OFF: CommandRefusal = refuseCommand(
   ['This installation has no media store set up yet, so nothing can be uploaded.'],
 );
 
-export const HOLDER_WORDS: Readonly<
-  Record<'actor' | 'person' | 'business' | 'businessBytes', string>
-> = {
+export const HOLDER_WORDS: {
+  readonly [H in 'actor' | 'person' | 'business' | 'businessBytes']: string;
+} = {
   actor: 'credential',
   person: 'person',
   business: 'business',
   businessBytes: 'business (bytes in a day)',
-} as const;
+};

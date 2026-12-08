@@ -1,21 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The media upload commands (U89, #2123) on part A's records (`media.ts`, `media-uploads.ts`):
-// `media.upload_start`, `media.upload_parts`, `media.upload_complete` and `media.upload_abandon`,
+// The media upload commands (U89, #2123) on part A's records: start, parts, complete and abandon,
 // each `review:write` at the review's holder, a person's alone (agent reach is #2774).
 //
-// A store effect (an upload opened, a part signed, an upload completed or aborted, an object
-// removed) is never undone by a rollback. So each command's authority is judged under the
-// records' own locks and before the store is asked anything (`judgeAt`): the writer's grant at
-// the holder read under those locks, its grants held `for share` and the business's chain lock
-// taken (`standsAfterWaits`), then the envelope's own commit judgement (`standsNow`: the sign-in
-// with its ending keys held to commit, the credential, the grant the door asked). After that a
-// revocation or a sign-out waits for this commit; the commit asks again all the same. A start is
-// also counted against the media upload limits there (`mediaUploadOver`), under that chain lock,
-// so bursts from every serving process are counted one after the other.
-//
-// With no media store set up (`deploymentMediaStore`), every command answers `MEDIA_STORE_OFF`
-// once its operands are checked, before any media read or write. Refusals carry fixed text only.
+// A store effect is never undone by a rollback, so each command is judged under the records' own
+// locks and before the store is asked anything (`judgeAt`): the grant at the holder read under
+// those locks (`standsAfterWaits`, which takes the business's chain lock), then the envelope's
+// commit judgement (`standsNow`: the sign-in, the credential, the grant the door asked). A start is
+// counted against the upload limits there too, so every serving process counts one burst. With no
+// media store set up, each answers `MEDIA_STORE_OFF` once its operands are checked.
 
 import {
   abandonMediaUpload,
