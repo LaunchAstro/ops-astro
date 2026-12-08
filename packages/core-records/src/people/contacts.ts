@@ -156,11 +156,7 @@ async function retire(
 
 /** Clear the client's main mark, so the next one can be set under the same lock. */
 async function clearMain(tx: TenantQuery, clientId: string): Promise<void> {
-  await tx.query(
-    `update public.live_record_links set is_main = false
-      where business_id = $1 and link_type = $2 and from_record_id = $3::uuid and is_main`,
-    [tx.businessId, CONTACT_LINK, clientId],
-  );
+  await tx.query('select public.contact_link_set_main($1::uuid, null)', [clientId]);
 }
 
 export interface ContactAdd extends ContactCall {
@@ -239,11 +235,10 @@ export async function setMainContact(
   const contact = await lockContact(tx, set.clientId, set.personId);
   if (contact === undefined) return noContact();
   if (contact.isMain) return { ok: true, changed: false };
-  await clearMain(tx, set.clientId);
-  await tx.query(
-    `update public.live_record_links set is_main = true where business_id = $1 and id = $2::uuid`,
-    [tx.businessId, contact.linkId],
-  );
+  await tx.query('select public.contact_link_set_main($1::uuid, $2::uuid)', [
+    set.clientId,
+    contact.linkId,
+  ]);
   return { ok: true, changed: true };
 }
 

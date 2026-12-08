@@ -550,7 +550,7 @@ async function endFreesTheEdge(): Promise<void> {
   ).rejects.toThrow(/record_links_edge_idx/u);
 }
 
-/** The application never reaches an ended link, so the owner tries to reopen it. */
+/** The application never updates a link itself, so the owner tries to reopen one. */
 async function endedIsFinal(): Promise<void> {
   const { client, one } = await threeRecords();
   const id = await asApp(async (tx) => {
@@ -558,15 +558,6 @@ async function endedIsFinal(): Promise<void> {
     await endLink(tx, made, contacts.actorId);
     return made;
   });
-  const reopened = await asApp(
-    async (tx) =>
-      await tx.query(
-        `update live_record_links set ended_at = null, ended_by_actor_id = null
-          where business_id = $1 and id = $2 returning id`,
-        [tx.businessId, id],
-      ),
-  );
-  expect(reopened).toEqual([]);
   await expect(
     contacts.db.admin.execute(
       `update public.record_links set ended_at = null, ended_by_actor_id = null
@@ -623,16 +614,15 @@ const MOVED: Readonly<Record<string, (two: string) => string>> = {
   started_at: () => '2001-01-01T00:00:00Z',
 };
 
+/** The app holds no UPDATE on the live view, so the owner tries to move a link's ends. */
 async function endsNeverMove(column: string): Promise<void> {
   const { client, one, two } = await threeRecords();
+  const id = await asApp(async (tx) => await contactLink(tx, { from: client, to: one }));
   await expect(
-    asApp(async (tx) => {
-      const id = await contactLink(tx, { from: client, to: one });
-      await tx.query(
-        `update live_record_links set ${column} = $3 where business_id = $1 and id = $2`,
-        [tx.businessId, id, MOVED[column]?.(two)],
-      );
-    }),
+    contacts.db.admin.execute(
+      `update public.record_links set ${column} = $3 where business_id = $1 and id = $2`,
+      [contacts.businessId, id, MOVED[column]?.(two)],
+    ),
   ).rejects.toThrow(/IMMUTABLE_FIELD: record_links\./u);
 }
 

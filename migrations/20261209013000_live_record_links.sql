@@ -12,13 +12,20 @@
 -- not follow every way code assembles SQL. Here the database holds the rule:
 --
 --   * `public.live_record_links`: the links that have not ended, every
---     column. The application reads and writes links only through it. It is
---     a plain view of one table, so Postgres updates it in place: an insert,
---     update or delete through it lands on `record_links`, under its triggers,
---     checks and row security, and can only meet a live link. It is
---     checked locally: a row written through it must stay in it, so no
---     insert, update or upsert through it makes, changes or answers an ended
---     link.
+--     column. The application reads, inserts and deletes links only through
+--     it. It is a plain view of one table, so Postgres writes it in place: an
+--     insert or delete through it lands on `record_links`, under its
+--     triggers, checks and row security, and can only meet a live link. It is
+--     checked locally: a row written through it must stay in it, so no insert
+--     makes or answers an ended link. The application holds no UPDATE on it,
+--     so no upsert through it can read the row it meets; its updates go
+--     through the definers below.
+--   * `public.contact_link_lock(client_id, person_id)`: locks the client's
+--     live link to that person and answers its id and main mark.
+--   * `public.contact_link_set_main(client_id, link_id)`: clears the client's
+--     main contact and, given a link, marks that live link main.
+--   * `public.contact_link_set_role(link_id, role)`: sets a live contact
+--     link's role.
 --   * `public.end_contact_link(link_id, actor_id)`: ends one live contact
 --     link in the caller's business, naming who ended it. The one way the
 --     application ends a link, since the view takes no ended row.
@@ -46,7 +53,7 @@
 -- The map read models' role (20261006181500) and the backup identity keep
 -- their reads of `record_links`: neither is the application, and the map
 -- functions read `blocks` links, which never end. Roles, grants, a view and
--- three functions: no row changes.
+-- six functions: no row changes.
 
 -- The role is the cluster's, shared by every database on it: made with every
 -- attribute said out loud, altered only when one made earlier differs.
@@ -187,17 +194,83 @@ as $$
   select exists (select from ended)
 $$;
 
--- Every grant and revoke on the four is made while the migrator owns them: a
+create function public.contact_link_lock(client_id uuid, person_id uuid)
+  returns table (link_id uuid, is_main boolean)
+  language sql
+  volatile
+  security definer
+  set search_path = pg_catalog, pg_temp
+as $$
+  select l.id, l.is_main
+    from public.record_links l
+   where l.business_id = public.app_business_id()
+     and l.link_type = 'contact'
+     and l.from_record_id = contact_link_lock.client_id
+     and l.to_record_id = contact_link_lock.person_id
+     and l.ended_at is null
+     for update
+$$;
+
+create function public.contact_link_set_main(client_id uuid, link_id uuid)
+  returns integer
+  language sql
+  volatile
+  security definer
+  set search_path = pg_catalog, pg_temp
+as $$
+  update public.record_links l
+     set is_main = false
+   where l.business_id = public.app_business_id()
+     and l.link_type = 'contact'
+     and l.from_record_id = contact_link_set_main.client_id
+     and l.is_main;
+  with made as (
+    update public.record_links l
+       set is_main = true
+     where l.business_id = public.app_business_id()
+       and l.link_type = 'contact'
+       and l.from_record_id = contact_link_set_main.client_id
+       and l.id = contact_link_set_main.link_id
+       and l.ended_at is null
+    returning 1)
+  select pg_catalog.count(*)::integer from made
+$$;
+
+create function public.contact_link_set_role(link_id uuid, new_role text)
+  returns boolean
+  language sql
+  volatile
+  security definer
+  set search_path = pg_catalog, pg_temp
+as $$
+  with changed as (
+    update public.record_links l
+       set role = contact_link_set_role.new_role
+     where l.business_id = public.app_business_id()
+       and l.id = contact_link_set_role.link_id
+       and l.link_type = 'contact'
+       and l.ended_at is null
+    returning 1)
+  select exists (select from changed)
+$$;
+
+-- Every grant and revoke on the seven is made while the migrator owns them: a
 -- migrating login that is no superuser (hosted, 20261005063514) may not make
 -- one after the owner takes them. The ownership change carries each over.
 revoke all on public.live_record_links from public;
-grant select, insert, update, delete on public.live_record_links to ops_astro_app;
+grant select, insert, delete on public.live_record_links to ops_astro_app;
 revoke all on function public.contact_link_history(uuid, uuid) from public;
 grant execute on function public.contact_link_history(uuid, uuid) to ops_astro_app;
 revoke all on function public.delete_record_links(uuid[]) from public;
 grant execute on function public.delete_record_links(uuid[]) to ops_astro_app;
 revoke all on function public.end_contact_link(uuid, uuid) from public;
 grant execute on function public.end_contact_link(uuid, uuid) to ops_astro_app;
+revoke all on function public.contact_link_lock(uuid, uuid) from public;
+grant execute on function public.contact_link_lock(uuid, uuid) to ops_astro_app;
+revoke all on function public.contact_link_set_main(uuid, uuid) from public;
+grant execute on function public.contact_link_set_main(uuid, uuid) to ops_astro_app;
+revoke all on function public.contact_link_set_role(uuid, text) from public;
+grant execute on function public.contact_link_set_role(uuid, text) to ops_astro_app;
 
 -- A hosted project grants its API roles all on every new relation and execute
 -- on every new function by default (#2657): revoked here by name where those
@@ -217,6 +290,12 @@ begin
       'revoke all on function public.delete_record_links(uuid[]) from %I', api);
     execute pg_catalog.format(
       'revoke all on function public.end_contact_link(uuid, uuid) from %I', api);
+    execute pg_catalog.format(
+      'revoke all on function public.contact_link_lock(uuid, uuid) from %I', api);
+    execute pg_catalog.format(
+      'revoke all on function public.contact_link_set_main(uuid, uuid) from %I', api);
+    execute pg_catalog.format(
+      'revoke all on function public.contact_link_set_role(uuid, text) from %I', api);
   end loop;
 end $$;
 
@@ -227,6 +306,13 @@ comment on view public.live_record_links is
 comment on function public.contact_link_history(uuid, uuid) is
   'Every contact link between a client and a person in the caller''s business, ended ones '
   'included: the application''s only way to see an ended link.';
+comment on function public.contact_link_lock(uuid, uuid) is
+  'Locks a client''s live contact link to a person in the caller''s business, answering its id '
+  'and main mark.';
+comment on function public.contact_link_set_main(uuid, uuid) is
+  'Clears a client''s main contact in the caller''s business and, given a live link, marks it main.';
+comment on function public.contact_link_set_role(uuid, text) is
+  'Sets a live contact link''s role in the caller''s business.';
 comment on function public.end_contact_link(uuid, uuid) is
   'Ends one live contact link in the caller''s business, naming who ended it: the application''s '
   'only way to end a link.';
@@ -234,7 +320,7 @@ comment on function public.delete_record_links(uuid[]) is
   'Deletes every link, ended ones included, with an end among these records in the caller''s '
   'business, before the records themselves go: trash and erasure.';
 comment on role ops_astro_link_path is
-  'Owns live_record_links, contact_link_history, delete_record_links and end_contact_link. Reads and writes record_links under row '
+  'Owns live_record_links and the link definers (history, delete, end, lock, main and role). Reads and writes record_links under row '
   'security; no login, no member, no membership.';
 
 -- The owner takes them. A migrating login that is not a superuser needs to be
@@ -254,6 +340,9 @@ begin
   alter function public.contact_link_history(uuid, uuid) owner to ops_astro_link_path;
   alter function public.delete_record_links(uuid[]) owner to ops_astro_link_path;
   alter function public.end_contact_link(uuid, uuid) owner to ops_astro_link_path;
+  alter function public.contact_link_lock(uuid, uuid) owner to ops_astro_link_path;
+  alter function public.contact_link_set_main(uuid, uuid) owner to ops_astro_link_path;
+  alter function public.contact_link_set_role(uuid, text) owner to ops_astro_link_path;
   revoke create on schema public from ops_astro_link_path;
   if not superuser then
     execute pg_catalog.format('revoke ops_astro_link_path from %I granted by %I', migrator,

@@ -79,7 +79,7 @@ async function joinedWhileWaiting(): Promise<void> {
           lines: change,
         }),
     );
-    await waitingOn(db.admin, 'transactionid', 'from public.live_record_links l');
+    await waitingOn(db.admin, 'transactionid', 'from public.contact_link_lock(');
     await inAlpha(async (tx) => await insertMembership(tx, personId));
     const before = await footprint();
     await holder.letGo();

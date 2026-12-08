@@ -9,13 +9,13 @@
 // them to keep each under the line limit.
 
 /**
- * Table grants: nothing on the table, every write and read on the view. The
+ * Table grants: nothing on the table; read, insert and delete on the view, whose updates go through definers. The
  * view runs as `ops_astro_link_path` under the table's row security, so it is
  * walked in its own case (`restricted-calls.test.ts`), not with the tables.
  */
 export const LIVE_LINK_GROUPS: readonly (readonly [string, string])[] = [
   ['', 'record_links'],
-  ['siud', 'live_record_links'],
+  ['sid', 'live_record_links'],
 ];
 
 /** The one view in the schema, the table it reads and the rows of it the view holds. */
@@ -34,7 +34,13 @@ export const LIVE_LINK_EXECUTES: readonly string[] = [
   'public.contact_link_history',
   'public.delete_record_links',
   'public.end_contact_link',
+  'public.contact_link_lock',
+  'public.contact_link_set_main',
+  'public.contact_link_set_role',
 ];
 
 /** A granted function answering a set: called with nulls, it answers no row. */
-export const SET_ANSWERS: readonly string[] = ['public.contact_link_history'];
+export const SET_ANSWERS: readonly string[] = [
+  'public.contact_link_history',
+  'public.contact_link_lock',
+];

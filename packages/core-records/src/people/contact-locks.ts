@@ -72,17 +72,18 @@ export async function lockContact(
     readonly revision: string;
     readonly data: Readonly<Record<string, unknown>>;
   }>(
-    `select l.id::text as link_id, l.is_main, l.role, p.display_name as name,
+    // The link is locked by contact_link_lock, as the app holds no UPDATE on the live view.
+    `select k.link_id::text as link_id, k.is_main, l.role, p.display_name as name,
             r.revision::text as revision, r.data
-       from public.live_record_links l
+       from public.contact_link_lock($2::uuid, $3::uuid) k
+       join public.live_record_links l on l.business_id = $1 and l.id = k.link_id
        join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
        join public.records r on r.business_id = l.business_id and r.id = l.to_record_id
         and r.deleted_at is null
        join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
         and t.key = 'person'
-      where l.business_id = $1 and l.link_type = 'contact' and l.from_record_id = $2::uuid
-        and l.to_record_id = $3::uuid and ${NOT_A_MEMBER}
-      for update of l, r, p`,
+      where ${NOT_A_MEMBER}
+      for update of r, p`,
     [tx.businessId, clientId, personId],
   );
   if (row === undefined || !(await stillOutsideTheTeam(tx, personId))) return undefined;

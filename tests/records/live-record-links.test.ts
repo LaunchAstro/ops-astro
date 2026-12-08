@@ -223,12 +223,15 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
     );
     expect(seen).toEqual([{ n: 0 }]);
     const written = await inAlpha(async (tx) => [
-      (
-        await tx.query(
-          `update public.live_record_links set role = 'Taken' where from_record_id = $1 returning id`,
-          [clientId],
-        )
-      ).length,
+      await tx.query(
+        'select public.contact_link_set_role(id, $2) as changed from public.live_record_links where from_record_id = $1',
+        [clientId, 'Taken'],
+      ),
+      await tx.query('select public.contact_link_set_main($1::uuid, null) as n', [clientId]),
+      await tx.query('select * from public.contact_link_lock($1::uuid, $2::uuid)', [
+        clientId,
+        kept,
+      ]),
       (
         await tx.query(
           'delete from public.live_record_links where from_record_id = $1 returning id',
@@ -239,7 +242,7 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
         [clientId, gone, kept],
       ]),
     ]);
-    expect(written).toEqual([0, 0, [{ n: 0 }]]);
+    expect(written).toEqual([[], [{ n: 0 }], [], 0, [{ n: 0 }]]);
     await expect(
       inAlpha(
         async (tx) =>

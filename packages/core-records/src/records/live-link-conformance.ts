@@ -59,6 +59,24 @@ const FUNCTIONS: readonly FunctionRule[] = [
     body: 'cf804a9cabc2bfe6275c745170423d3a',
     rule: "a contact link is ended only through end_contact_link, in the caller's business",
   },
+  {
+    name: 'contact_link_lock',
+    arguments: 'client_id uuid, person_id uuid',
+    body: '453c3e23acd991395a4d195a92773c6e',
+    rule: "a live contact link is locked only through contact_link_lock, in the caller's business",
+  },
+  {
+    name: 'contact_link_set_main',
+    arguments: 'client_id uuid, link_id uuid',
+    body: 'c9ce82a05cdde3354b3d2650b575a715',
+    rule: "a client's main contact is moved only through contact_link_set_main, in the caller's business",
+  },
+  {
+    name: 'contact_link_set_role',
+    arguments: 'link_id uuid, new_role text',
+    body: 'dbe80ba20b9db36a5330e67f534de4a5',
+    rule: "a contact link's role is set only through contact_link_set_role, in the caller's business",
+  },
 ];
 
 async function appRule(read: Read): Promise<readonly Finding[]> {
@@ -130,7 +148,8 @@ async function functionRules(read: Read): Promise<readonly Finding[]> {
             md5(p.prosrc) as body, pg_get_userbyid(p.proowner) as owner,
             p.prosecdef as definer, p.proconfig as config
        from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-      where n.nspname = 'public' and p.proname in ('contact_link_history', 'delete_record_links', 'end_contact_link')`,
+      where n.nspname = 'public' and p.proname = any ($1::text[])`,
+    [FUNCTIONS.map((each) => each.name)],
   );
   const byName = new Map(rows.map((row) => [row.name, row]));
   return FUNCTIONS.filter(
