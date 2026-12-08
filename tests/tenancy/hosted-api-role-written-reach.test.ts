@@ -6,8 +6,8 @@
 // refuses: a trigger on a table it writes with no grant on it (a partition, a
 // child, a view's base table, a rule's target, a cascade's target); a
 // foreign-key cascade, which writes as the referencing table's owner, whatever
-// runs there; and an expression index, which autovacuum's ANALYZE runs as the
-// table's owner. `hosted-api-role-owner-reach.test.ts` holds its other routes.
+// runs there; and an expression index or a range type's subtype difference,
+// which autovacuum's ANALYZE runs as the table's owner. `hosted-api-role-owner-reach.test.ts` holds its other routes.
 // Plain Postgres, with no API role, passes it.
 
 import { randomUUID } from 'node:crypto';
@@ -168,12 +168,20 @@ describe.skipIf(serverUrl === undefined)('API-role reach through what it writes'
        alter table R_s.y owner to anon; revoke all on R_s.y from anon`,
     ],
     [
-      "an expression index autovacuum runs as its table's owner",
-      'on a table an API role may insert into',
+      "a routine autovacuum's ANALYZE runs as its table's owner",
+      'an expression index, on a table an API role may insert into',
       `create schema R_s; grant usage on schema R_s to anon;
        create function R_s.i(int) returns int language sql immutable as 'select $1';
        create table R_s.t (id int); create index on R_s.t (R_s.i(id));
        grant insert on R_s.t to anon`,
+    ],
+    [
+      "a routine autovacuum's ANALYZE runs as its table's owner",
+      "a range type's subtype difference, on a table an API role may insert into",
+      `create schema R_s; grant usage on schema R_s to anon;
+       create function R_s.d(int, int) returns float8 language sql immutable as 'select ($1 - $2)::float8';
+       create type R_s.r as range (subtype = int, subtype_diff = R_s.d);
+       create table R_s.t (v R_s.r); grant insert on R_s.t to anon`,
     ],
     // kept from the indirect check, whose definer walk this check carries on
     [

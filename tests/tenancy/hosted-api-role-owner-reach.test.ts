@@ -4,8 +4,8 @@
 // on a hosted-shaped database (`hosted-shaped-database.ts`), through whose
 // rights things run, that `20261209000000_api_roles_written_reach_check.sql`
 // refuses: MAINTAIN, which runs a relation's routines as its owner, on a
-// relation whose owner reaches public (on a public relation, MAINTAIN is reach
-// itself); a definer whose owner reaches public only through a membership it
+// relation whose owner, or a partition's (REINDEX runs each as its own),
+// reaches public (on a public relation, MAINTAIN is reach itself); a definer whose owner reaches public only through a membership it
 // can't inherit (SET or ADMIN only); and a grant on a `pg_catalog` routine the
 // server withholds (`pg_read_binary_file` reads any table's data file).
 // `hosted-api-role-written-reach.test.ts` holds its routes through what an API
@@ -67,6 +67,13 @@ describe.skipIf(serverUrl === undefined)('API-role reach through whose rights ru
       'MAINTAIN on a relation',
       'for a role an API role is a member of',
       'create schema R_s; create table R_s.t (id int); grant maintain on R_s.t to R; grant R to anon',
+    ],
+    [
+      'MAINTAIN on a relation',
+      "for an API role, on a partitioned table whose partition's owner reaches public",
+      `create schema R_s; create table R_s.p (id int) partition by list (id);
+       create table R_s.p1 partition of R_s.p for values in (1);
+       alter table R_s.p owner to R; grant maintain on R_s.p to anon`,
     ],
     [
       'a security definer routine',
