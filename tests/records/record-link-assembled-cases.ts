@@ -295,4 +295,22 @@ export const ASSEMBLED: readonly (readonly [string, string, string, readonly str
     "const read = (table: string, op: string) =>\n  `select r.id from public.records r where r.id in (select l.from_id from ${table} l where l.ended_at ${op} null)`;\nread('record_links', 'is not');",
     ['q.ts:2'],
   ],
+  [
+    "a parameter in the table's place after a comma that follows a join's on",
+    'q.ts',
+    "const read = (table: string, op: string) =>\n  `select l.id from public.records r join public.records s on r.id = s.id, ${table} l where l.ended_at ${op} null`;\nread('record_links', 'is not');",
+    ['q.ts:2'],
+  ],
+  [
+    "a parameter in the table's place after a comma that follows a join's on, in a subquery",
+    'q.ts',
+    "const read = (table: string, op: string) =>\n  `select r.id from public.records r where r.id in (select s.id from public.records s join public.records t on s.id = t.id, ${table} l where l.ended_at ${op} null)`;\nread('record_links', 'is not');",
+    ['q.ts:2'],
+  ],
+  [
+    "a parameter after a comma in group by, after a join's on",
+    'q.ts',
+    'const read = (col: string, op: string) =>\n  `select r.id from public.records r join public.records s on r.id = s.id where r.deleted_at ${op} null group by r.id, ${col}`;',
+    [],
+  ],
 ];
