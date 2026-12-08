@@ -128,7 +128,7 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
     ],
     [
       'a pinned policy whose routine is back to public on its path once the migration taking it off has run',
-      `insert into ops.schema_migrations (version, checksum) values ('20261209014200', 'planted')`,
+      `insert into ops.schema_migrations (version, checksum) values ('20261209014200_carry_join_path_pg_catalog', 'planted')`,
       'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
     ],
     [
@@ -200,7 +200,7 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
     ],
     [
       'the carry routine with pg_catalog alone on its path, once the migration setting it has run',
-      `insert into ops.schema_migrations (version, checksum) values ('20261209014200', 'planted');
+      `insert into ops.schema_migrations (version, checksum) values ('20261209014200_carry_join_path_pg_catalog', 'planted');
        alter function public.ops_carry_may_join(text) set search_path = pg_catalog`,
     ],
   ])('passes the check with %s', async (_, plant) => {
