@@ -84,11 +84,11 @@ describe('a captured write is read by the table it targets', () => {
 
   it.each([
     ['S2702-1: a name that runs on through $', '$shadow'],
-    ['S2702-1: a name that runs on through a letter outside ASCII', '\u00e9'],
+    ['S2702-1: a name that runs on through a letter outside ASCII', '\u00E9'],
     ['S2702-2: the table used as a schema after a space', ' .shadow'],
     ['S2702-2: the table used as a schema', '.shadow'],
-    ['S2702-3: a no-break space inside the name', '\u00a0shadow'],
-    ['S2702-3: a zero-width no-break space inside the name', '\ufeffshadow'],
+    ['S2702-3: a no-break space inside the name', '\u00A0shadow'],
+    ['S2702-3: a zero-width no-break space inside the name', '\uFEFFshadow'],
     ['S2702-3: a line separator inside the name', '\u2028shadow'],
   ])('finds no write to the table in %s', (_name, tail) => {
     for (const [verb, table] of WRITTEN) {
