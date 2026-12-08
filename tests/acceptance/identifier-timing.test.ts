@@ -605,6 +605,12 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
         fabricated: () => ({ recordId: randomUUID(), contactRecordId: NO_CONTACT }),
       });
     }
+    // #2643: bravo's client record named in an alpha Xero contact paste.
+    byAda('record.set_external_id', 'recordId', f.clientId, (recordId) => ({
+      recordId,
+      sourceSystem: 'xero',
+      sourceId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+    }));
     byAda('delegation.revoke', 'delegationId', f.picked.delegationId, (delegationId) => ({
       delegationId,
     }));
@@ -811,11 +817,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 157 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 158 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(157);
-    expect(names).toHaveLength(157);
+    expect(new Set(names).size, 'distinct operations').toBe(158);
+    expect(names).toHaveLength(158);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

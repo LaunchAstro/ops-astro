@@ -81,6 +81,7 @@ import {
 } from './restricted-calls-callers.ts';
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
 import { CLIENT_RECORD_PREFIX_SEEDS } from './restricted-calls-client-records.ts';
+import { EXTERNAL_ID_PREFIX_SEEDS } from './restricted-calls-external-ids.ts';
 import { oneAtATime } from '../support/one-at-a-time.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -112,6 +113,8 @@ const SEED_PAGE_PARTY = randomUUID();
 const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   // #2642: a client's changed field; the journey edits no client's facts.
   ...CLIENT_RECORD_PREFIX_SEEDS,
+  // #2643: a client's Xero contact and its change; the journey pastes none.
+  ...EXTERNAL_ID_PREFIX_SEEDS,
   'public.person_identifiers': {
     person_id: randomUUID(),
     kind: 'email',

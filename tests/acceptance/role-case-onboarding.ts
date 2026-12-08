@@ -2,8 +2,9 @@
 //
 // The matrix's positive recipes for new client onboarding (C41-A): a client
 // record, an onboarding started on one, and a result on its first ready
-// step; a client record's facts changed (#2642); and a client's contact
-// brought back, ended and made main (#2644). Each is written through
+// step; a client record's facts changed (#2642); a client's contact
+// brought back, ended and made main (#2644); and its Xero contact pasted
+// (#2643). Each is written through
 // the commands by the caller the context posts as; a context that cannot
 // write one gets a fabricated identifier, which the recipe survives. Every
 // client takes a name of its own (one name per business). Reached from
@@ -85,6 +86,11 @@ export async function onboardingBody(
     case 'record.unlink':
     case 'record.set_main_contact':
       return { body: await clientContact(context, false) };
+    // #2643: a fresh client's Xero contact pasted; one contact maps to one client, so each its own.
+    case 'record.set_external_id':
+      return {
+        body: { recordId: await newClient(context), sourceSystem: 'xero', sourceId: randomUUID() },
+      };
     case 'onboarding.step_result':
       return {
         body: {

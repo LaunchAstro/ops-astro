@@ -32,6 +32,7 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'record.link': "a client's contact brought back, not a task",
   'record.unlink': "a client's contact ended, not a task",
   'record.set_main_contact': "a client's main contact, not a task",
+  'record.set_external_id': "a client's Xero contact on its record, not a task",
   'secret.set': 'a key held for a client or the business, not a task (C31)',
   // MP-14-10a: a client's standing mandates and graduation rows, not a task.
   'mandate.file': "a client's standing mandate, not a task",

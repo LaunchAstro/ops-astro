@@ -547,6 +547,15 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
           fields: { tier: 'G' },
         })),
       ],
+      // #2643: bravo's client record named in an alpha Xero contact paste.
+      [
+        'record.set_external_id',
+        pair('recordId', client, (recordId) => ({
+          recordId,
+          sourceSystem: 'xero',
+          sourceId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+        })),
+      ],
     ];
   };
 
