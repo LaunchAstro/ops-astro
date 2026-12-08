@@ -73,7 +73,7 @@ function racing(database: Database, before: () => Promise<void>): Database {
   });
 }
 
-describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
+describe.skipIf(serverUrl === undefined)('sign-in: the code step', () => {
   it('9. a password-only token for a login with a verified factor gets code with no business, the code answers an access token only, and then the business route answers the key', async () => {
     const { subject } = await withVerifiedFactor();
     const session = randomUUID();
@@ -111,8 +111,10 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
     const after = await post('business', upgraded);
     expect([after.status, after.body['key']]).toEqual([401, undefined]);
   });
+});
 
-  it('Sol proof, criterion 4: a standing refusal from the factor act, committed after the business was found, ends the half-made sign-in and signs it out once', async () => {
+describe.skipIf(serverUrl === undefined)('sign-in: the code step', () => {
+  it('a standing refusal from the factor act, committed after the business was found, ends the half-made sign-in and signs it out once', async () => {
     const { subject, personId } = await withVerifiedFactor();
     const session = randomUUID();
     const password = await tokenFor(subject, session);
@@ -141,7 +143,9 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
     const again = await post('business', password);
     expect([again.status, again.body['key']]).toEqual([401, undefined]);
   });
+});
 
+describe.skipIf(serverUrl === undefined)('sign-in: the code step', () => {
   it('9. a malformed aal2 claim, a wrong code and an extra body field open nothing', async () => {
     const { subject } = await withVerifiedFactor();
     const session = randomUUID();
@@ -163,7 +167,9 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
     expect(extra.text).not.toMatch(/alpha|bravo|accessToken/u);
     expect(await ended(session)).toBe(false);
   });
+});
 
+describe.skipIf(serverUrl === undefined)('sign-in: the code step', () => {
   it('11. a factor verified, a session ended or a membership ended on another connection before the business transaction is seen by it, with a stable control that opens once', async () => {
     // Control: nothing changes, it opens.
     const control = `control-${randomUUID()}`;
@@ -208,28 +214,33 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
     expect([out.status, out.body['key']]).toEqual([401, undefined]);
 
     // A factor verified first: the sign-in is asked for its code.
-    const later = `later-${randomUUID()}`;
-    await memberIn('alpha', later);
-    const enrolToken = await tokenFor(later);
-    const account = async (name: string, body: unknown): Promise<number> =>
-      (
-        await api.fetch(
-          new Request(`http://api.test${personPath('alpha', `/account/factor/${name}`)}`, {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', authorization: `Bearer ${enrolToken}` },
-            body: JSON.stringify(body),
-          }),
-        )
-      ).status;
-    expect(await account('enrol', {})).toBe(200);
-    const factorVerified = racingApi(async () => {
-      expect(await account('verify', { code: '123456' })).toBe(200);
-      await endingsBackdated(later);
-    });
-    const asked = await post('business', await tokenFor(later), {}, OWN_PAGES, '', factorVerified);
-    expect(asked.body).toEqual({ answer: 'code' });
+    await askedForCodeWhenFactorVerifiedFirst();
   });
 });
+
+/** Proof 11's last race: a factor verified on another connection first, so the sign-in is asked for its code. */
+async function askedForCodeWhenFactorVerifiedFirst(): Promise<void> {
+  const later = `later-${randomUUID()}`;
+  await memberIn('alpha', later);
+  const enrolToken = await tokenFor(later);
+  const account = async (name: string, body: unknown): Promise<number> =>
+    (
+      await api.fetch(
+        new Request(`http://api.test${personPath('alpha', `/account/factor/${name}`)}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${enrolToken}` },
+          body: JSON.stringify(body),
+        }),
+      )
+    ).status;
+  expect(await account('enrol', {})).toBe(200);
+  const factorVerified = racingApi(async () => {
+    expect(await account('verify', { code: '123456' })).toBe(200);
+    await endingsBackdated(later);
+  });
+  const asked = await post('business', await tokenFor(later), {}, OWN_PAGES, '', factorVerified);
+  expect(asked.body).toEqual({ answer: 'code' });
+}
 
 /** `database`, with `before` run once, committed, ahead of its `n`th business transaction. */
 function racingAt(database: Database, n: number, before: () => Promise<void>): Database {

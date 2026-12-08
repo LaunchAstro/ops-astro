@@ -40,7 +40,7 @@ const readInstallation = async (
 
 const NOT_FOUND = { status: 404, text: JSON.stringify({ code: 'NOT_FOUND' }) };
 
-describe.skipIf(serverUrl === undefined)('#1999 PR 1: the installation privacy policy', () => {
+describe.skipIf(serverUrl === undefined)('the installation privacy policy', () => {
   it('16. nothing published, a draft, the breach runbook, a partial pin and no pointer are one NOT_FOUND with no fallback', async () => {
     const { world } = harness;
     // Bravo publishes; alpha operates and has only a draft.
@@ -74,7 +74,9 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the installation privacy p
       ]);
     }
   });
+});
 
+describe.skipIf(serverUrl === undefined)('the installation privacy policy', () => {
   it('16. the policy is served signed out from the operating business only, and each business’s pinned link returns its own bytes', async () => {
     const { world } = harness;
     const alpha = await released({ document: 'data-handling', body: `alpha data ${randomUUID()}` });

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "sign-in when something changes mid-call (#2717): a sole share that lapses while the sign-in waits for the business keys gives no key and asks for no code, and an outage while abandon learns of a login in two businesses loses neither the ending nor its one report"
+}

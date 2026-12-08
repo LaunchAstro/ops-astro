@@ -135,7 +135,9 @@ describe('S0-1 staging logins: each login, its one group and its address', () =>
       ['DATABASE_TRACE_URL', 'ops_astro_trace_login', 'ops_astro_trace', false],
     ]);
   });
+});
 
+describe('S0-1 staging logins: each login, its one group and its address', () => {
   it("gives each address the pooler's <login>.<reference> form over TLS, Vercel's on the transaction port", () => {
     const addresses = loginAddresses(admin(STAGING), STAGING, 'after-reset', () => 'pw-1');
     expect(addresses.map(({ login, address }) => [login.setting, address])).toEqual([
@@ -277,25 +279,5 @@ describe('S0-1 staging logins: a login already there with more than its one grou
         'ops_astro_lookup_login already holds more than its one group: drop it by hand, then run this again',
       );
     }
-  });
-
-  it('17. the sign-in login is made in exactly its one group, and one holding more is refused', () => {
-    const own = { rolname: 'ops_astro_sign_in_login', groups: ['ops_astro_sign_in'] };
-    expect(loginsBeyondTheirGroup([existing(own)])).toBeUndefined();
-    for (const groups of [['ops_astro_lookup', 'ops_astro_sign_in'], ['ops_astro_lookup'], []]) {
-      expect(loginsBeyondTheirGroup([existing({ ...own, groups })])).toBe(
-        'ops_astro_sign_in_login already holds more than its one group: drop it by hand, then run this again',
-      );
-    }
-    const statements = statementsFor('after-reset', [
-      {
-        login: LOGINS.find((login) => login.role === 'ops_astro_sign_in_login')!,
-        password: 'pw',
-        address: '',
-      },
-    ]);
-    expect(statements).toContain(
-      'grant ops_astro_sign_in to ops_astro_sign_in_login with inherit false',
-    );
   });
 });

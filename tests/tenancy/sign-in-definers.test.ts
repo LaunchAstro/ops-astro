@@ -59,7 +59,7 @@ async function callAs(
   }
 }
 
-describe.skipIf(serverUrl === undefined)('#1999 PR 1: the sign-in definers', () => {
+describe.skipIf(serverUrl === undefined)('the sign-in definers', () => {
   it('6. every role but the sign-in role is denied the sign-in function, and every role but the application role the link-time function', async () => {
     // PUBLIC: a role holding nothing at all.
     const stranger = `stranger_${randomUUID().slice(0, 8)}`;
@@ -90,91 +90,24 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the sign-in definers', () 
       await world.db.admin.execute(`drop role ${stranger}`);
     }
     // As the application inside a business, the one boolean.
-    const held = await world.db.app.withBusiness(world.alpha, async (tx) =>
-      tx.query<{ readonly held: boolean }>(
-        `select public.login_address_held_elsewhere('nobody@example.test') as held`,
-      ),
+    const held = await world.db.app.withBusiness(
+      world.alpha,
+      async (tx) =>
+        await tx.query<{ readonly held: boolean }>(
+          `select public.login_address_held_elsewhere('nobody@example.test') as held`,
+        ),
     );
     expect(held).toEqual([{ held: false }]);
   });
+});
 
+describe.skipIf(serverUrl === undefined)('the sign-in definers', () => {
   it('7. the catalogue is exact: owner, definer, settings, access lists, the owner’s column grants and the caller’s three privileges', async () => {
-    const functions = await world.db.admin.execute<{
-      readonly signature: string;
-      readonly owner: string;
-      readonly definer: boolean;
-      readonly config: readonly string[];
-      readonly acl: readonly string[];
-    }>(
-      `select p.oid::regprocedure::text as signature, pg_get_userbyid(p.proowner) as owner,
-              p.prosecdef as definer, coalesce(p.proconfig, '{}') as config,
-              (select array_agg(pg_get_userbyid(a.grantee) || ':' || a.privilege_type order by 1)
-                 from aclexplode(p.proacl) a) as acl
-         from pg_proc p where p.oid in ($1::regprocedure, $2::regprocedure) order by 1`,
-      [SIGN_IN, LINK],
-    );
-    const config = ['search_path=pg_catalog, pg_temp', 'row_security=off'];
-    expect(functions).toEqual([
-      {
-        signature: 'login_address_held_elsewhere(text)',
-        owner: OWNER,
-        definer: true,
-        config,
-        acl: [`${OWNER}:EXECUTE`, 'ops_astro_app:EXECUTE'],
-      },
-      {
-        signature: 'ops.sign_in_businesses(text,text)',
-        owner: OWNER,
-        definer: true,
-        config,
-        acl: [`${OWNER}:EXECUTE`, `${CALLER}:EXECUTE`],
-      },
-    ]);
-
-    const columns = await world.db.admin.execute<{ readonly line: string }>(
-      `select pg_get_userbyid(acl.grantee) || ' ' || acl.privilege_type || ' ' ||
-              n.nspname || '.' || c.relname || '.' || a.attname as line
-         from pg_attribute a join pg_class c on c.oid = a.attrelid
-         join pg_namespace n on n.oid = c.relnamespace
-         cross join lateral aclexplode(a.attacl) acl
-        where a.attacl is not null and pg_get_userbyid(acl.grantee) in ($1, $2) order by 1`,
-      [OWNER, CALLER],
-    );
-    expect(columns.map((row) => row.line)).toEqual(
-      [
-        ...['business_id', 'provider', 'subject'].map((c) => `${OWNER} SELECT public.logins.${c}`),
-        ...['address', 'business_id', 'expires_at', 'state'].map(
-          (c) => `${OWNER} SELECT public.invitations.${c}`,
-        ),
-        ...['business_id', 'kind', 'person_id', 'review_state', 'value'].map(
-          (c) => `${OWNER} SELECT public.person_identifiers.${c}`,
-        ),
-        ...['active', 'business_id', 'person_id'].map(
-          (c) => `${OWNER} SELECT public.person_logins.${c}`,
-        ),
-        `${CALLER} INSERT ops.ended_provider_sessions.session_id`,
-        `${CALLER} SELECT ops.ended_provider_sessions.session_id`,
-      ].toSorted(),
-    );
+    expect(await definerCatalogue()).toEqual(EXPECTED_DEFINERS);
+    expect(await ownColumnGrants()).toEqual(EXPECTED_COLUMNS);
 
     // Nothing else, table-wide, for either; and neither is a member of anything nor has members.
-    const [shape] = await world.db.admin.execute<Record<string, unknown>>(
-      `select
-         (select count(*)::int from information_schema.role_table_grants
-           where grantee in ($1, $2)) as table_grants,
-         (select count(*)::int from pg_auth_members m
-           where m.member in ($1::regrole, $2::regrole)) as memberships,
-         (select count(*)::int from pg_auth_members m
-           where m.roleid = $1::regrole and (m.set_option or m.inherit_option)) as owner_members,
-         (select rolbypassrls and not rolcanlogin from pg_roles where rolname = $1) as owner_shape,
-         (select not rolbypassrls and not rolcanlogin from pg_roles where rolname = $2) as caller_shape,
-         has_table_privilege($1, 'public.logins', 'insert') or has_table_privilege($1, 'public.logins', 'update')
-           or has_table_privilege($1, 'public.logins', 'delete') as owner_writes,
-         pg_has_role('ops_astro_app', $1, 'SET') or pg_has_role('ops_astro_app', $2, 'SET')
-           or pg_has_role($3, $1, 'SET') or pg_has_role($3, $2, 'SET') as app_sets`,
-      [OWNER, CALLER, world.db.loginRole],
-    );
-    expect(shape).toEqual({
+    expect(await roleShape()).toEqual({
       table_grants: 0,
       memberships: 0,
       owner_members: 0,
@@ -185,22 +118,7 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the sign-in definers', () 
     });
 
     // A temporary table named like the login table redirects neither function.
-    const subject = `temp-only-${randomUUID()}`;
-    const found = await world.db.admin.transaction(async (execute) => {
-      await execute(
-        'create temporary table logins (business_id uuid, provider text, subject text) on commit drop',
-      );
-      await execute(`insert into pg_temp.logins values ($1, 'supabase', $2)`, [
-        world.alpha,
-        subject,
-      ]);
-      await execute(`set local role ${CALLER}`);
-      return await execute<{ readonly id: string }>(
-        'select id from unnest(ops.sign_in_businesses($1, $2)) as id',
-        ['supabase', subject],
-      );
-    });
-    expect(found).toEqual([]);
+    expect(await foundThroughATemporaryLogins()).toEqual([]);
   });
 
   it('18. the duplicate-login check lists a planted two-business subject and address with their keys, and nothing before', async () => {
@@ -232,3 +150,108 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the sign-in definers', () 
     ]);
   });
 });
+
+const CONFIG = ['search_path=pg_catalog, pg_temp', 'row_security=off'];
+
+/** Proof 7: the two definers as the catalogue must hold them. */
+const EXPECTED_DEFINERS = [
+  {
+    signature: 'login_address_held_elsewhere(text)',
+    owner: OWNER,
+    definer: true,
+    config: CONFIG,
+    acl: [`${OWNER}:EXECUTE`, 'ops_astro_app:EXECUTE'],
+  },
+  {
+    signature: 'ops.sign_in_businesses(text,text)',
+    owner: OWNER,
+    definer: true,
+    config: CONFIG,
+    acl: [`${OWNER}:EXECUTE`, `${CALLER}:EXECUTE`],
+  },
+];
+
+/** Proof 7: the owner's column reads and the caller's one column, and nothing else. */
+const EXPECTED_COLUMNS = [
+  ...['business_id', 'provider', 'subject'].map((c) => `${OWNER} SELECT public.logins.${c}`),
+  ...['address', 'business_id', 'expires_at', 'state'].map(
+    (c) => `${OWNER} SELECT public.invitations.${c}`,
+  ),
+  ...['business_id', 'kind', 'person_id', 'review_state', 'value'].map(
+    (c) => `${OWNER} SELECT public.person_identifiers.${c}`,
+  ),
+  ...['active', 'business_id', 'person_id'].map((c) => `${OWNER} SELECT public.person_logins.${c}`),
+  `${CALLER} INSERT ops.ended_provider_sessions.session_id`,
+  `${CALLER} SELECT ops.ended_provider_sessions.session_id`,
+].toSorted();
+
+/** The two definers as the catalogue holds them. */
+async function definerCatalogue(): Promise<unknown> {
+  const functions = await world.db.admin.execute<{
+    readonly signature: string;
+    readonly owner: string;
+    readonly definer: boolean;
+    readonly config: readonly string[];
+    readonly acl: readonly string[];
+  }>(
+    `select p.oid::regprocedure::text as signature, pg_get_userbyid(p.proowner) as owner,
+            p.prosecdef as definer, coalesce(p.proconfig, '{}') as config,
+            (select array_agg(pg_get_userbyid(a.grantee) || ':' || a.privilege_type order by 1)
+               from aclexplode(p.proacl) a) as acl
+       from pg_proc p where p.oid in ($1::regprocedure, $2::regprocedure) order by 1`,
+    [SIGN_IN, LINK],
+  );
+  return functions;
+}
+
+/** Every column grant held by the owner or the caller, one line each. */
+async function ownColumnGrants(): Promise<readonly string[]> {
+  const columns = await world.db.admin.execute<{ readonly line: string }>(
+    `select pg_get_userbyid(acl.grantee) || ' ' || acl.privilege_type || ' ' ||
+            n.nspname || '.' || c.relname || '.' || a.attname as line
+       from pg_attribute a join pg_class c on c.oid = a.attrelid
+       join pg_namespace n on n.oid = c.relnamespace
+       cross join lateral aclexplode(a.attacl) acl
+      where a.attacl is not null and pg_get_userbyid(acl.grantee) in ($1, $2) order by 1`,
+    [OWNER, CALLER],
+  );
+  return columns.map((row) => row.line);
+}
+
+/** The two roles' shape: table grants, memberships, members, flags, writes and sets. */
+async function roleShape(): Promise<unknown> {
+  const [shape] = await world.db.admin.execute<Record<string, unknown>>(
+    `select
+       (select count(*)::int from information_schema.role_table_grants
+         where grantee in ($1, $2)) as table_grants,
+       (select count(*)::int from pg_auth_members m
+         where m.member in ($1::regrole, $2::regrole)) as memberships,
+       (select count(*)::int from pg_auth_members m
+         where m.roleid = $1::regrole and (m.set_option or m.inherit_option)) as owner_members,
+       (select rolbypassrls and not rolcanlogin from pg_roles where rolname = $1) as owner_shape,
+       (select not rolbypassrls and not rolcanlogin from pg_roles where rolname = $2) as caller_shape,
+       has_table_privilege($1, 'public.logins', 'insert') or has_table_privilege($1, 'public.logins', 'update')
+         or has_table_privilege($1, 'public.logins', 'delete') as owner_writes,
+       pg_has_role('ops_astro_app', $1, 'SET') or pg_has_role('ops_astro_app', $2, 'SET')
+         or pg_has_role($3, $1, 'SET') or pg_has_role($3, $2, 'SET') as app_sets`,
+    [OWNER, CALLER, world.db.loginRole],
+  );
+  return shape;
+}
+
+/** The sign-in function's answer with a temporary `logins` table naming a subject. */
+async function foundThroughATemporaryLogins(): Promise<unknown> {
+  const subject = `temp-only-${randomUUID()}`;
+  const found = await world.db.admin.transaction(async (execute) => {
+    await execute(
+      'create temporary table logins (business_id uuid, provider text, subject text) on commit drop',
+    );
+    await execute(`insert into pg_temp.logins values ($1, 'supabase', $2)`, [world.alpha, subject]);
+    await execute(`set local role ${CALLER}`);
+    return await execute<{ readonly id: string }>(
+      'select id from unnest(ops.sign_in_businesses($1, $2)) as id',
+      ['supabase', subject],
+    );
+  });
+  return found;
+}

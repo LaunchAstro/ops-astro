@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// S0-1 staging logins, run for real (STAGING-PREP B3). The command runs
-// against a throwaway database whose admin login carries the pooler's
-// `<login>.<reference>` form, with the pooler's name sent to loopback
-// (`tests/support/pooler-at-loopback.mjs`), so nothing hosted is reached. The
-// pooler's own login mapping is not there, so each address is proved by its
-// bare login and password. Production's run (`--production`) goes last, by the
-// same admin renamed onto production's project, in this file because the logins
-// are the server's, shared by every database on it.
+// S0-1 staging logins, run for real (STAGING-PREP B3). The command runs against a throwaway
+// database whose admin login carries the pooler's `<login>.<reference>` form, with the pooler's
+// name sent to loopback (`tests/support/pooler-at-loopback.mjs`), so nothing hosted is reached. The
+// pooler's own login mapping is not there, so each address is proved by its bare login and
+// password. Production's run (`--production`) goes last, by the same admin renamed onto
+// production's project, in this file because the logins are the server's, shared by every database
+// on it.
 
 import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';

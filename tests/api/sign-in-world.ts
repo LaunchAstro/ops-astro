@@ -8,7 +8,7 @@
 // file opens its own; the hooks are called at module level under its skip.
 
 import { randomUUID } from 'node:crypto';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { createApi } from '../../apps/api/app.ts';
@@ -30,7 +30,7 @@ import {
   type World,
 } from '../acceptance/world.ts';
 import { signBearer, testSignIn } from '../support/sign-in.ts';
-import { gotrueQrSvg } from './gotrue-qr-svg.ts';
+import { GOOD, json, now, type Reply } from './sign-in-provider.ts';
 import {
   insertActor,
   insertLogin,
@@ -39,63 +39,7 @@ import {
   insertPerson,
 } from '../identity/fixture.ts';
 
-export const now = (): number => Math.floor(Date.now() / 1000);
-
-export type Reply = (request: IncomingMessage, response: ServerResponse) => void;
-
-export const json =
-  (status: number, value: unknown): Reply =>
-  (_request, response) => {
-    response.writeHead(status, { 'content-type': 'application/json' });
-    response.end(JSON.stringify(value));
-  };
-
-const signedOut: Reply = (_request, response) => {
-  response.writeHead(204);
-  response.end();
-};
-
-/** The stand-in provider's good answers: sign-out, and one authenticator factor. */
-export const GOOD: Readonly<Record<string, Reply>> = {
-  'POST /logout?scope=local': signedOut,
-  'POST /logout?scope=others': signedOut,
-  'POST /factors': json(200, {
-    id: 'factor-one',
-    type: 'totp',
-    totp: { qr_code: gotrueQrSvg(2000), secret: 'S', uri: 'otpauth://totp/x' },
-  }),
-  'POST /factors/factor-one/challenge': json(200, { id: 'challenge-one', type: 'totp' }),
-  'POST /factors/factor-one/verify': json(200, {
-    access_token: 'aal2-access-token',
-    refresh_token: 'refresh-token',
-    expires_in: 3600,
-  }),
-};
-
-/**
- * The factor verify as GoTrue answers it: the presented password token's own
- * claims, session id included, signed again at aal2 with the code's time.
- */
-export const UPGRADING: Reply = (request, response) => {
-  const [, payload = ''] = (request.headers.authorization ?? '')
-    .replace(/^Bearer /u, '')
-    .split('.');
-  const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
-    readonly amr?: readonly unknown[];
-  };
-  const answer = async (): Promise<void> => {
-    const token = await signBearer({
-      ...claims,
-      aal: 'aal2',
-      amr: [...(claims.amr ?? []), { method: 'totp', timestamp: now() }],
-    });
-    json(200, { access_token: token, refresh_token: 'refresh-token', expires_in: 3600 })(
-      request,
-      response,
-    );
-  };
-  void answer();
-};
+export { GOOD, json, now, UPGRADING, type Reply } from './sign-in-provider.ts';
 
 export interface Seen {
   readonly route: string;
@@ -152,7 +96,7 @@ export interface Posted {
 /** One POST to a session route, as the page sends it unless `headers` say otherwise. */
 export async function post(
   route: 'business' | 'factor' | 'abandon',
-  token: string | undefined,
+  token?: string,
   body: unknown = {},
   headers: Readonly<Record<string, string>> = OWN_PAGES,
   path = '',
@@ -264,7 +208,7 @@ export async function memberIn(
 
 /** The API under test, over `signInLookup` (the owner connection unless a case hands its own). */
 export function build(
-  signInLookup: Pick<AdminConnection, 'transaction'> | undefined,
+  signInLookup?: Pick<AdminConnection, 'transaction'>,
   database: Database = world.db.app,
 ): ReturnType<typeof createApi> {
   return createApi({

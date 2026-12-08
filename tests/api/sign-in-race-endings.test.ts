@@ -14,20 +14,11 @@
 // must refuse the token's very next call.
 
 import { randomUUID } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { endProviderSession } from '../../packages/core-records/src/identity/sessions.ts';
 import { advisoryLock } from '../../packages/core-records/src/tenancy/database.ts';
-import type { SignInLookup } from '../../packages/core-records/src/identity/sign-in.ts';
-import {
-  connect,
-  connectAsAdmin,
-  type AdminConnection,
-  type Database,
-  type TransactionQuery,
-} from '../../packages/core-records/src/tenancy/database.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { addClient } from '../commands/fixture.ts';
 import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
@@ -43,107 +34,19 @@ import {
   useSignInWorld,
   world,
 } from './sign-in-world.ts';
+import { POINTS, racedAt, type Point } from './sign-in-race-points.ts';
+import { racePools, useRacePools } from './sign-in-race-pools.ts';
 
 useSignInWorld('signinrace1');
+useRacePools();
 
 const LOGOUT = 'POST /logout?scope=local';
 
-const POINTS = [
-  'before the lookup',
-  'between the lookup and the business transaction',
-  'inside the business transaction after its resolution read',
-  'inside the business transaction before its key read',
-  'after the business transaction commits, before the answer',
-] as const;
-type Point = (typeof POINTS)[number];
-
-/** The API's own pools, so an ending on the world's connections never queues behind it. */
-let appPool: Database;
-let lookupPool: AdminConnection;
-
-beforeAll(() => {
-  if (serverUrl === undefined) return;
-  const admin = new URL(process.env['DATABASE_ADMIN_URL'] ?? process.env['DATABASE_URL'] ?? '');
-  admin.pathname = `/${world.db.name}`;
-  appPool = connect(world.db.appUrl, { max: 4 });
-  lookupPool = connectAsAdmin(admin.toString(), { max: 4 });
-});
-
-afterAll(async () => {
-  await appPool?.close();
-  await lookupPool?.close();
-});
-
-/** When the ending committed: before the sign-in's business transaction committed, or after it. */
-type Committed = 'before the sign-in committed' | 'after the sign-in committed';
-
-interface Raced {
-  readonly via: ReturnType<typeof build>;
-  /** Waits for the ending and says when it committed. Throws if it never ran or failed. */
-  readonly committed: () => Promise<Committed>;
-}
-
-/**
- * The real API, its sign-in step stopped once at `point` while `ending`
- * commits on another connection. An ending that waits on the sign-in (a lock
- * it holds) is let wait: after two seconds the sign-in goes on, and the ending
- * is counted as committed after it.
- */
-function racedAt(point: Point, ending: () => Promise<void>): Raced {
-  let pending: Promise<void> | undefined;
-  let finishedInside = false;
-  const fire = async (): Promise<void> => {
-    if (pending !== undefined) return;
-    pending = ending();
-    const first = await Promise.race([
-      pending.then(() => 'done' as const),
-      delay(2000).then(() => 'waiting' as const),
-    ]);
-    finishedInside = first === 'done' && point !== POINTS[4];
-  };
-  const lookup: SignInLookup = {
-    async transaction(run, options) {
-      if (point === POINTS[0]) await fire();
-      return await lookupPool.transaction(run, options);
-    },
-  };
-  const stopping = (tx: TransactionQuery): TransactionQuery => ({
-    businessId: tx.businessId,
-    savepoint: tx.savepoint,
-    async query<Row>(text: string, parameters?: readonly unknown[]) {
-      if (point === POINTS[3] && text.includes('select key from public.businesses')) await fire();
-      const rows = await tx.query<Row>(text, parameters);
-      if (point === POINTS[2] && text.includes('to_regclass(')) await fire();
-      return rows;
-    },
-  });
-  const database: Database = {
-    log: appPool.log,
-    close: async () => await Promise.resolve(),
-    async withBusiness(businessId, run, options) {
-      if (point === POINTS[1]) await fire();
-      const result = await appPool.withBusiness(
-        businessId,
-        async (tx) => await run(stopping(tx)),
-        options,
-      );
-      if (point === POINTS[4]) await fire();
-      return result;
-    },
-  };
-  return {
-    via: build(lookup, database),
-    async committed() {
-      if (pending === undefined) throw new Error(`the sign-in never reached "${point}"`);
-      await pending;
-      return finishedInside ? 'before the sign-in committed' : 'after the sign-in committed';
-    },
-  };
-}
-
 /** The bytes every refusal carries: a missing bearer's. */
-const refusalText = async (): Promise<string> =>
-  (await post('business', undefined, {}, OWN_PAGES, '', build(lookupPool, appPool))).text;
+const refusalText = async (): Promise<string> => {
+  const { app, lookup } = racePools();
+  return (await post('business', undefined, {}, OWN_PAGES, '', build(lookup, app))).text;
+};
 
 interface Target {
   readonly subject: string;
@@ -250,7 +153,7 @@ const ENDINGS: Readonly<Record<string, (target: Target) => Promise<void>>> = {
   },
 };
 
-describe.skipIf(serverUrl === undefined)('#2717 race: sign-in against an ending', () => {
+describe.skipIf(serverUrl === undefined)('sign-in race: sign-in against an ending', () => {
   it('control: the raced harness with an ending that changes nothing answers the key at every point', async () => {
     for (const point of POINTS) {
       // oxlint-disable-next-line no-await-in-loop
@@ -298,7 +201,9 @@ describe.skipIf(serverUrl === undefined)('#2717 race: sign-in against an ending'
       );
     });
   }
+});
 
+describe.skipIf(serverUrl === undefined)('sign-in race: sign-in against an ending', () => {
   for (const point of POINTS) {
     it(`3. a client login made a member in place, committed ${point}: admitted before and after, so admitted, and its session not ended`, async () => {
       const target = await client();
