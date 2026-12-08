@@ -18,6 +18,7 @@ import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { api, tokenFor } from '../api/sign-in-world.ts';
 
 export const GOTRUE = 'http://identity.invalid';
+const atProvider = (url: string): boolean => URL.canParse(url) && new URL(url).origin === GOTRUE;
 const nothing = (): void => {};
 
 /** `ms` of the clock, for a page left to settle. */
@@ -118,7 +119,7 @@ export function browser(people: readonly Person[]): Browser {
     refusedStatus: 400,
     fetch: async (input, init) => {
       const url = String(input);
-      const path = url.startsWith(GOTRUE) ? url.slice(GOTRUE.length) : url;
+      const path = atProvider(url) ? url.slice(GOTRUE.length) : url;
       const headers = new Headers(init?.headers);
       const omit = init?.credentials === 'omit';
       const cookies = omit
@@ -146,11 +147,11 @@ export function browser(people: readonly Person[]): Browser {
       }
       const other = insteads.findIndex((one) => one.matches(path));
       const by = other === -1 ? api.fetch : (insteads.splice(other, 1)[0]?.answer ?? api.fetch);
-      const response = url.startsWith(GOTRUE)
+      const response = atProvider(url)
         ? await grant(self, people, init)
         : await toApi(path, init, headers, cookies, jar, by);
       await held('answer');
-      if (url.startsWith(GOTRUE)) return response;
+      if (atProvider(url)) return response;
       keep(jar, response);
       answered.push({ path, status: response.status, text: await response.clone().text() });
       return response;
