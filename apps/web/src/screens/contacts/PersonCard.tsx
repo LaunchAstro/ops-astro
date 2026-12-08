@@ -122,6 +122,7 @@ function CardEdit(props: {
         scope={card.personId}
         lines={card.lines}
         draft={draft}
+        locked={props.write.busy}
         onChange={(key, value) => {
           setDraft((before) => ({ ...before, [key]: value }));
         }}

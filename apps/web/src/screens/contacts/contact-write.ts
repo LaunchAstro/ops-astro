@@ -2,8 +2,11 @@
 //
 // One contact write at a time, with its operation id kept per intent: an
 // attempt whose answer never came keeps its id, so sending the same thing
-// again replays on the server rather than writing twice. A known answer
-// (applied or refused) ends the attempt, and the next press is a new one.
+// again replays on the server rather than writing twice. Every such attempt
+// is kept, not only the last, so another command sent in between (Make main
+// on another card) never makes the first one's retry a new write. A known
+// answer (applied or refused) ends that attempt, and the next press is a new
+// one.
 
 import { useRef, useState } from 'react';
 import { isRefusal, isUnavailable, type CallResult } from '../../operations/client.ts';
@@ -35,12 +38,12 @@ export interface ContactWrite {
 export function useContactWrite(send: ContactSend, newOperationId: () => string): ContactWrite {
   const [busy, setBusy] = useState(false);
   const [because, setBecause] = useState<string | null>(null);
-  const attempt = useRef<{ readonly sent: string; readonly operationId: string } | null>(null);
+  // Each unanswered attempt's operation id, by what it sent.
+  const unanswered = useRef(new Map<string, string>());
   const write: ContactWrite['send'] = (name, body, done, expectedRevision) => {
     const sent = JSON.stringify([name, body, expectedRevision ?? null]);
-    const operationId =
-      attempt.current?.sent === sent ? attempt.current.operationId : newOperationId();
-    attempt.current = { sent, operationId };
+    const operationId = unanswered.current.get(sent) ?? newOperationId();
+    unanswered.current.set(sent, operationId);
     setBusy(true);
     setBecause(null);
     const settle = (answer: CallResult<unknown>): void => {
@@ -49,7 +52,7 @@ export function useContactWrite(send: ContactSend, newOperationId: () => string)
         setBecause(answer.because);
         return;
       }
-      attempt.current = null;
+      unanswered.current.delete(sent);
       if (isRefusal(answer)) {
         setBecause(describeRefusal(answer));
         return;

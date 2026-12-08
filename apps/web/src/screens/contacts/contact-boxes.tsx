@@ -24,11 +24,16 @@ const INPUT_TYPE: Readonly<Record<string, string>> = { email: 'email', phone: 't
 
 export type Draft = Readonly<Record<string, string>>;
 
-/** Every line's box, ids `contact-<scope>-<key>`, in the card's order. */
+/**
+ * Every line's box, ids `contact-<scope>-<key>`, in the card's order. While
+ * their write waits (`locked`) they take no typing, so the answer that closes
+ * them never drops text typed after the write left.
+ */
 export function ContactBoxes(props: {
   readonly scope: string;
   readonly lines: readonly CardLine[];
   readonly draft: Draft;
+  readonly locked: boolean;
   readonly onChange: (key: string, value: string) => void;
 }): ReactElement {
   return (
@@ -46,6 +51,7 @@ export function ContactBoxes(props: {
                 id={id}
                 type={INPUT_TYPE[line.key] ?? 'text'}
                 value={props.draft[line.key] ?? ''}
+                disabled={props.locked}
                 onChange={(event) => {
                   props.onChange(line.key, event.target.value);
                 }}

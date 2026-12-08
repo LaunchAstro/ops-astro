@@ -62,6 +62,7 @@ function AddContact(props: {
         scope="new"
         lines={props.lines}
         draft={draft}
+        locked={props.write.busy}
         onChange={(key, value) => {
           setDraft((before) => ({ ...before, [key]: value }));
         }}
