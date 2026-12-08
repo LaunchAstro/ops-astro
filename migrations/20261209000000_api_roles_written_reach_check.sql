@@ -16,13 +16,13 @@
 --   - #2696: MAINTAIN lets a role run REINDEX, ANALYZE, CLUSTER, VACUUM FULL
 --     and REFRESH MATERIALIZED VIEW, which run the relation's index and
 --     query routines as its owner (a routine falsely marked immutable can do
---     anything there); 20261208220000 does not count MAINTAIN as reach.
+--     anything there); 20261208220000 does not count MAINTAIN as reach. On
+--     PostgreSQL 17, GRANT ALL includes MAINTAIN, and a hosted project's
+--     storage service grants ALL on its own tables to the API roles.
 --   - #2701: a grant on a `pg_catalog` routine such as `pg_read_binary_file`
 --     reads any table's data file on disk, whatever the grants on the table.
 --
 -- This block refuses, where an API role exists:
---   - MAINTAIN for PUBLIC, an API role or a role one is a member of, on any
---     relation;
 --   - a grant on a `pg_catalog` routine to an API role or a role one is a
 --     member of, or to PUBLIC where the server did not start with one
 --     (`pg_init_privs`, else the default);
@@ -33,7 +33,9 @@
 --     on any of them counts; and MAINTAIN on a checked relation counts as
 --     reach;
 --   - a foreign-key cascade from what an API role writes, which writes a
---     table as an owner who reaches `public`, whatever that table runs.
+--     table as an owner who reaches `public`, whatever that table runs;
+--   - MAINTAIN for PUBLIC, an API role or a role one is a member of, on a
+--     relation whose owner reaches `public`, whatever that relation runs.
 -- The relations it checks, the owners that reach `public` and who may run a
 -- definer are read as 20261208220000 reads them. Its other checks ran at their
 -- own place and are not repeated here.
@@ -65,21 +67,6 @@ begin
 
   if api is not null then
     select array_agg(oid) into mig from pg_roles where rolname in (current_user, session_user);
-
-    -- MAINTAIN, for PUBLIC or an API role, on any relation
-    select c.oid::regclass::text || ' to '
-           || case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end
-      into hit
-      from pg_class c
-      cross join lateral aclexplode(c.relacl) a
-     where a.privilege_type = 'MAINTAIN'
-       and (a.grantee = 0
-            or exists (select 1 from unnest(api) x where pg_has_role(x, a.grantee, 'member')))
-     limit 1;
-    if hit is not null then
-      raise exception 'an API role may reach public through MAINTAIN on a relation'
-        using detail = hit;
-    end if;
 
     -- a pg_catalog routine granted to an API role, or to PUBLIC where the
     -- server started without that grant
@@ -271,10 +258,10 @@ begin
     -- operator's or type's support routine, and a type's input, output,
     -- receive or send routine. A cascade runs whatever the table it writes
     -- runs as that table's owner, so a role that sets one off runs as that
-    -- owner. The platform's superusers' definers and tables are its own, and
+    -- owner; so does a role that may maintain a relation. The platform's superusers' definers and tables are its own, and
     -- the two Realtime receive checks are authenticated's.
-    runs(role, fn, owner, via) as (
-      select r.oid, f.oid, f.proowner, null::text
+    runs(role, fn, owner, via, how) as (
+      select r.oid, f.oid, f.proowner, null::text, 'definer'
         from pg_proc f
         join pg_roles o on o.oid = f.proowner
         cross join pg_roles r
@@ -315,15 +302,23 @@ begin
                            union all select p.typanalyze from pg_type p
                            union all select p.typsubscript from pg_type p))
       union
-      select w.role, null::oid, w.runas, w.rel::regclass::text
+      select w.role, null::oid, w.runas, w.rel::regclass::text, 'cascade'
         from writes w join pg_roles o on o.oid = w.runas
-       where not (o.rolsuper and not o.oid = any (mig))),
+       where not (o.rolsuper and not o.oid = any (mig))
+      union
+      select r.oid, null::oid, c.relowner, c.oid::regclass::text, 'maintain'
+        from pg_class c
+        join pg_roles o on o.oid = c.relowner
+        cross join lateral aclexplode(c.relacl) a
+        join pg_roles r on not r.rolsuper and (a.grantee = 0 or pg_has_role(r.oid, a.grantee, 'member'))
+       where a.privilege_type = 'MAINTAIN'
+         and not (o.rolsuper and not o.oid = any (mig))),
     -- A role reaches public if it holds a privilege on one of those
     -- relations or a column of one (on a sequence, usage too; MAINTAIN
     -- included), or is a member of an owner above or of a role that reaches
     -- past the grants (a superuser, REPLICATION, a predefined role); so does
-    -- a role that may run a routine, or set off a cascade, that runs as a
-    -- role that reaches it.
+    -- a role that may run a routine, set off a cascade or maintain a
+    -- relation that runs as a role that reaches it.
     reach(role) as (
       select r.oid
         from pg_roles r
@@ -344,17 +339,21 @@ begin
                         and pg_has_role(r.oid, s.oid, 'member'))
       union
       select runs.role from runs join reach on reach.role = runs.owner)
-    select case when runs.via is null then 'a security definer routine'
-                else 'a foreign-key cascade run as its table''s owner' end,
-           case when runs.via is null
+    select case runs.how when 'definer' then 'a security definer routine'
+                         when 'cascade' then 'a foreign-key cascade run as its table''s owner'
+                         else 'MAINTAIN on a relation, run as its owner' end,
+           case runs.how when 'definer'
                 then format('%s may run %s, which runs as %s', r.rolname, runs.fn::regprocedure,
                             pg_get_userbyid(runs.owner))
-                else format('%s writes %s by a cascade, as %s', r.rolname, runs.via,
+                when 'cascade'
+                then format('%s writes %s by a cascade, as %s', r.rolname, runs.via,
+                            pg_get_userbyid(runs.owner))
+                else format('%s may maintain %s, as %s', r.rolname, runs.via,
                             pg_get_userbyid(runs.owner)) end
       into route, hit
       from runs join pg_roles r on r.oid = runs.role
      where runs.role = any (api) and runs.owner in (select role from reach)
-     order by runs.via nulls first
+     order by runs.how = 'definer' desc, runs.how
      limit 1;
     if hit is not null then
       raise exception 'an API role may reach public through %', route
