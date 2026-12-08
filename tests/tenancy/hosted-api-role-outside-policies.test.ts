@@ -154,9 +154,9 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
     ],
     [
       'a policy on a table owned by a role an API role is a member of, with no grant',
-      `create schema R_s; create table R_s.t (id int); alter table R_s.t owner to R;
-       grant R to anon; alter table R_s.t enable row level security;
-       create policy R_p on R_s.t using (true)`,
+      `create schema R_s; grant usage, create on schema R_s to R; set local role R;
+       create table R_s.t (id int); alter table R_s.t enable row level security;
+       create policy R_p on R_s.t using (true); reset role; grant R to anon`,
       'R_p on R_s.t, for ALL, to PUBLIC',
     ],
   ])('fails the check on %s', async (_, plant, hit) => {
