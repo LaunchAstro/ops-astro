@@ -155,10 +155,12 @@ describe.skipIf(serverUrl === undefined)('T04/M03: what a production operation s
       const text = runtime()
         .map((entry) => entry.text.toLowerCase())
         .join('\n');
-      expect(text).toMatch(/insert into records/u);
-      expect(text).toMatch(/insert into operations/u);
-      expect(text).toMatch(/insert into audit_events/u);
-      expect(text).toMatch(/update records/u);
+      // A command may name a table with its schema or without it (task.create's
+      // INSERT_TASK says `public.records`, #2690); either is the same write.
+      expect(text).toMatch(/\binsert into (?:public\.)?records\b/u);
+      expect(text).toMatch(/\binsert into (?:public\.)?operations\b/u);
+      expect(text).toMatch(/\binsert into (?:public\.)?audit_events\b/u);
+      expect(text).toMatch(/\bupdate (?:public\.)?records\b/u);
     });
   });
 
