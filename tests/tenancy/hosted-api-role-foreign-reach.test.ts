@@ -114,6 +114,24 @@ describe.skipIf(serverUrl === undefined)('API-role reach through foreign data', 
       `${TABLE}; create materialized view R_s.m as select id from R_s.ft with no data;
        grant select on R_s.m to anon`,
     ],
+    [
+      'a relation over a foreign table',
+      'a partitioned table with a foreign partition, that an API role may read',
+      `${SERVER}; create user mapping for current_user server R_srv options (user 'postgres');
+       create table R_s.p (id int) partition by list (id);
+       create foreign table R_s.p1 partition of R_s.p for values in (1) server R_srv
+         options (schema_name 'public', table_name 'businesses');
+       grant select on R_s.p to anon`,
+    ],
+    [
+      'a relation over a foreign table',
+      'a table with a foreign inheritance child, that an API role may delete from',
+      `${SERVER}; create user mapping for current_user server R_srv options (user 'postgres');
+       create table R_s.par (id int);
+       create foreign table R_s.kid () inherits (R_s.par) server R_srv
+         options (schema_name 'public', table_name 'businesses');
+       grant select, delete on R_s.par to anon`,
+    ],
   ])('fails the check through %s, %s', async (route, _, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(
       `an API role may reach public through ${route}`,
