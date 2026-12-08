@@ -7,9 +7,11 @@
 // Postgres runs with no check on who may run it (a trigger on a table an API
 // role may write, a range type's support function, an event trigger); a
 // table elsewhere a foreign key ties to a public table; a materialized view
-// built on a routine, or a foreign table, whose server may be this database; a routine a public routine's body calls, which no
-// dependency records; an operator; CREATE on a schema or the database; and a
-// definer's owner who reaches past the grants with a server-wide role.
+// built on a routine, or a foreign table, whose server may be this database,
+// or a table elsewhere one inherits; a routine a public routine's body calls,
+// which no dependency records; an operator; CREATE on a schema or the
+// database; and a definer's owner who reaches past the grants with a
+// server-wide role.
 
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -98,6 +100,21 @@ describe.skipIf(serverUrl === undefined)('API-role reach no grant or dependency 
       `create foreign data wrapper R_w; create server R_sv foreign data wrapper R_w;
        create schema R_s; create foreign table R_s.ft (id int) server R_sv;
        create view R_s.v as select * from R_s.ft; grant select on R_s.v to anon`,
+    ],
+    [
+      'a privilege naming it',
+      'on a view elsewhere over a table partitioned elsewhere with a foreign partition',
+      `create foreign data wrapper R_w; create server R_sv foreign data wrapper R_w;
+       create schema R_s; create table R_s.p (id int) partition by list (id);
+       create foreign table R_s.ft partition of R_s.p for values in (1) server R_sv;
+       create view R_s.v as select * from R_s.p; grant select on R_s.v to anon`,
+    ],
+    [
+      'a grant to PUBLIC',
+      'on a table elsewhere a foreign table inherits',
+      `create foreign data wrapper R_w; create server R_sv foreign data wrapper R_w;
+       create schema R_s; create table R_s.p (id int);
+       create foreign table R_s.ft () inherits (R_s.p) server R_sv; grant select on R_s.p to public`,
     ],
     [
       'membership in an owner',
