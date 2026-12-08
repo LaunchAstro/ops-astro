@@ -24,22 +24,13 @@ type Read = AdminConnection['execute'];
 const APP = 'ops_astro_app';
 const OWNER = 'ops_astro_link_path';
 
-/** `live_record_links` as `pg_get_viewdef` prints it. */
-const VIEW_DEFINITION = [
-  ' SELECT business_id,',
-  '    id,',
-  '    link_type,',
-  '    from_record_id,',
-  '    to_record_id,',
-  '    created_at,',
-  '    role,',
-  '    started_at,',
-  '    ended_at,',
-  '    ended_by_actor_id,',
-  '    is_main',
-  '   FROM record_links l',
-  '  WHERE (ended_at IS NULL);',
-].join('\n');
+/**
+ * md5 of `live_record_links` as `pg_get_viewdef` prints it: every column of
+ * `record_links` in table order, over that table aliased `l`, where
+ * `ended_at is null`. Kept as a digest, like the function bodies, so no product
+ * file names the table itself.
+ */
+const VIEW_DEFINITION = '42cd4f548223765852741d45af600e8a';
 
 interface FunctionRule {
   readonly name: string;
@@ -88,7 +79,7 @@ async function viewRule(read: Read): Promise<readonly Finding[]> {
     readonly owner: string;
     readonly options: readonly string[] | null;
   }>(
-    `select pg_get_viewdef(c.oid) as definition, pg_get_userbyid(c.relowner) as owner,
+    `select md5(pg_get_viewdef(c.oid)) as definition, pg_get_userbyid(c.relowner) as owner,
             c.reloptions as options
        from pg_class c join pg_namespace n on n.oid = c.relnamespace
       where n.nspname = 'public' and c.relname = 'live_record_links' and c.relkind = 'v'`,
