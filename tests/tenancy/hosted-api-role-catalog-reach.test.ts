@@ -180,6 +180,16 @@ describe.skipIf(serverUrl === undefined)('API-role reach through pg_catalog rela
       ['R_s.t reads pg_catalog.pg_authid'],
     ],
     [
+      'a rule elsewhere whose condition alone reads pg_statistic, doing nothing',
+      `create schema R_s; create table R_s.probe (relid oid, att int2);
+       create rule R_r as on insert to R_s.probe
+         where (select s.stavalues1::text from pg_catalog.pg_statistic s
+                 where s.starelid = new.relid and s.staattnum = new.att limit 1) is not null
+         do instead nothing;
+       grant usage on schema R_s to anon; grant insert on R_s.probe to anon`,
+      ['R_s.probe reads pg_catalog.pg_statistic'],
+    ],
+    [
       "a public view over pg_statistic's TOAST table",
       `do $d$ begin execute format('create view public.R_v as select chunk_id from %s',
          (select reltoastrelid::regclass from pg_class where oid = 'pg_catalog.pg_statistic'::regclass)); end $d$`,
