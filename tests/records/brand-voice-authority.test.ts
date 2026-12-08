@@ -4,7 +4,8 @@
 // Who may answer and read a client's brand voice questionnaire (#2715, spec #2712).
 // `questionnaire:write` is a client person's, on their own client: a teammate holding
 // `record:write` is refused, as is a person holding only `questionnaire:read`. An agent never
-// answers, on any route, and reads only inside a delegation minted for that client's record.
+// answers, on any route, and reads only inside a delegation minted for that client's record,
+// on its person's grant at that client.
 // Each refusal writes nothing. Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
@@ -27,6 +28,8 @@ import {
   asAgent,
   clientPerson,
   grantAtClient,
+  grantWide,
+  lapseGrant,
   questionnaire,
   said,
   voiceDelegation,
@@ -126,6 +129,28 @@ describe.skipIf(serverUrl === undefined)('an agent and a brand voice questionnai
     expect(outcome(read)).toEqual(OK);
     const detail = (read.body['detail'] ?? {}) as Record<string, unknown>;
     expect(detail['questionnaire']).toEqual(await answersOf(client.id));
+  });
+
+  it('an agent reads under a delegation whose person holds questionnaire:read at that client alone, and is narrowed at a client they hold nothing at', async () => {
+    const client = await freshClient('Voice Agent Party');
+    const other = await freshClient('Voice Agent Party Other');
+    const person = await clientPerson(client.id);
+    expect(
+      outcome(await answer(client.id, LINE, said('Party Read'), { token: person.token })),
+    ).toEqual(OK);
+    await grantAtClient(tia, client.id, 'questionnaire', 'read');
+    const wide = await grantWide(tia, 'questionnaire', 'read');
+    const mine = await voiceDelegation(client.id, 'voice_party', ['read'], tia.personId);
+    const theirs = await voiceDelegation(other.id, 'voice_party_other', ['read'], tia.personId);
+    await lapseGrant(wide);
+
+    const read = await asAgent('/questionnaire/get', { clientId: client.id }, mine);
+    expect(outcome(read)).toEqual(OK);
+    const detail = (read.body['detail'] ?? {}) as Record<string, unknown>;
+    expect(detail['questionnaire']).toEqual(await answersOf(client.id));
+    const refused = await asAgent('/questionnaire/get', { clientId: other.id }, theirs);
+    expect(outcome(refused)).toEqual({ status: 403, code: 'DELEGATION_NARROWED' });
+    expect(refused.text).not.toContain('"questionnaire"');
   });
 
   it("outside its delegation an agent reads nothing: another client's, a task's delegation, a standing credential", async () => {

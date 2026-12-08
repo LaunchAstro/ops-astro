@@ -5,9 +5,9 @@
 // person holding `questionnaire:write` at their own client saves an answer and reads it back
 // through `questionnaire.get`, and the client record read names the brand voice record. A
 // resend of one operation changes nothing; a second value replaces the first and the engine's
-// field change history keeps both. An invalid answer is refused naming its question and
-// writes nothing, and an archived client's answers read but do not change. Every name and
-// answer is made up.
+// field change history keeps both. An invalid answer, text Postgres cannot keep among them,
+// is refused naming its question, never repeating the value, and writes nothing; an archived
+// client's answers read but do not change. Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
@@ -32,6 +32,11 @@ import {
 useClientsWorld();
 
 const OK = { status: 200, code: 'ok' };
+/** A value no refusal may repeat, and the v5 tick-box, yes-or-no and scale questions. */
+const CANARY = 'opt_CANARY_PRIVATE_ANSWER';
+const TICK = 'q_7ae636034949';
+const YES_NO = 'q_358ebad9bb6a';
+const SCALE = 'q_5ff15c0dfb3e';
 const detail = (body: Record<string, unknown>): Record<string, unknown> =>
   (body['detail'] ?? {}) as Record<string, unknown>;
 
@@ -123,6 +128,39 @@ describe.skipIf(serverUrl === undefined)("a client's brand voice answers", () =>
       expect(await voiceCounts(client.id)).toEqual({ records: 0, links: 0 });
     },
   );
+
+  it.each([
+    ['a pick-one option', PICK, said(CANARY)],
+    ['a tick-box option', TICK, said([CANARY])],
+    ['a yes-or-no answer', YES_NO, said(CANARY)],
+    ['a scale answer', SCALE, said(CANARY)],
+  ])(
+    '%s that is refused names its question and never repeats the value sent',
+    async (_name, code, value) => {
+      const client = await freshClient('Voice Unechoed');
+      const person = await clientPerson(client.id);
+      const refused = await answer(client.id, code, value, { token: person.token });
+      expect(outcome(refused)).toEqual({ status: 422, code: 'VOICE_ANSWER_REFUSED' });
+      expect(refused.body['names']).toEqual([code]);
+      expect(refused.text).not.toContain(CANARY);
+    },
+  );
+
+  it.each([
+    ['a NUL in the main answer', said('Made-up\u0000Co')],
+    ['an unpaired high surrogate in the follow-up', said('Made-up Co', 'Half \uD800 a pair')],
+    ['a NUL in the note', said('Made-up Co', '', 'Note\u0000')],
+    ['an unpaired low surrogate in the main answer', said('Row \uDC00 alone')],
+  ])('%s is refused naming the question, and nothing is written', async (_name, value) => {
+    const client = await freshClient('Voice Unkept');
+    const person = await clientPerson(client.id);
+    const before = await voiceStored();
+    const refused = await answer(client.id, LINE, value, { token: person.token });
+    expect(outcome(refused)).toEqual({ status: 422, code: 'VOICE_ANSWER_REFUSED' });
+    expect(refused.body['names']).toEqual([LINE]);
+    expect(await voiceStored()).toEqual(before);
+    expect(await voiceCounts(client.id)).toEqual({ records: 0, links: 0 });
+  });
 
   it('an archived client: its answers read, and an answer is refused CLIENT_ARCHIVED writing nothing', async () => {
     const client = await freshClient('Voice Closed');

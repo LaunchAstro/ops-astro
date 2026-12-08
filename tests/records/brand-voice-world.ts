@@ -82,6 +82,26 @@ export async function clientPerson(
   return { ...made, token: await tokenFor(subject) };
 }
 
+/** A business-wide grant for a member of alpha; answers its id. */
+export async function grantWide(
+  who: unknown,
+  collection: string,
+  action: 'read' | 'write',
+): Promise<string> {
+  return await harness.world.db.app.withBusiness(
+    harness.world.alpha,
+    async (tx) => await grantTo(tx, member(who), action, undefined, false, collection),
+  );
+}
+
+/** A grant lapsed by its own row, with nothing else changed: no delegation is revoked. */
+export async function lapseGrant(grantId: string): Promise<void> {
+  await harness.world.db.admin.execute(
+    'update public.grants set revoked_at = greatest(now(), granted_at) where id = $1',
+    [grantId],
+  );
+}
+
 /** A party-scoped grant for a member of the business, at one client. */
 export async function grantAtClient(
   who: unknown,
@@ -205,19 +225,21 @@ export const historyOf = async (
   );
 
 /**
- * A `questionnaire:read` delegation from Ada to the world's agent, minted for one record
- * (a client's, or a task's) under its own purpose word. Answers the credential.
+ * A `questionnaire:read` delegation from Ada, or the person named, to the world's agent,
+ * minted for one record (a client's, or a task's) under its own purpose word. Answers the
+ * credential.
  */
 export async function voiceDelegation(
   recordId: string,
   purpose: string,
   actions: readonly ('read' | 'write')[] = ['read'],
+  delegatePersonId: string = String(harness.world.ada.personId),
 ): Promise<string> {
   const { world } = harness;
   return await world.db.app.withBusiness(world.alpha, async (tx) => {
     const minted = await mintDelegation(tx, {
       agentActorId: world.agent.actorId,
-      delegatePersonId: String(world.ada.personId),
+      delegatePersonId,
       mintedByActorId: String(world.ada.actorId),
       purpose,
       collections: ['questionnaire'],
