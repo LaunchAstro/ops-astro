@@ -144,6 +144,33 @@ describe.skipIf(serverUrl === undefined)('API-role reach through foreign data', 
        create policy R_p on R_s.t using ((select count(*) from R_s.ft) > 0);
        create view R_s.v as select k from R_s.t; grant select on R_s.v to anon`,
     ],
+    [
+      'USAGE on a foreign server',
+      'for a role that is not the migrating role, which may make its own user mapping at run time',
+      `${SERVER}; grant usage on foreign server R_srv to R`,
+    ],
+    [
+      'USAGE on a foreign server',
+      'that a role other than the migrating role owns',
+      `${SERVER}; alter server R_srv owner to R`,
+    ],
+    [
+      'USAGE on a foreign-data wrapper',
+      'for a role that is not the migrating role, which may make its own server',
+      `${SERVER}; grant usage on foreign data wrapper postgres_fdw to R`,
+    ],
+    [
+      'a dblink routine a role other than the migrating role may run',
+      'for PUBLIC, as dblink installs them',
+      `create schema R_s; create extension dblink schema R_s`,
+    ],
+    [
+      'a dblink routine a role other than the migrating role may run',
+      'for a role that is not the migrating role',
+      `create schema R_s; create extension dblink schema R_s;
+       revoke all on all functions in schema R_s from public;
+       grant execute on all functions in schema R_s to R`,
+    ],
   ])('fails the check through %s, %s', async (route, _, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(
       `an API role may reach public through ${route}`,
@@ -154,13 +181,14 @@ describe.skipIf(serverUrl === undefined)('API-role reach through foreign data', 
   it.each([
     ['a foreign table mapped for its owner only, with no API-role privilege', TABLE],
     [
-      'USAGE on a foreign server for a role no API role is a member of, with no user mapping',
-      `${SERVER}; grant usage on foreign server R_srv to R`,
-    ],
-    [
       'a view an API role may read over a table elsewhere that is not foreign',
       `${SERVER}; create table R_s.t (id int); create view R_s.v as select id from R_s.t;
        grant select on R_s.v to anon`,
+    ],
+    [
+      'dblink installed with its routines for the migrating role only',
+      `create schema R_s; create extension dblink schema R_s;
+       revoke all on all functions in schema R_s from public`,
     ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
