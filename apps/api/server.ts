@@ -273,6 +273,21 @@ export interface ComposedApi {
 }
 
 /**
+ * The admin connections a hosted function hands `composeApi`: the lookup's,
+ * and (#1999 PR 1) the sign-in login's (`ops_astro_sign_in`) at `signInUrl`.
+ * Unset, the three sign-in routes answer unavailable.
+ */
+export function adminConnections(
+  admin: AdminConnection,
+  signInUrl: string | undefined,
+  idleSeconds: number,
+): Pick<ApiConfig, 'admin' | 'signInLookup'> {
+  return signInUrl === undefined || signInUrl === ''
+    ? { admin }
+    : { admin, signInLookup: connectAsAdmin(signInUrl, { source: 'sign-in', idleSeconds }) };
+}
+
+/**
  * The served app, wired. No environment, no socket, no process: the caller
  * owns those, which is what lets a test build this twice over one database.
  */

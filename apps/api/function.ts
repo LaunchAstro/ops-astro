@@ -91,7 +91,7 @@ import {
   SWEEP_INTERVAL_MS,
 } from './recovery-entry.ts';
 import { HELD_ELSEWHERE } from './held-elsewhere.ts';
-import { composeApi, withLive } from './server.ts';
+import { adminConnections, composeApi, withLive } from './server.ts';
 
 type Settings = Readonly<Record<string, string | undefined>>;
 
@@ -131,16 +131,9 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
   const alerts = outboxAlerts(settings, databaseUrl, required);
   const database = connect(databaseUrl, { source: 'runtime' });
   const lookup = connectAsAdmin(lookupUrl, { source: 'lookup', idleSeconds: RUNTIME_IDLE_SECONDS });
-  // #1999 PR 1: the sign-in login (`ops_astro_sign_in`). Unset, the three sign-in routes answer unavailable.
-  const signInUrl = settings['DATABASE_SIGN_IN_URL'] ?? '';
-  const signInLookup =
-    signInUrl === ''
-      ? undefined
-      : connectAsAdmin(signInUrl, { source: 'sign-in', idleSeconds: RUNTIME_IDLE_SECONDS });
   const { app } = composeApi({
     database,
-    admin: lookup,
-    ...(signInLookup === undefined ? {} : { signInLookup }),
+    ...adminConnections(lookup, settings['DATABASE_SIGN_IN_URL'], RUNTIME_IDLE_SECONDS),
     ...withLive(settings, { issuer, keySetUrl }),
     providerKey: publishableKey(settings['SUPABASE_PUBLISHABLE_KEY']),
     keys,

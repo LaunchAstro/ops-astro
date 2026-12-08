@@ -82,85 +82,92 @@ const SESSION_RULE_CODES: ReadonlySet<string> = new Set([
 ]);
 
 export function mountSignInRoutes(api: Hono, options: SignInRouteOptions): void {
-  api.post(SIGN_IN_PATHS.business, async (context) => {
-    const attempt = await attemptOf(context, options);
-    if (attempt instanceof Response) return attempt;
-    const found = await findSignInBusiness(
-      attempt.lookup,
-      options.database,
-      attempt.presented,
-      'required',
-    );
-    if (found.found === 'business') return context.json({ answer: 'business', key: found.key });
-    if (found.found === 'code') return context.json({ answer: 'code' });
-    return await notFound(context, options, attempt, found);
-  });
+  api.post(SIGN_IN_PATHS.business, async (context) => await businessStep(context, options));
+  api.post(SIGN_IN_PATHS.factor, async (context) => await factorStep(context, options));
+  api.post(SIGN_IN_PATHS.abandon, async (context) => await abandonStep(context, options));
+}
 
-  api.post(SIGN_IN_PATHS.factor, async (context) => {
-    const attempt = await attemptOf(context, options);
-    if (attempt instanceof Response) return attempt;
-    const body = await readObject(context);
-    if (body === undefined)
-      return refuse(context, refuseCommand('COMMAND_BODY_INVALID', [], [OBJECT]));
-    const { factors } = options;
-    if (factors === undefined) return unavailable(context);
-    const found = await findSignInBusiness(
-      attempt.lookup,
-      options.database,
-      attempt.presented,
-      'enrolling',
-    );
-    if (found.found !== 'business') return await notFound(context, options, attempt, found);
-    // The existing act, unchanged, in the one business: its locks, code rows and audit.
-    const verified = await verifySecondFactor(
-      {
-        database: options.database,
-        businessId: found.businessId,
-        presented: attempt.presented,
-        accessToken: attempt.token,
-      },
-      body,
-      factors,
-    );
-    if (isCommandRefusal(verified)) {
-      if (!STANDING_CODES.has(verified.code)) {
-        return refuse(context, refuseCommand(verified.code, [], verified.fixes));
-      }
-      // The standing changed between the business found and the code act: nowhere to go now,
-      // so the half-made sign-in ends as the business step ends it, unless the session rule judged.
-      const end = !SESSION_RULE_CODES.has(verified.code);
-      return await notFound(context, options, attempt, {
-        found: 'none',
-        end,
-        twoBusinesses: false,
-      });
-    }
-    // The upgraded token alone: no business, factor or session field leaves.
-    return context.json({ accessToken: verified.accessToken });
-  });
+/** `business`: the login's one business, admitted there; its key, or `code` for a factor still to give. */
+async function businessStep(context: Context, options: SignInRouteOptions): Promise<Response> {
+  const attempt = await attemptOf(context, options);
+  if (attempt instanceof Response) return attempt;
+  const found = await findSignInBusiness(
+    attempt.lookup,
+    options.database,
+    attempt.presented,
+    'required',
+  );
+  if (found.found === 'business') return context.json({ answer: 'business', key: found.key });
+  if (found.found === 'code') return context.json({ answer: 'code' });
+  return await notFound(context, options, attempt, found);
+}
 
-  api.post(SIGN_IN_PATHS.abandon, async (context) => {
-    context.header('cache-control', 'private, no-store');
-    if (!fromOwnPages(context.req)) return refuse(context, CROSS_SITE());
-    const token = bearerOf(context.req);
-    // Nothing verified is nothing to end, and the page's cleanup is never refused.
-    if (token === undefined) return context.json({ ok: true });
-    const presented = await options.verify(context.req);
-    if (presented === 'unavailable') return unavailable(context);
-    if (typeof presented !== 'object' || presented === null) return context.json({ ok: true });
-    if (presented.sessionId === undefined) return context.json({ ok: true });
-    const lookup = options.signInLookup;
-    if (lookup === undefined) return unavailable(context);
-    let ending: ProvisionalEnding;
-    try {
-      ending = await endProvisionalSession(lookup, presented);
-    } catch {
-      // Nothing claimed: the page may send it again.
-      return unavailable(context);
+/** `factor`: the code act in the one business, answering the upgraded token alone. */
+async function factorStep(context: Context, options: SignInRouteOptions): Promise<Response> {
+  const attempt = await attemptOf(context, options);
+  if (attempt instanceof Response) return attempt;
+  const body = await readObject(context);
+  if (body === undefined)
+    return refuse(context, refuseCommand('COMMAND_BODY_INVALID', [], [OBJECT]));
+  const { factors } = options;
+  if (factors === undefined) return unavailable(context);
+  const found = await findSignInBusiness(
+    attempt.lookup,
+    options.database,
+    attempt.presented,
+    'enrolling',
+  );
+  if (found.found !== 'business') return await notFound(context, options, attempt, found);
+  // The existing act, unchanged, in the one business: its locks, code rows and audit.
+  const verified = await verifySecondFactor(
+    {
+      database: options.database,
+      businessId: found.businessId,
+      presented: attempt.presented,
+      accessToken: attempt.token,
+    },
+    body,
+    factors,
+  );
+  if (isCommandRefusal(verified)) {
+    if (!STANDING_CODES.has(verified.code)) {
+      return refuse(context, refuseCommand(verified.code, [], verified.fixes));
     }
-    if (ending.ended) await afterEnding(options, token, ending);
-    return context.json({ ok: true });
-  });
+    // The standing changed between the business found and the code act: nowhere to go now,
+    // so the half-made sign-in ends as the business step ends it, unless the session rule judged.
+    const end = !SESSION_RULE_CODES.has(verified.code);
+    return await notFound(context, options, attempt, {
+      found: 'none',
+      end,
+      twoBusinesses: false,
+    });
+  }
+  // The upgraded token alone: no business, factor or session field leaves.
+  return context.json({ accessToken: verified.accessToken });
+}
+
+/** `abandon`: the page's cleanup, ending the verified token's half-made session. */
+async function abandonStep(context: Context, options: SignInRouteOptions): Promise<Response> {
+  context.header('cache-control', 'private, no-store');
+  if (!fromOwnPages(context.req)) return refuse(context, CROSS_SITE());
+  const token = bearerOf(context.req);
+  // Nothing verified is nothing to end, and the page's cleanup is never refused.
+  if (token === undefined) return context.json({ ok: true });
+  const presented = await options.verify(context.req);
+  if (presented === 'unavailable') return unavailable(context);
+  if (typeof presented !== 'object' || presented === null) return context.json({ ok: true });
+  if (presented.sessionId === undefined) return context.json({ ok: true });
+  const lookup = options.signInLookup;
+  if (lookup === undefined) return unavailable(context);
+  let ending: ProvisionalEnding;
+  try {
+    ending = await endProvisionalSession(lookup, presented);
+  } catch {
+    // Nothing claimed: the page may send it again.
+    return unavailable(context);
+  }
+  if (ending.ended) await afterEnding(options, token, ending);
+  return context.json({ ok: true });
 }
 
 /**
