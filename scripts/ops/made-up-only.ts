@@ -79,11 +79,12 @@ const SPECIAL: Readonly<Record<string, string>> = {
        and not (n.nspname = 'ops_astro_made_up' and p.proname in ('note', 'protect', 'watch'))
        and r.oid <> ${OWNER} and not (r.rolname = 'supabase_admin' and r.rolsuper)
        and not (r.rolname = 'ops_astro_sign_in_owner' and not r.rolsuper
-         and p.oid in (to_regprocedure('ops.sign_in_businesses(text,text)'),
-                       to_regprocedure('public.login_address_held_elsewhere(text)'))
+         and p.oid = any (array_remove(array[to_regprocedure('ops.sign_in_businesses(text,text)'),
+               to_regprocedure('public.login_address_held_elsewhere(text)')]::oid[], null))
          and p.provolatile <> 'v' and p.prolang = (select oid from pg_language where lanname = 'sql')
          and not pg_has_role(r.oid, ${OWNER}, 'member') and not exists (select from (${GUARDED}) g
-           where has_table_privilege(r.oid, g.oid, 'INSERT,UPDATE,DELETE,TRUNCATE')))
+           where has_table_privilege(r.oid, g.oid, 'INSERT,UPDATE,DELETE,TRUNCATE')
+              or has_any_column_privilege(r.oid, g.oid, 'INSERT,UPDATE')))
        and (r.rolbypassrls or r.rolsuper or pg_has_role(r.oid, ${OWNER}, 'member')))`,
   // The name is split in this text, so another preflight's last query is not a match.
   'the seed tag is readable in another session': `exists (select from pg_stat_activity
