@@ -405,33 +405,21 @@ export async function mintChildDelegation(
   return await mintUnder(tx, held.value, request, keys);
 }
 
+export type PickupMintRequest = ChildMintRequest & {
+  readonly delegatePersonId: string;
+  readonly mintedByActorId: string;
+  /** The task the claimed work is on, which must be the launch's own. */
+  readonly taskId: string;
+};
+
 /**
- * The pickup's delegation under a taken launch's (#2178): a child of the
- * launch's, so a revocation or lapse of the launch ends the run with it. It is
- * the launch's own work, not a hand-off to a helper, so it asks no `run:write`
- * of the parent; it is strictly narrower, on the parent's person, authoriser
- * and task, and ends no later than the parent. Its collections are those
- * asked that the launch carries; the person who approved the plan must be the
- * one who launched it, whose authority the lease is judged on.
+ * What a pickup is refused against its launch, read: another task, another
+ * person or authoriser, a launch that is itself a child, or a later end.
  */
-export async function mintPickupChild(
-  tx: TenantQuery,
-  parentId: string,
-  request: ChildMintRequest & {
-    readonly delegatePersonId: string;
-    readonly mintedByActorId: string;
-    /** The task the claimed work is on, which must be the launch's own. */
-    readonly taskId: string;
-  },
-  keys: CredentialKeysDecision = configuredCredentialKeys(),
-): Promise<DelegationDecision<MintedDelegation>> {
-  // As asked, before the launch's collections narrow it (Sol S2655-2): a pair
-  // no agent may hold is refused, never quietly dropped.
-  const asked = refusedAsAsked(request.collections, request.actions);
-  if (asked !== undefined) return asked;
-  const held = await parentStanding(tx, parentId, 'for share');
-  if (!held.ok) return held;
-  const parent = held.value;
+function pickupRefusedUnder(
+  parent: Delegation,
+  request: PickupMintRequest,
+): DelegationDecision<never> | undefined {
   if (parent.purposeScope.id !== request.taskId) {
     return refuse(
       'DELEGATION_OUT_OF_PURPOSE',
@@ -456,6 +444,33 @@ export async function mintPickupChild(
       'take the launch again, or ask the owner to launch it again',
     );
   }
+  return undefined;
+}
+
+/**
+ * The pickup's delegation under a taken launch's (#2178): a child of the
+ * launch's, so a revocation or lapse of the launch ends the run with it. It is
+ * the launch's own work, not a hand-off to a helper, so it asks no `run:write`
+ * of the parent; it is strictly narrower, on the parent's person, authoriser
+ * and task, and ends no later than the parent. Its collections are those
+ * asked that the launch carries; the person who approved the plan must be the
+ * one who launched it, whose authority the lease is judged on.
+ */
+export async function mintPickupChild(
+  tx: TenantQuery,
+  parentId: string,
+  request: PickupMintRequest,
+  keys: CredentialKeysDecision = configuredCredentialKeys(),
+): Promise<DelegationDecision<MintedDelegation>> {
+  // As asked, before the launch's collections narrow it (Sol S2655-2): a pair
+  // no agent may hold is refused, never quietly dropped.
+  const asked = refusedAsAsked(request.collections, request.actions);
+  if (asked !== undefined) return asked;
+  const held = await parentStanding(tx, parentId, 'for share');
+  if (!held.ok) return held;
+  const parent = held.value;
+  const under = pickupRefusedUnder(parent, request);
+  if (under !== undefined) return under;
   const collections = request.collections.filter((name) => parent.collections.includes(name));
   if (collections.length === 0) {
     return refuse(
