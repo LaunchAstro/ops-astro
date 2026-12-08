@@ -9,6 +9,7 @@
 // contract: the API roles hold nothing on a `public` table or sequence, and no
 // `public` function names them, except the two Realtime receive checks, which
 // Realtime evaluates as `authenticated`. Objects made later start with nothing.
+// Reach that names no API role is `hosted-api-role-reach.test.ts`'s (#2678).
 //
 // The application reaches its tables through its own roles, never an API role;
 // its writes are asked again here after the revoke.
@@ -16,41 +17,12 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { migrate } from '../../packages/core-records/src/tenancy/migrate.ts';
-import {
-  createEmptyDatabase,
-  databaseUrlFromEnvironment,
-  type EmptyDatabase,
-} from '../support/fresh-database.ts';
+import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
 import { insertBusiness } from '../identity/fixture.ts';
+import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 import { classify, describeOutcome } from './restricted-calls-cases.ts';
 
-const SHIM = readFileSync(new URL('../support/realtime-shim.sql', import.meta.url), 'utf8');
-
 const API_ROLES = ['anon', 'authenticated', 'service_role'] as const;
-
-/** As a hosted project has them, made where absent like the shim's `authenticated`. */
-const HOSTED_ROLES = `
-do $$
-declare
-  api_role text;
-begin
-  foreach api_role in array array['anon', 'service_role'] loop
-    begin
-      if not exists (select 1 from pg_roles where rolname = api_role) then
-        execute format('create role %I login', api_role);
-      end if;
-    exception
-      when duplicate_object or unique_violation then null;
-    end;
-  end loop;
-end;
-$$;
-grant usage on schema public to anon, authenticated, service_role;
-alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
-`;
 
 /** The only API-role grants the contract names: the Realtime receive checks. */
 const KEPT = ['ops_carry_may_join(text) authenticated', 'ops_live_may_receive(text) authenticated'];
@@ -87,20 +59,7 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
   let tables: readonly string[];
 
   beforeAll(async () => {
-    db = await createEmptyDatabase({ part: 'hosted_api_grants' });
-    await db.admin.transaction(async (execute) => {
-      await execute(SHIM);
-      await execute(HOSTED_ROLES);
-      // The defaults are live before any migration: a table made now is the API roles'.
-      await execute('create table public.hosted_default_probe (id int)');
-      const [probe] = await execute<{ ok: boolean }>(
-        `select bool_and(has_table_privilege(r, 'public.hosted_default_probe', 'truncate')) as ok
-           from unnest(array['anon', 'authenticated', 'service_role']) as r`,
-      );
-      if (probe?.ok !== true) throw new Error('the hosted defaults are not in place');
-      await execute('drop table public.hosted_default_probe');
-    });
-    await migrate(db.admin, 'migrations');
+    db = await createHostedShapedDatabase('hosted_api_grants');
     tables = (
       await db.admin.execute<{ name: string }>(
         `select c.oid::regclass::text as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
