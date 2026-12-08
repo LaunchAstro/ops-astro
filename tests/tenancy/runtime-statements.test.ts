@@ -60,6 +60,57 @@ function transactions(entries: readonly RecordedStatement[]): readonly RecordedS
   return found;
 }
 
+/** The writes the task commands make: a verb and the table it writes. */
+const WRITTEN = [
+  ['insert into', 'records'],
+  ['insert into', 'operations'],
+  ['insert into', 'audit_events'],
+  ['update', 'records'],
+] as const;
+
+/**
+ * A character that carries a PostgreSQL identifier on: an ASCII letter, a
+ * digit, `_`, `$`, or any character outside ASCII (scan.l's ident_cont).
+ * Nothing of a name may come before a matched verb.
+ */
+const IDENT = String.raw`[A-Za-z0-9_$]|[^\x00-\x7F]`;
+
+/**
+ * What may follow a written table's name in these statements: whitespace, the
+ * column list's `(`, or the end of the text. An allow-list, so `$`, `é` and a
+ * schema's `.` all leave the name another table's (S2702-1, S2702-2).
+ */
+const AFTER_TABLE = String.raw`(?=[\s(]|$)`;
+
+/**
+ * Each write, matched by its table with or without its schema: a command may
+ * name it either way (task.create's INSERT_TASK says `public.records`, #2690).
+ */
+const WRITES: readonly RegExp[] = WRITTEN.map(
+  ([verb, table]) => new RegExp(`(?<!${IDENT})${verb} (?:public\\.)?${table}${AFTER_TABLE}`, 'u'),
+);
+
+describe('the write matchers', () => {
+  it('match each write to its table, with or without its schema', () => {
+    for (const [at, [verb, table]] of WRITTEN.entries()) {
+      expect(WRITES[at]?.test(`${verb} ${table} (id)`)).toBe(true);
+      expect(WRITES[at]?.test(`${verb} public.${table}\n  (id)`)).toBe(true);
+      expect(WRITES[at]?.test(`${verb} public.${table}`)).toBe(true);
+    }
+  });
+
+  it('match no other table, whose name runs on past it', () => {
+    for (const [at, [verb, table]] of WRITTEN.entries()) {
+      for (const tail of ['$shadow', 'é', '·', '_shadow', '2', '.shadow']) {
+        expect(WRITES[at]?.test(`${verb} ${table}${tail} (id)`), `${table}${tail}`).toBe(false);
+        expect(WRITES[at]?.test(`${verb} public.${table}${tail} (id)`), `${table}${tail}`).toBe(
+          false,
+        );
+      }
+    }
+  });
+});
+
 describe.skipIf(serverUrl === undefined)('T04/M03: what a production operation sends', () => {
   let db: FreshDatabase;
   let app: Database;
@@ -155,10 +206,7 @@ describe.skipIf(serverUrl === undefined)('T04/M03: what a production operation s
       const text = runtime()
         .map((entry) => entry.text.toLowerCase())
         .join('\n');
-      expect(text).toMatch(/insert into records/u);
-      expect(text).toMatch(/insert into operations/u);
-      expect(text).toMatch(/insert into audit_events/u);
-      expect(text).toMatch(/update records/u);
+      for (const write of WRITES) expect(text).toMatch(write);
     });
   });
 
