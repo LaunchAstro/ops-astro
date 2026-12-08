@@ -261,8 +261,8 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same fifty-nine reads', () => {
-    expect(READS).toHaveLength(59);
+  it('names the same sixty reads', () => {
+    expect(READS).toHaveLength(60);
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 
