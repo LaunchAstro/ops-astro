@@ -127,6 +127,16 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
     ],
     [
+      'a pinned policy whose routine is back to public on its path once the migration taking it off has run',
+      `insert into ops.schema_migrations (version, checksum) values ('20261209014200', 'planted')`,
+      'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
+      'a pinned policy whose routine has public on its path, run where the migration ledger is unreadable',
+      `set local session authorization R`,
+      'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
       "a pinned policy whose routine's callee was replaced",
       `create or replace function ops.session_refusal(subject text, session uuid, signed_in bigint,
            aal2 boolean, factor_asked boolean, judge_limit boolean) returns text
@@ -188,14 +198,24 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       'the carry routine with pg_catalog alone on its path, as a later migration sets it',
       `alter function public.ops_carry_may_join(text) set search_path = pg_catalog`,
     ],
+    [
+      'the carry routine with pg_catalog alone on its path, once the migration setting it has run',
+      `insert into ops.schema_migrations (version, checksum) values ('20261209014200', 'planted');
+       alter function public.ops_carry_may_join(text) set search_path = pg_catalog`,
+    ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
   });
 
   it('passes the check as a migrating role that is not a superuser, as hosted postgres is', async () => {
-    await expect(runCheck(db, 'set local session authorization R')).rejects.toThrow(
-      /^the migration ran$/u,
-    );
+    await expect(
+      runCheck(
+        db,
+        // hosted postgres owns ops and so reads its migration ledger
+        `grant usage on schema ops to R; grant select on ops.schema_migrations to R;
+         set local session authorization R`,
+      ),
+    ).rejects.toThrow(/^the migration ran$/u);
   });
 
   it('passes the check on the migrated database, leaving search_path as found', async () => {
