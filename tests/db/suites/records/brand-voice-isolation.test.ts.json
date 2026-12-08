@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2715 brand-voice isolation: two businesses and two clients with one grant each, plus a same-business wrong client: through questionnaire.get and questionnaire.answer, on the person route and the command line, nothing of the other is read, listed, counted or changed, and a foreign client answers as an id naming nothing."
+}
