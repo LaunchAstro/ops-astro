@@ -131,6 +131,8 @@ it('G4: of the routes named for a worker or a service, only the service.list com
     ...named('services/list'),
     ...named('worker/list'),
     ...named('record/service_list'),
+    // The command's own two paths, by any method but POST (S2802-1).
+    ...named('service/list').map((route) => route.replace(/^POST /u, 'GET ')),
     'GET /api/service/list',
     'ALL /api/b/:businessKey/service/*',
     'POST /api/b/:businessKey/service/list/extra',
