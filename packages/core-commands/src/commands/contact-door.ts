@@ -30,6 +30,7 @@ import {
   refuseCommand,
 } from '../../../core-records/src/index.ts';
 import type { CommandRefusal, TenantQuery } from '../../../core-records/src/index.ts';
+import { ONE_LINK_TARGET } from './operands.ts';
 
 type Body = Readonly<Record<string, unknown>>;
 
@@ -59,12 +60,6 @@ export const notOfThisClient = (field: string): CommandRefusal =>
     ['This client has no contact with that id. Name the client the person is a contact of.'],
   );
 
-const ONE_OF_THEM = refuseCommand(
-  'FIELD_VALUE_INVALID',
-  ['contactRecordId', 'serviceRecordId'],
-  ['Send contactRecordId for a contact or serviceRecordId for a service: one of them.'],
-);
-
 /** For a link command naming a service, its refusal or `null` (it is this business's). */
 async function refuseService(
   tx: TenantQuery,
@@ -73,7 +68,7 @@ async function refuseService(
 ): Promise<CommandRefusal | null | undefined> {
   if (command !== 'record.link' && command !== 'record.unlink') return undefined;
   const service = body['serviceRecordId'];
-  if ((service === undefined) === (body['contactRecordId'] === undefined)) return ONE_OF_THEM;
+  if ((service === undefined) === (body['contactRecordId'] === undefined)) return ONE_LINK_TARGET;
   if (service === undefined) return undefined;
   if (!isUuid(service) || !(await isService(tx, service.toLowerCase()))) return noService();
   return null;
