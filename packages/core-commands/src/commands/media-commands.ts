@@ -82,7 +82,7 @@ const judgeAt =
     if (stood !== 'stands') return endedRefusal(stood, false);
     const ended = await context.standsNow?.();
     if (ended !== undefined) return ended;
-    if (startBytes !== -1) return undefined;
+    if (startBytes === undefined) return undefined;
     const limits = mediaUploadLimits();
     const over = await mediaUploadOver(tx, writer, startBytes, limits);
     if (over === undefined) return undefined;
