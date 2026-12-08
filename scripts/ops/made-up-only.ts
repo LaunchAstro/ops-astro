@@ -72,11 +72,18 @@ const SPECIAL: Readonly<Record<string, string>> = {
        (select oid from pg_roles where rolname = 'ops_astro_app'))`,
   // The owner's definer functions are the guard's to judge: their writes are noted. So are
   // hosted Supabase's own: superuser supabase_admin, exact name (supabase/postgres@9b0996e).
+  // And #2717's two sign-in definers, by exact name and owner, while they stay SQL reads whose owner writes nothing.
   'a definer function runs as a role past row security': `exists (select from pg_proc p
       join pg_namespace n on n.oid = p.pronamespace join pg_roles r on r.oid = p.proowner
      where p.prosecdef and n.nspname not in ('pg_catalog', 'information_schema')
        and not (n.nspname = 'ops_astro_made_up' and p.proname in ('note', 'protect', 'watch'))
        and r.oid <> ${OWNER} and not (r.rolname = 'supabase_admin' and r.rolsuper)
+       and not (r.rolname = 'ops_astro_sign_in_owner' and not r.rolsuper
+         and p.oid in (to_regprocedure('ops.sign_in_businesses(text,text)'),
+                       to_regprocedure('public.login_address_held_elsewhere(text)'))
+         and p.provolatile <> 'v' and p.prolang = (select oid from pg_language where lanname = 'sql')
+         and not pg_has_role(r.oid, ${OWNER}, 'member') and not exists (select from (${GUARDED}) g
+           where has_table_privilege(r.oid, g.oid, 'INSERT,UPDATE,DELETE,TRUNCATE')))
        and (r.rolbypassrls or r.rolsuper or pg_has_role(r.oid, ${OWNER}, 'member')))`,
   // The name is split in this text, so another preflight's last query is not a match.
   'the seed tag is readable in another session': `exists (select from pg_stat_activity
