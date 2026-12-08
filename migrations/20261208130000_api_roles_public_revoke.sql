@@ -15,10 +15,12 @@
 -- checks are granted back to `authenticated` where Realtime is installed.
 --
 -- Plain Postgres and the self-hosted server have none of these roles, and the
--- block does nothing there. Any API role still named afterwards on a `public`
--- table, view, foreign table, sequence, column, function or procedure, itself
--- or through any role it is a member of, but the two checks, fails the
--- migration.
+-- block does nothing there. The migration fails if an API role may still reach
+-- a `public` table, view, foreign table, sequence, column, function or
+-- procedure afterwards, but through the two checks: named on it, itself or
+-- through any role it is a member of; through a grant to PUBLIC on a relation
+-- or column; as a member of the object's owner; or as a member of a superuser
+-- or of a predefined role that reads, writes or maintains every table.
 --
 -- It is named to run after every migration on main when it was written, so
 -- its revokes and its check see their objects. An object a later migration
@@ -99,35 +101,59 @@ begin
   end if;
   if exists (
     select 1
-      from (select c.oid::regclass::text as name,
+      from (select 'relation' as kind, c.oid::regclass::text as name,
                    coalesce(c.relacl,
                             acldefault((case when c.relkind = 'S' then 's' else 'r' end)::"char",
                                        c.relowner)) as acl
               from pg_class c join pg_namespace n on n.oid = c.relnamespace
              where n.nspname = 'public' and c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
             union all
-            select c.oid::regclass::text || '.' || quote_ident(t.attname), t.attacl
+            select 'column', c.oid::regclass::text || '.' || quote_ident(t.attname), t.attacl
               from pg_attribute t
               join pg_class c on c.oid = t.attrelid
               join pg_namespace n on n.oid = c.relnamespace
              where n.nspname = 'public' and t.attnum > 0 and not t.attisdropped
                and t.attacl is not null
             union all
-            select p.oid::regprocedure::text, coalesce(p.proacl, acldefault('f', p.proowner))
+            select 'routine', p.oid::regprocedure::text, coalesce(p.proacl, acldefault('f', p.proowner))
               from pg_proc p join pg_namespace n on n.oid = p.pronamespace
              where n.nspname = 'public') o,
            aclexplode(o.acl) a
-     where a.grantee <> 0
-       -- an API role itself, or any role one of them is a member of, inherited
-       -- or SET only
-       and exists (select 1 from pg_roles r
-                     where r.rolname in ('anon', 'authenticated', 'service_role')
-                       and pg_has_role(r.oid, a.grantee, 'member'))
+           -- PUBLIC on a relation or column, which every API role holds; PUBLIC's
+           -- execute on a routine is each definer's own migration's to revoke
+     where ((a.grantee = 0 and o.kind <> 'routine')
+            -- an API role itself, or any role one of them is a member of,
+            -- inherited or SET only
+            or exists (select 1 from pg_roles r
+                        where r.rolname in ('anon', 'authenticated', 'service_role')
+                          and pg_has_role(r.oid, a.grantee, 'member')))
        and not (pg_get_userbyid(a.grantee) = 'authenticated'
                 and o.name in ('public.ops_carry_may_join(text)', 'ops_carry_may_join(text)',
                                'public.ops_live_may_receive(text)', 'ops_live_may_receive(text)'))
+  ) or exists (
+    -- an API role that is a member of an owner holds all the owner may do
+    select 1
+      from (select c.relowner as owner
+              from pg_class c join pg_namespace n on n.oid = c.relnamespace
+             where n.nspname = 'public'
+            union all
+            select p.proowner
+              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+             where n.nspname = 'public') w
+     where exists (select 1 from pg_roles r
+                    where r.rolname in ('anon', 'authenticated', 'service_role')
+                      and pg_has_role(r.oid, w.owner, 'member'))
+  ) or exists (
+    -- a superuser, or a predefined role that reads, writes or maintains every
+    -- table, reaches public without being named on it
+    select 1
+      from pg_roles r, pg_roles p
+     where r.rolname in ('anon', 'authenticated', 'service_role')
+       and p.oid <> r.oid
+       and (p.rolsuper or p.rolname in ('pg_read_all_data', 'pg_write_all_data', 'pg_maintain'))
+       and pg_has_role(r.oid, p.oid, 'member')
   ) then
-    raise exception 'an API role is still named on a public table, sequence or function';
+    raise exception 'an API role may still reach a public table, sequence or function';
   end if;
 end;
 $$;

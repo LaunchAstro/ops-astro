@@ -207,7 +207,7 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
         await execute(readFileSync(REVOKE, 'utf8'));
         throw new Error('the migration ran');
       }),
-    ).rejects.toThrow(/an API role is still named on a public table, sequence or function/u);
+    ).rejects.toThrow(/an API role may still reach a public table, sequence or function/u);
   });
 
   it('revokes a public procedure from the API roles', async () => {
