@@ -94,6 +94,40 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       `alter table realtime.messages disable row level security`,
       'realtime.messages without row security',
     ],
+    [
+      'a policy for a role no API role is in yet, which a later grant opens',
+      `create policy R_p on realtime.messages for select to R using (true)`,
+      'R_p on realtime.messages, for SELECT, to R',
+    ],
+    [
+      'a pinned policy whose routine was replaced to let everyone through',
+      `create or replace function public.ops_live_may_receive(topic text) returns boolean
+         language sql stable security definer set search_path = pg_catalog as 'select true'`,
+      'ops_live_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
+      'a pinned policy remade over an overload that prints the same',
+      `alter function public.ops_carry_may_join(text) rename to R_aside;
+       create function public.ops_carry_may_join(topic text, n int default 0) returns boolean
+         language sql as 'select true';
+       drop policy ops_carry_receive on realtime.messages;
+       create policy ops_carry_receive on realtime.messages for select to authenticated
+         using (extension = 'broadcast' and public.ops_carry_may_join(realtime.topic()));
+       alter function public.R_aside(text) rename to ops_carry_may_join`,
+      'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
+      'a pinned policy whose routine runs with public on its path',
+      `alter function public.ops_live_may_receive(text) set search_path = public, pg_catalog`,
+      'ops_live_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
+      "a pinned policy whose routine's callee was replaced",
+      `create or replace function ops.session_refusal(subject text, session uuid, signed_in bigint,
+           aal2 boolean, factor_asked boolean, judge_limit boolean) returns text
+         language sql set search_path = pg_catalog as 'select null::text'`,
+      'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
+    ],
   ])('fails the check on %s', async (_, plant, hit) => {
     const error = await runCheck(db, plant).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
@@ -113,10 +147,6 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       'a policy for PUBLIC on a table outside public no API role may use',
       `create schema R_s; create table R_s.t (id int); alter table R_s.t enable row level security;
        create policy R_p on R_s.t using (true)`,
-    ],
-    [
-      'a policy for a role no API role is a member of',
-      `create policy R_p on realtime.messages for select to R using (true)`,
     ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
