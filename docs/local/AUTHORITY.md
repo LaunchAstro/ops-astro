@@ -961,7 +961,8 @@ business, or one at a live client. A grant at a task alone reads none. Names onl
 party's or an agent's.
 Pasting, changing or clearing a client's Xero ContactID
 (`record.set_external_id`, #2643) is `billing:manage`, a money key with the
-step-up, asked at that client's party scope, never an agent's.
+step-up, asked at that client's party scope, never an agent's: no delegation
+carries it (item 2 above, #2649), and the command is declared never an agent's.
 
 Settings ▸ Access also makes an agent credential (API-2, owner check U18) for a
 session holding `credential:write`: `credential.issue` with task access only,

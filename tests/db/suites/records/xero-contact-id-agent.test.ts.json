@@ -1,5 +1,5 @@
 {
   "kind": "invariant",
   "isolation": false,
-  "why": "Xero contact id and agents (#2643, register 38): an agent is refused under a delegation naming billing:manage, inside a record:write delegation for the client, and on a client with no agent edits on; each refusal writes nothing."
+  "why": "Xero contact id and agents (#2643, register 38): no delegation naming billing:manage is minted for an agent (DELEGATION_WIDENS, #2649); an agent is refused inside a record:write delegation for the client and on a client with no agent edits on; each refusal writes nothing."
 }
