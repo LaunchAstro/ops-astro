@@ -14,7 +14,6 @@ const AT_THE_REVIEW = {
   collection: 'review',
   targetsExistingRecord: false,
   authorisedOn: 'target',
-  audited: false,
 } as const;
 
 export const MEDIA_SURFACE: readonly CommandDeclaration[] = [
