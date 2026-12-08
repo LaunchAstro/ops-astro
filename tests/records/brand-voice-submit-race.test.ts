@@ -7,8 +7,10 @@
 // the database reports, never by a sleep: an answer held open makes the submit wait, and its
 // value is in the snapshot; a submit held open makes the answer wait, and its value is not.
 // Then four answers and a submit at once: each answer is in the snapshot exactly when its
-// change's revision is at or below the revision the submission names. Last, the application
-// role may add a submission and never change or remove one.
+// change's revision is at or below the revision the submission names. An archive held open
+// makes the submit wait, and once it commits the submit is refused with nothing written. Last,
+// the application role may add a submission and never change or remove one, and the table
+// itself keeps one submission per person and operation.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -197,6 +199,45 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saved while a subm
         change.revision <= snapshot.revision ? noted('Raced') : noted(`Before ${change.code}`);
       expect(snapshot.answers[change.code], change.code).toEqual(expected);
     }
+  });
+
+  it('an archive held open makes a submit wait on the client row, and once it commits the submit is refused CLIENT_ARCHIVED with nothing written', async () => {
+    const clientId = await readyClient();
+    const holder = await hold(db.appUrl, businessId, async (tx) => {
+      await tx.query(
+        'update public.clients set archived_at = now(), archived_by_actor_id = $2 where id = $1',
+        [clientId, actorId],
+      );
+    });
+    try {
+      const submitting = own(async (tx) => await submitIn(tx, clientId));
+      await waitingOn(db.admin, 'transactionid', 'public.clients');
+      await holder.letGo();
+      expect(await submitting).toBe('CLIENT_ARCHIVED');
+    } finally {
+      await holder.letGo().catch(() => null);
+    }
+    const [row] = await db.admin.execute<{ readonly n: number }>(
+      'select count(*)::int as n from public.questionnaire_submissions where client_id = $1',
+      [clientId],
+    );
+    expect(row?.n).toBe(0);
+  });
+
+  it('the table refuses a second submission by one person under one operation', async () => {
+    const clientId = await readyClient();
+    const operationId = randomUUID();
+    const first = await own(
+      async (tx) => await submitVoiceQuestionnaire(tx, { clientId, actorId, operationId }),
+    );
+    expect(first.ok).toBe(true);
+    const again = await own(
+      async (tx) => await submitVoiceQuestionnaire(tx, { clientId, actorId, operationId }),
+    ).then(
+      () => 'ran',
+      (error: unknown) => String((error as { code?: unknown }).code),
+    );
+    expect(again).toBe('23505');
   });
 
   it('the application role adds a submission and is refused changing or removing one', async () => {
