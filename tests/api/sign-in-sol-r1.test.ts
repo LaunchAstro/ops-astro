@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Sol's round 1 on #2752 (#2717): S2752-2 and S2752-3, each Sol's own failing
-// scenario as a named test. S2752-1 and S2752-4 are in sign-in-code-step.test.ts.
+// Sol's rounds 1 and 2 on #2752 (#2717): S2752-2 (twice: a long wait, then a
+// short one) and S2752-3, each Sol's own failing scenario as a named test.
+// S2752-1 and S2752-4 are in sign-in-code-step.test.ts.
 
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -51,8 +52,18 @@ async function clientWithShareLapsing(seconds: number): Promise<string> {
   return subject;
 }
 
-/** The world's database, with `reached` called when the sign-in asks for the business's chain. */
-function watchingTheChain(reached: () => void): Database {
+/** Opens nothing: no business transaction waits to start. */
+const STARTS_AT_ONCE = { entered: waitsForNothing, open: Promise.resolve() };
+
+/**
+ * The world's database, with `reached` called when the sign-in asks for the
+ * business's chain. A business transaction calls `start.entered`, then begins
+ * only once `start.open` settles.
+ */
+function watchingTheChain(
+  reached: () => void,
+  start: { readonly entered: () => void; readonly open: Promise<void> } = STARTS_AT_ONCE,
+): Database {
   return new Proxy(world.db.app, {
     get(target, property) {
       if (property !== 'withBusiness') {
@@ -61,8 +72,10 @@ function watchingTheChain(reached: () => void): Database {
           ? (value as (...a: unknown[]) => unknown).bind(target)
           : value;
       }
-      return async (...[id, run, options]: Parameters<Database['withBusiness']>) =>
-        await target.withBusiness(
+      return async (...[id, run, options]: Parameters<Database['withBusiness']>) => {
+        start.entered();
+        await start.open;
+        return await target.withBusiness(
           id,
           async (tx) =>
             await run({
@@ -74,8 +87,22 @@ function watchingTheChain(reached: () => void): Database {
             } as typeof tx),
           options,
         );
+      };
     },
   });
+}
+
+/** How long until the subject's one share lapses, by the database's clock, in ms. */
+async function untilLapse(subject: string): Promise<number> {
+  const [row] = await world.db.admin.execute<{ readonly ms: number }>(
+    `select extract(epoch from g.expires_at - clock_timestamp()) * 1000 as ms
+       from public.grants g
+       join public.person_logins m on m.person_id = g.subject_id
+       join public.logins l on l.id = m.login_id
+      where l.subject = $1`,
+    [subject],
+  );
+  return Number(row?.ms);
 }
 
 describe.skipIf(serverUrl === undefined)('Sol round 1 on #2752', () => {
@@ -121,6 +148,66 @@ describe.skipIf(serverUrl === undefined)('Sol round 1 on #2752', () => {
       await held;
       const answer = await pending;
       expect(answer.body['key'], 'the share lapsed before the admission read it').toBeUndefined();
+      expect(answer.status).toBe(401);
+    } finally {
+      await blocker.close();
+    }
+  });
+
+  it('Sol proof, round 2, criterion 2: a sole share that lapses during a short wait for the business is judged lapsed, and no key leaves', async () => {
+    const subject = await clientWithShareLapsing(3);
+    const url = new URL(process.env['DATABASE_ADMIN_URL'] ?? '');
+    url.pathname = `/${world.db.name}`;
+    const blocker = connectAsAdmin(url.toString(), { source: 'sol-2752-2-short' });
+    try {
+      let release: () => void = waitsForNothing;
+      const released = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let locked: () => void = waitsForNothing;
+      const holding = new Promise<void>((resolve) => {
+        locked = resolve;
+      });
+      const held = blocker.transaction(async (execute) => {
+        await execute('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+          world.alpha.toLowerCase(),
+        ]);
+        locked();
+        await released;
+      });
+      await holding;
+      let entered: () => void = waitsForNothing;
+      const atTheDoor = new Promise<void>((resolve) => {
+        entered = resolve;
+      });
+      let open: () => void = waitsForNothing;
+      const opened = new Promise<void>((resolve) => {
+        open = resolve;
+      });
+      let reached: () => void = waitsForNothing;
+      const atTheChain = new Promise<void>((resolve) => {
+        reached = resolve;
+      });
+      const token = await tokenFor(subject);
+      const pending = post(
+        'business',
+        token,
+        {},
+        OWN_PAGES,
+        '',
+        build(world.db.admin, watchingTheChain(reached, { entered, open: opened })),
+      );
+      // The business transaction starts 100 ms before the share lapses, and
+      // waits on the chain until 25 ms after: far under any retry threshold.
+      await atTheDoor;
+      await delay(Math.max(0, (await untilLapse(subject)) - 100));
+      open();
+      await atTheChain;
+      await delay(Math.max(0, (await untilLapse(subject)) + 25));
+      release();
+      await held;
+      const answer = await pending;
+      expect(answer.body['key'], 'the share lapsed during the wait').toBeUndefined();
       expect(answer.status).toBe(401);
     } finally {
       await blocker.close();

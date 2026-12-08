@@ -35,6 +35,7 @@ import {
   type AdminConnection,
   type BusinessId,
   type Database,
+  type TenantQuery,
 } from '../tenancy/database.ts';
 import { sessionKey, subjectKey } from './ending-keys.ts';
 import { standingOf, type SecondFactorRule } from './login-resolution.ts';
@@ -107,21 +108,30 @@ export async function findSignInBusiness(
   return found;
 }
 
-/** Admissions tried before an outage is answered, each after a lock wait went stale. */
+/** Admissions tried before an outage is answered, each after a share lapsed mid-admission. */
 const ADMISSION_ATTEMPTS = 3;
 
 /**
- * Longest wait for the endings' keys an admission may judge after. A
- * transaction's `now()` is its start, and the share and session rules read it:
- * an admission that waited longer starts again, so a share that lapsed during
- * the wait is judged lapsed.
+ * Whether one of the person's grants lapsed after the transaction began. The
+ * share rule reads `now()`, the transaction's start, which comes before any
+ * wait for the endings' keys; a grant whose expiry falls between that and the
+ * clock was judged live when it no longer is, so the admission starts again
+ * and its `now()` sees it lapsed. The session rule reads the clock itself.
  */
-const STALE_AFTER_MS = 200;
+const LAPSED_SINCE_START = `
+  select exists (
+    select 1 from public.grants g
+      left join public.actors a
+        on a.business_id = g.business_id and a.id = g.subject_id and a.kind = 'person'
+     where g.revoked_at is null
+       and g.expires_at > now() and g.expires_at <= clock_timestamp()
+       and ((g.subject_kind = 'person' and g.subject_id = $1)
+            or (g.subject_kind = 'actor' and a.person_id = $1))) as lapsed`;
 
 /**
  * One admission in the one business: the endings' keys, shared, then
- * `standingOf` and the key. `undefined` when the keys took longer than
- * `STALE_AFTER_MS` to come, for the caller to try again.
+ * `standingOf` and the key. `undefined` when one of the person's grants lapsed
+ * after the transaction began, for the caller to try again.
  */
 async function admit(
   database: Database,
@@ -135,13 +145,11 @@ async function admit(
     await advisoryLock(tx, tx.businessId.toLowerCase(), 'shared');
     await advisoryLock(tx, subjectKey(presented.subject), 'shared');
     await advisoryLock(tx, sessionKey(sessionId), 'shared');
-    const [waited] = await tx.query<{ readonly stale: boolean }>(
-      `select clock_timestamp() - now() > make_interval(secs => $1::double precision / 1000)
-              as stale`,
-      [STALE_AFTER_MS],
-    );
-    if (waited?.stale !== false) return undefined;
     const standing = await standingOf(tx, presented, rule);
+    // A refusal stands: it was true when the transaction began, and leaves no key.
+    if (!('refused' in standing) && (await lapsedSinceStart(tx, standing.personId))) {
+      return undefined;
+    }
     if ('refused' in standing) {
       if (standing.code === 'AUTH_SECOND_FACTOR_REQUIRED') return { found: 'code', businessId };
       // The session rule has judged, and recorded any ending itself (D4).
@@ -154,6 +162,12 @@ async function admit(
     );
     return row === undefined ? ENDED : { found: 'business', businessId, key: row.key };
   });
+}
+
+/** Whether a grant of the admitted person lapsed since the transaction began. */
+async function lapsedSinceStart(tx: TenantQuery, personId: string): Promise<boolean> {
+  const [row] = await tx.query<{ readonly lapsed: boolean }>(LAPSED_SINCE_START, [personId]);
+  return row?.lapsed !== false;
 }
 
 /** The distinct businesses the subject has a login row in, as the sign-in role. */

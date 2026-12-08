@@ -383,9 +383,10 @@ The business step holds, shared, the keys every ending and every command's
 commit take exclusively: the business's audit chain, the subject, then the
 session. An ending, a revoked share or a membership change is either committed
 before the admission reads, and refuses it, or waits until the sign-in has
-committed, and the door refuses the token's next call. An admission whose
-wait for those keys took over 200 ms starts again, so a share that lapsed
-while it waited is judged lapsed. A standing that changes between the business
+committed, and the door refuses the token's next call. The share rule reads
+the transaction's start time, before that wait, so an admission that finds one
+of the person's grants lapsed by the clock since its start begins again, and
+the share is judged lapsed (at most three tries, then 503). A standing that changes between the business
 found and the code act ends the half-made sign-in as the business step does. The login's businesses
 are asked again once the admission commits, so a login made in a second
 business meanwhile gets no key (`tests/api/sign-in-race-*.test.ts`).

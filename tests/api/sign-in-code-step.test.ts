@@ -100,7 +100,12 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
     const password = await tokenFor(subject, session);
     answerWith({ 'POST /factors/factor-one/verify': UPGRADING });
     const factor = await post('factor', password, { code: '123456' });
-    const upgraded = String(factor.body['accessToken']);
+    // S2752-4: the factor step verified and its token was admitted, or this proves nothing.
+    expect([factor.status, Object.keys(factor.body)]).toEqual([200, ['accessToken']]);
+    const upgraded = factor.body['accessToken'];
+    if (typeof upgraded !== 'string') throw new Error('the factor step answered no token');
+    expect(upgraded.split('.')).toHaveLength(3);
+    expect((await post('business', upgraded)).body).toEqual({ answer: 'business', key: 'alpha' });
     expect((await post('abandon', password)).body).toEqual({ ok: true });
     expect(await ended(session)).toBe(true);
     const after = await post('business', upgraded);
