@@ -162,6 +162,34 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
       'grant authenticated to anon',
       'authenticated INSERT on realtime.messages, owned by',
     ],
+    [
+      "a table owned by a role the migrating role, not a superuser, is no member of, not named as the platform's",
+      `${TABLE}; alter table R_s.t owner to Q; grant select on R_s.t to anon;
+       set local session authorization R`,
+      'anon SELECT on R_s.t, owned by Q',
+    ],
+    [
+      'a table owned by a role no one is a member of any more, its maker dropped',
+      `${TABLE}; create role R_mid nologin createrole; grant R_mid to current_user;
+       set local role R_mid; create role R_orphan nologin; reset role;
+       alter table R_s.t owner to R_orphan; grant select on R_s.t to anon;
+       drop role R_mid; set local session authorization R`,
+      'anon SELECT on R_s.t, owned by R_orphan',
+    ],
+    [
+      'a table owned by a platform role the migrating role is a member of',
+      `${TABLE}; create role supabase_storage_admin nologin;
+       alter table R_s.t owner to supabase_storage_admin; grant select on R_s.t to anon;
+       grant supabase_storage_admin to R; set local session authorization R`,
+      'anon SELECT on R_s.t, owned by supabase_storage_admin',
+    ],
+    [
+      'a platform table, for a grant the migrating role makes with its grant option',
+      `${TABLE}; create role R_su superuser nologin; alter table R_s.t owner to R_su;
+       grant usage on schema R_s to R; grant select on R_s.t to R with grant option;
+       set local session authorization R; grant select on R_s.t to anon`,
+      'anon SELECT on R_s.t, owned by R_su',
+    ],
   ])('fails the check on %s', async (_, plant, hit) => {
     const error = await runCheck(db, plant).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(Error);
@@ -179,8 +207,9 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
        grant select on R_s.t to anon`,
     ],
     [
-      'a table owned by a role the migrating role, not a superuser, is no member of',
-      `${TABLE}; alter table R_s.t owner to Q; grant select on R_s.t to anon;
+      'a table owned by a platform role the migrating role, not a superuser, is no member of',
+      `${TABLE}; create role supabase_storage_admin nologin;
+       alter table R_s.t owner to supabase_storage_admin; grant select on R_s.t to anon;
        set local session authorization R`,
     ],
     [
