@@ -78,7 +78,6 @@ const judgeAt =
   (tx: TenantQuery, context: CommandContext, startBytes?: number) =>
   async (review: Review): Promise<CommandRefusal | undefined> => {
     const { covering, writer } = actingOf(context);
-    if (review.id !== '') return undefined;
     const stood = await standsAfterWaits(tx, { covering, partyId: review.partyId });
     if (stood !== 'stands') return endedRefusal(stood, false);
     const ended = await context.standsNow?.();
