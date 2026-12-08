@@ -1,62 +1,52 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- #2682, #2683, #2684 and #2685: refuse reach into `public` that goes around
--- 20261208150000's check.
+-- #2696 and #2701: refuse reach into `public` that goes around
+-- 20261208220000's check, found by the second race on it.
 --
--- 20261208150000 refuses reach into `public` that names no API role (`anon`,
--- `authenticated`, `service_role`). The races on it, and on this check, found
--- more:
---   - #2684: the REPLICATION attribute, on an API role or a role one is a
---     member of, decodes every change in `public` on a server running logical
---     decoding, as hosted projects do; `pg_monitor` and `pg_read_all_stats`
---     show other sessions' queries, values included.
---   - #2682: a view, materialized view or rule elsewhere reads or writes a
---     `public` table with its owner's rights; a materialized view built on a
---     routine copies rows no dependency names; a table elsewhere tied to a
---     `public` one by a foreign key cascades into it or shows its keys; and a
---     security definer routine runs with its owner's rights, whether an API
---     role calls it, an aggregate built on it, or Postgres runs it with no
---     grant checked (a trigger on a table the role may write, an event
---     trigger, a type's input, output or support routine).
---   - #2685: the owner of anything `public` stands on (a schema, or a
---     routine, type, collation, operator or relation a column, default,
---     constraint, trigger, policy, rule or index depends on) can drop it and
---     take the column or table with it, or change what a trigger runs; and a
---     routine's body calls others by name, which no dependency records.
---   - CREATE on a schema or the database lets an API role put its own
---     routines where `public`'s routines look for theirs.
---   - #2683: defaults granting PUBLIC or an API role new tables or sequences
---     belong to roles other than the migrating role too.
+--   - #2696: an API role writes tables it holds no grant on. Inserting into a
+--     partitioned table writes a partition; updating or deleting through a
+--     parent writes its inheritance children; writing a view writes its base
+--     table, and a rule's action writes its target; a foreign key that
+--     cascades, sets null or sets a default writes the referencing table, and
+--     does it as that table's owner, so even a trigger routine that is not a
+--     security definer, a column default or a constraint's routine runs with
+--     the owner's rights there. 20261208220000 counts a trigger only on a
+--     table the role holds a grant on.
+--   - #2696: MAINTAIN lets a role run REINDEX, ANALYZE, CLUSTER, VACUUM FULL
+--     and REFRESH MATERIALIZED VIEW, which run the relation's index and
+--     query routines as its owner (a routine falsely marked immutable can do
+--     anything there); 20261208220000 does not count MAINTAIN as reach.
+--   - #2701: a grant on a `pg_catalog` routine such as `pg_read_binary_file`
+--     reads any table's data file on disk, whatever the grants on the table.
 --
--- This block runs every check of 20261208150000 again, widened:
---   - the relations it checks also take in, to any depth, every view,
---     materialized view or table whose rule reads or writes one of them and
---     every table a foreign key ties to one or that one inherits, in any
---     schema, and every materialized view and foreign table; a view counts
---     `security_invoker` or not, as a `public` view does;
---   - an API role may be a member of no owner of anything in the database;
--- and adds REPLICATION, the two predefined roles, CREATE, security definer
--- routines that run as an owner who reaches `public`, and every other role's
--- defaults.
+-- This block refuses, where an API role exists:
+--   - MAINTAIN for PUBLIC, an API role or a role one is a member of, on any
+--     relation;
+--   - a grant on a `pg_catalog` routine to an API role or a role one is a
+--     member of, or to PUBLIC where the server did not start with one
+--     (`pg_init_privs`, else the default);
+--   - a security definer routine an API role may run whose owner reaches
+--     `public`, as 20261208220000 does, with two changes: what a role writes
+--     grows through partitions, inheritance children, views' base tables,
+--     rules' targets and cascading foreign keys, to any depth, and a trigger
+--     on any of them counts; and MAINTAIN on a checked relation counts as
+--     reach;
+--   - a routine a cascade runs as its table's owner, on a table an API role
+--     writes that way (a trigger, default, constraint or index routine of
+--     that table, outside `pg_catalog`), where that owner reaches `public`.
+-- The relations it checks, the owners that reach `public` and who may run a
+-- definer are read as 20261208220000 reads them. Its other checks ran at their
+-- own place and are not repeated here.
 --
--- A superuser other than the migrating role is the hosted platform's own: a
--- migration on a hosted project can neither make one nor act as one, and the
--- platform keeps defaults and definers there that the migrating role may not
--- change. Their defaults and definers are not refused. `service_role`'s
--- BYPASSRLS is the platform's design, and is not refused either.
---
--- Like 20261208150000 it changes nothing, reads the catalogue with
+-- Like 20261208220000 it changes nothing, reads the catalogue with
 -- `search_path` set to `pg_catalog, pg_temp` and puts the caller's back when
--- it passes, takes the migrating role as both the session's role and the
--- current one, and reads nothing where no API role exists (plain Postgres and
--- the self-hosted server). It fails on the first route it finds, naming the
--- route in its message and the object or role in its detail, and the deploy
--- stops with nothing applied.
+-- it passes, leaves the hosted platform's superusers' definers and tables
+-- alone, and reads nothing where no API role exists (plain Postgres and the
+-- self-hosted server). It fails on the first route it finds, naming the route
+-- in its message and the object or role in its detail, and the deploy stops
+-- with nothing applied.
 --
--- `tests/tenancy/hosted-api-role-indirect-reach.test.ts` and
--- `tests/tenancy/hosted-api-role-unseen-reach.test.ts` plant the new routes;
--- `tests/tenancy/hosted-api-role-reach.test.ts` plants the earlier ones against
--- this check too.
+-- `tests/tenancy/hosted-api-role-written-reach.test.ts` plants each route.
 
 do $$
 declare
@@ -65,7 +55,7 @@ declare
   mig pg_catalog.oid[];
   rels pg_catalog.oid[];
   own_oids pg_catalog.oid[];
-  own_names pg_catalog.text[];
+  route pg_catalog.text;
   hit pg_catalog.text;
 begin
   set local search_path = pg_catalog, pg_temp;
@@ -76,50 +66,48 @@ begin
   if api is not null then
     select array_agg(oid) into mig from pg_roles where rolname in (current_user, session_user);
 
-    -- a superuser: an API role that is one, or is a member of one
-    select format('%s is a member of %s', r.rolname, s.rolname) into hit
-      from pg_roles r join pg_roles s on s.rolsuper
-     where r.oid = any (api) and pg_has_role(r.oid, s.oid, 'member')
+    -- MAINTAIN, for PUBLIC or an API role, on any relation
+    select c.oid::regclass::text || ' to '
+           || case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end
+      into hit
+      from pg_class c
+      cross join lateral aclexplode(c.relacl) a
+     where a.privilege_type = 'MAINTAIN'
+       and (a.grantee = 0
+            or exists (select 1 from unnest(api) x where pg_has_role(x, a.grantee, 'member')))
      limit 1;
     if hit is not null then
-      raise exception 'an API role may reach public through a superuser'
+      raise exception 'an API role may reach public through MAINTAIN on a relation'
         using detail = hit;
     end if;
 
-    -- REPLICATION, which decodes every change, on an API role or a role one
-    -- is a member of
-    select format('%s is a member of %s, which has REPLICATION', r.rolname, s.rolname) into hit
-      from pg_roles r join pg_roles s on s.rolreplication
-     where r.oid = any (api) and pg_has_role(r.oid, s.oid, 'member')
+    -- a pg_catalog routine granted to an API role, or to PUBLIC where the
+    -- server started without that grant
+    select p.oid::regprocedure::text || ' to '
+           || case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end
+      into hit
+      from pg_proc p
+      left join pg_init_privs i
+        on i.objoid = p.oid and i.classoid = 'pg_proc'::regclass and i.objsubid = 0
+      cross join lateral aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
+     where p.pronamespace = 'pg_catalog'::regnamespace
+       and case when a.grantee = 0
+                then not exists (select 1
+                                   from aclexplode(coalesce(i.initprivs, acldefault('f', p.proowner))) b
+                                  where b.grantee = 0 and b.privilege_type = a.privilege_type)
+                else exists (select 1 from unnest(api) x where pg_has_role(x, a.grantee, 'member'))
+           end
      limit 1;
     if hit is not null then
-      raise exception 'an API role may reach public through REPLICATION'
+      raise exception 'an API role may reach public through a grant on a pg_catalog routine'
         using detail = hit;
     end if;
 
-    -- a predefined role that reaches every table, data outside the grants,
-    -- or other sessions' queries
-    select format('%s is a member of %s', r.rolname, p.rolname) into hit
-      from pg_roles r
-      join pg_roles p on p.rolname in ('pg_read_all_data', 'pg_write_all_data', 'pg_maintain',
-                                       'pg_execute_server_program', 'pg_read_server_files',
-                                       'pg_write_server_files', 'pg_monitor', 'pg_read_all_stats')
-     where r.oid = any (api) and pg_has_role(r.oid, p.oid, 'member')
-     limit 1;
-    if hit is not null then
-      raise exception 'an API role may reach public through a predefined role'
-        using detail = hit;
-    end if;
-
-    -- public's relations and every partition or child of one, in any schema,
-    -- then every relation any of those inherits from, then, to any depth,
-    -- every view, materialized view or table whose rule reads or writes one
-    -- of them, every table a foreign key ties to one either way (a cascade
-    -- changes public's rows, a reference shows which keys it holds) and
-    -- every table one inherits from (a parent shows its children's rows); every
-    -- materialized view and every foreign table counts too, since one built
-    -- on a routine copies rows no dependency names, and a foreign server may
-    -- be this database, read with a login a user mapping keeps
+    -- the relations 20261208220000 checks: public's, every partition or
+    -- child of one and every relation one inherits from, then, to any depth,
+    -- every view, materialized view or table whose rule reads or writes one,
+    -- every table a foreign key ties to one and every table one inherits
+    -- from; and every materialized view and foreign table
     with recursive pub as (
       select c.oid
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -152,68 +140,13 @@ begin
           select i.inhparent from pg_inherits i where i.inhrelid = linked.oid) l)
     select array_agg(oid) into rels from linked;
 
-    -- a grant naming an API role, or a role one is a member of, on one of
-    -- those relations, a column of one or a public routine, but the two
-    -- Realtime receive checks for authenticated; or in the migrating role's
-    -- defaults
-    select o.name || ' to ' || pg_get_userbyid(a.grantee) into hit
-      from (select c.oid::regclass::text as name,
-                   coalesce(c.relacl,
-                            acldefault((case when c.relkind = 'S' then 's' else 'r' end)::"char",
-                                       c.relowner)) as acl
-              from pg_class c
-             where c.oid = any (rels)
-            union all
-            select c.oid::regclass::text || '.' || quote_ident(t.attname), t.attacl
-              from pg_attribute t join pg_class c on c.oid = t.attrelid
-             where c.oid = any (rels) and t.attnum > 0 and not t.attisdropped
-            union all
-            select p.oid::regprocedure::text, coalesce(p.proacl, acldefault('f', p.proowner))
-              from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-             where n.nspname = 'public'
-            union all
-            select 'the defaults of ' || pg_get_userbyid(d.defaclrole), d.defaclacl
-              from pg_default_acl d
-             where d.defaclrole = any (mig)
-               and (d.defaclnamespace = 0
-                    or d.defaclnamespace = (select oid from pg_namespace where nspname = 'public'))) o
-      cross join lateral aclexplode(o.acl) a
-     where a.grantee <> 0
-       and exists (select 1 from unnest(api) x where pg_has_role(x, a.grantee, 'member'))
-       and not (pg_get_userbyid(a.grantee) = 'authenticated'
-                and o.name in ('public.ops_carry_may_join(text)', 'ops_carry_may_join(text)',
-                               'public.ops_live_may_receive(text)', 'ops_live_may_receive(text)'))
-     limit 1;
-    if hit is not null then
-      raise exception 'an API role may reach public through a privilege naming it'
-        using detail = hit;
-    end if;
-
-    -- PUBLIC, which every API role holds, on one of those relations or a
-    -- column of one
-    select o.name into hit
-      from (select c.oid::regclass::text as name, c.relacl as acl
-              from pg_class c
-             where c.oid = any (rels)
-            union all
-            select c.oid::regclass::text || '.' || quote_ident(t.attname), t.attacl
-              from pg_attribute t join pg_class c on c.oid = t.attrelid
-             where c.oid = any (rels) and t.attnum > 0 and not t.attisdropped) o
-      cross join lateral aclexplode(o.acl) a
-     where a.grantee = 0
-     limit 1;
-    if hit is not null then
-      raise exception 'an API role may reach public through a grant to PUBLIC'
-        using detail = hit;
-    end if;
-
-    -- every owner that may drop, swap or grant itself back what public shows:
-    -- of those relations and their schemas, of a public routine, of schema
-    -- public, of the database, and of every routine, type, collation,
-    -- relation, operator or operator class those relations, their columns,
-    -- defaults, constraints, triggers, policies, rules and indexes depend on
-    -- (through a type's columns and constraints and an operator family's
-    -- members, to any depth), and of those objects' schemas
+    -- the owners 20261208220000 reads as reaching public: of those relations
+    -- and their schemas, of a public routine, of schema public, of the
+    -- database, and of every routine, type, collation, relation, operator or
+    -- operator class those relations, their columns, defaults, constraints,
+    -- triggers, policies, rules and indexes depend on (through a type's
+    -- columns and constraints and an operator family's members, to any
+    -- depth), and of those objects' schemas
     with recursive part(classid, objid) as (
       select 'pg_class'::regclass::oid, c from unnest(rels) c
       union all
@@ -280,7 +213,7 @@ begin
         left join pg_operator o on dep.classid = 'pg_operator'::regclass and o.oid = dep.objid
         left join pg_opclass k on dep.classid = 'pg_opclass'::regclass and k.oid = dep.objid
         left join pg_opfamily f on dep.classid = 'pg_opfamily'::regclass and f.oid = dep.objid)
-    select array_agg(w.owner), array_agg(w.name) into own_oids, own_names
+    select array_agg(w.owner) into own_oids
       from (select distinct owner, name from obj where owner is not null
             union
             select n.nspowner, 'schema ' || quote_ident(n.nspname)
@@ -291,65 +224,54 @@ begin
               from pg_database d
              where d.datname = current_database()) w;
 
-    -- An API role may be a member of none of those owners, nor of the owner
-    -- of anything else in the database: a routine's body names what it calls
-    -- in text no dependency records, so the owner of whatever it calls may
-    -- change what public's routines run.
-    select format('%s is a member of %s, which owns %s', r.rolname, pg_get_userbyid(w.owner), w.name)
-      into hit
-      from (select own_oids[i] as owner, own_names[i] as name
-              from generate_subscripts(own_oids, 1) i
-            union all
-            select s.refobjid, pg_describe_object(s.classid, s.objid, s.objsubid)
-              from pg_shdepend s
-             where s.deptype = 'o'
-               and s.dbid = (select oid from pg_database where datname = current_database())) w
-      join pg_roles r on r.oid = any (api)
-     where pg_has_role(r.oid, w.owner, 'member')
-     limit 1;
-    if hit is not null then
-      raise exception 'an API role may reach public through membership in an owner'
-        using detail = hit;
-    end if;
-
-    -- CREATE on a schema or the database, for PUBLIC or an API role: its own
-    -- routines, operators and schemas then sit where public's routines look
-    -- for theirs
-    select coalesce('schema ' || o.name, 'the database') || ' to '
-           || case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end
-      into hit
-      from (select quote_ident(n.nspname) as name, coalesce(n.nspacl, acldefault('n', n.nspowner)) as acl
-              from pg_namespace n
-            union all
-            select null, coalesce(d.datacl, acldefault('d', d.datdba))
-              from pg_database d
-             where d.datname = current_database()) o
-      cross join lateral aclexplode(o.acl) a
-     where a.privilege_type = 'CREATE'
-       and (a.grantee = 0
-            or exists (select 1 from unnest(api) x where pg_has_role(x, a.grantee, 'member')))
-     limit 1;
-    if hit is not null then
-      raise exception 'an API role may reach public through CREATE on a schema or the database'
-        using detail = hit;
-    end if;
-
-    -- a security definer routine runs with its owner's rights. A role reaches
-    -- public if it holds a privilege on one of those relations or a column of
-    -- one (on a sequence, usage too), or is a member of an owner above or of a role that reaches past the
-    -- grants (a superuser, REPLICATION, a predefined role above); so does a
-    -- role that may run a definer whose owner reaches it. A role may run a
-    -- routine PUBLIC, it or a role it is a member of is granted (every grant
-    -- on one is EXECUTE; a set role runs what it holds), or an aggregate built
-    -- on it; a trigger's routine, where it may insert, update, delete or
-    -- truncate the trigger's table or a column of it; and, as Postgres checks
-    -- no grant there, an event trigger's routine and an operator class's,
-    -- range type's, operator's or type's support routine, and a type's input,
-    -- output, receive or send routine. The platform's
-    -- superusers' definers are its own, and the two Realtime receive checks
-    -- are authenticated's.
-    with recursive runs(role, fn, owner) as (
-      select r.oid, f.oid, f.proowner
+    -- What a role writes: a table, view or foreign table it, PUBLIC or a role
+    -- it is a member of may insert into, update, delete from or truncate, or
+    -- a column of one, then, to any depth, every partition or inheritance
+    -- child of one, every relation a rule on one (a view's included) reads or
+    -- writes, and every table a foreign key that cascades, sets null or sets a
+    -- default on one writes. A cascade writes as the referencing table's
+    -- owner, which is what runs there and below it. A superuser reaches public
+    -- already and is left out.
+    with recursive writes(role, rel, runas) as (
+      select r.oid, c.oid, null::oid
+        from pg_class c
+        cross join lateral (
+          select coalesce(c.relacl, acldefault('r', c.relowner)) as acl
+          union all
+          select t.attacl from pg_attribute t
+           where t.attrelid = c.oid and t.attnum > 0 and not t.attisdropped) l
+        cross join lateral aclexplode(l.acl) a
+        join pg_roles r on not r.rolsuper and (a.grantee = 0 or pg_has_role(r.oid, a.grantee, 'member'))
+       where c.relkind in ('r', 'p', 'v', 'f')
+         and a.privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
+      union
+      select w.role, s.rel, s.runas
+        from writes w
+        cross join lateral (
+          select i.inhrelid as rel, w.runas from pg_inherits i where i.inhparent = w.rel
+          union all
+          select d.refobjid, w.runas
+            from pg_rewrite x
+            join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.objid = x.oid
+           where x.ev_class = w.rel and d.refclassid = 'pg_class'::regclass and d.refobjid <> w.rel
+          union all
+          select k.conrelid, c.relowner
+            from pg_constraint k join pg_class c on c.oid = k.conrelid
+           where k.contype = 'f' and k.confrelid = w.rel
+             and (k.confdeltype in ('c', 'n', 'd') or k.confupdtype in ('c', 'n', 'd'))) s),
+    -- A security definer routine runs with its owner's rights. A role may
+    -- run a routine PUBLIC, it or a role it is a member of is granted (every
+    -- grant on one is EXECUTE; a set role runs what it holds), or an
+    -- aggregate built on it; a trigger's routine, where it writes the
+    -- trigger's table as above; and, as Postgres checks no grant there, an
+    -- event trigger's routine and an operator class's, range type's,
+    -- operator's or type's support routine, and a type's input, output,
+    -- receive or send routine. A cascade runs the routines of the table it
+    -- writes (triggers, defaults, constraints, indexes) as that table's
+    -- owner, or a definer's. The platform's superusers' definers and tables
+    -- are its own, and the two Realtime receive checks are authenticated's.
+    runs(role, fn, owner, via) as (
+      select r.oid, f.oid, f.proowner, null::text
         from pg_proc f
         join pg_roles o on o.oid = f.proowner
         cross join pg_roles r
@@ -373,17 +295,8 @@ begin
                             and (a.grantee = 0 or pg_has_role(r.oid, a.grantee, 'member')))
               or (f.prorettype = 'trigger'::regtype
                   and exists (select 1
-                                from pg_trigger t
-                                join pg_class c on c.oid = t.tgrelid
-                                cross join lateral (
-                                  select coalesce(c.relacl, acldefault('r', c.relowner)) as acl
-                                  union all
-                                  select t2.attacl from pg_attribute t2
-                                   where t2.attrelid = c.oid and t2.attnum > 0 and not t2.attisdropped) l
-                                cross join lateral aclexplode(l.acl) a
-                               where t.tgfoid = f.oid
-                                 and a.privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
-                                 and (a.grantee = 0 or pg_has_role(r.oid, a.grantee, 'member'))))
+                                from pg_trigger t join writes w on w.rel = t.tgrelid
+                               where t.tgfoid = f.oid and w.role = r.oid))
               or f.oid in (select e.evtfoid from pg_event_trigger e
                            union all select p.amproc from pg_amproc p
                            union all select g.rngsubdiff from pg_range g
@@ -397,13 +310,39 @@ begin
                            union all select p.typmodin from pg_type p
                            union all select p.typmodout from pg_type p
                            union all select p.typanalyze from pg_type p
-                           union all select p.typsubscript from pg_type p))),
+                           union all select p.typsubscript from pg_type p))
+      union
+      select w.role, f.oid, x.owner, w.rel::regclass::text
+        from writes w
+        cross join lateral (
+          select t.tgfoid as fn from pg_trigger t where t.tgrelid = w.rel and not t.tgisinternal
+          union all
+          select d.refobjid
+            from pg_depend d
+           where d.refclassid = 'pg_proc'::regclass
+             and ((d.classid = 'pg_attrdef'::regclass
+                   and d.objid in (select a.oid from pg_attrdef a where a.adrelid = w.rel))
+                  or (d.classid = 'pg_constraint'::regclass
+                      and d.objid in (select k.oid from pg_constraint k where k.conrelid = w.rel))
+                  or (d.classid = 'pg_class'::regclass
+                      and d.objid in (select i.indexrelid from pg_index i where i.indrelid = w.rel)))) c
+        join pg_proc f on f.oid = c.fn
+        cross join lateral (select case when f.prosecdef then f.proowner else w.runas end as owner) x
+        join pg_roles o on o.oid = x.owner
+       where w.runas is not null
+         and f.pronamespace <> 'pg_catalog'::regnamespace
+         and not (o.rolsuper and not o.oid = any (mig))),
+    -- A role reaches public if it holds a privilege on one of those
+    -- relations or a column of one (on a sequence, usage too; MAINTAIN
+    -- included), or is a member of an owner above or of a role that reaches
+    -- past the grants (a superuser, REPLICATION, a predefined role); so does
+    -- a role that may run a routine that runs as a role that reaches it.
     reach(role) as (
       select r.oid
         from pg_roles r
        where exists (select 1 from unnest(rels) c
                        join pg_class k on k.oid = c
-                      where has_table_privilege(r.oid, c, 'select, insert, update, delete, truncate, references, trigger')
+                      where has_table_privilege(r.oid, c, 'select, insert, update, delete, truncate, references, trigger, maintain')
                          or has_any_column_privilege(r.oid, c, 'select, insert, update, references')
                          or case when k.relkind = 'S'
                                  then has_sequence_privilege(r.oid, c, 'usage, select, update')
@@ -418,57 +357,20 @@ begin
                         and pg_has_role(r.oid, s.oid, 'member'))
       union
       select runs.role from runs join reach on reach.role = runs.owner)
-    select format('%s may run %s, which runs as %s', r.rolname, runs.fn::regprocedure,
-                  pg_get_userbyid(runs.owner))
-      into hit
+    select case when runs.via is null then 'a security definer routine'
+                else 'a routine a foreign-key cascade runs as its table''s owner' end,
+           case when runs.via is null
+                then format('%s may run %s, which runs as %s', r.rolname, runs.fn::regprocedure,
+                            pg_get_userbyid(runs.owner))
+                else format('%s writes %s by a cascade, which runs %s as %s', r.rolname, runs.via,
+                            runs.fn::regprocedure, pg_get_userbyid(runs.owner)) end
+      into route, hit
       from runs join pg_roles r on r.oid = runs.role
      where runs.role = any (api) and runs.owner in (select role from reach)
+     order by runs.via nulls first
      limit 1;
     if hit is not null then
-      raise exception 'an API role may reach public through a security definer routine'
-        using detail = hit;
-    end if;
-
-    -- the migrating role's own defaults, for every schema or for public,
-    -- giving PUBLIC a new table or sequence
-    select pg_get_userbyid(d.defaclrole) || ', '
-           || case when d.defaclnamespace = 0 then 'every schema' else 'public' end
-           || ', ' || case d.defaclobjtype when 'r' then 'tables' else 'sequences' end
-      into hit
-      from pg_default_acl d
-      cross join lateral aclexplode(d.defaclacl) a
-     where d.defaclrole = any (mig)
-       and (d.defaclnamespace = 0
-            or d.defaclnamespace = (select oid from pg_namespace where nspname = 'public'))
-       and d.defaclobjtype in ('r', 'S')
-       and a.grantee = 0
-     limit 1;
-    if hit is not null then
-      raise exception 'an API role may reach public through the migrating role''s defaults to PUBLIC'
-        using detail = hit;
-    end if;
-
-    -- every other role's defaults, but the platform's superusers', for every
-    -- schema or for public, giving PUBLIC or an API role a new table or
-    -- sequence
-    select pg_get_userbyid(d.defaclrole) || ', '
-           || case when d.defaclnamespace = 0 then 'every schema' else 'public' end
-           || ', ' || case d.defaclobjtype when 'r' then 'tables' else 'sequences' end
-           || ' to ' || case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end
-      into hit
-      from pg_default_acl d
-      join pg_roles o on o.oid = d.defaclrole
-      cross join lateral aclexplode(d.defaclacl) a
-     where not d.defaclrole = any (mig)
-       and not o.rolsuper
-       and (d.defaclnamespace = 0
-            or d.defaclnamespace = (select oid from pg_namespace where nspname = 'public'))
-       and d.defaclobjtype in ('r', 'S')
-       and (a.grantee = 0
-            or exists (select 1 from unnest(api) x where pg_has_role(x, a.grantee, 'member')))
-     limit 1;
-    if hit is not null then
-      raise exception 'an API role may reach public through another role''s defaults'
+      raise exception 'an API role may reach public through %', route
         using detail = hit;
     end if;
   end if;
