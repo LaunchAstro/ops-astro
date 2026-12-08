@@ -135,7 +135,7 @@ describe.skipIf(serverUrl === undefined)('API-role reach through foreign data', 
     [
       'a user mapping for a role other than the migrating role',
       'that may import a foreign table at run time, in a definer or a cascade it owns',
-      `${SERVER}; grant usage on foreign server R_srv to R; create user mapping for R server R_srv`,
+      `${SERVER}; create user mapping for R server R_srv`,
     ],
     [
       'a relation over a foreign table',
