@@ -98,6 +98,9 @@ export function parseRequest(
   | { readonly request: CommandRequest }
   | { readonly refusal: CommandRefusal; readonly afterTarget: boolean } {
   const spec = declaration.operands ?? {};
+  if (namesNeitherOrBoth(request, declaration.name)) {
+    return { refusal: ONE_LINK_TARGET, afterTarget: false };
+  }
   const mismatched = Object.entries(spec)
     .filter(([name, operand]) => !fits(request[name], operand))
     .map(([name]) => name);
@@ -109,6 +112,26 @@ export function parseRequest(
     return { refusal: mistyped(declaration, named.toSorted()), afterTarget: false };
   if (mismatched.includes('recordId')) return { refusal: refuseNotFound(), afterTarget: true };
   return { refusal: mistyped(declaration, mismatched.slice(0, 1)), afterTarget: true };
+}
+
+/**
+ * #2646: `record.link` and `record.unlink` take a person (`contactRecordId`)
+ * or a service (`serviceRecordId`), so the row marks both optional. One of
+ * the two is still required: a body naming neither, or both, is refused here
+ * with the other identifiers, before the client is looked up, as a missing
+ * required identifier is (`contact-door.ts` keeps the same check).
+ */
+const ONE_LINK_TARGET_OF: ReadonlySet<string> = new Set(['record.link', 'record.unlink']);
+
+export const ONE_LINK_TARGET: CommandRefusal = refuseCommand(
+  'FIELD_VALUE_INVALID',
+  ['contactRecordId', 'serviceRecordId'],
+  ['Send contactRecordId for a contact or serviceRecordId for a service: one of them.'],
+);
+
+function namesNeitherOrBoth(request: UncheckedRequest, name: string): boolean {
+  if (!ONE_LINK_TARGET_OF.has(name)) return false;
+  return (request['contactRecordId'] === undefined) === (request['serviceRecordId'] === undefined);
 }
 
 function mistyped(declaration: CommandDeclaration, names: readonly string[]): CommandRefusal {

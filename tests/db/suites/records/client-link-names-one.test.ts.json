@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A link command names one thing to link: record.link and record.unlink with neither a person nor a service, or both, are refused FIELD_VALUE_INVALID naming both fields by the operand check, with or without a client, before any lookup, and nothing is written."
+}
