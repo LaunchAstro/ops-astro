@@ -224,6 +224,10 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
       'pg_stat_statements as the extension installs it, PUBLIC reading its two views',
       'create schema R_s; create extension pg_stat_statements schema R_s',
     ],
+    [
+      'default privileges for a role that may not make tables in that schema, as the platform sets for storage',
+      `create schema R_s; alter default privileges for role R in schema R_s grant all on tables to anon`,
+    ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
   });
