@@ -135,6 +135,9 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // its row locks, so its authority re-read comes
   // after every wait.
   'packages/core-commands/src/commands/live-correction-standing.ts',
+  // #1999 D3: an address's one key across every business, taken by an invitation's create,
+  // resend and accept and the agent login tool before their rows, then the lookup asked.
+  'packages/core-commands/src/commands/login-address.ts',
   // MP-14-10a: a mandate command's last ask takes the audit chain key after
   // its write, as C52-A's does, before `sessionEndedSince` (PRV-oa-1053-R1).
   'packages/core-commands/src/commands/mandate-authority.ts',

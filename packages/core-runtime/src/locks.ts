@@ -30,8 +30,13 @@
 // target, so the envelope locks nothing for them and this order starts clean.
 // C59's login-wide keys, `second-factor-codes:<digest>` and
 // `second-factor-subject:<digest>`, are command-layer locks too, and the only
-// installation-wide ones: each names a sign-in login, not a business, and is
-// taken first in its transaction, before any row or chain lock. The Send
+// installation-wide ones taken first: each names a sign-in login, not a
+// business, and is taken first in its transaction, before any row or chain
+// lock. #1999 D3's address key, `login-address:<address>` (one email, one
+// login, `core-commands/src/commands/login-address.ts`), is installation-wide
+// too: an invitation's create, resend and accept take it after the operation
+// key and the access lock shared, before any row of theirs; the agent login
+// tool after its agent key, before the operator's grant. The Send
 // Email hook's message claim (`ops.auth_hook_messages`, C39-T) is the one
 // other wait across businesses: a unique key, taken last, after the
 // invitation's row and the business's email limit.
