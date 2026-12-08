@@ -18,10 +18,14 @@
 -- Those are the platform's own (`supabase_admin`, `supabase_storage_admin`,
 -- `supabase_auth_admin` and the rest): hosted `postgres` is a member of none
 -- of them, and holds ADMIN on every role it makes, so a role a migration
--- made is checked. One named exception: SELECT and INSERT on Realtime's
--- `realtime.messages` for `authenticated`. A platform privilege added later
--- on a relation the migrating role may act for fails the check until it is
--- named here.
+-- made is checked. Two named exceptions:
+--   - SELECT and INSERT on Realtime's `realtime.messages` for `authenticated`;
+--   - on a relation of the `pg_stat_statements` extension, a privilege its
+--     install granted (`pg_init_privs` records that grantee and privilege):
+--     PUBLIC reads its two views, and on a hosted project `postgres` owns them.
+-- Any other extension's install grant still fails, as does a platform
+-- privilege added later on a relation the migrating role may act for, until
+-- it is named here.
 -- It fails on the first privilege it finds, naming the grantee, privilege,
 -- relation and owner. It changes nothing, reads the catalogue with
 -- `search_path` set to `pg_catalog, pg_temp`, and puts the caller's back.
@@ -52,9 +56,9 @@ begin
       cross join lateral (
         select coalesce(c.relacl,
                         acldefault(case when c.relkind = 'S' then 's'::"char" else 'r'::"char" end, c.relowner)) as acl,
-               null::name as col
+               null::name as col, 0 as sub
         union all
-        select t.attacl, t.attname from pg_attribute t
+        select t.attacl, t.attname, t.attnum from pg_attribute t
          where t.attrelid = c.oid and t.attnum > 0 and not t.attisdropped
            and t.attacl is not null) l
       cross join lateral aclexplode(l.acl) g
@@ -67,6 +71,16 @@ begin
        and not (n.nspname = 'realtime' and c.relname = 'messages'
                 and g.grantee <> 0 and pg_get_userbyid(g.grantee) = 'authenticated'
                 and g.privilege_type in ('SELECT', 'INSERT'))
+       and not (exists (select 1 from pg_depend d
+                          join pg_extension e on e.oid = d.refobjid
+                         where d.classid = 'pg_class'::regclass and d.objid = c.oid
+                           and d.refclassid = 'pg_extension'::regclass and d.deptype = 'e'
+                           and e.extname = 'pg_stat_statements')
+                and exists (select 1 from pg_init_privs i
+                             cross join lateral aclexplode(i.initprivs) p
+                             where i.classoid = 'pg_class'::regclass and i.objoid = c.oid
+                               and i.objsubid = l.sub
+                               and p.grantee = g.grantee and p.privilege_type = g.privilege_type))
      order by 1
      limit 1;
     if hit is not null then
