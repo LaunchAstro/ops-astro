@@ -148,29 +148,10 @@ as $$
               and p.business_id <> public.app_business_id())
 $$;
 
--- The owner takes them. A superuser may hand a function to any role; a
--- migrating login that is not one needs to be able to act as the new owner
--- and the owner needs CREATE on each schema for the change, so both are held
--- for these statements only and taken back after.
-do $$
-declare
-  migrator pg_catalog.text := current_user;
-  superuser boolean := (select rolsuper from pg_catalog.pg_roles where rolname = current_user);
-begin
-  if not superuser then
-    execute pg_catalog.format('grant ops_astro_sign_in_owner to %I with set true, inherit false',
-                              migrator);
-  end if;
-  grant create on schema public, ops to ops_astro_sign_in_owner;
-  alter function ops.sign_in_businesses(text, text) owner to ops_astro_sign_in_owner;
-  alter function public.login_address_held_elsewhere(text) owner to ops_astro_sign_in_owner;
-  revoke create on schema public, ops from ops_astro_sign_in_owner;
-  if not superuser then
-    execute pg_catalog.format('revoke ops_astro_sign_in_owner from %I granted by %I', migrator,
-                              migrator);
-  end if;
-end $$;
-
+-- Every grant and revoke on the two is made while the migrator owns them: a
+-- migrating login that is no superuser (hosted, 20261005063514) may not make
+-- one after the owner takes them, and Postgres only warns. The ownership
+-- change below carries each grant over to the new owner.
 revoke all on function ops.sign_in_businesses(text, text) from public;
 revoke all on function public.login_address_held_elsewhere(text) from public;
 grant execute on function ops.sign_in_businesses(text, text) to ops_astro_sign_in;
@@ -191,6 +172,29 @@ begin
   if exists (select 1 from pg_catalog.pg_roles where rolname = 'service_role') then
     revoke all on function ops.sign_in_businesses(text, text) from service_role;
     revoke all on function public.login_address_held_elsewhere(text) from service_role;
+  end if;
+end $$;
+
+-- The owner takes them. A superuser may hand a function to any role; a
+-- migrating login that is not one needs to be able to act as the new owner
+-- and the owner needs CREATE on each schema for the change, so both are held
+-- for these statements only and taken back after.
+do $$
+declare
+  migrator pg_catalog.text := current_user;
+  superuser boolean := (select rolsuper from pg_catalog.pg_roles where rolname = current_user);
+begin
+  if not superuser then
+    execute pg_catalog.format('grant ops_astro_sign_in_owner to %I with set true, inherit false',
+                              migrator);
+  end if;
+  grant create on schema public, ops to ops_astro_sign_in_owner;
+  alter function ops.sign_in_businesses(text, text) owner to ops_astro_sign_in_owner;
+  alter function public.login_address_held_elsewhere(text) owner to ops_astro_sign_in_owner;
+  revoke create on schema public, ops from ops_astro_sign_in_owner;
+  if not superuser then
+    execute pg_catalog.format('revoke ops_astro_sign_in_owner from %I granted by %I', migrator,
+                              migrator);
   end if;
 end $$;
 
