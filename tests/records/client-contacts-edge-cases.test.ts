@@ -95,6 +95,41 @@ async function joinedWhileWaiting(): Promise<void> {
   }
 }
 
+async function joinedWhileLinkBackWaits(): Promise<void> {
+  const { db, alpha } = theWorld();
+  const clientId = await clientWithRecord(alpha, theWorld().ada);
+  const personId = await add(clientId, { name: 'Former' });
+  await inAlpha(async (tx) => await endContact(tx, { ...call(clientId), personId }));
+  const holder = await hold(
+    db.appUrl,
+    alpha,
+    async (tx) =>
+      await tx.query(
+        'select id from public.records where business_id = $1 and id = $2 for update',
+        [tx.businessId, personId],
+      ),
+  );
+  const writer = connect(db.appUrl);
+  try {
+    const linking = writer.withBusiness(
+      alpha,
+      async (tx) => await relinkContact(tx, { ...call(clientId), personId, role: undefined }),
+    );
+    await waitingOn(db.admin, 'transactionid', 'public.record_links');
+    await inAlpha(async (tx) => await insertMembership(tx, personId));
+    const before = await footprint();
+    await holder.letGo();
+    expect(await linking).toMatchObject({
+      ok: false,
+      refusal: { code: 'CONTACT_NOT_OF_THIS_CLIENT' },
+    });
+    expect(await footprint()).toEqual(before);
+  } finally {
+    await holder.letGo();
+    await writer.close();
+  }
+}
+
 const membershipsOf = async (personId: string): Promise<unknown> =>
   await inAlpha(
     async (tx) =>
@@ -234,6 +269,10 @@ describe.skipIf(serverUrl === undefined)('client contacts at their edges', () =>
   it(
     'a person cannot join the team while a card edit holds them: the join waits for the edit',
     joinWaitsForTheEdit,
+  );
+  it(
+    'a person who joins the team while a link back waits is refused once the lock comes',
+    joinedWhileLinkBackWaits,
   );
   it("a teammate never shows on a client's contact list", teammateNotListed);
   it("an address another source holds, typed on the card, is the card's address", otherSourceTyped);

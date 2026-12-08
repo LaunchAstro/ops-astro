@@ -189,4 +189,20 @@ describe.skipIf(serverUrl === undefined)("a client's contacts", () => {
       expect(await stored(), command[0]).toEqual(after);
     }
   });
+
+  it('a line Postgres cannot store is refused by name, never a server error', async () => {
+    const client = await freshClient('Unstorable Lines Dental');
+    const personId = await addTo(client.id, { name: 'Una Stored' });
+    const revision = await revisionOf(personId);
+    const before = await stored();
+    for (const command of [
+      CONTACT.add(client.id, { name: `A${String.fromCodePoint(0)}B` }),
+      CONTACT.update(client.id, personId, revision, { job_title: 'Owner \uD800' }),
+    ]) {
+      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
+      const answer = await send(command);
+      expect(outcome(answer), command[0]).toEqual({ status: 422, code: 'FIELD_VALUE_INVALID' });
+    }
+    expect(await stored()).toEqual(before);
+  });
 });
