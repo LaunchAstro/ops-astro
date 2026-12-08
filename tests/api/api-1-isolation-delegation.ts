@@ -2,7 +2,7 @@
 //
 // API-1 isolation, the delegation crossing: an agent under a live delegation reaches only
 // its picked-up task, never another Alpha person's held reservation, live lease, run or review,
-// nor the Docs or a client's facts through another task or client (#2519, #2522, #2642); the
+// nor the Docs or a client's facts or contacts through another task or client; the
 // control reaches the lease and run operations on its own. In api-1-isolation.test.ts.
 
 import { randomUUID } from 'node:crypto';
@@ -223,7 +223,7 @@ export function delegationCrossing(): void {
     expect(await claims()).toEqual(before);
     // And no refused ask opened a delete request on a task the delegation does not reach.
     expect(await deleteRequestsOn([task.client1, task.client2, task.bravo])).toBe(0);
-    // Nor filed a Docs folder or page, changed a client's facts or made a change task.
+    // Nor filed a Docs folder or page, changed a client's facts or contacts or made a change task.
     expect(await writtenRows()).toEqual(rowsBefore);
     expect(await foreignOnboarding()).toEqual(stepsBefore);
   }, 60_000);
