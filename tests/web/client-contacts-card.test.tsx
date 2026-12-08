@@ -12,105 +12,19 @@
 // archived client's contacts read and offer no control.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  ClientContacts,
-  type ContactCard,
-  type ContactSend,
-} from '../../apps/web/src/screens/contacts/ClientContacts.tsx';
 import type { CallResult } from '../../apps/web/src/operations/client.ts';
-import { mount, type Mounted } from '../surfaces/mount.tsx';
+import {
+  CLIENT,
+  LEE,
+  RUTH,
+  pick,
+  rowOf,
+  server,
+  show,
+  unmountAll,
+} from './client-contacts-world.tsx';
 
-const CLIENT = '00000000-0000-4000-8000-0000000000c1';
-const RUTH = '00000000-0000-4000-8000-0000000000a1';
-const LEE = '00000000-0000-4000-8000-0000000000a2';
-
-const card = (personId: string, name: string, extra: Partial<ContactCard> = {}): ContactCard => ({
-  personId,
-  name,
-  role: null,
-  isMain: false,
-  email: null,
-  phone: null,
-  revision: 1,
-  lines: [
-    { key: 'job_title', label: 'Job title', value: null },
-    { key: 'how_to_reach', label: 'How to reach them', value: null },
-    { key: 'photo', label: 'Photo', value: null },
-  ],
-  ...extra,
-});
-
-const CONTACTS: readonly ContactCard[] = [
-  card(RUTH, 'Ruth Park', {
-    role: 'Accounts',
-    isMain: true,
-    email: 'ruth@example.test',
-    phone: '07 4771 1234',
-    revision: 3,
-    lines: [
-      { key: 'job_title', label: 'Job title', value: 'Office manager' },
-      { key: 'how_to_reach', label: 'How to reach them', value: 'Mornings' },
-      { key: 'photo', label: 'Photo', value: null },
-    ],
-  }),
-  card(LEE, 'Lee Wong', { role: 'Buyer' }),
-];
-
-interface Sent {
-  readonly name: string;
-  readonly body: Readonly<Record<string, unknown>>;
-  readonly operationId: string;
-  readonly expectedRevision: number | undefined;
-}
-
-/** A server that records each write and answers with what the case queues, else applied. */
-function server(answers: CallResult<unknown>[] = []): { sent: Sent[]; send: ContactSend } {
-  const sent: Sent[] = [];
-  const send: ContactSend = async (name, body, options) => {
-    sent.push({
-      name,
-      body,
-      operationId: options.operationId,
-      expectedRevision: options.expectedRevision,
-    });
-    return await Promise.resolve(answers.shift() ?? { ok: true, value: { recordId: null } });
-  };
-  return { sent, send };
-}
-
-let ids = 0;
-const newOperationId = (): string => `op-${String((ids += 1))}`;
-
-const live: Mounted[] = [];
-afterEach(async () => {
-  for (const view of live.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop -- one act() scope at a time
-    await view.unmount();
-  }
-});
-
-async function show(
-  send: ContactSend,
-  options: { readonly archived?: boolean; readonly changed?: () => void } = {},
-): Promise<Mounted> {
-  const view = await mount(
-    <ClientContacts
-      clientId={CLIENT}
-      contacts={CONTACTS}
-      archived={options.archived ?? false}
-      send={send}
-      newOperationId={newOperationId}
-      onChanged={options.changed ?? (() => null)}
-    />,
-  );
-  live.push(view);
-  return view;
-}
-
-const rowOf = (personId: string): string => `[data-contact="${personId}"]`;
-
-/** The first element matching, or null. */
-const pick = (view: Mounted, selector: string): Element | null => view.host.querySelector(selector);
+afterEach(unmountAll);
 
 async function listsCards(): Promise<void> {
   const view = await show(server().send);
