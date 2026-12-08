@@ -104,3 +104,31 @@ describe.skipIf(serverUrl === undefined)('the account sign-out before the cookie
     },
   );
 });
+
+describe.skipIf(serverUrl === undefined)('a Cancel, then the page going away', () => {
+  it('sends the cookie end still waiting on the account sign-out at once, keepalive, when the page goes', async () => {
+    const bo = person();
+    await memberIn('alpha', bo.subject);
+    const using = browser([bo]);
+    const page = await openPage(using);
+    pages.push(page);
+    for (const _ of CLEANUP_TIMING.retryAfterMs.concat(0)) {
+      using.drop((path) => path === '/api/session/abandon');
+    }
+    const read = using.hold(READ, 'request');
+    await signInAs(page, bo);
+    await read.reached;
+    const account = using.hold(SIGN_OUT, 'answer');
+    await depart(page, 'cancel');
+    read.release();
+    await account.reached;
+    expect(using.sent.filter((one) => one.path === '/api/session/end')).toEqual([]);
+    // The page goes while the account sign-out is out: nothing is sent later.
+    await depart(page, 'pagehide');
+    const ends = using.sent.filter((one) => one.path === '/api/session/end');
+    expect(ends.map((one) => one.keepalive)).toEqual([true]);
+    account.release();
+    await until(() => using.jar.size === 0, 'the cookie is ended');
+    await until(async () => await ended(using.grants[0]?.sessionId ?? ''), 'the session ends');
+  });
+});

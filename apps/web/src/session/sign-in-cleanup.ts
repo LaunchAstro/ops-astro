@@ -52,6 +52,20 @@ const entries = new Map<object, Entry>();
 const settled = new WeakMap<object, Entry>();
 
 /**
+ * The page going away sends every duty still owed, of every attempt, at once
+ * and `keepalive`: a cookie end waiting on its account's end after a Cancel
+ * would otherwise never be sent, since a page gone sends nothing later.
+ */
+function leaving(): void {
+  for (const [attempt, entry] of entries) {
+    for (const [duty, state] of entry.states) {
+      if (state === 'owed') send(attempt, entry, duty, true);
+    }
+  }
+}
+let listening = false;
+
+/**
  * End what `attempt` left. Called again for the same attempt with more (a
  * cookie its late trade answered with), the new duties are sent at once. The
  * cookie's end waits for the account's, since the account route finds the
@@ -75,6 +89,10 @@ export function cleanUp(route: ApiRoute, attempt: object, left: Left, how: Depar
   if (key !== undefined && sessionId !== undefined) owed.push('account', 'cookie');
   const fresh = owed.filter((duty) => !entry.states.has(duty));
   for (const duty of fresh) entry.states.set(duty, 'owed');
+  if (!listening && typeof globalThis.addEventListener === 'function') {
+    globalThis.addEventListener('pagehide', leaving);
+    listening = true;
+  }
   if (!entries.has(attempt)) {
     // Nothing new to end (a wrong password, Cancel before a grant, a cleanup already finished).
     if (fresh.length === 0) return;
