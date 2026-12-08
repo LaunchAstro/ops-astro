@@ -184,6 +184,21 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
        create foreign table public.R_ft (id int) server R_srv;
        grant select on public.R_ft to R; grant R to anon`,
     ],
+    [
+      'reaches a public table through PUBLIC',
+      'grant select, truncate on public.businesses to public',
+    ],
+    [
+      'reaches one column of a public table through PUBLIC',
+      'grant select (id) on public.businesses to public',
+    ],
+    ['is a member of a predefined role that reads every table', 'grant pg_read_all_data to anon'],
+    ['is a member of a superuser', 'alter role R superuser; grant R to authenticated'],
+    [
+      'is a member of the owner of a public table',
+      `create table public.R_t (id int); alter table public.R_t owner to R;
+       revoke all on public.R_t from R; grant R to anon`,
+    ],
   ])('fails the revoke where an API role %s', async (_, plant) => {
     const role = `planted_api_reader_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     await expect(
