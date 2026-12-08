@@ -619,7 +619,7 @@ const rowsOf = async (recordId: string): Promise<Record<string, number>> => {
   return row ?? {};
 };
 
-describe.skipIf(serverUrl === undefined)('Xero contact id against a record erasure (#2689)', () => {
+describe.skipIf(serverUrl === undefined)('Xero contact id against a record erasure', () => {
   it('R3b: the erasure first, parked uncommitted; a set over HTTP waits on the record row and is refused NOT_FOUND, nothing orphaned, no 5xx', async () => {
     const client = await freshClient('Erased Meanwhile');
     const eraser = pool();
