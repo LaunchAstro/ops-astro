@@ -11,60 +11,36 @@
 // `agent: 'never'` kept the agent out.
 //
 // Now the mint refuses any pair the rule refuses, before a grant is read, and
-// writes nothing; a child mint is a mint and is refused the same way; and
+// writes nothing (`decide` keeps its own refusal, first); a child mint is a mint and is refused the same way; and
 // every call asks the rule again, so a row written before it answers nothing
 // on such a key. `record:write` and the task work's keys are unchanged.
-// Every name and id is made up.
+// Every name and id is made up. The world is `delegation-agent-keys-world.ts`;
+// run's forbidden pairs and odd collection names are in
+// `delegation-agent-keys-names.test.ts`.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  checkDelegatedAuthority,
   mintChildDelegation,
-  mintDelegation,
   mintPickupChild,
-  type Delegation,
-  type MintRequest,
 } from '../../packages/core-records/src/authority/delegations.ts';
-import {
-  issueGrant,
-  revokeGrant,
-  type Action,
-} from '../../packages/core-records/src/authority/grants.ts';
-import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
-import {
-  createFreshDatabase,
-  databaseUrlFromEnvironment,
-  type FreshDatabase,
-} from '../support/fresh-database.ts';
-import {
-  insertActor,
-  insertAgentActor,
-  insertBusiness,
-  insertMembership,
-  insertPerson,
-} from './fixture.ts';
+import { issueGrant, revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { buildKeysWorld, keysHelpers, type KeysWorld } from './delegation-agent-keys-world.ts';
+import { insertActor, insertMembership, insertPerson } from './fixture.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
-/** What Ada holds over the whole business: every key the proofs below mint or ask. */
-const ADA_HOLDS: readonly (readonly [string, Action])[] = [
-  ['task', 'read'],
-  ['task', 'comment'],
-  ['task', 'write'],
-  ['task', 'share'],
-  ['run', 'write'],
-  ['record', 'write'],
-  ['record', 'manage'],
-  ['billing', 'read'],
-  ['billing', 'manage'],
-  ['chat', 'comment'],
-];
+let world: KeysWorld | undefined;
+const theWorld = (): KeysWorld => {
+  if (world === undefined) throw new Error('the world is built in beforeAll');
+  return world;
+};
 
 describe.skipIf(serverUrl === undefined)(
   'a delegation never carries a key no agent may hold',
   () => {
-    let db: FreshDatabase;
+    let db: KeysWorld['db'];
     let business: string;
     let ada: string;
     let adaActor: string;
@@ -75,118 +51,15 @@ describe.skipIf(serverUrl === undefined)(
     let helper: string;
 
     beforeAll(async () => {
-      db = await createFreshDatabase({ part: 'l2' });
-      business = await insertBusiness(db.app, 'alpha');
-      await db.app.withBusiness(business, async (tx) => {
-        ada = await insertPerson(tx, 'Ada');
-        adaActor = await insertActor(tx, ada);
-        await insertMembership(tx, ada);
-        bo = await insertPerson(tx, 'Bo');
-        boActor = await insertActor(tx, bo);
-        await insertMembership(tx, bo);
-        agent = await insertAgentActor(tx);
-        helper = await insertAgentActor(tx);
-        for (const [collection, action] of ADA_HOLDS) {
-          // oxlint-disable-next-line no-await-in-loop -- one transaction, one connection
-          const issued = await issueGrant(tx, [{ kind: 'person', id: ada }], {
-            subject: { kind: 'person', id: ada },
-            scope: { kind: 'business', id: null },
-            collection,
-            action,
-            parentGrantId: null,
-            grantedByActorId: adaActor,
-          });
-          if (!issued.ok)
-            throw new Error(`fixture: ${collection}:${action} ${issued.refusal.code}`);
-        }
-        const spine = await installTaskSpine(tx);
-        task = randomUUID();
-        await tx.query(
-          'insert into records (business_id, id, record_type_id, data) values ($1, $2, $3, $4)',
-          [business, task, spine.taskTypeId, { title: 'made-up work' }],
-        );
-      });
+      world = await buildKeysWorld();
+      ({ db, business, ada, adaActor, bo, boActor, task, agent, helper } = world);
     }, 60_000);
 
     afterAll(async () => {
-      await db?.drop();
+      await world?.db.drop();
     });
 
-    const asking = (
-      collections: readonly string[],
-      actions: readonly Action[],
-      by: { readonly person: string; readonly actor: string } = { person: ada, actor: adaActor },
-    ): MintRequest => ({
-      agentActorId: agent,
-      delegatePersonId: by.person,
-      mintedByActorId: by.actor,
-      purpose: `p_${randomUUID().slice(0, 8)}`,
-      collections,
-      actions,
-      purposeScope: { kind: 'record', id: task },
-      expiresAt: new Date(Date.now() + 3_600_000),
-    });
-
-    const delegationsOf = async (actorId: string): Promise<number> => {
-      const [row] = await db.admin.execute<{ readonly n: number }>(
-        'select count(*)::int as n from public.delegations where agent_actor_id = $1',
-        [actorId],
-      );
-      return row?.n ?? 0;
-    };
-
-    const mint = async (request: MintRequest) =>
-      await db.app.withBusiness(business, async (tx) => await mintDelegation(tx, request));
-
-    /**
-     * A row written before #2649: a delegation's operation set is fixed at mint
-     * (a trigger), so the owner inserts it beside a real minted one, copying its
-     * key columns, with the wider set and a credential nobody holds.
-     */
-    const preRuleRow = async (
-      collections: readonly string[],
-      actions: readonly Action[],
-      of: { readonly agentId: string; readonly parentId: string | null } = {
-        agentId: agent,
-        parentId: null,
-      },
-    ): Promise<Delegation> => {
-      const template = await mint(asking(['task'], ['read']));
-      if (!template.ok) throw new Error(`fixture: ${template.refusal.code}`);
-      const id = randomUUID();
-      const purpose = `old_${randomUUID().slice(0, 8)}`;
-      await db.admin.execute(
-        `insert into public.delegations
-         (business_id, id, agent_actor_id, delegate_person_id, minted_by_actor_id, purpose,
-          collections, actions, purpose_scope_kind, purpose_scope_id, credential_hash, expires_at,
-          credential_scheme, credential_key_id, parent_delegation_id)
-       select business_id, $2, $3, delegate_person_id, minted_by_actor_id, $4, $5, $6,
-              purpose_scope_kind, purpose_scope_id, md5(random()::text) || md5(random()::text),
-              expires_at, credential_scheme, credential_key_id, $7
-         from public.delegations where id = $1`,
-        [template.value.delegation.id, id, of.agentId, purpose, collections, actions, of.parentId],
-      );
-      return {
-        ...template.value.delegation,
-        id,
-        agentActorId: of.agentId,
-        purpose,
-        collections,
-        actions: actions as Delegation['actions'],
-        parentDelegationId: of.parentId,
-      };
-    };
-
-    const ask = async (delegation: Delegation, collection: string, action: Action) =>
-      await db.app.withBusiness(
-        business,
-        async (tx) =>
-          await checkDelegatedAuthority(tx, delegation, {
-            collection,
-            action,
-            scope: { kind: 'record', id: task },
-          }),
-      );
+    const { asking, delegationsOf, mint, preRuleRow, ask } = keysHelpers(theWorld);
 
     describe('at the mint', () => {
       it('refuses a money key its person holds, billing:manage, and writes nothing', async () => {
@@ -392,111 +265,6 @@ describe.skipIf(serverUrl === undefined)(
         );
         expect(child.ok || child.refusal.code).toBe('DELEGATION_WIDENS');
         expect(await delegationsOf(helper)).toBe(before);
-      });
-    });
-
-    /** A live launch, for the child mints below. */
-    const launched = async (): Promise<Delegation> => {
-      const launch = await mint(asking(['task', 'run'], ['read', 'comment', 'write']));
-      if (!launch.ok) throw new Error(`fixture: ${launch.refusal.code}`);
-      return launch.value.delegation;
-    };
-
-    /** The three ways a delegation is minted, each asked the same request. */
-    const MINTS = {
-      mint: async (collections: readonly string[], actions: readonly Action[]) =>
-        await mint(asking(collections, actions)),
-      helper: async (collections: readonly string[], actions: readonly Action[]) => {
-        const parent = await launched();
-        return await db.app.withBusiness(
-          business,
-          async (tx) =>
-            await mintChildDelegation(tx, parent, {
-              agentActorId: helper,
-              purpose: `child_${randomUUID().slice(0, 8)}`,
-              collections,
-              actions,
-              expiresAt: new Date(Date.now() + 1_800_000),
-            }),
-        );
-      },
-      pickup: async (collections: readonly string[], actions: readonly Action[]) => {
-        const parent = await launched();
-        return await db.app.withBusiness(
-          business,
-          async (tx) =>
-            await mintPickupChild(tx, parent.id, {
-              agentActorId: helper,
-              purpose: `pick_${randomUUID().slice(0, 8)}`,
-              collections,
-              actions,
-              expiresAt: new Date(Date.now() + 1_800_000),
-              delegatePersonId: ada,
-              mintedByActorId: adaActor,
-              taskId: task,
-            }),
-        );
-      },
-    } as const;
-
-    const EVERY_MINT = Object.keys(MINTS) as readonly (keyof typeof MINTS)[];
-
-    describe('run asked for a key no agent holds', () => {
-      // Sol round 2, S2655-4: run asked for manage or share alone was told
-      // only the ceiling's words, never which pair no agent holds.
-      it.each(EVERY_MINT.flatMap((how) => (['manage', 'share'] as const).map((a) => [how, a])))(
-        'the %s refuses run:%s once, naming the pair and the ceiling, and writes nothing',
-        async (how, action) => {
-          const before = (await delegationsOf(agent)) + (await delegationsOf(helper));
-          const minted = await MINTS[how as keyof typeof MINTS](['run'], [action as Action]);
-          expect(minted.ok || minted.refusal.code).toBe('DELEGATION_WIDENS');
-          if (minted.ok) return;
-          const words = minted.refusal.fixes.join(' ');
-          expect(words).toContain(`no agent holds run:${action}`);
-          expect(words).toContain('run carries write only');
-          // The launch each child mint stands on is the only new row.
-          const after = (await delegationsOf(agent)) + (await delegationsOf(helper));
-          expect(after - before).toBe(how === 'mint' ? 0 : 1);
-        },
-      );
-    });
-
-    describe("a collection named for an object's own property", () => {
-      // Sol round 2, S2655-5: the run ceiling was read before the key's
-      // shape, and without an own-property check, so these names threw a
-      // TypeError where a refusal belongs.
-      it.each(
-        EVERY_MINT.flatMap((how) => (['__proto__', 'toString'] as const).map((c) => [how, c])),
-      )('the %s refuses %s as a key no agent holds, not a TypeError', async (how, collection) => {
-        const minted = await MINTS[how as keyof typeof MINTS]([collection], ['read']);
-        expect(minted.ok || minted.refusal.code).toBe('DELEGATION_WIDENS');
-        if (minted.ok) return;
-        expect(minted.refusal.fixes.join(' ')).toContain(`no agent holds ${collection}:read`);
-      });
-
-      it.each(EVERY_MINT)(
-        'the %s refuses constructor, a key-shaped name, as a refusal, not a TypeError',
-        async (how) => {
-          const minted = await MINTS[how](['constructor'], ['read']);
-          expect(minted.ok).toBe(false);
-        },
-      );
-
-      // With the shape check passed, a pickup keeps only the collections its
-      // launch carries; asking none of them left nothing to write, and the
-      // insert threw on the table's own check.
-      it('a pickup asking only collections its launch does not carry is refused, and writes no child', async () => {
-        const before = await delegationsOf(helper);
-        const child = await MINTS.pickup(['record'], ['read']);
-        expect(child.ok || child.refusal.code).toBe('DELEGATION_WIDENS');
-        expect(await delegationsOf(helper)).toBe(before);
-      });
-
-      it('a pre-rule row carrying constructor answers a refusal at its call, not a TypeError', async () => {
-        const old = await preRuleRow(['task', 'constructor'], ['read']);
-        const answer = await ask(old, 'constructor', 'read');
-        expect(answer.ok).toBe(false);
-        expect((await ask(old, 'task', 'read')).ok).toBe(true);
       });
     });
   },
