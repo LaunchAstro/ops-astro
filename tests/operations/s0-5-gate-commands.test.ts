@@ -140,7 +140,7 @@ describe.skipIf(serverUrl === undefined)('S0-5 gate commands', () => {
     expect(await closingLine(gate, item, tries, good())).toStrictEqual([]);
   });
 
-  it('S0-5 closing lines, held by the table too: a receipt for the opt-in, or any line with no owner line, is refused by the database itself', async () => {
+  it('S0-5 closing lines, held by the table too: the dropped opt-in, or any line with no owner line, is refused by the database itself', async () => {
     expect(await tableRefusals(gate)).toStrictEqual(['refused', 'refused', 'refused', 'refused']);
   });
 

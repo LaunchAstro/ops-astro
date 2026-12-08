@@ -6,7 +6,7 @@
 // transaction by every command the catalogue classes `client-data` or
 // `invitation` (from its effect metadata, never its name). A made-up-data
 // installation runs them; a real-data installation refuses them while any of
-// the eight items, the three closing lines or item 3's procedure line is
+// the eight items, the two closing lines or item 3's procedure line is
 // open. The mode and the items live in `ops`, which the
 // application's role reads through `public.first_client_readiness()` and
 // writes only through the gate's own commands (`gate-write.ts`, migration
@@ -20,9 +20,11 @@ import type { DataEffects } from '../../../core-wire/src/index.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 
 /**
- * The eight gate items, the three closing lines (0060) and item 3's
+ * The eight gate items, the two closing lines left of 0060's three and item 3's
  * privacy-request procedure line (0071), as `ops.gate_items` names them. A
  * closing line carries the owner's one line; the procedure line, its link alone.
+ * The privacy opt-in line is gone (#2713, 20261208190000): the owner is not
+ * required to opt in, so the gate does not ask for it.
  */
 export const GATE_ITEMS = [
   'tested-backups',
@@ -33,7 +35,6 @@ export const GATE_ITEMS = [
   'breach-runbook',
   'security-pass',
   'phone-alerts',
-  'privacy-opt-in',
   'cloudflare-rolled',
   'training-line',
   'privacy-procedure',

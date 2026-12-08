@@ -51,6 +51,9 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   // column, which stays refused; s0-5-gate-commands proves the column.
   ['s', 'ops.installation'],
   ['si', 'ops.gate_items'],
+  // 20261208190000 (#2713): a gate line the owner dropped, kept as history;
+  // the application holds nothing on it.
+  ['', 'ops.gate_items_retired'],
   // 0061 (C58): an ended provider session, installation-wide; the application
   // inserts and reads its id column alone, and changes or removes nothing.
   ['si', 'ops.ended_provider_sessions'],

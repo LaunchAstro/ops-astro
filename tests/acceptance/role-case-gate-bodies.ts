@@ -18,13 +18,8 @@ const evidence = (item: string): string => `https://evidence.example/${item}/${r
 /** The operations page, where the last tested restore is shown: `tested-backups`' one link. */
 export const OPERATIONS_PAGE_LINK = 'https://evidence.example/settings/operations/';
 
-/** The OAIC's public Privacy Opt-In Register, which lists its entries on the one page. */
-export const OPT_IN_REGISTER =
-  'https://www.oaic.gov.au/privacy/privacy-registers/privacy-opt-in-register';
-
-/** Made-up owner's lines for the three closing lines (S0-5); the eight items carry none. */
+/** Made-up owner's lines for the two closing lines (S0-5); the eight items carry none. */
 export const OWNER_LINES: Readonly<Record<string, string>> = {
-  'privacy-opt-in': 'The published privacy policy matches the register entry.',
   'cloudflare-rolled': "The new credential is in the vault item's password field only.",
   'training-line': 'Model training switched off on both model accounts, 2026-09-28.',
 };
@@ -166,8 +161,7 @@ export function gateRecordBody(
   const statement = OWNER_LINES[item];
   if (item === 'tested-backups') return { item, evidence: OPERATIONS_PAGE_LINK };
   if (statement === undefined) return { item, evidence: links[item] ?? evidence(item) };
-  const link = item === 'privacy-opt-in' ? `${OPT_IN_REGISTER}?keys=Agency+Astro` : evidence(item);
-  return { item, evidence: link, statement };
+  return { item, evidence: evidence(item), statement };
 }
 
 export function createGateBody(context: BodyContext): (name: GateCommand) => Promise<Prepared> {

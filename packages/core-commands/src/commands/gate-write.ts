@@ -44,9 +44,6 @@ type ChangeRequest = CommandRequest & { readonly command: 'operations.change_ins
 const ITEMS: ReadonlySet<string> = new Set(GATE_ITEMS);
 /** As 0058's `gate_items_evidence_link` reads it. */
 const EVIDENCE = /^https:\/\/[^\s]+$/u;
-/** The OAIC's public Privacy Opt-In Register lists its entries on this one page (0060). */
-const OPT_IN_REGISTER =
-  /^https:\/\/www\.oaic\.gov\.au\/privacy\/privacy-registers\/privacy-opt-in-register\/?([?#]\S*)?$/u;
 /**
  * Items 3 to 6 and the document whose published version is their evidence:
  * the privacy policy with its collection notices, and as it reads the
@@ -60,11 +57,7 @@ const GATE_EVIDENCE_DOCUMENTS: Readonly<Partial<Record<string, LegalDocument>>> 
 };
 /** The owner's one line on a closing line, as 0060's `gate_items_statement` reads it. */
 const LINE = /^[^\p{Cc}]{1,500}$/u;
-const CLOSING_LINES: ReadonlySet<string> = new Set([
-  'privacy-opt-in',
-  'cloudflare-rolled',
-  'training-line',
-]);
+const CLOSING_LINES: ReadonlySet<string> = new Set(['cloudflare-rolled', 'training-line']);
 
 /** A real calendar date in the line, as the training line must carry. */
 function dated(line: string): boolean {
@@ -85,7 +78,6 @@ const FIXES: Readonly<Record<string, readonly string[]>> = {
   evidence: [
     'Send the evidence as one https link of at most 2000 characters, with no spaces.',
     `For tested backups, a restore drill passes first, within the last ${String(RESTORE_FRESH_DAYS)} days; link the operations page that shows its date (${OPERATIONS_PAGE}), with no query.`,
-    "For the privacy opt-in, a lodged form or a receipt keeps it shut: link the OAIC's public Privacy Opt-In Register.",
     `For items 3 to 6, link the published version of the item's document, approved by the owner; the breach runbook fits on one page (${String(ONE_PAGE_WORDS)} words).`,
   ],
   statement: [
@@ -215,7 +207,6 @@ export async function recordGateItem(
   if (typeof evidence !== 'string' || evidence.length > 2000 || !EVIDENCE.test(evidence)) {
     return invalid('evidence');
   }
-  if (item === 'privacy-opt-in' && !OPT_IN_REGISTER.test(evidence)) return invalid('evidence');
   const closing = CLOSING_LINES.has(item);
   if (closing ? typeof statement !== 'string' || !LINE.test(statement) : statement !== undefined) {
     return invalid('statement');

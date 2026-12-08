@@ -5,8 +5,8 @@
 // Built, and no longer held here: the readiness check and its refusals, the
 // gate coverage and the mode (`s0-5-readiness.test.ts`, `s0-5-gate-decision.test.ts`,
 // `s0-5-effect-classes.test.ts`), the gate's own commands with operator only,
-// and the closing lines: the privacy opt-in, the Cloudflare credential rolled
-// and the dated training line, and item 3's privacy-request procedure line
+// and the closing lines: the Cloudflare credential rolled and the dated
+// training line (the privacy opt-in is gone, #2713), and item 3's privacy-request procedure line
 // (`s0-5-gate-commands.test.ts`), isolation (`s0-5-isolation.test.ts`) and the
 // task share grant (MP-4-10, `s0-5-share-grant.test.ts`). The todos below are
 // the union of the two lines' copies, so the isolation and share grant ones are
