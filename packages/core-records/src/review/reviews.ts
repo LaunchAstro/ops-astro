@@ -142,7 +142,7 @@ export async function openPageReview(
   const review = await lockPageReview(tx, { ...input, partyId: holder.partyId });
   // A review keeps the holder it was opened for: one on another holder than the task's now is not
   // this caller's to add to (the door judged the task's holder).
-  // #2123: planted off for the red head: the review's holder is not asked again.
+  if (review.partyId !== holder.partyId) return { code: 'NOT_FOUND' };
   const number = review.revisionCount + 1;
   const revision = await addRevision(
     tx,
