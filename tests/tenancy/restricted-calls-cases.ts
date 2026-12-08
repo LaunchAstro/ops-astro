@@ -249,6 +249,8 @@ export const APPLICATION_EXECUTES: readonly string[] = [
   'public.take_lease',
   // 20261005235557 (C59): a definer, one boolean for a login of the caller's business; not PUBLIC.
   'public.factor_login_live_elsewhere',
+  // 20261208230000 (#2717): a definer, one boolean for an address in another business; not PUBLIC.
+  'public.login_address_held_elsewhere',
   ...PART_EXECUTES,
   'public.priority_stage_ids_valid',
 ];

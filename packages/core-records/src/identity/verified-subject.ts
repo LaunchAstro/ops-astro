@@ -48,3 +48,27 @@ export interface VerifiedSubject {
    */
   readonly sessionId?: string;
 }
+
+/**
+ * The subjects the provider verifier made (#1999 D1), held where no other
+ * module can add one: the sign-in lookup crosses businesses on a subject, so
+ * it serves only an object the verifier returned for this request's bearer.
+ * A copy, a spread, a deserialised or a hand-built subject is not in the set,
+ * and each is frozen, so the one in the set cannot be changed after the mark.
+ */
+const VERIFIER_MADE = new WeakSet<VerifiedSubject>();
+
+/** A verified subject, frozen and marked as the verifier's own. Only the verifier calls it. */
+export function verifiedSubject(subject: VerifiedSubject): VerifiedSubject {
+  const made = Object.freeze({
+    ...subject,
+    ...(subject.assurance === undefined
+      ? {}
+      : { assurance: Object.freeze({ ...subject.assurance }) }),
+  });
+  VERIFIER_MADE.add(made);
+  return made;
+}
+
+/** Whether `subject` is one the verifier returned, not a copy of one. */
+export const madeByVerifier = (subject: VerifiedSubject): boolean => VERIFIER_MADE.has(subject);

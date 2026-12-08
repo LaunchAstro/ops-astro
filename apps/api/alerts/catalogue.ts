@@ -93,6 +93,11 @@ const WORDS = {
     'Some errors were not recorded and some failed sign-ins, refusals or exports were not counted',
     'The owner checks that the forwarder is running, from the runbook; nothing else happens on its own',
   ],
+  'login-in-two-businesses': [
+    'A sign-in on {place} was refused because its login belongs to two businesses',
+    'That person cannot sign in until the duplicate login is fixed; nothing was opened for them',
+    'The owner runs the duplicate-login check from the data runbook, then ends the login in the business it does not belong to',
+  ],
   'maintenance-on': [
     '{Place} is showing its maintenance page',
     'Nobody can use the app on {place} while the page is up',

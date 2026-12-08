@@ -99,7 +99,8 @@ export const OWN_PAGES: Readonly<Record<string, string>> = {
 /** A bearer for one provider session, signed as GoTrue signs it. */
 export const tokenFor = async (
   subject: string,
-  sessionId: string | undefined = randomUUID(),
+  /** `null` signs a token with no session claim. */
+  sessionId: string | null = randomUUID(),
   options: { readonly aal?: 'aal1' | 'aal2'; readonly totp?: number; readonly extra?: object } = {},
 ): Promise<string> =>
   await signBearer({
@@ -108,7 +109,7 @@ export const tokenFor = async (
     iss: ACCEPTANCE_ISSUER,
     exp: now() + 600,
     aal: options.aal ?? 'aal1',
-    ...(sessionId === undefined ? {} : { session_id: sessionId }),
+    ...(sessionId === null ? {} : { session_id: sessionId }),
     amr: [
       { method: 'password', timestamp: now() + 1 },
       ...(options.totp === undefined ? [] : [{ method: 'totp', timestamp: options.totp }]),
@@ -176,6 +177,44 @@ export async function served(token: string, key = 'alpha'): Promise<number> {
     }),
   );
   return response.status;
+}
+
+/** The refusals login resolution answers at the door, before any grant is read. */
+const ADMISSION_REFUSALS: ReadonlySet<unknown> = new Set([
+  'AUTH_UNKNOWN_LOGIN',
+  'AUTH_NO_MEMBERSHIP',
+  'AUTH_ACCESS_ENDED',
+  'ACTOR_INACTIVE',
+  'AUTH_SECOND_FACTOR_REQUIRED',
+  'AUTH_SESSION_EXPIRED',
+]);
+
+/** Whether the door admits `token` to `key`: a grant refused after admission still counts. */
+export async function doorAdmits(token: string, key = 'alpha'): Promise<boolean> {
+  const response = await api.fetch(
+    new Request(`http://api.test${personPath(key, '/session/capabilities')}`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+      body: '{}',
+    }),
+  );
+  if (response.ok) return true;
+  const body = (await response.json()) as { readonly code?: unknown };
+  return !ADMISSION_REFUSALS.has(body.code);
+}
+
+/**
+ * A factor change ends every session of the login whose first sign-in is
+ * within a minute of it (0063, `SIGN_IN_CLOCK_SKEW_SECONDS`). Moves the
+ * subject's endings five minutes back, as if the change were made then, so a
+ * sign-in made now is a later one.
+ */
+export async function endingsBackdated(subject: string): Promise<void> {
+  await world.db.admin.execute(
+    `update ops.ended_subject_sessions set ended_before = ended_before - interval '5 minutes'
+      where subject_digest = encode(sha256(convert_to($1, 'UTF8')), 'hex')`,
+    [subject],
+  );
 }
 
 /** A person of `key` with a membership, an actor, a login and its mapping, under `subject`. */

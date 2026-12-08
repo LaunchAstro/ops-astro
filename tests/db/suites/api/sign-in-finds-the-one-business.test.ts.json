@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "sign-in with no business field (#2717): a verified subject is found in its one business and admitted by the door's own rule, a client login by its live shares; another business, a revoked share, a two-business login and every bad bearer get the one wrong-password answer, and nothing before sign-in names a business"
+}

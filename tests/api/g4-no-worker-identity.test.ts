@@ -32,10 +32,13 @@ const OTHERS = [
   // The security detector's step on the routes beside the surface (`BESIDE_THE_SURFACE`).
   'ALL /api/b/:businessKey/account/*',
   'ALL /api/b/:businessKey/live/*',
-  'ALL /api/session',
+  // #2717: the trade, its end and the sign-in steps.
+  'ALL /api/session/*',
   'GET /api/health',
   // C81: the published legal documents, public by design.
   'GET /api/public/b/:businessKey/legal/:document',
+  // #2717: the installation's own copy, from the operating business, for the sign-in page.
+  'GET /api/public/legal/:document',
   'GET /api/sign-in',
   // C59 and C58: the person's own factor and sessions, each admitted as that person.
   'POST /api/b/:businessKey/account/factor/enrol',
@@ -47,7 +50,11 @@ const OTHERS = [
   // C39-T: an invitation accepted, signed out, on its one-time link's token alone.
   'POST /api/enrol',
   'POST /api/session',
+  // #2717: the sign-in steps, a verified bearer alone, no business named.
+  'POST /api/session/abandon',
+  'POST /api/session/business',
   'POST /api/session/end',
+  'POST /api/session/factor',
 ];
 const SETTINGS = [
   // API-2: the function's instance ceiling, a number that divides the agent limits.
@@ -57,6 +64,8 @@ const SETTINGS = [
   'CUSTODY_KEY_ID',
   'CUSTODY_PUBLIC_KEY',
   'DATABASE_LOOKUP_URL',
+  // #2717: the sign-in login, in ops_astro_sign_in alone; it reads business ids, never a worker's.
+  'DATABASE_SIGN_IN_URL',
   'DATABASE_URL',
   'DELEGATION_CREDENTIAL_KEYS',
   'DELEGATION_CREDENTIAL_KEY_ID',

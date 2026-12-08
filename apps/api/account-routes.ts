@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Two of the API's person-facing pieces that need nothing of the door in
-// app.ts: the public legal documents (C81) and the sign-out a business
+// app.ts: the public legal documents (C81; the installation's own, #1999) and the sign-out a business
 // refused that still ends its session (C58). Moved out of app.ts whole when
 // batch 2b joined it past the 1000-line limit.
 
@@ -9,10 +9,12 @@ import { Hono } from 'hono';
 import type { Context } from 'hono';
 import {
   endProviderSession,
+  isBusinessId,
   PUBLIC_LEGAL_DOCUMENTS,
   readPublishedLegal,
 } from '../../packages/core-records/src/index.ts';
 import type {
+  BusinessId,
   Database,
   LegalDocument,
   VerifiedSubject,
@@ -28,7 +30,7 @@ import {
 } from '../../packages/core-commands/src/index.ts';
 import type { CommandRefusal, FactorProvider } from '../../packages/core-commands/src/index.ts';
 import { bearerOf, sessionCookieOf } from './auth/session.ts';
-import { PUBLIC_PREFIX } from '../../packages/core-wire/src/index.ts';
+import { INSTALLATION_LEGAL_PREFIX, PUBLIC_PREFIX } from '../../packages/core-wire/src/index.ts';
 
 /** What the public legal read needs of the API's options. */
 interface PublicLegalOptions {
@@ -46,28 +48,64 @@ interface PublicLegalOptions {
  * nothing about which businesses exist or what they have drafted.
  */
 export function mountPublicLegal(api: Hono, options: PublicLegalOptions): void {
-  const PUBLIC: ReadonlySet<string> = new Set(PUBLIC_LEGAL_DOCUMENTS);
   api.get(`${PUBLIC_PREFIX}:businessKey/legal/:document`, async (context) => {
-    const document = context.req.param('document');
-    const version = context.req.query('version');
-    const digest = context.req.query('digest');
-    const partial = (version === undefined) !== (digest === undefined);
-    const pin = version !== undefined && digest !== undefined ? { version, digest } : undefined;
-    const businessId =
-      PUBLIC.has(document) && !partial
-        ? await options.resolveBusiness(context.req.param('businessKey'))
-        : undefined;
-    const published =
-      businessId === undefined
-        ? undefined
-        : await options.database.withBusiness(
-            businessId,
-            async (tx) => await readPublishedLegal(tx, document as LegalDocument, pin),
-          );
-    if (published === undefined) return context.json({ code: 'NOT_FOUND' }, 404);
-    return context.json({ ...published, publishedAt: published.publishedAt.toISOString() }, 200);
+    return await servePublished(context, options, async () => {
+      return await options.resolveBusiness(context.req.param('businessKey'));
+    });
+  });
+  // #1999 PR 1: the installation's own documents at an address that names no
+  // business, read from the business the write-once pointer names (0059,
+  // 0062) and from no other: no pointer is the same one answer.
+  api.get(`${INSTALLATION_LEGAL_PREFIX}:document`, async (context) => {
+    return await servePublished(context, options, async () => {
+      return await operatingBusiness(options.database);
+    });
   });
 }
+
+/**
+ * One published document of the business `businessOf` names, or the one
+ * NOT_FOUND. The business is asked only for a public document and a whole or
+ * absent pin, so a refused name or pin reads no business at all.
+ */
+async function servePublished(
+  context: Context,
+  options: PublicLegalOptions,
+  businessOf: () => Promise<string | undefined>,
+): Promise<Response> {
+  const PUBLIC: ReadonlySet<string> = new Set(PUBLIC_LEGAL_DOCUMENTS);
+  const document = context.req.param('document') ?? '';
+  const version = context.req.query('version');
+  const digest = context.req.query('digest');
+  const partial = (version === undefined) !== (digest === undefined);
+  const pin = version !== undefined && digest !== undefined ? { version, digest } : undefined;
+  const businessId = PUBLIC.has(document) && !partial ? await businessOf() : undefined;
+  const published =
+    businessId === undefined
+      ? undefined
+      : await options.database.withBusiness(
+          businessId,
+          async (tx) => await readPublishedLegal(tx, document as LegalDocument, pin),
+        );
+  if (published === undefined) return context.json({ code: 'NOT_FOUND' }, 404);
+  return context.json({ ...published, publishedAt: published.publishedAt.toISOString() }, 200);
+}
+
+/** The business that operates the installation (`ops.installation`), which the application reads. */
+async function operatingBusiness(database: Database): Promise<string | undefined> {
+  const [row] = await database.withBusiness(
+    NO_BUSINESS,
+    async (tx) =>
+      await tx.query<{ readonly id: string | null }>(
+        'select operator_business_id::text as id from ops.installation limit 1',
+      ),
+  );
+  const id = row?.id ?? undefined;
+  return id !== undefined && isBusinessId(id) ? id : undefined;
+}
+
+/** The nil id: it names no business, so a statement under it reads no tenant row. */
+const NO_BUSINESS = '00000000-0000-0000-0000-000000000000' as BusinessId;
 
 /**
  * C58: a sign-out this business refused (it no longer admits the person, say)

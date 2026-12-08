@@ -199,7 +199,7 @@ describe('S0-1 staging logins: a password reaches the database only as a SCRAM v
     const addresses = loginAddresses(admin(STAGING), STAGING, 'after-reset', () => 'pw-plain');
     const statements = statementsFor('after-reset', addresses).join('\n');
     expect(statements).not.toContain('pw-plain');
-    expect(statements.match(/password 'SCRAM-SHA-256\$4096:/gu)).toHaveLength(5);
+    expect(statements.match(/password 'SCRAM-SHA-256\$4096:/gu)).toHaveLength(6);
   });
 });
 

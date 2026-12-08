@@ -482,6 +482,29 @@ transaction (`apps/trace-export/main.ts`). The suites sort it into a class of
 its own (`trace`), and `tests/db/trace-export-login.test.ts` proves what it
 reads and refuses.
 
+`ops_astro_sign_in` (migration 20261208230000, #2717) is the sign-in's role:
+no login, no bypass. It may run `ops.sign_in_businesses(provider, subject)`,
+which answers the ids of the businesses where that subject has a login row
+and nothing else, and it may insert and read the session id of
+`ops.ended_provider_sessions`, to end a half-made sign-in. It reads no table.
+The function and `public.login_address_held_elsewhere(address)`, which tells
+the commands that make logins (#2718) whether an address is a pending
+invitation or a live login's confirmed email in another business, belong to
+`ops_astro_sign_in_owner`: no login, holds no role, and may select only the
+columns those two read. Each pins `search_path = pg_catalog, pg_temp` and runs
+with row security off, so a temporary table cannot stand in for a real one.
+The sign-in login, `ops_astro_sign_in_login` (`scripts/ops/staging-logins.ts`,
+`DATABASE_SIGN_IN_URL`), is a member of the role alone and takes it by name in
+each transaction (`identity/sign-in.ts`). The suites sort the two into classes
+of their own (`sign-in`, `sign-in owner`), and
+`tests/tenancy/sign-in-definers.test.ts` proves who may call each and the
+owner's exact grants.
+
+`scripts/ops/duplicate-logins.sql` is the owner's check for the data error the
+sign-in refuses: each provider subject, and each confirmed email of a live
+login, held in more than one business, with the business keys. Run before
+every release; an empty answer is the pass.
+
 At every migration prefix, every tenant table holds an owner-written row per
 business before the calls, so cross-tenant reads are asked of rows that exist
 (the header of `restricted-calls-prefixes.test.ts`, and its

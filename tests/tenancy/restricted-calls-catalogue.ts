@@ -187,6 +187,32 @@ const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: strin
     from: '20261114112200',
     line: `ops_astro_app ${act} ops.auth_hook_messages.message_digest`,
   })),
+  // 20261208230000 (#2717): the sign-in definers' owner reads only the columns they name, and the
+  // sign-in role writes and reads one ending's session id.
+  ...[
+    'public.invitations.address',
+    'public.invitations.business_id',
+    'public.invitations.expires_at',
+    'public.invitations.state',
+    'public.logins.business_id',
+    'public.logins.provider',
+    'public.logins.subject',
+    'public.person_identifiers.business_id',
+    'public.person_identifiers.kind',
+    'public.person_identifiers.person_id',
+    'public.person_identifiers.review_state',
+    'public.person_identifiers.value',
+    'public.person_logins.active',
+    'public.person_logins.business_id',
+    'public.person_logins.person_id',
+  ].map((column) => ({
+    from: '20261208230000',
+    line: `ops_astro_sign_in_owner SELECT ${column}`,
+  })),
+  ...['INSERT', 'SELECT'].map((act) => ({
+    from: '20261208230000',
+    line: `ops_astro_sign_in ${act} ops.ended_provider_sessions.session_id`,
+  })),
   ...PART_GRANTS,
 ];
 

@@ -342,6 +342,49 @@ no business grant, resolves as an **external party** (R4), and the session's
 `shareRecord` (`authority/shares.ts`) issues shares, under the sharer's own
 `share` grant. No HTTP route issues one yet (see "Open items" below).
 
+**Signing in without a business key (#1999 PR 1).** The sign-in page sends
+the email and password to the provider, then posts the provider's token here
+before it trades it for the cookie. Three steps, each a `POST` from the
+application's own pages (`x-ops-astro-csrf: 1`, no cross-site
+`Sec-Fetch-Site`, or `AUTH_CROSS_SITE` 403), read from `Authorization: Bearer`
+alone. None reads or sets a cookie, none takes a business from the body, the
+query or a header, and every answer is `private, no-store`
+(`apps/api/sign-in-routes.ts`):
+
+- `/api/session/business` finds the one business the subject has a login in
+  and runs the door's admission there (`standingOf`, under the second factor
+  rule `required`). A member, or a client login whose live shares admit it
+  with no membership, gets `{ answer: 'business', key }`. A login with a
+  verified factor and a password-only token gets `{ answer: 'code' }` and no
+  key.
+- `/api/session/factor` takes `{ code }` and nothing else (another field is
+  `COMMAND_BODY_INVALID` 400). It runs `account.factor.verify` in that one
+  business and answers `{ accessToken }`, the upgraded token, alone. A wrong
+  code is the factor step's own refusal, with no business named.
+- `/api/session/abandon` ends a half-made sign-in. It answers `{ ok: true }`
+  for no bearer, a bad one and a good one alike, and a good one's session is
+  ended in every business and signed out at the provider.
+
+An unknown login, a login admitted nowhere, a login its business refuses and a
+login held in two businesses all get the wrong-password answer:
+`AUTH_UNKNOWN_LOGIN` 401, byte for byte the door's. Before sign-in, no answer
+names, counts or hints at a business. Where there is nowhere for the sign-in
+to go, its session is ended in every business (`ops.ended_provider_sessions`)
+and signed out at the provider once, so a replay of the token opens nothing. A
+lapsed session (`AUTH_SESSION_EXPIRED`) is left as the door left it. A login in
+two businesses is a data error: it is refused, never picked from, and raises
+the operator alert `login-in-two-businesses` once per sign-in, by kind alone.
+An outage at either read is 503 and ends nothing.
+
+The read across businesses is `ops.sign_in_businesses(provider, subject)`
+(migration 20261208230000): business ids only, run as `ops_astro_sign_in`, a
+role taken by name in one transaction on the sign-in login, as the lookup takes
+its role. It serves only a subject the provider verifier made for that request
+(`madeByVerifier`); a copied or hand-built subject finds nothing. The admission
+and the key read run in the one business's own transaction, as the
+application, under its row security. With no sign-in login configured the
+three steps answer 503.
+
 The verifier names the algorithm itself rather than reading it from the
 token's header, so a token nominating `alg: none` verifies against no key.
 
@@ -424,7 +467,9 @@ Each of its connections closes after `RUNTIME_IDLE_SECONDS` (20 s) idle, so a
 migrate window drains
 (`tests/api/the-hosted-functions-database-sessions-close-once-idle.test.ts`). It has no admin login. It reads the business key
 on `DATABASE_LOOKUP_URL`, a login in the lookup identity (migration 0046), and
-with that unset refuses every key. It refuses to start with
+with that unset refuses every key. It finds a signing-in login's business on
+`DATABASE_SIGN_IN_URL`, a login in the sign-in identity (migration
+20261208230000), and with that unset answers the sign-in steps 503. It refuses to start with
 `DATABASE_ADMIN_URL` set. It answers only requests whose `Host` and URL both
 name `SERVED_HOST`, the environment's own host. Any other, a deployment's
 generated address included, is refused 421 before anything is read, so a
@@ -3628,6 +3673,13 @@ drafted, each `{ service, receives, where, trainsOnIt, contract }`, in the
 register's order, and `dataClasses`: the data-class register's classes in use
 when it was drafted, each `{ dataClass, purpose, disclosures, retention,
 deletion }`, in the register's order.
+
+`GET /api/public/legal/<document>` is the installation's own copy, at an
+address that names no business, for the sign-in page's privacy link (#1999
+PR 1). It answers what the business route answers for the operating business
+(`ops.installation.operator_business_id`) and nothing else. No pointer,
+nothing published there and every case above is the same `NOT_FOUND` 404,
+never another business's words.
 
 ### The client record and grants on Settings ▸ Access (C32)
 

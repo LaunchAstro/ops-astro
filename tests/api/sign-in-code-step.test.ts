@@ -11,6 +11,7 @@ import { personPath, serverUrl } from '../acceptance/world.ts';
 import {
   answerWith,
   build,
+  endingsBackdated,
   ended,
   json,
   memberIn,
@@ -45,6 +46,7 @@ async function withVerifiedFactor(): Promise<{
   };
   expect(await account('enrol', {})).toBe(200);
   expect(await account('verify', { code: '123456' })).toBe(200);
+  await endingsBackdated(subject);
   return { subject, personId };
 }
 
@@ -169,6 +171,7 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the code step', () => {
     expect(await account('enrol', {})).toBe(200);
     const factorVerified = racingApi(async () => {
       expect(await account('verify', { code: '123456' })).toBe(200);
+      await endingsBackdated(later);
     });
     const asked = await post('business', await tokenFor(later), {}, OWN_PAGES, '', factorVerified);
     expect(asked.body).toEqual({ answer: 'code' });

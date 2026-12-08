@@ -27,6 +27,13 @@ export const ACCOUNT_AVAILABILITY_PATH = '/account/availability';
 export const PUBLIC_PREFIX = '/api/public/b/';
 
 /**
+ * #1999 PR 1: the installation's own published legal documents, read with no
+ * sign-in from the business that operates it, as
+ * `${INSTALLATION_LEGAL_PREFIX}<document>`. No business is named in it.
+ */
+export const INSTALLATION_LEGAL_PREFIX = '/api/public/legal/';
+
+/**
  * The header an agent presents its delegation credential in.
  *
  * A header rather than a body field for the same reason the bearer token is
@@ -45,3 +52,19 @@ export const SESSION_PATH = '/api/session';
 export const SESSION_COOKIE = 'ops-astro-session';
 export const CSRF_HEADER = 'x-ops-astro-csrf';
 export const SESSION_HEADER = 'x-ops-astro-session';
+
+/**
+ * #1999 PR 1: the sign-in steps beside the trade, each a POST from the
+ * application's own pages with the provider's token as a bearer and no
+ * cookie: find the login's one business, give the second factor's code, and
+ * abandon a half-made sign-in.
+ */
+export const SIGN_IN_PATHS: {
+  readonly business: '/api/session/business';
+  readonly factor: '/api/session/factor';
+  readonly abandon: '/api/session/abandon';
+} = {
+  business: '/api/session/business',
+  factor: '/api/session/factor',
+  abandon: '/api/session/abandon',
+};

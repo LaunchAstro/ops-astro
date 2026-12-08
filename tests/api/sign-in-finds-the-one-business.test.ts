@@ -19,6 +19,7 @@ import { addClient } from '../commands/fixture.ts';
 import { signBearer, signForged, testSignIn } from '../support/sign-in.ts';
 import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
 import {
+  doorAdmits,
   api,
   build,
   ended,
@@ -91,7 +92,7 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: sign-in finds the one busi
     const rows = await world.db.admin.transaction(async (execute) => {
       await execute('set local role ops_astro_sign_in');
       return await execute<{ readonly id: string }>(
-        'select id from ops.sign_in_businesses($1, $2) as id',
+        'select id from unnest(ops.sign_in_businesses($1, $2)) as id',
         ['google', world.mia.subject],
       );
     });
@@ -99,7 +100,7 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: sign-in finds the one busi
     const own = await world.db.admin.transaction(async (execute) => {
       await execute('set local role ops_astro_sign_in');
       return await execute<{ readonly id: string }>(
-        'select id from ops.sign_in_businesses($1, $2) as id',
+        'select id from unnest(ops.sign_in_businesses($1, $2)) as id',
         ['supabase', world.mia.subject],
       );
     });
@@ -206,7 +207,7 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: sign-in finds the one busi
       ['wrong audience', await signBearer({ ...base, aud: 'anon' })],
       ['unsigned', unsigned],
       ['subjectless', await signBearer({ ...base, sub: undefined })],
-      ['sessionless', await tokenFor(subject, undefined)],
+      ['sessionless', await tokenFor(subject, null)],
       ['agent delegation', `oa_agent_${randomUUID()}`],
     ];
     const expected = await refusal();
@@ -380,8 +381,8 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: sign-in finds the one busi
       // oxlint-disable-next-line no-await-in-loop
       const signIn = await post('business', await tokenFor(subject));
       // oxlint-disable-next-line no-await-in-loop
-      const door = await served(await tokenFor(subject));
-      expect(signIn.status === 200, label).toBe(door === 200);
+      const door = await doorAdmits(await tokenFor(subject));
+      expect(signIn.status === 200, `${label}: sign-in ${signIn.status}, door ${door}`).toBe(door);
     }
     // The sign-in role holds none of what the helper reads.
     const [granted] = await world.db.admin.execute<{ readonly reads: boolean }>(

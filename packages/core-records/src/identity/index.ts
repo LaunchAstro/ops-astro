@@ -29,12 +29,21 @@ export {
 export { noMembership } from './access-ended.ts';
 export { withStanding } from './standing.ts';
 export {
+  madeByVerifier,
   NO_ASSURANCE,
   SESSION_ABSOLUTE_SECONDS,
   SIGN_IN_CLOCK_SKEW_SECONDS,
+  verifiedSubject,
   type Assurance,
   type AssuranceLevel,
 } from './verified-subject.ts';
+export {
+  endProvisionalSession,
+  findSignInBusiness,
+  SIGN_IN_ROLE,
+  type SignInFound,
+  type SignInLookup,
+} from './sign-in.ts';
 export {
   factorDigest,
   liveFactor,

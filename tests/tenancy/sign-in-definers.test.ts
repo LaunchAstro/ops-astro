@@ -196,7 +196,7 @@ describe.skipIf(serverUrl === undefined)('#1999 PR 1: the sign-in definers', () 
       ]);
       await execute(`set local role ${CALLER}`);
       return await execute<{ readonly id: string }>(
-        'select id from ops.sign_in_businesses($1, $2) as id',
+        'select id from unnest(ops.sign_in_businesses($1, $2)) as id',
         ['supabase', subject],
       );
     });

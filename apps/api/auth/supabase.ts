@@ -34,6 +34,7 @@ import type { Context } from 'hono';
 import {
   SESSION_ABSOLUTE_SECONDS,
   SIGN_IN_CLOCK_SKEW_SECONDS,
+  verifiedSubject,
   type Assurance,
   type VerifiedSubject,
 } from '../../../packages/core-records/src/index.ts';
@@ -147,9 +148,12 @@ export function createSupabaseVerifier(options: SupabaseVerifierOptions): Verifi
     const assurance = assuranceOf(verdict.claims);
     if (pastAbsoluteLimit(assurance.signedInAt, now())) return 'expired';
     const sessionId = sessionIdOf(verdict.claims);
-    return sessionId === undefined
-      ? { provider: SUPABASE_PROVIDER, subject, assurance }
-      : { provider: SUPABASE_PROVIDER, subject, assurance, sessionId };
+    // Marked as this verifier's own, which the sign-in lookup asks (#1999 D1).
+    return verifiedSubject(
+      sessionId === undefined
+        ? { provider: SUPABASE_PROVIDER, subject, assurance }
+        : { provider: SUPABASE_PROVIDER, subject, assurance, sessionId },
+    );
   };
 }
 

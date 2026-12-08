@@ -131,9 +131,16 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
   const alerts = outboxAlerts(settings, databaseUrl, required);
   const database = connect(databaseUrl, { source: 'runtime' });
   const lookup = connectAsAdmin(lookupUrl, { source: 'lookup', idleSeconds: RUNTIME_IDLE_SECONDS });
+  // #1999 PR 1: the sign-in login (`ops_astro_sign_in`). Unset, the three sign-in routes answer unavailable.
+  const signInUrl = settings['DATABASE_SIGN_IN_URL'] ?? '';
+  const signInLookup =
+    signInUrl === ''
+      ? undefined
+      : connectAsAdmin(signInUrl, { source: 'sign-in', idleSeconds: RUNTIME_IDLE_SECONDS });
   const { app } = composeApi({
     database,
     admin: lookup,
+    ...(signInLookup === undefined ? {} : { signInLookup }),
     ...withLive(settings, { issuer, keySetUrl }),
     providerKey: publishableKey(settings['SUPABASE_PUBLISHABLE_KEY']),
     keys,

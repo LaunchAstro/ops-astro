@@ -72,6 +72,7 @@ const API_CONTRACT: Readonly<Record<string, readonly ApiRole[]>> = {
 const APPLICATION_CONTRACT: readonly (readonly [string, string])[] = [
   ['public.enrolment_token_find(text)', 'ops_astro_app'],
   ['public.factor_login_live_elsewhere(uuid)', 'ops_astro_app'],
+  ['public.login_address_held_elsewhere(text)', 'ops_astro_app'],
   ['public.model_route_room(text,integer)', 'ops_astro_broker'],
   ['public.password_reset_token_find(text)', 'ops_astro_app'],
   ['public.take_lease(uuid,uuid,uuid,uuid,uuid,timestamp with time zone,text)', 'ops_astro_app'],
