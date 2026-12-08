@@ -67,6 +67,8 @@ export const reviewBodies = (
   }),
   // A change request filed from the other person's client pin (#2016).
   'review.propose_change': () => ({ commentId: clientPin.foreign, text: 'a change across' }),
+  // The worker makes an approved change request one task, asked of the lease (#2117).
+  'review.make_change_task': () => ({ ...lease, changeRequestId: randomUUID() }),
 });
 
 const MEDIA_FRAGMENTS = 'http://www.w3.org/TR/media-frags/';
@@ -81,6 +83,7 @@ export const REVIEW_REASONS: Record<string, string> = Object.fromEntries(
     'review.carry_pins',
     'review.pin_comment',
     'review.propose_change',
+    'review.make_change_task',
   ].map((command) => [command, 'DELEGATION_OUT_OF_PURPOSE']),
 );
 
