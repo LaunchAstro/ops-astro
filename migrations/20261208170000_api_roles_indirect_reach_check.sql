@@ -32,7 +32,7 @@
 --   - the relations it checks also take in, to any depth, every view,
 --     materialized view or table whose rule reads or writes one of them and
 --     every table a foreign key ties to one, in any schema, and every
---     materialized view; a view counts `security_invoker` or not, as a
+--     materialized view and foreign table; a view counts `security_invoker` or not, as a
 --     `public` view does;
 --   - an API role may be a member of no owner of anything in the database;
 -- and adds REPLICATION, the two predefined roles, CREATE, security definer
@@ -116,8 +116,9 @@ begin
     -- every view, materialized view or table whose rule reads or writes one
     -- of them and every table a foreign key ties to one either way (a cascade
     -- changes public's rows, a reference shows which keys it holds); every
-    -- materialized view counts too, since one built on a routine copies rows
-    -- no dependency names
+    -- materialized view and every foreign table counts too, since one built
+    -- on a routine copies rows no dependency names, and a foreign server may
+    -- be this database, read with a login a user mapping keeps
     with recursive pub as (
       select c.oid
         from pg_class c join pg_namespace n on n.oid = c.relnamespace
@@ -133,7 +134,7 @@ begin
     linked(oid) as (
       select oid from up
       union all
-      select c.oid from pg_class c where c.relkind = 'm'
+      select c.oid from pg_class c where c.relkind in ('m', 'f')
       union
       select l.oid
         from linked
