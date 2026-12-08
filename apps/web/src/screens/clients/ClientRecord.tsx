@@ -10,8 +10,10 @@
 // nothing is written; Cancel reads the record again and shows theirs.
 //
 // Its contacts sit below the facts (#2654, `contacts/ClientContacts.tsx`), as
-// `record.get` lists them. Their writes go through this view's operations
-// client, and an applied one reads the record again.
+// `record.get` lists them, and its services below them (#2703,
+// `services/ClientServices.tsx`), with the business's services from
+// `service.list` to pick from. Their writes go through this view's operations
+// client, and an applied one reads the record (and the services) again.
 //
 // An archived client's record reads and offers no Edit. The panel is keyed on
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
@@ -22,6 +24,7 @@ import type {
   ClientRecordView,
   RecordContactView,
   RecordGetResult,
+  RecordServiceView,
   TeamListResult,
   TeamMemberView,
 } from '../../../../../packages/core-wire/src/index.ts';
@@ -31,12 +34,19 @@ import { RecordState } from '../../views/record-state.tsx';
 import { HistoryOf, ValueOf } from './record-values.tsx';
 import { EditFacts } from './edit-facts.tsx';
 import { ClientContacts } from '../contacts/ClientContacts.tsx';
+import {
+  ClientServices,
+  useServiceCatalogue,
+  type ServiceCatalogue,
+} from '../services/ClientServices.tsx';
 
-/** An answer with no record, or no contacts list, in it is not drawn as one. */
+/** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
   if (!('ok' in answer)) return answer;
-  const { record, contacts } = answer.value as Partial<RecordGetResult>;
-  if (Array.isArray(record?.fields) && Array.isArray(contacts)) return answer;
+  const { record, contacts, services } = answer.value as Partial<RecordGetResult>;
+  if (Array.isArray(record?.fields) && Array.isArray(contacts) && Array.isArray(services)) {
+    return answer;
+  }
   return {
     unavailable: true,
     because: 'The API answered with something this screen could not read.',
@@ -85,6 +95,8 @@ interface BodyProps {
   readonly client: OperationsClient;
   readonly record: ClientRecordView;
   readonly contacts: readonly RecordContactView[];
+  readonly services: readonly RecordServiceView[];
+  readonly catalogue: ServiceCatalogue | null;
   readonly team: readonly TeamMemberView[];
   readonly editing: boolean;
   readonly onEditing: (editing: boolean) => void;
@@ -131,7 +143,7 @@ function FactsOrEdit(props: BodyProps): ReactElement {
   );
 }
 
-/** The record's name, its facts and its contacts; an archived client's read only. */
+/** The record's name, its facts, its contacts and its services; an archived client's read only. */
 function RecordBody(props: BodyProps): ReactElement {
   const { record, client } = props;
   return (
@@ -144,6 +156,15 @@ function RecordBody(props: BodyProps): ReactElement {
       <ClientContacts
         clientId={record.recordId}
         contacts={props.contacts}
+        archived={record.archived}
+        send={async (name, body, options) => await client.mutate(name, body, options)}
+        newOperationId={() => client.newOperationId()}
+        onChanged={props.onReload}
+      />
+      <ClientServices
+        clientId={record.recordId}
+        services={props.services}
+        catalogue={props.catalogue}
         archived={record.archived}
         send={async (name, body, options) => await client.mutate(name, body, options)}
         newOperationId={() => client.newOperationId()}
@@ -162,6 +183,7 @@ export function ClientRecord(props: {
   const { client, recordId } = props;
   const [editing, setEditing] = useState(false);
   const team = useTeam(client, props.grantKey);
+  const services = useServiceCatalogue(client, props.grantKey);
   const { state, reload } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
@@ -174,15 +196,20 @@ export function ClientRecord(props: {
         All clients
       </button>
       <RecordState state={state} subject="client record" onRetry={reload} keep>
-        {({ record, contacts }) => (
+        {({ record, contacts, services: taken }) => (
           <RecordBody
             client={client}
             record={record}
             contacts={contacts}
+            services={taken}
+            catalogue={services.catalogue}
             team={team}
             editing={editing}
             onEditing={setEditing}
-            onReload={reload}
+            onReload={() => {
+              reload();
+              services.reload();
+            }}
           />
         )}
       </RecordState>

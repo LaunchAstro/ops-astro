@@ -160,6 +160,22 @@ export interface ServiceView {
   readonly name: string;
 }
 
+/**
+ * The business's live services by name (#2703), the list a client's card
+ * picks from: this business's alone, names only.
+ */
+export async function listBusinessServices(tx: TenantQuery): Promise<readonly ServiceView[]> {
+  return await tx.query<ServiceView>(
+    `select r.id::text as "recordId", r.data->>'name' as name
+       from public.records r
+       join public.record_types t
+         on t.business_id = r.business_id and t.id = r.record_type_id and t.key = $2
+      where r.business_id = $1 and r.deleted_at is null
+      order by lower(r.data->>'name'), r.id`,
+    [tx.businessId, SERVICE_TYPE_KEY],
+  );
+}
+
 /** The services a client takes, by name. */
 export async function listServices(
   tx: TenantQuery,

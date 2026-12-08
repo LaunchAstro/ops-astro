@@ -935,7 +935,10 @@ must be one of this business's or the write is `SERVICE_NOT_FOUND`; making a
 service (`record.create` of type `service`) is `record:write` asked of the
 whole business, never an agent's, so a grant held at one client makes none. Reading the
 record (`record.get`) asks a live grant of any kind, then whether the caller's
-grants reach that client, as `client.list` does.
+grants reach that client, as `client.list` does. The business's services, the
+list a client's card picks from (`service.list`, #2703), ask a live grant of
+any kind as `client.list` does: names only, this business's alone, never an
+outside party's or an agent's.
 
 Settings ▸ Access also makes an agent credential (API-2, owner check U18) for a
 session holding `credential:write`: `credential.issue` with task access only,

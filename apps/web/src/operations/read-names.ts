@@ -94,6 +94,8 @@ export const READ_NAMES = [
   'client.list',
   // One client's record in its type's layout (#2642).
   'record.get',
+  // The business's services, the list a client's services card picks from (#2703).
+  'service.list',
   // The operations view (C55), under `operations:read` on the server.
   'operations.read',
   // The breach drill's notices (C81), under `privacy:manage` on the server.

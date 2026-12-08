@@ -8,6 +8,7 @@ export {
   addService,
   createService,
   isService,
+  listBusinessServices,
   listServices,
   noService,
   removeService,

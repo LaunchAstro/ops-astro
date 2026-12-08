@@ -3,7 +3,8 @@
 // A client's own writes by name, joined into `CommandName` in
 // `command-names.ts`, which is at its line cap: C60's privacy settings,
 // #2316's site and pages bound by an operator, #2209's archive, #2642's
-// client record (its facts changed and read) and #2644's contact links.
+// client record (its facts changed and read), #2644's contact links and
+// #2703's read of the business's services.
 
 export type ClientCommandName =
   | 'client.set_privacy'
@@ -14,4 +15,5 @@ export type ClientCommandName =
   | 'record.get'
   | 'record.link'
   | 'record.unlink'
-  | 'record.set_main_contact';
+  | 'record.set_main_contact'
+  | 'service.list';

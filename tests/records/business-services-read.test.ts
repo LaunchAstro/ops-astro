@@ -55,9 +55,13 @@ describe.skipIf(serverUrl === undefined)("the business's services", () => {
     const zeta = await makeService(unique('zeta Hosting'));
     const alpha = await makeService(unique('Alpha Ads'));
     const gone = await makeService(unique('Gone Socials'));
-    await world.db.admin.execute('update public.records set deleted_at = now() where id = $1', [
-      gone,
-    ]);
+    // Trashed whole, as the trash writes it: when, by whom, in which batch.
+    await world.db.admin.execute(
+      `update public.records
+          set deleted_at = now(), deleted_by_actor_id = $2, trash_batch_id = gen_random_uuid()
+        where id = $1`,
+      [gone, world.ada.actorId],
+    );
     const bravoName = unique('Bravo Only Websites');
     const bravo = await makeService(bravoName, { token: world.bea.token, key: 'bravo' });
 

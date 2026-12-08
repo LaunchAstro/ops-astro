@@ -12,9 +12,9 @@ import { useRef, useState } from 'react';
 import { isRefusal, isUnavailable, type CallResult } from '../../operations/client.ts';
 import { describeRefusal } from '../../records/submit.ts';
 
-/** The contact commands this screen sends. */
+/** The contact commands this screen sends, and (#2703) a service's link. */
 export type ContactCommand =
-  'record.create' | 'record.update' | 'record.unlink' | 'record.set_main_contact';
+  'record.create' | 'record.update' | 'record.link' | 'record.unlink' | 'record.set_main_contact';
 
 export type ContactSend = (
   name: ContactCommand,
@@ -26,11 +26,11 @@ export interface ContactWrite {
   readonly busy: boolean;
   /** The last write's failure in the server's words, until the next write starts. */
   readonly because: string | null;
-  /** Send one write; `done` runs only when it was applied. */
+  /** Send one write; `done` runs only when it was applied, with the answer. */
   readonly send: (
     name: ContactCommand,
     body: Readonly<Record<string, unknown>>,
-    done: () => void,
+    done: (answer: unknown) => void,
     expectedRevision?: number,
   ) => void;
 }
@@ -57,7 +57,7 @@ export function useContactWrite(send: ContactSend, newOperationId: () => string)
         setBecause(describeRefusal(answer));
         return;
       }
-      done();
+      done(answer.value);
     };
     const options =
       expectedRevision === undefined ? { operationId } : { operationId, expectedRevision };

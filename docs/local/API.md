@@ -4001,6 +4001,13 @@ service, a person, a client and a made-up id alike. An archived client is
 and first-client gate as for contacts. `record.get` of a client answers
 `services`, `{ recordId, name }` by name.
 
+`service.list` takes `{}` and answers `{ services }`, the business's live
+services as `{ recordId, name }` by name (#2703): the list a client's services
+card picks from, this business's alone. It is asked as `client.list` is: a
+team member holding any live grant reads it, a caller holding none is refused
+`SCOPE_NOT_GRANTED`, a client login is refused `NOT_FOUND`, and an agent never
+reads it.
+
 ### Ending a person's access (C58)
 
 `access.end` takes `{ operationId, holderId }` under `access:manage`, never an

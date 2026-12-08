@@ -113,6 +113,12 @@ if (serverUrl === undefined) {
   console.warn('acceptance/matrix: DATABASE_URL is unset, so nothing below ran.');
 }
 
+/** The reads answered to any grant holder, and the list each answers in (C32, #2703). */
+const LIST_KEYS: ReadonlyMap<string, string> = new Map([
+  ['client.list', 'clients'],
+  ['service.list', 'services'],
+]);
+
 describe.skipIf(serverUrl === undefined)('the role and case matrix, over every declaration', () => {
   let harness: Harness;
 
@@ -400,11 +406,13 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           );
           continue;
         }
-        if (declaration.name === 'client.list' && grants !== undefined) {
+        const listKey = LIST_KEYS.get(declaration.name);
+        if (listKey !== undefined && grants !== undefined) {
           // C32: the clients a caller's live grants reach, so like
-          // `session.capabilities` the grant it takes is holding one at all.
+          // `session.capabilities` the grant it takes is holding one at all;
+          // #2703: the business's services are asked the same way.
           // `noah` holds nothing and is refused; `mia` holds the task keys
-          // over the whole business, so her row is a 200 listing clients.
+          // over the whole business, so her row is a 200 listing them.
           // eslint-disable-next-line no-await-in-loop
           const listed = await call(
             harness.world.api,
@@ -420,11 +428,11 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
               listed,
               refusal('SCOPE_NOT_GRANTED'),
             );
-            expect(listed.body['clients'], caller.name).toBeUndefined();
+            expect(listed.body[listKey], caller.name).toBeUndefined();
             continue;
           }
           observe(caller.name, 'e-no-grant', declaration.name, listed, SUCCESS);
-          expect(Array.isArray(listed.body['clients']), caller.name).toBe(true);
+          expect(Array.isArray(listed.body[listKey]), caller.name).toBe(true);
           continue;
         }
         if (declaration.name === 'record.get' && grants !== undefined) {

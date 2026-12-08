@@ -172,11 +172,14 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
-/* A client's contacts (#2654), set apart from the facts and their Edit above. */
-.clbook__contacts {
+/* A client's contacts (#2654), set apart from the facts and their Edit above,
+   and its services (#2703) below them, each a row with its Remove. */
+.clbook__contacts,
+.clbook__services {
   margin-top: var(--s-6);
 }
-.clbook__contacts > .clbook__list {
+.clbook__contacts > .clbook__list,
+.clbook__services > .clbook__list {
   margin-bottom: var(--s-4);
 }
 /* A client's name that opens its record (#2642): a text button laid out as

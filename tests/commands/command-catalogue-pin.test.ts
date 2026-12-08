@@ -843,6 +843,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'secret.clear',
   'secret.list',
   'secret.set',
+  'service.list',
   'session.capabilities',
   'session.end',
   'session.person',
