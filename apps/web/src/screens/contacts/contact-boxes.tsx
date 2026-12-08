@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// A contact card's boxes (CS-7.10): the name, email, phone and role, then the
+// person type's own lines in the order the read gives them, each with its
+// label, so a line a business adds to the person type gets a box with no code
+// change. Shared by Add contact and a card's Edit.
+
+import type { ReactElement } from 'react';
+
+export interface CardLine {
+  readonly key: string;
+  readonly label: string;
+}
+
+/** The lines every card carries, before the person type's own. */
+export const FIXED_LINES: readonly CardLine[] = [
+  { key: 'name', label: 'Name' },
+  { key: 'email', label: 'Email' },
+  { key: 'phone', label: 'Phone' },
+  { key: 'role', label: 'Role' },
+];
+
+const INPUT_TYPE: Readonly<Record<string, string>> = { email: 'email', phone: 'tel', photo: 'url' };
+
+export type Draft = Readonly<Record<string, string>>;
+
+/**
+ * Every line's box, ids `contact-<scope>-<key>`, in the card's order. While
+ * their write waits (`locked`) they take no typing, so the answer that closes
+ * them never drops text typed after the write left.
+ */
+export function ContactBoxes(props: {
+  readonly scope: string;
+  readonly lines: readonly CardLine[];
+  readonly draft: Draft;
+  readonly locked: boolean;
+  readonly onChange: (key: string, value: string) => void;
+}): ReactElement {
+  return (
+    <dl className="tf__grid">
+      {[...FIXED_LINES, ...props.lines].map((line) => {
+        const id = `contact-${props.scope}-${line.key}`;
+        return (
+          <div className="tf__row" key={line.key}>
+            <dt className="tf__k">
+              <label htmlFor={id}>{line.label}</label>
+            </dt>
+            <dd className="clbook__fact">
+              <input
+                className="tf"
+                id={id}
+                type={INPUT_TYPE[line.key] ?? 'text'}
+                value={props.draft[line.key] ?? ''}
+                disabled={props.locked}
+                onChange={(event) => {
+                  props.onChange(line.key, event.target.value);
+                }}
+              />
+            </dd>
+          </div>
+        );
+      })}
+    </dl>
+  );
+}
+
+/**
+ * The lines that differ from where the card started, trimmed; a line emptied
+ * is sent as null, which clears it (an email or phone is retired).
+ */
+export function changedLines(start: Draft, draft: Draft): Readonly<Record<string, string | null>> {
+  const changed: Record<string, string | null> = {};
+  for (const [key, value] of Object.entries(draft)) {
+    const now = value.trim();
+    if (now === (start[key] ?? '').trim()) continue;
+    changed[key] = now === '' ? null : now;
+  }
+  return changed;
+}
+
+/** Lines filled in on a new contact, trimmed; empty ones are left out. */
+export function filledLines(draft: Draft): Readonly<Record<string, string>> {
+  return Object.fromEntries(
+    Object.entries(draft).flatMap(([key, value]) =>
+      value.trim() === '' ? [] : [[key, value.trim()]],
+    ),
+  );
+}

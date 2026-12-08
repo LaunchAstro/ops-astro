@@ -1,0 +1,69 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// One contact write at a time, with its operation id kept per intent: an
+// attempt whose answer never came keeps its id, so sending the same thing
+// again replays on the server rather than writing twice. Every such attempt
+// is kept, not only the last, so another command sent in between (Make main
+// on another card) never makes the first one's retry a new write. A known
+// answer (applied or refused) ends that attempt, and the next press is a new
+// one.
+
+import { useRef, useState } from 'react';
+import { isRefusal, isUnavailable, type CallResult } from '../../operations/client.ts';
+import { describeRefusal } from '../../records/submit.ts';
+
+/** The contact commands this screen sends. */
+export type ContactCommand =
+  'record.create' | 'record.update' | 'record.unlink' | 'record.set_main_contact';
+
+export type ContactSend = (
+  name: ContactCommand,
+  body: Readonly<Record<string, unknown>>,
+  options: { readonly operationId: string; readonly expectedRevision?: number },
+) => Promise<CallResult<unknown>>;
+
+export interface ContactWrite {
+  readonly busy: boolean;
+  /** The last write's failure in the server's words, until the next write starts. */
+  readonly because: string | null;
+  /** Send one write; `done` runs only when it was applied. */
+  readonly send: (
+    name: ContactCommand,
+    body: Readonly<Record<string, unknown>>,
+    done: () => void,
+    expectedRevision?: number,
+  ) => void;
+}
+
+export function useContactWrite(send: ContactSend, newOperationId: () => string): ContactWrite {
+  const [busy, setBusy] = useState(false);
+  const [because, setBecause] = useState<string | null>(null);
+  // Each unanswered attempt's operation id, by what it sent.
+  const unanswered = useRef(new Map<string, string>());
+  const write: ContactWrite['send'] = (name, body, done, expectedRevision) => {
+    const sent = JSON.stringify([name, body, expectedRevision ?? null]);
+    const operationId = unanswered.current.get(sent) ?? newOperationId();
+    unanswered.current.set(sent, operationId);
+    setBusy(true);
+    setBecause(null);
+    const settle = (answer: CallResult<unknown>): void => {
+      setBusy(false);
+      if (isUnavailable(answer)) {
+        setBecause(answer.because);
+        return;
+      }
+      unanswered.current.delete(sent);
+      if (isRefusal(answer)) {
+        setBecause(describeRefusal(answer));
+        return;
+      }
+      done();
+    };
+    const options =
+      expectedRevision === undefined ? { operationId } : { operationId, expectedRevision };
+    void send(name, body, options).then(settle, () => {
+      settle({ unavailable: true, because: 'The write did not get an answer. Try again.' });
+    });
+  };
+  return { busy, because, send: write };
+}

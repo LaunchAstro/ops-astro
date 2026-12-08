@@ -172,6 +172,13 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* A client's contacts (#2654), set apart from the facts and their Edit above. */
+.clbook__contacts {
+  margin-top: var(--s-6);
+}
+.clbook__contacts > .clbook__list {
+  margin-bottom: var(--s-4);
+}
 /* A client's name that opens its record (#2642): a text button laid out as
    the name it replaces, from the row's start and cut short as it is. */
 .btn.clbook__name {
