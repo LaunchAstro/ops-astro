@@ -23,7 +23,10 @@
 -- the exact routines each calls, and the full definition (an md5 of
 -- `pg_get_functiondef`) of every routine of this repo's each reaches, callees
 -- included, so a migration cannot widen one under the same name or text. A
--- new policy, or a changed routine, is one reviewed line here. What those
+-- new policy, or a changed routine, is one reviewed line here.
+-- `ops_carry_may_join` passes with `pg_catalog` alone on its path, as
+-- 20261209014200 sets it, and as written before that only until that
+-- migration has run (`ops.schema_migrations`; unreadable counts as run). What those
 -- routines do must not change under them either, so it also refuses:
 --   - an operator or routine in `public` named as one in `pg_catalog`
 --     (`ops_carry_may_join` runs with `public` on its path, where an exact
@@ -42,6 +45,7 @@ declare
   caller_path pg_catalog.text := pg_catalog.current_setting('search_path');
   api pg_catalog.oid[];
   hit pg_catalog.text;
+  before_014200 pg_catalog.bool := false;
 begin
   set local search_path = pg_catalog, pg_temp;
 
@@ -49,6 +53,22 @@ begin
     from pg_roles where rolname in ('anon', 'authenticated', 'service_role');
 
   if api is not null then
+    -- Today's carry routine, with public on its path, passes only at this check's own place,
+    -- before 20261209014200 takes public off it: where the ledger records that migration, or
+    -- cannot be read, only the routine with pg_catalog alone does. PL/pgSQL resolves the
+    -- ledger's name only on the branch that reads it.
+    if exists (select 1 from pg_namespace where nspname = 'ops') then
+      if has_schema_privilege('ops', 'USAGE') then
+        if to_regclass('ops.schema_migrations') is not null then
+          if has_table_privilege('ops.schema_migrations', 'SELECT') then
+            select not exists (select 1 from ops.schema_migrations m
+                                where m.version::text = '20261209014200')
+              into before_014200;
+          end if;
+        end if;
+      end if;
+    end if;
+
     with reached(role) as (
       select 0::oid
       union
@@ -99,6 +119,7 @@ begin
            '237dd3a162c4ae7dc69d2565bf3a7abf'),
           ('ops.session_ended(uuid, text, bigint, integer)', 'ec953d2ac89334daef8ec78887523b74'),
           ('ops.login_verified_factors(text)', 'ae7dd457a011019026989a0dc52d86ba')) x(fn, sum)
+       where x.sum <> '9c5cf27c1e16bb14048919d1e3248059' or before_014200
       union all
       values ('ops_live_receive', 'public.ops_live_may_receive(text)',
               '5f661d4c5796de7bcd9c0c7f747e1b13')),
