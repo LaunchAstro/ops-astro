@@ -62,6 +62,20 @@ describe.skipIf(serverUrl === undefined)(
           expect(after - before).toBe(how === 'mint' ? 0 : 1);
         },
       );
+
+      // Sol's fix check, S2655-6: with run bare beside a collection whose pair
+      // no agent holds, the refusal named only the run ceiling.
+      it.each(EVERY_MINT)(
+        'the %s refusing run beside billing names billing:read and the ceiling',
+        async (how) => {
+          const minted = await MINTS[how](['billing', 'run'], ['read']);
+          expect(minted.ok || minted.refusal.code).toBe('DELEGATION_WIDENS');
+          if (minted.ok) return;
+          const words = minted.refusal.fixes.join(' ');
+          expect(words).toContain('no agent holds billing:read');
+          expect(words).toContain('run carries write only');
+        },
+      );
     });
 
     describe("a collection named for an object's own property", () => {
