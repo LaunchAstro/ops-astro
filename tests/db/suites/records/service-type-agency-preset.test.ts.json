@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2646: the agency preset's service record type: the migration writes it for businesses that keep clients, the first service made installs it elsewhere, and the task installer never does"
+}
