@@ -107,7 +107,7 @@ export async function mediaUploadParts<R>(
   const { asset } = locked;
   const held = await store.listParts(asset.object_key, asset.upload_id);
   if ('refused' in held)
-    return mediaRefusal(held.refused === 'UPLOAD_UNKNOWN' ? 'STORE_REFUSED' : 'STORE_REFUSED');
+    return mediaRefusal(held.refused === 'UPLOAD_UNKNOWN' ? 'UPLOAD_GONE' : 'STORE_REFUSED');
   const want = Math.min(Math.max(1, Math.trunc(input.want)), MOST_PARTS_SIGNED);
   const next = missingParts(asset, held, store.partBytes).slice(0, want);
   const transfers = await Promise.all(
@@ -201,7 +201,7 @@ async function completeAtStore(
 ): Promise<{ readonly byteCount: number; readonly digest: string } | MediaRefusal> {
   const held = await store.listParts(asset.object_key, asset.upload_id);
   if ('refused' in held)
-    return mediaRefusal(held.refused === 'UPLOAD_UNKNOWN' ? 'STORE_REFUSED' : 'STORE_REFUSED');
+    return mediaRefusal(held.refused === 'UPLOAD_UNKNOWN' ? 'UPLOAD_GONE' : 'STORE_REFUSED');
   if (missingParts(asset, held, store.partBytes).length > 0)
     return mediaRefusal('UPLOAD_INCOMPLETE');
   const partNumbers = held.map((part) => part.partNumber).toSorted((a, b) => a - b);
