@@ -75,7 +75,7 @@ const API_ROLE_GRANTS = `
 
 /** The migration under test, run again by the case that plants what it must refuse. */
 const REVOKE = new URL(
-  '../../migrations/20261207210000_api_roles_public_revoke.sql',
+  '../../migrations/20261208130000_api_roles_public_revoke.sql',
   import.meta.url,
 );
 

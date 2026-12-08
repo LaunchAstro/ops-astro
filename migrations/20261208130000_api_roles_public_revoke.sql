@@ -20,6 +20,12 @@
 -- or through any role it is a member of, but the two checks, fails the
 -- migration.
 --
+-- It is named to run after every migration on main when it was written, so
+-- its revokes and its check see their objects. An object a later migration
+-- makes gets nothing for the API roles from the migrating role's defaults, and
+-- `tests/tenancy/hosted-api-role-grants.test.ts` asks every object on a
+-- hosted-shaped database.
+--
 -- The check reads grants to the three roles and to every role they are members
 -- of, whether the membership is inherited or SET only. The execute Postgres
 -- gives `public` on every new function is each definer's own migration's to
