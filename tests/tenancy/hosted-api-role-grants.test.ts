@@ -199,6 +199,15 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
       `create table public.R_t (id int); alter table public.R_t owner to R;
        revoke all on public.R_t from R; grant R to anon`,
     ],
+    [
+      "is a member of a role the migrating role's defaults grant every new table",
+      'alter default privileges grant select, truncate on tables to R; grant R to anon',
+    ],
+    [
+      'is granted a table in another schema that a public table inherits',
+      `create schema R_s; create table R_s.p (id int); create table public.R_c () inherits (R_s.p);
+       grant select, truncate on R_s.p to anon`,
+    ],
   ])('fails the revoke where an API role %s', async (_, plant) => {
     const role = `planted_api_reader_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     await expect(
@@ -226,6 +235,21 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
         throw new Error('the migration ran');
       }),
     ).rejects.toThrow('the migration ran');
+  });
+
+  it("withdraws the migrating role's defaults for every schema from the API roles", async () => {
+    const table = `public.planted_api_later_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute('alter default privileges grant select, truncate on tables to anon');
+        await execute(readFileSync(REVOKE, 'utf8'));
+        await execute(`create table ${table} (id int)`);
+        const [row] = await execute<{ held: boolean }>(
+          `select has_table_privilege('anon', '${table}', 'truncate') as held`,
+        );
+        throw new Error(`the migration ran; anon holds it: ${String(row?.held)}`);
+      }),
+    ).rejects.toThrow('the migration ran; anon holds it: false');
   });
 
   it('revokes a public procedure from the API roles', async () => {
