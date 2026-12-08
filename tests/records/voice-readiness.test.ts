@@ -5,7 +5,8 @@
 // or not, answered when its main, follow-up or note has text). A hidden question's kept answer
 // is never deleted. And the module is pure: no database, network, clock or file read.
 
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
@@ -76,25 +77,40 @@ describe('readiness at 80 percent of 146', () => {
 
 describe('the module is pure, so the server and the web use it unchanged', () => {
   const DIR = join(import.meta.dirname, '../../packages/core-records/src/voice');
-  const sources = readdirSync(DIR).filter((name) => name.endsWith('.ts'));
+
+  it('the pure files are the ones voice/index.ts reaches, and the server’s answer store is not one', () => {
+    const files = pureFiles(DIR);
+    expect(files).toContain('index.ts');
+    expect(files).toContain('rules.ts');
+    expect(files).not.toContain('answers-store.ts');
+    expect(readdirSync(DIR)).toContain('answers-store.ts');
+  });
 
   it('imports only its own files and its two content files', () => {
-    expect(sources.length).toBeGreaterThan(0);
-    for (const name of sources) {
-      const text = readFileSync(join(DIR, name), 'utf8');
-      for (const [, target] of text.matchAll(/\bfrom\s+'([^']+)'/gu)) {
-        expect(target, `${name} imports ${target}`).toMatch(/^\.\/[\w.-]+\.(?:ts|json)$/u);
-      }
-      expect(text, name).not.toMatch(/\bimport\s*\(|\brequire\s*\(/u);
-    }
+    expect(importProblems(DIR)).toEqual([]);
   });
 
   it('reads no clock, randomness, network, environment or timer', () => {
-    const banned =
-      /\b(?:Date|performance|Math\.random|crypto|fetch|XMLHttpRequest|WebSocket|process|globalThis|setTimeout|setInterval|queueMicrotask)\b/u;
-    for (const name of sources) {
-      const code = readFileSync(join(DIR, name), 'utf8').replaceAll(/\/\/.*$/gmu, '');
-      expect(code, name).not.toMatch(banned);
+    expect(globalProblems(DIR)).toEqual([]);
+  });
+
+  it('a file the index reaches is still refused an import from outside the folder, or a banned global', () => {
+    const planted = mkdtempSync(join(tmpdir(), 'voice-purity-'));
+    try {
+      writeFileSync(join(planted, 'index.ts'), "export * from './rules.ts';\n");
+      writeFileSync(
+        join(planted, 'rules.ts'),
+        "import { refuseCommand } from '../register.ts';\nexport const now = Date.now();\n",
+      );
+      writeFileSync(
+        join(planted, 'outside-store.ts'),
+        "import { x } from '../tenancy/database.ts';\n",
+      );
+      expect(pureFiles(planted)).toEqual(['index.ts', 'rules.ts']);
+      expect(importProblems(planted)).toEqual(['rules.ts imports ../register.ts']);
+      expect(globalProblems(planted)).toEqual(['rules.ts']);
+    } finally {
+      rmSync(planted, { recursive: true, force: true });
     }
   });
 
@@ -104,3 +120,44 @@ describe('the module is pure, so the server and the web use it unchanged', () =>
     expect(Object.isFrozen(VOICE_V5.questions[0]?.options)).toBe(true);
   });
 });
+
+/**
+ * The pure module's files: `index.ts` and every file it reaches through a `./` import, the
+ * web's entry. The server's stores beside it write through the database and are never
+ * reached from it, so they are outside these checks.
+ */
+function pureFiles(dir: string): readonly string[] {
+  const seen = new Set<string>();
+  const walk = (name: string): void => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const text = readFileSync(join(dir, name), 'utf8');
+    for (const [, target] of text.matchAll(/\bfrom\s+'\.\/([\w.-]+\.ts)'/gu)) {
+      if (target !== undefined) walk(target);
+    }
+  };
+  walk('index.ts');
+  return [...seen].toSorted();
+}
+
+/** Each import in a pure file that is not one of its own files or a content file. */
+function importProblems(dir: string): readonly string[] {
+  return pureFiles(dir).flatMap((name) => {
+    const text = readFileSync(join(dir, name), 'utf8');
+    const outside = Array.from(text.matchAll(/\bfrom\s+'([^']+)'/gu), ([, target]) => target ?? '')
+      .filter((target) => !/^\.\/[\w.-]+\.(?:ts|json)$/u.test(target))
+      .map((target) => `${name} imports ${target}`);
+    return /\bimport\s*\(|\brequire\s*\(/u.test(text)
+      ? outside.concat(`${name} loads a module at run time`)
+      : outside;
+  });
+}
+
+/** The pure files that name a clock, randomness, the network, the environment or a timer. */
+function globalProblems(dir: string): readonly string[] {
+  const banned =
+    /\b(?:Date|performance|Math\.random|crypto|fetch|XMLHttpRequest|WebSocket|process|globalThis|setTimeout|setInterval|queueMicrotask)\b/u;
+  return pureFiles(dir).filter((name) =>
+    banned.test(readFileSync(join(dir, name), 'utf8').replaceAll(/\/\/.*$/gmu, '')),
+  );
+}
