@@ -26,7 +26,7 @@ export const OCCURRENCE_ROLE = 'ops_astro_occurrence';
  * lines of the migrations, not from the catalogue this suite then checks.
  */
 const GRANT_GROUPS: readonly (readonly [string, string])[] = [
-  ['', 'ops.schema_migrations ops.agent_login_acts'],
+  ['', 'ops.schema_migrations ops.agent_login_acts ops.gate_items_retired'],
   // 0045: the installation's operating business; the application reads it only.
   ['s', 'ops.operating_business'],
   // 0070 (C55): the date of the last tested restore; the application reads it
@@ -51,9 +51,6 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   // column, which stays refused; s0-5-gate-commands proves the column.
   ['s', 'ops.installation'],
   ['si', 'ops.gate_items'],
-  // 20261208190000 (#2713): a gate line the owner dropped, kept as history;
-  // the application holds nothing on it.
-  ['', 'ops.gate_items_retired'],
   // 0061 (C58): an ended provider session, installation-wide; the application
   // inserts and reads its id column alone, and changes or removes nothing.
   ['si', 'ops.ended_provider_sessions'],
