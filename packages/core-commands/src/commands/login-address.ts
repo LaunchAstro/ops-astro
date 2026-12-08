@@ -6,10 +6,16 @@
 // address's own lock first in its own work, then asks whether another
 // business holds it, and refuses with one answer if so.
 //
-// - The lock is one key per address across every business, exclusive, held
-//   to commit: any two acts on one address, in any businesses, run one after
-//   the other, so the second sees what the first committed. Nothing taken
-//   before it is taken after it by another holder of the same address.
+// - The lock is one key per address across every business, exclusive. An
+//   act that makes or extends a hold keeps it until its transaction commits,
+//   so two such acts on one address key, in any businesses, run one after the
+//   other and the second sees what the first committed. A refused act's
+//   command work rolls back to its savepoint, which lets the lock go before
+//   its own transaction ends; it made no hold, so nothing is admitted twice.
+//   Nothing taken before it is taken after it by another holder of the key.
+// - One key per address means one key per trimmed, lower-cased address. The
+//   lookup compares addresses its own way; the two agree for plain ASCII
+//   addresses, and one folding for both is #2761.
 // - The ask is one statement, run after the lock is granted, so it reads a
 //   fresh snapshot (read committed): `login_address_held_elsewhere` (#2752),
 //   which answers true when a business other than this one holds the
@@ -25,10 +31,10 @@ import { refuseCommand, type CommandRefusal } from './refusal.ts';
 export const HELD_ELSEWHERE_FIX =
   'This address already has an Ops Astro account with another business. Use a different address for this business.';
 
-/** The address's lock key: trimmed and lower-cased, as invitations store it and the lookup reads it. */
+/** The address's lock key: trimmed and lower-cased, as invitations store it (one folding with the lookup: #2761). */
 const keyOf = (address: string): string => `login-address:${address.trim().toLowerCase()}`;
 
-/** The address's lock, exclusive, held to commit. Take it before the act's own rows. */
+/** The address's lock, exclusive, kept to commit unless its savepoint rolls back. Take it before the act's own rows. */
 export async function lockLoginAddress(
   tx: Pick<TenantQuery, 'query'>,
   address: string,
