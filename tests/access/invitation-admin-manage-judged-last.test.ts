@@ -9,6 +9,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
+import { advisoryLock, connect } from '../../packages/core-records/src/index.ts';
 import { enrol, grantTo, type Member } from '../commands/fixture.ts';
 import {
   addressFor,
@@ -56,14 +57,19 @@ async function waitingOnALock(): Promise<void> {
 
 /** `act` run while alpha's audit chain is held, let go once `access:manage` has run out. */
 async function acrossTheChain(act: () => Promise<CommandResult>): Promise<CommandResult> {
-  const { running } = await w.db.admin.transaction(async (execute) => {
-    await execute('select pg_advisory_xact_lock(hashtextextended($1, 0))', [w.alpha.toLowerCase()]);
-    const started = act();
-    await Promise.race([waitingOnALock(), started]);
-    await sleep(2500);
-    return { running: started };
-  });
-  return await running;
+  const holder = connect(w.db.appUrl);
+  try {
+    const { running } = await holder.withBusiness(w.alpha, async (tx) => {
+      await advisoryLock(tx, w.alpha.toLowerCase());
+      const started = act();
+      await Promise.race([waitingOnALock(), started]);
+      await sleep(2500);
+      return { running: started };
+    });
+    return await running;
+  } finally {
+    await holder.close();
+  }
 }
 
 describe.skipIf(noDatabase)("an administrator's invitation judged after its last wait", () => {

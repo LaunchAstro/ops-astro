@@ -13,6 +13,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { mountEnrolment } from '../../apps/api/enrolment.ts';
 import { acceptInvitation } from '../../packages/core-commands/src/index.ts';
+import { advisoryLock, connect } from '../../packages/core-records/src/index.ts';
 import { enrol, grantTo, type Member } from '../commands/fixture.ts';
 import { c, noDatabase, useInvitationWorld, w } from './c39-t-world.ts';
 import { invited, NOTHING, one, seated } from './enrolment-accept-world.ts';
@@ -64,18 +65,19 @@ async function waitingOnALock(): Promise<void> {
  * while it waits, and the chain is let go `forMs` later.
  */
 async function acceptAcrossTheChain(token: string, forMs: number): Promise<unknown> {
-  const plain = w.db.admin;
-  return await plain
-    .transaction(async (execute) => {
-      await execute('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
-        w.alpha.toLowerCase(),
-      ]);
-      const accepting = acceptInvitation(w.db.app, token);
-      await Promise.race([waitingOnALock(), accepting]);
+  const holder = connect(w.db.appUrl);
+  try {
+    const { accepting } = await holder.withBusiness(w.alpha, async (tx) => {
+      await advisoryLock(tx, w.alpha.toLowerCase());
+      const started = acceptInvitation(w.db.app, token);
+      await Promise.race([waitingOnALock(), started]);
       await sleep(forMs);
-      return { accepting };
-    })
-    .then(async ({ accepting }) => await accepting);
+      return { accepting: started };
+    });
+    return await accepting;
+  } finally {
+    await holder.close();
+  }
 }
 
 describe.skipIf(noDatabase)('one email, one login, where an invitation is accepted', () => {
