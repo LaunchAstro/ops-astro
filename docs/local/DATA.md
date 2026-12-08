@@ -943,9 +943,11 @@ voice record's revision at that moment (`record_revision`), who submitted
 (`submitted_by_actor_id`), the operation and `submitted_at` (the insert's own
 instant). `questionnaire.submit` writes it under the client row's lock, the one
 every answer takes first, so an answer is wholly in the snapshot or wholly
-after it. Submitting again adds a row. The application role holds `select` and
-`insert` only, so a submission is never changed or removed; the table carries
-the tenancy policy and composite keys to its business, client and actor.
+after it. Submitting again adds a row, and the table keeps one row per person
+and operation (`questionnaire_submissions_operation_key`). The application role
+holds `select` and `insert` only, so a submission is never changed or removed;
+the table carries the tenancy policy and composite keys to its business, client
+and actor.
 
 ## Access endings (0056, C58)
 

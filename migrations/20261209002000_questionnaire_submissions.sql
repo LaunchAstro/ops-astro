@@ -29,6 +29,10 @@ create table public.questionnaire_submissions (
   submitted_at          timestamptz not null default clock_timestamp(),
   constraint questionnaire_submissions_pkey primary key (id),
   constraint questionnaire_submissions_tenant_id_key unique (business_id, id),
+  -- One submission per person and operation: a resend is the envelope's replay, and this
+  -- holds it even where the envelope's lock does not.
+  constraint questionnaire_submissions_operation_key
+    unique (business_id, submitted_by_actor_id, operation_id),
   constraint questionnaire_submissions_business_fkey foreign key (business_id, business_id)
     references public.businesses (business_id, id),
   constraint questionnaire_submissions_client_fkey foreign key (business_id, client_id)

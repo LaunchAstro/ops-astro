@@ -81,12 +81,18 @@ async function clientOf(
 interface VoiceRecord {
   readonly recordId: string;
   readonly data: Readonly<Record<string, unknown>>;
+  /** The record's revision, read in the same statement as its data. */
+  readonly revision: number;
 }
 
 /** The client's brand voice record, through its link, or undefined before the first answer. */
 async function voiceRecordOf(tx: TenantQuery, clientId: string): Promise<VoiceRecord | undefined> {
-  const [row] = await tx.query<{ readonly id: string; readonly data: Record<string, unknown> }>(
-    `select r.id::text as id, r.data
+  const [row] = await tx.query<{
+    readonly id: string;
+    readonly data: Record<string, unknown>;
+    readonly revision: string;
+  }>(
+    `select r.id::text as id, r.data, r.revision::text as revision
        from public.record_links l
        join public.records r
          on r.business_id = l.business_id and r.id = l.to_record_id and r.deleted_at is null
@@ -98,7 +104,9 @@ async function voiceRecordOf(tx: TenantQuery, clientId: string): Promise<VoiceRe
       limit 1`,
     [tx.businessId, clientId, BRAND_VOICE_TYPE_KEY],
   );
-  return row === undefined ? undefined : { recordId: row.id, data: row.data };
+  return row === undefined
+    ? undefined
+    : { recordId: row.id, data: row.data, revision: Number(row.revision) };
 }
 
 /** The answers a record holds, by question code: every field but the version. */
@@ -121,12 +129,12 @@ async function makeVoiceRecord(
   version: string,
 ): Promise<VoiceRecord> {
   await installBrandVoiceType(tx);
-  const [made] = await tx.query<{ readonly id: string }>(
+  const [made] = await tx.query<{ readonly id: string; readonly revision: string }>(
     `insert into public.records (business_id, id, record_type_id, data)
      select $1, gen_random_uuid(), t.id, jsonb_build_object($3::text, $4::text)
        from public.record_types t
       where t.business_id = $1 and t.key = $2
-     returning id::text as id`,
+     returning id::text as id, revision::text as revision`,
     [tx.businessId, BRAND_VOICE_TYPE_KEY, VOICE_VERSION_FIELD, version],
   );
   if (made === undefined)
@@ -136,7 +144,11 @@ async function makeVoiceRecord(
      values ($1, gen_random_uuid(), $2, $3::uuid, $4::uuid)`,
     [tx.businessId, BRAND_VOICE_LINK, clientId, made.id],
   );
-  return { recordId: made.id, data: { [VOICE_VERSION_FIELD]: version } };
+  return {
+    recordId: made.id,
+    data: { [VOICE_VERSION_FIELD]: version },
+    revision: Number(made.revision),
+  };
 }
 
 export interface VoiceAnswerSave {
@@ -239,6 +251,8 @@ export interface VoiceAnswersRead {
   readonly version: string;
   /** The brand voice record, or null before the client's first answer. */
   readonly recordId: string | null;
+  /** That record's revision, read with its answers; null before the first answer. */
+  readonly revision: number | null;
   readonly answers: VoiceAnswers;
 }
 
@@ -278,6 +292,7 @@ async function heldVoiceAnswers(
     archived: client.archived,
     version,
     recordId: held?.recordId ?? null,
+    revision: held?.revision ?? null,
     answers: answersIn(CURRENT_VOICE, held?.data ?? {}),
   };
 }

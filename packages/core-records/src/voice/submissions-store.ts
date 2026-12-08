@@ -74,7 +74,7 @@ export async function submitVoiceQuestionnaire(
   if (held === undefined) return { ok: false, refusal: NOT_FOUND };
   if (held.archived) return { ok: false, refusal: ARCHIVED };
   const readiness = voiceReadiness(CURRENT_VOICE, held.answers);
-  if (!readiness.ready || held.recordId === null) {
+  if (!readiness.ready || held.recordId === null || held.revision === null) {
     const { remaining, required, total } = readiness;
     return { ok: false, refusal: notReady(remaining, required, total) };
   }
@@ -82,21 +82,19 @@ export async function submitVoiceQuestionnaire(
     `insert into public.questionnaire_submissions
        (business_id, client_id, version, answers, record_revision, submitted_by_actor_id,
         operation_id)
-     select $1, $2::uuid, $3, $4::text::jsonb, r.revision, $6, $7
-       from public.records r
-      where r.business_id = $1 and r.id = $5::uuid
+     values ($1, $2::uuid, $3, $4::text::jsonb, $5, $6, $7)
      returning id::text as id`,
     [
       tx.businessId,
       submit.clientId,
       held.version,
       JSON.stringify(held.answers),
-      held.recordId,
+      held.revision,
       submit.actorId,
       submit.operationId,
     ],
   );
-  if (row === undefined) throw new Error('submitVoiceQuestionnaire: the brand voice record went');
+  if (row === undefined) throw new Error('submitVoiceQuestionnaire: the insert returned no row');
   return { ok: true, submissionId: row.id, recordId: held.recordId, version: held.version };
 }
 
