@@ -8,10 +8,11 @@
 // display name only, 0 slots"); the book's Services column sorts on a
 // worker-stored label rollup later (U68), not on this.
 //
-// The migration `20261208180000_service_type` writes the same rows for every
-// business installed before it; `installTaskSpine` writes them for a new one.
-
-import type { SpineField } from '../tasks/spine.ts';
+// It is the `agency` preset's, as the client type is (origin `preset`), never
+// the task spine's: a business that keeps no clients has none. The migration
+// `20261208180000_service_type` writes it for each business that has the
+// client type; any other business gets it with the first service it makes
+// (`createService`).
 
 export const SERVICE_TYPE_KEY = 'service';
 
@@ -20,15 +21,3 @@ export const SERVICE_LINK = 'service';
 
 /** The longest service name, after trimming. */
 export const SERVICE_NAME_MOST = 120;
-
-export const SERVICE_FIELDS: readonly SpineField[] = [
-  {
-    key: 'name',
-    label: 'Name',
-    valueType: 'text',
-    slot: null,
-    writeMode: 'generic',
-    owningOperations: [],
-    escalatingOperation: null,
-  },
-];

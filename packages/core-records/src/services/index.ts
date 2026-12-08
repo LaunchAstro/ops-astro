@@ -3,12 +3,7 @@
 // The service type and a client's services (#2646), as one export for the
 // command layer.
 
-export {
-  SERVICE_FIELDS,
-  SERVICE_LINK,
-  SERVICE_NAME_MOST,
-  SERVICE_TYPE_KEY,
-} from './service-type.ts';
+export { SERVICE_LINK, SERVICE_NAME_MOST, SERVICE_TYPE_KEY } from './service-type.ts';
 export {
   addService,
   createService,

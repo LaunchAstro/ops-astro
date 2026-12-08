@@ -3916,6 +3916,8 @@ linked from the client's record:
   makes a service, asked of the business (`record:write` business-wide, never
   an agent's). The name is 1 to 120 characters, trimmed, and once per business
   in any letter case (`SERVICE_NAME_TAKEN` 409). It answers `{ recordId, type }`.
+  A business without the `agency` preset's service type gets it with its
+  first service.
 - `record.link` and `record.unlink` with `{ operationId, recordId,
 serviceRecordId }`, the client record and the service, add the service to the
   client and remove it (the link is deleted; the service stays). A second add

@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The business's services and a client's (#2646; CS-7.7, R-CRM-4). A service
-// is a record of the `service` type, its name once per business whatever its
-// case: a create locks the type's row first, so two creates of one name land
-// one after the other and the second is refused by name. A client takes a
+// is a record of the `agency` preset's `service` type, its name once per
+// business whatever its case. A business without the type gets it with its
+// first service (`installServiceType`). A create then locks the type's row,
+// so two creates of one name land one after the other and the second is
+// refused by name. A client takes a
 // service by a `service` link from its record. Adding or removing one takes
 // the client's row lock first and reads its archive and "no agent edits"
 // switches in that statement (`lockClient`, as a contact write does); a
@@ -45,21 +47,44 @@ export async function isService(tx: TenantQuery, id: string): Promise<boolean> {
   return rows.length > 0;
 }
 
+/**
+ * The preset's service type and its one field, written once per business: a
+ * business that has it already, or makes it at the same moment, changes
+ * nothing (a second writer waits on the type's key, then finds it). The rows
+ * are the ones migration `20261208180000_service_type` writes.
+ */
+async function installServiceType(tx: TenantQuery): Promise<void> {
+  await tx.query(
+    `insert into public.record_types (business_id, id, key, name, origin, retention_class)
+     values ($1, gen_random_uuid(), $2, 'Service', 'preset', 'work')
+     on conflict (business_id, key) do nothing`,
+    [tx.businessId, SERVICE_TYPE_KEY],
+  );
+  await tx.query(
+    `insert into public.field_defs
+       (business_id, id, record_type_id, key, label, value_type, slot, write_mode,
+        owning_operation, escalating_operation, visibility_class, searchable,
+        unique_value, origin)
+     select t.business_id, gen_random_uuid(), t.id, 'name', 'Name', 'text', null, 'generic',
+            null, null, 'internal', false, false, 'preset'
+       from public.record_types t
+      where t.business_id = $1 and t.key = $2
+     on conflict (business_id, record_type_id, key) do nothing`,
+    [tx.businessId, SERVICE_TYPE_KEY],
+  );
+}
+
 /** A new service named `name` (trimmed already), or SERVICE_NAME_TAKEN in any letter case. */
 export async function createService(
   tx: TenantQuery,
   name: string,
 ): Promise<Refused | { readonly ok: true; readonly recordId: string }> {
+  await installServiceType(tx);
   const [type] = await tx.query<{ readonly id: string }>(
     `select id from public.record_types where business_id = $1 and key = $2 for no key update`,
     [tx.businessId, SERVICE_TYPE_KEY],
   );
-  if (type === undefined) {
-    return {
-      ok: false,
-      refusal: refuseCommand('NOT_FOUND', ['type'], ['This business has no service type.']),
-    };
-  }
+  if (type === undefined) throw new Error('createService: the service type was not installed');
   const taken = await tx.query(
     `select 1 from public.records
       where business_id = $1 and record_type_id = $2 and deleted_at is null
