@@ -128,6 +128,28 @@ async function left(assetId: string) {
   };
 }
 
+/** A parts ask and an abandon on one upload, queued in each order. */
+async function partsAndAbandon(): Promise<void> {
+  const first = await media.sent(w.taskA);
+  expect(await queued(first.assetId, [parts(first.assetId), abandon(first.assetId)])).toEqual([
+    'applied',
+    'applied',
+  ]);
+  const second = await media.sent(w.taskA);
+  expect(await queued(second.assetId, [abandon(second.assetId), parts(second.assetId)])).toEqual([
+    'applied',
+    'UPLOAD_NOT_OPEN',
+  ]);
+  for (const assetId of [first.assetId, second.assetId]) {
+    // oxlint-disable-next-line no-await-in-loop -- read one at a time
+    expect(await left(assetId)).toStrictEqual({
+      revisions: 0,
+      state: 'abandoned',
+      stored: false,
+    });
+  }
+}
+
 describe.skipIf(serverUrl === undefined)('#2123 media commands racing on one upload', () => {
   it('two completions of one upload make one revision and one object', async () => {
     const { assetId } = await media.sent(w.taskA);
@@ -160,24 +182,5 @@ describe.skipIf(serverUrl === undefined)('#2123 media commands racing on one upl
     expect(await left(assetId)).toStrictEqual({ revisions: 1, state: 'completed', stored: true });
   });
 
-  it('a parts ask and an abandon in either order leave the upload abandoned', async () => {
-    const first = await media.sent(w.taskA);
-    expect(await queued(first.assetId, [parts(first.assetId), abandon(first.assetId)])).toEqual([
-      'applied',
-      'applied',
-    ]);
-    const second = await media.sent(w.taskA);
-    expect(await queued(second.assetId, [abandon(second.assetId), parts(second.assetId)])).toEqual([
-      'applied',
-      'UPLOAD_NOT_OPEN',
-    ]);
-    for (const assetId of [first.assetId, second.assetId]) {
-      // oxlint-disable-next-line no-await-in-loop -- read one at a time
-      expect(await left(assetId)).toStrictEqual({
-        revisions: 0,
-        state: 'abandoned',
-        stored: false,
-      });
-    }
-  });
+  it('a parts ask and an abandon in either order leave the upload abandoned', partsAndAbandon);
 });
