@@ -188,7 +188,7 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saved while a subm
          from public.record_field_changes c
          join public.record_links l on l.to_record_id = c.record_id
         where l.from_record_id = $1 and c.field_key = any($2::text[])
-          and c.new_value = $3::jsonb`,
+          and c.new_value = $3::text::jsonb`,
       [clientId, raced, JSON.stringify(noted('Raced'))],
     );
     expect(changes.map((change) => change.code).toSorted()).toEqual([...raced].toSorted());

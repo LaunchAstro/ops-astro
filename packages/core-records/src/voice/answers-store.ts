@@ -247,7 +247,26 @@ export async function readVoiceAnswers(
   tx: TenantQuery,
   clientId: string,
 ): Promise<VoiceAnswersRead | undefined> {
-  const client = await clientOf(tx, clientId, false);
+  return await heldVoiceAnswers(tx, clientId, false);
+}
+
+/**
+ * The same, read under the client row's lock, `for update`, as every answer writes under it:
+ * a submit's snapshot (`submissions-store.ts`, #2716) holds no answer half-saved.
+ */
+export async function lockVoiceAnswers(
+  tx: TenantQuery,
+  clientId: string,
+): Promise<VoiceAnswersRead | undefined> {
+  return await heldVoiceAnswers(tx, clientId, true);
+}
+
+async function heldVoiceAnswers(
+  tx: TenantQuery,
+  clientId: string,
+  lock: boolean,
+): Promise<VoiceAnswersRead | undefined> {
+  const client = await clientOf(tx, clientId, lock);
   if (client === undefined) return undefined;
   const held = await voiceRecordOf(tx, clientId);
   const version =

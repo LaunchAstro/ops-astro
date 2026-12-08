@@ -36,12 +36,19 @@ export const CLIENT_RECORD_SEEDS: Readonly<Record<string, string>> = {
        from (select id, revision from public.records where business_id = $1 order by id limit 1) r,
             (select id from public.actors where business_id = $1 order by id limit 1) a
      returning 1`,
+};
+
+/**
+ * One brand voice submission per business, on the client the suite's own seed writes, by
+ * the actor who made it, so a copy of the row meets its keys; spread after that seed.
+ */
+export const SUBMISSION_SEEDS: Readonly<Record<string, string>> = {
   'public.questionnaire_submissions': `insert into public.questionnaire_submissions
        (business_id, id, client_id, version, answers, record_revision, submitted_by_actor_id,
         operation_id)
-     values ($1, gen_random_uuid(), gen_random_uuid(), 'voice-2026-10-22-v5', '{}'::jsonb, 1,
-             gen_random_uuid(), 'restricted-calls-seed')
-     returning 1`,
+     select business_id, gen_random_uuid(), id, 'voice-2026-10-22-v5', '{}'::jsonb, 1,
+            created_by_actor_id, 'restricted-calls-seed'
+       from public.clients where business_id = $1 order by id limit 1 returning 1`,
 };
 
 /** The same at each migration prefix (`restricted-calls-prefixes.test.ts`), foreign keys off. */

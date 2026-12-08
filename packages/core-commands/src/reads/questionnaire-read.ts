@@ -2,7 +2,8 @@
 //
 // `questionnaire.get` (#2715, spec #2712): one client's brand voice questionnaire as it stands,
 // spread into `READ_CATALOGUE` through `client-reads.ts`. The definition version, the answers
-// held, what shows and the progress, all from the one rules module the screens use.
+// held, what shows and the progress, all from the one rules module the screens use, and the
+// client's submissions (#2716), each with its answer snapshot only when `snapshots` is sent.
 //
 // `questionnaire:read` is asked at that client's party scope inside `serve`, never at the
 // door: the door asks a business read at business scope, and a client person holds the key at
@@ -18,6 +19,7 @@ import {
   followupShows,
   heldScopes,
   isUuid,
+  listVoiceSubmissions,
   questionShows,
   readVoiceAnswers,
   subjectsOf,
@@ -26,6 +28,7 @@ import {
   VOICE_V5,
   type TenantQuery,
   type VoiceAnswersRead,
+  type VoiceSubmissionRead,
 } from '../../../core-records/src/index.ts';
 import type { QuestionnaireGetResult } from '../../../core-wire/src/index.ts';
 import { invalid } from '../commands/operands.ts';
@@ -33,12 +36,13 @@ import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 
 export interface QuestionnaireReadOperands {
-  readonly 'questionnaire.get': { readonly clientId: string };
+  readonly 'questionnaire.get': { readonly clientId: string; readonly snapshots: boolean };
 }
 
 export type { QuestionnaireGetResult };
 
 const CLIENT_FIX = 'Send clientId as a client’s id from client.list.';
+const SNAPSHOTS_FIX = 'Send snapshots as true for each submission’s answers, or leave it out.';
 
 /** A caller holding `questionnaire:read` at no client and not business-wide: no id is looked at. */
 const NO_KEY_ANYWHERE = refuseCommand(
@@ -48,7 +52,10 @@ const NO_KEY_ANYWHERE = refuseCommand(
 );
 
 /** The answer `questionnaire.get` gives for answers held: the rules module's view of them. */
-export function questionnaireView(held: VoiceAnswersRead): QuestionnaireGetResult {
+export function questionnaireView(
+  held: VoiceAnswersRead,
+  submissions: readonly VoiceSubmissionRead[] = [],
+): QuestionnaireGetResult {
   const definition = VOICE_V5;
   const { answers } = held;
   const codes = definition.questions.map((question) => question.code);
@@ -70,6 +77,7 @@ export function questionnaireView(held: VoiceAnswersRead): QuestionnaireGetResul
         remaining: readiness.remaining,
         ready: readiness.ready,
       },
+      submissions,
     },
   };
 }
@@ -79,10 +87,12 @@ export async function readQuestionnaire(
   tx: TenantQuery,
   reached: boolean,
   clientId: string,
+  snapshots = false,
 ): Promise<QuestionnaireGetResult | ReturnType<typeof refuseNotFound>> {
   if (!reached) return refuseNotFound(['clientId']);
   const held = await readVoiceAnswers(tx, clientId);
-  return held === undefined ? refuseNotFound(['clientId']) : questionnaireView(held);
+  if (held === undefined) return refuseNotFound(['clientId']);
+  return questionnaireView(held, await listVoiceSubmissions(tx, clientId, snapshots));
 }
 
 export const QUESTIONNAIRE_READS: {
@@ -90,22 +100,27 @@ export const QUESTIONNAIRE_READS: {
 } = {
   'questionnaire.get': {
     identifiers: ['clientId'],
-    parse: ({ clientId }) =>
-      isUuid(clientId)
-        ? { ok: true, operands: { clientId: clientId.toLowerCase() } }
-        : { ok: false, refusal: invalid('clientId', CLIENT_FIX) },
+    parse: ({ clientId, snapshots }) => {
+      if (!isUuid(clientId)) return { ok: false, refusal: invalid('clientId', CLIENT_FIX) };
+      if (snapshots !== undefined && typeof snapshots !== 'boolean')
+        return { ok: false, refusal: invalid('snapshots', SNAPSHOTS_FIX) };
+      return {
+        ok: true,
+        operands: { clientId: clientId.toLowerCase(), snapshots: snapshots === true },
+      };
+    },
     spine: false,
     authority: 'holds-any-grant',
     outsiderNotFound: true,
     disclosed: (answer) => ('questionnaire' in answer ? answer.questionnaire.clientId : undefined),
-    async serve(tx, session, { clientId }) {
+    async serve(tx, session, { clientId, snapshots }) {
       const subjects = subjectsOf(session);
       const key = { collection: 'questionnaire', action: 'read' } as const;
       const asked = await checkAuthority(tx, subjects, {
         ...key,
         scope: { kind: 'party', id: clientId },
       });
-      if (asked.ok) return await readQuestionnaire(tx, true, clientId);
+      if (asked.ok) return await readQuestionnaire(tx, true, clientId, snapshots);
       // Held somewhere else: this client is not theirs, answered as an id naming nothing.
       return (await heldScopes(tx, subjects, key)).length === 0
         ? NO_KEY_ANYWHERE
