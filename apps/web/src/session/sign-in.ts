@@ -93,7 +93,8 @@ function rewriteOnceSignedOut(
     // The rewrite sets the cookie the trade named (the id is the token's own).
     const id = await named;
     if (latest !== mine || id === undefined || endedCookies.has(id)) return;
-    const sent = toApi(route, SESSION_PATH, { authorization: `Bearer ${token}` });
+    // Bounded like every sign-in call: the cookie's own end waits for it.
+    const sent = toApi(route, SESSION_PATH, { authorization: `Bearer ${token}` }, undefined, false);
     rewriting.set(id, sent);
     await sent;
     if (rewriting.get(id) === sent) rewriting.delete(id);

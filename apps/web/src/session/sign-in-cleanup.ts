@@ -30,6 +30,8 @@ export interface Left {
 }
 
 type Duty = 'abandon' | 'account' | 'cookie';
+/** How the page parts with an attempt: it stays (a refusal), the person cancels, or the page goes. */
+export type Departure = 'stays' | 'cancels' | 'leaves';
 type State = 'owed' | 'sent' | 'done' | 'dropped';
 
 interface Entry {
@@ -53,10 +55,12 @@ const settled = new WeakMap<object, Entry>();
  * End what `attempt` left. Called again for the same attempt with more (a
  * cookie its late trade answered with), the new duties are sent at once. The
  * cookie's end waits for the account's, since the account route finds the
- * session by that cookie, unless the page is going away (`keepalive`): then
- * all go at once, since a page gone sends nothing later.
+ * session by that cookie, on Cancel as on a refusal; only a page going away
+ * (`leaves`) sends all at once, since a page gone sends nothing later. A
+ * Cancel and a page going away send `keepalive`.
  */
-export function cleanUp(route: ApiRoute, attempt: object, left: Left, keepalive: boolean): void {
+export function cleanUp(route: ApiRoute, attempt: object, left: Left, how: Departure): void {
+  const keepalive = how !== 'stays';
   const entry = entries.get(attempt) ??
     settled.get(attempt) ?? {
       route,
@@ -78,7 +82,7 @@ export function cleanUp(route: ApiRoute, attempt: object, left: Left, keepalive:
     entries.set(attempt, entry);
   }
   for (const [duty, state] of entry.states) {
-    if (state === 'owed' && (keepalive || ready(entry, duty)))
+    if (state === 'owed' && (how === 'leaves' || ready(entry, duty)))
       send(attempt, entry, duty, keepalive);
   }
 }

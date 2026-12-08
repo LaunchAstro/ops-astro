@@ -28,7 +28,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { isRefusal, isUnavailable, OperationsClient } from '../operations/client.ts';
-import { cleanUp } from './sign-in-cleanup.ts';
+import { cleanUp, type Departure } from './sign-in-cleanup.ts';
 import {
   adoptToken,
   askBusiness,
@@ -128,25 +128,25 @@ export function useSignInSteps(
   };
 
   /** Let the attempt in hand go: number first, then its cleanup, then the credentials. */
-  const retire = (because: string | null, keepalive: boolean): void => {
+  const retire = (because: string | null, how: Departure = 'stays'): void => {
     attempt.current += 1;
     const left = current.current;
     current.current = null;
     busy.current = false;
-    if (left !== null) cleanUp(kept.current.route, left, leftBy(left), keepalive);
+    if (left !== null) cleanUp(kept.current.route, left, leftBy(left), how);
     show({ ...AT_CREDENTIALS, because });
   };
 
   /** True while `mine` is the attempt in hand; otherwise its cleanup takes what it now holds. */
   const still = (mine: Attempt): boolean => {
     if (attempt.current === mine.n && current.current === mine) return true;
-    cleanUp(kept.current.route, mine, leftBy(mine), false);
+    cleanUp(kept.current.route, mine, leftBy(mine), 'stays');
     return false;
   };
 
   useEffect(() => {
     const away = (): void => {
-      if (current.current !== null) retire(null, true);
+      if (current.current !== null) retire(null, 'leaves');
     };
     globalThis.addEventListener('pagehide', away);
     return () => {
@@ -164,7 +164,7 @@ export function useSignInSteps(
     const traded = await adoptToken(kept.current.route, token);
     if (traded.answer === 'issued') mine.sessionId = traded.sessionId;
     if (!still(mine)) return;
-    if (traded.answer !== 'issued') return retire(WORDS[traded.answer], false);
+    if (traded.answer !== 'issued') return retire(WORDS[traded.answer]);
     const client = new OperationsClient({
       origin: kept.current.route.apiOrigin,
       businessKey: key,
@@ -175,8 +175,8 @@ export function useSignInSteps(
     const answer = await inTime(client.read('session.person', {}));
     if (!still(mine)) return;
     // Only an admitted read lands: any refusal, whatever its code, is not a sign-in.
-    if (answer === null || isUnavailable(answer)) return retire(UNAVAILABLE, false);
-    if (isRefusal(answer)) return retire(NOT_SIGNED_IN, false);
+    if (answer === null || isUnavailable(answer)) return retire(UNAVAILABLE);
+    if (isRefusal(answer)) return retire(NOT_SIGNED_IN);
     // Ownership passes to App here, once: nothing of this attempt is cleaned up after.
     current.current = null;
     busy.current = false;
@@ -194,7 +194,7 @@ export function useSignInSteps(
       busy.current = false;
       return show({ ...AT_CREDENTIALS, step: 'code' });
     }
-    return retire(WORDS[found.answer === 'code' ? 'refused' : found.answer], false);
+    return retire(WORDS[found.answer === 'code' ? 'refused' : found.answer]);
   };
 
   /** A submit from the credentials step: the email as typed now, the password for the grant only. */
@@ -209,7 +209,7 @@ export function useSignInSteps(
       const granted = await signIn({ gotrueUrl: via.gotrueUrl, email, password, fetch: via.fetch });
       if (granted.ok) mine.token = granted.token;
       if (!still(mine)) return;
-      if (!granted.ok) return retire(grantWords(granted), false);
+      if (!granted.ok) return retire(grantWords(granted));
       await find(mine, granted.token, false);
     })();
   };
@@ -232,12 +232,12 @@ export function useSignInSteps(
         const codeSaid = given.answer === 'wrong' ? given.because : UNAVAILABLE;
         return show({ ...AT_CREDENTIALS, step: 'code', codeSaid });
       }
-      return retire(WORDS[given.answer], false);
+      return retire(WORDS[given.answer]);
     })();
   };
 
   const cancel = (): void => {
-    retire(null, true);
+    retire(null, 'cancels');
   };
 
   return { view, submit, check, cancel };

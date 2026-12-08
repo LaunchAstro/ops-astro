@@ -27,6 +27,11 @@ if ((process.env.WEB_URL ?? '') === '') {
   throw new Error('keyboard and widths: set WEB_URL; there is no default address');
 }
 const WEB = process.env.WEB_URL;
+/** The business the tab's session landed in, as the server named it (as harness.mjs reads it; that module also needs API_URL). */
+const landedIn = async (page) =>
+  await page.evaluate(
+    () => JSON.parse(sessionStorage.getItem('ops-astro.session') ?? '{}').businessKey,
+  );
 // The same gitignored directory inside the repository the rest of the browser
 // evidence goes to, so this measurement travels with a clone rather than with
 // one machine's local folder. `SHOT_DIR` still wins, and the directory is made
