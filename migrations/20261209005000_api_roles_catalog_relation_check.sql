@@ -22,7 +22,11 @@
 --     extension records, which `ALTER EXTENSION ... ADD` writes from the
 --     privileges an object holds then), else the default, which gives PUBLIC
 --     nothing.
--- Only a superuser can make one. A platform grant in place when this runs is
+-- It also refuses a view, materialized view or rule outside `pg_catalog` and
+-- `information_schema` that reads a relation in `pg_catalog` or `pg_toast`
+-- PUBLIC may not read: it reads as its owner, and on a hosted project the
+-- migrating role is a member of `pg_read_all_data`, so it may read them all.
+-- Only a superuser can make a grant there. A platform grant in place when this runs is
 -- refused, never let through: the detail names the relation or column, the
 -- privilege and the role, so an exemption, if one is ever right, is one
 -- reviewed line. A revoke from PUBLIC is not refused. Like the other reach
@@ -77,8 +81,9 @@ begin
           on i.objoid = rel.oid and i.classoid = 'pg_class'::regclass and i.objsubid = t.attnum
          and i.privtype = 'i')
     select format('%s: %s to %s', p.name, a.privilege_type,
-                  case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end)
-           || coalesce((select format(', joined by %s', string_agg(x.rolname, ', ' order by x.rolname))
+                  case when a.grantee = 0 then 'PUBLIC' else quote_ident(pg_get_userbyid(a.grantee)) end)
+           || coalesce((select format(', joined by %s',
+                                      string_agg(quote_ident(x.rolname), ', ' order by x.rolname))
                           from pg_roles x
                          where a.grantee <> 0 and x.oid = any (api) and x.oid <> a.grantee
                            and pg_has_role(x.oid, a.grantee, 'member')
@@ -95,6 +100,38 @@ begin
      limit 1;
     if hit is not null then
       raise exception 'an API role may reach public through a pg_catalog relation the server withholds'
+        using detail = hit;
+    end if;
+
+    -- a view, materialized view or rule outside pg_catalog and
+    -- information_schema that reads a relation there or in pg_toast which
+    -- PUBLIC may not read at the start (pg_init_privs, else the default): it
+    -- reads as its owner, and on a hosted project the migrating role is a
+    -- member of pg_read_all_data. The server records no dependency on its own
+    -- catalogue, so the rule's stored tree names each relation it reads, as
+    -- `:relid <oid>`; a name or constant written there is escaped or stored
+    -- as bytes, so it can't spell one.
+    select format('%I.%I reads %I.%I as %s', vn.nspname, v.relname, wn.nspname, w.relname,
+                  quote_ident(pg_get_userbyid(v.relowner)))
+      into hit
+      from pg_rewrite r
+      join pg_class v on v.oid = r.ev_class
+      join pg_namespace vn on vn.oid = v.relnamespace
+      cross join lateral regexp_matches(r.ev_action::text, ':relid (\d+)', 'g') m
+      join pg_class w on w.oid = m[1]::oid
+      join pg_namespace wn on wn.oid = w.relnamespace
+      left join pg_init_privs i
+        on i.objoid = w.oid and i.classoid = 'pg_class'::regclass and i.objsubid = 0
+       and i.privtype = 'i'
+     where vn.nspname not in ('pg_catalog', 'information_schema')
+       and wn.nspname in ('pg_catalog', 'pg_toast')
+       and not exists (select 1
+                         from aclexplode(coalesce(i.initprivs, acldefault('r', w.relowner))) a
+                        where a.grantee = 0 and a.privilege_type = 'SELECT')
+     order by 1
+     limit 1;
+    if hit is not null then
+      raise exception 'an API role may reach public through a view of a pg_catalog relation the server withholds'
         using detail = hit;
     end if;
   end if;
