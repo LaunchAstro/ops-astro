@@ -1,13 +1,97 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- Refuse reach into `public` through a `pg_catalog` relation the server
--- withholds. Red: this block checks nothing yet.
+-- #2766: refuse reach into `public` through a `pg_catalog` relation the
+-- server withholds.
+--
+-- The race on 20261209000000 found that `pg_catalog.pg_statistic` holds
+-- sampled values of every analysed column (most common values, histogram
+-- bounds), whatever the grants on the table they came from. The server keeps
+-- it, and the columns of `pg_subscription` holding a connection string, from
+-- everyone but their owner. 20261209000000 refuses grants on `pg_catalog`
+-- routines, not relations. A TOAST table keeps a row's larger values out of
+-- line: `pg_statistic`'s keeps its larger samples, and a `public` table's keeps
+-- that table's own values, which no check reads, since they sit in `pg_toast`.
+--
+-- This block refuses, where an API role (`anon`, `authenticated`,
+-- `service_role`) exists, a privilege on a relation in `pg_catalog` or
+-- `pg_toast`, or on a column of one (system columns included):
+--   - held by an API role or a role one is a member of, by any kind of
+--     membership (SET or INHERIT or neither), the relation's owner included;
+--   - held by PUBLIC, where the server did not start with that privilege
+--     there (`pg_init_privs`, else the default, which gives PUBLIC nothing).
+-- Only a superuser can make one. A platform grant made after this file lands
+-- is refused, never let through: the detail names the relation or column, the
+-- privilege and the role, so an exemption, if one is ever right, is one
+-- reviewed line. A revoke from PUBLIC is not refused.
+--
+-- Like 20261208220000 it changes nothing, reads the catalogue with
+-- `search_path` set to `pg_catalog, pg_temp` and puts the caller's back when
+-- it passes, and reads nothing where no API role exists (plain Postgres and
+-- the self-hosted server). It fails on the first route it finds, and the
+-- deploy stops with nothing applied.
+--
+-- `tests/tenancy/hosted-api-role-catalog-reach.test.ts` plants each route.
 
 do $$
 declare
   caller_path pg_catalog.text := pg_catalog.current_setting('search_path');
+  api pg_catalog.oid[];
+  hit pg_catalog.text;
 begin
   set local search_path = pg_catalog, pg_temp;
+
+  select array_agg(oid) into api
+    from pg_roles where rolname in ('anon', 'authenticated', 'service_role');
+
+  if api is not null then
+    -- every relation in pg_catalog or pg_toast and every column of one, a
+    -- TOAST table named with the relation whose values it keeps, each with
+    -- its privileges and the privileges the server started it with
+    with rel as (
+      select c.oid, c.relowner, format('%I.%I', n.nspname, c.relname) as name,
+             coalesce((select format(', which keeps the values of %I.%I', m.nspname, o.relname)
+                         from pg_class o join pg_namespace m on m.oid = o.relnamespace
+                        where o.reltoastrelid = c.oid), '') as keeps,
+             (case when c.relkind = 'S' then 's' else 'r' end)::"char" as kind,
+             c.relacl
+        from pg_class c join pg_namespace n on n.oid = c.relnamespace
+       where n.nspname in ('pg_catalog', 'pg_toast')),
+    priv(name, acl, init) as (
+      select rel.name || rel.keeps, coalesce(rel.relacl, acldefault(rel.kind, rel.relowner)),
+             coalesce(i.initprivs, acldefault(rel.kind, rel.relowner))
+        from rel
+        left join pg_init_privs i
+          on i.objoid = rel.oid and i.classoid = 'pg_class'::regclass and i.objsubid = 0
+      union all
+      select format('%s.%I%s', rel.name, t.attname, rel.keeps), t.attacl,
+             coalesce(i.initprivs, acldefault('c', rel.relowner))
+        from rel
+        join pg_attribute t on t.attrelid = rel.oid and t.attacl is not null
+        left join pg_init_privs i
+          on i.objoid = rel.oid and i.classoid = 'pg_class'::regclass and i.objsubid = t.attnum)
+    select format('%s: %s to %s', p.name, a.privilege_type,
+                  case when a.grantee = 0 then 'PUBLIC' else pg_get_userbyid(a.grantee) end)
+           || coalesce((select format(', joined by %s', string_agg(x.rolname, ', ' order by x.rolname))
+                          from pg_roles x
+                         where a.grantee <> 0 and x.oid = any (api) and x.oid <> a.grantee
+                           and pg_has_role(x.oid, a.grantee, 'member')
+                        having count(*) > 0), '')
+      into hit
+      from priv p
+      cross join lateral aclexplode(p.acl) a
+     where case when a.grantee = 0
+                then not exists (select 1 from aclexplode(p.init) b
+                                  where b.grantee = 0 and b.privilege_type = a.privilege_type)
+                else exists (select 1 from unnest(api) x where pg_has_role(x, a.grantee, 'member'))
+           end
+     order by p.name, a.privilege_type
+     limit 1;
+    if hit is not null then
+      raise exception 'an API role may reach public through a pg_catalog relation the server withholds'
+        using detail = hit;
+    end if;
+  end if;
+
   perform pg_catalog.set_config('search_path', caller_path, true);
 end;
 $$;
