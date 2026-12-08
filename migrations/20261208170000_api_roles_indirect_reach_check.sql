@@ -31,9 +31,9 @@
 -- This block runs every check of 20261208150000 again, widened:
 --   - the relations it checks also take in, to any depth, every view,
 --     materialized view or table whose rule reads or writes one of them and
---     every table a foreign key ties to one, in any schema, and every
---     materialized view and foreign table; a view counts `security_invoker` or not, as a
---     `public` view does;
+--     every table a foreign key ties to one or that one inherits, in any
+--     schema, and every materialized view and foreign table; a view counts
+--     `security_invoker` or not, as a `public` view does;
 --   - an API role may be a member of no owner of anything in the database;
 -- and adds REPLICATION, the two predefined roles, CREATE, security definer
 -- routines that run as an owner who reaches `public`, and every other role's
@@ -114,8 +114,9 @@ begin
     -- public's relations and every partition or child of one, in any schema,
     -- then every relation any of those inherits from, then, to any depth,
     -- every view, materialized view or table whose rule reads or writes one
-    -- of them and every table a foreign key ties to one either way (a cascade
-    -- changes public's rows, a reference shows which keys it holds); every
+    -- of them, every table a foreign key ties to one either way (a cascade
+    -- changes public's rows, a reference shows which keys it holds) and
+    -- every table one inherits from (a parent shows its children's rows); every
     -- materialized view and every foreign table counts too, since one built
     -- on a routine copies rows no dependency names, and a foreign server may
     -- be this database, read with a login a user mapping keeps
@@ -146,7 +147,9 @@ begin
           union all
           select k.confrelid from pg_constraint k where k.contype = 'f' and k.conrelid = linked.oid
           union all
-          select k.conrelid from pg_constraint k where k.contype = 'f' and k.confrelid = linked.oid) l)
+          select k.conrelid from pg_constraint k where k.contype = 'f' and k.confrelid = linked.oid
+          union all
+          select i.inhparent from pg_inherits i where i.inhrelid = linked.oid) l)
     select array_agg(oid) into rels from linked;
 
     -- a grant naming an API role, or a role one is a member of, on one of
