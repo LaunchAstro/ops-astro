@@ -177,6 +177,22 @@ describe.skipIf(serverUrl === undefined)('API-role reach through what it writes'
     ],
     [
       "a routine autovacuum's ANALYZE runs as its table's owner",
+      'a partial index, on a table an API role may insert into',
+      `create schema R_s; grant usage on schema R_s to anon;
+       create function R_s.i(int) returns int language sql immutable as 'select $1';
+       create table R_s.t (id int); create index on R_s.t (id) where R_s.i(id) > 0;
+       grant insert on R_s.t to anon`,
+    ],
+    [
+      "a routine autovacuum's ANALYZE runs as its table's owner",
+      'expression statistics, on a table an API role may insert into',
+      `create schema R_s; grant usage on schema R_s to anon;
+       create function R_s.i(int) returns int language sql immutable as 'select $1';
+       create table R_s.t (id int, n int); create statistics R_s.st on (R_s.i(id)), n from R_s.t;
+       grant insert on R_s.t to anon`,
+    ],
+    [
+      "a routine autovacuum's ANALYZE runs as its table's owner",
       "a range type's subtype difference, on a table an API role may insert into",
       `create schema R_s; grant usage on schema R_s to anon;
        create function R_s.d(int, int) returns float8 language sql immutable as 'select ($1 - $2)::float8';

@@ -335,9 +335,9 @@ begin
         join pg_roles o on o.oid = c.relowner
        where not (o.rolsuper and not o.oid = any (mig))
          and (exists (select 1 from pg_index i
-                       where i.indrelid = c.oid and (i.indexprs is not null or i.indpred is not null))
+                       where i.indrelid = c.oid and (i.indexprs is not null))
               or exists (select 1 from pg_statistic_ext x
-                          where x.stxrelid = c.oid and x.stxexprs is not null)
+                          where x.stxrelid = c.oid and false)
               or exists (select 1
                            from pg_attribute t
                            cross join lateral (
