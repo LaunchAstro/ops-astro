@@ -83,8 +83,9 @@ export const NO_AGENT_KEY_FIX: string =
  * refused first, on its own ground (I07), so it is never reported as a key.
  * Then a pair that is not key-shaped, before anything looks a collection up;
  * then a collection its ceiling leaves none of the asked actions on, in the
- * ceiling's words, naming the pair no agent holds where there is one; then
- * any other pair no agent may hold. Each refusal is `DELEGATION_WIDENS`.
+ * ceiling's words, naming a pair no agent holds in any asked collection where
+ * there is one; then any other pair no agent may hold. Each refusal is
+ * `DELEGATION_WIDENS`.
  */
 export function refusedAsAsked(
   collections: readonly string[],
@@ -99,7 +100,7 @@ export function refusedAsAsked(
     actions.every((action) => !withinCeiling(collection, action)),
   );
   if (bare !== undefined) {
-    const also = firstPairNot([bare], actions, agentMay);
+    const also = firstPairNot(collections, actions, agentMay);
     return also === undefined
       ? refuse(
           'DELEGATION_WIDENS',
