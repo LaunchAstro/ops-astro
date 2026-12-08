@@ -94,7 +94,7 @@ describe('the write matchers', () => {
 
   it('match no other table, whose name runs on past it', () => {
     for (const [at, [verb, table]] of WRITTEN.entries()) {
-      for (const tail of ['$shadow', 'é', '·', '_shadow', '2']) {
+      for (const tail of ['$shadow', 'é', '·', '_shadow', '2', '.shadow']) {
         expect(WRITES[at]?.test(`${verb} ${table}${tail} (id)`), `${table}${tail}`).toBe(false);
         expect(WRITES[at]?.test(`${verb} public.${table}${tail} (id)`), `${table}${tail}`).toBe(
           false,
