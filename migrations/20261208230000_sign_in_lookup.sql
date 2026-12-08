@@ -92,6 +92,29 @@ begin
   end if;
 end $$;
 
+-- No API role is a member of either, directly or through a role between, as
+-- 20261208150000 asks of an owner: a member takes what is granted below, and
+-- `anon` would run the read across businesses. The run stops rather than
+-- revoke, so a database's own sign-in login keeps its membership. A cluster
+-- with no API role has nothing to find.
+do $$
+declare
+  found text;
+begin
+  select pg_catalog.format('%s is a member of %s', a.rolname, i.rolname) into found
+    from pg_catalog.pg_roles a
+    cross join pg_catalog.pg_roles i
+   where a.rolname in ('anon', 'authenticated', 'service_role')
+     and i.rolname in ('ops_astro_sign_in_owner', 'ops_astro_sign_in')
+     and pg_catalog.pg_has_role(a.oid, i.oid, 'member')
+   order by a.rolname, i.rolname
+   limit 1;
+  if found is not null then
+    raise exception 'an API role is a member of a sign-in identity: %', found
+      using errcode = 'insufficient_privilege';
+  end if;
+end $$;
+
 -- Nothing but what is granted below, whatever a role made earlier held.
 revoke all on all tables in schema public from ops_astro_sign_in_owner, ops_astro_sign_in;
 revoke all on all tables in schema ops from ops_astro_sign_in_owner, ops_astro_sign_in;

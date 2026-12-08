@@ -495,7 +495,10 @@ columns those two read. Each pins `search_path = pg_catalog, pg_temp` and runs
 with row security off, so a temporary table cannot stand in for a real one.
 The sign-in login, `ops_astro_sign_in_login` (`scripts/ops/staging-logins.ts`,
 `DATABASE_SIGN_IN_URL`), is a member of the role alone and takes it by name in
-each transaction (`identity/sign-in.ts`). The suites sort the two into classes
+each transaction (`identity/sign-in.ts`). No API role may be a member of
+either, directly or through a role between: the migration stops before any
+grant if one is (`tests/tenancy/sign-in-identities-refuse-api-members.test.ts`).
+The suites sort the two into classes
 of their own (`sign-in`, `sign-in owner`), and
 `tests/tenancy/sign-in-definers.test.ts` proves who may call each and the
 owner's exact grants.
