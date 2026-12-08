@@ -101,7 +101,14 @@ function checkMap(
   } else if (entry.transform === 'ticks-to-rows') {
     if (entry.column === null) fail(where, 'ticks-to-rows names no column');
     for (const { question } of sources) {
-      const offered = question === 'account' ? [] : (question?.options ?? []).map((o) => o.text);
+      // The voice app names a ticked option by its key, or its text where it has none; brand voice
+      // v5 options carry no key.
+      const offered =
+        question === 'account' || question === undefined
+          ? []
+          : 'optionKeys' in question
+            ? (question as WebsiteQuestion).optionKeys
+            : question.options.map((option) => option.text);
       if (question === 'account' || question?.kind !== 'tick')
         fail(where, 'ticks-to-rows reads a question that is not a tick');
       for (const option of Object.keys(map ?? {}))

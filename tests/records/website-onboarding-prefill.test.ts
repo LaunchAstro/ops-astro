@@ -143,3 +143,16 @@ describe('the prefill map refuses a map or column that does not exist', () => {
     });
   });
 });
+
+describe('a ticks-to-rows map names a website tick option by its key', () => {
+  it('a ticks-to-rows map from a website tick names its options by key, as the voice app reads them', () => {
+    const days = (map: Record<string, string>) =>
+      withEntry(socials, (item) => ({
+        ...item,
+        from: [{ instrument: 'website', source_id: 'w-facts-days' }],
+        map,
+      }));
+    expect(() => loadWebsiteDefinition(days({ Monday: 'Monday' }))).toThrow(/website definition/u);
+    expect(() => loadWebsiteDefinition(days({ mon: 'Monday' }))).not.toThrow();
+  });
+});

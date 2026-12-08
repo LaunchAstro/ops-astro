@@ -39,6 +39,8 @@ export interface WebsiteQuestion extends VoiceQuestion {
   readonly fallbackFor: string | null;
   /** The repeatable-fields columns that hold a sentence. */
   readonly longFields: readonly string[];
+  /** Each option's key, in option order, or its text where it has none (the voice app's optionKey). */
+  readonly optionKeys: readonly string[];
 }
 
 export interface WebsiteSection extends VoiceSection {
@@ -72,6 +74,10 @@ function readMarks(raw: Raw, question: VoiceQuestion): WebsiteQuestion {
   const fields = rowFieldsOf(question);
   for (const field of longFields)
     if (!fields.includes(field)) fail(where, `long field ${field} is not a row field`);
+  const rawOptions = (raw['options'] ?? []) as readonly unknown[];
+  const optionKeys = question.options.map(
+    (option, index) => text(record(rawOptions[index], where), 'key', where, '') || option.text,
+  );
   return {
     ...question,
     required: raw['required'],
@@ -80,6 +86,7 @@ function readMarks(raw: Raw, question: VoiceQuestion): WebsiteQuestion {
     linkTitle: text(raw, 'link_title', where, ''),
     fallbackFor: optionalText(raw, 'fallback_for', where),
     longFields,
+    optionKeys,
   };
 }
 
