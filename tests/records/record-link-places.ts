@@ -5,8 +5,8 @@
 // than a read, so every other range must be a read the walk judged; and
 // whether a sketched TypeScript query reads a table this reader cannot name.
 
-import { parseSync } from 'libpg-query';
-import { child, isTree, location, PART, TABLE, text, type Tree } from './record-link-tree.ts';
+import { parseSync, scanSync } from 'libpg-query';
+import { child, isTree, location, TABLE, text, type Tree } from './record-link-tree.ts';
 
 /** A range of record_links, in any schema or database: unsure is named, never passed. */
 export const isLinks = (node: Tree | undefined): node is Tree =>
@@ -64,17 +64,17 @@ export function rangesOfTable(
   return { all, placed };
 }
 
-/** A placeholder's range: a table named by a part the TypeScript reader could not resolve. */
-const isHole = (range: Tree | undefined): boolean =>
-  [text(range, 'relname'), text(range, 'schemaname')].some(
-    (name) => name?.startsWith(PART) === true,
-  );
-
 /**
- * Whether a sketched query parses with a placeholder where a table is read:
- * whole, or as the FROM clause or the join of a query it is a fragment of.
+ * Whether a sketched query parses with a placeholder in a table's name (its
+ * relation, schema or catalogue): whole, or as the FROM clause or the join of
+ * a query it is a fragment of. `mark` begins every placeholder and no known
+ * text of the query (record-link-strings.ts).
  */
-export function tableUnknown(sql: string): boolean {
+export function tableUnknown(sql: string, mark: string): boolean {
+  const isHole = (range: Tree | undefined): boolean =>
+    ['relname', 'schemaname', 'catalogname'].some(
+      (key) => text(range, key)?.includes(mark) === true,
+    );
   return [sql, `select * ${sql}`, `select * from t ${sql}`].some((each) => {
     let tree: unknown;
     try {
@@ -85,4 +85,37 @@ export function tableUnknown(sql: string): boolean {
     const holes = rangesOfTable(tree, isHole);
     return holes.all.some((byte) => !holes.placed.includes(byte));
   });
+}
+
+/** The words a statement begins with, and those a table's name follows. */
+const STATEMENT = new Set([
+  'select',
+  'with',
+  'insert',
+  'update',
+  'delete',
+  'merge',
+  'copy',
+  'table',
+]);
+const BEFORE_TABLE = new Set(['from', 'join', 'update', 'into', 'using', 'only', 'table']);
+
+/**
+ * Whether a sketch that begins as a statement has a placeholder right after
+ * a word a table's name follows (`from`, `join`, `update`, `into`, `using`,
+ * `only`, `table`): read by Postgres's scanner, so a sketch the parser
+ * cannot read whole still places its table (#2695, D2695-7).
+ */
+export function tableAfterWord(sql: string, mark: string): boolean {
+  let tokens: readonly { readonly text: string }[];
+  try {
+    tokens = scanSync(sql).tokens;
+  } catch {
+    return false;
+  }
+  const words = tokens.map((token) => token.text.toLowerCase());
+  if (!STATEMENT.has(words[0] ?? '')) return false;
+  return words.some(
+    (word, i) => i > 0 && word.includes(mark) && BEFORE_TABLE.has(words[i - 1] ?? ''),
+  );
 }

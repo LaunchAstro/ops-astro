@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A TypeScript module as record-link-strings.ts resolves it (#2673): its
-// top-level constants, its relative named imports, and every name it binds,
-// read with vite's parser.
+// A TypeScript module as record-link-resolve.ts resolves it (#2673, #2695):
+// its top-level constants, its relative named imports, every name it binds,
+// and the objects it only ever reads, read with vite's parser.
 
 import { parseSync } from 'vite';
 import { child, isTree, list, text } from './record-link-tree.ts';
@@ -27,6 +27,13 @@ export interface Scope {
   readonly constants: ReadonlyMap<string, TsNode>;
   readonly imports: ReadonlyMap<string, { readonly path: string; readonly name: string }>;
   readonly bindings: ReadonlyMap<string, number>;
+  /**
+   * Top-level names the module only ever reads a property of (`name.key`,
+   * `name[key]`), never writes, deletes, calls, passes, spreads, aliases or
+   * exports: an object held in one of these keeps the values it was written
+   * with.
+   */
+  readonly stable: ReadonlySet<string>;
 }
 
 /** The names a binding pattern binds. */
@@ -71,9 +78,61 @@ function bindingsOf(tree: unknown, out: string[] = []): string[] {
   return out;
 }
 
+/** Whether a node's flag is set. */
+const flag = (node: unknown, key: string): boolean => isTree(node) && node[key] === true;
+
+/** How each name is used: `read` when every use reads a named property and nothing else. */
+function uses(
+  tree: unknown,
+  out: Map<string, 'read' | 'other'>,
+  parent?: unknown,
+  grand?: unknown,
+): void {
+  if (Array.isArray(tree)) {
+    for (const item of tree) uses(item, out, parent, grand);
+    return;
+  }
+  if (!isTree(tree)) return;
+  const type = text(tree, 'type');
+  if (type === 'Identifier') {
+    const name = text(tree, 'name') ?? '';
+    const ptype = text(parent, 'type');
+    // Declarations, keys and property names are not uses of a binding.
+    const declared =
+      (ptype === 'VariableDeclarator' && child(parent, 'id') === tree) ||
+      (ptype === 'Property' &&
+        child(parent, 'key') === tree &&
+        !flag(parent, 'computed') &&
+        !flag(parent, 'shorthand')) ||
+      (ptype === 'MemberExpression' &&
+        child(parent, 'property') === tree &&
+        !flag(parent, 'computed'));
+    if (declared) return;
+    const read =
+      ptype === 'MemberExpression' &&
+      child(parent, 'object') === tree &&
+      !(text(grand, 'type') === 'CallExpression' && child(grand, 'callee') === parent) &&
+      !(text(grand, 'type') === 'AssignmentExpression' && child(grand, 'left') === parent) &&
+      !(text(grand, 'type') === 'UpdateExpression') &&
+      !(text(grand, 'type') === 'UnaryExpression' && text(grand, 'operator') === 'delete');
+    if (!read) out.set(name, 'other');
+    else if (!out.has(name)) out.set(name, 'read');
+    return;
+  }
+  for (const value of Object.values(tree)) uses(value, out, tree, parent);
+}
+
 export function program(file: string, source: string): TsNode | undefined {
   const parsed = parseSync(file, source, { lang: file.endsWith('x') ? 'tsx' : 'ts' });
   return parsed.errors.length > 0 ? undefined : (parsed.program as unknown as TsNode);
+}
+
+/** Whether a statement exports a declaration of `name`. */
+function exportedConstant(statement: unknown, name: string): boolean {
+  if (text(statement, 'type') !== 'ExportNamedDeclaration') return false;
+  return list(child(statement, 'declaration'), 'declarations').some(
+    (each) => text(child(each, 'id'), 'name') === name,
+  );
 }
 
 export function scopeOf(file: string, tree: TsNode): Scope {
@@ -101,5 +160,14 @@ export function scopeOf(file: string, tree: TsNode): Scope {
   }
   const bindings = new Map<string, number>();
   for (const name of bindingsOf(tree)) bindings.set(name, (bindings.get(name) ?? 0) + 1);
-  return { constants, imports, bindings };
+  const used = new Map<string, 'read' | 'other'>();
+  uses(list(tree, 'body'), used);
+  const stable = new Set(
+    [...constants.keys()].filter(
+      (name) =>
+        used.get(name) !== 'other' &&
+        !list(tree, 'body').some((statement) => exportedConstant(statement, name)),
+    ),
+  );
+  return { constants, imports, bindings, stable };
 }
