@@ -5,7 +5,8 @@
 // `WF-3 isolation` (#636): the map view's real crossings, another business,
 // another client, a live delegation, and person to person inside one client
 // (with a change of reader through the screen registry), with the refusal
-// codes checked and the canaries absent from every page and answer.
+// codes checked and the canaries absent from every page and answer. A refused
+// page shows one plain sentence; the server's code stays on the element.
 
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
@@ -15,6 +16,9 @@ import { keyOf, openMap, openRegisteredMap, scopedMap } from './wayfinder-web.ts
 import type { Member } from '../commands/fixture.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
+
+/** The whole refusal a person reads: no business, no client, no code. */
+const NO_MAP = "You don't have access to see the map. Ask an administrator if you need it.";
 
 /** What a page shows a person: its text and every value typed into its fields. */
 const shown = (page: Mounted): string =>
@@ -57,7 +61,7 @@ describe.skipIf(serverUrl === undefined)('WF-3 isolation', () => {
 
     // 1. Another business: bravo's person asks for alpha's map by key.
     const bea = await openMapAs(await w.outsider('wf3-bea'), keyB, `${w.key}-bravo`);
-    expect(bea.find('[data-map-refused]')?.textContent).toContain('NOT_FOUND');
+    expect(bea.find('[data-map-refused] [data-refusal="NOT_FOUND"]')?.textContent).toBe(NO_MAP);
     expect(bea.find('[data-map-section]')).toBeNull();
     clean('bravo', bea.text());
 
@@ -67,7 +71,9 @@ describe.skipIf(serverUrl === undefined)('WF-3 isolation', () => {
     const readsA = await openMapAs(scoped, a.key);
     expect(readsA.find('[data-map-section="destination"]')?.textContent).toContain('canary-wf3-A');
     const other = await openMapAs(scoped, keyB);
-    expect(other.find('[data-map-refused]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect(other.find('[data-map-refused] [data-refusal="SCOPE_NOT_GRANTED"]')?.textContent).toBe(
+      NO_MAP,
+    );
     expect(other.find('[data-map-section]')).toBeNull();
     clean('other client', other.text());
     const version = await w.revisionOf(mapB);
@@ -137,7 +143,9 @@ describe.skipIf(serverUrl === undefined)('WF-3 isolation', () => {
     // The crossing: Q, in the same business and client, reads and writes none of map A.
     const crossed = await openMapAs(q, a.key);
     expect(crossed.find('[data-map-section]')).toBeNull();
-    expect(crossed.find('[data-map-refused]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect(crossed.find('[data-map-refused] [data-refusal="SCOPE_NOT_GRANTED"]')?.textContent).toBe(
+      NO_MAP,
+    );
     clean('Q on map A', crossed.text());
     const version = await w.revisionOf(a.map);
     const edit = await w.as(q, { command: 'map.revise', ...(await at(a.map)), notes: 'crossed' });
@@ -153,7 +161,9 @@ describe.skipIf(serverUrl === undefined)('WF-3 isolation', () => {
     await registered.page.type('textarea[name="notes"]', draft);
     expect(shown(registered.page)).toContain(draft);
     await registered.switchTo(q);
-    expect(registered.page.find('[data-map-refused]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect(
+      registered.page.find('[data-map-refused] [data-refusal="SCOPE_NOT_GRANTED"]')?.textContent,
+    ).toBe(NO_MAP);
     expect(shown(registered.page)).not.toContain(draft);
     clean('Q after the switch', shown(registered.page));
     const next = await w.member('wf3-person-p2', ['read', 'write'], { kind: 'record', id: a.map });
