@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "race attack on the sign-in page: a second submit by every route a person has, while the first is out at each step, starts nothing and lands once (#2719, #1999 D4)"
+}

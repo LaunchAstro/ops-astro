@@ -9,6 +9,7 @@ import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { task } from './task-page-stub.tsx';
 import { json, mount } from './perspective-support.tsx';
 import { settle } from './mp-2-1-support.tsx';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 export const TITLES: Readonly<Record<string, string>> = {
   alpha: 'Alpha launch brief',
   bravo: 'Bravo unrelated task',
@@ -30,7 +31,7 @@ export function server(taskReply?: Response) {
       ended = false;
       return json({ access_token: 'fresh-token' });
     }
-    if (at === '/api/session') return json({ ok: true, session: 'fresh-session' });
+    if (at === '/api/session') return json({ ok: true, session: sessionIdFor('fresh-session') });
     if (at.endsWith('/session/person')) return json({ person: { name: 'Mia Hart' } });
     const business = /^\/api\/b\/([a-z]+)\//u.exec(at)?.[1];
     if (business === undefined) return json({ ok: true });
@@ -53,14 +54,17 @@ export function server(taskReply?: Response) {
     if (at.endsWith('/inbox/count')) return json({ ok: true, owed: 0 });
     return silent();
   };
-  const fetch: typeof globalThis.fetch = (url, init) => {
+  const own: typeof globalThis.fetch = (url, init) => {
     const to = String(url);
     const body: unknown = JSON.parse(typeof init?.body === 'string' ? init.body : '{}');
     requests.push({ to, body });
     return Promise.resolve(answer(to));
   };
+  // Mia's one business is the one each case signs her in to (`signIn` names it).
+  const standIn = signInStandIn(own, { [MIA.email]: MIA.businessKey });
   return {
-    fetch,
+    fetch: standIn.fetch,
+    businessOf: standIn.businessOf,
     requests,
     end: (): void => {
       ended = true;
@@ -68,8 +72,11 @@ export function server(taskReply?: Response) {
   };
 }
 const addressBar = { go: (_path: string): void => undefined };
+/** The stand-in the last opened App signs in through. */
+let lastServer: { readonly businessOf: Map<string, string> } = { businessOf: new Map() };
 /** The application on the tab's real storage, as `main.tsx` composes it. */
 export async function open(address: string, seed: Record<string, string> = {}, api = server()) {
+  lastServer = api;
   for (const [key, value] of Object.entries(seed)) window.sessionStorage.setItem(key, value);
   const sessions = new SessionStore(window.sessionStorage);
   function Harness(): ReactElement {
@@ -126,8 +133,14 @@ export async function workInProgress(view: View): Promise<void> {
     JSON.parse(window.sessionStorage.getItem(`${OPEN_PREFIX}alpha:mia@alpha.local`) ?? 'null'),
   ).toMatchObject({ taskKey: 'TSK-1', door: 'open' });
 }
-export async function signIn(view: View, email: string, business = 'alpha'): Promise<void> {
-  await view.choose('#signin-business', business);
+/** Sign in as `email`, whose one business the server names as `business`. */
+export async function signIn(
+  view: View,
+  email: string,
+  business = 'alpha',
+  api: { readonly businessOf: Map<string, string> } = lastServer,
+): Promise<void> {
+  api.businessOf.set(email, business);
   await view.type('#signin-email', email);
   await view.type('#signin-password', 'whatever-it-is');
   await view.click('form.signin__form button[type="submit"]');

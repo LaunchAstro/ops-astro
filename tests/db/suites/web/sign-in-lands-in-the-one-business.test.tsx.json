@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a teammate and a client login land in their one business with nothing to choose, and a held address there is restored (#2719, #1999 proof 25)"
+}

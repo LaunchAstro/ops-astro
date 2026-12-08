@@ -80,15 +80,13 @@ try {
     ok: toPassword !== undefined,
   });
 
-  const toBusiness = await tabTo(page, '#signin-business', 3);
-  // The business is typed, as the email is, and the value is read back.
-  await page.keyboard.type(mia.businessKey);
-  const chosen = await page.inputValue('#signin-business');
+  // Email and password are all the page asks (#1999): no business field to reach.
+  const fields = await page.locator('form.signin__form input').count();
   await record(page, {
-    step: 'type the business',
-    key: `Tab x${String(toBusiness)}`,
-    outcome: `the field reads "${chosen}"`,
-    ok: toBusiness !== undefined && chosen === mia.businessKey,
+    step: 'no business to type',
+    key: '-',
+    outcome: `the form has ${String(fields)} fields`,
+    ok: fields === 2 && (await page.locator('#signin-business').count()) === 0,
   });
 
   const kbSignIn = await shot('KB-1-signin-focus');
@@ -97,8 +95,8 @@ try {
   await record(page, {
     step: 'submit the form',
     key: 'Enter',
-    outcome: `landed on ${new URL(page.url()).pathname}`,
-    ok: new URL(page.url()).pathname === '/projects/',
+    outcome: `landed on ${new URL(page.url()).pathname} in ${await landedIn(page)}`,
+    ok: new URL(page.url()).pathname === '/projects/' && (await landedIn(page)) === mia.businessKey,
     shot: kbSignIn,
   });
 

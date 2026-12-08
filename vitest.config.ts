@@ -212,7 +212,6 @@ const config: ViteUserConfig = defineConfig({
             'tests/api/held-answer-sign-off.proof.test.ts',
             'tests/api/applied-comment-settles-after-sign-off.proof.test.ts',
             'tests/web/authenticator-cancelled-enrol-lands-late.test.tsx',
-            'tests/web/sign-in-code-after-enrolment.test.tsx',
             'tests/surfaces/incident-retry-once-and-task-draft-stays-with-business.test.tsx',
             'tests/web/draft-resume-and-tag-create-replay-their-operation.test.ts',
             'tests/web/duplicate-form-retry-after-lost-answer-creates-one-task.test.tsx',

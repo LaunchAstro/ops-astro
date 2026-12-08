@@ -5,6 +5,7 @@ import { expect, it } from 'vitest';
 import { A, B, timerApp, timerWorld } from './task-bound-timer-support.tsx';
 import { task, tick } from './task-page-stub.tsx';
 import { diagnosticWorld } from './task-execution-render-support.ts';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 
 async function drained() {
   await Array.from({ length: 12 }).reduce(async (previous) => {
@@ -189,7 +190,7 @@ function ownerWorld() {
   });
   const releases: (() => void)[] = [];
   const sent: { path: string; body: Record<string, unknown> }[] = [];
-  const fetch: typeof globalThis.fetch = (url, init) => {
+  const own: typeof globalThis.fetch = (url, init) => {
     const path = String(url);
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     sent.push({ path, body });
@@ -198,7 +199,9 @@ function ownerWorld() {
       return Promise.resolve(answer({ access_token: 'synthetic-owner-token' }));
     }
     if (path === '/api/session')
-      return Promise.resolve(answer({ ok: true, session: 'synthetic-new-owner-session' }));
+      return Promise.resolve(
+        answer({ ok: true, session: sessionIdFor('synthetic-new-owner-session') }),
+      );
     if (path.endsWith('/session/person')) return Promise.resolve(answer({ ok: true }));
     if (path.endsWith('/task/execution')) {
       expect(body['recordId'] === 'Timer-A' || body['recordId'] === A).toBe(true);
@@ -216,6 +219,8 @@ function ownerWorld() {
       );
     return world.fetch(url, init);
   };
+  // The next owner's one business is Alpha.
+  const { fetch } = signInStandIn(own, { 'next-owner@example.test': 'alpha' });
   return { ...world, fetch, releases, sent };
 }
 async function ownerLateAnswer() {
@@ -229,7 +234,6 @@ async function ownerLateAnswer() {
   await drained();
   expect(view.find('#signin-email')).not.toBeNull();
   expect(view.find('main [data-task]')).toBeNull();
-  await view.choose('#signin-business', 'alpha');
   await view.type('#signin-email', 'next-owner@example.test');
   await view.type('#signin-password', 'synthetic-only');
   await view.click('form.signin__form button[type="submit"]');

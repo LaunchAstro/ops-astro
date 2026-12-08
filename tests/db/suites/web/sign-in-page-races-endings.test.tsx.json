@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a membership or share ended while the sign-in page is between steps shows the one message, opens nothing and ends the session (#2719, #1999 D4)"
+}

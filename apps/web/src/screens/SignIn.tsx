@@ -1,20 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// `/sign-in`. An email, a password and which business to work in.
-//
-// The business field is beside the credentials rather than after them
-// because the address a person lands on is `/api/b/<key>/...` and they need to
-// have chosen before the first call. Choosing the wrong one is not a security
-// event: the server resolves the token's subject to a login in that business
-// and refuses when there is none.
-//
-// **The business is typed, never listed.** A page anyone can open names no
-// tenant, so the person types their business's key. A key they cannot sign in
-// to fails as a wrong password does (`openSignIn`).
-//
-// **The form comes back offering the business the person was interrupted in.**
-// A task address is business-local, so sign-in defaulting to `alpha` after an
-// interruption in Bravo is an invitation to reopen the wrong record.
+// `/sign-in`. An email and a password, then the six-digit code where the
+// login has an authenticator app (#1999 PR 3). Nothing else, at any step: no
+// business field, hint, list or chooser. The server finds the one business
+// the login belongs to, and only once its factor and standing there are
+// proved (`session/sign-in-steps.ts`); the page lands the person there.
 //
 // **The notice above the form prints the server's code.** The API refuses a
 // bearer it will not act on with a 401 on one of two codes
@@ -26,27 +16,23 @@
 // gone. The code is printed because a refusal a person cannot quote is a refusal
 // they cannot get help with -- the same rule the read states follow. Ended
 // access (C58) is the third ending and arrives as 403 `AUTH_ACCESS_ENDED`; it
-// takes the same notice. A person who
-// signs out here is told the same about their unsaved edit, without a code.
+// takes the same notice. Signing in again takes the person back to where they
+// were when it is the same business (`use-signed-in.ts`). A person who signs
+// out here is told the same about their unsaved edit, without a code.
 //
 // **A failed sign-in is paired with the password control and announced.** The
 // control carries `aria-invalid` and points at the message with
 // `aria-describedby`, the pairing `FieldError` documents, and the message sits
 // in an alert region so a screen reader hears it when it appears.
 //
-// **A login with an authenticator app gives its code before the session opens (C59).** A
-// password alone is `aal1`, refused `AUTH_SECOND_FACTOR_REQUIRED` (`openSignIn`). The code goes
-// through the money step-up's `stepUpSession`; a wrong one says so and asks again. Cancel, or
-// leaving the page, signs the half-made sign-in out, and any new one it lands on; Cancel returns
-// to the emptied password. Left while its first read is out, the page ends that sign-in at once,
-// and no answer the read gives later opens it.
+// **The installation's own legal documents are linked from every step**, at
+// an address that names no business (`agency:installation-legal`).
 
 import { useState, type FormEvent, type ReactElement } from 'react';
 import { BrandMark, FieldError } from '@launchastro/ui';
 import { buildStamp } from '../app-state.ts';
 import { pathTo } from '../routes.ts';
-import { useCodeStep } from '../session/code-step.ts';
-import { openSignIn } from '../session/sign-in.ts';
+import { useSignInSteps, type SignInView } from '../session/sign-in-steps.ts';
 import { CodeField } from '../views/step-up-prompt.tsx';
 import { PUBLIC_DOCUMENTS } from './Legal.tsx';
 import type { Interruption, Session } from '../session/token.ts';
@@ -65,24 +51,34 @@ export interface SignInProps {
 }
 
 /** The six-digit code, its continue and its cancel back to the password. */
-function CodeStep(props: { readonly step: ReturnType<typeof useCodeStep> }): ReactElement {
-  const { code, setCode, because, checking } = props.step;
+function CodeStep(props: {
+  readonly view: SignInView;
+  readonly code: string;
+  readonly onCode: (code: string) => void;
+  readonly onCancel: () => void;
+}): ReactElement {
+  const { codeSaid, checking } = props.view;
   return (
     <>
       <p className="card__sub" data-sign-in="code">
         Enter the six-digit code from your authenticator app to finish signing in.
       </p>
-      <CodeField code={code} onCode={setCode} ask={{ because, checking }} />
+      <CodeField code={props.code} onCode={props.onCode} ask={{ because: codeSaid, checking }} />
       <div className="signin__foot btnrow">
         <button
           className="btn btn--primary"
           type="submit"
-          disabled={checking || !/^\d{6}$/u.test(code)}
+          disabled={checking || !/^\d{6}$/u.test(props.code)}
           aria-busy={checking}
         >
           {checking ? 'Checking…' : 'Continue'}
         </button>
-        <button className="btn btn--ghost" type="button" onClick={props.step.cancel}>
+        <button
+          className="btn btn--ghost"
+          type="button"
+          data-sign-in="cancel"
+          onClick={props.onCancel}
+        >
           Cancel
         </button>
       </div>
@@ -93,53 +89,25 @@ function CodeStep(props: { readonly step: ReturnType<typeof useCodeStep> }): Rea
 export function SignIn(props: SignInProps): ReactElement {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  // The business the interruption was in, when there was one: the form asks
-  // again for where the person was working, and is empty otherwise. They may
-  // still type another one, and App says so when they do.
-  const [business, setBusiness] = useState(props.ended?.businessKey ?? '');
-  const businessKey = business.trim();
-  const [because, setBecause] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-  const route = { apiOrigin: props.apiOrigin, fetch: props.fetch };
-  const opened = (sessionId: string | undefined): void => {
-    props.onSignedIn({ businessKey, email, ...(sessionId === undefined ? {} : { sessionId }) });
-  };
-  const step = useCodeStep(route, opened);
+  const [code, setCode] = useState('');
+  const route = { gotrueUrl: props.gotrueUrl, apiOrigin: props.apiOrigin, fetch: props.fetch };
+  const { view, submit, check, cancel } = useSignInSteps(route, (landed) => {
+    props.onSignedIn(landed satisfies Session);
+  });
+  const { step, because } = view;
+  const asking = step === 'credentials';
 
   const onSubmit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
-    if (step.asked !== null) {
-      step.check();
+    if (step === 'code') {
+      check(code);
+      setCode('');
       return;
     }
-    setBecause(null);
-    setBusy(true);
-    void (async (sent: number) => {
-      const result = await openSignIn({
-        gotrueUrl: props.gotrueUrl,
-        email,
-        password,
-        businessKey,
-        ...route,
-        // Issued: ended at once if the page has gone, else if it goes before the read answers.
-        issued: (sessionId) => {
-          const end = (): void => step.leave(businessKey, sessionId);
-          if (step.attempt.current === sent) step.half.current = end;
-          else end();
-        },
-      });
-      // A page left since has ended this sign-in, so no answer of its read opens it.
-      if (step.attempt.current !== sent) return;
-      step.half.current = null;
-      setBusy(false);
-      if (!result.ok) setBecause(result.because);
-      else if (result.asked === undefined) opened(result.sessionId);
-      else {
-        // Sent: the code step keeps no password.
-        setPassword('');
-        step.setAsked(result.asked);
-      }
-    })(step.attempt.current);
+    if (!asking) return;
+    // The submitted password goes to the grant alone; the field is emptied now.
+    submit(email, password);
+    setPassword('');
   };
 
   // Signed out there is no shell: the rail's pages all ask for a session, so
@@ -158,9 +126,8 @@ export function SignIn(props: SignInProps): ReactElement {
         {props.ended === null ? null : (
           <div className="banner banner--warn" role="status" data-reason="session-ended">
             <p className="banner__body">
-              wait a minute and sign in again. The server answered <code>{props.ended.code}</code>.
-              Any edit you had not saved was not saved, and signing in to{' '}
-              <strong>{props.ended.businessKey}</strong> will take you back to where you were.
+              Your session ended. The server answered <code>{props.ended.code}</code>. Any edit you
+              had not saved was not saved. Sign in again to go back to where you were.
             </p>
           </div>
         )}
@@ -171,7 +138,9 @@ export function SignIn(props: SignInProps): ReactElement {
             </p>
           </div>
         ) : null}
-        {step.asked === null ? (
+        {step === 'code' ? (
+          <CodeStep view={view} code={code} onCode={setCode} onCancel={cancel} />
+        ) : (
           <>
             <div className="field">
               <label className="field__label" htmlFor="signin-email">
@@ -183,6 +152,7 @@ export function SignIn(props: SignInProps): ReactElement {
                 type="email"
                 autoComplete="username"
                 required
+                disabled={!asking}
                 value={email}
                 onChange={(event) => {
                   setEmail(event.target.value);
@@ -199,6 +169,7 @@ export function SignIn(props: SignInProps): ReactElement {
                 type="password"
                 autoComplete="current-password"
                 required
+                disabled={!asking}
                 aria-invalid={because !== null}
                 aria-describedby={because === null ? undefined : 'signin-password-error'}
                 value={password}
@@ -212,47 +183,37 @@ export function SignIn(props: SignInProps): ReactElement {
                 </div>
               )}
             </div>
-            <div className="field">
-              <label className="field__label" htmlFor="signin-business">
-                Business
-              </label>
-              <input
-                id="signin-business"
-                className="tf"
-                name="business"
-                autoCapitalize="none"
-                spellCheck={false}
-                required
-                aria-describedby="signin-business-hint"
-                value={business}
-                onChange={(event) => {
-                  setBusiness(event.target.value);
-                }}
-              />
-              <p className="field__hint" id="signin-business-hint">
-                The name your business uses in its Ops Astro address.
-              </p>
-            </div>
-            <div className="signin__foot">
-              <button className="btn btn--primary" type="submit" disabled={busy} aria-busy={busy}>
-                {busy ? 'Signing in…' : 'Sign in'}
+            <div className="signin__foot btnrow">
+              <button
+                className="btn btn--primary"
+                type="submit"
+                disabled={!asking}
+                aria-busy={!asking}
+              >
+                {asking ? 'Sign in' : 'Signing in…'}
               </button>
+              {asking ? null : (
+                <button
+                  className="btn btn--ghost"
+                  type="button"
+                  data-sign-in="cancel"
+                  onClick={cancel}
+                >
+                  Cancel
+                </button>
+              )}
             </div>
           </>
-        ) : (
-          <CodeStep step={step} />
         )}
       </form>
-      {/* The business's public legal documents (C81), for the business typed above. */}
-      {businessKey === '' ? null : (
-        <nav aria-label="Legal documents">
-          {PUBLIC_DOCUMENTS.map(([document, words]) => (
-            <p key={document}>
-              <a href={pathTo('agency:legal', { business: businessKey, document })}>{words}</a>
-            </p>
-          ))}
-        </nav>
-      )}
+      {/* The installation's own legal documents (C81, #1999 D5), at addresses that name no business. */}
+      <nav aria-label="Legal documents">
+        {PUBLIC_DOCUMENTS.map(([document, words]) => (
+          <p key={document}>
+            <a href={pathTo('agency:installation-legal', { document })}>{words}</a>
+          </p>
+        ))}
+      </nav>
       {/* The version stamp's fixed place when there is no rail (S0-1). */}
       <p className="rail__build signin__build" data-build={build ?? ''}>
         {build === null ? 'Build not stamped' : `Build ${build}`}

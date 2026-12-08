@@ -4,7 +4,8 @@
 // C81's public legal page (CS-16.20): each public legal document at an address
 // that needs no sign-in, drawn from the public read alone
 // (`GET /api/public/b/:businessKey/legal/:document`), and linked from the
-// sign-in page for the business chosen there. The API's one 404 is drawn as one
+// sign-in page, which names no business and so links the installation's own
+// documents (`/legal/<document>/`). The API's one 404 is drawn as one
 // not-published state, whatever was missing. The stand-in API answers the
 // read's own shape (`apps/api/app.ts`, `mountPublicLegal`).
 
@@ -153,19 +154,13 @@ describe('C81 sign-in page', () => {
       view
         .all('a[href^="/legal/"]')
         .map((link) => [link.getAttribute('href') ?? '', link.textContent ?? ''] as const);
-    // The page names no business, so it links none until one is typed.
-    expect(links()).toEqual([]);
-    await view.choose('#signin-business', 'alpha');
+    // The page names no business and has no control for one: it always links
+    // the installation's own documents, at addresses that name no business.
+    expect(view.find('#signin-business')).toBeNull();
     expect(links()).toEqual([
-      ['/legal/alpha/privacy-policy/', 'Privacy policy'],
-      ['/legal/alpha/client-terms/', 'Client terms'],
-      ['/legal/alpha/data-handling/', 'Data handling'],
-    ]);
-    await view.choose('#signin-business', 'bravo');
-    expect(links().map(([href]) => href)).toEqual([
-      '/legal/bravo/privacy-policy/',
-      '/legal/bravo/client-terms/',
-      '/legal/bravo/data-handling/',
+      ['/legal/privacy-policy/', 'Privacy policy'],
+      ['/legal/client-terms/', 'Client terms'],
+      ['/legal/data-handling/', 'Data handling'],
     ]);
     // Drawing the sign-in page reads nothing.
     expect(api.asked).toEqual([]);

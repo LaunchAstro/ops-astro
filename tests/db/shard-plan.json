@@ -1317,7 +1317,6 @@
     "tests/web/operations-incident-retry-after-lost-answer-records-once.test.tsx": 6.2,
     "tests/web/preferences-save-order-api.test.tsx": 5.9,
     "tests/web/saved-flag-save-order.test.tsx": 6.8,
-    "tests/web/sign-in-code-after-enrolment.test.tsx": 7.8,
     "tests/web/task-timer-start-replay-db.test.tsx": 9.1,
     "tests/web/time-log-retry-after-lost-answer-stores-once.test.tsx": 5.7,
     "tests/web/wf-3-isolation.test.tsx": 8.2,
@@ -1636,8 +1635,6 @@
     "tests/web/newest-preference-wins-when-answers-arrive-out-of-order.test.ts": 4.4,
     "tests/web/older-client-save-cannot-overwrite-newer-preference.test.tsx": 5.8,
     "tests/web/retrying-the-newest-choice-after-an-unavailable-repair-stores-it.test.ts": 4.4,
-    "tests/web/sign-in-names-no-business.test.tsx": 5.0,
-    "tests/web/sign-in-typed-key-race.test.tsx": 7.0,
     "tests/web/sign-out-own-stalled-rewrite-holds-no-revocation.test.ts": 4.2,
     "tests/web/two-isolation-worlds-built-at-once-keep-their-clients-apart.test.tsx": 7.9
   }

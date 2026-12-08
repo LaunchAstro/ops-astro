@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "race attack on the sign-in page's cleanup: retries racing a newer sign-in, keepalive on departure, a page shown again after pagehide, the cleanup map, the rewrite after a sign-out in flight, and the first read's outage words (#2719, #1999 D4)"
+}

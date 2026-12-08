@@ -17,8 +17,7 @@
 // keeps the two apart: it is shown the denial and is not signed out (the
 // browser's N2 row).
 //
-// It is a stub for the API and the identity provider, like
-// `session-ended.test.tsx`; the refusals are the bodies C58's own suites pin.
+// A stub API and identity provider, as `session-ended.test.tsx`; the refusals are C58's own.
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -27,6 +26,7 @@ import { act, useState, type ReactElement } from 'react';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { sessionIdFor, signInStandIn } from '../web/sign-in-stand-in.ts';
 
 /** The typing that must not outlive the session, in every store the tab has. */
 const DRAFT_TITLE = 'c58-unsaved-title-canary';
@@ -88,6 +88,7 @@ function server(options: { readonly neverAMember?: boolean } = {}) {
     }
     if (options.neverAMember === true) return refusal('AUTH_NO_MEMBERSHIP', 403);
     if (ended !== null) return ENDINGS[ended]();
+    if (at === '/api/session') return json({ ok: true, session: sessionIdFor('fresh-session') });
     if (at.endsWith('/task/execution'))
       return json({ ok: true, execution: { outcome: 'no-run', runs: [], events: [] } });
     if (at.endsWith('/task/queue')) return json({ ok: true, queue: [], alerts: [], outages: [] });
@@ -100,10 +101,10 @@ function server(options: { readonly neverAMember?: boolean } = {}) {
     if (at.endsWith('/inbox/count')) return json({ ok: true, owed: 0 });
     return json({ recordId: TASK.id, revision: TASK.revision + 1 });
   };
-  const fetch = ((url: string | URL) =>
+  const own = ((url: string | URL) =>
     Promise.resolve(answer(String(url)))) as unknown as typeof globalThis.fetch;
   return {
-    fetch,
+    fetch: signInStandIn(own, { 'mia@alpha.local': 'alpha' }).fetch,
     end(ending: Ending): void {
       ended = ending;
     },
@@ -206,7 +207,6 @@ async function expectSignedOutWithNoDraft(
 async function signInAgainFindsNoDraft(view: Mounted, reopen = false): Promise<void> {
   await view.type('#signin-email', 'mia@alpha.local');
   await view.type('#signin-password', 'whatever-it-is');
-  await view.choose('#signin-business', 'alpha');
   await view.click('form.signin__form button[type="submit"]');
   await settle();
   await settle();

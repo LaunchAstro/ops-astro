@@ -3,7 +3,10 @@
 // `/legal/<business>/<document>/`: one of a business's published legal
 // documents (C81, CS-16.20), read with no sign-in from the public read
 // (`${PUBLIC_PREFIX}<business>/legal/<document>`) and never through the
-// session's client, so no bearer goes with it.
+// session's client, so no bearer goes with it. `/legal/<document>/` is the
+// installation's own (#1999 D5), read from `${INSTALLATION_LEGAL_PREFIX}<document>`,
+// which answers from the business that operates the installation and no other.
+// Which of the two a page reads is said, never inferred from a missing name.
 //
 // An evidence link (`legalVersionPath`) pins a version and its digest in the
 // query, and the page asks the public read for that version, not the latest.
@@ -16,7 +19,10 @@
 import { useEffect, useState, type ReactElement } from 'react';
 import { Card, Empty } from '@launchastro/ui';
 import { pathTo } from '../routes.ts';
-import { PUBLIC_PREFIX } from '../../../../packages/core-wire/src/index.ts';
+import {
+  INSTALLATION_LEGAL_PREFIX,
+  PUBLIC_PREFIX,
+} from '../../../../packages/core-wire/src/index.ts';
 
 /** The public documents, in the order sign-in lists them, and their titles. */
 export const PUBLIC_DOCUMENTS = [
@@ -33,8 +39,11 @@ interface Published {
 
 type Answer = 'reading' | 'not-published' | 'failed' | Published;
 
+/** Whose documents: a business's, by its key, or the installation's own. */
+export type LegalSource = { readonly business: string } | 'installation';
+
 export interface LegalScreenProps {
-  readonly business: string;
+  readonly from: LegalSource;
   readonly document: string;
   /** The address's `?version=&digest=` pin, or nothing for the latest publication. */
   readonly query: string;
@@ -55,7 +64,12 @@ function pinOf(query: string): string {
 }
 
 async function readPublished(props: LegalScreenProps): Promise<Answer> {
-  const address = `${props.apiOrigin}${PUBLIC_PREFIX}${encodeURIComponent(props.business)}/legal/${encodeURIComponent(props.document)}${pinOf(props.query)}`;
+  const document = encodeURIComponent(props.document);
+  const from =
+    props.from === 'installation'
+      ? INSTALLATION_LEGAL_PREFIX
+      : `${PUBLIC_PREFIX}${encodeURIComponent(props.from.business)}/legal/`;
+  const address = `${props.apiOrigin}${from}${document}${pinOf(props.query)}`;
   try {
     const response = await props.read(address);
     if (response.status === 404) return 'not-published';
@@ -69,20 +83,41 @@ async function readPublished(props: LegalScreenProps): Promise<Answer> {
   }
 }
 
+/** The legal page an open route draws: `from` its source, the address's own pin forwarded. */
+export function legalPage(
+  from: LegalSource,
+  document: string,
+  context: { readonly path: string; readonly apiOrigin: string; readonly fetch: typeof fetch },
+): ReactElement {
+  return (
+    <LegalScreen
+      key={context.path}
+      from={from}
+      document={document}
+      query={new URL(context.path, 'http://here').search}
+      apiOrigin={context.apiOrigin}
+      read={context.fetch}
+    />
+  );
+}
+
 export function LegalScreen(props: LegalScreenProps): ReactElement {
   const [answer, setAnswer] = useState<Answer>('reading');
   const title = PUBLIC_DOCUMENTS.find(([name]) => name === props.document)?.[1];
-  const { business, document, query, apiOrigin, read } = props;
+  const { from, document, query, apiOrigin, read } = props;
+  // One string for the effect's dependency: the source object is made anew on every draw.
+  const source = from === 'installation' ? '' : from.business;
   useEffect(() => {
     let current = true;
+    const whose: LegalSource = source === '' ? 'installation' : { business: source };
     void (async () => {
-      const next = await readPublished({ business, document, query, apiOrigin, read });
+      const next = await readPublished({ from: whose, document, query, apiOrigin, read });
       if (current) setAnswer(next);
     })();
     return () => {
       current = false;
     };
-  }, [business, document, query, apiOrigin, read]);
+  }, [source, document, query, apiOrigin, read]);
 
   return (
     <div data-screen="legal">
@@ -102,7 +137,7 @@ export function LegalScreen(props: LegalScreenProps): ReactElement {
           ))}
         </Card>
       )}
-      <OtherDocuments business={business} document={document} />
+      <OtherDocuments from={from} document={document} />
     </div>
   );
 }
@@ -113,16 +148,21 @@ const paragraphsOf = (body: string): readonly string[] =>
     .map((paragraph) => paragraph.trim())
     .filter((paragraph) => paragraph !== '');
 
-/** The business's other public documents, and the way back to sign-in. */
+/** The same source's other public documents, and the way back to sign-in. */
 function OtherDocuments(props: {
-  readonly business: string;
+  readonly from: LegalSource;
   readonly document: string;
 }): ReactElement {
+  const { from } = props;
+  const hrefOf = (document: string): string =>
+    from === 'installation'
+      ? pathTo('agency:installation-legal', { document })
+      : pathTo('agency:legal', { business: from.business, document });
   return (
     <nav aria-label="Legal documents">
       {PUBLIC_DOCUMENTS.filter(([name]) => name !== props.document).map(([name, words]) => (
         <p key={name}>
-          <a href={pathTo('agency:legal', { business: props.business, document: name })}>{words}</a>
+          <a href={hrefOf(name)}>{words}</a>
         </p>
       ))}
       <p>

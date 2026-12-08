@@ -16,10 +16,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { json, open, settle, silent } from '../web/mp-2-1-support.tsx';
 import { press, track, unmountAll } from './mp-7-11-drawer-fixtures.tsx';
+import { sessionIdFor, signInStandIn } from '../web/sign-in-stand-in.ts';
 
 afterEach(unmountAll);
 
-const FRESH_SESSION = 'fresh-session';
+const FRESH_SESSION = sessionIdFor('fresh-session');
 const ALPHA_CONVERSATION = '11111111-1111-4111-8111-111111111111';
 const BRAVO_CONVERSATION = '22222222-2222-4222-8222-222222222222';
 const HELD = {
@@ -37,7 +38,7 @@ interface Posted {
 
 /** The identity provider and the API: Bravo grants the person, and each business answers a start with its own conversation. */
 function world(posted: Posted[]): typeof fetch {
-  return (async (url: string | URL, init?: RequestInit) => {
+  const own = (async (url: string | URL, init?: RequestInit) => {
     const at = String(url);
     if (at.startsWith('http://identity.invalid/token')) return json({ access_token: 'fresh' });
     if (at === '/api/session') return json({ ok: true, session: FRESH_SESSION });
@@ -55,13 +56,14 @@ function world(posted: Posted[]): typeof fetch {
     }
     return await silent(url, init);
   }) as unknown as typeof fetch;
+  // Mia's one business is Alpha; Bravo is the held address's.
+  return signInStandIn(own, { 'mia@alpha.local': 'alpha' }).fetch;
 }
 
 async function signInToAlphaWithBravoHeld(posted: Posted[]) {
   const opened = await open('/sign-in', { businessKey: null, seed: HELD, fetch: world(posted) });
   const { view } = opened;
   track(view);
-  await view.choose('#signin-business', 'alpha');
   await view.type('#signin-email', 'mia@alpha.local');
   await view.type('#signin-password', 'whatever-it-is');
   await view.click('form.signin__form button[type="submit"]');

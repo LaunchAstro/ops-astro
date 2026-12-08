@@ -4,9 +4,10 @@
 // the lint comments are changed.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { openSignIn, signOut } from '../../apps/web/src/session/sign-in.ts';
+import { signOut } from '../../apps/web/src/session/sign-in.ts';
 import { SESSION_HEADER } from '../../packages/core-wire/src/index.ts';
 import { createApiFixture, type ApiFixture } from '../api/fixture.ts';
+import { grantAndAdopt } from '../web/grant-and-adopt.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { signBearer, TEST_ISSUER } from '../support/sign-in.ts';
 
@@ -86,18 +87,17 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       const request = (email: string) => ({
         ...route,
         gotrueUrl: 'http://identity.invalid',
-        businessKey: 'alpha',
         email,
         password: 'synthetic-password',
       });
       const oldLeaving = signOut({ ...route, sessionId: 'f'.repeat(32) });
       let laterLeaving: Promise<void> | undefined;
       try {
-        expect((await openSignIn(request('earlier@example.test'))).ok).toBe(true);
+        expect((await grantAndAdopt(route, request('earlier@example.test'))).ok).toBe(true);
         oldEnd.release();
         await oldLeaving;
         await rewriteStarted.waiting;
-        const later = await openSignIn(request('later@example.test'));
+        const later = await grantAndAdopt(route, request('later@example.test'));
         expect(later.ok).toBe(true);
         if (!later.ok || later.sessionId === undefined)
           throw new Error('The API did not issue the later session');

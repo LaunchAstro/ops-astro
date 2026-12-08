@@ -11,6 +11,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { json, open, settle, silent } from '../web/mp-2-1-support.tsx';
 import { press, track, unmountAll } from './mp-7-11-drawer-fixtures.tsx';
+import { sessionIdFor, signInStandIn } from '../web/sign-in-stand-in.ts';
 
 afterEach(unmountAll);
 
@@ -26,10 +27,10 @@ const HELD = {
 
 /** The identity provider and the API, Alpha's start answered only when the test lets it go. */
 function world(held: Promise<void>): typeof fetch {
-  return (async (url: string | URL, init?: RequestInit) => {
+  const own = (async (url: string | URL, init?: RequestInit) => {
     const at = String(url);
     if (at.startsWith('http://identity.invalid/token')) return json({ access_token: 'fresh' });
-    if (at === '/api/session') return json({ ok: true, session: 'fresh-session' });
+    if (at === '/api/session') return json({ ok: true, session: sessionIdFor('fresh-session') });
     if (at.endsWith('/session/person')) return json({ person: { name: 'Mia Hart' } });
     if (at.startsWith('/api/b/bravo/session/capabilities')) {
       return json({ ok: true, personId: 'p', businessKey: 'bravo', grants: [] });
@@ -45,6 +46,8 @@ function world(held: Promise<void>): typeof fetch {
     }
     return await silent(url, init);
   }) as unknown as typeof fetch;
+  // Mia's one business is Alpha; Bravo is the held address's.
+  return signInStandIn(own, { 'mia@alpha.local': 'alpha' }).fetch;
 }
 
 describe('REVIEW-3A-12 a reply still out across a business switch', () => {
@@ -59,7 +62,6 @@ describe('REVIEW-3A-12 a reply still out across a business switch', () => {
       fetch: world(held),
     });
     track(view);
-    await view.choose('#signin-business', 'alpha');
     await view.type('#signin-email', 'mia@alpha.local');
     await view.type('#signin-password', 'whatever-it-is');
     await view.click('form.signin__form button[type="submit"]');

@@ -27,7 +27,7 @@ import { AccessScreen } from './screens/Access.tsx';
 import { ClientsScreen } from './screens/Clients.tsx';
 import { InboxScreen } from './screens/Inbox.tsx';
 import { EnrolScreen } from './screens/Enrol.tsx';
-import { LegalScreen } from './screens/Legal.tsx';
+import { legalPage } from './screens/Legal.tsx';
 import { MapsScreen } from './screens/Maps.tsx';
 import { DocsScreen } from './screens/Docs.tsx';
 import { MapScreen } from './screens/Map.tsx';
@@ -279,16 +279,10 @@ const OPEN_SCREENS: {
       tab={globalThis.window}
     />
   ),
-  'agency:legal': (params, context) => (
-    <LegalScreen
-      key={context.path}
-      business={params.business}
-      document={params.document}
-      query={new URL(context.path, 'http://here').search}
-      apiOrigin={context.apiOrigin}
-      read={context.fetch}
-    />
-  ),
+  'agency:legal': (params, context) =>
+    legalPage({ business: params.business }, params.document, context),
+  'agency:installation-legal': (params, context) =>
+    legalPage('installation', params.document, context),
 };
 
 export function drawOpenScreen<Id extends OpenRouteId>(

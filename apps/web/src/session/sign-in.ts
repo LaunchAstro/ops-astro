@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Sign-in: a password grant against GoTrue, and nothing else.
+// Sign-in: a password grant against GoTrue, and the steps that find the
+// login's one business (#1999 PR 3).
 //
 // The application never mints, signs or inspects a token. It posts the
 // credentials to the identity provider's own endpoint and keeps whatever comes
@@ -9,25 +10,27 @@
 // a development bypass that accepted an actor header would prove nothing about
 // the production path (N7).
 //
-// The business key a person chooses here is a *routing* choice, not a claim.
-// It selects which `/api/b/:businessKey` prefix the client calls. The server
-// resolves the token's subject to a login in that business and refuses when
-// there is none, so choosing `bravo` with an alpha-only account does not get
-// anybody into bravo — it gets them `AUTH_NO_MEMBERSHIP`. The page types the key
-// rather than listing businesses, so that answer fails the sign-in in the words
-// GoTrue gives a wrong password: a key held by a business the person is not in,
-// and one held by none, read the same as a mistyped password.
+// **The page names no business.** The provider's token goes to the API's
+// sign-in steps as a bearer (`SIGN_IN_PATHS`): `business` answers the login's
+// one business key once its factor and standing there are proved, `factor`
+// takes the authenticator code, and `abandon` ends a half-made sign-in. The
+// key comes back only to be the address prefix; it is never typed or shown
+// before the person lands. The step calls are `sign-in-route.ts`; the cookie
+// trade, typed the same way, is here, beside the rewrite it keeps in order.
 
-import { isRefusal, isUnavailable, OperationsClient } from '../operations/client.ts';
 import { signIn, type SignInRequest } from './password-grant.ts';
-import {
-  CSRF_HEADER,
-  PREFIX,
-  SESSION_HEADER,
-  SESSION_PATH,
-} from '../../../../packages/core-wire/src/index.ts';
+import { refusalOf, send, STEP_TIMING } from './sign-in-route.ts';
+import { PREFIX, SESSION_HEADER, SESSION_PATH } from '../../../../packages/core-wire/src/index.ts';
 
 export { signIn, type SignInRequest, type SignInResult } from './password-grant.ts';
+export {
+  abandonSignIn,
+  askBusiness,
+  giveCode,
+  STEP_TIMING,
+  type BusinessAnswer,
+  type CodeAnswer,
+} from './sign-in-route.ts';
 
 /** Where the API is served from: empty for the page's own origin. */
 export interface ApiRoute {
@@ -43,6 +46,8 @@ let latest = 0;
  * sets: that session's own sign-out waits for it, and no other session's does.
  */
 const rewriting = new Map<string, Promise<unknown>>();
+/** Cookies a half-made sign-in's cleanup has ended: a rewrite not yet sent never sets one again. */
+const endedCookies = new Set<string>();
 
 /**
  * The browser's sign-in: the password grant, then the token straight to the
@@ -58,80 +63,89 @@ export async function openSession(
 > {
   const result = await signIn(request);
   if (!result.ok) return result;
-  const bearer = `Bearer ${result.token}`;
   const mine = ++latest;
-  // A sign-out still in flight that names no session may clear this one when
-  // it lands, so once it has the session is written again, unless a later
-  // sign-in or sign-out has had its say.
   const traded = tradeForCookie(request, result.token);
-  if (signingOut.size > 0) {
-    const landed = Promise.allSettled(signingOut);
-    void (async () => {
-      await landed;
-      // The rewrite sets the cookie the trade named (the id is the token's own).
-      const named = await traded;
-      if (latest !== mine) return;
-      const sent = toApi(request, SESSION_PATH, { authorization: bearer });
-      const id = named.ok ? named.sessionId : undefined;
-      if (id === undefined) return;
-      rewriting.set(id, sent);
-      await sent;
-      if (rewriting.get(id) === sent) rewriting.delete(id);
-    })();
-  }
+  rewriteOnceSignedOut(
+    request,
+    result.token,
+    mine,
+    traded.then((named) => (named.ok ? named.sessionId : undefined)),
+  );
   return await traded;
 }
 
-/** GoTrue's answer to a wrong password, given for a business the sign-in cannot open. */
-const NOT_SIGNED_IN = 'Invalid login credentials';
-
-/** A password sign-in the API serves only after its second factor: its client and cookie id. */
-export interface AskedForCode {
-  readonly client: OperationsClient;
-  readonly sessionId?: string;
+/**
+ * A sign-out still in flight that names no session may clear the cookie just
+ * written when it lands, so once it has, the session is written again, unless
+ * a later sign-in or sign-out has had its say. The rewrite is listed by the
+ * cookie id it sets, so that session's own end waits for it.
+ */
+function rewriteOnceSignedOut(
+  route: ApiRoute,
+  token: string,
+  mine: number,
+  named: Promise<string | undefined>,
+): void {
+  if (signingOut.size === 0) return;
+  const landed = Promise.allSettled(signingOut);
+  void (async () => {
+    await landed;
+    // The rewrite sets the cookie the trade named (the id is the token's own).
+    const id = await named;
+    if (latest !== mine || id === undefined || endedCookies.has(id)) return;
+    const sent = toApi(route, SESSION_PATH, { authorization: `Bearer ${token}` });
+    rewriting.set(id, sent);
+    await sent;
+    if (rewriting.get(id) === sent) rewriting.delete(id);
+  })();
 }
 
+/** GoTrue's answer to a wrong password: the one message every refusal before landing shows. */
+export const NOT_SIGNED_IN = 'Invalid login credentials';
+
+/** The cookie trade, typed: a usable cookie id, a refusal, or no usable answer. */
+export type Trade =
+  | { readonly answer: 'issued'; readonly sessionId: string }
+  | { readonly answer: 'refused' | 'unavailable' };
+
+/** A session id as the API makes one (`sessionIdOf`). */
+const SESSION_ID = /^[0-9a-f]{32}$/u;
 /**
- * The browser's sign-in, then one read on its new cookie in the chosen business: an extra
- * round trip. A login with a verified authenticator app is refused
- * `AUTH_SECOND_FACTOR_REQUIRED` below `aal2` (C59), and then the sign-in is not open yet:
- * `asked` carries what its code step needs. A business the login is not a member of, or a key
- * no business holds, ends the cookie and fails as a wrong password does. A read with no answer,
- * or one the router never served (a typed `..`), ends it too and fails in the API's own words.
- * Any other answer opens it as before; the API, not this read, refuses whatever it refuses.
+ * The token traded for this tab's session cookie, typed: only a 2xx naming a
+ * cookie id the API could have made is a cookie the page may go on with. The
+ * rewrite after a sign-out in flight is `openSession`'s, by the same id.
  */
-export async function openSignIn(
-  request: SignInRequest &
-    ApiRoute & {
-      readonly businessKey: string;
-      /** Told the cookie's id as it is issued, before the read: the page ends it if it goes. */
-      readonly issued?: (sessionId: string | undefined) => void;
+export async function adoptToken(route: ApiRoute, token: string): Promise<Trade> {
+  const mine = ++latest;
+  const traded = tradeTyped(route, token);
+  rewriteOnceSignedOut(
+    route,
+    token,
+    mine,
+    traded.then((trade) => (trade.answer === 'issued' ? trade.sessionId : undefined)),
+  );
+  return await traded;
+}
+
+async function tradeTyped(route: ApiRoute, token: string): Promise<Trade> {
+  const response = await send(
+    route,
+    SESSION_PATH,
+    { authorization: `Bearer ${token}` },
+    {
+      signal: AbortSignal.timeout(STEP_TIMING.answerWithinMs),
     },
-): Promise<
-  | { readonly ok: true; readonly sessionId?: string; readonly asked?: AskedForCode }
-  | { readonly ok: false; readonly because: string }
-> {
-  const result = await openSession(request);
-  if (!result.ok) return result;
-  request.issued?.(result.sessionId);
-  const named = result.sessionId === undefined ? {} : { sessionId: result.sessionId };
-  // The commands' own client sends the read. Its fetch is named off the request, as App's is:
-  // command parity (API-1) reads a bare `fetch` here as a request this file sends itself.
-  const client = new OperationsClient({
-    origin: request.apiOrigin,
-    businessKey: request.businessKey,
-    signedIn: false,
-    fetch: request.fetch,
-    ...named,
-  });
-  const answer = await client.read('session.person', {});
-  const refused = isRefusal(answer) && answer.code === 'AUTH_NO_MEMBERSHIP';
-  if (refused || isUnavailable(answer)) {
-    await signOut({ apiOrigin: request.apiOrigin, fetch: request.fetch, ...named });
-    return { ok: false, because: isUnavailable(answer) ? answer.because : NOT_SIGNED_IN };
+  );
+  if (response === undefined) return { answer: 'unavailable' };
+  const body: unknown = await response.json().catch(() => {});
+  if (!response.ok) {
+    const refused = refusalOf({ status: response.status, body }) !== undefined;
+    return { answer: refused ? 'refused' : 'unavailable' };
   }
-  const asked = isRefusal(answer) && answer.code === 'AUTH_SECOND_FACTOR_REQUIRED';
-  return asked ? { ok: true, ...named, asked: { client, ...named } } : result;
+  const sessionId = (body as { session?: unknown } | undefined)?.session;
+  return typeof sessionId === 'string' && SESSION_ID.test(sessionId)
+    ? { answer: 'issued', sessionId }
+    : { answer: 'unavailable' };
 }
 
 /** A provider token handed to the API for this tab's session cookie, and the id it named it. */
@@ -198,25 +212,69 @@ export async function signOutOf(
   });
 }
 
-/** One call to the session route, with the header its CSRF check asks for. */
+/**
+ * A half-made sign-in's cookie, ended by its cleanup (`sign-in-cleanup.ts`):
+ * first its sign-in in every business and at the provider (C58), then, apart,
+ * the cookie itself. Each says whether the API answered it; the cleanup sends
+ * the cookie's end once the account's has settled, or both at once when the
+ * page is going away. Neither moves `latest`
+ * or joins `signingOut`: both name their session, so neither can clear a
+ * newer sign-in's cookie, and a newer sign-in's rewrite goes on.
+ */
+export async function endAccountSession(
+  route: ApiRoute,
+  left: { readonly sessionId: string; readonly businessKey: string },
+  keepalive: boolean,
+): Promise<boolean> {
+  const account = `${PREFIX.person}${encodeURIComponent(left.businessKey)}/account/sessions`;
+  const named = { [SESSION_HEADER]: left.sessionId, 'content-type': 'application/json' };
+  const response = await send(route, `${account}/sign-out`, named, {
+    body: '{}',
+    signal: AbortSignal.timeout(STEP_TIMING.answerWithinMs),
+    keepalive,
+  });
+  // Refused (its abandon landed first, or its standing has ended): the session admits nothing
+  // there, so nothing is left for this route to end, and sending it again changes nothing.
+  return response !== undefined && response.status < 500;
+}
+
+/**
+ * The named cookie's end, after any rewrite of that same cookie already sent;
+ * one not yet sent, waiting on a sign-out in flight, is never sent.
+ */
+export async function endNamedCookie(
+  route: ApiRoute,
+  sessionId: string,
+  keepalive: boolean,
+): Promise<boolean> {
+  endedCookies.add(sessionId);
+  await rewriting.get(sessionId);
+  const named = { [SESSION_HEADER]: sessionId };
+  return (await toApi(route, `${SESSION_PATH}/end`, named, undefined, keepalive)) !== undefined;
+}
+
+/** One call to the session route (`send`), kept only when the API accepted it. */
 async function toApi(
   request: ApiRoute,
   path: string,
   extra: Readonly<Record<string, string>> = {},
   body?: string,
+  /** Cleanup's calls: sent to outlive the page, and no answer in time is no answer. */
+  cleanup?: boolean,
 ): Promise<Response | undefined> {
   const json = body === undefined ? {} : { 'content-type': 'application/json' };
-  const headers = { ...extra, ...json, [CSRF_HEADER]: '1' };
-  try {
-    // A bearer or a cookie trade never follows a redirect to another origin (#1356).
-    const response = await request.fetch(`${request.apiOrigin}${path}`, {
-      method: 'POST',
-      headers,
+  const timed =
+    cleanup === undefined
+      ? {}
+      : { signal: AbortSignal.timeout(STEP_TIMING.answerWithinMs), keepalive: cleanup };
+  const response = await send(
+    request,
+    path,
+    { ...extra, ...json },
+    {
       ...(body === undefined ? {} : { body }),
-      redirect: 'error',
-    });
-    return response.ok ? response : undefined;
-  } catch {
-    return undefined;
-  }
+      ...timed,
+    },
+  );
+  return response?.ok === true ? response : undefined;
 }

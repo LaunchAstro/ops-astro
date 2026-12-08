@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "race attack on the sign-in page: a client login's one share revoked or lapsing while its code is checked and rechecked shows the one message, opens nothing and ends the session (#2719, #1999 D4)"
+}

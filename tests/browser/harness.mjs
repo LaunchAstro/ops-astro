@@ -320,15 +320,24 @@ export async function pastRevision(page, was) {
 export const revisionOn = async (page) =>
   Number(await page.locator('[data-revision]').first().getAttribute('data-revision'));
 
-/** Sign in through the real form, as a person does. */
+/** The business the tab's session landed in, as the server named it. */
+export const landedIn = async (page) =>
+  await page.evaluate(() => JSON.parse(sessionStorage.getItem('ops-astro.session') ?? '{}').businessKey);
+
+/**
+ * Sign in through the real form, as a person does: an email and a password
+ * only (#1999). The server names the login's one business; the sign-in must
+ * land in `businessKey`, the one this login belongs to.
+ */
 export async function signIn(page, email, businessKey) {
   await page.goto(`${WEB}/`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#signin-email');
   await page.fill('#signin-email', email);
   await page.fill('#signin-password', passwordOf(email));
-  await page.fill('#signin-business', businessKey);
   await page.click('button[type="submit"]');
   await page.waitForFunction(() => window.location.pathname !== '/sign-in', { timeout: 15_000 });
+  const landed = await landedIn(page);
+  if (landed !== businessKey) throw new Error(`${email} landed in ${String(landed)}, not ${businessKey}`);
 }
 
 /**

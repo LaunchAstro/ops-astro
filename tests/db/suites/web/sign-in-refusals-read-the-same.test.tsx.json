@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "every sign-in refusal before landing reads the same (#2719, #1999 proof 26): one message, one browser path for the business step's refusal, no business in any answer or on the page"
+}

@@ -15,6 +15,7 @@ import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { task } from './task-page-stub.tsx';
 import { mount, unmountAll } from './perspective-support.tsx';
 import { json, settle, storage } from './mp-2-1-support.tsx';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 
 afterEach(unmountAll);
 
@@ -42,7 +43,7 @@ function world() {
     if (where.startsWith('http://identity.invalid/token')) {
       return json({ access_token: 'fresh-token' });
     }
-    if (where === '/api/session') return json({ ok: true, session: 'fresh-session' });
+    if (where === '/api/session') return json({ ok: true, session: sessionIdFor('fresh-session') });
     if (where.endsWith('/session/person')) return json({ person: { name: 'Mia Hart' } });
     if (where.includes('/session/capabilities')) {
       return json({ ok: true, personId: 'p', businessKey: 'bravo', grants: [] });
@@ -61,8 +62,10 @@ function world() {
     }
     return json({ ok: false });
   };
-  const fetch = ((url: string | URL) =>
+  const own = ((url: string | URL) =>
     Promise.resolve(answer(String(url)))) as unknown as typeof globalThis.fetch;
+  // Mia's one business is Alpha; Bravo is the held address's.
+  const { fetch } = signInStandIn(own, { 'mia@alpha.local': 'alpha' });
   return { stops, fetch };
 }
 
@@ -100,7 +103,6 @@ async function signedInToAlpha(fetch: typeof globalThis.fetch) {
     );
   }
   const view = await mount(<Harness />);
-  await view.choose('#signin-business', 'alpha');
   await view.type('#signin-email', 'mia@alpha.local');
   await view.type('#signin-password', 'whatever-it-is');
   await view.click('form.signin__form button[type="submit"]');

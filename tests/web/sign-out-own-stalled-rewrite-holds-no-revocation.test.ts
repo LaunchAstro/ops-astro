@@ -5,9 +5,10 @@
 // database, as in Sol's #1525 round 1 proof.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { openSignIn, signOut } from '../../apps/web/src/session/sign-in.ts';
+import { signOut } from '../../apps/web/src/session/sign-in.ts';
 import { SESSION_HEADER } from '../../packages/core-wire/src/index.ts';
 import { createApiFixture, type ApiFixture } from '../api/fixture.ts';
+import { grantAndAdopt } from './grant-and-adopt.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { signBearer, TEST_ISSUER } from '../support/sign-in.ts';
 
@@ -80,10 +81,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       const oldLeaving = signOut({ ...route, sessionId: 'f'.repeat(32) });
       let leaving: Promise<void> | undefined;
       try {
-        const own = await openSignIn({
-          ...route,
+        const own = await grantAndAdopt(route, {
           gotrueUrl: 'http://identity.invalid',
-          businessKey: 'alpha',
           email: 'own@example.test',
           password: 'synthetic-password',
         });

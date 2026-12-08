@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "race attack on the sign-in page: Cancel, unmount or pagehide at every step, then a newer sign-in; cleanup names only the older attempt and the newer stays signed in (#2719, #1999 D4)"
+}

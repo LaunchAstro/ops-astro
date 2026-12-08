@@ -1,9 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Agency pages kept apart from `routes.ts` so it stays under its line cap;
+// Agency pages, and the installation's legal page, kept apart from `routes.ts` so it stays under its line cap;
 // `ROUTES` spreads them in place and checks them as it checks its own.
 
 export const PAGE_ROUTES = {
+  // The installation's own legal documents (#1999 D5): the same three, read
+  // from the business that operates this installation, at an address that
+  // names no business. The sign-in page links these.
+  'agency:installation-legal': {
+    namespace: 'agency',
+    path: '/legal/:document/',
+    title: 'Legal',
+    surface: 'none',
+    authenticated: false,
+  },
   // The business's Docs (#2493): the folder tree and one page, read-only until editing lands.
   'agency:docs': {
     namespace: 'agency',

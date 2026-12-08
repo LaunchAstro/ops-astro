@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "Cancel, unmount and pagehide at every sign-in step end the provider session and any issued cookie, a late answer opens nothing, and a landed sign-in keeps its session (#2719, #1999 proof 27)"
+}

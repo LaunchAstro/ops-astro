@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the privacy link is on the sign-in page at every step and opens the installation's document; old business legal links open that business's document (#2719, #1999 proof 30)"
+}

@@ -13,6 +13,7 @@ import type { Mounted } from '../surfaces/mount.tsx';
 import { mount } from '../surfaces/mount.tsx';
 import { press } from './frame-support.tsx';
 import { json, open, settle, storage } from './mp-2-1-support.tsx';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 
 const HIT = { id: 'task-1', key: 'ABC-1', title: 'Acme brochure' };
 const BOX = '.appbar .appbar__search';
@@ -70,17 +71,19 @@ it('a hit that navigates gives no focus back to the box', async () => {
 });
 
 /** Signs in, says who is signed in, and holds every other call. */
-const through: typeof globalThis.fetch = async (input) => {
+const own: typeof globalThis.fetch = async (input) => {
   const url = String(input);
   if (url.startsWith('http://identity.invalid/token'))
     return json({ access_token: 'made-up-token' });
-  if (url === '/api/session') return json({ ok: true, session: 'made-up-session' });
+  if (url === '/api/session') return json({ ok: true, session: sessionIdFor('made-up-session') });
   if (url.endsWith('/session/person')) return json({ ok: true, person: { name: 'Ada' } });
   if (url.endsWith('/session/capabilities')) return json({ ok: true, grants: [] });
   return await new Promise<Response>(() => {
     /* never answers */
   });
 };
+// The person's one business is Alpha; Bravo is the held address's.
+const through = signInStandIn(own, { 'person@example.test': 'alpha' }).fetch;
 
 /** Signs in to alpha with a held address that offers the switch to bravo. */
 async function signedIn(): Promise<Mounted> {
@@ -108,7 +111,6 @@ async function signedIn(): Promise<Mounted> {
   }
   const page = await mount(<Harness />);
   pages.push(page);
-  await page.choose('#signin-business', 'alpha');
   await page.type('#signin-email', 'person@example.test');
   await page.type('#signin-password', 'made-up-password');
   await page.click('form.signin__form button[type="submit"]');
