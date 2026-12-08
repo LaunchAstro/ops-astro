@@ -61,8 +61,9 @@ begin
       if has_schema_privilege('ops', 'USAGE') then
         if to_regclass('ops.schema_migrations') is not null then
           if has_table_privilege('ops.schema_migrations', 'SELECT') then
+            -- the ledger names a migration by its file without .sql: the id, '_', a name
             select not exists (select 1 from ops.schema_migrations m
-                                where m.version::text = '20261209014200')
+                                where split_part(m.version::text, '_', 1) = '20261209014200')
               into before_014200;
           end if;
         end if;
