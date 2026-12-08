@@ -7,8 +7,11 @@
 //   - a trigger on a table an API role writes with no grant on that table: a
 //     partition or inheritance child of one it may write, the base table of a
 //     view or the target of a rule on one it may write, or a table a
-//     foreign-key cascade writes, where even a routine that is not a definer
-//     runs as the cascade's table's owner;
+//     foreign-key cascade writes;
+//   - a foreign-key cascade from a table an API role writes, which writes the
+//     referencing table as that table's owner: whatever runs there (a trigger
+//     or its condition, a default, a check, a domain's check, a rule, even a
+//     `pg_catalog` routine running a query) runs with that owner's rights;
 //   - MAINTAIN for PUBLIC or an API role on any relation, since REINDEX,
 //     ANALYZE, CLUSTER and VACUUM FULL run a table's index routines as its
 //     owner, and MAINTAIN on a public relation counted as reach;
@@ -102,7 +105,7 @@ describe.skipIf(serverUrl === undefined)(
        grant select, delete on R_s.y to anon`,
       ],
       [
-        "a routine a foreign-key cascade runs as its table's owner",
+        "a foreign-key cascade run as its table's owner",
         'a trigger that is not a definer, on a table a cascade from one an API role may delete from writes',
         `create schema R_s; grant usage on schema R_s to anon;
        create function R_s.g() returns trigger language plpgsql
@@ -113,7 +116,7 @@ describe.skipIf(serverUrl === undefined)(
        grant select, delete on R_s.y to anon`,
       ],
       [
-        "a routine a foreign-key cascade runs as its table's owner",
+        "a foreign-key cascade run as its table's owner",
         'a default a set-default cascade from a table an API role may update fills in',
         `create schema R_s; grant usage on schema R_s to anon;
        create function R_s.d() returns int language sql
@@ -121,6 +124,60 @@ describe.skipIf(serverUrl === undefined)(
        create table R_s.y (id int primary key);
        create table R_s.x (yid int default R_s.d() references R_s.y on update set default);
        grant select, update on R_s.y to anon`,
+      ],
+      [
+        "a foreign-key cascade run as its table's owner",
+        'a check that runs a query through a pg_catalog routine, on a table a set-null cascade writes',
+        `create schema R_s; grant usage on schema R_s to anon;
+       create table R_s.y (id int primary key);
+       create table R_s.x (yid int references R_s.y on delete set null,
+         check (yid is not null or query_to_xml('select * from public.businesses', true, false, '')::text <> ''));
+       grant select, delete on R_s.y to anon`,
+      ],
+      [
+        "a foreign-key cascade run as its table's owner",
+        "a trigger's condition, on a table a cascade writes",
+        `create schema R_s; grant usage on schema R_s to anon;
+       create function R_s.w(int) returns boolean language sql
+         as 'delete from public.businesses returning true';
+       create table R_s.y (id int primary key);
+       create table R_s.x (yid int references R_s.y on delete set null);
+       create trigger R_tr before update on R_s.x for each row when (R_s.w(old.yid))
+         execute function suppress_redundant_updates_trigger();
+       grant select, delete on R_s.y to anon`,
+      ],
+      [
+        "a foreign-key cascade run as its table's owner",
+        "a domain's check, on a column a cascade sets",
+        `create schema R_s; grant usage on schema R_s to anon;
+       create function R_s.w(int) returns boolean language sql
+         as 'delete from public.businesses returning true';
+       create domain R_s.d as int check (R_s.w(value));
+       create table R_s.y (id int primary key);
+       create table R_s.x (yid R_s.d references R_s.y on update cascade);
+       grant select, update on R_s.y to anon`,
+      ],
+      [
+        "a foreign-key cascade run as its table's owner",
+        "a rule's action, on a table a cascade writes",
+        `create schema R_s; grant usage on schema R_s to anon;
+       create function R_s.w(int) returns boolean language sql
+         as 'delete from public.businesses returning true';
+       create table R_s.y (id int primary key);
+       create table R_s.x (yid int references R_s.y on delete set null);
+       create rule R_r as on update to R_s.x do also select R_s.w(old.yid);
+       grant select, delete on R_s.y to anon`,
+      ],
+      [
+        "a foreign-key cascade run as its table's owner",
+        'from a table an API role owns, with its own grants revoked',
+        `create schema R_s; grant usage on schema R_s to anon;
+       create function R_s.g() returns trigger language plpgsql
+         as 'begin delete from public.businesses; return old; end';
+       create table R_s.y (id int primary key);
+       create table R_s.x (yid int references R_s.y on delete cascade);
+       create trigger R_tr before delete on R_s.x for each row execute function R_s.g();
+       alter table R_s.y owner to anon; revoke all on R_s.y from anon`,
       ],
       [
         'MAINTAIN on a relation',
