@@ -34,6 +34,10 @@ useClientsWorld();
 const OK = { status: 200, code: 'ok' };
 const OUT_OF_PURPOSE = { status: 403, code: 'DELEGATION_OUT_OF_PURPOSE' };
 
+/** How many clients the database holds, in every business. */
+const clients = async () =>
+  await harness.world.db.admin.execute('select count(*)::int as n from public.clients');
+
 describe.skipIf(serverUrl === undefined)("a client's contacts kept by an agent", () => {
   it('an agent inside its delegation for the client record keeps its contacts, as itself', async () => {
     const client = await freshClient('Delegated Contacts');
@@ -164,5 +168,25 @@ describe.skipIf(serverUrl === undefined)("a client's contacts kept by an agent",
     expect(refused.status).toBeGreaterThanOrEqual(400);
     expect(refused.status).toBeLessThan(500);
     expect(await stored()).toEqual(before);
+  });
+
+  it('an agent never creates a client through record.create with a standing credential, and learns no client name', async () => {
+    const taken = await freshClient('Standing Name Clinic');
+    const [row] = await harness.world.db.admin.execute<{ readonly name: string }>(
+      'select name from public.clients where id = $1',
+      [taken.id],
+    );
+    const secret = await standingCredential();
+    const before = [await stored(), await clients()];
+    // A new name, and one this business already has: the same refusal, before any name is read.
+    for (const name of ['Standing Made Client', String(row?.name)]) {
+      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
+      const refused = await sendWithCredential(secret, [
+        '/record/create',
+        { type: 'client', fields: { name } },
+      ]);
+      expect(outcome(refused), name).toEqual({ status: 422, code: 'FIELD_VALUE_INVALID' });
+    }
+    expect([await stored(), await clients()]).toEqual(before);
   });
 });
