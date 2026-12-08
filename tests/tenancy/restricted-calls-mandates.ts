@@ -12,6 +12,7 @@ import {
 } from './restricted-calls-carriage.ts';
 import { SITE_EXECUTES, SITE_GROUPS, SITE_UPDATES } from './restricted-calls-sites.ts';
 import { CLIENT_RECORD_EXECUTES, CLIENT_RECORD_GROUPS } from './restricted-calls-client-records.ts';
+import { EXTERNAL_ID_GROUPS } from './restricted-calls-external-ids.ts';
 import { LOGIN_UPDATES } from './restricted-calls-logins.ts';
 import { SIGN_IN_EXECUTES, SIGN_IN_GRANTS } from './restricted-calls-sign-in.ts';
 import { TRACE_GRANTS } from './restricted-calls-trace.ts';
@@ -81,7 +82,8 @@ export const PART_GRANTS: readonly { readonly from: string; readonly line: strin
 /**
  * This part, #1531's (`restricted-calls-carriage.ts`), C80's party sites
  * (`restricted-calls-sites.ts`), #2642's client records
- * (`restricted-calls-client-records.ts`) and, for updates, #1734's logins
+ * (`restricted-calls-client-records.ts`), #2643's outside ids
+ * (`restricted-calls-external-ids.ts`) and, for updates, #1734's logins
  * (`restricted-calls-logins.ts`), as the main lists spread them.
  */
 export const PART_GROUPS: readonly (readonly [string, string])[] = [
@@ -89,6 +91,7 @@ export const PART_GROUPS: readonly (readonly [string, string])[] = [
   ...CARRIAGE_GROUPS,
   ...SITE_GROUPS,
   ...CLIENT_RECORD_GROUPS,
+  ...EXTERNAL_ID_GROUPS,
 ];
 export const PART_EXECUTES: readonly string[] = [
   ...MANDATE_EXECUTES,

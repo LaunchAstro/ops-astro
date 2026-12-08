@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Who reads a client's Xero contact id (#2643, director's answer 01:30:53Z): an internal team reader whose grant reaches the client sees it with no billing key; agents (delegated or standing), a client login, an outside party and a member outside the client get nothing, and no refused answer carries the ContactID."
+}

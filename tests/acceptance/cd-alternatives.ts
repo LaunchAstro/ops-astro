@@ -139,6 +139,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'record.link': ['recordId', 'control'],
   'record.unlink': ['recordId', 'control'],
   'record.set_main_contact': ['recordId', 'control'],
+  // #2643: a client's Xero contact pasted, by the client record.
+  'record.set_external_id': ['recordId', 'control'],
   'task.duplicate': ['recordId', 'duplicate'],
   'inbox.seen': ['itemId', 'control'],
   // C33: a version and an activation, and a definition to release on.

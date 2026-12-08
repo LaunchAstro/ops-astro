@@ -73,4 +73,14 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   // #2703: the business's services by name, the list a client's card picks
   // from, asked as `client.list` is (`holds-any-grant`), never an agent's.
   read('service.list', 'session', { authority: [] }),
+  // #2643: a client's Xero ContactID pasted, replaced or cleared, the tracked
+  // action `billing mapping changed (client, contact)` under `billing:manage`
+  // asked of that client (party scope), with the money step-up. Never an
+  // agent's: no agent holds a money key or `manage` (CAPABILITY-SLICES).
+  declare('record.set_external_id', 'manage', {
+    collection: 'billing',
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['recordId'],
+  }),
 ];

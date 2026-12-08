@@ -150,11 +150,18 @@ by kind. A copy not on the list is a copy the reply missed.
 2. Delete each copy, or record the lawful reason it is kept (below). By hand,
    in one transaction on the application's connection for that business:
    - a person: their `person_identifiers` rows, then their `people` row;
-   - a record: its `record_unique_values` rows, its `record_links` rows (either
-     end), then the `records` row, which takes its search column with it. A
-     record other rows still reference (a run's proposals, reservations or
-     leases) is refused by the database; keep it, with the reason recorded,
-     until the copy register's erasure fan-out (C84) is live.
+   - a record: first lock it (`select 1 from records where business_id =
+<business> and id = <record> for update`), so no command writes under it
+     while it goes; then its `record_unique_values` rows, its `record_links`
+     rows (either end), then the `records` row, which takes its search column
+     with it. A record other rows still reference (a run's proposals,
+     reservations or leases) is refused by the database; keep it, with the
+     reason recorded, until the copy register's erasure fan-out (C84) is live.
+     So is a client record that holds or once held a Xero contact (a
+     `record_external_ids` or `record_external_id_changes` row, #2643): the
+     change log of a money mapping is never deleted on the application's
+     connection, and its key to the record refuses the delete, so keep the
+     record, with the reason recorded, until C84.
 3. Search every copy again, and a backup restored from before the erasure, for
    the person: the finder with each `--text` of step 1 and its `--id` flags,
    so a row naming the person by id alone is still found once their own rows

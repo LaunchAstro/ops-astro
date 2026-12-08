@@ -58,6 +58,7 @@ import {
 } from './restricted-calls-callers.ts';
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
 import { CLIENT_RECORD_SEEDS } from './restricted-calls-client-records.ts';
+import { EXTERNAL_ID_SEEDS } from './restricted-calls-external-ids.ts';
 import { describeLiveCorrectionLows } from '../site/live-correction-lows.ts';
 import { describeLiveCorrectionLowsRoundTwo } from '../site/live-correction-lows-2.ts';
 import { describeLiveCorrectionSolRoundOne } from '../site/live-correction-lows-sol.ts';
@@ -72,6 +73,8 @@ import { describeLiveDefiners, LIVE_DEFINERS } from './restricted-calls-live.ts'
 const UNREACHED: Readonly<Record<string, string>> = {
   // #2642: a client's changed field; the journey edits no client's facts.
   ...CLIENT_RECORD_SEEDS,
+  // #2643: a client's Xero contact and its change; the journey pastes none.
+  ...EXTERNAL_ID_SEEDS,
   // The journey holds no conversation (AW-03), so one row per business in each
   // of its three tables: the conversation owned by the business's first person
   // actor, its message and its wrap-up on that conversation, where the business

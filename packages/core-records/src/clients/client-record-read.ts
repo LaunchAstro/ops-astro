@@ -8,6 +8,7 @@
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import { formatOf, layoutRank, showsHistory, type FieldFormat } from './client-fields.ts';
+import { readExternalIds, type ExternalId } from '../records/external-ids.ts';
 
 /** One earlier change of a field, newest first. */
 export interface FieldChangeView {
@@ -33,6 +34,8 @@ export interface ClientRecordView {
   readonly revision: number;
   readonly archived: boolean;
   readonly fields: readonly ClientRecordField[];
+  /** Outside systems' ids for this client (#2643): its Xero ContactID, unverified. */
+  readonly externalIds: readonly ExternalId[];
 }
 
 /** How many earlier values a field with history shows. */
@@ -161,11 +164,13 @@ export async function readClientRecord(
     // two statements cannot show a newer history than the value (S2650-3).
     anchor.revision,
   );
+  const externalIds = await readExternalIds(tx, recordId);
   return {
     recordId,
     name: anchor.name,
     revision: anchor.revision,
     archived: anchor.archived,
+    externalIds,
     fields: ordered.map((def) => {
       const field = {
         key: def.key,

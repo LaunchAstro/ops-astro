@@ -22,6 +22,9 @@ export const CLIENT_OPERANDS = {
   'record.link': { recordId: 'id', contactRecordId: 'id?', serviceRecordId: 'id?', role: 'any?' },
   'record.unlink': { recordId: 'id', contactRecordId: 'id?', serviceRecordId: 'id?' },
   'record.set_main_contact': { recordId: 'id', contactRecordId: 'id' },
+  // #2643: the client record's id (checked by the handler, as record.update's is), the outside
+  // system and its id (null clears it).
+  'record.set_external_id': { recordId: 'any', sourceSystem: 'any', sourceId: 'any' },
   'client.set_privacy': {
     clientId: 'id',
     modelEgress: 'any',

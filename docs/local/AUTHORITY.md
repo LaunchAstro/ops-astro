@@ -496,7 +496,7 @@ fields and client-audience comments only".
 - **The seed enrols one.** `scripts/local-seed.mjs` adds an entry with
   `role: 'external'` to `.local/synthetic-users.json` and creates its GoTrue
   user (`:661-687`, run at `:820-828`). It gets a login and an acting identity,
-  and no membership and no business grant (`local-seed-roles.ts:141-144`,
+  and no membership and no business grant (`local-seed-roles.ts:145-148`,
   `local-seed.mjs:219-221`). The seed makes no task, so it shares one only when
   rerun with `LOCAL_SEED_SHARE_TASK` naming a task, through `shareRecord` under
   the admin's own `share` grant (`:689-718`, `:857-866`).
@@ -940,6 +940,9 @@ list a client's card picks from (`service.list`, #2703), ask a live grant
 that can reach a client, as `client.list` reaches them: one over the whole
 business, or one at a live client. A grant at a task alone reads none. Names only, this business's alone, never an outside
 party's or an agent's.
+Pasting, changing or clearing a client's Xero ContactID
+(`record.set_external_id`, #2643) is `billing:manage`, a money key with the
+step-up, asked at that client's party scope, never an agent's.
 
 Settings ▸ Access also makes an agent credential (API-2, owner check U18) for a
 session holding `credential:write`: `credential.issue` with task access only,

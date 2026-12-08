@@ -23,7 +23,8 @@ type ClientWrite =
   | 'record.update'
   | 'record.link'
   | 'record.unlink'
-  | 'record.set_main_contact';
+  | 'record.set_main_contact'
+  | 'record.set_external_id';
 
 export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   // C60: a client's privacy settings.
@@ -39,6 +40,8 @@ export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   'record.link': atClient('recordId'),
   'record.unlink': atClient('recordId'),
   'record.set_main_contact': atClient('recordId'),
+  // #2643: a client's Xero ContactID, under the money key asked of that client.
+  'record.set_external_id': atClient('recordId'),
 };
 
 /**

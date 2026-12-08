@@ -907,6 +907,20 @@ task spine's: the migration writes it for each business that has the client
 type, and any other business gets it with the first service it makes
 (`createService`); a business that keeps no clients has none.
 
+#2643 (20261208234500) adds a record's external identifiers.
+`record_external_ids` keeps an outside system's id for a record, source
+system plus source id (CS-12.30, RC-16): today only `xero`, a client's Xero
+ContactID, a lower-cased GUID. One per record per system (the primary key),
+and one source id to one record of a business per system
+(`record_external_ids_source_key`); another business may hold the same id.
+`verified_at` stays null until the Xero connection can check the contact's
+name (#589). Written only by `record.set_external_id`, under the client row's
+lock and, to set one, the source id's own key. `record_external_id_changes`
+keeps each set, replace and clear with its old and new id, the operation (its
+`operationId` exactly as sent, text, as `record_field_changes` keeps it), who
+and when; keyed by business then id; select and insert only, written once.
+Both tenancy-keyed with the restrictive policy.
+
 ## Access endings (0056, C58)
 
 `access_endings` holds one row per login of a person whose access was ended

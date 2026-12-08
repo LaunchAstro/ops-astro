@@ -25,6 +25,8 @@ const HARBOUR_RECORD: RecordGetResult = {
     name: HARBOUR.name,
     revision: 3,
     archived: false,
+    // #2643: no Xero contact pasted on Harbour's record.
+    externalIds: [],
     fields: [
       { key: 'trading_name', label: 'Trading name', format: 'text', value: HARBOUR.name },
       { key: 'legal_name', label: 'Legal name', format: 'text', value: 'Harbour Physio Pty Ltd' },

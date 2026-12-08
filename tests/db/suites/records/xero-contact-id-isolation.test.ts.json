@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Xero contact id isolation (#2643): two businesses, two clients, one billing:manage grant each; every crossing (the other client, the other business by id, by path or by its ContactID) is refused, writes nothing, and no answer carries a foreign record id or ContactID."
+}

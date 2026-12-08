@@ -48,6 +48,10 @@ export const GRANTS_BY_ROLE: Readonly<
     // A top-up is a money decision on `billing` (T2e, the permission
     // catalogue's `billing:decide`): the owner and administrators hold it.
     ['billing', 'decide'],
+    // A client's Xero contact (#2643, CS-12.30) is a billing mapping under
+    // `billing:manage`, which the key catalogue gives the owner and
+    // administrators, never an agent.
+    ['billing', 'manage'],
     // Custody (C31): the key catalogue gives `custody:manage` to the owner and
     // administrators, never an agent. Without it no seeded identity could set
     // or clear a key on Settings ▸ Keys.

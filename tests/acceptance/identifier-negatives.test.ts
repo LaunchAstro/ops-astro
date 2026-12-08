@@ -504,6 +504,8 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
   }, 300_000);
 
   const PRIVACY_OFF = { modelEgress: false, providers: [], handlesHealth: false };
+  /** #2643: a well-formed Xero ContactID to paste. */
+  const PASTE = { sourceSystem: 'xero', sourceId: '3f2504e0-4f89-41d3-9a0c-0305e82c3301' };
 
   /** C32: a person and a client of bravo's, each named in an alpha grant. */
   const accessGrantCells = (
@@ -547,6 +549,8 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
           fields: { tier: 'G' },
         })),
       ],
+      // #2643: bravo's client record named in an alpha Xero contact paste.
+      ['record.set_external_id', pair('recordId', client, (recordId) => ({ recordId, ...PASTE }))],
     ];
   };
 

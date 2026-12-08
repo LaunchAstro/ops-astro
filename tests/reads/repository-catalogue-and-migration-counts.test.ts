@@ -23,11 +23,12 @@ it('the carriage upgrade contains four migrations in its reserved interval', () 
 // #2644 added record.link, record.unlink and record.set_main_contact, and record.create now
 // names a client (clientRecordId): 225 operations, 157 bearing an identifier.
 // #2703 added service.list, which names nothing: 226 operations, 157 bearing one.
-it('the exported catalogue contains the 226 operations covered by the audit matrix', () => {
-  expect(COMMAND_SURFACE).toHaveLength(226);
+// #2643 added record.set_external_id, which names a client record: 227 and 158.
+it('the exported catalogue contains the 227 operations covered by the audit matrix', () => {
+  expect(COMMAND_SURFACE).toHaveLength(227);
 });
 
-it('the timing matrix covers 157 identifier-bearing operations', () => {
+it('the timing matrix covers 158 identifier-bearing operations', () => {
   const targetFree = new Set(TARGET_FREE.map(([name]) => name));
-  expect(COMMAND_SURFACE.filter((entry) => !targetFree.has(entry.name))).toHaveLength(157);
+  expect(COMMAND_SURFACE.filter((entry) => !targetFree.has(entry.name))).toHaveLength(158);
 });
