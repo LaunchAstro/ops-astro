@@ -173,6 +173,10 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // ending keys shared; a reset's window open takes the subject's alone, and a
   // provider sign-out its session's alone, as neither writes an audit event.
   'packages/core-records/src/identity/sessions.ts',
+  // #2717: sign-in's business step holds the audit chain, subject and session
+  // ending keys shared before it judges; ending a half-made sign-in takes its
+  // session's key alone, as a provider sign-out does.
+  'packages/core-records/src/identity/sign-in.ts',
   // C81 (#653): one publication of a legal document at a time, taken after the
   // version's row lock and the register's, so the order checked is the order stamped.
   'packages/core-records/src/operations/legal-documents.ts',

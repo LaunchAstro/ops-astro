@@ -217,7 +217,7 @@ export async function endProvisionalSession(
   if (sessionId === undefined) return { ended: false, twoBusinesses: false };
   return await lookup.transaction(async (execute) => {
     await execute(`set local role ${SIGN_IN_ROLE}`);
-    await execute('select pg_advisory_xact_lock(hashtextextended($1, 0))', [sessionKey(sessionId)]);
+    await advisoryLock({ query: execute }, sessionKey(sessionId));
     const rows = await execute(
       `insert into ops.ended_provider_sessions (session_id) values ($1::uuid)
        on conflict (session_id) do nothing returning session_id`,
