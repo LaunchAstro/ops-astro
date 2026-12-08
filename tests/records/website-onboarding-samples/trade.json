@@ -1,0 +1,445 @@
+{
+  "instrument": "website",
+  "version": "website-2026-11-30-v1",
+  "saved_at": "2026-11-30T09:00:00Z",
+  "answers": {
+    "w-start-site-state": {
+      "main": "replace"
+    },
+    "w-start-current-url": {
+      "main": "https://tallowoodbayroofing.example.com.au"
+    },
+    "w-start-keep": {
+      "main": [
+        "photos",
+        "addresses"
+      ],
+      "followup": "/gutter-guards is printed on our van"
+    },
+    "w-start-goal": {
+      "main": "quote"
+    },
+    "w-start-health": {
+      "main": "No"
+    },
+    "w-facts-phone": {
+      "main": "07 5550 1234"
+    },
+    "w-facts-public-email": {
+      "main": "tallowood.hello@example.com"
+    },
+    "w-facts-enquiry-email": {
+      "main": "tallowood.quotes@example.com"
+    },
+    "w-facts-abn": {
+      "main": "12 345 678 901"
+    },
+    "w-facts-locations": {
+      "main": [
+        {
+          "Location name": "Tallowood Bay workshop",
+          "Street address": "4 Banksia Court",
+          "Suburb state postcode": "Tallowood Bay QLD 4570",
+          "Phone if different": "",
+          "Hours, if different from your main location": ""
+        }
+      ]
+    },
+    "w-facts-days": {
+      "main": [
+        "mon",
+        "tue",
+        "wed",
+        "thu",
+        "fri",
+        "sat"
+      ]
+    },
+    "w-facts-hours-mon": {
+      "main": [
+        {
+          "Opens": "7am",
+          "Closes": "4pm"
+        }
+      ]
+    },
+    "w-facts-hours-tue": {
+      "main": [
+        {
+          "Opens": "7am",
+          "Closes": "4pm"
+        }
+      ]
+    },
+    "w-facts-hours-wed": {
+      "main": [
+        {
+          "Opens": "7am",
+          "Closes": "4pm"
+        }
+      ]
+    },
+    "w-facts-hours-thu": {
+      "main": [
+        {
+          "Opens": "7am",
+          "Closes": "4pm"
+        }
+      ]
+    },
+    "w-facts-hours-fri": {
+      "main": [
+        {
+          "Opens": "7am",
+          "Closes": "4pm"
+        }
+      ]
+    },
+    "w-facts-hours-sat": {
+      "main": [
+        {
+          "Opens": "8am",
+          "Closes": "12pm"
+        }
+      ]
+    },
+    "w-facts-booking": {
+      "main": "form"
+    },
+    "w-facts-socials": {
+      "main": [
+        {
+          "Network": "Facebook",
+          "Link": "facebook.com/tallowoodbayroofing.example"
+        },
+        {
+          "Network": "Instagram",
+          "Link": "https://instagram.com/tallowoodbayroofing.example"
+        }
+      ]
+    },
+    "w-facts-policies": {
+      "main": [
+        "privacy"
+      ],
+      "followup": "Privacy: https://tallowoodbayroofing.example.com.au/privacy"
+    },
+    "w-pages-set": {
+      "main": [
+        "about",
+        "services",
+        "service-pages",
+        "pricing",
+        "faq",
+        "contact",
+        "gallery",
+        "case-studies"
+      ]
+    },
+    "w-pages-services": {
+      "main": [
+        {
+          "Service name": "Roof restoration",
+          "What it is in one sentence": "We clean, repair and recoat tired tile and metal roofs.",
+          "Who it is for": "Homeowners with a faded or leaking roof",
+          "Own page (yes or no)": "yes"
+        },
+        {
+          "Service name": "Gutter guards",
+          "What it is in one sentence": "We fit mesh guards that keep leaves out of your gutters.",
+          "Who it is for": "Homes near gum trees",
+          "Own page (yes or no)": "yes"
+        },
+        {
+          "Service name": "Roof leak repairs",
+          "What it is in one sentence": "We find the leak and fix it, usually the same week.",
+          "Who it is for": "Anyone with a drip after rain",
+          "Own page (yes or no)": "no"
+        }
+      ]
+    },
+    "w-pages-fees": {
+      "main": [
+        {
+          "Service": "Roof leak repairs",
+          "Item": "Leak inspection",
+          "Price including GST": "$165",
+          "Length or note": "60 min"
+        },
+        {
+          "Service": "Gutter guards",
+          "Item": "Gutter guards per metre",
+          "Price including GST": "$38.50",
+          "Length or note": "Supplied and fitted"
+        }
+      ]
+    },
+    "w-pages-funding": {
+      "main": [
+        "payment-plans"
+      ]
+    },
+    "w-pages-faq": {
+      "main": [
+        {
+          "Question": "Do you work in the rain?",
+          "Answer": "No. We reschedule and call you the day before."
+        }
+      ]
+    },
+    "w-pages-news": {
+      "main": "none"
+    },
+    "w-sound-headline": {
+      "main": "outcome"
+    },
+    "w-sound-button": {
+      "main": "offer"
+    },
+    "w-sound-length": {
+      "main": "balanced"
+    },
+    "w-sound-service-lead": {
+      "main": "problem"
+    },
+    "w-sound-about": {
+      "main": "founder-first-person"
+    },
+    "w-sound-bios": {
+      "main": "friendly"
+    },
+    "w-sound-confidence": {
+      "main": "balanced"
+    },
+    "w-sound-local": {
+      "main": "suburb-heavy"
+    },
+    "w-sound-acknowledgement": {
+      "main": "standard"
+    },
+    "w-look-brand-state": {
+      "main": "logo-colours"
+    },
+    "w-look-colours": {
+      "main": "Deep green #1F4D3A with a terracotta accent #C4622D"
+    },
+    "w-look-fonts": {
+      "main": "names-only",
+      "followup": "Montserrat for headings and Lato for text"
+    },
+    "w-look-style": {
+      "main": "warm-friendly"
+    },
+    "w-look-ground": {
+      "main": "light"
+    },
+    "w-look-imagery": {
+      "main": "own-photos"
+    },
+    "w-look-sites-like": {
+      "main": [
+        {
+          "Website": "https://example.org",
+          "What you like about it": "Big photos of finished jobs"
+        }
+      ]
+    },
+    "w-look-sites-dislike": {
+      "main": "Pop-ups and chat bubbles"
+    },
+    "w-team-show": {
+      "main": "leaders"
+    },
+    "w-team-members": {
+      "main": [
+        {
+          "Name": "Dana Fielding",
+          "Role": "Owner and roofer",
+          "Qualifications or registration": "QBCC licence 1234567",
+          "Bio or three facts we can write one from": "Started the business in 2009. Grew up in Tallowood Bay. Still climbs every roof we quote."
+        }
+      ]
+    },
+    "w-proof-testimonials": {
+      "main": [
+        {
+          "Quote": "The roof looks new and they cleaned up every scrap.",
+          "Name as it should appear": "Priya, Tallowood Bay",
+          "Written permission (yes or no)": "yes"
+        }
+      ]
+    },
+    "w-proof-reviews": {
+      "main": "yes",
+      "followup": "https://g.page/tallowoodbayroofing-example"
+    },
+    "w-proof-case-studies": {
+      "main": [
+        {
+          "Customer or project": "Banksia Court duplex",
+          "The problem": "Leaking valleys after every storm",
+          "What you did": "Replaced the valley irons and repointed the ridges",
+          "The result": "Dry through the March storms"
+        }
+      ]
+    },
+    "w-search-phrases": {
+      "main": [
+        {
+          "What someone would type into Google": "roof restoration tallowood bay",
+          "Service it belongs to": "Roof restoration"
+        },
+        {
+          "What someone would type into Google": "gutter guards near me",
+          "Service it belongs to": "Gutter guards"
+        }
+      ]
+    },
+    "w-search-areas": {
+      "main": "Tallowood Bay, Coral Flats, Emu Ridge"
+    },
+    "w-search-competitors": {
+      "main": [
+        {
+          "Competitor": "Coastline Roof Co",
+          "Website": "https://coastlineroof.example.com",
+          "What they do well": "Lots of Google reviews",
+          "Where you are better": "We answer the phone"
+        }
+      ]
+    },
+    "w-search-profile": {
+      "main": "have-access",
+      "followup": "https://g.page/tallowoodbayroofing-example"
+    },
+    "w-access-domain-name": {
+      "main": "tallowoodbayroofing.example.com.au"
+    },
+    "w-access-domain": {
+      "main": "own-login"
+    },
+    "w-access-email-host": {
+      "main": "google"
+    },
+    "w-access-hosting": {
+      "main": "wordpress"
+    },
+    "w-access-google": {
+      "main": [
+        "ga4",
+        "google-ads",
+        "business-profile"
+      ]
+    },
+    "w-access-google-identity": {
+      "main": "dana.tallowood@example.com"
+    },
+    "w-access-ads-id": {
+      "main": "123 456 7890"
+    },
+    "w-access-meta": {
+      "main": [
+        "page",
+        "instagram"
+      ]
+    },
+    "w-access-previous": {
+      "main": "Yes"
+    },
+    "w-access-tools": {
+      "main": [
+        "email-marketing",
+        "payments"
+      ]
+    },
+    "w-assets-rights": {
+      "main": "all-ours"
+    },
+    "w-signoff-people": {
+      "main": [
+        {
+          "Name": "Dana Fielding",
+          "Role (approver or day to day)": "approver",
+          "Email": "tallowood.hello@example.com",
+          "Mobile": "0400-000-111"
+        }
+      ]
+    },
+    "w-signoff-turnaround": {
+      "main": "two-days"
+    },
+    "w-signoff-anything": {
+      "main": ""
+    },
+    "w-assets-video": {
+      "main": "https://youtube.com/watch?v=example-roof"
+    },
+    "w-photos-link": {
+      "main": "https://drive.google.com/drive/folders/1QrStUvWxYzAbCdEf"
+    },
+    "w-access-registrar": {
+      "main": "ventraip"
+    },
+    "w-access-domain-email": {
+      "main": "dana.tallowood@example.com"
+    },
+    "w-access-cloudflare": {
+      "main": "no"
+    },
+    "w-access-email-domain": {
+      "main": "Yes"
+    },
+    "w-access-hosting-provider": {
+      "main": "cloudways"
+    },
+    "w-access-site-admins": {
+      "main": [
+        {
+          "Name": "Sam Fielding",
+          "Login email": "sam.fielding@example.com",
+          "What they can do (owner, admin or editor)": "admin"
+        },
+        {
+          "Name": "Dana Fielding",
+          "Login email": "tallowood.hello@example.com",
+          "What they can do (owner, admin or editor)": "editor"
+        }
+      ]
+    },
+    "w-access-contacts": {
+      "main": [
+        {
+          "Name": "Sam Fielding",
+          "What they look after": "built and hosts the website",
+          "Email": "sam.fielding@example.com",
+          "Phone": "0400-000-222"
+        }
+      ]
+    },
+    "w-access-tool-email": {
+      "main": [
+        {
+          "Product": "Mailchimp",
+          "Who has the login": "Dana Fielding"
+        }
+      ]
+    },
+    "w-access-tool-payments": {
+      "main": [
+        {
+          "Product": "Xero invoices with online pay",
+          "Who has the login": "Our bookkeeper, Lou Tran"
+        }
+      ]
+    },
+    "w-link-logo": {
+      "main": "https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOp"
+    },
+    "w-link-headshots": {
+      "main": "https://drive.google.com/drive/folders/1GhIjKlMnOpQrStUv"
+    },
+    "w-link-files": {
+      "main": "https://drive.google.com/drive/folders/1WxYzAbCdEfGhIjKl"
+    }
+  }
+}

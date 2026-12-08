@@ -1,0 +1,4370 @@
+{
+  "version": "website-2026-11-30-v1",
+  "instrument": "website",
+  "voice_version": "voice-2026-10-22-v5",
+  "sections": [
+    {
+      "id": "start",
+      "title": "Start here",
+      "intro": "Five quick questions that shape the rest.",
+      "minutes": 2
+    },
+    {
+      "id": "facts",
+      "title": "Your details",
+      "intro": "The details on every page, written exactly as they should appear.",
+      "minutes": 10
+    },
+    {
+      "id": "pages",
+      "title": "Pages and services",
+      "intro": "What goes on the website.",
+      "minutes": 10
+    },
+    {
+      "id": "sound",
+      "title": "How your website should sound",
+      "intro": "Pick what sounds most like you. Every example uses one made-up business, so only the style changes.",
+      "minutes": 4
+    },
+    {
+      "id": "look",
+      "title": "Look and feel",
+      "intro": "How the website should look. Brand guidelines, if you have them, come first.",
+      "minutes": 10
+    },
+    {
+      "id": "team",
+      "title": "Your team",
+      "intro": "Who appears on the website.",
+      "minutes": 10
+    },
+    {
+      "id": "proof",
+      "title": "Proof",
+      "intro": "What customers say about you, where the law allows it.",
+      "minutes": 3
+    },
+    {
+      "id": "search",
+      "title": "Being found",
+      "intro": "The searches you want to show up in, and your competitors.",
+      "minutes": 9
+    },
+    {
+      "id": "access",
+      "title": "Accounts and access",
+      "intro": "What you already have and who owns it. We never need a password.",
+      "minutes": 15
+    },
+    {
+      "id": "assets",
+      "title": "Your files",
+      "intro": "The links you have sent, and anything still missing. Your logo and photos are asked under Look and feel, and team headshots under Your team.",
+      "minutes": 1
+    },
+    {
+      "id": "signoff",
+      "title": "Sign-off",
+      "intro": "Who approves the website, and how quickly.",
+      "minutes": 5
+    }
+  ],
+  "questions": [
+    {
+      "section": "Start here",
+      "group": "Start here",
+      "optional_step": false,
+      "code": "q_70db2e6fdab0",
+      "source_id": "w-start-site-state",
+      "prompt": "Is this a new website, or replacing your current one?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_08e512b65da7",
+          "key": "new",
+          "text": "New website"
+        },
+        {
+          "code": "opt_b7a52109f95a",
+          "key": "replace",
+          "text": "Replacing our current one"
+        },
+        {
+          "code": "opt_110e2dbe715c",
+          "key": "additional",
+          "text": "An extra website, keeping our current one"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": true,
+      "feeds": [
+        "brief.site-state"
+      ]
+    },
+    {
+      "section": "Start here",
+      "group": "Start here",
+      "optional_step": false,
+      "code": "q_65407cc968d1",
+      "source_id": "w-start-current-url",
+      "prompt": "What is your current website address?",
+      "type": "line",
+      "options": [],
+      "note": "For example kestrelandco.com.au.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "visible_when": {
+        "source_id": "w-start-site-state",
+        "main": [
+          "opt_b7a52109f95a",
+          "opt_110e2dbe715c"
+        ]
+      },
+      "required": true,
+      "feeds": [
+        "brief.current-site",
+        "seo.redirects"
+      ]
+    },
+    {
+      "section": "Start here",
+      "group": "Start here",
+      "optional_step": false,
+      "code": "q_1974d522ac5a",
+      "source_id": "w-start-keep",
+      "prompt": "What should we keep from your current website?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_b5b27f74efac",
+          "key": "wording",
+          "text": "Wording"
+        },
+        {
+          "code": "opt_6df85995b48d",
+          "key": "photos",
+          "text": "Photos"
+        },
+        {
+          "code": "opt_2c81230f9ec6",
+          "key": "posts",
+          "text": "Blog posts: paid, we move them"
+        },
+        {
+          "code": "opt_cf509f7251dd",
+          "key": "addresses",
+          "text": "Printed page addresses or QR codes"
+        },
+        {
+          "code": "opt_55d7782ba799",
+          "key": "nothing",
+          "text": "Nothing"
+        }
+      ],
+      "note": "Addresses on flyers, signs or QR codes must keep working. We point each one to its new page. Moving blog posts is paid, quoted on the scope of your project and what you ask for.",
+      "followup": "Which page addresses?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_cf509f7251dd"
+      ],
+      "exclusive_options": [
+        "opt_55d7782ba799"
+      ],
+      "visible_when": {
+        "source_id": "w-start-site-state",
+        "main": "opt_b7a52109f95a"
+      },
+      "required": false,
+      "feeds": [
+        "brief.migration",
+        "seo.redirects"
+      ]
+    },
+    {
+      "section": "Start here",
+      "group": "Start here",
+      "optional_step": false,
+      "code": "q_cf3acfb51776",
+      "source_id": "w-start-goal",
+      "prompt": "What is the main thing you want visitors to do?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_544456e5e7a8",
+          "key": "call",
+          "text": "Phone us"
+        },
+        {
+          "code": "opt_44901c286e01",
+          "key": "book",
+          "text": "Book online"
+        },
+        {
+          "code": "opt_d8d97b010224",
+          "key": "enquire",
+          "text": "Send an enquiry"
+        },
+        {
+          "code": "opt_0fc247b90375",
+          "key": "quote",
+          "text": "Ask for a quote"
+        },
+        {
+          "code": "opt_8fb5ef58ada5",
+          "key": "visit",
+          "text": "Visit us"
+        },
+        {
+          "code": "opt_0104ce729cc6",
+          "key": "buy",
+          "text": "Buy online"
+        }
+      ],
+      "note": "Every page leads to this, and the other ways to reach you still appear.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.goal",
+        "site.cta.primary"
+      ]
+    },
+    {
+      "section": "Start here",
+      "group": "Start here",
+      "optional_step": false,
+      "code": "q_caf06bcfefb7",
+      "source_id": "w-start-health",
+      "prompt": "Will the website name a registered health practitioner, such as a physio, psychologist or dentist?",
+      "type": "yn",
+      "options": [],
+      "note": "If yes, we leave testimonials and reviews off the website, because the law does not allow them.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": true,
+      "feeds": [
+        "site.compliance.health",
+        "brief.proof"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_753d99645e17",
+      "source_id": "w-facts-phone",
+      "prompt": "What phone number goes on the website?",
+      "type": "line",
+      "options": [],
+      "note": "Write it as it should appear, for example 07 5550 1234.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": true,
+      "feeds": [
+        "site.business.phone"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_b5c1d73a720d",
+      "source_id": "w-facts-public-email",
+      "prompt": "What email address goes on the website?",
+      "type": "line",
+      "options": [],
+      "note": "Write \"none\" if people should phone or use the form instead.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "site.business.email"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_0e95a09d12eb",
+      "source_id": "w-facts-enquiry-email",
+      "prompt": "Where should website enquiries be sent?",
+      "type": "line",
+      "options": [],
+      "note": "One or more email addresses. These are never shown on the website.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": true,
+      "feeds": [
+        "site.forms.recipient"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_33ff8b38c4fc",
+      "source_id": "w-facts-abn",
+      "prompt": "What is your ABN?",
+      "type": "line",
+      "options": [],
+      "note": "It goes in the footer.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "site.business.abn"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_1687840a2247",
+      "source_id": "w-facts-locations",
+      "prompt": "Where are you located?",
+      "type": "short",
+      "options": [],
+      "note": "One row per location, your main location first. Its opening days and hours come next, so leave its last box blank. Another location with different hours? Write them in its last box. No premises? Write your service base and \"by appointment\". For example: Elm Creek | 12 Banksia Road | Elm Creek QLD 4999 | (blank) | (blank).",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Location name",
+        "Street address",
+        "Suburb state postcode",
+        "Phone if different",
+        "Hours, if different from your main location"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [
+        "Hours, if different from your main location"
+      ],
+      "required": false,
+      "feeds": [
+        "site.locations"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_9788b6cb4e58",
+      "source_id": "w-facts-days",
+      "prompt": "Which days are you open?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_b7d478a7c27c",
+          "key": "mon",
+          "text": "Monday"
+        },
+        {
+          "code": "opt_5e0e3fa0cc02",
+          "key": "tue",
+          "text": "Tuesday"
+        },
+        {
+          "code": "opt_777354625189",
+          "key": "wed",
+          "text": "Wednesday"
+        },
+        {
+          "code": "opt_adbfceea6a83",
+          "key": "thu",
+          "text": "Thursday"
+        },
+        {
+          "code": "opt_361cce9744d8",
+          "key": "fri",
+          "text": "Friday"
+        },
+        {
+          "code": "opt_7817045f65f5",
+          "key": "sat",
+          "text": "Saturday"
+        },
+        {
+          "code": "opt_4b7597885216",
+          "key": "sun",
+          "text": "Sunday"
+        },
+        {
+          "code": "opt_0ec2d3215f29",
+          "key": "appointment",
+          "text": "By appointment only"
+        },
+        {
+          "code": "opt_3ab5421ebffd",
+          "key": "always",
+          "text": "Open 24 hours, every day"
+        }
+      ],
+      "note": "For your main location. Leave it blank and we leave opening hours off the website.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "exclusive_options": [
+        "opt_0ec2d3215f29",
+        "opt_3ab5421ebffd"
+      ],
+      "required": false,
+      "feeds": [
+        "site.locations[0].hours"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_a7378384c005",
+      "source_id": "w-facts-hours-mon",
+      "prompt": "Monday hours",
+      "type": "short",
+      "options": [],
+      "note": "For example 8:30am | 5pm. Closed for lunch? Add a second row, such as 8:30am | 12pm and 1pm | 5pm.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Opens",
+        "Closes"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-facts-days",
+        "main": "opt_b7d478a7c27c"
+      },
+      "required": true,
+      "feeds": [
+        "site.locations[0].hours"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_a03145a29a66",
+      "source_id": "w-facts-hours-tue",
+      "prompt": "Tuesday hours",
+      "type": "short",
+      "options": [],
+      "note": "For example 8:30am | 5pm. Closed for lunch? Add a second row, such as 8:30am | 12pm and 1pm | 5pm.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Opens",
+        "Closes"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-facts-days",
+        "main": "opt_5e0e3fa0cc02"
+      },
+      "required": true,
+      "feeds": [
+        "site.locations[0].hours"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_ba2e4f40c383",
+      "source_id": "w-facts-hours-wed",
+      "prompt": "Wednesday hours",
+      "type": "short",
+      "options": [],
+      "note": "For example 8:30am | 5pm. Closed for lunch? Add a second row, such as 8:30am | 12pm and 1pm | 5pm.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Opens",
+        "Closes"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-facts-days",
+        "main": "opt_777354625189"
+      },
+      "required": true,
+      "feeds": [
+        "site.locations[0].hours"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_4d80692bfd1b",
+      "source_id": "w-facts-hours-thu",
+      "prompt": "Thursday hours",
+      "type": "short",
+      "options": [],
+      "note": "For example 8:30am | 5pm. Closed for lunch? Add a second row, such as 8:30am | 12pm and 1pm | 5pm.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Opens",
+        "Closes"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-facts-days",
+        "main": "opt_adbfceea6a83"
+      },
+      "required": true,
+      "feeds": [
+        "site.locations[0].hours"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_8a59509931d4",
+      "source_id": "w-facts-hours-fri",
+      "prompt": "Friday hours",
+      "type": "short",
+      "options": [],
+      "note": "For example 8:30am | 5pm. Closed for lunch? Add a second row, such as 8:30am | 12pm and 1pm | 5pm.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Opens",
+        "Closes"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-facts-days",
+        "main": "opt_361cce9744d8"
+      },
+      "required": true,
+      "feeds": [
+        "site.locations[0].hours"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_793845cb93b6",
+      "source_id": "w-facts-hours-sat",
+      "prompt": "Saturday hours",
+      "type": "short",
+      "options": [],
+      "note": "For example 8:30am | 5pm. Closed for lunch? Add a second row, such as 8:30am | 12pm and 1pm | 5pm.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Opens",
+        "Closes"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-facts-days",
+        "main": "opt_7817045f65f5"
+      },
+      "required": true,
+      "feeds": [
+        "site.locations[0].hours"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_a058e7e15c42",
+      "source_id": "w-facts-hours-sun",
+      "prompt": "Sunday hours",
+      "type": "short",
+      "options": [],
+      "note": "For example 8:30am | 5pm. Closed for lunch? Add a second row, such as 8:30am | 12pm and 1pm | 5pm.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Opens",
+        "Closes"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-facts-days",
+        "main": "opt_4b7597885216"
+      },
+      "required": true,
+      "feeds": [
+        "site.locations[0].hours"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_c1731adb2314",
+      "source_id": "w-facts-booking",
+      "prompt": "How do people book?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_128bcb952ee9",
+          "key": "system",
+          "text": "Online booking system"
+        },
+        {
+          "code": "opt_f3083ffc8b72",
+          "key": "phone",
+          "text": "By phone"
+        },
+        {
+          "code": "opt_12219ae39298",
+          "key": "form",
+          "text": "Website form"
+        },
+        {
+          "code": "opt_8953dc2edc47",
+          "key": "none",
+          "text": "They do not book"
+        }
+      ],
+      "note": "Your booking link is the page customers open to choose a time.",
+      "followup": "Which system, and what is your booking link?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_128bcb952ee9"
+      ],
+      "required": false,
+      "feeds": [
+        "site.booking",
+        "site.cta.primary"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_31846e25bc4b",
+      "source_id": "w-facts-socials",
+      "prompt": "Which social media accounts should we link to?",
+      "type": "short",
+      "options": [],
+      "note": "Paste the full link for each one. Leave out accounts you no longer use.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Network",
+        "Link"
+      ],
+      "long_fields": [],
+      "required": false,
+      "feeds": [
+        "site.socials"
+      ]
+    },
+    {
+      "section": "Your details",
+      "group": "Your details",
+      "optional_step": false,
+      "code": "q_b5ff2158b416",
+      "source_id": "w-facts-policies",
+      "prompt": "Which of these policies do you already have?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_2c1d1eacc2b2",
+          "key": "privacy",
+          "text": "Privacy policy"
+        },
+        {
+          "code": "opt_6d20cd6b7ddd",
+          "key": "terms",
+          "text": "Terms and conditions"
+        },
+        {
+          "code": "opt_b81f9bd93411",
+          "key": "cancellation",
+          "text": "Cancellation or refund policy"
+        },
+        {
+          "code": "opt_f8b9e146bf4b",
+          "key": "complaints",
+          "text": "Complaints process"
+        },
+        {
+          "code": "opt_fc77fa8546c0",
+          "key": "none",
+          "text": "None of these"
+        }
+      ],
+      "note": "",
+      "followup": "Paste the web address of each one on your current website. Only have them as documents? Share them at the end of the form, under Your files.",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_2c1d1eacc2b2",
+        "opt_6d20cd6b7ddd",
+        "opt_b81f9bd93411",
+        "opt_f8b9e146bf4b"
+      ],
+      "exclusive_options": [
+        "opt_fc77fa8546c0"
+      ],
+      "required": false,
+      "feeds": [
+        "site.policies"
+      ]
+    },
+    {
+      "section": "Pages and services",
+      "group": "Pages and services",
+      "optional_step": false,
+      "code": "q_ce37787e2e02",
+      "source_id": "w-pages-set",
+      "prompt": "Which pages do you want?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_3b5c8acf004a",
+          "key": "about",
+          "text": "About"
+        },
+        {
+          "code": "opt_11b2208d3abd",
+          "key": "services",
+          "text": "Services"
+        },
+        {
+          "code": "opt_40f2e5b7d027",
+          "key": "service-pages",
+          "text": "A page for each main service"
+        },
+        {
+          "code": "opt_5c7149fe3ca2",
+          "key": "team",
+          "text": "Team"
+        },
+        {
+          "code": "opt_8ef26bc4f4a4",
+          "key": "pricing",
+          "text": "Prices"
+        },
+        {
+          "code": "opt_84f745519a78",
+          "key": "funding",
+          "text": "Ways to pay"
+        },
+        {
+          "code": "opt_2bd806498209",
+          "key": "faq",
+          "text": "FAQs"
+        },
+        {
+          "code": "opt_ff25de6f5743",
+          "key": "how-it-works",
+          "text": "What to expect"
+        },
+        {
+          "code": "opt_9d7d4fe15c42",
+          "key": "contact",
+          "text": "Contact"
+        },
+        {
+          "code": "opt_7caaf349a93b",
+          "key": "news",
+          "text": "Blog or news"
+        },
+        {
+          "code": "opt_45c04f033119",
+          "key": "gallery",
+          "text": "Gallery"
+        },
+        {
+          "code": "opt_b0ba98d694d7",
+          "key": "case-studies",
+          "text": "Case studies"
+        },
+        {
+          "code": "opt_eccb621ce90a",
+          "key": "careers",
+          "text": "Careers"
+        },
+        {
+          "code": "opt_e98e8bea0ac7",
+          "key": "other",
+          "text": "Other"
+        }
+      ],
+      "note": "The home page and a privacy page are always included.",
+      "followup": "Which other pages?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_e98e8bea0ac7"
+      ],
+      "required": false,
+      "feeds": [
+        "site.pages"
+      ]
+    },
+    {
+      "section": "Pages and services",
+      "group": "Pages and services",
+      "optional_step": false,
+      "code": "q_a323f3783de5",
+      "source_id": "w-pages-services",
+      "prompt": "What services do you offer?",
+      "type": "short",
+      "options": [],
+      "note": "One row per service, in order. The first three lead the home page. For example: First visit | A 45 minute look at what you need and the next steps | New customers | yes.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Service name",
+        "What it is in one sentence",
+        "Who it is for",
+        "Own page (yes or no)"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [
+        "What it is in one sentence",
+        "Who it is for"
+      ],
+      "required": true,
+      "feeds": [
+        "site.services"
+      ]
+    },
+    {
+      "section": "Pages and services",
+      "group": "Pages and services",
+      "optional_step": false,
+      "code": "q_d3ca9cf3a615",
+      "source_id": "w-pages-fees",
+      "prompt": "What are your prices?",
+      "type": "short",
+      "options": [],
+      "note": "One exact amount per row, no ranges. List only prices you are happy to publish. For example: First visit | Standard | $110 | 45 minutes.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Service",
+        "Item",
+        "Price including GST",
+        "Length or note"
+      ],
+      "long_fields": [
+        "Length or note"
+      ],
+      "visible_when": {
+        "source_id": "w-pages-set",
+        "main": "opt_8ef26bc4f4a4"
+      },
+      "required": false,
+      "feeds": [
+        "site.fees"
+      ]
+    },
+    {
+      "section": "Pages and services",
+      "group": "Pages and services",
+      "optional_step": false,
+      "code": "q_a50bc8717156",
+      "source_id": "w-pages-funding",
+      "prompt": "Are there other ways people can pay?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_6f1f170ecae6",
+          "key": "payment-plans",
+          "text": "Payment plans"
+        },
+        {
+          "code": "opt_00dd3f9ee562",
+          "key": "bnpl",
+          "text": "Buy now, pay later, such as Afterpay"
+        },
+        {
+          "code": "opt_6b046673fccd",
+          "key": "schemes",
+          "text": "An insurer or a government scheme"
+        },
+        {
+          "code": "opt_e1d90f6e90c8",
+          "key": "none",
+          "text": "None of these"
+        },
+        {
+          "code": "opt_d7083e9e6d35",
+          "key": "other",
+          "text": "Other"
+        }
+      ],
+      "note": "Card and cash need no answer. Tick only what you accept today.",
+      "followup": "Which ones, and any conditions? For example a health fund, NDIS, WorkCover or insurance claims.",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_6b046673fccd",
+        "opt_d7083e9e6d35"
+      ],
+      "exclusive_options": [
+        "opt_e1d90f6e90c8"
+      ],
+      "required": false,
+      "feeds": [
+        "site.funding"
+      ]
+    },
+    {
+      "section": "Pages and services",
+      "group": "Pages and services",
+      "optional_step": true,
+      "code": "q_0b61e223581a",
+      "source_id": "w-pages-faq",
+      "prompt": "Any other questions the website should answer?",
+      "type": "short",
+      "options": [],
+      "note": "We already use the questions from your brand voice questionnaire. Add any it missed, such as parking or what to bring.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Question",
+        "Answer"
+      ],
+      "long_fields": [
+        "Question",
+        "Answer"
+      ],
+      "required": false,
+      "feeds": [
+        "site.faq"
+      ]
+    },
+    {
+      "section": "Pages and services",
+      "group": "Pages and services",
+      "optional_step": false,
+      "code": "q_e30658c4a667",
+      "source_id": "w-pages-news",
+      "prompt": "Do you want a blog or news section?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_64fe5f5f5767",
+          "key": "none",
+          "text": "No"
+        },
+        {
+          "code": "opt_79a8d307ca85",
+          "key": "migrate",
+          "text": "Yes, Agency Astro moves our existing posts across: paid"
+        },
+        {
+          "code": "opt_0e5d6a1bf5ce",
+          "key": "client-writes",
+          "text": "Yes, and we write the posts"
+        },
+        {
+          "code": "opt_aad40484fb4b",
+          "key": "agency-writes",
+          "text": "Yes, and Agency Astro writes the posts: paid"
+        }
+      ],
+      "note": "Anything marked paid is extra work by Agency Astro. Paid, quoted on the scope of your project and what you ask for.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "site.pages.news",
+        "brief.content-plan"
+      ]
+    },
+    {
+      "section": "How your website should sound",
+      "group": "How your website should sound",
+      "optional_step": false,
+      "code": "q_3ced8731d2dc",
+      "source_id": "w-sound-headline",
+      "prompt": "How should the home page headline read?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_4c8731c4600a",
+          "key": "problem",
+          "text": "Name the problem"
+        },
+        {
+          "code": "opt_12aa5cd4e7de",
+          "key": "outcome",
+          "text": "Name the goal"
+        },
+        {
+          "code": "opt_7bf2be4143eb",
+          "key": "plain",
+          "text": "Say what you do and where"
+        },
+        {
+          "code": "opt_8efcb3bc071c",
+          "key": "question",
+          "text": "Ask a question"
+        }
+      ],
+      "note": "The examples use a made-up business to show the style. Your own details replace them.",
+      "followup": "",
+      "examples": [
+        [
+          "Name the problem",
+          "When something is not working, everything else takes longer. Kestrel & Co helps you work out what is going on and what to do next."
+        ],
+        [
+          "Name the goal",
+          "Get back to the things that matter to you. Kestrel & Co builds a plan around your week, and adjusts it as you go."
+        ],
+        [
+          "Say what you do and where",
+          "Kestrel & Co, on Banksia Road in Elm Creek. First visits, follow-ups and ongoing help, six days a week."
+        ],
+        [
+          "Ask a question",
+          "Not sure where to start? Book a first visit and we will talk it through and explain your options before anything else happens."
+        ]
+      ],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.sound",
+        "site.home.headline"
+      ]
+    },
+    {
+      "section": "How your website should sound",
+      "group": "How your website should sound",
+      "optional_step": false,
+      "code": "q_b04ca498dace",
+      "source_id": "w-sound-button",
+      "prompt": "What should the main button say?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_19c709d4ae86",
+          "key": "direct",
+          "text": "\"Book now\""
+        },
+        {
+          "code": "opt_d215537a52c8",
+          "key": "descriptive",
+          "text": "\"Book an appointment\""
+        },
+        {
+          "code": "opt_78d4f812fade",
+          "key": "soft",
+          "text": "\"Talk to us\""
+        },
+        {
+          "code": "opt_b6ba393ca014",
+          "key": "offer",
+          "text": "\"Get a free quote\""
+        },
+        {
+          "code": "opt_e42287e0b20f",
+          "key": "own",
+          "text": "Our own words"
+        }
+      ],
+      "note": "The examples use a made-up business to show the style. Your own details replace them. Any offer must be real, with its conditions shown.",
+      "followup": "What should it say?",
+      "examples": [
+        [
+          "\"Book now\"",
+          "Every page ends with one short button: \"Book now\"."
+        ],
+        [
+          "\"Book an appointment\"",
+          "Every page ends with \"Book an appointment\", so visitors know exactly what the click does."
+        ],
+        [
+          "\"Talk to us\"",
+          "Every page ends with \"Talk to us\", a gentler step for people still deciding."
+        ],
+        [
+          "\"Get a free quote\"",
+          "Every page ends with \"Get a free quote\", with what is free and any conditions in small print beside it."
+        ],
+        [
+          "Our own words",
+          "Your exact words go on the button on every page, for example \"Check a time\"."
+        ]
+      ],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_e42287e0b20f"
+      ],
+      "required": false,
+      "feeds": [
+        "brief.sound",
+        "site.cta.label"
+      ]
+    },
+    {
+      "section": "How your website should sound",
+      "group": "How your website should sound",
+      "optional_step": false,
+      "code": "q_b70c120f9401",
+      "source_id": "w-sound-length",
+      "prompt": "How much should each page say?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_4702f5da871b",
+          "key": "short",
+          "text": "Short"
+        },
+        {
+          "code": "opt_af8ab2973481",
+          "key": "balanced",
+          "text": "Balanced"
+        },
+        {
+          "code": "opt_20e8c13f17e9",
+          "key": "thorough",
+          "text": "Thorough"
+        }
+      ],
+      "note": "The examples use a made-up business to show the style. Your own details replace them.",
+      "followup": "",
+      "examples": [
+        [
+          "Short",
+          "Your first visit takes about 45 minutes. Book online or call 07 5550 1234."
+        ],
+        [
+          "Balanced",
+          "Your first visit takes about 45 minutes. We ask what you need and how things stand, look at the details, and explain what we find in plain words. You leave with a plan and the next steps."
+        ],
+        [
+          "Thorough",
+          "Your first visit takes about 45 minutes. We start with what made you get in touch, what has been tried already, and what you need sorted at work and at home. Then we go through the details together and explain what we find in plain words. You leave with a written plan, the next steps, and an idea of how many visits are usually involved."
+        ]
+      ],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.sound",
+        "brief.length"
+      ]
+    },
+    {
+      "section": "How your website should sound",
+      "group": "How your website should sound",
+      "optional_step": false,
+      "code": "q_ca29eaf6c37b",
+      "source_id": "w-sound-service-lead",
+      "prompt": "How should a service page start?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_3e36ac305442",
+          "key": "problem",
+          "text": "With the problem"
+        },
+        {
+          "code": "opt_752c6d8330d8",
+          "key": "process",
+          "text": "With what happens"
+        },
+        {
+          "code": "opt_0294a0e2c049",
+          "key": "outcome",
+          "text": "With the goal"
+        },
+        {
+          "code": "opt_2f8c360e9b15",
+          "key": "credentials",
+          "text": "With who does the work"
+        }
+      ],
+      "note": "The examples use a made-up business to show the style. Your own details replace them.",
+      "followup": "",
+      "examples": [
+        [
+          "With the problem",
+          "Small problems left alone can grow into bigger ones. A first visit starts by working out what may be behind yours."
+        ],
+        [
+          "With what happens",
+          "A first visit starts with a conversation, then a careful look at the details. We explain what we find and agree on a plan with you before any work begins."
+        ],
+        [
+          "With the goal",
+          "A first visit is planned around what you need to get done, whether that is a deadline, a busy season or a weekend away. Your plan is built around those goals."
+        ],
+        [
+          "With who does the work",
+          "First visits are run by our qualified team, each licensed or registered for the work they do. They keep their training up to date and review your plan with you as you go."
+        ]
+      ],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.sound",
+        "site.services"
+      ]
+    },
+    {
+      "section": "How your website should sound",
+      "group": "How your website should sound",
+      "optional_step": false,
+      "code": "q_4febb92a2f92",
+      "source_id": "w-sound-about",
+      "prompt": "How should your About page read?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_e26dca1f1248",
+          "key": "founder-first-person",
+          "text": "The founder's story, as \"I\""
+        },
+        {
+          "code": "opt_1566687459f1",
+          "key": "team-we",
+          "text": "The team, as \"we\""
+        },
+        {
+          "code": "opt_5bf6346b71d9",
+          "key": "customer-first",
+          "text": "Customers first"
+        },
+        {
+          "code": "opt_fec7e6a870b3",
+          "key": "facts",
+          "text": "Just the facts"
+        }
+      ],
+      "note": "The examples use a made-up business to show the style. Your own details replace them.",
+      "followup": "",
+      "examples": [
+        [
+          "The founder's story, as \"I\"",
+          "I opened Kestrel & Co in 2014 after ten years working for bigger firms. I wanted a business where people had time to ask questions. I still see customers four days a week."
+        ],
+        [
+          "The team, as \"we\"",
+          "We are six qualified staff and two in the front office on Banksia Road. We share notes and talk plans through together, so whoever you see knows where you are up to."
+        ],
+        [
+          "Customers first",
+          "Most people who come to us want something sorted so they can get on with their week, from a small job to a big change. Kestrel & Co was set up to help locals plan for exactly that."
+        ],
+        [
+          "Just the facts",
+          "Kestrel & Co. Open since 2014. Six qualified staff. Monday to Saturday at 12 Banksia Road, with step-free access and parking on site."
+        ]
+      ],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.sound",
+        "site.pages.about"
+      ]
+    },
+    {
+      "section": "How your website should sound",
+      "group": "How your website should sound",
+      "optional_step": false,
+      "code": "q_35915bd38491",
+      "source_id": "w-sound-confidence",
+      "prompt": "How strongly should the website sell?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_2a44da54ceba",
+          "key": "understated",
+          "text": "Understated"
+        },
+        {
+          "code": "opt_84c83a79e84d",
+          "key": "balanced",
+          "text": "Balanced"
+        },
+        {
+          "code": "opt_ef27a7c833a9",
+          "key": "bold",
+          "text": "Bold"
+        }
+      ],
+      "note": "The examples use a made-up business to show the style. Your own details replace them.",
+      "followup": "",
+      "examples": [
+        [
+          "Understated",
+          "If you are not sure whether we can help, call and we can talk it through. There is no need to book until you are ready."
+        ],
+        [
+          "Balanced",
+          "We look, explain and get to work, and you leave each visit knowing what comes next. Book online, or call if you would like to talk first."
+        ],
+        [
+          "Bold",
+          "Stop putting it off. Book your first visit today and leave with a clear plan. Appointments run six days a week."
+        ]
+      ],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.sound"
+      ]
+    },
+    {
+      "section": "How your website should sound",
+      "group": "How your website should sound",
+      "optional_step": false,
+      "code": "q_a852a7d80a3a",
+      "source_id": "w-sound-local",
+      "prompt": "How local should the website sound?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_19c47681e8b1",
+          "key": "suburb-heavy",
+          "text": "Very local"
+        },
+        {
+          "code": "opt_0fb362e08d39",
+          "key": "region",
+          "text": "Regional"
+        },
+        {
+          "code": "opt_9473b4f0cf26",
+          "key": "neutral",
+          "text": "Not local"
+        }
+      ],
+      "note": "The examples use a made-up business to show the style. Your own details replace them.",
+      "followup": "",
+      "examples": [
+        [
+          "Very local",
+          "Elm Creek's local team, on Banksia Road opposite the library. People come to us from Elm Creek, Ashby Vale and Rosewood Flat, and there is parking out the back."
+        ],
+        [
+          "Regional",
+          "Here for the whole Kestrel Valley. People come to us from right across the valley, and we are five minutes off the highway."
+        ],
+        [
+          "Not local",
+          "Friendly, practical help for people of all ages. Book online or call, and find our address and hours on the contact page."
+        ]
+      ],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.sound",
+        "seo.areas"
+      ]
+    },
+    {
+      "section": "How your website should sound",
+      "group": "How your website should sound",
+      "optional_step": false,
+      "code": "q_8c43b968b23c",
+      "source_id": "w-sound-acknowledgement",
+      "prompt": "Do you want an Acknowledgement of Country in the footer?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_af95cab284f5",
+          "key": "standard",
+          "text": "Yes, the standard wording"
+        },
+        {
+          "code": "opt_a5813e566053",
+          "key": "own-wording",
+          "text": "Yes, our own wording"
+        },
+        {
+          "code": "opt_1e3aa12b3ead",
+          "key": "none",
+          "text": "No"
+        }
+      ],
+      "note": "The examples use a made-up business to show the style. Your own details replace them.",
+      "followup": "What is your exact wording?",
+      "examples": [
+        [
+          "Yes, the standard wording",
+          "Kestrel & Co acknowledges the Traditional Custodians of the land on which we work, and pays respect to Elders past and present."
+        ],
+        [
+          "Yes, our own wording",
+          "Your words, or words agreed with your local Traditional Owners, appear in the footer exactly as you give them."
+        ],
+        [
+          "No",
+          "The footer shows your business details, policies and social links only."
+        ]
+      ],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_a5813e566053"
+      ],
+      "required": false,
+      "feeds": [
+        "brief.sound",
+        "site.footer.acknowledgement"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_c9f303cc2927",
+      "source_id": "w-look-brand-state",
+      "prompt": "What brand material do you have?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_202e97e29ae8",
+          "key": "guidelines",
+          "text": "Brand guidelines"
+        },
+        {
+          "code": "opt_1777416dbd54",
+          "key": "logo-colours",
+          "text": "A logo and colours"
+        },
+        {
+          "code": "opt_21226e15124c",
+          "key": "logo-only",
+          "text": "Just a logo"
+        },
+        {
+          "code": "opt_6a8679c5ad7a",
+          "key": "none",
+          "text": "Nothing"
+        }
+      ],
+      "note": "Brand guidelines are a document setting out your logo, colours and fonts.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brand-kit.state"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_3f16d87ef9c3",
+      "source_id": "w-link-logo",
+      "prompt": "Paste a Google Drive, Dropbox or OneDrive link to your logo.",
+      "type": "line",
+      "options": [],
+      "note": "One folder with your logo files, and your brand guidelines if you have them. The original design file is best, or a PNG at least 512px wide. Share it so anyone with the link can view it. A link that asks people to sign in counts as not sent.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "link_hosts": [
+        "drive.google.com",
+        "docs.google.com",
+        "dropbox.com",
+        "www.dropbox.com",
+        "onedrive.live.com",
+        "1drv.ms",
+        ".sharepoint.com"
+      ],
+      "link_title": "Your logo",
+      "required": true,
+      "feeds": [
+        "assets.logo",
+        "brand-kit.logo",
+        "brand-kit.guidelines"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_5cf0a4c7dcb7",
+      "source_id": "w-file-logo-none",
+      "prompt": "No logo file to send? Agency Astro can make it, as a paid extra.",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_26081be931b3",
+          "key": "small-image-only",
+          "text": "Agency Astro to redraw our logo from the small image we have: $280 ex GST",
+          "agency_action": "Paid extra, $280 ex GST: confirm the charge with the client, then redraw the logo as a vector from the best image available and send it to the client to approve before the build uses it."
+        },
+        {
+          "code": "opt_46936a6934df",
+          "key": "no-logo",
+          "text": "Agency Astro to design a logo for us: paid, quoted on the scope of the project",
+          "agency_action": "Paid extra, price to be quoted: brand work is needed before the build, so scope and quote a logo design with the client and get the cost approved first."
+        }
+      ],
+      "note": "Both options are paid extras on top of your website. A redraw is $280 ex GST. A new logo is quoted once we know the scope. Nothing starts until you have approved the cost.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "fallback_for": "w-link-logo",
+      "required": false,
+      "feeds": [
+        "assets.logo",
+        "brand-kit.logo"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_32a5c2cb39b9",
+      "source_id": "w-look-colours",
+      "prompt": "What are your brand colours?",
+      "type": "short",
+      "options": [],
+      "note": "Give your main colour and an accent, as hex codes such as #1F4E5A if you know them. Otherwise describe them, such as \"the navy on our sign\".",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brand-kit.color"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_3502ff0ac224",
+      "source_id": "w-look-fonts",
+      "prompt": "Which fonts do you use?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_80aaef7c9ea0",
+          "key": "licensed-files",
+          "text": "A paid font, with its files and licence"
+        },
+        {
+          "code": "opt_e80d482b0bf1",
+          "key": "names-only",
+          "text": "Font names only, no files or licence"
+        },
+        {
+          "code": "opt_eca099ea22de",
+          "key": "theme-fonts",
+          "text": "No set fonts"
+        }
+      ],
+      "note": "A paid font needs its files and its website licence: choose it and we ask for a link to them. Otherwise we use a free Google font, which has an open licence.",
+      "followup": "Which fonts?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_80aaef7c9ea0",
+        "opt_e80d482b0bf1"
+      ],
+      "required": false,
+      "feeds": [
+        "brand-kit.font"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_d93b4e551ac1",
+      "source_id": "w-link-fonts",
+      "prompt": "Paste a Google Drive, Dropbox or OneDrive link to your font files and licence.",
+      "type": "line",
+      "options": [],
+      "note": "One folder with the font files and the licence showing it covers website use. Without the licence we cannot use the font. No link? Change your fonts answer to a free Google font. Share it so anyone with the link can view it. A link that asks people to sign in counts as not sent.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "visible_when": {
+        "source_id": "w-look-fonts",
+        "main": "opt_80aaef7c9ea0"
+      },
+      "link_hosts": [
+        "drive.google.com",
+        "docs.google.com",
+        "dropbox.com",
+        "www.dropbox.com",
+        "onedrive.live.com",
+        "1drv.ms",
+        ".sharepoint.com"
+      ],
+      "link_title": "Font files and licence",
+      "required": true,
+      "feeds": [
+        "brand-kit.font.files",
+        "brand-kit.font.licence"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_f7c5f02532d3",
+      "source_id": "w-look-style",
+      "prompt": "Which style suits you best?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_ee31743e240e",
+          "key": "clean-minimal",
+          "text": "Clean and minimal",
+          "example_image": "/website-styles/clean-minimal.jpg",
+          "example_url": "https://roofpro-theme.vercel.app/",
+          "example_theme": "RoofPro"
+        },
+        {
+          "code": "opt_af6c290bda1f",
+          "key": "warm-friendly",
+          "text": "Warm and friendly",
+          "example_image": "/website-styles/warm-friendly.jpg",
+          "example_url": "https://mindblossom-astro-theme.vercel.app/",
+          "example_theme": "MindBlossom"
+        },
+        {
+          "code": "opt_53931a2a2bea",
+          "key": "bold-energetic",
+          "text": "Bold and energetic",
+          "example_image": "/website-styles/bold-energetic.jpg",
+          "example_url": "https://nivora-astro-theme.vercel.app/",
+          "example_theme": "Nivora"
+        },
+        {
+          "code": "opt_28148b66f058",
+          "key": "premium-refined",
+          "text": "Premium and refined",
+          "example_image": "/website-styles/premium-refined.jpg",
+          "example_url": "https://atrecxa-astro.vercel.app/",
+          "example_theme": "Atrecxa"
+        },
+        {
+          "code": "opt_70dd9df9d26c",
+          "key": "earthy-natural",
+          "text": "Earthy and natural",
+          "example_image": "/website-styles/earthy-natural.jpg",
+          "example_url": "https://lawnpro-astro-theme.vercel.app/",
+          "example_theme": "LawnPro"
+        }
+      ],
+      "note": "Each picture is a real website in that style; open it to look around. Your own colours, logo and photos still apply.",
+      "followup": "",
+      "examples": [
+        [
+          "Clean and minimal",
+          "Lots of white space\nOne brand colour, used sparingly\nSimple modern type\nBright, uncluttered photos\nCalm pages, quick to scan"
+        ],
+        [
+          "Warm and friendly",
+          "Soft, warm colours like cream and terracotta\nFriendly, rounded type\nPhotos in natural light\nPeople talking and smiling\nFeels like a welcoming front room"
+        ],
+        [
+          "Bold and energetic",
+          "Strong blocks of colour\nBig, heavy headings\nHigh contrast\nTightly cropped photos, full of movement\nSections change colour as you scroll"
+        ],
+        [
+          "Premium and refined",
+          "Deep, restrained colours with one fine accent\nElegant serif headings\nGenerous margins\nCarefully lit, uncluttered photos\nFeels considered and unhurried"
+        ],
+        [
+          "Earthy and natural",
+          "Greens, browns and stone tones\nLightly textured backgrounds\nRelaxed type\nDaylight photos of plants, timber and the outdoors\nFeels grounded"
+        ]
+      ],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.look",
+        "brand-kit.style"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_7ec6b208f945",
+      "source_id": "w-look-ground",
+      "prompt": "Should the website be light or dark?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_ee9f741bc4d9",
+          "key": "light",
+          "text": "Mostly light"
+        },
+        {
+          "code": "opt_12dfeb7003b9",
+          "key": "dark",
+          "text": "Mostly dark"
+        },
+        {
+          "code": "opt_93816e4a375f",
+          "key": "mix",
+          "text": "A mix"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.look",
+        "brand-kit.ground"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_3e6c8022f4ef",
+      "source_id": "w-look-imagery",
+      "prompt": "Where will your photos come from?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_b5cd46b88bb2",
+          "key": "own-photos",
+          "text": "Our own photos"
+        },
+        {
+          "code": "opt_fc5504fc0af5",
+          "key": "agency-shoot",
+          "text": "A photo shoot by Agency Astro (paid, packages from $880 ex GST)"
+        },
+        {
+          "code": "opt_21b50697485a",
+          "key": "mix",
+          "text": "A mix of ours and a paid Agency Astro shoot"
+        },
+        {
+          "code": "opt_6d0addc616dc",
+          "key": "stock",
+          "text": "Licensed stock photos, sourced by Agency Astro: paid"
+        }
+      ],
+      "note": "Real photos of your people and place usually work better than stock. Licensed stock is paid, quoted on the scope of your project and what you ask for. Choosing a shoot or stock and have a few photos anyway? Share them at the end of the form, under Your files.",
+      "followup": "Any limits on stock photos?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_6d0addc616dc"
+      ],
+      "required": true,
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_f7eb83a31d33",
+      "source_id": "w-photos-link",
+      "prompt": "Paste a Google Drive, Dropbox or OneDrive link to your photos.",
+      "type": "line",
+      "options": [],
+      "note": "One folder with photos of your place, your people and your work, and any for your service pages. Chose a mix? Share the photos you already have; the shoot covers the rest. Get permission from anyone who can be identified. Share it so anyone with the link can view it. A link that asks people to sign in counts as not sent.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "visible_when": {
+        "source_id": "w-look-imagery",
+        "main": [
+          "opt_b5cd46b88bb2",
+          "opt_21b50697485a"
+        ]
+      },
+      "link_hosts": [
+        "drive.google.com",
+        "docs.google.com",
+        "dropbox.com",
+        "www.dropbox.com",
+        "onedrive.live.com",
+        "1drv.ms",
+        ".sharepoint.com"
+      ],
+      "link_title": "Your photos",
+      "required": true,
+      "feeds": [
+        "assets.photos",
+        "site.media.photos",
+        "site.services[].photos"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_3cd1d5e0c86f",
+      "source_id": "w-assets-video",
+      "prompt": "Any videos for the website?",
+      "type": "line",
+      "options": [],
+      "note": "Paste YouTube or Vimeo links, separated by commas.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "site.media.video"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_869b6a4befc6",
+      "source_id": "w-look-sites-like",
+      "prompt": "Which websites do you like?",
+      "type": "short",
+      "options": [],
+      "note": "Aim for three, from any industry.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Website",
+        "What you like about it"
+      ],
+      "long_fields": [
+        "What you like about it"
+      ],
+      "required": false,
+      "feeds": [
+        "brief.look.references"
+      ]
+    },
+    {
+      "section": "Look and feel",
+      "group": "Look and feel",
+      "optional_step": false,
+      "code": "q_89faa5abf1fb",
+      "source_id": "w-look-sites-dislike",
+      "prompt": "Is there anything you do not want on your website?",
+      "type": "short",
+      "options": [],
+      "note": "For example pop-ups, video that plays by itself, or stock photos of handshakes.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.look.avoid"
+      ]
+    },
+    {
+      "section": "Your team",
+      "group": "Your team",
+      "optional_step": false,
+      "code": "q_936ef8ebf7d8",
+      "source_id": "w-team-show",
+      "prompt": "Do you want your team on the website?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_112adff049c1",
+          "key": "everyone",
+          "text": "Yes"
+        },
+        {
+          "code": "opt_47050179cc6d",
+          "key": "leaders",
+          "text": "Leaders only"
+        },
+        {
+          "code": "opt_9c3167d9d965",
+          "key": "no-people",
+          "text": "No"
+        }
+      ],
+      "note": "Choosing No removes the team from every page.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "site.team",
+        "site.pages.team"
+      ]
+    },
+    {
+      "section": "Your team",
+      "group": "Your team",
+      "optional_step": false,
+      "code": "q_bccf9bcaf732",
+      "source_id": "w-sound-bios",
+      "prompt": "How should team bios read?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_c5875d5db48c",
+          "key": "formal",
+          "text": "Formal"
+        },
+        {
+          "code": "opt_a25ec8766b24",
+          "key": "friendly",
+          "text": "Friendly"
+        },
+        {
+          "code": "opt_07ce6c787aec",
+          "key": "first-person",
+          "text": "In their own words"
+        },
+        {
+          "code": "opt_089d235e5ff2",
+          "key": "name-role-only",
+          "text": "Name and role only"
+        }
+      ],
+      "note": "The examples use a made-up business to show the style. Your own details replace them.",
+      "followup": "",
+      "examples": [
+        [
+          "Formal",
+          "Sarah Nguyen joined Kestrel & Co in 2018 and holds the qualifications and licence her role requires. She has worked in her field since 2012, with a particular interest in helping people plan ahead."
+        ],
+        [
+          "Friendly",
+          "Sarah has been part of the Kestrel & Co team since 2018. Outside work you will find her on the netball court or walking her kelpie, Max."
+        ],
+        [
+          "In their own words",
+          "I'm Sarah, and I've been at Kestrel & Co since 2018. I like to explain things clearly and make sure your plan fits your real week."
+        ],
+        [
+          "Name and role only",
+          "Sarah Nguyen, Team leader. Qualified since 2012."
+        ]
+      ],
+      "needs_rewording": false,
+      "visible_when": {
+        "source_id": "w-team-show",
+        "main": [
+          "opt_112adff049c1",
+          "opt_47050179cc6d"
+        ]
+      },
+      "required": false,
+      "feeds": [
+        "brief.sound",
+        "site.team"
+      ]
+    },
+    {
+      "section": "Your team",
+      "group": "Your team",
+      "optional_step": false,
+      "code": "q_e0fe528a3411",
+      "source_id": "w-team-members",
+      "prompt": "Who is on your team?",
+      "type": "short",
+      "options": [],
+      "note": "One row per person, in order. Write qualifications, licences and registration exactly as held. For example: Sarah Nguyen | Team leader | Diploma, licensed since 2012 | Joined 2018, plays netball.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Name",
+        "Role",
+        "Qualifications or registration",
+        "Bio or three facts we can write one from"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [
+        "Qualifications or registration",
+        "Bio or three facts we can write one from"
+      ],
+      "visible_when": {
+        "source_id": "w-team-show",
+        "main": [
+          "opt_112adff049c1",
+          "opt_47050179cc6d"
+        ]
+      },
+      "required": true,
+      "feeds": [
+        "site.team",
+        "assets.headshots"
+      ]
+    },
+    {
+      "section": "Your team",
+      "group": "Your team",
+      "optional_step": false,
+      "code": "q_a1f6f4af979f",
+      "source_id": "w-link-headshots",
+      "prompt": "Paste a Google Drive, Dropbox or OneDrive link to your team headshots.",
+      "type": "line",
+      "options": [],
+      "note": "One photo per person, named to match their team row, such as sarah-nguyen.jpg. Same background and framing for everyone. Share it so anyone with the link can view it. A link that asks people to sign in counts as not sent.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "visible_when": {
+        "source_id": "w-team-show",
+        "main": [
+          "opt_112adff049c1",
+          "opt_47050179cc6d"
+        ]
+      },
+      "link_hosts": [
+        "drive.google.com",
+        "docs.google.com",
+        "dropbox.com",
+        "www.dropbox.com",
+        "onedrive.live.com",
+        "1drv.ms",
+        ".sharepoint.com"
+      ],
+      "link_title": "Team headshots",
+      "required": true,
+      "feeds": [
+        "site.team[].photo",
+        "assets.headshots"
+      ]
+    },
+    {
+      "section": "Your team",
+      "group": "Your team",
+      "optional_step": false,
+      "code": "q_dfaf6b1a752b",
+      "source_id": "w-file-headshots-none",
+      "prompt": "No headshots to send? Agency Astro can take them, as a paid extra.",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_a86c18435803",
+          "key": "agency-shoot",
+          "text": "Agency Astro to photograph the team: paid, packages from $880 ex GST",
+          "agency_action": "Paid extra, price to be quoted on scope (photography packages from $880 ex GST): if a shoot is already in the client's package use it, otherwise scope, quote and get the cost approved before booking. Take a headshot of every shown team member, named firstname-lastname."
+        },
+        {
+          "code": "opt_91e494ddad9b",
+          "key": "no-photos-of-people",
+          "text": "No photos of people",
+          "agency_action": "Write the bios without portraits and lay out the team page without photos."
+        }
+      ],
+      "note": "A shoot by Agency Astro is a paid extra. The price depends on the scope of the project, with photography packages starting from $880 ex GST. Nothing is booked until you have approved the cost.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "visible_when": {
+        "source_id": "w-team-show",
+        "main": [
+          "opt_112adff049c1",
+          "opt_47050179cc6d"
+        ]
+      },
+      "fallback_for": "w-link-headshots",
+      "required": false,
+      "feeds": [
+        "site.team",
+        "assets.headshots"
+      ]
+    },
+    {
+      "section": "Proof",
+      "group": "Proof",
+      "optional_step": false,
+      "code": "q_9ccf174222f3",
+      "source_id": "w-proof-testimonials",
+      "prompt": "Which customer quotes can we use?",
+      "type": "short",
+      "options": [],
+      "note": "Copy each quote word for word. We publish only those with written permission. For example: Easy to book and everything was explained | Jo M., Ashby Vale | yes.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Quote",
+        "Name as it should appear",
+        "Written permission (yes or no)"
+      ],
+      "long_fields": [
+        "Quote"
+      ],
+      "visible_when": {
+        "source_id": "w-start-health",
+        "main": "No"
+      },
+      "required": false,
+      "feeds": [
+        "site.testimonials"
+      ]
+    },
+    {
+      "section": "Proof",
+      "group": "Proof",
+      "optional_step": false,
+      "code": "q_d8c25ace6b83",
+      "source_id": "w-proof-reviews",
+      "prompt": "Do you want your Google reviews on the website?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_9e422313aa59",
+          "key": "yes",
+          "text": "Yes"
+        },
+        {
+          "code": "opt_ed9a3d71d390",
+          "key": "no",
+          "text": "No"
+        }
+      ],
+      "note": "",
+      "followup": "What is your Google Business Profile link?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_9e422313aa59"
+      ],
+      "visible_when": {
+        "source_id": "w-start-health",
+        "main": "No"
+      },
+      "required": false,
+      "feeds": [
+        "site.reviews"
+      ]
+    },
+    {
+      "section": "Proof",
+      "group": "Proof",
+      "optional_step": false,
+      "code": "q_cc150a8dd698",
+      "source_id": "w-proof-case-studies",
+      "prompt": "Which projects or customer stories should we feature?",
+      "type": "short",
+      "options": [],
+      "note": "Get permission from anyone who can be identified. Health businesses: describe the work, not a patient's result.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Customer or project",
+        "The problem",
+        "What you did",
+        "The result"
+      ],
+      "long_fields": [
+        "The problem",
+        "What you did",
+        "The result"
+      ],
+      "visible_when": {
+        "source_id": "w-pages-set",
+        "main": "opt_b0ba98d694d7"
+      },
+      "required": false,
+      "feeds": [
+        "site.case-studies"
+      ]
+    },
+    {
+      "section": "Being found",
+      "group": "Being found",
+      "optional_step": false,
+      "code": "q_559502b94da1",
+      "source_id": "w-search-phrases",
+      "prompt": "What would someone type into Google to find you?",
+      "type": "short",
+      "options": [],
+      "note": "Up to ten, in your customers' words. For example: open saturday elm creek | First visit.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "What someone would type into Google",
+        "Service it belongs to"
+      ],
+      "long_fields": [],
+      "required": false,
+      "feeds": [
+        "seo.phrases"
+      ]
+    },
+    {
+      "section": "Being found",
+      "group": "Being found",
+      "optional_step": false,
+      "code": "q_d08bc50b6a5c",
+      "source_id": "w-search-areas",
+      "prompt": "Which suburbs or towns matter most to you?",
+      "type": "short",
+      "options": [],
+      "note": "Most important first, for example: Elm Creek, Ashby Vale, Rosewood Flat.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "seo.areas",
+        "site.service-area"
+      ]
+    },
+    {
+      "section": "Being found",
+      "group": "Being found",
+      "optional_step": false,
+      "code": "q_39d320512097",
+      "source_id": "w-search-competitors",
+      "prompt": "Who are your main competitors?",
+      "type": "short",
+      "options": [],
+      "note": "Three to five. This stays with us and is never published.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Competitor",
+        "Website",
+        "What they do well",
+        "Where you are better"
+      ],
+      "long_fields": [
+        "What they do well",
+        "Where you are better"
+      ],
+      "required": false,
+      "feeds": [
+        "seo.competitors"
+      ]
+    },
+    {
+      "section": "Being found",
+      "group": "Being found",
+      "optional_step": false,
+      "code": "q_72f7258a0548",
+      "source_id": "w-search-profile",
+      "prompt": "Do you have a Google Business Profile?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_0a2197665dec",
+          "key": "have-access",
+          "text": "Yes, and we can log in"
+        },
+        {
+          "code": "opt_584e2b1dc063",
+          "key": "exists-no-access",
+          "text": "Yes, but we cannot log in"
+        },
+        {
+          "code": "opt_3c78b0f03828",
+          "key": "none",
+          "text": "No"
+        },
+        {
+          "code": "opt_a6bd127d21c3",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "This is your listing on Google Maps.",
+      "followup": "What is the link to it?",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "seo.business-profile",
+        "access.google"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_2855db02b4f3",
+      "source_id": "w-access-domain-name",
+      "prompt": "What is your website address?",
+      "type": "line",
+      "options": [],
+      "note": "For example kestrelandco.com.au. Need a new one? Write the one you want.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": true,
+      "feeds": [
+        "access.domain",
+        "site.domain"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_d818351d16d4",
+      "source_id": "w-access-domain",
+      "prompt": "Who controls your website address?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_68784da6fd08",
+          "key": "own-login",
+          "text": "We do"
+        },
+        {
+          "code": "opt_fdf3e5b1dd22",
+          "key": "someone-else",
+          "text": "Someone else"
+        },
+        {
+          "code": "opt_910e2ca92e22",
+          "key": "need-one",
+          "text": "We need a new one"
+        },
+        {
+          "code": "opt_e74f4b8af291",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "Not sure, or someone else? Near the end of this section we ask who would know.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": true,
+      "feeds": [
+        "access.domain"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_2d2b1b31da21",
+      "source_id": "w-access-registrant",
+      "prompt": "Who should the new website address be registered to?",
+      "type": "short",
+      "options": [],
+      "note": "The address will belong to your business, not Agency Astro. The company that registers it emails this contact to confirm, so use an inbox you already check. Use the same ABN as under \"Your details\". Your business pays the address's yearly fee. For example, for Kestrel & Co: 12 345 678 901 | Sarah Nguyen | sarah.nguyen@example.com | +61 491 570 156 | Unit 12, Banksia Road, Elm Creek QLD 4999.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "ABN",
+        "Contact name",
+        "Email",
+        "Mobile",
+        "Postal address"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-access-domain",
+        "main": "opt_910e2ca92e22"
+      },
+      "required": true,
+      "feeds": [
+        "access.domain",
+        "access.registrant"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_c3170e206c66",
+      "source_id": "w-access-registrar",
+      "prompt": "Which company is your website address registered with?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_b8d1ec76de0b",
+          "key": "godaddy",
+          "text": "GoDaddy"
+        },
+        {
+          "code": "opt_17841ffcd1ec",
+          "key": "ventraip",
+          "text": "VentraIP"
+        },
+        {
+          "code": "opt_316d0c220132",
+          "key": "crazy-domains",
+          "text": "Crazy Domains"
+        },
+        {
+          "code": "opt_dbd97fd7dd39",
+          "key": "namecheap",
+          "text": "Namecheap"
+        },
+        {
+          "code": "opt_0762b2a057a9",
+          "key": "squarespace",
+          "text": "Squarespace (formerly Google Domains)"
+        },
+        {
+          "code": "opt_1895e5da4f51",
+          "key": "netregistry",
+          "text": "Netregistry"
+        },
+        {
+          "code": "opt_0fbc7b05ddc5",
+          "key": "cloudflare",
+          "text": "Cloudflare"
+        },
+        {
+          "code": "opt_90ce039cb17d",
+          "key": "other",
+          "text": "Other"
+        },
+        {
+          "code": "opt_2759373b632d",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "It is the company that sends your renewal reminders. Not sure, or someone else? Near the end of this section we ask who would know.",
+      "followup": "Which company?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_90ce039cb17d"
+      ],
+      "visible_when": {
+        "source_id": "w-access-domain",
+        "main": [
+          "opt_68784da6fd08",
+          "opt_fdf3e5b1dd22",
+          "opt_e74f4b8af291"
+        ]
+      },
+      "required": false,
+      "feeds": [
+        "access.domain",
+        "access.dns"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_2389a37ef002",
+      "source_id": "w-access-domain-email",
+      "prompt": "What email address is that account under?",
+      "type": "line",
+      "options": [],
+      "note": "The login email only. Never send a password.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "visible_when": {
+        "source_id": "w-access-domain",
+        "main": "opt_68784da6fd08"
+      },
+      "required": true,
+      "feeds": [
+        "access.domain"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_3b6f05c565e8",
+      "source_id": "w-access-cloudflare",
+      "prompt": "Do you use Cloudflare?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_3a60b0adf612",
+          "key": "yes",
+          "text": "Yes"
+        },
+        {
+          "code": "opt_b25b2ea3ddd5",
+          "key": "no",
+          "text": "No"
+        },
+        {
+          "code": "opt_7c843d9429f9",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "Cloudflare is a service some websites sit behind for speed and security, and we need it to move yours without downtime. Not sure, or someone else? Near the end of this section we ask who would know.",
+      "followup": "What email address is the Cloudflare account under?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_3a60b0adf612"
+      ],
+      "visible_when": {
+        "source_id": "w-access-domain",
+        "main": [
+          "opt_68784da6fd08",
+          "opt_fdf3e5b1dd22",
+          "opt_e74f4b8af291"
+        ]
+      },
+      "required": false,
+      "feeds": [
+        "access.dns",
+        "access.hosting"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_c0fe530b4672",
+      "source_id": "w-access-email-host",
+      "prompt": "Who provides your business email?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_aa1a2f493739",
+          "key": "google",
+          "text": "Google (Gmail)"
+        },
+        {
+          "code": "opt_8507091140a7",
+          "key": "microsoft",
+          "text": "Microsoft (Outlook)"
+        },
+        {
+          "code": "opt_d494a0b29231",
+          "key": "web-host",
+          "text": "Our website host"
+        },
+        {
+          "code": "opt_695116955a9a",
+          "key": "other",
+          "text": "Someone else"
+        },
+        {
+          "code": "opt_df3bb6fc1ac2",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "We ask so your email keeps working when your website address moves. Not sure, or someone else? Near the end of this section we ask who would know.",
+      "followup": "Who provides it?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_695116955a9a"
+      ],
+      "required": false,
+      "feeds": [
+        "access.email",
+        "access.dns"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_59d42d71695e",
+      "source_id": "w-access-email-domain",
+      "prompt": "Do your email addresses use your website address, ending in @yourbusiness.com.au?",
+      "type": "yn",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "access.email",
+        "access.dns"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_d1cbfc148d89",
+      "source_id": "w-access-hosting",
+      "prompt": "What is your current website built on?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_99479b0fc273",
+          "key": "wordpress",
+          "text": "WordPress"
+        },
+        {
+          "code": "opt_f0c71c349e2c",
+          "key": "wix",
+          "text": "Wix"
+        },
+        {
+          "code": "opt_96554b64cf15",
+          "key": "squarespace",
+          "text": "Squarespace"
+        },
+        {
+          "code": "opt_93f7afec2949",
+          "key": "shopify",
+          "text": "Shopify"
+        },
+        {
+          "code": "opt_619c8edd34ff",
+          "key": "webflow",
+          "text": "Webflow"
+        },
+        {
+          "code": "opt_89416156c244",
+          "key": "other",
+          "text": "Something else"
+        },
+        {
+          "code": "opt_177404863a35",
+          "key": "none",
+          "text": "No current website"
+        },
+        {
+          "code": "opt_ec036f5f7ba7",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "Not sure, or someone else? Near the end of this section we ask who would know.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_89416156c244"
+      ],
+      "visible_when": {
+        "source_id": "w-start-site-state",
+        "main": [
+          "opt_b7a52109f95a",
+          "opt_110e2dbe715c"
+        ]
+      },
+      "required": false,
+      "feeds": [
+        "access.hosting",
+        "brief.migration"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_397cb6d2449a",
+      "source_id": "w-access-hosting-provider",
+      "prompt": "Who hosts your current website?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_3eaa007964d4",
+          "key": "cloudways",
+          "text": "Cloudways"
+        },
+        {
+          "code": "opt_2af754c0704b",
+          "key": "siteground",
+          "text": "SiteGround"
+        },
+        {
+          "code": "opt_1b34317c4328",
+          "key": "wp-engine",
+          "text": "WP Engine"
+        },
+        {
+          "code": "opt_9b89b5a0e09f",
+          "key": "godaddy",
+          "text": "GoDaddy"
+        },
+        {
+          "code": "opt_195c65632401",
+          "key": "ventraip",
+          "text": "VentraIP"
+        },
+        {
+          "code": "opt_5317b9409416",
+          "key": "crazy-domains",
+          "text": "Crazy Domains"
+        },
+        {
+          "code": "opt_3b4f2ac2c7e7",
+          "key": "other",
+          "text": "Other"
+        },
+        {
+          "code": "opt_415dd1043b6e",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "The company you pay to keep the website online. Not sure, or someone else? Near the end of this section we ask who would know.",
+      "followup": "Which company?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_3b4f2ac2c7e7"
+      ],
+      "visible_when": {
+        "source_id": "w-access-hosting",
+        "main": [
+          "opt_99479b0fc273",
+          "opt_89416156c244"
+        ]
+      },
+      "required": false,
+      "feeds": [
+        "access.hosting"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_3b4201b70639",
+      "source_id": "w-access-site-admins",
+      "prompt": "Who can log in to your current website?",
+      "type": "short",
+      "options": [],
+      "note": "Login emails only, never a password. If nobody knows, write \"nobody knows\" as the name.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Name",
+        "Login email",
+        "What they can do (owner, admin or editor)"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-access-hosting",
+        "main": [
+          "opt_99479b0fc273",
+          "opt_f0c71c349e2c",
+          "opt_96554b64cf15",
+          "opt_93f7afec2949",
+          "opt_619c8edd34ff",
+          "opt_89416156c244",
+          "opt_ec036f5f7ba7"
+        ]
+      },
+      "required": false,
+      "feeds": [
+        "access.hosting",
+        "access.contacts"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_064b980d6d59",
+      "source_id": "w-access-google",
+      "prompt": "Which of these do you already have?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_acd302f6eeab",
+          "key": "ga4",
+          "text": "Google Analytics"
+        },
+        {
+          "code": "opt_dde4c9535ede",
+          "key": "gtm",
+          "text": "Google Tag Manager"
+        },
+        {
+          "code": "opt_6d8688edc299",
+          "key": "search-console",
+          "text": "Google Search Console"
+        },
+        {
+          "code": "opt_3bfd015e07c3",
+          "key": "google-ads",
+          "text": "Google Ads"
+        },
+        {
+          "code": "opt_a151768d2259",
+          "key": "business-profile",
+          "text": "Google Business Profile"
+        },
+        {
+          "code": "opt_5cc7a573da8c",
+          "key": "clarity",
+          "text": "Microsoft Clarity"
+        },
+        {
+          "code": "opt_51b354d2f641",
+          "key": "none",
+          "text": "None of these"
+        },
+        {
+          "code": "opt_9fe357314ae7",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "Analytics counts visitors, Tag Manager holds tracking codes, Search Console shows how you appear in Google, and Clarity shows how people use the website. Not sure, or someone else? Near the end of this section we ask who would know.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "exclusive_options": [
+        "opt_51b354d2f641",
+        "opt_9fe357314ae7"
+      ],
+      "required": false,
+      "feeds": [
+        "access.google",
+        "site.measurement"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_19ea34e82beb",
+      "source_id": "w-access-google-identity",
+      "prompt": "Which Google account manages them?",
+      "type": "line",
+      "options": [],
+      "note": "The email address you sign in with, or \"none\". Never send a password.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "access.google"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_b691ffc6b970",
+      "source_id": "w-access-ads-id",
+      "prompt": "What is your Google Ads customer ID?",
+      "type": "line",
+      "options": [],
+      "note": "Ten digits, written like 123-456-7890.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "visible_when": {
+        "source_id": "w-access-google",
+        "main": "opt_3bfd015e07c3"
+      },
+      "required": false,
+      "feeds": [
+        "access.google",
+        "site.measurement"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_9d89aae7d43a",
+      "source_id": "w-access-meta",
+      "prompt": "Which Facebook and Instagram accounts do you have?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_ea5adaa1ec50",
+          "key": "page",
+          "text": "Facebook Page"
+        },
+        {
+          "code": "opt_e4beac3b8f7b",
+          "key": "instagram",
+          "text": "Instagram business account"
+        },
+        {
+          "code": "opt_0d8380f86f17",
+          "key": "business-portfolio",
+          "text": "Meta Business Portfolio or Business Manager"
+        },
+        {
+          "code": "opt_e167ea6ade3b",
+          "key": "ad-account",
+          "text": "Meta ad account"
+        },
+        {
+          "code": "opt_8bee9d62e4bf",
+          "key": "pixel",
+          "text": "Meta Pixel"
+        },
+        {
+          "code": "opt_e6a60d5d6593",
+          "key": "none",
+          "text": "None of these"
+        },
+        {
+          "code": "opt_c480560abf83",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "The Meta Pixel is the code that measures your ads on a website. Not sure, or someone else? Near the end of this section we ask who would know.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "exclusive_options": [
+        "opt_e6a60d5d6593",
+        "opt_c480560abf83"
+      ],
+      "required": false,
+      "feeds": [
+        "access.meta",
+        "site.measurement"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_db9072d41ba2",
+      "source_id": "w-access-previous",
+      "prompt": "Does anyone else hold or know any of these logins?",
+      "type": "yn",
+      "options": [],
+      "note": "Answer Yes if you chose \"Someone else\" or \"Not sure\" for any question in this section.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "access.contacts"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_bc883694afb8",
+      "source_id": "w-access-contacts",
+      "prompt": "Who are they?",
+      "type": "short",
+      "options": [],
+      "note": "The previous agency, web developer, IT person or staff member who would know. We contact them to arrange the handover.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Name",
+        "What they look after",
+        "Email",
+        "Phone"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [
+        "What they look after"
+      ],
+      "visible_when": {
+        "source_id": "w-access-previous",
+        "main": "Yes"
+      },
+      "required": true,
+      "feeds": [
+        "access.contacts"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_853c6ad1fef0",
+      "source_id": "w-access-tools",
+      "prompt": "What should the website connect to?",
+      "type": "tick",
+      "options": [
+        {
+          "code": "opt_ebba308183fe",
+          "key": "booking",
+          "text": "Online booking"
+        },
+        {
+          "code": "opt_0e5ade6c5663",
+          "key": "crm",
+          "text": "Customer database (CRM)"
+        },
+        {
+          "code": "opt_5147284b1b80",
+          "key": "email-marketing",
+          "text": "Email newsletters"
+        },
+        {
+          "code": "opt_f44db6b8074e",
+          "key": "payments",
+          "text": "Online payments"
+        },
+        {
+          "code": "opt_6ed6efcb55b0",
+          "key": "chat",
+          "text": "Live chat"
+        },
+        {
+          "code": "opt_3baf0b77ea2f",
+          "key": "business-software",
+          "text": "Business software, such as job, client or practice management"
+        },
+        {
+          "code": "opt_9a535af33f43",
+          "key": "none",
+          "text": "Nothing"
+        },
+        {
+          "code": "opt_eab5ce92af2a",
+          "key": "other",
+          "text": "Something else"
+        }
+      ],
+      "note": "Connecting a tool you already have is part of your website. Setting up a tool you do not have yet is paid, quoted on the scope of your project and what you ask for.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "exclusive_options": [
+        "opt_9a535af33f43"
+      ],
+      "required": false,
+      "feeds": [
+        "access.tools",
+        "site.integrations"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_aae8563e73b5",
+      "source_id": "w-access-tool-booking",
+      "prompt": "Which booking system?",
+      "type": "short",
+      "options": [],
+      "note": "Skip this if you named it under \"How do people book?\". For example: Calendly | Our office manager.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Product",
+        "Who has the login"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-access-tools",
+        "main": "opt_ebba308183fe"
+      },
+      "required": false,
+      "feeds": [
+        "access.tools",
+        "site.integrations"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_0a56656f2091",
+      "source_id": "w-access-tool-crm",
+      "prompt": "Which customer system (CRM)?",
+      "type": "short",
+      "options": [],
+      "note": "For example: HubSpot | Our office manager. No passwords.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Product",
+        "Who has the login"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-access-tools",
+        "main": "opt_0e5ade6c5663"
+      },
+      "required": true,
+      "feeds": [
+        "access.tools",
+        "site.integrations"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_a07fed075b26",
+      "source_id": "w-access-tool-email",
+      "prompt": "Which email marketing tool?",
+      "type": "short",
+      "options": [],
+      "note": "For example: Mailchimp | Our office manager. No passwords.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Product",
+        "Who has the login"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-access-tools",
+        "main": "opt_5147284b1b80"
+      },
+      "required": true,
+      "feeds": [
+        "access.tools",
+        "site.integrations"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_749332e4efca",
+      "source_id": "w-access-tool-payments",
+      "prompt": "Which payment system?",
+      "type": "short",
+      "options": [],
+      "note": "For example: Stripe | The owner. No passwords.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Product",
+        "Who has the login"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-access-tools",
+        "main": "opt_f44db6b8074e"
+      },
+      "required": true,
+      "feeds": [
+        "access.tools",
+        "site.integrations"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_640abd31cdfb",
+      "source_id": "w-access-tool-chat",
+      "prompt": "Which live chat tool?",
+      "type": "short",
+      "options": [],
+      "note": "For example: Tidio | Our receptionist. No passwords.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Product",
+        "Who has the login"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-access-tools",
+        "main": "opt_6ed6efcb55b0"
+      },
+      "required": true,
+      "feeds": [
+        "access.tools",
+        "site.integrations"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_99da76138ca3",
+      "source_id": "w-access-tool-software",
+      "prompt": "Which business software?",
+      "type": "short",
+      "options": [],
+      "note": "For example: ServiceM8 | Our office manager. No passwords.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Product",
+        "Who has the login"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "visible_when": {
+        "source_id": "w-access-tools",
+        "main": "opt_3baf0b77ea2f"
+      },
+      "required": true,
+      "feeds": [
+        "access.tools",
+        "site.integrations"
+      ]
+    },
+    {
+      "section": "Accounts and access",
+      "group": "Accounts and access",
+      "optional_step": false,
+      "code": "q_344ac934109f",
+      "source_id": "w-access-tool-other",
+      "prompt": "What else should it connect to?",
+      "type": "short",
+      "options": [],
+      "note": "For example: Xero | Sends our invoices | Our bookkeeper. No passwords.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Product",
+        "What it does",
+        "Who has the login"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [
+        "What it does"
+      ],
+      "visible_when": {
+        "source_id": "w-access-tools",
+        "main": "opt_eab5ce92af2a"
+      },
+      "required": true,
+      "feeds": [
+        "access.tools",
+        "site.integrations"
+      ]
+    },
+    {
+      "section": "Your files",
+      "group": "Your files",
+      "optional_step": false,
+      "code": "q_ea118ebe9f89",
+      "source_id": "w-link-files",
+      "prompt": "Any other files for the website, such as your policies? Paste a Google Drive, Dropbox or OneDrive link.",
+      "type": "line",
+      "options": [],
+      "note": "One folder for anything else: your policies, a price list, write-ups and brochures, forms people download, and anything else we should see. Share it so anyone with the link can view it. A link that asks people to sign in counts as not sent.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "link_hosts": [
+        "drive.google.com",
+        "docs.google.com",
+        "dropbox.com",
+        "www.dropbox.com",
+        "onedrive.live.com",
+        "1drv.ms",
+        ".sharepoint.com"
+      ],
+      "link_title": "Other files",
+      "required": false,
+      "feeds": [
+        "site.policies",
+        "site.fees",
+        "site.services[].source",
+        "site.downloads",
+        "brief.files"
+      ]
+    },
+    {
+      "section": "Your files",
+      "group": "Your files",
+      "optional_step": false,
+      "code": "q_228a4bba99fb",
+      "source_id": "w-assets-rights",
+      "prompt": "Do you own the rights to everything you have sent?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_c6cf786be3e3",
+          "key": "all-ours",
+          "text": "Yes"
+        },
+        {
+          "code": "opt_3ce1b1299d3f",
+          "key": "some-licensed",
+          "text": "Some belong to someone else"
+        },
+        {
+          "code": "opt_55fdd86747e0",
+          "key": "unsure",
+          "text": "Not sure"
+        }
+      ],
+      "note": "",
+      "followup": "Which ones, and who owns them?",
+      "examples": [],
+      "needs_rewording": false,
+      "custom_detail": [
+        "opt_3ce1b1299d3f"
+      ],
+      "required": true,
+      "feeds": [
+        "assets.rights"
+      ]
+    },
+    {
+      "section": "Sign-off",
+      "group": "Sign-off",
+      "optional_step": false,
+      "code": "q_f87fc2800647",
+      "source_id": "w-signoff-people",
+      "prompt": "Who approves the website, and who is our day to day contact?",
+      "type": "short",
+      "options": [],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "control": "repeatable-fields",
+      "row_fields": [
+        "Name",
+        "Role (approver or day to day)",
+        "Email",
+        "Mobile"
+      ],
+      "minimum_rows": 1,
+      "long_fields": [],
+      "required": true,
+      "feeds": [
+        "brief.approvals"
+      ]
+    },
+    {
+      "section": "Sign-off",
+      "group": "Sign-off",
+      "optional_step": false,
+      "code": "q_084b8994b887",
+      "source_id": "w-signoff-turnaround",
+      "prompt": "How quickly can you review drafts?",
+      "type": "pick",
+      "options": [
+        {
+          "code": "opt_0b99d0465fcc",
+          "key": "two-days",
+          "text": "Within two working days"
+        },
+        {
+          "code": "opt_78e9f34bdd23",
+          "key": "one-week",
+          "text": "Within a week"
+        },
+        {
+          "code": "opt_81abcf218526",
+          "key": "longer",
+          "text": "Longer than a week"
+        }
+      ],
+      "note": "",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.timeline"
+      ]
+    },
+    {
+      "section": "Sign-off",
+      "group": "Sign-off",
+      "optional_step": false,
+      "code": "q_e43fb5bd1b41",
+      "source_id": "w-signoff-anything",
+      "prompt": "Is there anything else we should know?",
+      "type": "short",
+      "options": [],
+      "note": "Deadlines, a launch event, or anything to avoid.",
+      "followup": "",
+      "examples": [],
+      "needs_rewording": false,
+      "required": false,
+      "feeds": [
+        "brief.notes"
+      ]
+    }
+  ],
+  "voice_reuse": [
+    {
+      "voice_source_id": "profile-public-name-v3",
+      "feeds": [
+        "site.business.name"
+      ],
+      "use": "Business name in the header, footer, page titles and search listings."
+    },
+    {
+      "voice_source_id": "profile-abn-v3",
+      "feeds": [
+        "site.business.abn"
+      ],
+      "use": "ABN for the footer when w-facts-abn is blank; w-facts-abn is prefilled from its follow-up."
+    },
+    {
+      "voice_source_id": "profile-legal-name-v3",
+      "feeds": [
+        "site.business.legal-name",
+        "site.policies"
+      ],
+      "use": "Legal name beside the ABN in the footer, and in the privacy policy and terms."
+    },
+    {
+      "voice_source_id": "profile-industry-v2",
+      "feeds": [
+        "site.business.industry",
+        "seo.phrases"
+      ],
+      "use": "Sets the business type for search listings and the starting set of pages and phrases."
+    },
+    {
+      "voice_source_id": "profile-not-for-profit-v3",
+      "feeds": [
+        "site.business.type"
+      ],
+      "use": "Footer status line, and whether donation or membership calls to action fit."
+    },
+    {
+      "voice_source_id": "profile-service-area",
+      "feeds": [
+        "seo.areas",
+        "site.service-area"
+      ],
+      "use": "Starting list of areas served; w-search-areas sets the priority order."
+    },
+    {
+      "voice_source_id": "profile-business-locations-v3",
+      "feeds": [
+        "site.locations"
+      ],
+      "use": "Cross-checked against w-facts-locations; a mismatch goes to OPEN-ITEMS."
+    },
+    {
+      "voice_source_id": "profile-service-channels-v3",
+      "feeds": [
+        "site.services",
+        "brief.goal"
+      ],
+      "use": "Whether pages offer in person, mobile, online or phone appointments."
+    },
+    {
+      "voice_source_id": "offers-0-0",
+      "feeds": [
+        "site.services"
+      ],
+      "use": "Cross-check for the services list; an offer missing from w-pages-services goes to OPEN-ITEMS."
+    },
+    {
+      "voice_source_id": "offers-0-2",
+      "feeds": [
+        "site.cta.secondary"
+      ],
+      "use": "A natural first purchase becomes the home page first step."
+    },
+    {
+      "voice_source_id": "offers-1-0",
+      "feeds": [
+        "site.fees"
+      ],
+      "use": "How the fees page is laid out: per visit, packages or quotes."
+    },
+    {
+      "voice_source_id": "offers-1-1",
+      "feeds": [
+        "site.fees"
+      ],
+      "use": "Fallback prices when w-pages-fees is blank, published only where claims-1-12 allows."
+    },
+    {
+      "voice_source_id": "offers-1-5",
+      "feeds": [
+        "site.fees"
+      ],
+      "use": "Whether published prices say including or excluding GST."
+    },
+    {
+      "voice_source_id": "claims-1-12",
+      "feeds": [
+        "site.fees",
+        "site.compliance"
+      ],
+      "use": "Where prices may be shown. If not on the website, no prices are published and the fees page goes to OPEN-ITEMS."
+    },
+    {
+      "voice_source_id": "claims-1-7",
+      "feeds": [
+        "site.compliance",
+        "brief.sound"
+      ],
+      "use": "Claims the copy must never make, on any page."
+    },
+    {
+      "voice_source_id": "claims-1-15",
+      "feeds": [
+        "site.team",
+        "site.trust"
+      ],
+      "use": "Licences, memberships and registrations named in bios and the footer, exactly as written."
+    },
+    {
+      "voice_source_id": "claims-1-24",
+      "feeds": [
+        "site.accessibility",
+        "brief.sound"
+      ],
+      "use": "Accessibility and cultural requirements the copy and design must meet."
+    },
+    {
+      "voice_source_id": "claims-0-0",
+      "feeds": [
+        "brief.approvals"
+      ],
+      "use": "Cross-checked with w-signoff-people for the final approver."
+    },
+    {
+      "voice_source_id": "claims-feedback-permissions-v3",
+      "feeds": [
+        "site.testimonials",
+        "site.reviews"
+      ],
+      "use": "Which parts of feedback may be published; limits any w-proof-testimonials row that goes further."
+    },
+    {
+      "voice_source_id": "rules-regulator-registration-v3",
+      "feeds": [
+        "site.compliance.health"
+      ],
+      "use": "Cross-checked with w-start-health; if either says registered, testimonials and reviews stay off the site."
+    },
+    {
+      "voice_source_id": "objections-0-0",
+      "feeds": [
+        "site.faq"
+      ],
+      "use": "The common questions become the FAQ page and service-page questions."
+    },
+    {
+      "voice_source_id": "objections-0-1",
+      "feeds": [
+        "site.faq"
+      ],
+      "use": "Answers to those questions, tidied for the web."
+    },
+    {
+      "voice_source_id": "objections-1-0",
+      "feeds": [
+        "seo.phrases",
+        "brief.sound"
+      ],
+      "use": "Customer words seed the search phrases and the plain words used on pages."
+    },
+    {
+      "voice_source_id": "estate-0-6",
+      "feeds": [
+        "site.socials",
+        "access.meta"
+      ],
+      "use": "Which networks exist; cross-checked with w-facts-socials."
+    },
+    {
+      "voice_source_id": "objections-1-2",
+      "feeds": [
+        "brief.sound.avoid"
+      ],
+      "use": "Jargon on the current site to replace with customer words."
+    },
+    {
+      "voice_source_id": "voice-2-3",
+      "feeds": [
+        "brief.sound.avoid"
+      ],
+      "use": "Words on the current site to drop in the rewrite."
+    },
+    {
+      "voice_source_id": "brandscript-customer-wants-v3",
+      "feeds": [
+        "site.home.headline",
+        "brief.story"
+      ],
+      "use": "What customers want leads the home page hero."
+    },
+    {
+      "voice_source_id": "brandscript-1-0",
+      "feeds": [
+        "site.home.problem",
+        "brief.story"
+      ],
+      "use": "The problem section on the home page."
+    },
+    {
+      "voice_source_id": "brandscript-1-1",
+      "feeds": [
+        "site.home.problem",
+        "brief.story"
+      ],
+      "use": "How the problem feels, for the problem section."
+    },
+    {
+      "voice_source_id": "brandscript-1-2",
+      "feeds": [
+        "brief.story"
+      ],
+      "use": "Why it is wrong, for the About page and the home page problem line."
+    },
+    {
+      "voice_source_id": "brandscript-2-0",
+      "feeds": [
+        "site.home.guide",
+        "brief.story"
+      ],
+      "use": "The line showing you understand, under the hero."
+    },
+    {
+      "voice_source_id": "brandscript-2-1",
+      "feeds": [
+        "site.home.guide",
+        "site.trust"
+      ],
+      "use": "Why you can help: the authority block on the home page."
+    },
+    {
+      "voice_source_id": "brandscript-3-0",
+      "feeds": [
+        "site.home.plan",
+        "site.pages.how-it-works"
+      ],
+      "use": "The three or four plan steps on the home page and the how-it-works page."
+    },
+    {
+      "voice_source_id": "brandscript-4-0",
+      "feeds": [
+        "site.cta.primary"
+      ],
+      "use": "The main call to action; cross-checked with w-start-goal."
+    },
+    {
+      "voice_source_id": "brandscript-4-1",
+      "feeds": [
+        "site.cta.secondary"
+      ],
+      "use": "The smaller step for people not ready yet, such as a guide or call."
+    },
+    {
+      "voice_source_id": "brandscript-5-0",
+      "feeds": [
+        "site.home.stakes"
+      ],
+      "use": "What is at stake, used gently and within brandscript-5-1 limits."
+    },
+    {
+      "voice_source_id": "brandscript-practical-benefits-v3",
+      "feeds": [
+        "site.home.success",
+        "site.services"
+      ],
+      "use": "Practical changes for the success section and service pages."
+    },
+    {
+      "voice_source_id": "brandscript-6-2",
+      "feeds": [
+        "site.home.success"
+      ],
+      "use": "The closing line on how customers see themselves afterwards."
+    },
+    {
+      "voice_source_id": "creative-people",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "creative-spaces",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "creative-moments",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "creative-avoid",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "creative-feel",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "creative-admired",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "creative-colours",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "creative-uses",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "creative-shoot-day",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "creative-consent",
+      "feeds": [
+        "brief.look",
+        "assets.photos"
+      ],
+      "use": "Photo direction and the shoot shot list for the site imagery."
+    },
+    {
+      "voice_source_id": "voice-paragraph-preference-v3",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "The tone anchor every page is written against."
+    },
+    {
+      "voice_source_id": "voice-paragraph-rejection-v3",
+      "feeds": [
+        "brief.sound.avoid"
+      ],
+      "use": "The tone every page must avoid."
+    },
+    {
+      "voice_source_id": "voice-0-2",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Words that sound like the business, used in headlines and copy."
+    },
+    {
+      "voice_source_id": "voice-0-3",
+      "feeds": [
+        "brief.sound.avoid"
+      ],
+      "use": "Words never used on the site."
+    },
+    {
+      "voice_source_id": "voice-0-4",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Tone rule applied to every page."
+    },
+    {
+      "voice_source_id": "voice-0-5",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Tone rule applied to every page."
+    },
+    {
+      "voice_source_id": "voice-0-6",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Tone rule applied to every page."
+    },
+    {
+      "voice_source_id": "voice-0-7",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Tone rule applied to every page."
+    },
+    {
+      "voice_source_id": "voice-0-8",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Tone rule applied to every page."
+    },
+    {
+      "voice_source_id": "voice-0-9",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Tone rule applied to every page."
+    },
+    {
+      "voice_source_id": "voice-0-10",
+      "feeds": [
+        "site.forms"
+      ],
+      "use": "Whether form replies and confirmations use first names."
+    },
+    {
+      "voice_source_id": "voice-0-11",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Tone rule applied to every page."
+    },
+    {
+      "voice_source_id": "voice-0-12",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Tone rule applied to every page."
+    },
+    {
+      "voice_source_id": "voice-0-14",
+      "feeds": [
+        "site.pages.about",
+        "brief.sound"
+      ],
+      "use": "Whether the About page and bios may use \"I\"."
+    },
+    {
+      "voice_source_id": "voice-0-16",
+      "feeds": [
+        "site.home.headline"
+      ],
+      "use": "Whether question headlines are allowed; checked against w-sound-headline."
+    },
+    {
+      "voice_source_id": "voice-0-17",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Tone rule applied to every page."
+    },
+    {
+      "voice_source_id": "voice-habitual-phrase-v3",
+      "feeds": [
+        "brief.sound",
+        "site.home.headline"
+      ],
+      "use": "A phrase the owner says, a candidate for a headline or button line."
+    },
+    {
+      "voice_source_id": "voice-1-0",
+      "feeds": [
+        "site.home.why",
+        "brief.story"
+      ],
+      "use": "Reasons to choose the business, for the why-us section."
+    },
+    {
+      "voice_source_id": "voice-1-4",
+      "feeds": [
+        "site.home.why"
+      ],
+      "use": "What sets the business apart, for headlines and service pages."
+    },
+    {
+      "voice_source_id": "voice-1-5",
+      "feeds": [
+        "site.faq"
+      ],
+      "use": "Why people leave, answered quietly in the FAQ and service pages."
+    },
+    {
+      "voice_source_id": "voice-1-6",
+      "feeds": [
+        "site.fees",
+        "brief.sound"
+      ],
+      "use": "Whether price is part of the pitch."
+    },
+    {
+      "voice_source_id": "voice-1-7",
+      "feeds": [
+        "site.home.practical"
+      ],
+      "use": "Practical reasons (parking, hours, access) for the home page strip."
+    },
+    {
+      "voice_source_id": "voice-practical-priority-v3",
+      "feeds": [
+        "site.home.practical"
+      ],
+      "use": "Which practical reason leads."
+    },
+    {
+      "voice_source_id": "voice-field-belief-v3",
+      "feeds": [
+        "site.pages.about"
+      ],
+      "use": "The belief they challenge, for the About page."
+    },
+    {
+      "voice_source_id": "voice-field-alternative-v3",
+      "feeds": [
+        "site.pages.about",
+        "site.pages.how-it-works"
+      ],
+      "use": "What they do instead."
+    },
+    {
+      "voice_source_id": "voice-2-0",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "What to call the people served, used on every page."
+    },
+    {
+      "voice_source_id": "voice-2-2",
+      "feeds": [
+        "site.header.tagline",
+        "site.footer"
+      ],
+      "use": "The tagline, used exactly as written."
+    },
+    {
+      "voice_source_id": "voice-2-4",
+      "feeds": [
+        "site.fees",
+        "brief.sound"
+      ],
+      "use": "Price words allowed when true."
+    },
+    {
+      "voice_source_id": "voice-2-9",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Whether competitors may ever be named; by default they are not."
+    },
+    {
+      "voice_source_id": "voice-2-14",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "Voice boundaries every page must keep."
+    },
+    {
+      "voice_source_id": "voice-prohibited-causes-v3",
+      "feeds": [
+        "brief.sound.avoid"
+      ],
+      "use": "Topics and causes kept off the site."
+    },
+    {
+      "voice_source_id": "voice-supported-causes-v3",
+      "feeds": [
+        "site.pages.about"
+      ],
+      "use": "Causes the business supports, for the About page."
+    },
+    {
+      "voice_source_id": "voice-1-12",
+      "feeds": [
+        "site.pages.about"
+      ],
+      "use": "Why the business started, for the About story."
+    },
+    {
+      "voice_source_id": "brandscript-1-3",
+      "feeds": [
+        "brief.story"
+      ],
+      "use": "What stands in their way, named on the home and service pages if fit."
+    },
+    {
+      "voice_source_id": "brandscript-3-1",
+      "feeds": [
+        "site.home.plan"
+      ],
+      "use": "The reassurance line beside the main button."
+    },
+    {
+      "voice_source_id": "brandscript-7-0",
+      "feeds": [
+        "site.pages.about",
+        "seo.meta"
+      ],
+      "use": "The short summary for the About intro, footer blurb and search descriptions."
+    },
+    {
+      "voice_source_id": "audience-desired-v3",
+      "feeds": [
+        "brief.audience",
+        "site.services"
+      ],
+      "use": "Who the pages speak to first."
+    },
+    {
+      "voice_source_id": "audience-undesired-v3",
+      "feeds": [
+        "brief.audience"
+      ],
+      "use": "Who the wording should not attract."
+    },
+    {
+      "voice_source_id": "audience-2-0",
+      "feeds": [
+        "site.locations"
+      ],
+      "use": "If people travel, parking, transport and directions get more space."
+    },
+    {
+      "voice_source_id": "audience-2-1",
+      "feeds": [
+        "site.forms",
+        "brief.audience"
+      ],
+      "use": "Who makes contact, so forms and buttons speak to them."
+    },
+    {
+      "voice_source_id": "audience-2-3",
+      "feeds": [
+        "site.home.why"
+      ],
+      "use": "If people compare, the why-us and fees content gets more weight."
+    },
+    {
+      "voice_source_id": "audience-2-4",
+      "feeds": [
+        "site.services",
+        "seo.phrases"
+      ],
+      "use": "The trigger moment opens service pages and seeds searches."
+    },
+    {
+      "voice_source_id": "audience-2-5",
+      "feeds": [
+        "brief.content-plan"
+      ],
+      "use": "Seasonal patterns for the news plan and home page timing."
+    },
+    {
+      "voice_source_id": "audience-2-10",
+      "feeds": [
+        "seo.areas"
+      ],
+      "use": "Areas wanted for more work, given priority in search targets."
+    },
+    {
+      "voice_source_id": "audience-current-referrers-v3",
+      "feeds": [
+        "site.pages.referrers"
+      ],
+      "use": "Referrers, for a \"for referrers\" note or page."
+    },
+    {
+      "voice_source_id": "brandscript-5-1",
+      "feeds": [
+        "site.compliance",
+        "brief.sound"
+      ],
+      "use": "Limits on how strongly the stakes may be put."
+    },
+    {
+      "voice_source_id": "proof-0-0",
+      "feeds": [
+        "site.testimonials"
+      ],
+      "use": "Quotes the owner would be glad to see; used only if not a health business."
+    },
+    {
+      "voice_source_id": "proof-0-1",
+      "feeds": [
+        "site.testimonials"
+      ],
+      "use": "How quoted people are named."
+    },
+    {
+      "voice_source_id": "proof-0-4",
+      "feeds": [
+        "site.testimonials"
+      ],
+      "use": "Whether written consent is held; no consent, no quote."
+    },
+    {
+      "voice_source_id": "proof-1-0",
+      "feeds": [
+        "site.trust"
+      ],
+      "use": "Numbers that may be quoted, with their checked dates."
+    },
+    {
+      "voice_source_id": "proof-1-2",
+      "feeds": [
+        "site.trust"
+      ],
+      "use": "Brands or partners that may be named or shown as logos."
+    },
+    {
+      "voice_source_id": "voice-0-19",
+      "feeds": [
+        "brief.sound"
+      ],
+      "use": "An organisation whose writing to sound like."
+    },
+    {
+      "voice_source_id": "voice-2-12",
+      "feeds": [
+        "brief.sound.avoid"
+      ],
+      "use": "History to steer clear of on the About page."
+    },
+    {
+      "voice_source_id": "proof-1-6",
+      "feeds": [
+        "site.case-studies"
+      ],
+      "use": "A piece of work they are proud of, a seed for a case study."
+    }
+  ],
+  "prefill": [
+    {
+      "to": "w-facts-abn",
+      "mode": "copy",
+      "transform": "abn-digits",
+      "from": [
+        {
+          "instrument": "voice",
+          "source_id": "profile-abn-v3",
+          "part": "followup"
+        }
+      ]
+    },
+    {
+      "to": "w-facts-public-email",
+      "mode": "show",
+      "transform": "text",
+      "from": [
+        {
+          "instrument": "account",
+          "source_id": "login-email"
+        }
+      ]
+    },
+    {
+      "to": "w-facts-enquiry-email",
+      "mode": "show",
+      "transform": "text",
+      "from": [
+        {
+          "instrument": "account",
+          "source_id": "login-email"
+        }
+      ]
+    },
+    {
+      "to": "w-facts-locations",
+      "mode": "show",
+      "transform": "au-address",
+      "map": {
+        "name": "Location name",
+        "street": "Street address",
+        "place": "Suburb state postcode"
+      },
+      "from": [
+        {
+          "instrument": "voice",
+          "source_id": "profile-business-locations-v3"
+        }
+      ]
+    },
+    {
+      "to": "w-facts-socials",
+      "mode": "show",
+      "transform": "ticks-to-rows",
+      "column": "Network",
+      "map": {
+        "Google Business Profile": "Google Business Profile",
+        "Facebook": "Facebook",
+        "Instagram": "Instagram",
+        "LinkedIn": "LinkedIn",
+        "YouTube": "YouTube",
+        "TikTok": "TikTok"
+      },
+      "from": [
+        {
+          "instrument": "voice",
+          "source_id": "estate-0-6"
+        }
+      ]
+    },
+    {
+      "to": "w-search-areas",
+      "mode": "show",
+      "transform": "text",
+      "from": [
+        {
+          "instrument": "voice",
+          "source_id": "profile-service-area"
+        }
+      ]
+    },
+    {
+      "to": "w-start-current-url",
+      "mode": "show",
+      "transform": "domain",
+      "from": [
+        {
+          "instrument": "voice",
+          "source_id": "voice-2-3",
+          "part": "followup"
+        }
+      ]
+    },
+    {
+      "to": "w-signoff-people",
+      "to_part": "Name",
+      "mode": "show",
+      "transform": "text",
+      "from": [
+        {
+          "instrument": "voice",
+          "source_id": "claims-0-0"
+        }
+      ]
+    },
+    {
+      "to": "w-access-registrant",
+      "to_part": "ABN",
+      "mode": "show",
+      "transform": "abn-digits",
+      "from": [
+        {
+          "instrument": "website",
+          "source_id": "w-facts-abn"
+        },
+        {
+          "instrument": "voice",
+          "source_id": "profile-abn-v3",
+          "part": "followup"
+        }
+      ]
+    },
+    {
+      "to": "w-access-registrant",
+      "to_part": "Contact name",
+      "mode": "show",
+      "transform": "field",
+      "from": [
+        {
+          "instrument": "website",
+          "source_id": "w-signoff-people",
+          "part": "Name"
+        }
+      ]
+    },
+    {
+      "to": "w-access-registrant",
+      "to_part": "Email",
+      "mode": "show",
+      "transform": "text",
+      "from": [
+        {
+          "instrument": "account",
+          "source_id": "login-email"
+        }
+      ]
+    },
+    {
+      "to": "w-access-registrant",
+      "to_part": "Mobile",
+      "mode": "show",
+      "transform": "field",
+      "from": [
+        {
+          "instrument": "website",
+          "source_id": "w-signoff-people",
+          "part": "Mobile"
+        }
+      ]
+    }
+  ]
+}

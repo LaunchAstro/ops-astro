@@ -1,0 +1,234 @@
+{
+  "instrument": "website",
+  "version": "website-2026-11-30-v1",
+  "saved_at": "2026-11-30T10:00:00Z",
+  "answers": {
+    "w-start-site-state": {
+      "main": "new"
+    },
+    "w-start-goal": {
+      "main": "Book online"
+    },
+    "w-start-health": {
+      "main": "Yes"
+    },
+    "w-facts-phone": {
+      "main": "0400-123-456"
+    },
+    "w-facts-public-email": {
+      "main": "none"
+    },
+    "w-facts-enquiry-email": {
+      "main": "wattlehollow.admin@example.com"
+    },
+    "w-facts-locations": {
+      "main": [
+        "Location name: Wattle Hollow\nStreet address: 2/18 Ironbark Road\nSuburb state postcode: Wattle Hollow NSW 2999\nPhone if different: \nHours, if different from your main location: "
+      ]
+    },
+    "w-facts-days": {
+      "main": [
+        "mon",
+        "wed",
+        "fri",
+        "sat"
+      ]
+    },
+    "w-facts-hours-mon": {
+      "main": [
+        "Opens: 8:30am\nCloses: 6pm"
+      ]
+    },
+    "w-facts-hours-wed": {
+      "main": [
+        "Opens: 8:30am\nCloses: 6pm"
+      ]
+    },
+    "w-facts-hours-fri": {
+      "main": [
+        "Opens: 8:30am\nCloses: 6pm"
+      ]
+    },
+    "w-facts-hours-sat": {
+      "main": [
+        "Opens: 8am\nCloses: 12pm"
+      ]
+    },
+    "w-facts-booking": {
+      "main": "system",
+      "followup": "Cliniko"
+    },
+    "w-facts-policies": {
+      "main": [
+        "none"
+      ]
+    },
+    "w-pages-set": {
+      "main": [
+        "about",
+        "services",
+        "team",
+        "funding",
+        "pricing",
+        "contact"
+      ]
+    },
+    "w-pages-services": {
+      "main": [
+        "Service name: Physiotherapy\nWhat it is in one sentence: Assessment and treatment for muscles and joints.\nWho it is for: Adults and teens\nOwn page (yes or no): no"
+      ]
+    },
+    "w-pages-funding": {
+      "main": [
+        "schemes"
+      ],
+      "followup": "Private health funds: claim on the spot with HICAPS; NDIS: self-managed and plan-managed participants"
+    },
+    "w-pages-news": {
+      "main": "none"
+    },
+    "w-sound-length": {
+      "main": "short"
+    },
+    "w-sound-service-lead": {
+      "main": "process"
+    },
+    "w-sound-about": {
+      "main": "team-we"
+    },
+    "w-sound-bios": {
+      "main": "formal"
+    },
+    "w-sound-local": {
+      "main": "region"
+    },
+    "w-sound-acknowledgement": {
+      "main": "none"
+    },
+    "w-look-brand-state": {
+      "main": "logo-only"
+    },
+    "w-look-colours": {
+      "main": "a soft sage green"
+    },
+    "w-look-imagery": {
+      "main": "mix"
+    },
+    "w-team-show": {
+      "main": "everyone"
+    },
+    "w-team-members": {
+      "main": [
+        {
+          "Name": "Alex Moreno",
+          "Role": "Physiotherapist",
+          "Qualifications or registration": "BPhty",
+          "Bio or three facts we can write one from": ""
+        },
+        {
+          "Name": "Sam Okafor",
+          "Role": "Physiotherapist",
+          "Qualifications or registration": "DPT",
+          "Bio or three facts we can write one from": "Works with runners. Grew up locally. Coaches junior netball."
+        }
+      ]
+    },
+    "w-proof-testimonials": {
+      "main": [
+        {
+          "Quote": "Fixed my knee in two visits",
+          "Name as it should appear": "J.",
+          "Written permission (yes or no)": "yes"
+        }
+      ]
+    },
+    "w-search-phrases": {
+      "main": [
+        {
+          "What someone would type into Google": "physio wattle hollow",
+          "Service it belongs to": "Physiotherapy"
+        }
+      ]
+    },
+    "w-search-areas": {
+      "main": "Wattle Hollow"
+    },
+    "w-search-profile": {
+      "main": "none"
+    },
+    "w-access-domain-name": {
+      "main": "wattlehollowphysio.example.com.au"
+    },
+    "w-access-domain": {
+      "main": "own-login"
+    },
+    "w-access-email-host": {
+      "main": "microsoft"
+    },
+    "w-access-google": {
+      "main": [
+        "none"
+      ]
+    },
+    "w-access-meta": {
+      "main": [
+        "unsure"
+      ]
+    },
+    "w-access-previous": {
+      "main": "Yes"
+    },
+    "w-access-tools": {
+      "main": [
+        "booking",
+        "business-software"
+      ]
+    },
+    "w-assets-rights": {
+      "main": "unsure"
+    },
+    "w-signoff-people": {
+      "main": [
+        {
+          "Name": "Alex Moreno",
+          "Role (approver or day to day)": "approver",
+          "Email": "wattlehollow.admin@example.com",
+          "Mobile": ""
+        }
+      ]
+    },
+    "w-file-logo-none": {
+      "main": "small-image-only"
+    },
+    "w-access-domain-email": {
+      "main": "wattlehollow.admin@example.com"
+    },
+    "w-access-email-domain": {
+      "main": "Yes"
+    },
+    "w-access-contacts": {
+      "main": [
+        {
+          "Name": "Chris Vale",
+          "What they look after": "our IT and the website address",
+          "Email": "",
+          "Phone": "0400-555-222"
+        }
+      ]
+    },
+    "w-photos-link": {
+      "main": "https://we.tl/t-example-wattle-hollow-photos"
+    },
+    "w-file-headshots-none": {
+      "main": "agency-shoot"
+    },
+    "w-access-tool-software": {
+      "main": [
+        {
+          "Product": "Cliniko",
+          "Who has the login": "Alex Moreno"
+        }
+      ]
+    }
+  }
+}
