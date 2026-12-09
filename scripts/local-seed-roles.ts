@@ -129,6 +129,9 @@ export const GRANTS_BY_ROLE: Readonly<
     // A client's brand voice answers (#2715) read under `questionnaire:read`, the owner's and
     // administrators' on install; `questionnaire:write` is a client login's alone.
     ['questionnaire', 'read'],
+    // Moving a client's answers to a later release, and importing them: the owner's and
+    // administrators' on install, never an agent's.
+    ['questionnaire', 'manage'],
   ],
   member: [
     ['task', 'read'],

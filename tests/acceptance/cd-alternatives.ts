@@ -151,6 +151,7 @@ export const IDENTIFIER_BEARING: Readonly<
   'questionnaire.answer': ['clientId', 'control'],
   'questionnaire.get': ['clientId', 'control'],
   'questionnaire.submit': ['clientId', 'control'],
+  'questionnaire.upgrade': ['clientId', 'control'],
   'task.duplicate': ['recordId', 'duplicate'],
   'inbox.seen': ['itemId', 'control'],
   // C33: a version and an activation, and a definition to release on.

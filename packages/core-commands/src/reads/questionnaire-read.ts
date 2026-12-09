@@ -6,7 +6,8 @@
 // client's submissions (#2716), each with its answer snapshot only when `snapshots` is sent,
 // and with `history` each held answer's earlier values from the engine's field change history,
 // newest first, by whom and when: what the client record's Brand voice section draws. Neither is
-// read on the agent path, which calls `readQuestionnaire` with both off.
+// read on the agent path, which calls `readQuestionnaire` with both off. The answers given on
+// earlier releases before an upgrade come back too, read only, all of that client's.
 //
 // `questionnaire:read` is asked at that client's party scope inside `serve`, never at the
 // door: the door asks a business read at business scope, and a client person holds the key at
@@ -29,9 +30,12 @@ import {
   subjectsOf,
   voiceProgress,
   voiceReadiness,
-  VOICE_V5,
+  BRAND_VOICE_FORM,
+  currentQuestionnaireRelease,
+  questionnaireRelease,
   type TenantQuery,
   type VoiceAnswersRead,
+  type VoiceDefinition,
   type VoiceSubmissionRead,
 } from '../../../core-records/src/index.ts';
 import type {
@@ -65,13 +69,23 @@ const NO_KEY_ANYWHERE = refuseCommand(
 
 type AnswerHistory = Readonly<Record<string, readonly RecordFieldChangeView[]>>;
 
+/**
+ * The release the answers were given on, or the current one before the first answer. A release
+ * this build does not hold has no questions here, so no progress or readiness is claimed for it.
+ */
+function definitionOf(held: VoiceAnswersRead): VoiceDefinition {
+  if (held.recordId === null) return currentQuestionnaireRelease(BRAND_VOICE_FORM).definition;
+  const release = questionnaireRelease(BRAND_VOICE_FORM, held.version);
+  return release?.definition ?? { version: held.version, questions: [], sections: [] };
+}
+
 /** The answer `questionnaire.get` gives for answers held: the rules module's view of them. */
 export function questionnaireView(
   held: VoiceAnswersRead,
   submissions: readonly VoiceSubmissionRead[] = [],
   history?: AnswerHistory,
 ): QuestionnaireGetResult {
-  const definition = VOICE_V5;
+  const definition = definitionOf(held);
   const { answers } = held;
   const codes = definition.questions.map((question) => question.code);
   const progress = voiceProgress(definition, answers);
@@ -94,6 +108,7 @@ export function questionnaireView(
       },
       submissions,
       ...(history === undefined ? {} : { history }),
+      earlier: held.earlier,
     },
   };
 }
@@ -103,8 +118,8 @@ export function questionnaireView(
  * changes up to the revision the answers were read at, so no change newer than the answers shows.
  */
 async function answerHistory(tx: TenantQuery, held: VoiceAnswersRead): Promise<AnswerHistory> {
-  const codes = VOICE_V5.questions
-    .map((question) => question.code)
+  const codes = definitionOf(held)
+    .questions.map((question) => question.code)
     .filter((code) => Object.hasOwn(held.answers, code));
   if (held.recordId === null || held.revision === null || codes.length === 0) return {};
   const changes = await fieldHistoryOf(tx, held.recordId, codes, held.revision);

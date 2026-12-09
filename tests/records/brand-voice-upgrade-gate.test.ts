@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
+//
+// First-client gate coverage for moving a client's brand voice answers to a later release:
+// `questionnaire.upgrade` writes client data, so the catalogue classes it `client-data`; on an
+// installation holding real data with a gate item open, the owner's upgrade is refused
+// GATE_SHUT in plain words, naming the open item, and nothing is written. Its own world,
+// because the installation's mode is the database's. Every name is made up.
+
+import { describe, expect, it } from 'vitest';
+import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts';
+import { GATE_ITEMS } from '../../packages/core-commands/src/index.ts';
+import { gateRecordBody } from '../acceptance/role-case-gate-bodies.ts';
+import { serverUrl } from '../acceptance/world.ts';
+import { harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { answersOf, voiceStored } from './brand-voice-world.ts';
+import { FIRST_VERSION, SECOND_VERSION } from './brand-voice-upgrade-releases.ts';
+import {
+  onFirstRelease,
+  releaseFirst,
+  releaseSecond,
+  upgrade,
+} from './brand-voice-upgrade-world.ts';
+
+useClientsWorld();
+
+/** Real data with every item done, then phone alerts reopened: the gate is shut. */
+async function shutGateOnPhoneAlerts(): Promise<void> {
+  const { admin } = harness.world.db;
+  const items = GATE_ITEMS.map((item) => gateRecordBody(item));
+  await admin.execute('update ops.installation set operator_business_id = $1', [
+    harness.world.alpha,
+  ]);
+  await admin.execute(
+    `insert into ops.gate_items (item, evidence, statement)
+     select * from unnest($1::text[], $2::text[], $3::text[]) on conflict (item) do nothing`,
+    [
+      items.map((one) => one['item']),
+      items.map((one) => one['evidence']),
+      items.map((one) => one['statement'] ?? null),
+    ],
+  );
+  await admin.execute("update ops.installation set mode = 'real'");
+  await admin.execute("delete from ops.gate_items where item = 'phone-alerts'");
+}
+
+describe.skipIf(serverUrl === undefined)(
+  'brand voice upgrades behind the first-client gate',
+  () => {
+    it('questionnaire.upgrade is classed client-data', () => {
+      const effects: Readonly<Record<string, (typeof COMMAND_EFFECTS)['record.update']>> =
+        COMMAND_EFFECTS;
+      const declared = effects['questionnaire.upgrade'];
+      expect(declared).toBeDefined();
+      if (declared !== undefined) expect(classOf(declared)).toBe('client-data');
+    });
+
+    it('with the gate shut, the owner’s upgrade is refused GATE_SHUT in plain words, and nothing is written', async () => {
+      releaseFirst();
+      const client = await onFirstRelease('Gated Upgrade', 'CANARY-upgrade-gated');
+      releaseSecond();
+      await shutGateOnPhoneAlerts();
+
+      const before = await voiceStored();
+      const refused = await upgrade(client.clientId, SECOND_VERSION);
+      expect(outcome(refused).code).toBe('GATE_SHUT');
+      expect(refused.body['names']).toEqual(['phone-alerts']);
+      expect(refused.text).toMatch(/[A-Z][a-z]+ [a-z]+/u);
+      expect(await voiceStored()).toEqual(before);
+      expect((await answersOf(client.clientId, client.person.token))['version']).toBe(
+        FIRST_VERSION,
+      );
+    });
+  },
+);

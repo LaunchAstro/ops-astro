@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Moving a client's brand voice answers to a later release: a new client starts on the current release; an upgrade carries unchanged answers with option codes translated, leaves changed questions unanswered, keeps the earlier answers read only and submissions untouched; a resend changes nothing; unknown, older and unconnected releases refused by name with nothing written; client login, teammate without the key, agent and archived client refused; the command line alike."
+}

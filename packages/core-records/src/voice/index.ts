@@ -9,3 +9,4 @@ export * from './rules.ts';
 export * from './check.ts';
 export * from './website-definition.ts';
 export * from './website-rules.ts';
+export * from './releases.ts';

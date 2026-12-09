@@ -26,11 +26,13 @@ import type {
   VoiceSubmissionView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import {
-  VOICE_V5,
+  BRAND_VOICE_FORM,
   choicesFor,
   hasVoiceAnswer,
+  questionnaireRelease,
   voiceQuestion,
   type VoiceAnswers,
+  type VoiceDefinition,
 } from '../../../../../packages/core-records/src/voice/index.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
@@ -63,17 +65,29 @@ function questionnaireOrUnavailable(
 }
 
 /** One value of an answer in words: a choice's own text, or what the client typed. */
-function wordsOf(code: string, answers: VoiceAnswers, value: string): string {
-  const choice = choicesFor(VOICE_V5, answers, code).find((option) => option.code === value);
+function wordsOf(
+  definition: VoiceDefinition,
+  code: string,
+  answers: VoiceAnswers,
+  value: string,
+): string {
+  const choice = choicesFor(definition, answers, code).find((option) => option.code === value);
   return choice?.text ?? value;
 }
 
 /** An answer as one line: its main value or values, then its follow-up and note. */
-function answerText(code: string, answers: VoiceAnswers, answer: unknown): string {
+function answerText(
+  definition: VoiceDefinition,
+  code: string,
+  answers: VoiceAnswers,
+  answer: unknown,
+): string {
   if (answer === null || answer === undefined || typeof answer !== 'object') return 'not set';
   const { main, followup, note } = answer as Partial<VoiceAnswerView>;
   const values = Array.isArray(main) ? main : typeof main === 'string' && main !== '' ? [main] : [];
-  const parts = [values.map((value: string) => wordsOf(code, answers, value)).join(', ')];
+  const parts = [
+    values.map((value: string) => wordsOf(definition, code, answers, value)).join(', '),
+  ];
   if (typeof followup === 'string' && followup.trim() !== '') parts.push(followup);
   if (typeof note === 'string' && note.trim() !== '') parts.push(`Note: ${note}`);
   const text = parts.filter((part) => part !== '').join('; ');
@@ -85,19 +99,20 @@ const byWhom = (change: RecordFieldChangeView): string =>
   change.by ?? (change.byKind === 'agent' ? 'an agent' : 'the system');
 
 function AnswerHistory(props: {
+  readonly definition: VoiceDefinition;
   readonly code: string;
   readonly answers: VoiceAnswers;
   readonly changes: readonly RecordFieldChangeView[];
 }): ReactElement | null {
   if (props.changes.length === 0) return null;
-  const { code, answers } = props;
+  const { code, answers, definition } = props;
   return (
     <details data-answer-history>
       <summary>{`Changes (${String(props.changes.length)})`}</summary>
       <ul className="clbook__list">
         {props.changes.map((change) => (
-          <li key={`${change.at}-${answerText(code, answers, change.to)}`}>
-            {`${answerText(code, answers, change.from)} to ${answerText(code, answers, change.to)}, `}
+          <li key={`${change.at}-${answerText(definition, code, answers, change.to)}`}>
+            {`${answerText(definition, code, answers, change.from)} to ${answerText(definition, code, answers, change.to)}, `}
             {`by ${byWhom(change)}, ${WHEN.format(new Date(change.at))}`}
           </li>
         ))}
@@ -150,13 +165,14 @@ function Progress(props: { readonly progress: Questionnaire['progress'] }): Reac
 
 /** Each section's answered questions, in the questionnaire's order, folded away until opened. */
 function AnswersBySection(props: {
+  readonly definition: VoiceDefinition;
   readonly answers: VoiceAnswers;
   readonly history: History;
 }): ReactElement {
-  const { answers, history } = props;
+  const { answers, history, definition } = props;
   return (
     <>
-      {VOICE_V5.sections.map((section) => {
+      {definition.sections.map((section) => {
         const codes = section.questionCodes.filter((code) =>
           hasVoiceAnswer(Object.hasOwn(answers, code) ? answers[code] : undefined),
         );
@@ -168,11 +184,12 @@ function AnswersBySection(props: {
               {codes.map((code) => (
                 <div data-question={code} key={code}>
                   <dt className="clbook__question">
-                    {voiceQuestion(VOICE_V5, code)?.prompt ?? code}
+                    {voiceQuestion(definition, code)?.prompt ?? code}
                   </dt>
                   <dd className="clbook__fact">
-                    <span>{answerText(code, answers, answers[code])}</span>
+                    <span>{answerText(definition, code, answers, answers[code])}</span>
                     <AnswerHistory
+                      definition={definition}
                       code={code}
                       answers={answers}
                       changes={Object.hasOwn(history, code) ? (history[code] ?? []) : []}
@@ -186,6 +203,21 @@ function AnswersBySection(props: {
       })}
     </>
   );
+}
+
+/**
+ * The release the client is on, as the answer names it. One this build does not hold draws its
+ * answers by question code, in one section.
+ */
+function definitionOf(questionnaire: Questionnaire): VoiceDefinition {
+  const release = questionnaireRelease(BRAND_VOICE_FORM, questionnaire.version);
+  if (release !== undefined) return release.definition;
+  const questionCodes = Object.keys(questionnaire.answers);
+  return {
+    version: questionnaire.version,
+    questions: [],
+    sections: [{ title: 'Answers', questionCodes }],
+  };
 }
 
 function BrandVoiceBody(props: { readonly questionnaire: Questionnaire }): ReactElement {
@@ -203,7 +235,11 @@ function BrandVoiceBody(props: { readonly questionnaire: Questionnaire }): React
     <>
       <Progress progress={questionnaire.progress} />
       <Submissions submissions={questionnaire.submissions} />
-      <AnswersBySection answers={answers} history={questionnaire.history ?? {}} />
+      <AnswersBySection
+        definition={definitionOf(questionnaire)}
+        answers={answers}
+        history={questionnaire.history ?? {}}
+      />
     </>
   );
 }

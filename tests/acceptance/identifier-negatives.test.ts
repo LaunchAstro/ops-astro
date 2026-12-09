@@ -642,6 +642,14 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
         ['questionnaire.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         // Bravo's client named in an alpha brand voice submit.
         ['questionnaire.submit', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
+        // Bravo's client named in an alpha brand voice upgrade.
+        [
+          'questionnaire.upgrade',
+          pair('clientId', f.clientId, (clientId) => ({
+            clientId,
+            toVersion: 'voice-2026-10-22-v5',
+          })),
+        ],
         ...automationCells(f),
       );
       // AW-05's answers name the task and the run on it. Bravo's run is the

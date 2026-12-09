@@ -20,12 +20,18 @@
 //   action `form submitted (brand voice, version)`, audited (CS-11.25). Under
 //   the same `questionnaire:write` at the client as an answer, never an
 //   agent's. Submitting again adds a submission; nothing is locked.
+// - `questionnaire.upgrade` moves the client's answers to a later questionnaire
+//   release: each answer whose question is unchanged is carried, option codes
+//   translated through the release's mapping, and a changed question starts
+//   unanswered; the earlier release's answers stay on the record, read only.
+//   Under `questionnaire:manage` at the client, a person's only: never an
+//   agent's and never a client login's. Audited.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
 
 export type QuestionnaireCommandName =
-  'questionnaire.answer' | 'questionnaire.get' | 'questionnaire.submit';
+  'questionnaire.answer' | 'questionnaire.get' | 'questionnaire.submit' | 'questionnaire.upgrade';
 
 export const QUESTIONNAIRE_COLLECTION = 'questionnaire';
 
@@ -39,6 +45,12 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
   }),
   read('questionnaire.get', QUESTIONNAIRE_COLLECTION, { agent: 'delegated' }),
   declare('questionnaire.submit', 'write', {
+    collection: QUESTIONNAIRE_COLLECTION,
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['clientId'],
+  }),
+  declare('questionnaire.upgrade', 'manage', {
     collection: QUESTIONNAIRE_COLLECTION,
     targetsExistingRecord: false,
     authorisedOn: 'target',

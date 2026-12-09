@@ -20,6 +20,7 @@ import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { laterBody } from './role-case-automations.ts';
 import type { Target } from './role-case-wayfinder.ts';
 import type { Answer } from './world.ts';
+import { laterVoiceRelease } from '../records/brand-voice-upgrade-releases.ts';
 
 const detailOf = (answer: Answer): Readonly<Record<string, unknown>> =>
   (answer.body['detail'] as Readonly<Record<string, unknown>> | undefined) ?? {};
@@ -70,13 +71,17 @@ async function voiceReadyClient(context: BodyContext): Promise<string> {
 
 /**
  * #2715: a fresh client's brand voice questionnaire, read, and one answer saved on it; a fresh
- * client answered far enough to submit, then submitted.
+ * client answered far enough to submit, then submitted; and one moved to a made-up later
+ * release, which is not current, so the other recipes still answer v5.
  */
 async function questionnaireBody(
-  name: 'questionnaire.get' | 'questionnaire.answer' | 'questionnaire.submit',
+  name:
+    'questionnaire.get' | 'questionnaire.answer' | 'questionnaire.submit' | 'questionnaire.upgrade',
   context: BodyContext,
 ): Promise<Record<string, unknown>> {
   if (name === 'questionnaire.submit') return { clientId: await voiceReadyClient(context) };
+  if (name === 'questionnaire.upgrade')
+    return { clientId: await voiceReadyClient(context), toVersion: laterVoiceRelease() };
   const clientId = await newClient(context);
   if (name === 'questionnaire.get') return { clientId };
   return {
@@ -130,6 +135,7 @@ export async function onboardingBody(
     case 'questionnaire.get':
     case 'questionnaire.answer':
     case 'questionnaire.submit':
+    case 'questionnaire.upgrade':
       return { body: await questionnaireBody(name, context) };
     case 'onboarding.step_result':
       return {

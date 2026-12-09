@@ -144,7 +144,16 @@ export interface QuestionnaireGetResult {
      * sends `history: true`: what the client record's Brand voice section shows.
      */
     readonly history?: Readonly<Record<string, readonly RecordFieldChangeView[]>>;
+    /** The answers given on earlier releases before an upgrade, read only, latest first. */
+    readonly earlier: readonly VoiceEarlierView[];
   };
+}
+
+/** A client's answers on an earlier questionnaire release, kept as they were when moved on. */
+export interface VoiceEarlierView {
+  readonly version: string;
+  readonly recordId: string;
+  readonly answers: Readonly<Record<string, VoiceAnswerView>>;
 }
 
 /** #2716: one submit of a client's brand voice answers; never changed afterwards. */

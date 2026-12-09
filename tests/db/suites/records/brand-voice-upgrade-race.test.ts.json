@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Answers saved while an upgrade runs, each on its own connection: an answer held open is carried; an upgrade held open refuses a waiting answer naming the earlier release and leaves the earlier answers unchanged, while one naming the new release lands on it; two upgrades at once make one new record; an archive held open refuses the waiting upgrade."
+}

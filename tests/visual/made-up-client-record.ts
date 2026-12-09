@@ -98,6 +98,7 @@ const HARBOUR_VOICE: QuestionnaireGetResult = {
         submittedAt: '2026-11-28T02:00:00.000Z',
       },
     ],
+    earlier: [],
     history: {
       q_9b3091711feb: [
         { from: null, to: said('Harbour Physio'), by: 'Mia Park', byKind: 'person', at: AT },

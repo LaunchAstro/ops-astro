@@ -36,6 +36,7 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   // #2715: a client's brand voice answer, on the client's own record.
   'questionnaire.answer': "a client's brand voice answer, not a task",
   'questionnaire.submit': "a client's brand voice submission, not a task",
+  'questionnaire.upgrade': "a client's brand voice answers moved to a later release, not a task",
   'secret.set': 'a key held for a client or the business, not a task (C31)',
   // MP-14-10a: a client's standing mandates and graduation rows, not a task.
   'mandate.file': "a client's standing mandate, not a task",

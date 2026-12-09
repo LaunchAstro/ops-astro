@@ -15,7 +15,9 @@
 
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
-import { CURRENT_VOICE, readVoiceAnswers } from './answers-store.ts';
+import { readVoiceAnswers } from './answers-store.ts';
+import type { VoiceDefinition } from './definition.ts';
+import { BRAND_VOICE_FORM, questionnaireRelease } from './releases.ts';
 import { voiceReadiness, type VoiceAnswers } from './rules.ts';
 
 const NOT_FOUND = refuseCommand(
@@ -46,6 +48,9 @@ function notReady(remaining: number, required: number, total: number): CommandRe
   );
 }
 
+/** A release this build does not hold: nothing counts, so nothing submits. */
+const UNRELEASED: VoiceDefinition = { version: '', questions: [], sections: [] };
+
 export interface VoiceSubmit {
   readonly clientId: string;
   readonly actorId: string;
@@ -63,8 +68,8 @@ export type VoiceSubmitted =
   | { readonly ok: false; readonly refusal: CommandRefusal };
 
 /**
- * The client's answers submitted: the client locked, readiness checked against the current
- * definition, and one submission written holding the answers as they stand.
+ * The client's answers submitted: the client locked, readiness checked against the release the
+ * client is on, and one submission written holding the answers as they stand.
  */
 export async function submitVoiceQuestionnaire(
   tx: TenantQuery,
@@ -73,7 +78,8 @@ export async function submitVoiceQuestionnaire(
   const held = await readVoiceAnswers(tx, submit.clientId, { lock: true });
   if (held === undefined) return { ok: false, refusal: NOT_FOUND };
   if (held.archived) return { ok: false, refusal: ARCHIVED };
-  const readiness = voiceReadiness(CURRENT_VOICE, held.answers);
+  const release = questionnaireRelease(BRAND_VOICE_FORM, held.version);
+  const readiness = voiceReadiness(release?.definition ?? UNRELEASED, held.answers);
   if (!readiness.ready || held.recordId === null || held.revision === null) {
     const { remaining, required, total } = readiness;
     return { ok: false, refusal: notReady(remaining, required, total) };

@@ -4066,7 +4066,8 @@ answers `brandVoiceRecordId`, null before the first answer.
 
 - `questionnaire.answer` takes `{ operationId, clientId, version, questionCode,
 value }`: one answer, `{ main, followup, note }`, to one question of the
-  current questionnaire (`voice-2026-10-22-v5`). It is `questionnaire:write`
+  release the client is on (a new client's: the current one,
+  `voice-2026-10-22-v5`). It is `questionnaire:write`
   asked at that client's party scope: a client person's, on their own client,
   never a teammate's through `record:write` and never an agent's
   (`DELEGATION_EXCLUDES_OPERATION`). The first answer makes the record and its
@@ -4077,8 +4078,8 @@ changed }`, never a value. Not audited, as autosave is; tracked as
   `questionnaire answer saved (question)` and classed `client-data`, so the
   first-client gate stands in front of it.
 - An answer that is not valid for its question (an unknown option code, the
-  wrong shape), an unknown question code or a version that is not the current
-  one is `VOICE_ANSWER_REFUSED` 422, naming the question in `names`, with
+  wrong shape), an unknown question code or a version that is not the release
+  the client is on is `VOICE_ANSWER_REFUSED` 422, naming the question in `names`, with
   nothing written. An archived client is `CLIENT_ARCHIVED` 409.
 - `questionnaire.get` takes `{ clientId }` and answers `{ questionnaire: {
 clientId, version, archived, recordId, answers, shows, followups, progress }
@@ -4122,6 +4123,35 @@ from, to, by, byKind, at }` (the person's name, or null for an agent or the
   section reads it. A flag that is not true or false is
   `FIELD_VALUE_INVALID` 422 naming `history`. The agent path never carries
   history.
+- `questionnaire.upgrade` takes `{ operationId, clientId, toVersion }` and
+  moves the client's answers to a later questionnaire release. Every released
+  definition is kept and one is current per form
+  (`packages/core-records/src/voice/releases.ts`); a new client's first answer
+  starts on the current release, and a client with answers answers the release
+  they are on until they are moved. Each answer whose question is unchanged
+  (same source id, prompt, kind and option labels) is carried, its option codes
+  translated through the release's mapping; a changed question starts
+  unanswered. The answers go on a new brand voice record of the later release,
+  linked to the client; the earlier record keeps its answers and their history
+  and reads only (an answer naming the earlier release is `VOICE_ANSWER_REFUSED`
+  422), and submissions are untouched. It is `questionnaire:manage` asked at
+  that client's party scope: the owner's and administrators', or a teammate's
+  granted it; never a client login's (`SCOPE_NOT_GRANTED` 403) and never an
+  agent's (`DELEGATION_EXCLUDES_OPERATION`). A release that is not released is
+  `VOICE_VERSION_UNKNOWN` 422; the release the client is on, an earlier one,
+  one no mapping leads to from theirs, and a client with no answers yet are
+  `VOICE_UPGRADE_REFUSED` 409, each naming the versions, with nothing written.
+  A resend of one `operationId` answers as the first did and writes nothing.
+  It answers `{ clientId, recordId, fromVersion, toVersion, carried,
+notCarried }`, the counts of answers moved and left behind, never an answer.
+  Audited, tracked as `questionnaire upgraded (from, to)` and classed
+  `client-data`, so the first-client gate stands in front of it; an archived
+  client is `CLIENT_ARCHIVED` 409, and a client the caller's grants do not reach
+  is answered as an id naming nothing. How a release is cut is in
+  [questionnaire releases](questionnaire-releases.md).
+- `questionnaire.get` also answers `earlier`, latest first: `{ version,
+recordId, answers }` for each release the client's answers were moved on from,
+  as they stood when moved.
 
 ### Ending a person's access (C58)
 
