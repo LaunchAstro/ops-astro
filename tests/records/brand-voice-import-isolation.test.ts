@@ -137,6 +137,7 @@ describe.skipIf(serverUrl === undefined)('brand-voice import isolation', () => {
         await importSpace({ ...bad, unmapped: CANARY }, { apply: true }),
         await importSpace(planted(good.id), { token: tiaToken, apply: true }),
         await importSpace(oddKey(odd.id), { apply: true }),
+        await importSpace(extraField(odd.id), { apply: true }),
       ];
       const file = [extraField(good.id), planted(foreign.id), oddKey(odd.id)];
       const dry = await importFile(exportFile(file), false);
