@@ -889,7 +889,10 @@ client before it. `record_field_changes` keeps one row per field a
 record: the old and new value (null for unset), the record's
 revision, the actor and the operation, joining the applied audit event that
 names the same record and operation (the audit chain keeps names only). Select
-and insert only; written once. Tenancy-keyed with the restrictive policy. The
+and insert only; written once. Its key to the record cascades (20261209085323,
+#2681), so the privacy runbook's record erasure takes the field history with
+the record; the application still never deletes a row itself.
+Tenancy-keyed with the restrictive policy. The
 applied audit event itself names the changed fields in `field_changes`
 (`{ version: 1, keys }`, in the hashed chain): the migration adds
 `record.update` to `audit_events_field_changes_supported`'s commands, as

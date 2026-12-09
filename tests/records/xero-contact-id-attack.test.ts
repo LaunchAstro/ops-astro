@@ -19,7 +19,7 @@ import { harness, outcome, useClientsWorld } from '../authority/c32-clients-worl
 import { enrol, grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import { tokenFor } from '../acceptance/cast.ts';
 import { hold, holdRow, latch, waitPast, waiterOf, type Held } from '../support/lock-wait-race.ts';
-import { freshClient, getRecord } from './client-record-world.ts';
+import { freshClient, getRecord, update } from './client-record-world.ts';
 import { atClient, contactId, idChangesOf, setXero, storedIds } from './xero-contact-id-world.ts';
 
 useClientsWorld();
@@ -613,19 +613,43 @@ const rowsOf = async (recordId: string): Promise<Record<string, number>> => {
             (select count(*)::int from public.record_links
               where from_record_id = $1 or to_record_id = $1) as links,
             (select count(*)::int from public.record_external_ids where record_id = $1) as ids,
-            (select count(*)::int from public.record_external_id_changes where record_id = $1) as changes`,
+            (select count(*)::int from public.record_external_id_changes where record_id = $1) as changes,
+            (select count(*)::int from public.record_field_changes where record_id = $1) as field_changes`,
     [recordId],
   );
   return row ?? {};
 };
 
+/** One edit of the client's billing email, so its record has field history to erase (#2681). */
+async function editOnce(
+  client: { readonly id: string; readonly revision: number },
+  tag: string,
+): Promise<void> {
+  expect(
+    outcome(
+      await update(client.id, client.revision, {
+        billing_email: `${tag}-${randomUUID().slice(0, 8)}@example.com`,
+      }),
+    ),
+  ).toEqual({ status: 200, code: 'ok' });
+  expect((await rowsOf(client.id))['field_changes']).toBe(1);
+}
+
 describe.skipIf(serverUrl === undefined)('Xero contact id against a record erasure', () => {
   it('R3b: the erasure first, parked uncommitted; a set over HTTP waits on the record row and is refused NOT_FOUND, nothing orphaned, no 5xx', async () => {
     const client = await freshClient('Erased Meanwhile');
+    // An edited fact, so the erasure has field history to take with the record (#2681).
+    await editOnce(client, 'erased-meanwhile');
     const eraser = pool();
     const erasure = erase(eraser, client.id);
     try {
-      await erasure.parked;
+      // An erasure that ends before every step has run failed: say how, never wait out the case.
+      await Promise.race([
+        erasure.parked,
+        erasure.outcome.then((ended) => {
+          throw new Error(`the erasure ended before its last step: ${ended}`);
+        }),
+      ]);
       const setting = setXero(client.id, contactId());
       await waitersOf(await erasure.pid);
       erasure.letGo();
@@ -642,12 +666,16 @@ describe.skipIf(serverUrl === undefined)('Xero contact id against a record erasu
       links: 0,
       ids: 0,
       changes: 0,
+      field_changes: 0,
     });
     expect(outcome(await getRecord(client.id)).status).toBe(404);
   }, 60_000);
 
-  it('R3b reversed: the set first, parked at the chain key holding the record; the erasure waits on it, then its record delete is refused by the key and changes nothing', async () => {
+  it('R3b reversed: the set first, parked at the chain key holding the record; the erasure waits on it, then its record delete is refused by the Xero key and changes nothing, the field history it would have taken kept', async () => {
     const client = await freshClient('Set Meanwhile');
+    // An edited fact: the erasure's record delete would take this history (#2681), so
+    // the refusal is the Xero key's alone, and the rollback keeps the history.
+    await editOnce(client, 'set-meanwhile');
     const id = contactId();
     const eraser = pool();
     const chain = await holdChain();
@@ -676,7 +704,7 @@ describe.skipIf(serverUrl === undefined)('Xero contact id against a record erasu
       await erasure?.outcome;
       await eraser.close();
     }
-    expect(before).toMatchObject({ records: 1, ids: 1, changes: 1 });
+    expect(before).toMatchObject({ records: 1, ids: 1, changes: 1, field_changes: 1 });
     expect(await rowsOf(client.id)).toEqual(before);
     expect(await heldBy(client.id)).toBe(id);
     expect(outcome(await getRecord(client.id)).status).toBe(200);

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Privacy erasure of a client record (#2681): the runbook's record erasure, run as written on the application connection, completes on a client record with edited facts and takes its field history with it, touching no other record's; the application may only add and read field changes, never change or delete one; task.purge over aged trash never removes a client record or its history."
+}
