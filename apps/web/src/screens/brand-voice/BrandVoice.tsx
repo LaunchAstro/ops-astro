@@ -29,6 +29,7 @@ import { describeFailure } from '../../records/submit.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { sectionMinutes, sectionTitle } from './labels.ts';
 import { Overview } from './overview.tsx';
+import { RoadmapDoor, roadmapOf } from './RoadmapResults.tsx';
 import { QuestionCard } from './question-card.tsx';
 import { useVoiceSaves, type VoiceSaves } from './use-voice-saves.ts';
 
@@ -181,6 +182,17 @@ function useAnswers(
   };
 }
 
+/** The door to the Scaling Roadmap results, scored on the answers as drawn. */
+function RoadmapEntry(props: {
+  readonly questionnaire: Questionnaire;
+  readonly answers: VoiceAnswers;
+}): ReactElement | null {
+  const score = roadmapOf({ ...props.questionnaire, answers: props.answers });
+  return score === null ? null : (
+    <RoadmapDoor score={score} clientId={props.questionnaire.clientId} />
+  );
+}
+
 const HeldBanner = (props: { readonly held: Held | null }): ReactElement | null =>
   props.held === null || props.held === WAITING ? null : (
     <Banner tone="info" lead={props.held.lead}>
@@ -208,6 +220,7 @@ function Answering(
   return (
     <section className="page" data-screen="brand-voice" data-voice-mode={modeOf(held)}>
       <HeldBanner held={held} />
+      {open === null ? <RoadmapEntry questionnaire={questionnaire} answers={answers} /> : null}
       {open === null ? (
         <Overview
           sections={linesOf(answers)}

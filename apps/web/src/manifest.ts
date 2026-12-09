@@ -138,6 +138,7 @@ clients | Account
 portal | Home
   home | Home | | MP-11-2 | /client-portal/home/
   ~brand-voice | Brand voice | @portal:brand-voice | 2720
+  ~brand-voice-roadmap | Scaling Roadmap | @portal:brand-voice-roadmap | 2731
 portal | Reports
   weekly-report | Weekly report | reports/weekly/ | MP-11-3
   monthly-report | Monthly report | reports/monthly/ | MP-11-3

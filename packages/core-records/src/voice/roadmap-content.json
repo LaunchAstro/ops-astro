@@ -1,0 +1,276 @@
+{
+  "title": "Scaling roadmap",
+  "intro": "Twenty-four quick questions about how people find you, how you win the work, whether customers come back, and the systems behind it. You get a score out of 100 and the one or two areas worth fixing first.",
+  "tiers": [
+    {
+      "key": "low",
+      "name": "Low",
+      "from": 0,
+      "to": 39
+    },
+    {
+      "key": "medium",
+      "name": "Medium",
+      "from": 40,
+      "to": 79
+    },
+    {
+      "key": "high",
+      "name": "High",
+      "from": 80,
+      "to": 100
+    }
+  ],
+  "categories": [
+    {
+      "key": "attract",
+      "title": "Attract",
+      "blurb": "Getting found by the right people, and looking trustworthy when they find you. Covers Awareness and Trust.",
+      "stages": [
+        "awareness",
+        "trust"
+      ]
+    },
+    {
+      "key": "convert",
+      "title": "Convert",
+      "blurb": "Turning interest into enquiries, and enquiries into paying work. Covers Enquiries and Sales.",
+      "stages": [
+        "enquiries",
+        "sales"
+      ]
+    },
+    {
+      "key": "retain",
+      "title": "Retain",
+      "blurb": "Keeping customers coming back and getting them to recommend you. Covers Retention and Advocacy.",
+      "stages": [
+        "retention",
+        "advocacy"
+      ]
+    },
+    {
+      "key": "ops",
+      "title": "Ops",
+      "blurb": "Knowing where your work comes from, and keeping marketing going when you are busy. Covers Tracking and Systems.",
+      "stages": [
+        "tracking",
+        "systems"
+      ]
+    }
+  ],
+  "stages": [
+    {
+      "key": "awareness",
+      "number": 1,
+      "title": "Awareness",
+      "tagline": "People who need you find you",
+      "headline": "The right people find you because they were looking for what you do.",
+      "outcome": "A steady flow of the right people finding your business, so you are not waiting on word of mouth. Most businesses get enough visitors. Too few of them are the right ones.",
+      "why": [
+        {
+          "text": "SEO content ranks as the highest-ROI marketing channel, closely followed by paid social media content.",
+          "source": "HubSpot 2026 State of Marketing Report"
+        },
+        {
+          "text": "Businesses earn an average of $2 in revenue for every $1 spent on Google Ads.",
+          "source": "Google Economic Impact Report"
+        }
+      ]
+    },
+    {
+      "key": "trust",
+      "number": 2,
+      "title": "Trust",
+      "tagline": "People decide whether to trust you",
+      "headline": "People buy from businesses they trust to deliver. Looking good is only part of that.",
+      "outcome": "People feel confident about you before they ever speak to you.",
+      "why": [
+        {
+          "text": "Consistent brand presentation across all platforms increases revenue by up to 23%.",
+          "source": "Lucidpress brand consistency study"
+        },
+        {
+          "text": "81% of consumers say they need to trust a brand before they buy.",
+          "source": "Google Economic Impact Report"
+        }
+      ]
+    },
+    {
+      "key": "enquiries",
+      "number": 3,
+      "title": "Enquiries",
+      "tagline": "Interest turns into an enquiry",
+      "headline": "If your website does not show visitors a clear next step, most of them leave.",
+      "outcome": "Every interested visitor becomes an enquiry you can see and follow up.",
+      "why": [
+        {
+          "text": "Responding within five minutes makes you 21 times more likely to qualify the lead.",
+          "source": "Harvard Business Review, confirmed HubSpot 2024"
+        },
+        {
+          "text": "78% of customers buy from the vendor who responds first.",
+          "source": "Flint 2025"
+        }
+      ]
+    },
+    {
+      "key": "sales",
+      "number": 4,
+      "title": "Sales",
+      "tagline": "Enquiries turn into customers",
+      "headline": "Most lost sales come down to follow-up that is slow, manual or forgotten. The offer is usually fine.",
+      "outcome": "Enquiries turn into customers on a schedule, even in the weeks you are not chasing them yourself.",
+      "why": [
+        {
+          "text": "79% of marketing leads never convert to a sale, mostly because of slow or inconsistent follow-up.",
+          "source": "Salesforce State of Sales 2024"
+        }
+      ]
+    },
+    {
+      "key": "retention",
+      "number": 5,
+      "title": "Retention",
+      "tagline": "Customers come back",
+      "headline": "Customers who buy again are where most of the profit is.",
+      "outcome": "Existing customers keep buying, so you earn more from each one without spending more to find them.",
+      "why": [
+        {
+          "text": "Acquiring a new customer costs roughly five times what it costs to keep one.",
+          "source": "Harvard Business Review, Bain & Company"
+        }
+      ]
+    },
+    {
+      "key": "advocacy",
+      "number": 6,
+      "title": "Advocacy",
+      "tagline": "Customers send others your way",
+      "headline": "Your best new customers often come from people who already like you.",
+      "outcome": "Happy customers recommend you, review you and send referrals without being chased.",
+      "why": [
+        {
+          "text": "92% of consumers trust referrals from people they know more than any other form of advertising.",
+          "source": "Nielsen"
+        },
+        {
+          "text": "Referred customers have 16% higher lifetime value and 18% lower churn.",
+          "source": "Wharton School of Business"
+        }
+      ]
+    },
+    {
+      "key": "tracking",
+      "number": 7,
+      "title": "Tracking",
+      "tagline": "You know what is working",
+      "headline": "If you cannot see where your best customers come from, every marketing decision is a guess.",
+      "outcome": "You can trace each enquiry to where it came from, and spend your budget where it pays.",
+      "why": []
+    },
+    {
+      "key": "systems",
+      "number": 8,
+      "title": "Systems",
+      "tagline": "Marketing runs when you are busy",
+      "headline": "Busy weeks are usually when marketing stops.",
+      "outcome": "Follow-up, posting and reporting keep happening on a schedule, with less relying on memory.",
+      "why": []
+    }
+  ],
+  "recommendations": [
+    {
+      "category": "overall",
+      "tier": "low",
+      "heading": "Fix the basics first",
+      "body": "Several areas are holding you back at once. The good news is that fixing basics gives the biggest, fastest gains you will see. Pick the weakest area below and start there, rather than trying everything at once."
+    },
+    {
+      "category": "overall",
+      "tier": "medium",
+      "heading": "A solid base with a couple of gaps",
+      "body": "Some areas are working well and others are not. Fixing the weakest one or two will lift everything else, because each stage feeds the next."
+    },
+    {
+      "category": "overall",
+      "tier": "high",
+      "heading": "Your marketing is in good shape",
+      "body": "Most businesses never get here. From here, the work is protecting what works, tightening the weaker spots, and getting more of it to run without you."
+    },
+    {
+      "category": "attract",
+      "tier": "low",
+      "heading": "People cannot buy from you if they cannot find you",
+      "body": "Being hard to find, or looking less established than you are, is the biggest thing holding you back. Everything after it depends on people finding you first."
+    },
+    {
+      "category": "attract",
+      "tier": "medium",
+      "heading": "You are being found, but not yet chosen",
+      "body": "People can find you. The next step is making it obvious why they should pick you, through clearer search results, a clearer website and better photos of your real work."
+    },
+    {
+      "category": "attract",
+      "tier": "high",
+      "heading": "People find you and like what they see",
+      "body": "Keep it up. Fresh photos, video and social posts stop that lead slipping as competitors catch up."
+    },
+    {
+      "category": "convert",
+      "tier": "low",
+      "heading": "Interest is reaching you, then leaking away",
+      "body": "People are finding you but not enquiring, or enquiring and not hearing back. A clear next step on your website and quick follow-up are usually the fastest fixes."
+    },
+    {
+      "category": "convert",
+      "tier": "medium",
+      "heading": "Most enquiries land, some slip through",
+      "body": "Getting enquiries mostly works. Putting follow-up on a set schedule, so nothing depends on you remembering, will win more work from the same number of enquiries."
+    },
+    {
+      "category": "convert",
+      "tier": "high",
+      "heading": "You turn interest into work reliably",
+      "body": "The next gain is doing it the same way every time, with follow-up that runs on its own as enquiries grow."
+    },
+    {
+      "category": "retain",
+      "tier": "low",
+      "heading": "Past customers are your easiest growth",
+      "body": "Keeping a customer costs far less than finding a new one. Right now repeat work, reviews and referrals are mostly left to chance. A simple way to stay in touch and ask for referrals changes that."
+    },
+    {
+      "category": "retain",
+      "tier": "medium",
+      "heading": "Customers come back, so make it deliberate",
+      "body": "You keep customers reasonably well. Asking for reviews and referrals as a normal step, instead of hoping they happen, brings in steady new work cheaply."
+    },
+    {
+      "category": "retain",
+      "tier": "high",
+      "heading": "Customers stay and recommend you",
+      "body": "This is working. Keep your check-ins and referral asks regular so it keeps working as you grow."
+    },
+    {
+      "category": "ops",
+      "tier": "low",
+      "heading": "You cannot see what is working",
+      "body": "Without knowing where enquiries come from, every marketing decision is a guess, and busy weeks stop marketing altogether. Basic tracking and a simple plan fix both."
+    },
+    {
+      "category": "ops",
+      "tier": "medium",
+      "heading": "Some tracking, not yet joined up",
+      "body": "You track some things in some places. Putting enquiries, follow-up and results in one place makes decisions easier and keeps marketing going when you are busy."
+    },
+    {
+      "category": "ops",
+      "tier": "high",
+      "heading": "You measure what matters",
+      "body": "Your numbers and systems hold up when you are busy. The next step is keeping them aligned with your plans as you grow."
+    }
+  ],
+  "heading": "Where does your business really stand?",
+  "honesty": "\"Not sure\" scores the same as \"No\". If you are not sure something is happening, it probably is not working for you yet."
+}

@@ -17,6 +17,7 @@ export { drawOpenScreen, type OpenContext } from './open-screens.tsx';
 import { tabRollupFloor } from './data/rollup-floor.ts';
 import type { OperationsClient } from './operations/client.ts';
 import { BrandVoiceScreen } from './screens/brand-voice/BrandVoice.tsx';
+import { RoadmapResultsScreen } from './screens/brand-voice/RoadmapResults.tsx';
 import { ConnectionsScreen } from './screens/Connections.tsx';
 import { ConversationScreen } from './screens/Conversation.tsx';
 import { AccessScreen } from './screens/Access.tsx';
@@ -237,6 +238,13 @@ export const SCREENS: {
       grantKey={context.grantKey}
       clientId={context.params.client}
       storage={context.storage}
+    />
+  ),
+  'portal:brand-voice-roadmap': (context) => (
+    <RoadmapResultsScreen
+      client={context.client}
+      grantKey={context.grantKey}
+      clientId={context.params.client}
     />
   ),
 };

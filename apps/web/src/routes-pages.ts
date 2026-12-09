@@ -76,4 +76,12 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
+  // The client's Scaling Roadmap results, from section five of the same questionnaire.
+  'portal:brand-voice-roadmap': {
+    namespace: 'portal',
+    path: '/portal/:client/brand-voice/roadmap/',
+    title: 'Scaling Roadmap',
+    surface: 'none',
+    authenticated: true,
+  },
 } as const;
