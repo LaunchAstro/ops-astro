@@ -2796,7 +2796,8 @@ is `SCOPE_NOT_GRANTED` 403 naming `role`, writing nothing; a revoke asks
 invitation, pending for seven days; a resend moves that on by seven days; a
 revoke ends it. An ended invitation is `TRANSITION_NOT_PERMITTED` 409 naming
 `state`, another business's or an unissued id `NOT_FOUND`, an address already
-pending or confirmed on a member `UNIQUE_VALUE_TAKEN` naming `email`. One
+pending or confirmed on a person with a membership or a login in this business
+(a client's login included) `UNIQUE_VALUE_TAKEN` naming `email`, not counted. One
 email, one login (#1999 D3): a create or a resend takes the address's lock
 first in its own work and, last, refuses an address another business holds,
 as a live pending invitation or as the confirmed address of a person with an
@@ -4120,8 +4121,9 @@ submissionId, version, submittedBy, submittedAt }` per submit, the actor who
 from, to, by, byKind, at }` (the person's name, or null for an agent or the
   system), at most ten, from the record's field change history and only up to
   the revision the answers were read at. The client record's Brand voice
-  section reads it. A flag that is not true or false is
-  `FIELD_VALUE_INVALID` 422 naming `history`. The agent path never carries
+  section reads it. A client's own login, reading outside the team, gets `by`
+  only on its own changes and null on the team's. A flag that is not true or
+  false is `FIELD_VALUE_INVALID` 422 naming `history`. The agent path never carries
   history.
 - `questionnaire.upgrade` takes `{ operationId, clientId, toVersion }` and
   moves the client's answers to a later questionnaire release. Every released
@@ -4152,6 +4154,46 @@ notCarried }`, the counts of answers moved and left behind, never an answer.
 - `questionnaire.get` also answers `earlier`, latest first: `{ version,
 recordId, answers }` for each release the client's answers were moved on from,
   as they stood when moved.
+
+### A client's login (C39-C)
+
+A teammate gives one contact of a client a login to that client's
+questionnaire. Each act is `access:share` asked at that client's party scope,
+a person's and never an agent's (`DELEGATION_EXCLUDES_OPERATION`); a caller
+without the key there is `SCOPE_NOT_GRANTED` 403 whatever id it sends. A
+client has at most one live login or invitation, so each act names the client.
+
+- `client_login.invite` takes `{ operationId, clientId, contactRecordId }`:
+  an invitation to the address on that contact's card, bound to the client and
+  that address, for 7 days, mailed through the invitation send. It answers `{
+invitationId, clientId, state: 'pending' }`. Refused: a client of another
+  business or none, or a person who is not a live contact of it (a teammate, a
+  person who has held a login), `NOT_FOUND` 404; a card with no address
+  `FIELD_VALUE_INVALID` 422; an archived client `CLIENT_ARCHIVED` 409; a client
+  with a live login or invitation `CLIENT_LOGIN_TAKEN` 409; an address with any
+  login or pending invitation, in this business or another,
+  `LOGIN_HELD_ELSEWHERE` 409 (another business's hold counts against the
+  asker's hourly limit, as for `invitation.create`); a card changed meanwhile
+  `TRANSITION_NOT_PERMITTED` 409. Classed `invitation`: the first-client gate
+  stands in front of it.
+- `client_login.resend` takes `{ operationId, clientId }`: the pending
+  invitation's 7 days start again and a new link is mailed; the older one
+  dies. Classed `invitation`. A client of another business or none is
+  `NOT_FOUND` 404; nothing pending is `TRANSITION_NOT_PERMITTED`.
+- `client_login.revoke` takes `{ operationId, clientId }`: a pending
+  invitation is revoked and its link dies; an accepted one's login ends as
+  `access.end` ends a person's access, answering `{ invitationId, clientId,
+state: 'ended', endingIds, grantsRevoked }`; the person's next request is
+  `AUTH_ACCESS_ENDED`. Never held by the gate; an archived client's login can be
+  ended.
+- `client_login.get` takes `{ clientId }` and answers `{ login: { clientId,
+state, personId, name, expiresAt } }`, `state` one of `none`, `pending` (with
+  when it lapses) or `active`; never an address or a link. A person with a
+  login is not in the client's contacts list, so this names them.
+- The link is accepted on the enrolment page (`POST /api/enrol`), which
+  answers `{ accepted: true, for: 'client' }` for a client's invitation. The
+  team's `invitation.resend` and `invitation.revoke` answer `NOT_FOUND` for a
+  client's invitation, and `invitation.list` does not list one.
 
 ### Ending a person's access (C58)
 

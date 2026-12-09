@@ -101,6 +101,12 @@ const READ_OPERANDS: ReadonlySet<CommandName> = new Set<CommandName>([
   'time.mine',
 ]);
 
+/** A client's login: a well-formed client id, and for an invite a well-formed contact id. */
+const clientLoginOperands = (name: CommandName): Body =>
+  name === 'client_login.invite'
+    ? { clientId: randomUUID(), contactRecordId: randomUUID() }
+    : { clientId: randomUUID() };
+
 /**
  * The operands the probe body (`role-case-harness.ts`) adds beyond its record
  * and revision, so a refusal it measures is authority's and not the body's.
@@ -118,6 +124,7 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'questionnaire.submit') return { clientId: randomUUID() };
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
+  if (name.startsWith('client_login.')) return clientLoginOperands(name);
   if (name === 'questionnaire.answer') {
     return {
       clientId: randomUUID(),

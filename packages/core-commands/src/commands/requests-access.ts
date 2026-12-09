@@ -15,4 +15,15 @@ export type AccessRequest<E> =
   | ({
       readonly command: 'invitation.resend' | 'invitation.revoke';
       readonly invitationId: string;
+    } & E)
+  // A client's login, under `access:share` at that client: a contact given one, its link sent
+  // again, or the login ended. The ids are checked by the handler.
+  | ({
+      readonly command: 'client_login.invite';
+      readonly clientId: string;
+      readonly contactRecordId: string;
+    } & E)
+  | ({
+      readonly command: 'client_login.resend' | 'client_login.revoke';
+      readonly clientId: string;
     } & E);

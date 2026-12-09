@@ -26,6 +26,7 @@ const PINNED_IDENTIFIERS = {
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
   'client.list': [],
+  'client_login.get': ['clientId'],
   'connection.fleet': [],
   'connection.graduation': [],
   'connection.signal': [],
@@ -225,6 +226,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
   // #2715: a client's id, which none of these bodies carries.
   'questionnaire.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
+  'client_login.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   // #2703: the business's services take nothing.
   'service.list': BODIES.map(() => null),
   'inbox.read': BODIES.map(() => null),
@@ -261,8 +263,8 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same sixty reads', () => {
-    expect(READS).toHaveLength(60);
+  it('names the same sixty-one reads', () => {
+    expect(READS).toHaveLength(61);
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 

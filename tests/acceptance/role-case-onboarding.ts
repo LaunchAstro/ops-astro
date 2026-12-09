@@ -4,7 +4,8 @@
 // record, an onboarding started on one, and a result on its first ready
 // step; a client record's facts changed (#2642); a client's contact
 // brought back, ended and made main (#2644); its Xero contact pasted
-// (#2643); and its brand voice questionnaire read and answered (#2715).
+// (#2643); its brand voice questionnaire read and answered (#2715); and a
+// login given to its contact, sent again, ended and read (C39-C).
 // Each is written through the commands by the caller the context posts as; a
 // context that cannot write one gets a fabricated identifier, which the recipe
 // survives. Every client takes a name of its own (one name per business). Reached from
@@ -92,6 +93,33 @@ async function questionnaireBody(
   };
 }
 
+type ClientLoginName =
+  'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';
+
+const isClientLogin = (name: CommandName): name is ClientLoginName =>
+  name.startsWith('client_login.');
+
+/** C39-C: a fresh client's contact with an address, invited to a login (but for the invite). */
+async function clientLoginBody(
+  name: ClientLoginName,
+  context: BodyContext,
+): Promise<Record<string, unknown>> {
+  const clientId = await newClient(context);
+  if (name === 'client_login.get') return { clientId };
+  // Each recipe's acts come from a new inviter, so a run of many never meets the hourly limit.
+  await context.freshInviter?.();
+  const added = await context.asPerson('record.create', {
+    type: 'person',
+    clientRecordId: clientId,
+    fields: { name: 'A contact the matrix invites', email: `matrix-${randomUUID()}@example.test` },
+  });
+  const id = detailOf(added)['personId'];
+  const contactRecordId = typeof id === 'string' ? id : randomUUID();
+  if (name === 'client_login.invite') return { clientId, contactRecordId };
+  await context.asPerson('client_login.invite', { clientId, contactRecordId });
+  return { clientId };
+}
+
 async function readyStep(context: BodyContext): Promise<string> {
   const started = await context.asPerson('onboarding.start', {
     clientId: await newClient(context),
@@ -108,6 +136,7 @@ export async function onboardingBody(
   context: BodyContext,
   target: Target,
 ): Promise<Prepared> {
+  if (isClientLogin(name)) return { body: await clientLoginBody(name, context) };
   switch (name) {
     case 'record.create':
       return { body: { type: 'client', fields: { name: clientName() } } };

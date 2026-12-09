@@ -199,6 +199,22 @@ async function auditOf(business: string): Promise<string> {
   return rows.map((found) => found.row).join('\n');
 }
 
+/** The product sources allowed to name the gate's tables or its readiness function, and why. */
+const NAMING_THE_GATE = [
+  // The installation's own legal documents (#1999, #2717) read only operator_business_id.
+  'apps/api/account-routes.ts',
+  // operations.read's service health reads only operator_business_id, as C55's alerts do (#637).
+  'apps/api/app.ts',
+  'packages/core-commands/src/commands/first-client-gate.ts',
+  'packages/core-commands/src/commands/gate-write.ts',
+  // A client's invitation is sent only while the gate lets it: the send reads the verdict
+  // (the mode and how many items are open), never an item.
+  'packages/core-custody/src/invitation-rows.ts',
+  // C55's alerts read only operator_business_id, to keep them to the operating business.
+  'packages/core-records/src/operations/security-alerts.ts',
+  'packages/core-wire/src/data-effects.ts',
+];
+
 /** Product sources that name the gate's tables or its readiness function. */
 function namingTheGate(): string[] {
   const root = new URL('../../', import.meta.url).pathname;
@@ -250,16 +266,6 @@ describe.skipIf(serverUrl === undefined)('S0-5 isolation', () => {
   });
 
   it('S0-5 isolation: only the gate commands and the readiness check name the gate tables, so no read, list, count or export reaches them', () => {
-    expect(namingTheGate()).toStrictEqual([
-      // The installation's own legal documents (#1999, #2717) read only operator_business_id.
-      'apps/api/account-routes.ts',
-      // operations.read's service health reads only operator_business_id, as C55's alerts do (#637).
-      'apps/api/app.ts',
-      'packages/core-commands/src/commands/first-client-gate.ts',
-      'packages/core-commands/src/commands/gate-write.ts',
-      // C55's alerts read only operator_business_id, to keep them to the operating business.
-      'packages/core-records/src/operations/security-alerts.ts',
-      'packages/core-wire/src/data-effects.ts',
-    ]);
+    expect(namingTheGate()).toStrictEqual(NAMING_THE_GATE);
   });
 });

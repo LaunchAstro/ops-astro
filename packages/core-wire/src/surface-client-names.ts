@@ -6,11 +6,14 @@
 // client record (its facts changed and read), #2644's contact links,
 // #2715's brand voice questionnaire (`surface-questionnaire.ts`), #2703's
 // read of the business's services and #2643's Xero contact id.
+// A client's login to its questionnaire: `surface-client-login.ts`.
 
+import type { ClientLoginCommandName } from './surface-client-login.ts';
 import type { QuestionnaireCommandName } from './surface-questionnaire.ts';
 
 export type ClientCommandName =
   | QuestionnaireCommandName
+  | ClientLoginCommandName
   | 'client.set_privacy'
   | 'client.bind_site'
   | 'client.archive'

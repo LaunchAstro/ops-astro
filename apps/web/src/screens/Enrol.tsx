@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// `/enrol/#<token>` (C39-T): a team invitation's one-time link. The token is
+// `/enrol/#<token>` (C39-T, C39-C): an invitation's one-time link, a
+// teammate's or a client's. The page cannot tell which until it is accepted,
+// so it asks in words that fit both, and its answer says which it was. The token is
 // in the fragment, which no request carries to a server. The page takes it
 // once, then clears it from the address bar and the tab's history entry
 // before it draws or asks anything, and holds it in memory alone.
@@ -20,11 +22,21 @@ import { pathTo } from '../routes.ts';
 
 export const ENROL_API_PATH = '/api/enrol';
 
-type Stage = 'ready' | 'sending' | 'accepted' | 'invalid' | 'not-yet' | 'held-elsewhere' | 'failed';
+type Stage =
+  | 'ready'
+  | 'sending'
+  | 'accepted'
+  | 'accepted-client'
+  | 'invalid'
+  | 'not-yet'
+  | 'held-elsewhere'
+  | 'failed';
 
 const WORDS: Readonly<Record<Exclude<Stage, 'ready' | 'sending'>, string>> = {
   accepted:
     'You have joined. Check your email for a link to set your password, then sign in. The link arrives within a few minutes.',
+  'accepted-client':
+    'Your login is ready. Check your email for a link to set your password, then sign in to fill in your questionnaire. The link arrives within a few minutes.',
   invalid:
     'This invitation link cannot be used. It may have been used already, replaced by a newer one, withdrawn or expired. Ask the person who invited you to send it again.',
   'not-yet':
@@ -58,12 +70,12 @@ function takeToken(path: string, tab: EnrolScreenProps['tab']): string {
 
 const HELD = 'LOGIN_HELD_ELSEWHERE';
 
-/** The answer's code, or nothing when its body is not one. */
-async function codeOf(answer: Response): Promise<unknown> {
+/** One field of the answer's body, or nothing when its body is not one. */
+async function fieldOf(answer: Response, field: 'code' | 'for'): Promise<unknown> {
   try {
     const body: unknown = await answer.json();
     return typeof body === 'object' && body !== null
-      ? (body as { code?: unknown }).code
+      ? (body as Record<string, unknown>)[field]
       : undefined;
   } catch {
     return undefined;
@@ -78,10 +90,11 @@ async function accept(props: EnrolScreenProps, token: string): Promise<Stage> {
       body: JSON.stringify({ token }),
       redirect: 'error',
     });
-    if (answer.status === 200) return 'accepted';
+    if (answer.status === 200)
+      return (await fieldOf(answer, 'for')) === 'client' ? 'accepted-client' : 'accepted';
     if (answer.status === 401 || answer.status === 400) return 'invalid';
     if (answer.status === 409)
-      return (await codeOf(answer)) === HELD ? 'held-elsewhere' : 'not-yet';
+      return (await fieldOf(answer, 'code')) === HELD ? 'held-elsewhere' : 'not-yet';
     return 'failed';
   } catch {
     return 'failed';
@@ -98,10 +111,10 @@ export function EnrolScreen(props: EnrolScreenProps): ReactElement {
   };
   return (
     <div data-screen="enrol" data-stage={stage}>
-      <Card title="Join your team">
+      <Card title="Accept your invitation">
         {stage === 'ready' || stage === 'sending' ? (
           <>
-            <p>You have been invited to join your team on Ops Astro.</p>
+            <p>You have been invited to Ops Astro.</p>
             <Button
               variant="primary"
               size="md"
@@ -114,7 +127,9 @@ export function EnrolScreen(props: EnrolScreenProps): ReactElement {
         ) : (
           <p data-outcome={stage}>{WORDS[stage]}</p>
         )}
-        {stage === 'accepted' ? <a href={pathTo('agency:sign-in')}>Go to sign in</a> : null}
+        {stage === 'accepted' || stage === 'accepted-client' ? (
+          <a href={pathTo('agency:sign-in')}>Go to sign in</a>
+        ) : null}
       </Card>
     </div>
   );

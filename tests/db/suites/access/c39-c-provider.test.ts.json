@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C revoke against provisioning: an ended client login's owed provision is cancelled, never made, and a late make reopens its ending"
+}

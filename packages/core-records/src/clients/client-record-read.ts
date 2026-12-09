@@ -103,6 +103,8 @@ export async function fieldHistoryOf(
   recordId: string,
   keys: readonly string[],
   revision: number,
+  /** Set for a reader outside the team: a change is named only when this actor made it. */
+  namedOnly?: string,
 ): Promise<ReadonlyMap<string, readonly FieldChangeView[]>> {
   if (keys.length === 0) return new Map();
   const rows = await tx.query<{
@@ -114,7 +116,9 @@ export async function fieldHistoryOf(
     readonly at: Date;
   }>(
     `select field_key, old_value, new_value, by, by_kind, at from (
-       select f.field_key, f.old_value, f.new_value, p.display_name as by, a.kind as by_kind,
+       select f.field_key, f.old_value, f.new_value,
+              case when $6::uuid is null or f.actor_id = $6::uuid then p.display_name end as by,
+              a.kind as by_kind,
               f.changed_at as at, f.revision,
               row_number() over (partition by f.field_key order by f.revision desc) as n
          from public.record_field_changes f
@@ -124,7 +128,7 @@ export async function fieldHistoryOf(
           and f.revision <= $5
      ) h where n <= $4
      order by field_key, revision desc`,
-    [tx.businessId, recordId, keys, HISTORY_SHOWN, revision],
+    [tx.businessId, recordId, keys, HISTORY_SHOWN, revision, namedOnly ?? null],
   );
   const by = new Map<string, FieldChangeView[]>();
   for (const row of rows) {

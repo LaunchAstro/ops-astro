@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C acts raced: two revokes end a client's login once, a resend and a revoke either first leave no live link, a revoke whose caller's key lapses while it waits is refused, and archive, unlink or a corrected card kill the link"
+}

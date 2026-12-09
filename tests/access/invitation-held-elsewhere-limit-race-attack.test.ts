@@ -106,6 +106,14 @@ const revoke = async (who: Member, invitationId: string, on: On = {}): Promise<C
 /** The answer as the caller receives it. */
 const answerOf = (result: CommandResult): unknown => JSON.parse(JSON.stringify(result));
 
+/** The answer to an address this business holds already: a pending invitation, a member or a login. */
+const TAKEN_HERE = {
+  refused: true,
+  code: 'UNIQUE_VALUE_TAKEN',
+  names: ['email'],
+  fixes: ['This address already has a pending invitation or a login in this business.'],
+};
+
 const idOf = (result: CommandResult): string => String((result as { recordId?: unknown }).recordId);
 
 /** `n` acts by `who` that count: held-elsewhere refusals, or applied creates. */
@@ -639,7 +647,7 @@ describe.skipIf(noDatabase)('the held-elsewhere limit, attacked with fixed inter
   );
 
   it.each(['alpha', 'bravo'])(
-    'people of two businesses probing one address both hold as a client login, %s leading: each is refused held and charged in their own business only, with no deadlock',
+    'people of two businesses probing one address both hold as a client login, %s leading: each is refused as taken in its own business, charged nothing, with no deadlock',
     async (leading) => {
       const email = addressFor('both');
       await holdIn(w.db.app, w.alpha, email, 'client', c.admin.actorId);
@@ -668,25 +676,17 @@ describe.skipIf(noDatabase)('the held-elsewhere limit, attacked with fixed inter
           (look) => at(look, chainKey(first.business)).waiters.length === 1,
           'the leader waits on its chain',
         );
-        const leader = only(at(seen, chainKey(first.business)).waiters);
-        expect(at(seen, addressKey(email)).holders).toStrictEqual([leader]);
+        // A refusal as taken undoes its act, its locks with it, before its audit event.
+        expect(at(seen, addressKey(email)).holders).toStrictEqual([]);
         const follow = create(second.who, email, {
           database: pools[1] ?? w.db.app,
           business: second.business,
         });
-        await until(
-          async () => await onKeys(addressKey(email)),
-          (look) => at(look, addressKey(email)).waiters.length === 1,
-          'the other business waits on the address',
-        );
+        expect(answerOf(await within(follow, 'the other business'))).toStrictEqual(TAKEN_HERE);
         await chain.release();
-        const answers = await within(Promise.all([lead, follow]), 'two businesses');
-        expect(answers.map((result) => answerOf(result))).toStrictEqual([
-          HELD_ELSEWHERE,
-          HELD_ELSEWHERE,
-        ]);
-        expect(await counted(inAlpha, w.alpha)).toBe(1);
-        expect(await counted(inBravo, w.bravo)).toBe(1);
+        expect(answerOf(await within(lead, 'the leader'))).toStrictEqual(TAKEN_HERE);
+        expect(await counted(inAlpha, w.alpha)).toBe(0);
+        expect(await counted(inBravo, w.bravo)).toBe(0);
         expect(await chargedOutside(inAlpha, w.alpha)).toBe(0);
         expect(await chargedOutside(inBravo, w.bravo)).toBe(0);
         expect([await rowsIn(w.alpha), await rowsIn(w.bravo)]).toStrictEqual(before);
@@ -785,8 +785,9 @@ describe.skipIf(noDatabase)('the held-elsewhere limit, attacked with fixed inter
 
   // The expiry pass and a probe at once over the person's own lapsed invitation to an
   // address another business now holds: the probe's expiry and the pass's meet on its row.
+  // The pass skips a row an act holds, so with the probe first a later pass ends it.
   it.each(['pass', 'probe'])(
-    "the expiry pass and a held probe of the person's own lapsed invitation at once, the %s taking its row first: the invitation expires once, by the pass, and the probe is refused held and counted once",
+    "the expiry pass and a held probe of the person's own lapsed invitation at once, the %s taking its row first: the invitation expires once, by a pass, and the probe is refused held and counted once",
     async (first) => {
       const who = await prober();
       const lapsed = await madeBy(who, 'lapsing');
@@ -817,13 +818,15 @@ describe.skipIf(noDatabase)('the held-elsewhere limit, attacked with fixed inter
             "the probe's expiry waits on the worker key",
           );
           expect(at(seen, accountKey(who)).holders).toStrictEqual(at(seen, workerKey()).waiters);
-          pass = expireInvitations(b, w.alpha);
-          await until(rowWaiters, (pids) => pids.length === 1, 'the pass waits on the row');
+          const skipped = await within(expireInvitations(b, w.alpha), 'the pass beside the probe');
+          expect(skipped, 'the pass skips the row the probe holds').not.toContain(lapsed.id);
+          pass = Promise.resolve(skipped);
         }
         await worker.release();
         const [answer, expired] = await within(Promise.all([probe, pass]), 'probe and pass');
         expect(answerOf(answer)).toStrictEqual(HELD_ELSEWHERE);
-        expect(expired).toContain(lapsed.id);
+        if (first === 'pass') expect(expired).toContain(lapsed.id);
+        else expect(await expireInvitations(b, w.alpha)).toContain(lapsed.id);
         expect((await invitation(lapsed.id))?.['state']).toBe('expired');
         expect(await expiriesOf(lapsed.id)).toBe(1);
         expect(await operationTrail(operationId)).toStrictEqual({

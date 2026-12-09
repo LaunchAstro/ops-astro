@@ -21,6 +21,16 @@ type InvitationCommand = 'invitation.create' | 'invitation.resend' | 'invitation
 export const isInvitation = (name: CommandName): name is InvitationCommand =>
   name === 'invitation.create' || name === 'invitation.resend' || name === 'invitation.revoke';
 
+/**
+ * Acts the harness's current inviter sends: the team's invitation acts and a client login's,
+ * whose invite and resend spend the same hourly limit.
+ */
+export const asInviter = (name: CommandName): boolean =>
+  isInvitation(name) ||
+  name === 'client_login.invite' ||
+  name === 'client_login.resend' ||
+  name === 'client_login.revoke';
+
 /** A team invitation to an address nobody holds yet. */
 const invitee = (): Record<string, unknown> => ({
   name: 'Invited Ivy',

@@ -25,6 +25,14 @@
 // address, and one audit event refuses `login.create` with
 // `LOGIN_HELD_ELSEWHERE`, as the business's worker, naming the login alone,
 // written by the envelope's one writer of a refused audit row.
+//
+// A login whose access has ended (an access ending names it) is never made
+// afterwards. Each pass first cancels such a login's owed row unless a settle
+// holds its claim, and no claim takes one. The ending may already have been
+// settled against a provider that had no such user; so a make that answers
+// `made` for an ended login, and a cancelled row that had been tried (its
+// answer lost, so the user may exist), each reopen that login's ending, and
+// the endings loop bans the user on its next pass.
 
 import { payloadDigest } from '../../../core-digest/src/index.ts';
 import type { BusinessId, Database, TenantQuery } from '../../../core-records/src/index.ts';
@@ -64,6 +72,7 @@ export async function settleLoginProvisions(
   const tried: string[] = [];
   let settled = 0;
   let faults = 0;
+  await cancelEnded(database, businessId, claimSeconds);
   for (;;) {
     // eslint-disable-next-line no-await-in-loop -- one row at a time, each claimed before its call
     const row = await claimNext(database, businessId, claimSeconds, options.only ?? null, tried);
@@ -85,6 +94,7 @@ export async function settleLoginProvisions(
         [businessId, row.id, state],
       );
       if (stamped !== undefined && state === 'held') await refuseHeld(tx, stamped.login_id);
+      if (state === 'done') await reopenEnding(tx, row.id);
     });
     if (state === 'done') settled += 1;
   }
@@ -113,6 +123,40 @@ async function refuseHeld(tx: TenantQuery, loginId: string): Promise<void> {
     refusalCode: 'LOGIN_HELD_ELSEWHERE',
     subjectRecordId: loginId,
     payloadDigest: payloadDigest({ loginId }),
+  });
+}
+
+const REOPEN = `update public.access_endings e
+                   set sessions_ended_at = null, login_deactivated_at = null
+                  where e.business_id = $1 and e.provider_steps_skipped is null`;
+
+/** A made login's ending, if it has one, owed to the provider again: the user exists now. */
+async function reopenEnding(tx: TenantQuery, provisionId: string): Promise<void> {
+  await tx.query(
+    `${REOPEN} and e.login_id = (select p.login_id from public.login_provisions p
+                                  where p.business_id = $1 and p.id = $2)`,
+    [tx.businessId, provisionId],
+  );
+}
+
+/** Each owed row of an ended login no settle holds a claim on, cancelled; a tried one's ending reopened. */
+async function cancelEnded(
+  database: Database,
+  businessId: BusinessId,
+  claimSeconds: number,
+): Promise<void> {
+  await database.withBusiness(businessId, async (tx) => {
+    await tx.query(
+      `with cancelled as (
+         update public.login_provisions p set state = 'cancelled', updated_at = clock_timestamp()
+          where p.business_id = $1 and p.state = 'owed'
+            and (p.tries = 0 or p.updated_at <= clock_timestamp() - make_interval(secs => $2))
+            and exists (select 1 from public.access_endings e
+                         where e.business_id = p.business_id and e.login_id = p.login_id)
+          returning p.login_id, p.tries)
+       ${REOPEN} and e.login_id in (select login_id from cancelled where tries > 0)`,
+      [businessId, claimSeconds],
+    );
   });
 }
 
@@ -160,6 +204,8 @@ async function claimNext(
                           or o.updated_at <= clock_timestamp() - make_interval(secs => $2))
                      and ($3::uuid[] is null or o.id = any($3::uuid[]))
                      and o.id <> all($4::uuid[])
+                     and not exists (select 1 from public.access_endings e
+                                      where e.business_id = o.business_id and e.login_id = o.login_id)
                    order by o.created_at, o.id
                    limit 1
                    for update skip locked)

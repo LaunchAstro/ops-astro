@@ -5,7 +5,11 @@
 // grant, with one audit event per invitation in the same transaction. A pass
 // is idempotent: an expired invitation is not pending, so a second pass finds
 // nothing. `invitation.create` runs the same expiry over its own address first,
-// so a lapsed invitation never blocks a new one.
+// so a lapsed invitation never blocks a new one; `client_login.invite` over its
+// address and its client's, in the one statement, before any audit event takes
+// the chain. The worker's sweep skips a row an act holds (next pass ends it),
+// so it never waits on a row while it holds the chain. A lifetime is judged
+// on the clock, so one that passed while the act waited for its locks counts.
 
 import { payloadDigest } from '../../../core-digest/src/index.ts';
 import type { Database, TenantQuery } from '../../../core-records/src/index.ts';
@@ -14,14 +18,22 @@ import { workerActor } from './conversation-lifecycle.ts';
 
 export const EXPIRE_OPERATION = 'invitation.expire';
 
-/** End the business's lapsed pending invitations, or those of one address. */
-export async function expireDue(tx: TenantQuery, address?: string): Promise<readonly string[]> {
+/** End the business's lapsed pending invitations, or those of one address (or one client). */
+export async function expireDue(
+  tx: TenantQuery,
+  address?: string,
+  clientId?: string,
+): Promise<readonly string[]> {
+  const sweep = address === undefined && clientId === undefined;
   const ended = await tx.query<{ id: string }>(
     `update invitations set state = 'expired', ended_at = now(), revision = revision + 1
-      where business_id = $1 and state = 'pending' and expires_at <= now()
-        and ($2::text is null or address = $2)
+      where business_id = $1 and state = 'pending' and expires_at <= clock_timestamp()
+        and id in (select id from invitations
+                    where business_id = $1 and state = 'pending' and expires_at <= clock_timestamp()
+                      and ($2::text is null or address = $2 or client_id = $3::uuid)
+                    for update ${sweep ? 'skip locked' : ''})
       returning id`,
-    [tx.businessId, address ?? null],
+    [tx.businessId, address ?? null, clientId ?? null],
   );
   if (ended.length === 0) return [];
   const actorId = await workerActor(tx);

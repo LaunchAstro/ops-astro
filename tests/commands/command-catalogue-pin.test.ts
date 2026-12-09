@@ -109,6 +109,10 @@
 // `submitQuestionnaire` with its request. The twenty-sixth is its move to a later release:
 // `questionnaire.upgrade`, an untargeted, audited write naming the client in `clientId`, which
 // no agent reaches, to `upgradeQuestionnaire` with its request.
+// The twenty-seventh is a client's login: three untargeted writes naming the client in
+// `clientId` (the invite its contact in `contactRecordId` too), which no agent reaches, each to
+// `clientLoginAct` with its request, and the `client_login.get` read. One row each where every
+// write, every untargeted one or every operation with no expected revision is listed.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -432,6 +436,10 @@ vi.mock('../../packages/core-commands/src/commands/questionnaire-upgrade.ts', as
   ...(await original<object>()),
   upgradeQuestionnaire: recorder('upgradeQuestionnaire'),
 }));
+vi.mock('../../packages/core-commands/src/commands/client-login.ts', async (original) => ({
+  ...(await original<object>()),
+  clientLoginAct: recorder('clientLoginAct'),
+}));
 vi.mock('../../packages/core-commands/src/commands/access-end.ts', async (original) => ({
   ...(await original<object>()),
   endAccessOnSettings: recorder('endAccessOnSettings'),
@@ -641,6 +649,9 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'questionnaire.answer': ['clientId'],
   'questionnaire.submit': ['clientId'],
   'questionnaire.upgrade': ['clientId'],
+  'client_login.invite': ['clientId', 'contactRecordId'],
+  'client_login.resend': ['clientId'],
+  'client_login.revoke': ['clientId'],
   'conversation.message': ['conversationId'],
   'conversation.archive': ['conversationId'],
   'conversation.rename': ['conversationId'],
@@ -787,6 +798,10 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'client.list',
   'client.set_privacy',
   'client.unarchive',
+  'client_login.get',
+  'client_login.invite',
+  'client_login.resend',
+  'client_login.revoke',
   'connection.fleet',
   'connection.graduation',
   'connection.signal',
@@ -1192,6 +1207,9 @@ const REQUESTS: readonly CommandRequest[] = [
   },
   { command: 'questionnaire.submit', operationId: 'op', clientId: 'c' },
   { command: 'questionnaire.upgrade', operationId: 'op', clientId: 'c', toVersion: 'v' },
+  { command: 'client_login.invite', operationId: 'op', clientId: 'c', contactRecordId: 'p' },
+  { command: 'client_login.resend', operationId: 'op', clientId: 'c' },
+  { command: 'client_login.revoke', operationId: 'op', clientId: 'c' },
   {
     command: 'client.set_privacy',
     operationId: 'op',
@@ -1562,6 +1580,9 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'questionnaire.answer': ['answerQuestionnaire', 'request'],
   'questionnaire.submit': ['submitQuestionnaire', 'request'],
   'questionnaire.upgrade': ['upgradeQuestionnaire', 'request'],
+  'client_login.invite': ['clientLoginAct', 'request'],
+  'client_login.resend': ['clientLoginAct', 'request'],
+  'client_login.revoke': ['clientLoginAct', 'request'],
   'access.grant': ['grantOnAccess', 'request'],
   'access.grant_preset': ['grantPresetOnAccess', 'request'],
   'access.revoke': ['revokeGrantOnAccess', 'grant'],

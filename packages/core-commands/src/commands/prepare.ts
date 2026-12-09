@@ -725,6 +725,14 @@ async function coveringMap(
 
 /** OWNER-3 A: writes judged under revocations' access lock; exclusive where the handler takes it. */
 const ACCESS_LOCKERS =
+  /^(?:access\.(?:grant|grant_preset|revoke|end|reset_factor)|grant\.revoke|credential\.issue|client_login\.revoke)$/u;
+
+/**
+ * The access lockers whose own act may change the caller's grant, so the door's ask is not
+ * repeated at commit. `client_login.revoke` changes only the client's login, never its caller's
+ * key, so its `access:share` at the client is asked again after its last wait like any write's.
+ */
+const JUDGED_BY_HANDLER =
   /^(?:access\.(?:grant|grant_preset|revoke|end|reset_factor)|grant\.revoke|credential\.issue)$/u;
 
 /**
@@ -733,9 +741,8 @@ const ACCESS_LOCKERS =
  * door asked it, map and all, judged at this statement's instant. A grant that
  * expired, or a step-up that went stale, while the command waited refuses it.
  * A revocation cannot commit in that wait (the access lock is held), but time
- * passes. A write on authority itself (`ACCESS_LOCKERS`) is judged by its
- * handler under the exclusive access lock, and asked after the act the door
- * would read the act's own change, so only its step-up is asked again.
+ * passes. A write whose own act may change its caller's grant (`JUDGED_BY_HANDLER`) is judged
+ * by its handler under the exclusive access lock, so only its step-up is asked again.
  */
 export async function askedAtCommit(
   tx: TenantQuery,
@@ -746,7 +753,7 @@ export async function askedAtCommit(
   /** A replay (#2307) applied no act, so a write on authority is asked its grant too. */
   replaying = false,
 ): Promise<CommandRefusal | undefined> {
-  if (asked !== undefined && (replaying || !ACCESS_LOCKERS.test(declaration.name))) {
+  if (asked !== undefined && (replaying || !JUDGED_BY_HANDLER.test(declaration.name))) {
     const still = await askCovered(tx, session, request, declaration, asked);
     if ('refusal' in still) return still.refusal;
   }

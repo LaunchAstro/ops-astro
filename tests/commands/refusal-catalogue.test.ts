@@ -268,6 +268,8 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['TAG_NOT_ARCHIVED', 409, 'caller'],
   // #1999 D3: an address another business holds is not made a login here.
   ['LOGIN_HELD_ELSEWHERE', 409, 'caller'],
+  // A client's login: one live login or invitation per client.
+  ['CLIENT_LOGIN_TAKEN', 409, 'caller'],
 ];
 
 /**

@@ -5,7 +5,8 @@
 // held, what shows and the progress, all from the one rules module the screens use, and the
 // client's submissions (#2716), each with its answer snapshot only when `snapshots` is sent,
 // and with `history` each held answer's earlier values from the engine's field change history,
-// newest first, by whom and when: what the client record's Brand voice section draws. Neither is
+// newest first, by whom and when: what the client record's Brand voice section draws. A reader
+// outside the team (a client's login) sees a name only on its own changes. Neither is
 // read on the agent path, which calls `readQuestionnaire` with both off. The answers given on
 // earlier releases before an upgrade come back too, read only, all of that client's.
 //
@@ -117,12 +118,16 @@ export function questionnaireView(
  * Each held answer's earlier values, keyed by question code in the definition's order, from the
  * changes up to the revision the answers were read at, so no change newer than the answers shows.
  */
-async function answerHistory(tx: TenantQuery, held: VoiceAnswersRead): Promise<AnswerHistory> {
+async function answerHistory(
+  tx: TenantQuery,
+  held: VoiceAnswersRead,
+  namedOnly: string | undefined,
+): Promise<AnswerHistory> {
   const codes = definitionOf(held)
     .questions.map((question) => question.code)
     .filter((code) => Object.hasOwn(held.answers, code));
   if (held.recordId === null || held.revision === null || codes.length === 0) return {};
-  const changes = await fieldHistoryOf(tx, held.recordId, codes, held.revision);
+  const changes = await fieldHistoryOf(tx, held.recordId, codes, held.revision, namedOnly);
   return Object.fromEntries(codes.map((code) => [code, changes.get(code) ?? []]));
 }
 
@@ -133,6 +138,7 @@ export async function readQuestionnaire(
   clientId: string,
   snapshots = false,
   history = false,
+  namedOnly?: string,
 ): Promise<QuestionnaireGetResult | ReturnType<typeof refuseNotFound>> {
   if (!reached) return refuseNotFound(['clientId']);
   const held = await readVoiceAnswers(tx, clientId);
@@ -140,7 +146,7 @@ export async function readQuestionnaire(
   return questionnaireView(
     held,
     await listVoiceSubmissions(tx, clientId, snapshots),
-    history ? await answerHistory(tx, held) : undefined,
+    history ? await answerHistory(tx, held, namedOnly) : undefined,
   );
 }
 
@@ -175,7 +181,10 @@ export const QUESTIONNAIRE_READS: {
         ...key,
         scope: { kind: 'party', id: clientId },
       });
-      if (asked.ok) return await readQuestionnaire(tx, true, clientId, snapshots, history);
+      // A client's own login reads no teammate's name in its answers' history, only its own.
+      const namedOnly = session.roleKey === null ? session.actorId : undefined;
+      if (asked.ok)
+        return await readQuestionnaire(tx, true, clientId, snapshots, history, namedOnly);
       // Held somewhere else: this client is not theirs, answered as an id naming nothing.
       return (await heldScopes(tx, subjects, key)).length === 0
         ? NO_KEY_ANYWHERE

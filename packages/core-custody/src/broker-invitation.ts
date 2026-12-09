@@ -7,8 +7,12 @@
 //    sending subdomain, the operation is catalogued and routed, the
 //    invitation is pending and inside its lifetime, and it has an act no
 //    send has answered yet. The acts are `invitation.create` and
-//    `invitation.resend` as the audit chain holds them applied, so a row no
+//    `invitation.resend` as the audit chain holds them applied, and a client's
+//    login's `client_login.invite` and `client_login.resend`, so a row no
 //    person's act made, or a refused act, sends nothing; each act sends once.
+//    A client's invitation sends only while the first-client gate lets client
+//    invitations through (`GATE_LETS_SEND`), asked here and again just before
+//    custody is called: a shut gate sends nothing.
 //    Then a token is minted, 32 random bytes of our own, and kept as its
 //    SHA-256 alone, and, with room under `email.send`'s one ceiling, the
 //    attempt is recorded `asked` against it. A refusal writes nothing.
@@ -48,12 +52,17 @@ import { observed, reserveFresh, sendRoute, type Routed } from './broker-email-r
 import type { MailSettings } from './broker-email.ts';
 import type { Broker } from './broker-types.ts';
 import { readClocks, roomFor, type DeliverRefusal, type Reading } from './email-class.ts';
-import { liveNow, recordAttempt, undispatchable } from './invitation-rows.ts';
+import { GATE_LETS_SEND, liveNow, recordAttempt, undispatchable } from './invitation-rows.ts';
 import { activeWorker } from './worker-standing.ts';
 import { isLoopbackMock } from './email-mock-custody.ts';
 
 /** The acts an invitation's send answers, one email each. */
-export const INVITATION_SEND_ACTS: readonly string[] = ['invitation.create', 'invitation.resend'];
+export const INVITATION_SEND_ACTS: readonly string[] = [
+  'invitation.create',
+  'invitation.resend',
+  'client_login.invite',
+  'client_login.resend',
+];
 
 /** Where the link lands: the enrolment page, with the token in its fragment, never sent to a server. */
 export const ENROL_PATH = '/enrol/';
@@ -70,7 +79,8 @@ export type InvitationSendRefusal =
   | 'NO_SEND_ACT'
   | 'EMAIL_AT_CEILING'
   | 'REPLAYED'
-  | 'WORKER_REQUIRED';
+  | 'WORKER_REQUIRED'
+  | 'GATE_SHUT';
 
 /** Who asked for the send: the login provider's hook message, or the business's worker. */
 type Asker = { readonly hookId: string } | { readonly workerActorId: string } | undefined;
@@ -101,14 +111,15 @@ async function pendingAct(
   hookId: string | undefined,
 ): Promise<{ readonly address: string; readonly expires: Date } | InvitationSendRefusal> {
   if (!isUuid(invitationId)) return 'INVITATION_NOT_PENDING';
-  const [invitation] = await tx.query<{ address: string; expires_at: Date }>(
-    `select address, expires_at from invitations
+  const [invitation] = await tx.query<{ address: string; expires_at: Date; open: boolean }>(
+    `select address, expires_at, ${GATE_LETS_SEND} as open from invitations i
       where business_id = $1 and id = $2 and state = 'pending' for update`,
     [tx.businessId, invitationId],
   );
   if (invitation === undefined || !(await liveNow(tx, invitationId))) {
     return 'INVITATION_NOT_PENDING';
   }
+  if (!invitation.open) return 'GATE_SHUT';
   const [tally] = await tx.query<{ acts: number; sends: number; replayed: boolean }>(
     `select (select count(*) from audit_events
               where business_id = $1 and subject_record_id = $2 and outcome = 'applied'

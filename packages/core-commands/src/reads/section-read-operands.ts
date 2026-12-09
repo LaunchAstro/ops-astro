@@ -7,6 +7,7 @@ import type { DocsReadOperands, DocsReadsResult } from './docs-read-operands.ts'
 import type { ReviewReadOperands, ReviewReadsResult } from './review-read-operands.ts';
 import type { TimeReadOperands, TimeReadsResult } from './time-read-operands.ts';
 import type {
+  ClientLoginGetResult,
   ClientReadOperands,
   QuestionnaireGetResult,
   RecordGetResult,
@@ -22,4 +23,5 @@ export type SectionReadsResult =
   | TimeReadsResult
   | RecordGetResult
   | QuestionnaireGetResult
+  | ClientLoginGetResult
   | ServiceListResult;

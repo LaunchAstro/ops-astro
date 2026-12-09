@@ -9,6 +9,7 @@ export const DECLARED_READS: string[] = [
   'chat.conversations',
   'chat.messages',
   'client.list',
+  'client_login.get',
   'connection.fleet',
   'connection.graduation',
   'connection.signal',

@@ -220,6 +220,8 @@ const OPERANDS = {
   'finance.agent_costs': { from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z' },
   // Asked at the client's party scope inside `serve`, once the id parses.
   'questionnaire.get': { clientId: '00000000-0000-4000-8000-000000000000' },
+  // Asked as `access:share` at the client's party scope inside `serve`, once the id parses.
+  'client_login.get': { clientId: '00000000-0000-4000-8000-000000000000' },
 };
 
 // A write whose declaration names a key beyond its own asks it in its handler, after

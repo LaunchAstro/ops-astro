@@ -32,10 +32,12 @@
 // 4. After those writes' waits (worker, audit chain) the lifetimes and the
 //    inviter are judged again on the clock; a lapse rolls the seat back.
 //
+// A client's invitation is accepted the same way, its client's row locked
+// and judged too, and seated with two grants, no membership (`invitation-seat.ts`).
+//
 // Nothing asks for or takes a password, and nothing answered holds the token.
 
 import { createHash, randomUUID } from 'node:crypto';
-import { payloadDigest } from '../../../core-digest/src/index.ts';
 import {
   checkAuthority,
   lockAccess,
@@ -45,13 +47,17 @@ import {
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import type { DataEffects } from '../../../core-wire/src/index.ts';
-import { writeAuditEvent } from './audit.ts';
-import { workerActor } from './conversation-lifecycle.ts';
 import { effectsGate } from './first-client-gate.ts';
 import { heldElsewhere, lockLoginAddress } from './login-address.ts';
+import {
+  clientStands,
+  lockInvitationClient,
+  oweAndAudit,
+  seatAs,
+  shareScope,
+} from './invitation-seat.ts';
 
-export const ACCEPT_OPERATION = 'invitation.accept';
-export const LOGIN_CREATE_OPERATION = 'login.create';
+export { ACCEPT_OPERATION, LOGIN_CREATE_OPERATION } from './invitation-seat.ts';
 
 /** The provider the `logins` rows name for Supabase Auth (`apps/api/auth/supabase.ts`). */
 const LOGIN_PROVIDER = 'supabase';
@@ -64,13 +70,14 @@ const NO_BUSINESS = '00000000-0000-0000-0000-000000000000';
 
 export type AcceptCode = 'ENROLMENT_LINK_INVALID' | 'ENROLMENT_NOT_YET' | 'LOGIN_HELD_ELSEWHERE';
 export type AcceptResult =
-  { readonly ok: true } | { readonly ok: false; readonly code: AcceptCode };
+  | { readonly ok: true; readonly for?: 'client' }
+  | { readonly ok: false; readonly code: AcceptCode };
 
 const INVALID = { ok: false, code: 'ENROLMENT_LINK_INVALID' } as const;
 
 /** What an accept does to the business: it gives an outsider access, the gate's invitation class. */
 const ADMITS: DataEffects = {
-  writes: ['people', 'actors', 'logins', 'memberships', 'invitations'].map((kind) => ({
+  writes: ['people', 'actors', 'logins', 'memberships', 'grants', 'invitations'].map((kind) => ({
     kind,
     scope: 'business' as const,
   })),
@@ -91,6 +98,7 @@ interface Held {
   readonly roleKey: string;
   readonly address: string;
   readonly inviter: string;
+  readonly clientId: string | null;
 }
 
 /** Step 1: the one business holding this hash, and its ids. */
@@ -111,12 +119,13 @@ async function find(database: Database, hash: string): Promise<Found | undefined
 /** Step 2: the locks in order, then everything judged live on the clock, after the last wait. */
 async function heldLive(tx: TenantQuery, found: Found): Promise<Held | undefined> {
   await lockAccess(tx, 'shared');
-  const [named] = await tx.query<{ address: string }>(
-    'select address from invitations where business_id = $1 and id = $2',
+  const [named] = await tx.query<{ address: string; client_id: string | null }>(
+    'select address, client_id from invitations where business_id = $1 and id = $2',
     [tx.businessId, found.invitation],
   );
   if (named === undefined) return undefined;
   await lockLoginAddress(tx, named.address);
+  await lockInvitationClient(tx, named.client_id);
   const [invitation] = await tx.query<{ id: string }>(
     'select id from invitations where business_id = $1 and id = $2 for update',
     [tx.businessId, found.invitation],
@@ -132,8 +141,9 @@ async function heldLive(tx: TenantQuery, found: Found): Promise<Held | undefined
     role_key: string;
     address: string;
     inviter: string;
+    client_id: string | null;
   }>(
-    `select i.person_id, i.role_key, i.address, i.created_by_actor_id as inviter
+    `select i.person_id, i.role_key, i.address, i.created_by_actor_id as inviter, i.client_id
        from invitations i
        join enrolment_tokens t on t.business_id = i.business_id and t.invitation_id = i.id
       where i.business_id = $1 and i.id = $2 and t.id = $3
@@ -151,6 +161,7 @@ async function heldLive(tx: TenantQuery, found: Found): Promise<Held | undefined
     roleKey: live.role_key,
     address: live.address,
     inviter: live.inviter,
+    clientId: live.client_id,
   };
 }
 
@@ -171,43 +182,11 @@ async function inviterHolds(tx: TenantQuery, held: Held): Promise<boolean> {
       await checkAuthority(tx, subjects, {
         collection: 'access',
         action,
-        scope: { kind: 'business', id: null },
+        scope: shareScope(held.clientId, action),
       })
     ).ok;
   if (!(await holds('share'))) return false;
   return held.roleKey !== 'admin' || (await holds('manage'));
-}
-
-/** Owe the new login to the provider and audit the accept and the login. */
-async function oweAndAudit(
-  tx: TenantQuery,
-  found: Found,
-  held: Held,
-  loginId: string,
-): Promise<void> {
-  const { businessId } = tx;
-  await tx.query(
-    `insert into login_provisions (business_id, id, invitation_id, login_id)
-     values ($1, gen_random_uuid(), $2, $3)`,
-    [businessId, found.invitation, loginId],
-  );
-  const worker = await workerActor(tx);
-  await writeAuditEvent(tx, {
-    actorId: worker,
-    command: ACCEPT_OPERATION,
-    operationId: `${ACCEPT_OPERATION}:${found.invitation}`,
-    outcome: 'applied',
-    subjectRecordId: found.invitation,
-    payloadDigest: payloadDigest({ invitationId: found.invitation }),
-  });
-  await writeAuditEvent(tx, {
-    actorId: worker,
-    command: LOGIN_CREATE_OPERATION,
-    operationId: `${LOGIN_CREATE_OPERATION}:${loginId}`,
-    outcome: 'applied',
-    subjectRecordId: loginId,
-    payloadDigest: payloadDigest({ loginId, personId: held.personId }),
-  });
 }
 
 /** Step 3: spend, accept, seat, owe the login, audit; `false` when the spend found nothing. */
@@ -249,11 +228,7 @@ async function seat(tx: TenantQuery, found: Found, held: Held): Promise<boolean>
      values ($1, gen_random_uuid(), $2, $3, true, $4)`,
     [businessId, loginId, held.personId, held.inviter],
   );
-  await tx.query(
-    `insert into memberships (business_id, id, person_id, role_key, active)
-     values ($1, gen_random_uuid(), $2, $3, true)`,
-    [businessId, held.personId, held.roleKey],
-  );
+  await seatAs(tx, held);
   await oweAndAudit(tx, found, held, loginId);
   return true;
 }
@@ -278,7 +253,7 @@ async function seatJudged(tx: TenantQuery, found: Found, held: Held): Promise<Ac
   await tx.query('savepoint accept_seat');
   if ((await seat(tx, found, held)) && (await stillLive(tx, found, held))) {
     await tx.query('release savepoint accept_seat');
-    return { ok: true };
+    return held.clientId === null ? { ok: true } : { ok: true, for: 'client' };
   }
   await tx.query('rollback to savepoint accept_seat');
   return INVALID;
@@ -293,6 +268,7 @@ export async function acceptInvitation(database: Database, token: string): Promi
   return await database.withBusiness(found.business, async (tx) => {
     const held = await heldLive(tx, found);
     if (held === undefined || !(await inviterHolds(tx, held))) return INVALID;
+    if (!(await clientStands(tx, held.clientId, held.personId, held.address))) return INVALID;
     if ((await effectsGate(tx, ADMITS)) !== undefined) return NOT_YET;
     if (await heldElsewhere(tx, held.address)) return { ok: false, code: 'LOGIN_HELD_ELSEWHERE' };
     return await seatJudged(tx, found, held);

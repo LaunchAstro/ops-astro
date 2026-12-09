@@ -8,8 +8,9 @@
 // from the link the M5 unit mails once it has made their login.
 //
 // Answers carry a code and nothing else, and nothing is logged: 200
-// `{ accepted: true }`; 401 `ENROLMENT_LINK_INVALID` for every link that is
-// not live, whatever the reason; 409 `ENROLMENT_NOT_YET` while the
+// `{ accepted: true }`, with `for: 'client'` when a client's invitation seated
+// a client's login; 401 `ENROLMENT_LINK_INVALID` for every link that is not
+// live, whatever the reason; 409 `ENROLMENT_NOT_YET` while the
 // installation's first-client gate refuses invitations; 409
 // `LOGIN_HELD_ELSEWHERE` when another business holds the invited address
 // (#1999 D3), the link still unspent; 400
@@ -55,7 +56,12 @@ export function mountEnrolment(server: Hono, database: Database): void {
       const token = await tokenOf(context.req.raw);
       if (token === undefined) return context.json({ code: 'ENROLMENT_MALFORMED' }, 400);
       const result = await acceptInvitation(database, token);
-      if (result.ok) return context.json({ accepted: true }, 200);
+      if (result.ok) {
+        return context.json(
+          result.for === undefined ? { accepted: true } : { accepted: true, for: result.for },
+          200,
+        );
+      }
       return context.json({ code: result.code }, STATUS[result.code]);
     } catch {
       return context.json({ code: 'ENROLMENT_FAULT' }, 503);

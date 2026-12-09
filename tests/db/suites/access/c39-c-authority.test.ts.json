@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C authority: an accepted client login holds exactly two questionnaire grants at its client, answers and submits there, and every other write is refused as an external party"
+}

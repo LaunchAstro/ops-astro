@@ -15,6 +15,7 @@ import { setRecordExternalId } from './record-external-id.ts';
 import { answerQuestionnaire } from './questionnaire-answer.ts';
 import { submitQuestionnaire } from './questionnaire-submit.ts';
 import { upgradeQuestionnaire } from './questionnaire-upgrade.ts';
+import { clientLoginAct } from './client-login.ts';
 
 export const CLIENT_HANDLERS: {
   readonly [
@@ -31,6 +32,9 @@ export const CLIENT_HANDLERS: {
       | 'questionnaire.answer'
       | 'questionnaire.submit'
       | 'questionnaire.upgrade'
+      | 'client_login.invite'
+      | 'client_login.resend'
+      | 'client_login.revoke'
   ]: Handler<K>;
 } = {
   'client.set_privacy': setClientPrivacy,
@@ -45,4 +49,7 @@ export const CLIENT_HANDLERS: {
   'questionnaire.answer': answerQuestionnaire,
   'questionnaire.submit': submitQuestionnaire,
   'questionnaire.upgrade': upgradeQuestionnaire,
+  'client_login.invite': clientLoginAct,
+  'client_login.resend': clientLoginAct,
+  'client_login.revoke': clientLoginAct,
 };

@@ -30,6 +30,8 @@ const NOT_DRAWN = new Set([
   'live_correction.receipts',
   // #2157: the list for the Reviews page; no screen draws it until that page reads it.
   'review.list',
+  // The client card draws a client login once the card reads it.
+  'client_login.get',
 ]);
 
 const at = (name: ReadName): string => `${PREFIX.person}alpha${pathOf(name)}`;

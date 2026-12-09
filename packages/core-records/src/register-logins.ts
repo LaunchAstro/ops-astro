@@ -16,4 +16,12 @@ export const LOGIN_ROWS = [
     meaning: 'The address already has an Ops Astro account with another business',
     source: '#1999 D3',
   },
+  // A client has one live login or invitation at a time (`client-login.ts`);
+  // a second waits until the first is ended.
+  {
+    code: 'CLIENT_LOGIN_TAKEN',
+    status: 409,
+    meaning: 'The client already has a live login or invitation',
+    source: 'C39-C',
+  },
 ] as const;
