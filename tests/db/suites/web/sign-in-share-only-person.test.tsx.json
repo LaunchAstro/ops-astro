@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a person whose only standing is a live read share lands in the sharing business with no role key; revoked, expired, write-only and comment-only shares are refused and ended (#2719, #1999 proof 29)"
+}

@@ -17,6 +17,7 @@ import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore, dockKey } from '../../apps/web/src/session/token.ts';
 import { mount } from '../surfaces/mount.tsx';
 import { json, settle, silent, storage } from './mp-2-1-support.tsx';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 
 const HELD = {
   'ops-astro.return-to': JSON.stringify({
@@ -26,16 +27,18 @@ const HELD = {
   }),
 };
 
-const world = (async (url: string | URL, init?: RequestInit) => {
+const own = (async (url: string | URL, init?: RequestInit) => {
   const at = String(url);
   if (at.startsWith('http://identity.invalid/token')) return json({ access_token: 'fresh-token' });
-  if (at === '/api/session') return json({ ok: true, session: 'fresh-session' });
+  if (at === '/api/session') return json({ ok: true, session: sessionIdFor('fresh-session') });
   if (at.endsWith('/session/person')) return json({ person: { name: 'Mia Hart' } });
   if (at.startsWith('/api/b/bravo/session/capabilities')) {
     return json({ ok: true, personId: 'p', businessKey: 'bravo', grants: [] });
   }
   return await silent(url, init);
 }) as unknown as typeof fetch;
+// Mia's one business is Alpha; Bravo is the held address's.
+const world = signInStandIn(own, { 'mia@alpha.local': 'alpha' }).fetch;
 
 describe('MP-3-1 sign-out removes the dock', () => {
   it('Opus interim proof, criterion MP-3-1: sign-out after a business switch leaves no dock row of the business it left', async () => {
@@ -58,7 +61,6 @@ describe('MP-3-1 sign-out removes the dock', () => {
       );
     }
     const view = await mount(<Harness />);
-    await view.choose('#signin-business', 'alpha');
     await view.type('#signin-email', 'mia@alpha.local');
     await view.type('#signin-password', 'whatever-it-is');
     await view.click('form.signin__form button[type="submit"]');

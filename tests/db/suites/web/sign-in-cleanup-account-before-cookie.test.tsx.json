@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the sign-in cleanup's cookie end waits for the account sign-out sent again, on Cancel as on a refusal, so a lost or refused-for-now sign-out still ends the session (#2719, #1999 D4)"
+}

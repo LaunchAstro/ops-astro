@@ -41,6 +41,12 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
     "threads that fetch to the held-address offer, the product's own API",
   'apps/web/src/screens/SignIn.tsx': "threads that fetch to the product's own sign-in route",
   'apps/web/src/screens/Enrol.tsx': "sends a link's token to the product's own enrol route",
+  'apps/web/src/screens/Legal.tsx':
+    "threads the open route's fetch to the product's own public legal read; it calls nothing",
+  'apps/web/src/session/sign-in-route.ts':
+    "the sign-in's one transport: the product's own sign-in steps, cookie trade and ends, same origin",
+  'apps/web/src/session/sign-in-steps.ts':
+    'threads the sign-in fetch to the password grant and the commands client; it calls nothing',
   // Main's core after the slice's base (rebase onto 8eba5e6):
   'apps/cli/client.ts':
     "the CLI's and the worker's one transport to the product's own API (T2b), and sign-in fetch",

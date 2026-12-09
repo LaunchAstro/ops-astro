@@ -33,28 +33,40 @@ Email and password go to GoTrue's own `/token?grant_type=password`. The
 application never mints or inspects a token. It hands it to `POST /api/session`,
 which keeps it as an `HttpOnly` cookie no script reads (S0-6c, `API.md`, "Who
 is calling"). The built page's content policy runs only this origin's scripts.
-The business key the person types chooses the `/api/b/<key>` prefix. The page
-lists no business, because a page anyone can open names no tenant. The key is a
-routing choice, not a claim: typing `bravo` with an alpha-only account gets
-`AUTH_NO_MEMBERSHIP`, and the page fails that sign-in with the words a wrong
-password gets, whether or not a business holds the key.
+The page asks for an email and a password only (#1999). It shows no business
+field, hint, list or chooser at any step, and names no business before the
+person lands. With the provider's token, it asks `POST /api/session/business`
+(PR 1, #2717) which business the login belongs to. The server answers the
+login's one business, or that the login needs its code first, or one refusal.
+That refusal covers a login in no business, a login in two, and one its
+business no longer admits. The page then trades the token for the cookie and
+reads `session.person` in that business. Only an admitted read lands. Every
+refusal before landing shows GoTrue's words for a wrong password, "Invalid
+login credentials", whatever the cause and whatever the provider said
+(`session/sign-in-steps.ts`).
 
 **A login with an authenticator app gives its code before anything opens
-(C59).** The password grant is only `aal1`, and the API refuses it
-`AUTH_SECOND_FACTOR_REQUIRED` for a login with a verified factor. So once the
-token is traded, sign-in makes one extra read, `session.person`, on the new
-cookie (`openSignIn` in `session/sign-in.ts`). On that refusal the form asks
-for the six-digit code (`autocomplete="one-time-code"`) and the password field
-is emptied. The code goes through the money step-up's own `stepUpSession`:
-checked on the account route, the `aal2` token traded for a new cookie, the
-`aal1` one cleared, and only then does the session open. A wrong code shows
-the server's words and asks again; Cancel signs the half-made sign-in out (API,
-provider and cookie) and returns to the password step. Leaving the page signs it
-out too, at once even while `session.person` is still out, and no answer that
-read gives after the page has gone opens anything. Any other answer to the
-read opens the session as before: the API, not this read, refuses what it
-refuses, so a login with no membership still lands on a denial (N2).
-`tests/web/sign-in-second-factor.test.tsx` holds the three ways.
+(C59).** When the business step answers `code`, the page asks for the
+six-digit code (`autocomplete="one-time-code"`). The code goes to
+`POST /api/session/factor`. Its upgraded token, the same provider session, is
+asked the business again before anything opens. A wrong code shows the
+server's words and asks again.
+
+**One attempt, one owner.** Each submit is one attempt. A second submit, or a
+second Continue while a code is checked, does nothing. An answer that arrives
+for an attempt the page has left opens nothing. Cancel, leaving the page
+(`pagehide` or unmount) and every refusal hand what the attempt holds to its
+cleanup (`session/sign-in-cleanup.ts`), which outlives the page:
+`/api/session/abandon` with its token, and once it has a cookie, the account
+sign-out and the cookie's end. A cleanup the API does not answer is sent again
+after 2, 8 and 30 seconds. A page destroyed before its requests leave can
+leave a provisional session. It lapses with its token's hour, and its cookie
+admits nothing after that. The proofs are `tests/web/sign-in-*.test.tsx`
+over the real API (`sign-in-page-world.tsx`).
+
+The privacy policy link on the page opens the installation's own documents
+at `/legal/<document>/`. They are read from `/api/public/legal/<document>`,
+which answers from the business that operates the installation and no other.
 
 A failed sign-in marks the password field `aria-invalid`, points at the
 message with `aria-describedby` (`signin-password-error`, from `FieldError`),
@@ -95,9 +107,9 @@ To the screen, both codes mean the session has ended. The client
 mutation alike. It raises `onSessionEnded` with the refusal the server sent. On
 that signal the application drops the session, remembers the address the person
 was on, and goes to `/sign-in`. There a notice (`role="status"`,
-`data-reason="session-ended"`) says "wait a minute and sign in again", quotes
-the server's own code so the person can repeat it, and says that anything unsaved was not
-saved. Signing in again returns to the remembered address, so a task page stays
+`data-reason="session-ended"`) says the session ended, quotes the server's own
+code so the person can repeat it, says that anything unsaved was not saved, and
+names no business. Signing in again returns to the remembered address, so a task page stays
 a task page. With nothing remembered it goes to `/projects/`.
 
 **Ended access is the third way a session ends (C58).** Ending a person's access
@@ -139,10 +151,10 @@ replaced it.
 **An address is remembered with the business it meant.** A task key is
 business-local. The business is the `/api/b/<key>` prefix, not part of
 `/task/<key>`, so the same address names a different record in each business.
-The interruption keeps the business key beside the address. Sign-in then offers
-that business rather than the first in the list, and reopens the held address
-only when the new session is in the same business. Choosing another business on
-purpose is not refused. It goes to that business's board with a notice (`role="status"`, `data-notice="other-business"`) naming the business the
+The interruption keeps the business key beside the address. Sign-in reopens
+the held address only when the new session is in the same business. A sign-in
+that the server places in another business is not refused. It goes to that
+business's board with a notice (`role="status"`, `data-notice="other-business"`) naming the business the
 held address belonged to. The token is never kept; the business key is the word
 in the URL prefix and the word in the top bar.
 
@@ -218,7 +230,7 @@ and starts the set-up again once the new sign-in's client is in hand.
 
 | Address                | What it draws                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/sign-in`             | Credentials and the business key                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `/sign-in`             | Email and password, then the six-digit code where one is set up; the privacy link on every step                                                                                                                                                                                                                                                                                                                                                                                             |
 | `/projects/`           | Board tab: `task.board` for the unboarded tasks (`board: null`), and the create form. Work log tab (`#worklog`): `task.ledger` in the reader's zone, every day loaded read again as one window every 30 s while shown, on being shown again and on coming back online, and a refusal or outage on any page withdraws every drawn day; its search words live in the address as `?q=` (L-01); its section tip (MP-9-1) reads `preference.read` and dismisses through `preference.dismiss_tip` |
 | `/task/:key`           | `task.read`: state buttons, the assignee select, title and due date, comments, history, revision                                                                                                                                                                                                                                                                                                                                                                                            |
 | `/task/`               | No task named: says so and offers the board (MP-4-1), and reads nothing                                                                                                                                                                                                                                                                                                                                                                                                                     |

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "race attack on the sign-in page: an older attempt's grant, business, code, trade or read answering after a newer attempt reached its code, is mid-trade or landed opens nothing and ends only its own (#2719, #1999 D4)"
+}

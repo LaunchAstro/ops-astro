@@ -6,6 +6,7 @@ import { afterEach, expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { sessionIdFor, signInStandIn } from '../web/sign-in-stand-in.ts';
 
 const views: Mounted[] = [];
 afterEach(async () => {
@@ -68,11 +69,11 @@ it('business to business search hits disappear when the held-address switch chan
   );
   const sessions = new SessionStore(window.sessionStorage);
   let bravoSearches = 0;
-  const fetch: typeof globalThis.fetch = async (input) => {
+  const own: typeof globalThis.fetch = async (input) => {
     const at = String(input);
     if (at.startsWith('http://identity.invalid/token'))
       return json({ access_token: 'provider-token' });
-    if (at === '/api/session') return json({ session: 'tab-one' });
+    if (at === '/api/session') return json({ session: sessionIdFor('tab-one') });
     if (at.endsWith('/session/capabilities')) return json({ grants: [] });
     if (at.endsWith('/task/search')) {
       if (at.includes('/b/bravo/')) {
@@ -85,10 +86,10 @@ it('business to business search hits disappear when the held-address switch chan
     }
     return common(at) ?? json({});
   };
+  const { fetch } = signInStandIn(own, { 'ada@example.test': 'alpha' });
   const view = await open(<Harness sessions={sessions} fetch={fetch} initial="/sign-in" />);
   await view.type('#signin-email', 'ada@example.test');
   await view.type('#signin-password', 'test-password');
-  await view.choose('#signin-business', 'alpha');
   await view.click('form.signin__form button[type="submit"]');
   await settle();
   expect(view.find('[data-switch="held-address"]')).not.toBeNull();

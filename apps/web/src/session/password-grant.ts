@@ -21,7 +21,12 @@ export type SignInResult =
       /** GoTrue's `expires_in`, the token's life in seconds, when it gave one. */
       readonly expiresIn?: number;
     }
-  | { readonly ok: false; readonly because: string };
+  | {
+      readonly ok: false;
+      readonly because: string;
+      /** The provider's HTTP status when it answered one; absent when it never answered. */
+      readonly status?: number;
+    };
 
 export async function signIn(request: SignInRequest): Promise<SignInResult> {
   const url = `${request.gotrueUrl.replace(/\/$/u, '')}/token?grant_type=password`;
@@ -46,11 +51,16 @@ export async function signIn(request: SignInRequest): Promise<SignInResult> {
     return {
       ok: false,
       because: messageOf(parsed) ?? `Sign-in failed (${String(response.status)}).`,
+      status: response.status,
     };
   }
   const token = tokenOf(parsed);
   if (token === null)
-    return { ok: false, because: 'Sign-in succeeded and returned no access token.' };
+    return {
+      ok: false,
+      because: 'Sign-in succeeded and returned no access token.',
+      status: response.status,
+    };
   const expiresIn = (parsed as { expires_in?: unknown }).expires_in;
   return typeof expiresIn === 'number' && expiresIn > 0
     ? { ok: true, token, expiresIn }

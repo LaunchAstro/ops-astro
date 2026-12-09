@@ -9,10 +9,11 @@
 
 import { describe, expect, it } from 'vitest';
 import { json, open, settle, silent } from './mp-2-1-support.tsx';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 
 const FRESH = 'fresh-token';
 /** The session the API names for the new sign-in; the cookie itself is the browser's. */
-const FRESH_SESSION = 'fresh-session';
+const FRESH_SESSION = sessionIdFor('fresh-session');
 const HELD = {
   'ops-astro.return-to': JSON.stringify({
     address: '/task/TSK-1',
@@ -25,7 +26,7 @@ type Bravo = 'granted' | 'no-membership' | 'no-grant' | 'down' | 'never';
 
 /** The identity provider and the API, with Bravo's answer to the probe chosen per case. */
 function world(bravo: Bravo, asked: string[] = []): typeof fetch {
-  return (async (url: string | URL, init?: RequestInit) => {
+  const own = (async (url: string | URL, init?: RequestInit) => {
     const at = String(url);
     if (at.startsWith('http://identity.invalid/token')) return json({ access_token: FRESH });
     if (at === '/api/session') return json({ ok: true, session: FRESH_SESSION });
@@ -43,6 +44,8 @@ function world(bravo: Bravo, asked: string[] = []): typeof fetch {
     }
     return json({ ok: true, personId: 'p', businessKey: 'bravo', grants: [] });
   }) as unknown as typeof fetch;
+  // Mia's one business is Alpha, Bea's is Bravo.
+  return signInStandIn(own, { 'mia@alpha.local': 'alpha', 'bea@bravo.local': 'bravo' }).fetch;
 }
 
 async function signInToAlpha(bravo: Bravo, asked: string[] = []) {
@@ -52,8 +55,8 @@ async function signInToAlpha(bravo: Bravo, asked: string[] = []) {
     fetch: world(bravo, asked),
   });
   const { view } = opened;
-  expect((view.find('#signin-business') as HTMLSelectElement | null)?.value).toBe('bravo');
-  await view.choose('#signin-business', 'alpha');
+  // The page asks for no business, held address or not.
+  expect(view.find('#signin-business')).toBeNull();
   await view.type('#signin-email', 'mia@alpha.local');
   await view.type('#signin-password', 'whatever-it-is');
   await view.click('form.signin__form button[type="submit"]');

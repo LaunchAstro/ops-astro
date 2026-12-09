@@ -1,115 +1,53 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
-import { SignIn } from '../../apps/web/src/screens/SignIn.tsx';
-import type { Session } from '../../apps/web/src/session/token.ts';
+//
+// #1999 proof 31 (#2719): this file once proved a login held in two
+// businesses could finish its authenticator code in the one it typed. The page
+// no longer takes a business, and the server names a login's one business or
+// none (PR 1 proof 4): a login in two businesses, its code set up in one, is
+// refused with the one message before any code step, opens nothing, and its
+// provider session is ended. Over the real API (`sign-in-page-world.tsx`).
+
+import { afterEach, expect, it } from 'vitest';
+import { serverUrl } from '../acceptance/world.ts';
+import { ended, memberIn, useSignInWorld } from '../api/sign-in-world.ts';
+import { factorMemberIn } from './sign-in-page-people.ts';
 import {
-  insertActor,
-  insertLogin,
-  insertMapping,
-  insertMembership,
-  insertPerson,
-} from '../identity/fixture.ts';
-import {
-  act,
-  api,
-  closeRoutes,
-  fresh,
-  GOOD,
-  json,
-  now,
-  openRoutes,
-  tokenFor,
-  world,
-  type Reply,
-} from '../api/c59-factor-routes-world.ts';
-import { mount, settle } from '../surfaces/mount.tsx';
+  browser,
+  openPage,
+  person,
+  said,
+  signInAs,
+  stepShown,
+  until,
+  type Page,
+} from './sign-in-page-world.tsx';
 
-const replies: Record<string, Reply> = { ...GOOD };
-beforeAll(async () => {
-  await openRoutes('sharedlogincode', { replies: () => replies, saw: () => {} });
-}, 60_000);
-afterAll(closeRoutes);
+useSignInWorld('sharedlogincode');
 
-// eslint-disable-next-line max-lines-per-function -- one sign-in through the real form, read as one case
-it('a shared login completes its authenticator code in a business other than the one that recorded its factor', async () => {
-  await world.db.app.withBusiness(world.bravo, async (tx) => {
-    const person = await insertPerson(tx, 'Mia in Bravo');
-    const actor = await insertActor(tx, person);
-    await insertMapping(tx, await insertLogin(tx, world.mia.subject), person, actor);
-    await insertMembership(tx, person);
-  });
-  const passwordToken = await fresh(world.mia);
-  const upgraded = await tokenFor(world.mia.subject, {
-    aal: 'aal2',
-    password: now() - 60,
-    totp: now(),
-  });
-  replies['POST /factors/factor-one/verify'] = json(200, {
-    access_token: upgraded,
-    refresh_token: 'test-refresh',
-    expires_in: 3600,
-  });
-  expect((await act('enrol', passwordToken)).status).toBe(200);
-  expect((await act('verify', passwordToken, { code: '123456' })).status).toBe(200);
+let page: Page | undefined;
+afterEach(async () => {
+  await page?.view.unmount();
+  page = undefined;
+});
 
-  // The same verified provider identity is a member of Bravo too. The valid
-  // aal2 credential proves that Bravo's membership is usable independently.
-  const control = await api.request('/api/b/bravo/session/person', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${upgraded}`, 'content-type': 'application/json' },
-    body: '{}',
-  });
-  expect(control.status).toBe(200);
-
-  const cookies = new Map<string, string>();
-  const refusals: string[] = [];
-  const fetch: typeof globalThis.fetch = async (input, init) => {
-    const url = String(input);
-    if (url.startsWith('http://identity.invalid/token'))
-      return Response.json({ access_token: passwordToken });
-    const headers = new Headers(init?.headers);
-    if (url.startsWith('/api/b/'))
-      headers.set('cookie', [...cookies].map(([key, value]) => `${key}=${value}`).join('; '));
-    const response = await api.request(url, { ...init, headers });
-    for (const cookie of response.headers.getSetCookie()) {
-      const [key = '', ...value] = (cookie.split(';')[0] ?? '').split('=');
-      cookies.set(key, value.join('='));
-    }
-    if (!response.ok) {
-      const body = (await response.clone().json()) as { code: string };
-      refusals.push(body.code);
-    }
-    return response;
-  };
-  const opened: Session[] = [];
-  const page = await mount(
-    <SignIn
-      gotrueUrl="http://identity.invalid"
-      apiOrigin=""
-      fetch={fetch}
-      ended={null}
-      build={null}
-      onSignedIn={(session) => opened.push(session)}
-    />,
-  );
-  try {
-    await page.type('#signin-email', 'mia@alpha.local');
-    await page.type('#signin-password', 'test-password');
-    await page.choose('#signin-business', 'bravo');
-    await page.click('button[type="submit"]');
-    await vi.waitFor(() => expect(page.find('input[autocomplete="one-time-code"]')).not.toBeNull());
-    expect(refusals).toContain('AUTH_SECOND_FACTOR_REQUIRED');
-    await page.type('input[autocomplete="one-time-code"]', '123456');
-    await page.click('button[type="submit"]');
-    await vi.waitFor(() =>
-      expect(page.find('button[type="submit"]')?.textContent).toBe('Continue'),
+it.skipIf(serverUrl === undefined)(
+  'a login in two businesses, its code set up in one, is refused with the one message before any code step',
+  async () => {
+    const mia = person();
+    await factorMemberIn('alpha', mia);
+    await memberIn('bravo', mia.subject);
+    const using = browser([mia]);
+    page = await openPage(using);
+    await signInAs(page, mia);
+    await until(() => said(page as Page) !== null, 'the refusal is shown');
+    expect(said(page)).toBe('Invalid login credentials');
+    expect(stepShown(page)).toBe('credentials');
+    expect(page.landed).toEqual([]);
+    expect(using.sent.some((one) => one.path === '/api/session/factor')).toBe(false);
+    await until(
+      async () => await ended(using.grants[0]?.sessionId ?? ''),
+      'the provider session is ended',
     );
-    await settle();
-    expect(opened, `Valid shared login code was refused: ${refusals.join(', ')}`).toHaveLength(1);
-    expect(opened[0]?.businessKey).toBe('bravo');
-  } finally {
-    await page.unmount();
-    await settle();
-  }
-}, 30_000);
+  },
+);

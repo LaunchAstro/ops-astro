@@ -7,6 +7,7 @@ import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { SESSION_PATH } from '../../packages/core-wire/src/index.ts';
 import { mount, settle } from './mount.tsx';
+import { sessionIdFor, signInStandIn } from '../web/sign-in-stand-in.ts';
 
 const answer = (body: unknown) =>
   new Response(JSON.stringify(body), {
@@ -39,7 +40,7 @@ describe('S0-6 session cookie', () => {
     sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
     let cookie: string | null = 'first-person-token';
     let finishOldSignOut: (() => void) | undefined;
-    const fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const own = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
       const url = String(input);
       if (url === `${SESSION_PATH}/end`) {
         return await new Promise<Response>((resolve) => {
@@ -55,12 +56,14 @@ describe('S0-6 session cookie', () => {
       if (url === SESSION_PATH) {
         const headers = new Headers(init?.headers);
         cookie = headers.get('authorization')?.replace('Bearer ', '') ?? null;
-        return answer({ ok: true });
+        return answer({ ok: true, session: sessionIdFor('second-person-session') });
       }
       if (url.includes('/person/list')) return answer({ ok: true, persons: [] });
       if (url.includes('/task/board')) return answer({ ok: true, tasks: [] });
       return answer({ ok: true });
     }) as typeof globalThis.fetch;
+    // The second person's one business is Alpha.
+    const { fetch } = signInStandIn(own, { 'second@example.test': 'alpha' });
 
     const page = await mount(<Page sessions={sessions} fetch={fetch} />);
     // Sign out from the person menu (C23), the header's one place for it.
@@ -72,7 +75,6 @@ describe('S0-6 session cookie', () => {
 
     await page.type('#signin-email', 'second@example.test');
     await page.type('#signin-password', 'password');
-    await page.choose('#signin-business', 'alpha');
     await page.click('form.signin__form button[type="submit"]');
     await settle();
     expect(sessions.session?.email).toBe('second@example.test');

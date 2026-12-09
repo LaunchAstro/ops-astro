@@ -27,6 +27,7 @@ import { SessionStore, tabStorage, type StorageLike } from '../../apps/web/src/s
 import { SESSION_PATH } from '../../packages/core-wire/src/index.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 import { TEST_ONLY_MARKER } from '../support/marker.ts';
+import { sessionIdFor, signInStandIn } from '../web/sign-in-stand-in.ts';
 
 const SESSION = { businessKey: 'alpha', email: 'mia@alpha.local' };
 /** The token the tab's session cookie held when the test starts: an hour old. */
@@ -136,7 +137,7 @@ function server(options: { readonly reads?: 'ok' | 'ended' | 'scope' } = {}) {
   let reads = options.reads ?? 'ok';
   let mutations: 'ok' | 'ended' = 'ok';
 
-  const fetch = ((url: string | URL) => {
+  const own = ((url: string | URL) => {
     const at = String(url);
     // The task page also reads its run (T2g); none here.
     if (at.endsWith('/task/execution'))
@@ -154,6 +155,7 @@ function server(options: { readonly reads?: 'ok' | 'ended' | 'scope' } = {}) {
       mutations = 'ok';
       return Promise.resolve(json({ access_token: 'ops-astro-test-only-a-fresh-token' }));
     }
+    if (at === SESSION_PATH) return json({ ok: true, session: sessionIdFor('fresh-session') });
     const framed = frame(at);
     if (framed !== undefined) return framed;
     if (peopleRead(at)) return Promise.resolve(json({ ok: true, persons: PEOPLE }));
@@ -170,9 +172,8 @@ function server(options: { readonly reads?: 'ok' | 'ended' | 'scope' } = {}) {
     if (mutations === 'ended') return Promise.resolve(unknownLogin());
     return Promise.resolve(json({ recordId: TASK.id, revision: TASK.revision + 1 }));
   }) as unknown as typeof globalThis.fetch;
-
   return {
-    fetch,
+    fetch: signInStandIn(own, { 'mia@alpha.local': 'alpha' }).fetch,
     endTheSession(): void {
       reads = 'ended';
       mutations = 'ended';
@@ -329,7 +330,7 @@ function byBearer(): {
   // The browser's cookie jar: the session cookie each call carries is the one
   // held when it left, and signing in again replaces it (S0-6c).
   let cookie = OLD_TOKEN;
-  const fetch = ((url: string | URL, init?: RequestInit) => {
+  const own = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
     // The task page also reads its run (T2g); none here.
     if (at.endsWith('/task/execution'))
@@ -346,7 +347,7 @@ function byBearer(): {
     const headers = (init?.headers ?? {}) as Record<string, string>;
     if (at === SESSION_PATH) {
       cookie = headers['authorization']?.replace('Bearer ', '') ?? '';
-      return Promise.resolve(json({ ok: true }));
+      return Promise.resolve(json({ ok: true, session: sessionIdFor('fresh-session') }));
     }
     const stale = cookie === OLD_TOKEN;
 
@@ -371,6 +372,8 @@ function byBearer(): {
       stale ? unknownLogin() : json({ recordId: TASK.id, revision: TASK.revision + 1 }),
     );
   }) as unknown as typeof globalThis.fetch;
+  // Mia's one business is Alpha.
+  const { fetch } = signInStandIn(own, { 'mia@alpha.local': 'alpha' });
 
   return {
     fetch,
@@ -440,9 +443,13 @@ describe('a refusal that belongs to a session which is already over', () => {
 // "returned to a string that resolved to something else".
 const BRAVO = { businessKey: 'bravo', email: 'bea@bravo.local' };
 
-function perBusiness(): typeof globalThis.fetch {
+/** The stand-in, and the business it names for each email (each case names Mia's). */
+function perBusiness(): {
+  readonly fetch: typeof globalThis.fetch;
+  readonly businessOf: Map<string, string>;
+} {
   let cookie = OLD_TOKEN;
-  return ((url: string | URL, init?: RequestInit) => {
+  const own = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
     // The task page also reads its run (T2g); none here.
     if (at.endsWith('/task/execution'))
@@ -459,7 +466,7 @@ function perBusiness(): typeof globalThis.fetch {
     const headers = (init?.headers ?? {}) as Record<string, string>;
     if (at === SESSION_PATH) {
       cookie = headers['authorization']?.replace('Bearer ', '') ?? '';
-      return Promise.resolve(json({ ok: true }));
+      return Promise.resolve(json({ ok: true, session: sessionIdFor('fresh-session') }));
     }
     if (cookie === OLD_TOKEN) return Promise.resolve(unknownLogin());
 
@@ -474,6 +481,7 @@ function perBusiness(): typeof globalThis.fetch {
     }
     return Promise.resolve(json({ recordId: TASK.id, revision: TASK.revision + 1 }));
   }) as unknown as typeof globalThis.fetch;
+  return signInStandIn(own);
 }
 
 /** Interrupted in Bravo, and the tab is reloaded on the sign-in screen. */
@@ -482,8 +490,9 @@ async function interruptedInBravo(): Promise<{
   readonly seen: string[];
   readonly view: Mounted;
   readonly sessions: SessionStore;
+  readonly businessOf: Map<string, string>;
 }> {
-  const fetch = perBusiness();
+  const { fetch, businessOf } = perBusiness();
   const store = storage({ 'ops-astro.session': JSON.stringify(BRAVO) });
   const first = new SessionStore(store.like);
   const opened = await mount(
@@ -502,17 +511,17 @@ async function interruptedInBravo(): Promise<{
     <Harness start="/sign-in" sessions={sessions} fetch={fetch} seen={seen} />,
   );
   await settle();
-  return { store, seen, view, sessions };
+  return { store, seen, view, sessions, businessOf };
 }
 
 describe('the business an interrupted address belonged to', () => {
   it('is what sign-in comes back offering, and where the return address leads', async () => {
-    const { seen, view, sessions } = await interruptedInBravo();
+    const { seen, view, sessions, businessOf } = await interruptedInBravo();
 
-    // The form is asking again for the business the person was working in,
-    // not for the one that happens to be first in the list.
-    expect((view.find('#signin-business') as HTMLSelectElement | null)?.value).toBe('bravo');
+    // The form asks for no business: the server names the login's one, here Bravo.
+    expect(view.find('#signin-business')).toBeNull();
 
+    businessOf.set('mia@alpha.local', 'bravo');
     await signInAgain(view);
     expect(sessions.session?.businessKey).toBe('bravo');
     expect(seen.at(-1)).toBe('/task/TSK-1');
@@ -521,13 +530,13 @@ describe('the business an interrupted address belonged to', () => {
   });
 
   it('is not assumed: choosing another business does not reopen the address there', async () => {
-    const { seen, view, sessions } = await interruptedInBravo();
+    const { seen, view, sessions, businessOf } = await interruptedInBravo();
 
-    // The person deliberately signs in to Alpha instead. Alpha has a task
-    // under the very same key, so an application that simply replayed the
-    // remembered string would draw an unrelated record and call it the one
-    // it promised to bring them back to.
-    await view.choose('#signin-business', 'alpha');
+    // The person signs in with a login whose one business is Alpha instead.
+    // Alpha has a task under the very same key, so an application that simply
+    // replayed the remembered string would draw an unrelated record and call
+    // it the one it promised to bring them back to.
+    businessOf.set('mia@alpha.local', 'alpha');
     await signInAgain(view);
 
     expect(sessions.session?.businessKey).toBe('alpha');

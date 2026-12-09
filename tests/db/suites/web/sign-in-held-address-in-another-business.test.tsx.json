@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a held address in another business is offered back only once that business's probe admits the new session (#2719, #1999 proof 28, a retained guard)"
+}

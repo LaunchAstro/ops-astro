@@ -10,6 +10,7 @@ import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { SESSION_PATH } from '../../packages/core-wire/src/index.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -92,7 +93,7 @@ function server(grants: readonly Grant[] | null) {
     holding: [],
     grants,
   };
-  const fetch = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const own = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
     const url = String(input);
     if (url.startsWith('http://identity.invalid/token')) {
       const body = String(init?.body ?? '');
@@ -101,7 +102,7 @@ function server(grants: readonly Grant[] | null) {
     if (url === SESSION_PATH) {
       const bearer = new Headers(init?.headers).get('authorization') ?? '';
       state.person = bearer.includes('mia') ? 'mia' : 'ada';
-      return json({ ok: true });
+      return json({ ok: true, session: sessionIdFor(`${state.person}-session`) });
     }
     if (url === `${SESSION_PATH}/end`) return json({ ok: true });
     if (url.endsWith('/session/capabilities') && state.grants !== null)
@@ -123,6 +124,8 @@ function server(grants: readonly Grant[] | null) {
     if (url.includes('/live')) return new Response(null, { status: 503 });
     return json({ ok: true });
   }) as typeof globalThis.fetch;
+  // Ada and Mia each belong to Alpha alone.
+  const { fetch } = signInStandIn(own, { 'ada@alpha.local': 'alpha', 'mia@alpha.local': 'alpha' });
   return { state, fetch };
 }
 
@@ -215,7 +218,6 @@ export async function signOutThenInAsMia(view: Mounted): Promise<void> {
   expect(view.find('#signin-email')).not.toBeNull();
   await view.type('#signin-email', 'mia@alpha.local');
   await view.type('#signin-password', 'test-password');
-  await view.choose('#signin-business', 'alpha');
   await view.click('form.signin__form button[type="submit"]');
   await lands();
 }

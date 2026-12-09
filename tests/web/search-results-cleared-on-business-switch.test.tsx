@@ -9,6 +9,7 @@ import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { storage, settle } from './mp-2-1-support.tsx';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 
 let page: Mounted | undefined;
 afterEach(async () => {
@@ -84,16 +85,18 @@ it('business to business the mounted App clears Alpha hits on its held-address s
     }),
   });
   const sessions = new SessionStore(tab.like);
-  const through: typeof globalThis.fetch = async (input) => {
+  const own: typeof globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.startsWith('http://identity.invalid/token'))
       return json({ access_token: 'made-up-token' });
-    if (url === '/api/session') return json({ ok: true, session: 'made-up-session' });
+    if (url === '/api/session') return json({ ok: true, session: sessionIdFor('made-up-session') });
     if (url.endsWith('/session/person')) return json({ ok: true, person: { name: 'Ada' } });
     if (url.endsWith('/bravo/session/capabilities')) return json({ ok: true, grants: [] });
     if (url.endsWith('/alpha/task/search')) return json({ ok: true, hits: [hit] });
     return await new Promise<Response>(() => {});
   };
+  // The person's one business is Alpha; Bravo is the held address's.
+  const through = signInStandIn(own, { 'person@example.test': 'alpha' }).fetch;
   function Harness() {
     const [path, navigate] = useState('/sign-in');
     return (
@@ -109,7 +112,6 @@ it('business to business the mounted App clears Alpha hits on its held-address s
     );
   }
   page = await mount(<Harness />);
-  await page.choose('#signin-business', 'alpha');
   await page.type('#signin-email', 'person@example.test');
   await page.type('#signin-password', 'made-up-password');
   await page.click('form.signin__form button[type="submit"]');

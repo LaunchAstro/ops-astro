@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "race attack on the sign-in page: a wrong code reads the same for a member and a client login, and an older attempt's late business answer names no business on the page (#2719, #1999 D4)"
+}

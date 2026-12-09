@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the sign-in page's races over the real API: a second submit or Continue, an older attempt's late answer, and cleanup racing its own late cookie (#2719, #1999 D4)"
+}

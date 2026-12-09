@@ -9,6 +9,7 @@ import { RecordIncident } from '../../apps/web/src/screens/operations/record-inc
 import { draftApp, draftTab, draftReply, commands } from '../web/projects-draft-app-support.tsx';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { sessionIdFor } from '../web/sign-in-stand-in.ts';
 
 let page: Mounted | undefined;
 let harness: Harness | undefined;
@@ -105,8 +106,12 @@ it('business to business switching cannot carry a confidential new-task draft in
     reply: (request) => {
       if (request.path.startsWith('http://gotrue.test/token'))
         return Promise.resolve(Response.json({ access_token: 'test-provider-token' }));
+      // `draftApp` hands this reply the path alone, so the business step is answered
+      // here: the login's one business is Alpha, and Bravo is the held address's.
+      if (request.path === '/session/business')
+        return Promise.resolve(Response.json({ answer: 'business', key: 'alpha' }));
       if (request.path === '/api/session')
-        return Promise.resolve(Response.json({ session: 'test-tab' }));
+        return Promise.resolve(Response.json({ session: sessionIdFor('test-tab') }));
       if (request.path === '/session/capabilities')
         return Promise.resolve(Response.json({ ok: true, grants: [] }));
       if (request.path === '/session/person') return Promise.resolve(Response.json({ ok: true }));
@@ -116,7 +121,6 @@ it('business to business switching cannot carry a confidential new-task draft in
   page = app.view;
   await page.type('#signin-email', 'draft-entry@example.test');
   await page.type('#signin-password', 'test-password');
-  await page.choose('#signin-business', 'alpha');
   await page.click('form.signin__form button[type="submit"]');
   await settle();
   await page.click('[data-projects-new-task]');

@@ -13,6 +13,7 @@ import { PANELS } from '../../apps/web/src/panels.ts';
 import { App } from '../../apps/web/src/App.tsx';
 import { dockKey, SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 
 const views: Mounted[] = [];
 afterEach(async () => {
@@ -55,7 +56,7 @@ async function signedInToAlphaHolding(
     const at = String(input);
     if (at.startsWith('http://identity.invalid/token'))
       return json({ access_token: 'provider-token' });
-    if (at === '/api/session') return json({ session: 'tab-one' });
+    if (at === '/api/session') return json({ session: sessionIdFor('tab-one') });
     if (at.endsWith('/session/person')) return json({ person: { name: 'Ada' } });
     if (at.endsWith('/session/capabilities'))
       return json({ ok: true, grants: [{ collection: 'spend', action: 'decide' }] });
@@ -64,12 +65,13 @@ async function signedInToAlphaHolding(
     if (at.includes('/live')) return new Response(null, { status: 503 });
     return answer(at, init) ?? json({});
   };
-  const fetch: typeof globalThis.fetch = (input, init) => Promise.resolve(reply(input, init));
+  const own: typeof globalThis.fetch = (input, init) => Promise.resolve(reply(input, init));
+  // Ada's one business is Alpha; Bravo is the held address's.
+  const { fetch } = signInStandIn(own, { 'ada@example.test': 'alpha' });
   const view = await mount(<Harness sessions={sessions} fetch={fetch} />);
   views.push(view);
   await view.type('#signin-email', 'ada@example.test');
   await view.type('#signin-password', 'test-password');
-  await view.choose('#signin-business', 'alpha');
   await view.click('form.signin__form button[type="submit"]');
   await settle();
   expect(sessions.session?.businessKey).toBe('alpha');
