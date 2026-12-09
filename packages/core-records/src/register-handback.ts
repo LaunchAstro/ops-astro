@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The refusal register's hand-back tail (L4 RUNTIME.md): the last rows of
-// `register.ts`'s head, moved here unchanged to keep that file under the
-// product file limit. `register.ts` spreads them straight after its head, so
-// every row keeps its place in the register's order.
+// The refusal register's hand-back tail (the runtime contract, RUNTIME.md):
+// the last rows of `register.ts`'s head, moved here unchanged to keep that
+// file under the product file limit. `register.ts` spreads them straight
+// after its head, so every row keeps its place in the register's order.
 
 export const HANDBACK_ROWS = [
   // This and `CAP_BINDING_MISMATCH` are "something on this task is bound and
