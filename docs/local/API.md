@@ -2796,7 +2796,8 @@ is `SCOPE_NOT_GRANTED` 403 naming `role`, writing nothing; a revoke asks
 invitation, pending for seven days; a resend moves that on by seven days; a
 revoke ends it. An ended invitation is `TRANSITION_NOT_PERMITTED` 409 naming
 `state`, another business's or an unissued id `NOT_FOUND`, an address already
-pending or confirmed on a member `UNIQUE_VALUE_TAKEN` naming `email`. One
+pending or confirmed on a person with a membership or a login in this business
+(a client's login included) `UNIQUE_VALUE_TAKEN` naming `email`, not counted. One
 email, one login (#1999 D3): a create or a resend takes the address's lock
 first in its own work and, last, refuses an address another business holds,
 as a live pending invitation or as the confirmed address of a person with an

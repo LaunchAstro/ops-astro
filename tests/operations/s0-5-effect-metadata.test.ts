@@ -101,6 +101,13 @@ async function bodyFor(declaration: CommandDeclaration): Promise<Prepared> {
   return await harness.positiveBody(declaration);
 }
 
+/**
+ * A team invitation's own act: its row reaches a client only through `client_id`, which the
+ * table's check (`invitations_client_role`) keeps empty on every invitation but a client's.
+ */
+const teamInvitation = (name: string, kind: string): boolean =>
+  kind === 'invitations' && name.startsWith('invitation.');
+
 /** What is wrong with a declaration before it runs: a kind that is no table, or scoped too narrowly. */
 function declaredFaults(
   declaration: CommandDeclaration,
@@ -110,7 +117,7 @@ function declaredFaults(
   const { name } = declaration;
   return COMMAND_EFFECTS[name].writes.flatMap((kind) => [
     ...(tables.has(kind.kind) ? [] : [`${name}: declares ${kind.kind}, which is no table`]),
-    ...(kind.scope === 'business' && scoped.has(kind.kind)
+    ...(kind.scope === 'business' && scoped.has(kind.kind) && !teamInvitation(name, kind.kind)
       ? [`${name}: declares ${kind.kind} business-internal; it reaches a task or client`]
       : []),
   ]);

@@ -68,7 +68,7 @@ const taken = (): HandlerOutcome =>
     refuseCommand(
       'UNIQUE_VALUE_TAKEN',
       ['email'],
-      ['This address already has a pending invitation or belongs to a member of this business.'],
+      ['This address already has a pending invitation or a login in this business.'],
     ),
   );
 
