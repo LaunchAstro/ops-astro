@@ -1,7 +1,7 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- A UTC timestamp ID (docs/local/DATA.md, "What the schema is").
 --
--- 20261209013000 record links are read through a live view (#2708).
+-- 20261209170130 record links are read through a live view (#2708).
 --
 -- A protected records-engine change (domain model): merged only on the domain
 -- model's green conformance proof and Nathan's acceptance.

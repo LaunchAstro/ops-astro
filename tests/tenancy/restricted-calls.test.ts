@@ -1111,7 +1111,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // proved in tests/tenancy/sign-in-definers.test.ts.
     expect(classes['sign-in']).toStrictEqual(['ops_astro_sign_in']);
     expect(classes['sign-in owner']).toStrictEqual(['ops_astro_sign_in_owner']);
-    // 20261209013000 (#2708): the links' path owns the live view and its two definers and holds
+    // 20261209170130 (#2708): the links' path owns the live view and its two definers and holds
     // only record_links, proved in tests/records/live-record-links.test.ts.
     expect(classes['link path']).toStrictEqual(['ops_astro_link_path']);
     expect(classes['application login']).toContain(world.db.loginRole);

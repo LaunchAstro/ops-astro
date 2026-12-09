@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #2708's part of the restricted-calls contract (20261209013000): the
+// #2708's part of the restricted-calls contract (20261209170130): the
 // application holds nothing on `record_links`, reads and writes links through
 // the view `live_record_links`, sees an ended link through
 // `contact_link_history` and deletes a record's links through
@@ -24,10 +24,10 @@ export const VIEW_OF: Readonly<Record<string, { readonly table: string; readonly
 
 export const VIEWS: readonly string[] = Object.keys(VIEW_OF);
 
-/** 20261209013000 takes back every grant the application held on the table. */
+/** 20261209170130 takes back every grant the application held on the table. */
 export const LIVE_LINK_REVOKED: Readonly<
   Record<string, { readonly from: string; readonly letters: string }>
-> = { 'public.record_links': { from: '20261209013000', letters: 'siud' } };
+> = { 'public.record_links': { from: '20261209170130', letters: 'siud' } };
 
 /** Executed: the history read, the delete of a record's links and the end of a contact link, all definers. */
 export const LIVE_LINK_EXECUTES: readonly string[] = [

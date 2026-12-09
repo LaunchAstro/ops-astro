@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The domain-model conformance rules for reading record links (#2708,
-// migration 20261209013000_live_record_links). An ended contact link is
+// migration 20261209170130_live_record_links). An ended contact link is
 // history, and the database keeps it out of every read the application makes:
 // the application role holds nothing on `record_links`, reads and writes
 // links through `live_record_links`, which holds only links that have not
