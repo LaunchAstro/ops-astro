@@ -4430,11 +4430,17 @@ voice one (`packages/core-records/src/voice/website-store.ts`).
   `questionnaire.get` lists its own submissions only.
 - `questionnaire.get` with `form: website_onboarding` answers `{ questionnaire:
 { clientId, form, version, archived, recordId, answers, shows, followups,
-progress, submissions } }`, `history` with `history: true`, naming a client's
-  own login's changes only, as for brand voice. `shows`
+progress, submissions, offers } }`, `history` with `history: true`, naming a
+  client's own login's changes only, as for brand voice. `shows`
   holds a fallback question only while its link question shows and holds no
   valid link; `progress` counts the shown questions and adds `missingLinks`,
-  the required link questions still unmet. Reading writes nothing.
+  the required link questions still unmet. `offers` are the prefill offers ("Use
+  this"), by question code: `{ code, value, text, from }`, worked out from that
+  client's own brand voice answers and earlier website answers only, never into
+  a question that holds an answer or was answered in the latest website
+  submission. Reading writes nothing; accepting an offer is an ordinary
+  `questionnaire.answer` of its `value`. The account's sign-in email is not
+  offered.
 
 ### Ending a person's access (C58)
 
