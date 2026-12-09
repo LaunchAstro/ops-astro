@@ -166,7 +166,9 @@ describe("Settings ▸ Access a person's page, its words", () => {
     expect(page).toContain('a client not listed here');
     expect(view.find('[data-screen="access"]')?.textContent).not.toContain(stray);
   });
+});
 
+describe("Settings ▸ Access a person's page, moving about", () => {
   it("draws the invitation section and give forms with the members list, never on a person's page", async () => {
     const view = await open(server([json(access([ADA, MIA]))], undefined, MANAGE_AND_SHARE).fetch);
     expect(view.find('[data-access-section="invitations"]')).not.toBeNull();
