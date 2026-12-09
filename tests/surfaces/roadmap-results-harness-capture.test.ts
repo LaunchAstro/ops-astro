@@ -4,8 +4,9 @@
 // 900 and 390 in the pinned headless shell, seen by a teammate as the labelled preview. With
 // Harbour Physio's made-up answers (none of section five) it draws the count still needed; with
 // all 24 answered (a case from `tests/records/roadmap-score-cases.json`) it draws the score,
-// the eight stages and the four areas. Nothing scrolls sideways and no private style is drawn.
-// No browser, no capture: the launch fails the test, never skips it.
+// the eight stages and the four areas. The harness captures both states, six pictures each.
+// Nothing scrolls sideways and no private style is drawn. No browser, no capture: the launch
+// fails the test, never skips it.
 
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -49,18 +50,54 @@ interface At {
   readonly session: string;
 }
 
-/** The page at every width and theme: the report passes and each dark picture differs. */
-async function capturedEverywhere(at: At, out: string): Promise<void> {
+/**
+ * The page at every width and theme, through the harness: the report passes, each of the six
+ * pictures is written, and each dark picture differs from its light one. `answers` are made-up
+ * reads by address, as the harness takes them.
+ */
+async function capturedEverywhere(
+  at: At,
+  out: string,
+  answers: Readonly<Record<string, unknown>> = {},
+): Promise<(width: number, theme: string) => Buffer> {
   const themes = themesOf(at.packet);
   expect(themes).toContain('dark');
-  const shots = await captureBuiltPages({ ...at, widths: WIDTHS, themes, out, pages: [PAGE] });
+  const shots = await captureBuiltPages({
+    ...at,
+    widths: WIDTHS,
+    themes,
+    out,
+    pages: [PAGE],
+    answers,
+  });
   const all = report({ ...at.packet, widths: WIDTHS }, [PAGE], shots);
   expect(all.failed, all.lines.join('\n')).toBe(0);
+  expect(shots.filter((shot) => shot.picture !== null)).toHaveLength(WIDTHS.length * themes.length);
   const file = (width: number, theme: string): Buffer =>
     readFileSync(join(out, `${PAGE}@${String(width)}-${theme}.page.png`));
   for (const width of WIDTHS) {
     const same = comparePng(`${PAGE}@${String(width)}`, file(width, 'light'), file(width, 'dark'));
     expect(same.pass, `${PAGE}@${String(width)} dark draws the same as light`).toBe(false);
+  }
+  return file;
+}
+
+/**
+ * Both states through the harness: Harbour's answers (the count still needed), then all 24
+ * answered (the score). Each scored picture differs from the not-yet picture at its width and
+ * theme, so the six scored pictures are the scored page, not the count again.
+ */
+async function bothStatesCaptured(at: At): Promise<void> {
+  const notYet = await capturedEverywhere(at, join(scratch, 'not-yet'));
+  const scored = await capturedEverywhere(at, join(scratch, 'scored'), {
+    'questionnaire/get': harbourWith(TEN_YES?.answers ?? {}),
+  });
+  for (const width of WIDTHS) {
+    for (const theme of themesOf(at.packet)) {
+      const name = `${PAGE}@${String(width)}-${theme}`;
+      const same = comparePng(name, notYet(width, theme), scored(width, theme));
+      expect(same.pass, `${name}: the scored capture draws the not-yet page`).toBe(false);
+    }
   }
 }
 
@@ -139,9 +176,8 @@ async function roadmapHarnessCapture(): Promise<void> {
   const browser = await launchChromium(MODE);
   const { app, close } = await serveApp();
   try {
-    const out = join(scratch, 'roadmap');
-    const at = { browser, packet, app, session: madeUpSession(app, out) };
-    await capturedEverywhere(at, out);
+    const at = { browser, packet, app, session: madeUpSession(app, join(scratch, 'session')) };
+    await bothStatesCaptured(at);
     for (const width of WIDTHS) {
       for (const theme of themesOf(packet)) {
         // oxlint-disable-next-line no-await-in-loop -- one page at a time
