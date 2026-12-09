@@ -35,6 +35,7 @@ import {
   questionnaireRelease,
   type TenantQuery,
   type VoiceAnswersRead,
+  type VoiceDefinition,
   type VoiceSubmissionRead,
 } from '../../../core-records/src/index.ts';
 import type {
@@ -68,16 +69,20 @@ const NO_KEY_ANYWHERE = refuseCommand(
 
 type AnswerHistory = Readonly<Record<string, readonly RecordFieldChangeView[]>>;
 
+/** The release the answers were given on, or the current one before the first answer. */
+const definitionOf = (held: VoiceAnswersRead): VoiceDefinition =>
+  (
+    questionnaireRelease(BRAND_VOICE_FORM, held.version) ??
+    currentQuestionnaireRelease(BRAND_VOICE_FORM)
+  ).definition;
+
 /** The answer `questionnaire.get` gives for answers held: the rules module's view of them. */
 export function questionnaireView(
   held: VoiceAnswersRead,
   submissions: readonly VoiceSubmissionRead[] = [],
   history?: AnswerHistory,
 ): QuestionnaireGetResult {
-  const definition = (
-    questionnaireRelease(BRAND_VOICE_FORM, held.version) ??
-    currentQuestionnaireRelease(BRAND_VOICE_FORM)
-  ).definition;
+  const definition = definitionOf(held);
   const { answers } = held;
   const codes = definition.questions.map((question) => question.code);
   const progress = voiceProgress(definition, answers);
@@ -110,8 +115,8 @@ export function questionnaireView(
  * changes up to the revision the answers were read at, so no change newer than the answers shows.
  */
 async function answerHistory(tx: TenantQuery, held: VoiceAnswersRead): Promise<AnswerHistory> {
-  const codes = VOICE_V5.questions
-    .map((question) => question.code)
+  const codes = definitionOf(held)
+    .questions.map((question) => question.code)
     .filter((code) => Object.hasOwn(held.answers, code));
   if (held.recordId === null || held.revision === null || codes.length === 0) return {};
   const changes = await fieldHistoryOf(tx, held.recordId, codes, held.revision);

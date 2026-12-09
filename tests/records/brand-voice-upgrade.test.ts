@@ -143,6 +143,19 @@ describe.skipIf(serverUrl === undefined)(
       ]);
       expect(after['recordId']).not.toBe(before['recordId']);
       expect(await submissionsOf(clientId, person.token, 'alpha', true)).toEqual(submitted);
+      // Each answer's history is read for the release the client is on, its carry the latest.
+      const read = await as(
+        '/questionnaire/get',
+        { clientId, history: true },
+        person.token,
+        'alpha',
+      );
+      const history = (read.body['questionnaire'] as Record<string, unknown>)['history'] as Record<
+        string,
+        readonly Record<string, unknown>[]
+      >;
+      expect(Object.keys(history).toSorted()).toEqual([NAME, REACH_SECOND].toSorted());
+      expect(history[REACH_SECOND]?.[0]?.['to']).toEqual(said('opt_madeup_b2', '', 'Mostly email'));
 
       const audit = await upgradeAuditOf(operationId);
       expect(audit.outcomes).toEqual(['applied']);
