@@ -7,8 +7,8 @@
 // `questionnaire.get`, `questionnaire.answer` and `questionnaire.submit` for the website form,
 // over the person route and the command line, nobody reads, lists, counts, changes or submits
 // anything of another client, and a foreign client is answered exactly as an id naming nothing.
-// A second person at one client who holds only the read key reads and never writes. Every name
-// is made up.
+// The prefill offers a client reads come from that client's brand voice answers only. A second
+// person at one client who holds only the read key reads and never writes. Every name is made up.
 
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -27,6 +27,7 @@ import {
   PHONE,
   WEBSITE,
   WEBSITE_VERSION,
+  WEB_ABN,
   formsStored,
   meetRequired,
   webAnswer,
@@ -46,7 +47,7 @@ interface Side {
   readonly person: ClientPerson;
   /** The client's phone, held in its website answers. */
   readonly canary: string;
-  /** The client's ABN in its brand voice answers, written and as its digits alone. */
+  /** The client's ABN in its brand voice answers, and its digits as an offer reads them. */
   readonly abn: string;
   readonly digits: string;
 }
@@ -89,7 +90,7 @@ describe.skipIf(serverUrl === undefined)('website-onboarding isolation', () => {
     ['other alpha person, the first alpha client', a2, a],
   ];
 
-  it("each person reads their own website answers only: the other clients' answers and brand voice are not read, listed or counted", async () => {
+  it("each person reads their own website answers and offers only: the other clients' answers and brand voice are not read, offered, listed or counted", async () => {
     for (const [mine, others] of [
       [a, [a2, b]],
       [a2, [a, b]],
@@ -99,6 +100,8 @@ describe.skipIf(serverUrl === undefined)('website-onboarding isolation', () => {
       const read = await websiteOf(mine.clientId, { token: mine.person.token, key: mine.key });
       expect(read).toMatchObject({ clientId: mine.clientId, form: WEBSITE });
       expect(read['answers']).toEqual({ [PHONE]: said(mine.canary) });
+      const offers = read['offers'] as Record<string, Record<string, unknown>>;
+      expect(offers[WEB_ABN]?.['value']).toEqual(said(mine.digits));
       const text = JSON.stringify(read);
       for (const other of others)
         for (const secret of [...secrets(other), other.clientId])
@@ -164,7 +167,7 @@ describe.skipIf(serverUrl === undefined)('website-onboarding isolation', () => {
     expect(await formsStored()).toEqual(before);
   });
 
-  it('a second person at the client holding only the read key reads its website answers, and neither answers nor submits', async () => {
+  it('a second person at the client holding only the read key reads its website answers and offers, and neither answers nor submits', async () => {
     const reader = await clientPerson(a.clientId, ['read']);
     const read = await websiteOf(a.clientId, { token: reader.token });
     expect(read['answers']).toEqual(expect.objectContaining({ [PHONE]: said(a.canary) }));

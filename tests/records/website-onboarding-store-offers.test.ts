@@ -1,0 +1,61 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// A client's website prefill offers read through `questionnaire.get`: they come from the same
+// client's brand voice answers, reading them writes nothing, accepting one is an ordinary website
+// answer, and an answered or submitted question is never offered over. Every name and answer is
+// made up.
+
+import { describe, expect, it } from 'vitest';
+import { serverUrl } from '../acceptance/world.ts';
+import { outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { freshClient } from './client-record-world.ts';
+import { answer, clientPerson, said } from './brand-voice-world.ts';
+import {
+  WEB_ABN,
+  meetRequired,
+  webAnswer,
+  webSubmit,
+  websiteCounts,
+  websiteOf,
+} from './website-onboarding-world.ts';
+
+useClientsWorld();
+
+const OK = { status: 200, code: 'ok' };
+const VOICE_ABN = 'q_eb771b31ec63';
+
+describe.skipIf(serverUrl === undefined)("a client's website prefill offers", () => {
+  it("prefill offers come from the client's own brand voice answers, accepting one is an ordinary answer, and an answered or submitted question is never offered over", async () => {
+    const client = await freshClient('Website Prefill');
+    const person = await clientPerson(client.id);
+    expect(
+      outcome(
+        await answer(client.id, VOICE_ABN, said('Yes', '12 100 000 691'), { token: person.token }),
+      ),
+    ).toEqual(OK);
+    const offered = await websiteOf(client.id, { token: person.token });
+    const offers = offered['offers'] as Record<string, Record<string, unknown>>;
+    expect(offers[WEB_ABN]).toMatchObject({
+      code: WEB_ABN,
+      value: said('12100000691'),
+      from: ['brand_voice'],
+    });
+    // Reading wrote nothing: no website record before the client answers.
+    expect(await websiteCounts(client.id)).toEqual({ records: 0, links: 0 });
+
+    const used = await webAnswer(client.id, WEB_ABN, offers[WEB_ABN]?.['value'], {
+      token: person.token,
+    });
+    expect(outcome(used)).toEqual(OK);
+    const after = await websiteOf(client.id, { token: person.token });
+    expect((after['answers'] as Record<string, unknown>)[WEB_ABN]).toEqual(said('12100000691'));
+    expect(after['offers'] as Record<string, unknown>).not.toHaveProperty(WEB_ABN);
+
+    // Cleared after a submit that held it: still never offered over.
+    await meetRequired(client.id, { token: person.token });
+    expect(outcome(await webSubmit(client.id, { token: person.token }))).toEqual(OK);
+    await webAnswer(client.id, WEB_ABN, said(''), { token: person.token });
+    const cleared = await websiteOf(client.id, { token: person.token });
+    expect(cleared['offers'] as Record<string, unknown>).not.toHaveProperty(WEB_ABN);
+  });
+});
