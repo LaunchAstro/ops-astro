@@ -19,8 +19,9 @@
 --     schema whose owner is not the platform's (an owner may grant itself
 --     CREATE back); Supabase sets defaults for `postgres` in `storage`, a
 --     platform schema where it may not make tables;
---   - any privilege on a large object, and any large object at all while
---     `lo_compat_privileges` lets every role read it;
+--   - any privilege on a large object, and `lo_compat_privileges` on at
+--     all, since it lets every role read and write every large object, one
+--     made at run time included;
 --   - running a security definer routine outside those three schemas (it
 --     reads what its owner may, and PUBLIC may run a routine as made);
 -- unless the owner, and the grantor of that privilege, each pass as the
@@ -113,14 +114,15 @@ begin
                                  and d.refclassid = 'pg_extension'::regclass and d.deptype = 'e'
                                  and e.extname = 'pg_stat_statements'
                                  and e.extnamespace = c.relnamespace)
-                  -- the view reads no relation, and runs only the extension's own C routines
+                  -- the view depends on nothing but itself and the extension's own C
+                  -- routines: no relation, operator, type or anything else
                   and not exists (select 1 from pg_rewrite w
                                     join pg_depend d on d.classid = 'pg_rewrite'::regclass
                                                     and d.objid = w.oid
                                    where w.ev_class = c.oid
-                                     and ((d.refclassid = 'pg_class'::regclass and d.refobjid <> c.oid)
+                                     and not ((d.refclassid = 'pg_class'::regclass and d.refobjid = c.oid)
                                           or (d.refclassid = 'pg_proc'::regclass
-                                              and not exists (
+                                              and exists (
                                                 select 1 from pg_proc f
                                                   join pg_language g2 on g2.oid = f.prolang
                                                   join pg_depend x on x.classid = 'pg_proc'::regclass
@@ -158,11 +160,10 @@ begin
        where g.grantee in (select role from reached)
          and not (m.lomowner in (select role from exempt) and g.grantor in (select role from exempt))
       union all
-      select format('PUBLIC SELECT on large object %s, owned by %s, with lo_compat_privileges on',
-                    m.oid, pg_get_userbyid(m.lomowner))
-        from pg_largeobject_metadata m
+      -- any role may then read and write every large object, one a routine
+      -- makes at run time included, whether or not one exists yet
+      select 'any role may read and write every large object, with lo_compat_privileges on'
        where current_setting('lo_compat_privileges')::boolean
-         and m.lomowner not in (select role from exempt)
       union all
       select format('%s %s on function %s, owned by %s',
                     case when g.grantee = 0 then 'PUBLIC' else pg_get_userbyid(g.grantee) end,

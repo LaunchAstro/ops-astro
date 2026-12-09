@@ -234,7 +234,7 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
     [
       'lo_compat_privileges on with no large object yet, as a migrating role that is not a superuser',
       `set local lo_compat_privileges = on; set local session authorization R`,
-      'lo_compat_privileges is on',
+      'every large object, with lo_compat_privileges on',
     ],
     [
       "one of pg_stat_statements' views replaced to call a routine of the migrating role's",
