@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C gate refusal: client invite, resend, send and accept are held while a real-data installation's gate is open, and revoke never is"
+}

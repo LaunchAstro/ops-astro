@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C races on two connections: accept against revoke both ways, two accepts of one token, two invites for one client, invite against another business's accept or invite of the address"
+}

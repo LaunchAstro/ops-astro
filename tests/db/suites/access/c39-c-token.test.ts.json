@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C token: a client's invitation is bound to its client and address, works once, lasts 7 days, and its token never reaches a stored row, answer, log or audit payload"
+}

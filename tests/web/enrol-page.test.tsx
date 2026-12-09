@@ -7,7 +7,9 @@
 // page has no password field: the password is set from the mailed link. Every
 // link that cannot be used reads alike, whatever the answer's code. An
 // address another business holds (#1999 D3) has its own words, asking for a
-// different address, distinct from a gate that is not open yet.
+// different address, distinct from a gate that is not open yet. The page
+// asks in words that fit a teammate's link and a client's, and once accepted
+// says which it was.
 
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
@@ -127,4 +129,22 @@ it('an address another business holds reads as its own answer, asking for a diff
   expect(outcomes).toStrictEqual(['held-elsewhere', 'not-yet']);
   expect(words[0]).toContain('different address');
   expect(words[0]).not.toMatch(/business called|named/iu);
+});
+
+it("asks in words that fit a teammate and a client, and a client's login says it is ready for the questionnaire", async () => {
+  const team = await arrive(200);
+  const asked = team.view.text();
+  expect(asked).not.toMatch(/your team/iu);
+  await press(team.view);
+  expect(team.view.find('[data-outcome="accepted"]')?.textContent).toContain('You have joined');
+  await team.view.unmount();
+
+  const client = await arrive(200, JSON.stringify({ accepted: true, for: 'client' }));
+  expect(client.view.text()).toBe(asked);
+  await press(client.view);
+  const shown = client.view.find('[data-outcome="accepted-client"]');
+  expect(shown?.textContent).toContain('questionnaire');
+  expect(shown?.textContent).not.toMatch(/joined|team/iu);
+  expect(client.view.find('[data-screen="enrol"] a')).not.toBeNull();
+  await client.view.unmount();
 });
