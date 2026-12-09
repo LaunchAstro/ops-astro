@@ -14,6 +14,8 @@
 // `services/ClientServices.tsx`), with the business's services from
 // `service.list` to pick from. Their writes go through this view's operations
 // client, and an applied one reads the record (and the services) again.
+// Below them, the client's brand voice, read only (`brand-voice-section.tsx`),
+// on its own read: absent for a reader not granted it.
 //
 // An archived client's record reads and offers no Edit. The panel is keyed on
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
@@ -40,6 +42,7 @@ import {
   type ServiceWrites,
 } from '../services/ClientServices.tsx';
 import { useServiceCatalogue, type ServiceCatalogue } from '../services/service-catalogue.ts';
+import { BrandVoiceSection } from './brand-voice-section.tsx';
 
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
@@ -94,6 +97,7 @@ function Facts(props: {
 
 interface BodyProps {
   readonly client: OperationsClient;
+  readonly grantKey: string;
   readonly record: ClientRecordView;
   readonly contacts: readonly RecordContactView[];
   readonly services: readonly RecordServiceView[];
@@ -145,7 +149,7 @@ function FactsOrEdit(props: BodyProps): ReactElement {
   );
 }
 
-/** The record's name, its facts, its contacts and its services; an archived client's read only. */
+/** The record's name, facts, contacts, services and brand voice; an archived client's read only. */
 function RecordBody(props: BodyProps): ReactElement {
   const { record, client } = props;
   return (
@@ -171,6 +175,7 @@ function RecordBody(props: BodyProps): ReactElement {
         writes={props.serviceWrites}
         onChanged={props.onReload}
       />
+      <BrandVoiceSection client={client} grantKey={props.grantKey} clientId={record.recordId} />
     </section>
   );
 }
@@ -205,6 +210,7 @@ export function ClientRecord(props: {
         {({ record, contacts, services: taken }) => (
           <RecordBody
             client={client}
+            grantKey={props.grantKey}
             record={record}
             contacts={contacts}
             services={taken}

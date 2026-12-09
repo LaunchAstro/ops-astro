@@ -3,7 +3,10 @@
 // `questionnaire.get` (#2715, spec #2712): one client's brand voice questionnaire as it stands,
 // spread into `READ_CATALOGUE` through `client-reads.ts`. The definition version, the answers
 // held, what shows and the progress, all from the one rules module the screens use, and the
-// client's submissions (#2716), each with its answer snapshot only when `snapshots` is sent.
+// client's submissions (#2716), each with its answer snapshot only when `snapshots` is sent,
+// and with `history` each held answer's earlier values from the engine's field change history,
+// newest first, by whom and when: what the client record's Brand voice section draws. Neither is
+// read on the agent path, which calls `readQuestionnaire` with both off.
 //
 // `questionnaire:read` is asked at that client's party scope inside `serve`, never at the
 // door: the door asks a business read at business scope, and a client person holds the key at
@@ -16,6 +19,7 @@
 
 import {
   checkAuthority,
+  fieldHistoryOf,
   followupShows,
   heldScopes,
   isUuid,
@@ -30,7 +34,10 @@ import {
   type VoiceAnswersRead,
   type VoiceSubmissionRead,
 } from '../../../core-records/src/index.ts';
-import type { QuestionnaireGetResult } from '../../../core-wire/src/index.ts';
+import type {
+  QuestionnaireGetResult,
+  RecordFieldChangeView,
+} from '../../../core-wire/src/index.ts';
 import { invalid } from '../commands/operands.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
@@ -56,10 +63,13 @@ const NO_KEY_ANYWHERE = refuseCommand(
   ['no live grant covers it', 'ask a holder who may delegate'],
 );
 
+type AnswerHistory = Readonly<Record<string, readonly RecordFieldChangeView[]>>;
+
 /** The answer `questionnaire.get` gives for answers held: the rules module's view of them. */
 export function questionnaireView(
   held: VoiceAnswersRead,
   submissions: readonly VoiceSubmissionRead[] = [],
+  history?: AnswerHistory,
 ): QuestionnaireGetResult {
   const definition = VOICE_V5;
   const { answers } = held;
@@ -83,8 +93,22 @@ export function questionnaireView(
         ready: readiness.ready,
       },
       submissions,
+      ...(history === undefined ? {} : { history }),
     },
   };
+}
+
+/**
+ * Each held answer's earlier values, keyed by question code in the definition's order, from the
+ * changes up to the revision the answers were read at, so no change newer than the answers shows.
+ */
+async function answerHistory(tx: TenantQuery, held: VoiceAnswersRead): Promise<AnswerHistory> {
+  const codes = VOICE_V5.questions
+    .map((question) => question.code)
+    .filter((code) => Object.hasOwn(held.answers, code));
+  if (held.recordId === null || held.revision === null || codes.length === 0) return {};
+  const changes = await fieldHistoryOf(tx, held.recordId, codes, held.revision);
+  return Object.fromEntries(codes.map((code) => [code, changes.get(code) ?? []]));
 }
 
 /** The client's questionnaire for a caller holding `questionnaire:read` there, else NOT_FOUND. */
@@ -93,11 +117,16 @@ export async function readQuestionnaire(
   reached: boolean,
   clientId: string,
   snapshots = false,
+  history = false,
 ): Promise<QuestionnaireGetResult | ReturnType<typeof refuseNotFound>> {
   if (!reached) return refuseNotFound(['clientId']);
   const held = await readVoiceAnswers(tx, clientId);
   if (held === undefined) return refuseNotFound(['clientId']);
-  return questionnaireView(held, await listVoiceSubmissions(tx, clientId, snapshots));
+  return questionnaireView(
+    held,
+    await listVoiceSubmissions(tx, clientId, snapshots),
+    history ? await answerHistory(tx, held) : undefined,
+  );
 }
 
 export const QUESTIONNAIRE_READS: {
@@ -124,14 +153,14 @@ export const QUESTIONNAIRE_READS: {
     authority: 'holds-any-grant',
     outsiderNotFound: true,
     disclosed: (answer) => ('questionnaire' in answer ? answer.questionnaire.clientId : undefined),
-    async serve(tx, session, { clientId, snapshots }) {
+    async serve(tx, session, { clientId, snapshots, history }) {
       const subjects = subjectsOf(session);
       const key = { collection: 'questionnaire', action: 'read' } as const;
       const asked = await checkAuthority(tx, subjects, {
         ...key,
         scope: { kind: 'party', id: clientId },
       });
-      if (asked.ok) return await readQuestionnaire(tx, true, clientId, snapshots);
+      if (asked.ok) return await readQuestionnaire(tx, true, clientId, snapshots, history);
       // Held somewhere else: this client is not theirs, answered as an id naming nothing.
       return (await heldScopes(tx, subjects, key)).length === 0
         ? NO_KEY_ANYWHERE

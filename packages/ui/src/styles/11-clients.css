@@ -188,3 +188,30 @@
   display: block;
   text-align: start;
 }
+/* A client's brand voice, read only, below its services: the progress and
+   submitted dates as lists, then each section's answers one to a row, the
+   question in muted type above its answer, at every width. */
+.clbook__voice {
+  margin-top: var(--s-6);
+}
+.clbook__voice .clbook__list {
+  margin-bottom: var(--s-3);
+}
+.clbook__answers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  margin: var(--s-2) 0 var(--s-4);
+}
+.clbook__question {
+  color: var(--text-muted);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.clbook__voice [data-answer-history] {
+  color: var(--text-muted);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
