@@ -76,6 +76,16 @@ async function clientWithAnEndedContact(): Promise<{
   return { clientId, live, ended };
 }
 
+/** The id of the contact link from a client to a person, live or ended, read as the owner. */
+async function linkOf(from: string, to: string): Promise<string> {
+  const [row] = await theWorld().db.admin.execute<{ readonly id: string }>(
+    `select id::text as id from public.record_links
+      where link_type = 'contact' and from_record_id = $1 and to_record_id = $2`,
+    [from, to],
+  );
+  return String(row?.id);
+}
+
 describe.skipIf(serverUrl === undefined)('record links through the live view', () => {
   beforeAll(async () => {
     useWorld(await openWorld());
@@ -254,6 +264,39 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
       ),
     ).rejects.toMatchObject(DENIED);
     expect(await theirs()).toEqual(before);
+  });
+
+  it("contact_link_set_main changes nothing, the client's main mark included, when its target is no live contact link of that client", async () => {
+    const { clientId, ended } = await clientWithAnEndedContact();
+    const main = await add(clientId, { name: 'Mira Holt', role: 'Owner' }, true);
+    const otherClient = await clientWithRecord(theWorld().alpha, theWorld().ada);
+    const elsewhere = await add(otherClient, { name: 'Ned Price' });
+    const mainMark = async (): Promise<unknown> =>
+      await theWorld().db.admin.execute(
+        `select to_record_id::text as person, is_main from public.record_links
+          where link_type = 'contact' and from_record_id = $1 and is_main`,
+        [clientId],
+      );
+    const before = await mainMark();
+    expect(before).toEqual([{ person: main, is_main: true }]);
+    const targets = [
+      ['an ended link of the client', await linkOf(clientId, ended)],
+      ["another client's live link", await linkOf(otherClient, elsewhere)],
+      ['no link at all', randomUUID()],
+    ] as const;
+    for (const [what, target] of targets) {
+      // oxlint-disable-next-line no-await-in-loop -- each call alone, in its own transaction
+      const [answer] = await inAlpha(
+        async (tx) =>
+          await tx.query<{ readonly n: number }>(
+            'select public.contact_link_set_main($1::uuid, $2::uuid) as n',
+            [clientId, target],
+          ),
+      );
+      expect(answer, what).toEqual({ n: 0 });
+      // oxlint-disable-next-line no-await-in-loop -- read after each call
+      expect(await mainMark(), what).toEqual(before);
+    }
   });
 
   it('the conformance set holds, and names a grant given back, a view holding ended links and a history reaching past the business', async () => {
