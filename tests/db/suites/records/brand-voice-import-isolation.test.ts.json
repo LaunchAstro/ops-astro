@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Brand voice import isolation: two businesses and two clients; an import never reaches the other business's client and is refused as an id naming nothing; a client person and a teammate never import; a planted marker in the file never reaches the receipt, a refusal, the audit chain or the console."
+}

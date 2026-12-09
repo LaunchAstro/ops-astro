@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// What the brand voice import proofs add to `brand-voice-world.ts`: a made-up voice app export
+// (spaces of v5 answers, a v4 space already mapped to v5, unmapped answers), the export written
+// to a private file, the import sent over the person route and through the shipped command
+// line's file import, and every table an import writes read as digests. Every name and answer
+// is made up; none comes from the voice app's data.
+
+import { createHash, randomUUID } from 'node:crypto';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { importVoiceExport, type VoiceImportReceipt } from '../../apps/cli/voice-import.ts';
+import { DELEGATION_HEADER } from '../../packages/core-wire/src/surface.ts';
+import { agentPath, bearer, call, type Answer } from '../acceptance/world.ts';
+import { as, harness } from '../authority/c32-clients-world.ts';
+import { LINE, PICK, PICK_OPTION, cliAs, said, voiceStored } from './brand-voice-world.ts';
+import { filledCodes, submissionsStored } from './brand-voice-submit-world.ts';
+
+type Key = 'alpha' | 'bravo';
+
+export const V4 = 'voice-2026-08-14-v4';
+export const V5 = 'voice-2026-10-22-v5';
+export const FORMAT = 'ops-astro-voice-export-1';
+
+/** One space of the export, as the voice app's operator export writes it. */
+export interface ExportSpace {
+  readonly clientId: string;
+  readonly spaceCode: string;
+  readonly version: string;
+  readonly answers: Readonly<Record<string, unknown>>;
+  readonly unmapped: readonly {
+    readonly code: string;
+    readonly question: string;
+    readonly answer: string;
+  }[];
+  readonly submittedAt: string | null;
+  readonly referenceCount: number;
+}
+
+/** A space of `count` note-only answers, the line and the pick, each note carrying `marker`. */
+export function space(
+  clientId: string,
+  marker: string,
+  options: Partial<ExportSpace> & { readonly count?: number } = {},
+): ExportSpace {
+  const notes = Object.fromEntries(
+    filledCodes(options.count ?? 5)
+      .filter((code) => code !== LINE && code !== PICK)
+      .map((code) => [code, said('', '', `${marker} ${code}`)]),
+  );
+  return {
+    clientId,
+    spaceCode: `space-${randomUUID().slice(0, 8)}`,
+    version: V5,
+    answers: {
+      ...notes,
+      [LINE]: said(`${marker} Pty Ltd`),
+      [PICK]: said(PICK_OPTION, '', marker),
+    },
+    unmapped: [],
+    submittedAt: '2026-10-30T03:04:05.000Z',
+    referenceCount: 0,
+    ...options,
+  };
+}
+
+/** The whole export file's body: its format and its spaces. */
+export const exportOf = (spaces: readonly ExportSpace[]): Readonly<Record<string, unknown>> => ({
+  format: FORMAT,
+  exportedAt: '2026-12-01T00:00:00.000Z',
+  spaces,
+});
+
+/** The export written as a private file in a fresh folder; answers its path. */
+export function exportFile(spaces: readonly ExportSpace[]): string {
+  const path = join(mkdtempSync(join(tmpdir(), 'voice-export-')), 'voice-export.json');
+  writeFileSync(path, JSON.stringify(exportOf(spaces), null, 2), { mode: 0o600 });
+  return path;
+}
+
+/** The file's SHA-256 digest, as the switch-on run records it. */
+export const digestOf = (path: string): string =>
+  createHash('sha256').update(readFileSync(path)).digest('hex');
+
+export interface ImportOptions {
+  readonly token?: string;
+  readonly key?: Key;
+  readonly apply?: boolean;
+  readonly operationId?: string;
+}
+
+/** `questionnaire.import` of one space over the person route; a dry run unless `apply`. */
+export const importSpace = async (body: object, options: ImportOptions = {}): Promise<Answer> =>
+  await as(
+    '/questionnaire/import',
+    {
+      operationId: options.operationId ?? randomUUID(),
+      ...body,
+      ...(options.apply === undefined ? {} : { apply: options.apply }),
+    },
+    options.token ?? harness.world.ada.token,
+    options.key ?? 'alpha',
+  );
+
+/** `questionnaire.import` of one space on the agent path, under a delegation or a bare credential. */
+export const importAsAgent = async (body: object, delegation?: string): Promise<Answer> =>
+  await call(
+    harness.world.api,
+    agentPath('alpha', '/questionnaire/import'),
+    { operationId: randomUUID(), ...body },
+    delegation === undefined
+      ? bearer(harness.world.agent.token)
+      : { ...bearer(harness.world.agent.token), [DELEGATION_HEADER]: delegation },
+  );
+
+/** The shipped command line's file import, as `token`; a dry run unless `apply`. */
+export const importFile = async (
+  path: string,
+  apply: boolean,
+  token: string = harness.world.ada.token,
+  key: Key = 'alpha',
+): Promise<{ readonly exit: number; readonly receipt: VoiceImportReceipt }> =>
+  await importVoiceExport(cliAs(token, key).run, path, apply);
+
+/** Every table an import writes, each as a digest, with every submission. */
+export const importStored = async (): Promise<readonly unknown[]> => [
+  ...(await voiceStored()),
+  await submissionsStored(),
+];
