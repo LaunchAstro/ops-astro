@@ -63,6 +63,25 @@ const third = (
     display: { version, overrides: {} },
   });
 
+/** One tick question whose options all read the same label, under `version`. */
+const others = (version: string, codes: readonly string[]): VoiceDefinition =>
+  loadVoiceDefinition({
+    bank: {
+      version,
+      questions: [
+        {
+          code: 'madeup_others',
+          source_id: 'madeup-7',
+          section: 'Made-up section',
+          prompt: 'Which of these apply?',
+          type: 'tick',
+          options: codes.map((code) => ({ code, text: 'Other' })),
+        },
+      ],
+    },
+    display: { version, overrides: {} },
+  });
+
 describe('the questionnaire release registry', () => {
   it('ships brand voice v5 as the current release, looked up by its version', () => {
     expect(currentQuestionnaireRelease(FORM).version).toBe(VOICE_V5.version);
@@ -147,6 +166,41 @@ describe('the questionnaire release registry', () => {
       }),
     ).toThrow(/madeup-2: opt_madeup_b1 has no code in madeup-2026-12-04-v4/u);
     expect(questionnaireRelease(FORM, 'madeup-2026-12-04-v4')).toBeUndefined();
+  });
+
+  it('refuses a release whose mapping sends two options of an unchanged question to one code, explicitly or beside a kept code', () => {
+    const from = 'madeup-2026-12-05-v5';
+    registerQuestionnaireRelease({
+      form: FORM,
+      definition: others(from, ['opt_madeup_o1', 'opt_madeup_o2']),
+    });
+    const collapsing = 'madeup-2026-12-06-v6';
+    expect(() =>
+      registerQuestionnaireRelease({
+        form: FORM,
+        definition: others(collapsing, ['opt_madeup_o3', 'opt_madeup_o4']),
+        mapping: {
+          from,
+          options: {
+            'madeup-7': { opt_madeup_o1: 'opt_madeup_o3', opt_madeup_o2: 'opt_madeup_o3' },
+          },
+        },
+      }),
+    ).toThrow(
+      /madeup-7: opt_madeup_o1 and opt_madeup_o2 both map to opt_madeup_o3 in madeup-2026-12-06-v6/u,
+    );
+    const beside = 'madeup-2026-12-07-v7';
+    expect(() =>
+      registerQuestionnaireRelease({
+        form: FORM,
+        definition: others(beside, ['opt_madeup_o2', 'opt_madeup_o4']),
+        mapping: { from, options: { 'madeup-7': { opt_madeup_o1: 'opt_madeup_o2' } } },
+      }),
+    ).toThrow(
+      /madeup-7: opt_madeup_o1 and opt_madeup_o2 both map to opt_madeup_o2 in madeup-2026-12-07-v7/u,
+    );
+    expect(questionnaireRelease(FORM, collapsing)).toBeUndefined();
+    expect(questionnaireRelease(FORM, beside)).toBeUndefined();
   });
 });
 
