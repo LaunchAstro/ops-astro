@@ -131,7 +131,7 @@ async function factorStep(context: Context, options: SignInRouteOptions): Promis
   );
   if (isCommandRefusal(verified)) {
     if (!STANDING_CODES.has(verified.code)) {
-      return refuse(context, refuseCommand(verified.code, [], verified.fixes));
+      return refuse(context, verified);
     }
     // The standing changed between the business found and the code act: nowhere to go now,
     // so the half-made sign-in ends as the business step ends it, unless the session rule judged.
