@@ -107,7 +107,9 @@ describe.skipIf(serverUrl === undefined)('the brand voice answers on the client 
       // begins later, saves and commits; the first saves last, so it is the newest change.
       await first.withBusiness(world.alpha, async (tx) => {
         await tx.query('select now()');
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 50);
+        });
         await second.withBusiness(world.alpha, async (other) => {
           expect((await saving(other, 'Saved Second Begun')).ok).toBe(true);
         });
@@ -146,23 +148,25 @@ describe.skipIf(serverUrl === undefined)('the brand voice answers on the client 
     expect(historyIn(read)).toEqual({});
   });
 
-  it('without the history flag the read carries no history, on the person route and the command line', async () => {
+  it('the read carries history only when asked, on the person route and the command line', async () => {
     const client = await freshClient('Voice History Unasked');
     const person = await clientPerson(client.id);
     await answer(client.id, LINE, said('Unasked Words'), { token: person.token });
     const plain = await as('/questionnaire/get', { clientId: client.id }, harness.world.ada.token);
     expect(outcome(plain)).toEqual(OK);
     expect(historyIn(plain)).toBeUndefined();
-    const cli = await cliAs(harness.world.ada.token).run('questionnaire.get', {
-      clientId: client.id,
-      history: true,
-    });
-    expect(cliCode(cli)).toBe('ok');
-    const viaCli = (cli.body as Record<string, unknown>)['questionnaire'] as Record<
-      string,
-      unknown
-    >;
-    expect(Object.keys((viaCli['history'] ?? {}) as object)).toEqual([LINE]);
+    const cli = cliAs(harness.world.ada.token);
+    const cliHistory = async (operands: Record<string, unknown>) => {
+      const read = await cli.run('questionnaire.get', { clientId: client.id, ...operands });
+      expect(cliCode(read)).toBe('ok');
+      const held = (read.body as Record<string, unknown>)['questionnaire'] as Record<
+        string,
+        unknown
+      >;
+      return held['history'] as Record<string, unknown> | undefined;
+    };
+    expect(await cliHistory({})).toBeUndefined();
+    expect(Object.keys((await cliHistory({ history: true })) ?? {})).toEqual([LINE]);
   });
 
   it('a history flag that is not true or false is refused, naming it', async () => {
