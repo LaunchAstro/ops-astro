@@ -178,6 +178,28 @@ describe("a client's login on the client record", () => {
     expect(ids[2]).not.toBe(ids[1]);
   });
 
+  it('once any write is answered, an End login whose answer was lost earlier is sent with a new operation id', async () => {
+    const stand = standIn({
+      logins: [() => json(loginOf('pending'))],
+      writes: ['lost', () => refused('TRANSITION_NOT_PERMITTED', ['clientId'], []), applied],
+    });
+    const page = await opened(stand);
+    await press(page, '[data-login-end]');
+    await press(page, '[data-login-confirm]');
+    await press(page, '[data-login-keep]');
+    await press(page, '[data-login-resend]');
+    await press(page, '[data-login-end]');
+    await press(page, '[data-login-confirm]');
+    const sent = writesOf(stand);
+    expect(sent.map((write) => write.act)).toEqual([
+      'client_login.revoke',
+      'client_login.resend',
+      'client_login.revoke',
+    ]);
+    // The login may have moved since the lost one: a replay of its answer would end nothing now.
+    expect(sent[2]?.body['operationId']).not.toBe(sent[0]?.body['operationId']);
+  });
+
   it('asks for the opened client alone, and draws no email address anywhere in the card', async () => {
     const stand = standIn({ logins: [() => json(loginOf('none'))] });
     const page = await opened(stand);
