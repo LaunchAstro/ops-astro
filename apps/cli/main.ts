@@ -223,7 +223,7 @@ const HELP = [
   '         code: the next stdin line, or a hidden prompt)',
   '       ops-astro logout [--business <key>]   (ends the session at the server too)',
   '       ops-astro questionnaire.import --file <voice export> [--apply]   (each space sent',
-  '         once; a dry run that writes nothing unless --apply; prints the receipt)',
+  '         once; a dry run that writes no client data unless --apply; prints the receipt)',
   '       (from a checkout without the link, pnpm cli in place of ops-astro)',
   '',
   'environment: OPS_ASTRO_ENV, OPS_ASTRO_API_URL, OPS_ASTRO_BUSINESS, OPS_ASTRO_TOKEN, OPS_ASTRO_TOKEN_FILE,',

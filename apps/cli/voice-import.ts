@@ -3,8 +3,9 @@
 // `pnpm cli questionnaire.import --file <export> [--apply]`: the voice app's answers copied onto
 // Ops Astro clients (docs/local/API.md, "The voice app's export"). The file is opened read only
 // and never written; each space goes to the server as one `questionnaire.import`, under its own
-// operation id and in its own transaction, so a refused space leaves the rest to copy. Without
-// `--apply` every space is a dry run, which the server checks and writes nothing for. The
+// operation id and in its own transaction, so a refused space leaves the rest to copy. Only the
+// format's own fields of a space are sent; any other field of the file stays behind. Without
+// `--apply` every space is a dry run, which the server checks and writes no client data for. The
 // receipt adds up the server's answers: what was copied, what had no question in Ops Astro and
 // what was skipped and why. Every rule is the server's; this file only reads and counts.
 //
@@ -55,6 +56,21 @@ export interface VoiceImportReceipt {
   };
 }
 
+/** The fields of one space, as the format names them: no other field of the file is sent. */
+const SPACE_FIELDS = [
+  'clientId',
+  'spaceCode',
+  'version',
+  'answers',
+  'unmapped',
+  'submittedAt',
+  'referenceCount',
+] as const;
+
+/** The space's own fields, those it holds, and nothing else of it. */
+const fieldsOf = (body: Readonly<Record<string, unknown>>): Record<string, unknown> =>
+  Object.fromEntries(SPACE_FIELDS.filter((field) => field in body).map((f) => [f, body[f]]));
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const SPACE_CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
 const shaped = (value: unknown, pattern: RegExp): string | null =>
@@ -100,7 +116,11 @@ async function sendSpace(
   };
   let answer: CliAnswer;
   try {
-    answer = await run('questionnaire.import', { ...body, operationId: randomUUID(), apply });
+    answer = await run('questionnaire.import', {
+      ...fieldsOf(body),
+      operationId: randomUUID(),
+      apply,
+    });
   } catch {
     return {
       skipped: { ...named, code: 'NO_ANSWER', why: ['The server did not answer.'] },

@@ -31,7 +31,7 @@ const FIXES = {
   unmapped: 'Send unmapped as a list of { code, question, answer } texts, at most 500.',
   submittedAt: 'Send submittedAt as the voice app’s latest submission time in ISO 8601, or null.',
   referenceCount: 'Send referenceCount as the space’s count of reference files, a whole number.',
-  apply: 'Send apply as true to copy, or leave it out for a dry run that writes nothing.',
+  apply: 'Send apply as true to copy, or leave it out for a dry run that writes no client data.',
 } as const;
 
 const SPACE_CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;

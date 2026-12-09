@@ -4201,7 +4201,8 @@ untouched, until Nathan says otherwise. The export is one JSON object:
   the space's reference file count, kept as a cross-check for the file copy.
 - Each call takes one space plus `operationId` and `apply`, and runs in its own
   transaction. Without `apply: true` it is a dry run: every check below runs
-  and nothing is written. With it, the client's brand voice record is made,
+  and no client data is written; like every call it adds its one audit event
+  and its operation record, which name no answer. With it, the client's brand voice record is made,
   the answers are written (each change kept in `record_field_changes`), the
   unmapped answers are kept read only on the record (`voice_app_unmapped`,
   owned by this command alone), and, when `submittedAt` is set, one submission
@@ -4215,11 +4216,15 @@ untouched, until Nathan says otherwise. The export is one JSON object:
   has brand voice answers here, given or copied, is `VOICE_ALREADY_ANSWERED`
   409, so a copy never overwrites and a second run copies nothing. An answer
   its question cannot take is `VOICE_ANSWER_REFUSED` 422 naming the question,
-  and nothing is written for that space. A malformed field is
+  and nothing is written for that space; an answer keyed by a code that names
+  no question is the same refusal naming `answers`, never the code. A malformed
+  field is
   `FIELD_VALUE_INVALID` 422 naming it. No refusal repeats a value sent.
 - It answers `{ clientId, spaceCode, version, applied, answers, unmapped,
 submission, referenceCount }`: counts, never an answer.
-- The command line prints one receipt: `{ applied, copied, skipped, totals }`,
+- The command line sends only the space's fields named above, so no other
+  field of the file reaches the server or its audit. It prints one receipt:
+  `{ applied, copied, skipped, totals }`,
   each copied space with its counts and each skipped one with the refusal's
   code and fixes. It exits 0 when no space was skipped, 1 when any was refused,
   3 when the server did not answer and 4 on a fault; a file it cannot read is

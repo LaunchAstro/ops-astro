@@ -7,7 +7,8 @@
 // client that already has a brand voice record (an answer given here, or an earlier copy) is
 // refused, so a copy never overwrites and a second run copies nothing. Every answer is checked
 // against the current questionnaire with the space's other answers, as an answer is when the
-// client gives it; one refused answer refuses the whole space and writes nothing.
+// client gives it; one refused answer refuses the whole space and writes nothing. A key naming
+// no question is refused naming `answers`, never the key, which is the file's text.
 //
 // A dry run stops there and writes nothing. An apply makes the brand voice record and its
 // link, writes the answers and the unmapped answers (`VOICE_UNMAPPED_FIELD`, owned by this
@@ -20,7 +21,7 @@ import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
-import type { VoiceAnswer, VoiceAnswers } from './rules.ts';
+import { voiceQuestion, type VoiceAnswer, type VoiceAnswers } from './rules.ts';
 import {
   CURRENT_VOICE,
   VOICE_IMPORT_OPERATION,
@@ -80,6 +81,16 @@ export type VoiceImported =
     }
   | Refused;
 
+// A key that names no question is the file's own text, so its refusal names the field, never it.
+const UNKNOWN_QUESTION = refuseCommand(
+  'VOICE_ANSWER_REFUSED',
+  ['answers'],
+  [
+    `An answer is keyed by a code that is not a question in ${CURRENT_VOICE.version}.`,
+    'Map it to a question code, or send it in unmapped with its old code, question and answer.',
+  ],
+);
+
 /** The space's answers checked against the current questionnaire, or the first refusal. */
 function checked(
   answers: Readonly<Record<string, unknown>>,
@@ -87,6 +98,7 @@ function checked(
   const given = answers as VoiceAnswers;
   const kept: Record<string, VoiceAnswer> = {};
   for (const [code, value] of Object.entries(answers)) {
+    if (voiceQuestion(CURRENT_VOICE, code) === undefined) return refusing(UNKNOWN_QUESTION);
     const check = checkVoiceAnswer(CURRENT_VOICE, given, code, value);
     if (!check.ok) {
       return refusing(refuseCommand('VOICE_ANSWER_REFUSED', [check.questionCode], [check.reason]));
