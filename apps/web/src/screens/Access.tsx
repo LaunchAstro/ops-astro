@@ -39,17 +39,18 @@
 // `access:manage`, and a holder of `access:share` alone still invites. An
 // administrator's invitation, made or resent, also asks `access:manage`:
 // without it the role is not offered and such a resend is not drawn.
-// Each section has its own outcome line and holds one act at a time.
+// Each section has its own outcome line and holds one act at a time. Both,
+// with the give forms and client privacy, are drawn with the members list,
+// never on a person's or agent's page.
 //
 // API-2's agent credential (U18) is its own section, drawn only when
 // `session.capabilities` says the session holds `credential:write`
 // (`access/credential.tsx`). A business or person switch answers that read
 // loading, so the section goes and its secret and what it made go with it.
 
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { useRead } from '../data/use-read.ts';
 import type { OperationsClient } from '../operations/client.ts';
-import type { SubmitResult } from '../records/submit.ts';
 import { RecordState } from '../views/record-state.tsx';
 import type {
   AccessReadResult,
@@ -58,8 +59,8 @@ import type {
 } from '../../../../packages/core-wire/src/index.ts';
 import { GiveAccess, GiveStaffAccess, giveStaffWith } from './access/acts.tsx';
 import { AgentCredential, holdsCredentialWrite } from './access/credential.tsx';
-import { holdsAccess, InviteMember, type Invitation } from './access/invite.tsx';
-import { Invitations, type InvitationAct } from './access/invitations.tsx';
+import { InviteSection } from './access/invite-section.tsx';
+import { holdsAccess } from './access/invite.tsx';
 import { ClientPrivacy } from './access/privacy.tsx';
 import { Members, type Open } from './access/members.tsx';
 import { AgentPage, PersonPage } from './access/person.tsx';
@@ -79,24 +80,6 @@ const giveWith =
     const body = { holderId: holder.personId, collection, action, clientId };
     const words = keyWords(collection ?? '', action ?? '');
     void act(() => send('access.grant', body), `Gave ${holder.name} ${words}.`);
-  };
-
-const inviteWith =
-  (client: OperationsClient, act: Act) =>
-  async (invitation: Invitation): Promise<SubmitResult | null> =>
-    await act(
-      () => client.mutate('invitation.create', { ...invitation }),
-      `Invitation made for ${invitation.name}. The list below says whether its email went out.`,
-    );
-
-const actOnInvitationWith =
-  (client: OperationsClient, act: Act): InvitationAct =>
-  (command, invitation) => {
-    const done = command === 'invitation.resend' ? 'Sent again' : 'Revoked';
-    void act(
-      () => client.mutate(command, { invitationId: invitation.invitationId }),
-      `${done}: the invitation to ${invitation.name}.`,
-    );
   };
 
 /** Which view the lists show: the members list, or one person's or agent's page, in one business. */
@@ -145,17 +128,22 @@ function AccessLists(props: {
   readonly busy: boolean;
   readonly act: Act;
   readonly outcome: ReactElement | null;
+  readonly showing: Showing;
+  readonly onShow: (showing: Showing) => void;
 }): ReactElement {
-  const { client, result, act } = props;
+  const { client, result, act, showing, onShow } = props;
   const send = useHeldSend(client);
   const pending = usePending(send, act);
   const business = client.businessKey;
-  const [showing, setShowing] = useState<Showing>({ business, kind: 'members', id: '' });
-  const onOpen: Open = (to) => setShowing({ business, ...to });
-  const onBack = (): void => setShowing({ business, kind: 'members', id: '' });
+  const onOpen: Open = (to) => onShow({ business, ...to });
+  const onBack = (): void => onShow({ business, kind: 'members', id: '' });
   // A page from another business, or of someone a reread no longer lists, is the members list.
   const page =
     showing.business === business ? openPage({ showing, result, onBack, pending }) : null;
+  const gone = page === null && showing.kind !== 'members';
+  useEffect(() => {
+    if (gone) onShow({ business, kind: 'members', id: '' });
+  }, [gone, business, onShow]);
   return (
     <>
       <section className="sec">
@@ -168,54 +156,36 @@ function AccessLists(props: {
         </div>
       </section>
       {page === null ? (
-        <>
-          <section className="sec">
-            <GiveStaffAccess result={result} busy={props.busy} onGive={giveStaffWith(send, act)} />
-            <GiveAccess result={result} busy={props.busy} onGive={giveWith(send, act)} />
-          </section>
-          <section className="sec">
-            <ClientPrivacy
-              result={result}
-              busy={props.busy}
-              onSet={(body, name) =>
-                act(() => send('client.set_privacy', body), `Saved ${name}'s privacy settings.`)
-              }
-            />
-          </section>
-        </>
+        <MembersForms result={result} busy={props.busy} send={send} act={act} />
       ) : null}
     </>
   );
 }
 
-/** C39-T: the invitation form and the business's invitations, for a holder of `access:share`. */
-function InviteSection(props: {
-  readonly client: OperationsClient;
+/** The give forms and the client privacy card, drawn under the members list only. */
+function MembersForms(props: {
+  readonly result: AccessReadResult;
   readonly busy: boolean;
+  readonly send: Send;
   readonly act: Act;
-  readonly canManage: boolean;
-  readonly grantKey: string;
-  readonly version: number;
-  readonly outcome: ReactElement | null;
 }): ReactElement {
-  const { client, act } = props;
+  const { result, send, act } = props;
   return (
-    <section className="sec" data-access-section="invitations">
-      {props.outcome}
-      <InviteMember
-        busy={props.busy}
-        canInviteAdmin={props.canManage}
-        onInvite={inviteWith(client, act)}
-      />
-      <Invitations
-        client={client}
-        grantKey={props.grantKey}
-        version={props.version}
-        onAct={actOnInvitationWith(client, act)}
-        canManage={props.canManage}
-        busy={props.busy}
-      />
-    </section>
+    <>
+      <section className="sec">
+        <GiveStaffAccess result={result} busy={props.busy} onGive={giveStaffWith(send, act)} />
+        <GiveAccess result={result} busy={props.busy} onGive={giveWith(send, act)} />
+      </section>
+      <section className="sec">
+        <ClientPrivacy
+          result={result}
+          busy={props.busy}
+          onSet={(body, name) =>
+            act(() => send('client.set_privacy', body), `Saved ${name}'s privacy settings.`)
+          }
+        />
+      </section>
+    </>
   );
 }
 
@@ -233,6 +203,9 @@ export function AccessScreen(props: AccessScreenProps): ReactElement {
   });
   const lists = useAct(reload);
   const invites = useAct(reload);
+  const [showing, setShowing] = useState<Showing>({ business: '', kind: 'members', id: '' });
+  // The invitation and agent credential sections belong to the members list, not a person's page.
+  const onMembers = showing.kind === 'members' || showing.business !== client.businessKey;
   // The top bar names the page; the body is the page kit's sections (PAGE-MAP SH-40 to 44).
   return (
     <div className="secs" data-screen="access" data-business={client.businessKey}>
@@ -248,22 +221,46 @@ export function AccessScreen(props: AccessScreenProps): ReactElement {
               busy={lists.busy}
               act={lists.act}
               outcome={lists.outcome}
+              showing={showing}
+              onShow={setShowing}
             />
           </div>
         )}
       </RecordState>
-      {holdsCredentialWrite(capabilities.state) ? <AgentCredential client={client} /> : null}
-      {holdsAccess(capabilities.state, 'share') ? (
+      {onMembers ? (
+        <MembersExtras
+          client={client}
+          grantKey={grantKey}
+          capabilities={capabilities.state}
+          invites={invites}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** The agent credential and invitation sections, each drawn only for a holder of its key. */
+function MembersExtras(props: {
+  readonly client: OperationsClient;
+  readonly grantKey: string;
+  readonly capabilities: Parameters<typeof holdsAccess>[0];
+  readonly invites: ReturnType<typeof useAct>;
+}): ReactElement {
+  const { client, capabilities, invites } = props;
+  return (
+    <>
+      {holdsCredentialWrite(capabilities) ? <AgentCredential client={client} /> : null}
+      {holdsAccess(capabilities, 'share') ? (
         <InviteSection
           client={client}
           busy={invites.busy}
           act={invites.act}
-          canManage={holdsAccess(capabilities.state, 'manage')}
-          grantKey={grantKey}
+          canManage={holdsAccess(capabilities, 'manage')}
+          grantKey={props.grantKey}
           version={invites.version}
           outcome={invites.outcome}
         />
       ) : null}
-    </div>
+    </>
   );
 }
