@@ -232,11 +232,26 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
       'with lo_compat_privileges on',
     ],
     [
+      'lo_compat_privileges on with no large object yet, as a migrating role that is not a superuser',
+      `set local lo_compat_privileges = on; set local session authorization R`,
+      'lo_compat_privileges is on',
+    ],
+    [
       "one of pg_stat_statements' views replaced to call a routine of the migrating role's",
       `create schema R_s; create extension pg_stat_statements schema R_s;
        create function R_s.g() returns bigint language sql as 'select 1::bigint';
        create or replace view R_s.pg_stat_statements_info as
          select i.dealloc, i.stats_reset, R_s.g() as g from R_s.pg_stat_statements_info() i`,
+      'PUBLIC SELECT on R_s.pg_stat_statements_info, owned by',
+    ],
+    [
+      "one of pg_stat_statements' views replaced to run a routine of the migrating role's through an operator",
+      `create schema R_s; create extension pg_stat_statements schema R_s;
+       create function R_s.g(bigint, bigint) returns bigint language sql as 'select $1';
+       create operator R_s.## (function = R_s.g, leftarg = bigint, rightarg = bigint);
+       create or replace view R_s.pg_stat_statements_info as
+         select i.dealloc operator(R_s.##) 1::bigint as dealloc, i.stats_reset
+           from R_s.pg_stat_statements_info() i`,
       'PUBLIC SELECT on R_s.pg_stat_statements_info, owned by',
     ],
     [
