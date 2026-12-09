@@ -84,6 +84,28 @@ async function businessFieldShared(): Promise<void> {
   );
 }
 
+async function historyColumnGrant(): Promise<void> {
+  const found = await whenTheModelIs(
+    w.db,
+    `grant update (actions) on public.shape_changes to ops_astro_app`,
+  );
+  expect(found).toContain('the shape history is append only @ shape_changes');
+}
+
+async function historyKeysDropped(): Promise<void> {
+  const found = await whenTheModelIs(
+    w.db,
+    `alter table public.shape_changes drop constraint shape_changes_record_type_fkey;
+     alter table public.shape_changes drop constraint shape_changes_actor_fkey`,
+  );
+  expect(found).toContain(
+    'a shape row names only rows of its own business @ shape_changes.shape_changes_record_type_fkey',
+  );
+  expect(found).toContain(
+    'a shape row names only rows of its own business @ shape_changes.shape_changes_actor_fkey',
+  );
+}
+
 describe.skipIf(databaseUrlFromEnvironment() === undefined)('the shape conformance set', () => {
   beforeAll(async () => {
     w = await shapeWorld('shapeset');
@@ -112,5 +134,13 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('the shape conforman
   it(
     'the domain model conformance set flags a business field that is not generic and internal',
     businessFieldShared,
+  );
+  it(
+    'the domain model conformance set flags an update granted on one column of the shape history',
+    historyColumnGrant,
+  );
+  it(
+    "the domain model conformance set flags a shape history key that no longer names its own business's rows",
+    historyKeysDropped,
   );
 });
