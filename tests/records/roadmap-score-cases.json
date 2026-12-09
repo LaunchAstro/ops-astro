@@ -1,0 +1,3661 @@
+{
+  "source": {
+    "repository": "LaunchAstro/voice-generator",
+    "commit": "0cef403e2d448a08a369d94f7f50aa1dd387d3fb",
+    "function": "src/Roadmap.tsx roadmapScore, tierFor, recommendation and the weakest stage, run as written",
+    "bank": "content/roadmap-v1.json, each answer keyed here by the v5 code of the same source id"
+  },
+  "cases": [
+    {
+      "name": "every answer Yes",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 100,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "trust": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "enquiries": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "sales": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "retention": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "advocacy": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "tracking": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "systems": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          },
+          "convert": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          },
+          "retain": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          },
+          "ops": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          }
+        },
+        "tier": "high",
+        "weakest": "awareness",
+        "summary": "Your marketing is in good shape",
+        "advice": {
+          "attract": "People find you and like what they see",
+          "convert": "You turn interest into work reliably",
+          "retain": "Customers stay and recommend you",
+          "ops": "You measure what matters"
+        }
+      }
+    },
+    {
+      "name": "every answer No",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 0,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "trust": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "enquiries": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "sales": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "retention": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "advocacy": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "tracking": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "systems": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "convert": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "retain": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "ops": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          }
+        },
+        "tier": "low",
+        "weakest": "awareness",
+        "summary": "Fix the basics first",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "Interest is reaching you, then leaking away",
+          "retain": "Past customers are your easiest growth",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "every answer Not sure",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 0,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "trust": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "enquiries": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "sales": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "retention": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "advocacy": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "tracking": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "systems": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "convert": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "retain": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "ops": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          }
+        },
+        "tier": "low",
+        "weakest": "awareness",
+        "summary": "Fix the basics first",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "Interest is reaching you, then leaking away",
+          "retain": "Past customers are your easiest growth",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "Yes on the first question of each stage only (8 of 24, a tie for weakest)",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 33,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "trust": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "enquiries": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "sales": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "retention": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "advocacy": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "tracking": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "systems": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          },
+          "convert": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          },
+          "retain": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          },
+          "ops": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          }
+        },
+        "tier": "low",
+        "weakest": "awareness",
+        "summary": "Fix the basics first",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "Interest is reaching you, then leaking away",
+          "retain": "Past customers are your easiest growth",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "three Yes, rounding 12.5 up to 13",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 13,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "trust": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "enquiries": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "sales": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "retention": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "advocacy": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "tracking": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "systems": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "convert": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "retain": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "ops": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          }
+        },
+        "tier": "low",
+        "weakest": "trust",
+        "summary": "Fix the basics first",
+        "advice": {
+          "attract": "You are being found, but not yet chosen",
+          "convert": "Interest is reaching you, then leaking away",
+          "retain": "Past customers are your easiest growth",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "nine Yes, overall 38: the top of Low",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 38,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "trust": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "enquiries": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "sales": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "retention": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "advocacy": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "tracking": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "systems": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          },
+          "convert": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "retain": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "ops": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          }
+        },
+        "tier": "low",
+        "weakest": "sales",
+        "summary": "Fix the basics first",
+        "advice": {
+          "attract": "People find you and like what they see",
+          "convert": "Most enquiries land, some slip through",
+          "retain": "Past customers are your easiest growth",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "ten Yes, overall 42: Medium",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 42,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "trust": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "enquiries": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "sales": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "retention": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "advocacy": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "tracking": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "systems": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          },
+          "convert": {
+            "yes": 4,
+            "total": 6,
+            "percent": 67
+          },
+          "retain": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "ops": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          }
+        },
+        "tier": "medium",
+        "weakest": "retention",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "People find you and like what they see",
+          "convert": "Most enquiries land, some slip through",
+          "retain": "Past customers are your easiest growth",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "nineteen Yes, overall 79: the top of Medium",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 79,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "trust": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "enquiries": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "sales": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "retention": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "advocacy": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "tracking": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "systems": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 5,
+            "total": 6,
+            "percent": 83
+          },
+          "convert": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          },
+          "retain": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          },
+          "ops": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          }
+        },
+        "tier": "medium",
+        "weakest": "systems",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "People find you and like what they see",
+          "convert": "You turn interest into work reliably",
+          "retain": "Customers stay and recommend you",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "twenty Yes, overall 83: High",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 83,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "trust": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "enquiries": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "sales": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "retention": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "advocacy": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "tracking": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "systems": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          },
+          "convert": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          },
+          "retain": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          },
+          "ops": {
+            "yes": 6,
+            "total": 6,
+            "percent": 100
+          }
+        },
+        "tier": "high",
+        "weakest": "awareness",
+        "summary": "Your marketing is in good shape",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "You turn interest into work reliably",
+          "retain": "Customers stay and recommend you",
+          "ops": "You measure what matters"
+        }
+      }
+    },
+    {
+      "name": "Yes with a note and a follow-up still scores; a note alone answers but scores nothing",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Yes",
+          "followup": "",
+          "note": "We do this monthly."
+        },
+        "q_20047e1e0a37": {
+          "main": "",
+          "followup": "",
+          "note": "Unsure how to answer."
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "Since March.",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Yes",
+          "followup": "",
+          "note": "We do this monthly."
+        },
+        "q_0deb748fee55": {
+          "main": "",
+          "followup": "",
+          "note": "Unsure how to answer."
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "Since March.",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Yes",
+          "followup": "",
+          "note": "We do this monthly."
+        },
+        "q_5f7c9d3375e4": {
+          "main": "",
+          "followup": "",
+          "note": "Unsure how to answer."
+        },
+        "q_be966ce68bf5": {
+          "main": "Yes",
+          "followup": "Since March.",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": "We do this monthly."
+        },
+        "q_bbe83e3d55e6": {
+          "main": "",
+          "followup": "",
+          "note": "Unsure how to answer."
+        },
+        "q_93a919b93258": {
+          "main": "Yes",
+          "followup": "Since March.",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Yes",
+          "followup": "",
+          "note": "We do this monthly."
+        },
+        "q_78d3183b3f8a": {
+          "main": "",
+          "followup": "",
+          "note": "Unsure how to answer."
+        },
+        "q_f63b87ce2153": {
+          "main": "Yes",
+          "followup": "Since March.",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Yes",
+          "followup": "",
+          "note": "We do this monthly."
+        },
+        "q_f3454c2d9041": {
+          "main": "",
+          "followup": "",
+          "note": "Unsure how to answer."
+        },
+        "q_ff438c880edf": {
+          "main": "Yes",
+          "followup": "Since March.",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 50,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "trust": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "enquiries": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "sales": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "retention": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "advocacy": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "tracking": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "systems": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "convert": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "retain": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "ops": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          }
+        },
+        "tier": "medium",
+        "weakest": "trust",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "You are being found, but not yet chosen",
+          "convert": "Most enquiries land, some slip through",
+          "retain": "Customers come back, so make it deliberate",
+          "ops": "Some tracking, not yet joined up"
+        }
+      }
+    },
+    {
+      "name": "five unanswered, one of them blank text",
+      "answers": {
+        "q_8285e31b60b7": {
+          "main": "  ",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 42,
+        "answered": 19,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "trust": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "enquiries": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "sales": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "retention": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "advocacy": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "tracking": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "systems": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 1,
+            "total": 6,
+            "percent": 17
+          },
+          "convert": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "retain": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "ops": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          }
+        },
+        "tier": "medium",
+        "weakest": "awareness",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "Most enquiries land, some slip through",
+          "retain": "Customers come back, so make it deliberate",
+          "ops": "Some tracking, not yet joined up"
+        }
+      }
+    },
+    {
+      "name": "nothing answered",
+      "answers": {},
+      "expected": {
+        "overall": 0,
+        "answered": 0,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "trust": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "enquiries": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "sales": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "retention": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "advocacy": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "tracking": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "systems": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "convert": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "retain": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          },
+          "ops": {
+            "yes": 0,
+            "total": 6,
+            "percent": 0
+          }
+        },
+        "tier": "low",
+        "weakest": "awareness",
+        "summary": "Fix the basics first",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "Interest is reaching you, then leaking away",
+          "retain": "Past customers are your easiest growth",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "a lower-case yes is not Yes",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "yes",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 50,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "trust": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "enquiries": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "sales": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "retention": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "advocacy": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "tracking": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "systems": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "convert": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "retain": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "ops": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          }
+        },
+        "tier": "medium",
+        "weakest": "trust",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "You are being found, but not yet chosen",
+          "convert": "Most enquiries land, some slip through",
+          "retain": "Customers come back, so make it deliberate",
+          "ops": "Some tracking, not yet joined up"
+        }
+      }
+    },
+    {
+      "name": "made-up client 1",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 42,
+        "answered": 21,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "trust": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "enquiries": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "sales": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "retention": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "advocacy": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "tracking": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "systems": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          },
+          "convert": {
+            "yes": 1,
+            "total": 6,
+            "percent": 17
+          },
+          "retain": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "ops": {
+            "yes": 4,
+            "total": 6,
+            "percent": 67
+          }
+        },
+        "tier": "medium",
+        "weakest": "trust",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "Interest is reaching you, then leaking away",
+          "retain": "Customers come back, so make it deliberate",
+          "ops": "Some tracking, not yet joined up"
+        }
+      }
+    },
+    {
+      "name": "made-up client 2",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 50,
+        "answered": 24,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "trust": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "enquiries": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "sales": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "retention": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "advocacy": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "tracking": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "systems": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          },
+          "convert": {
+            "yes": 5,
+            "total": 6,
+            "percent": 83
+          },
+          "retain": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "ops": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          }
+        },
+        "tier": "medium",
+        "weakest": "awareness",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "You turn interest into work reliably",
+          "retain": "Customers come back, so make it deliberate",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "made-up client 3",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 42,
+        "answered": 22,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "trust": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "enquiries": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "sales": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "retention": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "advocacy": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "tracking": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "systems": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 4,
+            "total": 6,
+            "percent": 67
+          },
+          "convert": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          },
+          "retain": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "ops": {
+            "yes": 1,
+            "total": 6,
+            "percent": 17
+          }
+        },
+        "tier": "medium",
+        "weakest": "systems",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "You are being found, but not yet chosen",
+          "convert": "Interest is reaching you, then leaking away",
+          "retain": "Customers come back, so make it deliberate",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "made-up client 4",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_20047e1e0a37": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 46,
+        "answered": 22,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "trust": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "enquiries": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "sales": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "retention": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "advocacy": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "tracking": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "systems": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 1,
+            "total": 6,
+            "percent": 17
+          },
+          "convert": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "retain": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "ops": {
+            "yes": 4,
+            "total": 6,
+            "percent": 67
+          }
+        },
+        "tier": "medium",
+        "weakest": "trust",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "Most enquiries land, some slip through",
+          "retain": "Customers come back, so make it deliberate",
+          "ops": "Some tracking, not yet joined up"
+        }
+      }
+    },
+    {
+      "name": "made-up client 5",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_8285e31b60b7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_137b5b5d0a7f": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 42,
+        "answered": 21,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "trust": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "enquiries": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "sales": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "retention": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "advocacy": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          },
+          "tracking": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "systems": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "convert": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "retain": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          },
+          "ops": {
+            "yes": 1,
+            "total": 6,
+            "percent": 17
+          }
+        },
+        "tier": "medium",
+        "weakest": "tracking",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "You are being found, but not yet chosen",
+          "convert": "Most enquiries land, some slip through",
+          "retain": "Customers come back, so make it deliberate",
+          "ops": "You cannot see what is working"
+        }
+      }
+    },
+    {
+      "name": "made-up client 6",
+      "answers": {
+        "q_263d5cddfaf8": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_daa716b80be6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_0a8a6cfa50e9": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_0deb748fee55": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_3cdb170cf771": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_371af84e1718": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_5f7c9d3375e4": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_be966ce68bf5": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_36a437a9a9c7": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_d80ba2e30e59": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_bbe83e3d55e6": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_93a919b93258": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_6f3600d051a1": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_307c6018d174": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_78d3183b3f8a": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f63b87ce2153": {
+          "main": "No",
+          "followup": "",
+          "note": ""
+        },
+        "q_d57866584969": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        },
+        "q_3ab0d66ca657": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_f3454c2d9041": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_ff438c880edf": {
+          "main": "Yes",
+          "followup": "",
+          "note": ""
+        },
+        "q_931afaea6679": {
+          "main": "Not sure",
+          "followup": "",
+          "note": ""
+        }
+      },
+      "expected": {
+        "overall": 42,
+        "answered": 21,
+        "total": 24,
+        "stages": {
+          "awareness": {
+            "yes": 0,
+            "total": 3,
+            "percent": 0
+          },
+          "trust": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "enquiries": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "sales": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "retention": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "advocacy": {
+            "yes": 3,
+            "total": 3,
+            "percent": 100
+          },
+          "tracking": {
+            "yes": 1,
+            "total": 3,
+            "percent": 33
+          },
+          "systems": {
+            "yes": 2,
+            "total": 3,
+            "percent": 67
+          }
+        },
+        "categories": {
+          "attract": {
+            "yes": 1,
+            "total": 6,
+            "percent": 17
+          },
+          "convert": {
+            "yes": 2,
+            "total": 6,
+            "percent": 33
+          },
+          "retain": {
+            "yes": 4,
+            "total": 6,
+            "percent": 67
+          },
+          "ops": {
+            "yes": 3,
+            "total": 6,
+            "percent": 50
+          }
+        },
+        "tier": "medium",
+        "weakest": "awareness",
+        "summary": "A solid base with a couple of gaps",
+        "advice": {
+          "attract": "People cannot buy from you if they cannot find you",
+          "convert": "Interest is reaching you, then leaking away",
+          "retain": "Customers come back, so make it deliberate",
+          "ops": "Some tracking, not yet joined up"
+        }
+      }
+    }
+  ]
+}

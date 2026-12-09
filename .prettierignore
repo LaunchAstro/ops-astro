@@ -201,3 +201,7 @@ packages/core-records/src/voice/questionnaire-v5.json
 # at 0cef403 (#2732); tests/records/website-onboarding-digest.test.ts holds the bank's digest.
 packages/core-records/src/voice/website-onboarding-v1.json
 tests/records/website-onboarding-samples/*.json
+# The voice app's Scaling Roadmap words and its score cases, copied byte for byte from
+# voice-generator at 0cef403; tests/records/roadmap-content-digest.test.ts holds the words' digest.
+packages/core-records/src/voice/roadmap-content.json
+tests/records/roadmap-score-cases.json
