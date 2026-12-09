@@ -21,6 +21,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { NO_CLIENT_GRANTS, PAGES } from '../../apps/web/src/manifest.ts';
+import { matchRoute } from '../../apps/web/src/routes.ts';
 import { filled, open } from './mp-2-1-support.tsx';
 import type { Mounted } from '../surfaces/mount.tsx';
 
@@ -46,7 +47,11 @@ function theOtherClientIsRefused(): void {
       expect(scoped.length).toBeGreaterThan(40);
       for (const page of scoped) {
         const mine = await open(filled(page.path, own), { businessKey: business });
-        expect(mine.view.find('[data-outcome="placeholder"]'), page.path).not.toBeNull();
+        // Its own client's page draws: the screen where one is built, its placeholder elsewhere.
+        if (matchRoute(filled(page.path, own)) === null) {
+          expect(mine.view.find('[data-outcome="placeholder"]'), page.path).not.toBeNull();
+        }
+        expect(mine.view.find('[data-outcome="denied"]'), page.path).toBeNull();
         await mine.view.unmount();
 
         const theirs = await open(filled(page.path, other), { businessKey: business });

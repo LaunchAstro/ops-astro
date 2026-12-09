@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Submitting the brand voice questionnaire on screen: below 80 percent the submit waits, says how many more answers it needs and sends nothing; at 80 percent it submits and shows the day."
+}

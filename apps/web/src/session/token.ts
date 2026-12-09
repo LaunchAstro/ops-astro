@@ -53,6 +53,10 @@ export const dockKey = (businessKey: string): string => `ops-astro.dock.${busine
 /** The tab's copy of the person's rail and dock sizes, per business. A switch or sign-out removes it. */
 export const layoutKey = (businessKey: string): string => `ops-astro.layout.${businessKey}`;
 
+/** Brand voice answers typed in this tab and not yet saved, per client, for one business. */
+export const voiceDraftKey = (businessKey: string): string =>
+  `ops-astro.voice-drafts.${businessKey}`;
+
 /**
  * How many times a session has ended or its owner departed in this tab.
  *
@@ -97,9 +101,9 @@ const HELD_KEY = 'ops-astro.held-businesses';
 const businessesIn = (value: unknown[]): string[] =>
   value.filter((each): each is string => typeof each === 'string');
 
-/** What the tab keeps for one business: its confirmed settings, dock and layout copies. */
+/** What the tab keeps for one business: its confirmed settings, dock, layout and answer drafts. */
 function forgetBusiness(storage: StorageLike | null, businessKey: string): void {
-  for (const key of [settingsCacheKey, dockKey, layoutKey]) {
+  for (const key of [settingsCacheKey, dockKey, layoutKey, voiceDraftKey]) {
     jsonSlot(storage, key(businessKey), isRecord).remove();
   }
 }

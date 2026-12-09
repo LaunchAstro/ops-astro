@@ -118,7 +118,9 @@ module.exports = {
         "An app or package enters another package only through that package's index.ts, " +
         'stylesheets included, with one exception: custody also has agent.ts, its carriage, ' +
         "seals and custody's process alone, because the model agent must hold no database and " +
-        "custody's index reaches it through the broker. Tests and scripts prove modules, not " +
+        "custody's index reaches it through the broker. The web's brand voice questionnaire " +
+        "also enters the voice definition and its rules directly: both are pure, and the records " +
+        "package's index reaches the database. Tests and scripts prove modules, not " +
         'the interface, and may reach in.',
       from: { path: '^((?:apps|packages)/[^/]+)/' },
       to: {
@@ -128,6 +130,7 @@ module.exports = {
           '^packages/[^/]+/src/index\\.ts$',
           '^packages/core-custody/src/agent\\.ts$',
           '^packages/core-records/src/site/locate\\.ts$',
+          '^packages/core-records/src/voice/(definition|rules)\\.ts$',
         ],
       },
     },
