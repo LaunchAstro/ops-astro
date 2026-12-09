@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "#1999 D3 proof 22: the agent-login make and restore refuse an address another business holds before any provider user, login or mapping and print no address, a rerun completes once the hold ends; a grant that runs out during the hold's ending-key wait stops the act before it writes"
+}

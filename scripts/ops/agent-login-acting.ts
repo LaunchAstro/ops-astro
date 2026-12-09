@@ -2,16 +2,20 @@
 //
 // The agent login tool's acting transactions and admission (agent-login.ts).
 // Each acting transaction, on the owner login, takes in this order: the
-// agent's lock; the new subject's lock when it binds; the operator's grant
-// held for share on the runtime login while the operator is judged again (the
-// bearer, the grant over the whole business, the session); the agent actor;
-// the owner's membership and person actor; the agent's mappings; the act row.
-// A run that loses the operator, the session or the owner during a wait stops
+// agent's lock; the new subject's lock when it binds; the address's lock when
+// it makes a provider user (#1999 D3, `login-address.ts`); the operator's
+// grant held for share on the runtime login, then the operator's session's
+// ending keys shared, and only then the operator judged again (the bearer,
+// the grant over the whole business, the session); the agent actor; the
+// owner's membership and person actor; the agent's mappings; the act row. A
+// run that loses the operator, the session or the owner during a wait stops
 // before its next write or provider call.
 
+import { heldElsewhere, lockLoginAddress } from '../../packages/core-commands/src/index.ts';
 import {
   advisoryLock,
   checkAuthority,
+  connect,
   lockLoginFactors,
   OPERATIONS_MANAGE,
   resolveLogin,
@@ -98,15 +102,17 @@ async function stillOperator(
   const session = await resolveLogin(tx, presented);
   if ('refused' in session || session.personId !== run.gate.operator.personId) return false;
   await tx.query(HELD_GRANTS, [subjectsOf(session).map((subject) => subject.id), ...KEY]);
-  // What was resolved before that wait is stale: the membership, the person
-  // and the login are read again, after it, before anything is admitted.
+  // The session's ending keys are the hold's last wait: an ending in progress commits first.
+  if (await sessionEndedHeld(tx, presented)) return false;
+  // What was resolved before those waits is stale: the membership, the person
+  // and the login are read again, and the grant judged on the clock, after them.
   const now = await resolveLogin(tx, presented);
   if ('refused' in now || now.personId !== session.personId || now.actorId !== session.actorId)
     return false;
   const subjects = subjectsOf(now);
   const scope = { kind: 'business', id: null } as const;
   const decision = await checkAuthority(tx, subjects, { ...OPERATIONS_MANAGE, scope });
-  return decision.ok && !(await sessionEndedHeld(tx, presented));
+  return decision.ok;
 }
 
 /**
@@ -158,6 +164,7 @@ async function actOnce<T>(
   run: Run,
   subject: string | readonly string[] | null,
   body: (execute: Execute) => Promise<T>,
+  address?: string,
 ): Promise<T> {
   // On the owner login as the gate resolved it, before the transaction takes its one connection.
   if ((await businessOf(run.admin, run.gate.operator.business)) !== run.businessId)
@@ -172,6 +179,7 @@ async function actOnce<T>(
       for (const one of subjects.toSorted((a, b) => a.localeCompare(b)))
         // oxlint-disable-next-line no-await-in-loop -- each subject's lock, in sorted order
         await lockLoginFactors(tx, one);
+      if (address !== undefined) await lockLoginAddress(tx, address);
       // The bearer is judged after each wait, never carried across one: it may expire meanwhile.
       release = await holdOperator(run, await signedIn(run));
       await signedIn(run);
@@ -185,18 +193,44 @@ async function actOnce<T>(
   }
 }
 
-/** One acting transaction; a deadlock or a serialisation failure retries it once. */
+/**
+ * One acting transaction; a deadlock or a serialisation failure retries it once. `address`, for
+ * a step that makes a provider user, is locked before the operator is held.
+ */
 export async function acting<T>(
   run: Run,
   subject: string | readonly string[] | null,
   body: (execute: Execute) => Promise<T>,
+  address?: string,
 ): Promise<T> {
   try {
-    return await actOnce(run, subject, body);
+    return await actOnce(run, subject, body, address);
   } catch (error) {
     const code = (error as { code?: unknown }).code;
     if (code !== '40P01' && code !== '40001') throw error;
-    return await actOnce(run, subject, body);
+    return await actOnce(run, subject, body, address);
+  }
+}
+
+const HELD_ELSEWHERE =
+  'LOGIN_HELD_ELSEWHERE: this address already has an Ops Astro account with another business; ' +
+  'use a different address';
+
+/**
+ * Refused when another business holds `address`, asked under the address's lock (`acting`) on a
+ * check connection of its own to the runtime login: the lookup is the application group's
+ * (hosted, the owner login may not run it), and the runtime's one connection holds the operator.
+ */
+export async function refuseHeldElsewhere(run: Run, address: string): Promise<void> {
+  const check = connect(run.env['DATABASE_URL'] ?? '', { source: 'runtime' });
+  try {
+    const held = await check.withBusiness(
+      run.businessId,
+      async (tx) => await heldElsewhere(tx, address),
+    );
+    if (held) throw new Refusal(HELD_ELSEWHERE);
+  } finally {
+    await check.close();
   }
 }
 

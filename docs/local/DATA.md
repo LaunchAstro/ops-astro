@@ -508,6 +508,20 @@ sign-in refuses: each provider subject, and each confirmed email of a live
 login, held in more than one business, with the business keys. Run before
 every release; an empty answer is the pass.
 
+New duplicates are refused where logins are made (#1999 D3,
+`core-commands/src/commands/login-address.ts`): an invitation's create, resend
+and accept, and the agent login tool's provider user, each take the address's
+own advisory lock (`login-address:<address>`, the address trimmed and
+lower-cased, exclusive, one key across every business) before their rows and
+then ask `public.login_address_held_elsewhere`, refusing
+`LOGIN_HELD_ELSEWHERE`. An act that makes or extends a hold keeps the lock to
+commit; a refused act's work rolls back to its savepoint and lets it go
+earlier, having made no hold. The key and the lookup fold case alike for
+plain ASCII addresses; one folding for both is #2761. A provision the provider answers `taken` is
+`held`, its `person_logins` row deactivated in the same transaction, so the
+business holds the address no longer. Agent addresses are not yet asked at
+the invitation (#2758); the provider refuses them at provisioning.
+
 At every migration prefix, every tenant table holds an owner-written row per
 business before the calls, so cross-tenant reads are asked of rows that exist
 (the header of `restricted-calls-prefixes.test.ts`, and its

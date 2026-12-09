@@ -36,6 +36,7 @@ import {
   useInvitationWorld,
   w,
 } from './c39-t-world.ts';
+import { holdIn } from './held-elsewhere-world.ts';
 
 useInvitationWorld({ auth: true });
 
@@ -174,9 +175,12 @@ describe.skipIf(noDatabase)('C39-T Auth email hook', () => {
     );
     expect(alphaRows?.n).toBe('0');
     // Business, the other way: pending in both, the message cannot say whose; nothing is sent.
+    // Bravo's is data from before one email, one login (#1999 D3), which refuses it today.
     const shared = addressFor('both');
     const sharedAlpha = await invite(c.admin, shared);
-    const sharedBravo = await invite(c.bravoAdmin, shared);
+    const sharedBravo = String(
+      (await holdIn(w.db.app, w.bravo, shared, 'pending', c.bravoAdmin.actorId)).invitationId,
+    );
     expect(await postAuth(authMessage('invite', shared))).toMatchObject({ status: 200 });
     expect(await recorded(sharedAlpha)).toEqual([0, 0]);
     expect(await recorded(sharedBravo)).toEqual([0, 0]);

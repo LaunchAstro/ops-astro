@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "#1999 D3 proof 19: through the real command route, an address another business holds as a pending invitation, a teammate login or a client login refuses invitation.create and a resend with one byte-identical LOGIN_HELD_ELSEWHERE, writing nothing; a free, expired or released address is invited"
+}

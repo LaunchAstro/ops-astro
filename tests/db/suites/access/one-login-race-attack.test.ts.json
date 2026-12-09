@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "#1999 D3 attacked with fixed interleavings on separate connections, both win orders: accepts, creates, resends, revokes, expiry and provisioning on one address across two businesses, case and spacing variants, and the limiter across two addresses leave at most one hold, write nothing on a refusal and end inside a bound"
+}

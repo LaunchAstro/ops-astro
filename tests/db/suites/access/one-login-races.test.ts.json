@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "#1999 D3 races on separate connections: two accepts, two creates, create beside accept or resend across expiry, a late resend beside another business's create, and an accept beside the other business's provisioning leave at most one hold that can become a login, with no deadlock"
+}

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "an administrator's invitation or resend judges access:manage again after its last wait, so manage running out during the audit chain wait refuses SCOPE_NOT_GRANTED and writes nothing"
+}

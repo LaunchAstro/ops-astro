@@ -26,20 +26,23 @@
 //
 // An address already pending, or confirmed on a member of this business, is
 // refused: the inviter can see the team, so the answer tells them nothing new.
+//
+// **One email, one login** (#1999 D3, `login-address.ts`): a create or a
+// resend takes the address's lock first in its own work and, last, refuses an
+// address another business holds with `LOGIN_HELD_ELSEWHERE`, writing and
+// extending nothing. The caller's own input is judged before any other
+// business is asked. An administrator's create or resend asks
+// `access:manage` again after the act's last wait (`lastCheck`).
 
-import {
-  checkAuthority,
-  hasRoom,
-  isUuid,
-  subjectsOf,
-  type TenantQuery,
-} from '../../../core-records/src/index.ts';
+import { hasRoom, isUuid, type TenantQuery } from '../../../core-records/src/index.ts';
 import { INVITATION_SEND_ACTS } from '../../../core-custody/src/index.ts';
 import type { CommandContext } from './context.ts';
 import type { CommandRequest } from './requests.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { expireDue } from './invitation-expiry.ts';
+import { ADMIN_ROLE, managedToTheEnd, notManager } from './invitation-manage.ts';
+import { heldElsewhere, lockLoginAddress, refuseHeldElsewhere } from './login-address.ts';
 
 /** How long an invitation, and the link each send mints, stays good. */
 export const INVITATION_LIFETIME_DAYS = 7;
@@ -86,29 +89,6 @@ const notPending = (): HandlerOutcome =>
       ['Only a pending invitation is resent or revoked. Invite again instead.'],
     ),
   );
-
-/** The role an administrator's invitation names: it asks `access:manage` too. */
-const ADMIN_ROLE = 'admin';
-
-/** Refused unless the caller holds `access:manage` on the whole business. */
-async function notManager(
-  tx: TenantQuery,
-  context: CommandContext,
-): Promise<HandlerOutcome | undefined> {
-  const held = await checkAuthority(tx, subjectsOf(context.session), {
-    collection: 'access',
-    action: 'manage',
-    scope: { kind: 'business', id: null },
-  });
-  if (held.ok) return undefined;
-  return refused(
-    refuseCommand(
-      'SCOPE_NOT_GRANTED',
-      ['role'],
-      ['Only a person with access:manage on the whole business invites an administrator.'],
-    ),
-  );
-}
 
 /** Applied acts in the last hour that one of the counts below selects. */
 const ACTS_IN_HOUR = `a.business_id = $1 and a.outcome = 'applied' and a.command = any($2::text[])
@@ -184,6 +164,7 @@ async function create(
     return invalid('email', 'Send one email address.');
   }
   if (!ROLES.has(request.role)) return invalid('role', 'Send member or admin.');
+  await lockLoginAddress(tx, address);
   const unmanaged = request.role === ADMIN_ROLE ? await notManager(tx, context) : undefined;
   if (unmanaged !== undefined) return unmanaged;
   const limit = await overLimit(tx, address, context.session.actorId);
@@ -191,6 +172,7 @@ async function create(
   // A pending invitation whose lifetime has passed is expired first, by the worker.
   await expireDue(tx, address);
   if (await addressTaken(tx, address)) return taken();
+  if (await heldElsewhere(tx, address)) return refused(refuseHeldElsewhere());
   const [made] = await tx.query<{ id: string }>(
     `with person as (
        insert into people (business_id, id, display_name)
@@ -204,7 +186,12 @@ async function create(
     [tx.businessId, name, request.role, address, INVITATION_LIFETIME_DAYS, context.session.actorId],
   );
   const id = made?.id ?? '';
-  return applied(id, 1, { invitationId: id, state: 'pending' });
+  return managedToTheEnd(
+    tx,
+    context,
+    request.role,
+    applied(id, 1, { invitationId: id, state: 'pending' }),
+  );
 }
 
 interface Pending {
@@ -229,6 +216,19 @@ async function liveNow(tx: TenantQuery, id: string): Promise<boolean> {
 }
 
 /**
+ * The invitation's address, read unlocked to take its lock before the row's: an address is
+ * set once, by the create, and never changed.
+ */
+async function addressOf(tx: TenantQuery, id: string): Promise<string | undefined> {
+  if (!isUuid(id)) return undefined;
+  const [row] = await tx.query<{ address: string }>(
+    'select address from invitations where business_id = $1 and id = $2',
+    [tx.businessId, id],
+  );
+  return row?.address;
+}
+
+/**
  * The invitation, locked; another business's and an unissued id are one answer. Whether it is
  * live is read by a second statement once the lock is held.
  */
@@ -248,10 +248,13 @@ async function move(
   context: CommandContext,
   request: Act & { readonly command: 'invitation.resend' | 'invitation.revoke' },
 ): Promise<HandlerOutcome> {
+  const resend = request.command === 'invitation.resend';
+  // A resend extends a hold on the address: its lock first, as a create takes it.
+  const address = resend ? await addressOf(tx, request.invitationId) : undefined;
+  if (address !== undefined) await lockLoginAddress(tx, address);
   const found = await locked(tx, request.invitationId);
   if (found === undefined) return refused(refuseNotFound(['invitationId']));
   if (found.state !== 'pending') return notPending();
-  const resend = request.command === 'invitation.resend';
   if (resend) {
     if (!found.live) return notPending();
     const unmanaged = found.role_key === ADMIN_ROLE ? await notManager(tx, context) : undefined;
@@ -260,6 +263,7 @@ async function move(
     if (limit !== undefined) return limit;
     // The limit locks may have been waited on: judged again with every lock held.
     if (!(await liveNow(tx, found.id))) return notPending();
+    if (await heldElsewhere(tx, found.address)) return refused(refuseHeldElsewhere());
   }
   const [moved] = resend
     ? await tx.query<{ revision: number; state: string }>(
@@ -273,10 +277,11 @@ async function move(
           where business_id = $1 and id = $2 returning revision, state`,
         [tx.businessId, found.id],
       );
-  return applied(found.id, moved?.revision ?? null, {
+  const done = applied(found.id, moved?.revision ?? null, {
     invitationId: found.id,
     state: moved?.state,
   });
+  return resend ? managedToTheEnd(tx, context, found.role_key, done) : done;
 }
 
 /** The one handler the three rows name. */

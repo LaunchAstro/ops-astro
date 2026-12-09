@@ -2796,7 +2796,15 @@ is `SCOPE_NOT_GRANTED` 403 naming `role`, writing nothing; a revoke asks
 invitation, pending for seven days; a resend moves that on by seven days; a
 revoke ends it. An ended invitation is `TRANSITION_NOT_PERMITTED` 409 naming
 `state`, another business's or an unissued id `NOT_FOUND`, an address already
-pending or confirmed on a member `UNIQUE_VALUE_TAKEN` naming `email`. Creates
+pending or confirmed on a member `UNIQUE_VALUE_TAKEN` naming `email`. One
+email, one login (#1999 D3): a create or a resend takes the address's lock
+first in its own work and, last, refuses an address another business holds,
+as a live pending invitation or as the confirmed address of a person with an
+active login (teammate or client), with `LOGIN_HELD_ELSEWHERE` 409 naming
+`email`, writing and extending nothing. The answer is the same whatever held
+it and names no business; a malformed address is still `FIELD_VALUE_INVALID`,
+judged before any other business is asked. An `admin` invitation's create and
+resend ask `access:manage` again after the act's last wait. Creates
 and resends are limited to 3 an hour per address and 30 an hour per person,
 counted from the applied audit events (`RATE_LIMITED` naming `email` or
 `account`). The answer is the invitation's id, its revision and
@@ -2823,8 +2831,9 @@ and records the attempt against it. It shares the inbox email's ceiling: one
 limit, `email.send`'s catalogued concurrency, counts inbox and invitation
 emails in flight together, each ask until custody's timeout and a minute's
 grace have passed (`EMAIL_AT_CEILING` at it, writing nothing). The login
-provider is never asked for a token, and an address holding a login in
-another business is invited as a new one is.
+provider is never asked for a token. An address holding a person's login in
+another business is refused at the create (above); an address an agent signs
+in with is not yet judged there (#2758), and is refused at provisioning.
 
 `POST /api/hooks/auth-email` is the login provider's Send Email hook, mounted
 by `composeApi` when it is given the hook's secret (`AUTH_EMAIL_HOOK_SECRET`,
@@ -2842,15 +2851,17 @@ request carries to a server.
 `{ token }` alone, with no sign-in and no password, and no cookie is read or
 set. The token's SHA-256 is found by `enrolment_token_find`, a security
 definer answering only for a hash exactly one business holds. In that
-business the accept takes the access lock shared, then the invitation's row,
-then the token's, and judges on the clock, after the last wait:
+business the accept takes the access lock shared, then the invitation's
+address's lock, then the invitation's row, then the token's, and judges on the
+clock, after the last wait:
 
 - the token is unspent, in its own and its invitation's lifetime, and the
   invitation's newest;
 - the invitation is pending;
 - its inviter still holds `access:share` (and `access:manage` for an
   administrator's);
-- the first-client gate is open for the invitation class, failing closed.
+- the first-client gate is open for the invitation class, failing closed;
+- no other business holds the address (#1999 D3, as at the create).
 
 It then:
 
@@ -2859,7 +2870,9 @@ It then:
 - writes the person's acting identity, their address confirmed, a `supabase`
   login under a new id, its mapping and a membership in the invited role;
 - owes that login to the provider in `login_provisions`;
-- audits `invitation.accept` and `login.create` as the business's worker.
+- audits `invitation.accept` and `login.create` as the business's worker;
+- judges the two lifetimes and the inviter again after those writes' own
+  waits, and rolls them all back if one lapsed (`ENROLMENT_LINK_INVALID`).
 
 It gives no grant: an administrator grants on the Access screen. The answers
 are:
@@ -2867,12 +2880,18 @@ are:
 - 200 `{ accepted: true }`;
 - 401 `ENROLMENT_LINK_INVALID` for every link that is not live;
 - 409 `ENROLMENT_NOT_YET` while the gate is shut;
+- 409 `LOGIN_HELD_ELSEWHERE` while another business holds the address, the
+  link unspent: it accepts once that hold ends;
 - 400 `ENROLMENT_MALFORMED`;
 - 413 `ENROLMENT_TOO_LARGE`;
 - 503 `ENROLMENT_FAULT`.
 
 The provider's login is made later by the M5 unit, which alone holds the
 provider's key, under that id. The unit then mails a link to set the password.
+When the provider already holds a user for the address under another id, the
+provision is `held`: the login's mapping is switched off, as it can never sign
+in, which frees the address, and one `login.create` audit event is refused
+`LOGIN_HELD_ELSEWHERE`, naming the login alone.
 
 ## Tags
 

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "#1999 D3 proof 20: POST /api/enrol refuses an address another business came to hold with LOGIN_HELD_ELSEWHERE, spending no token and seating nothing, and the same link accepts once the hold ends; an accept whose invitation, token or inviter lapses during its wait after seating is rolled back"
+}

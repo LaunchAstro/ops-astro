@@ -14,6 +14,7 @@ import {
   useInvitationWorld,
   w,
 } from './c39-t-world.ts';
+import { holdIn } from './held-elsewhere-world.ts';
 
 useInvitationWorld();
 
@@ -78,7 +79,10 @@ it.skipIf(noDatabase)(
       const alpha = await invite(c.admin, address);
       replyA = postAuth(raw, signed, undefined, route(first.database));
       await first.reached;
-      const bravo = await invite(c.bravoAdmin, address);
+      // Bravo's is data from before one email, one login (#1999 D3), which refuses it today.
+      const bravo = String(
+        (await holdIn(w.db.app, w.bravo, address, 'pending', c.bravoAdmin.actorId)).invitationId,
+      );
       // Both invitations now exist before either sender takes a row lock.
       second.release();
       first.release();
