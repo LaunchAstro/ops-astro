@@ -36,9 +36,25 @@ export interface Wire {
   failSaves: boolean;
   /** While true, the session's keys are asked and never answered, as a slow connection leaves them. */
   holdKeys: boolean;
+  /** While set, an answer save that gets this far waits for it before it reaches the server. */
+  holdSaves: Promise<void> | null;
 }
 
-export const wire = (): Wire => ({ sent: [], failSaves: false, holdKeys: false });
+export const wire = (): Wire => ({ sent: [], failSaves: false, holdKeys: false, holdSaves: null });
+
+/** A gate shut until `open` is called: hand `promise` to `holdSaves`. */
+export function gate(): { readonly promise: Promise<void>; readonly open: () => void } {
+  const opens: (() => void)[] = [];
+  const promise = new Promise<void>((resolve) => {
+    opens.push(resolve);
+  });
+  return {
+    promise,
+    open: () => {
+      for (const open of opens) open();
+    },
+  };
+}
 
 /** An operations client speaking as `token`, through the in-process app. */
 export function voiceClient(token: string, on: Wire): OperationsClient {
@@ -49,6 +65,7 @@ export function voiceClient(token: string, on: Wire): OperationsClient {
     on.sent.push({ name, at: Date.now() });
     if (on.failSaves && name === 'questionnaire.answer') throw new TypeError('Failed to fetch');
     if (on.holdKeys && name === 'session.capabilities') return await new Promise<never>(() => {});
+    if (on.holdSaves !== null && name === 'questionnaire.answer') await on.holdSaves;
     return await harness.world.api.fetch(
       new Request(`http://api.test${path}`, {
         method: 'POST',

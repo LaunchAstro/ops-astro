@@ -3,7 +3,8 @@
 /* oxlint-disable max-lines-per-function -- each case walks the screen in order */
 //
 // An answer saves on its own after a pause. When the save is lost, the answer stays in this
-// browser and the question says so; the next save that lands clears both. A waiting answer is
+// browser and the question says so; the next save that lands clears both, and an older save
+// that lands behind a newer value leaves the newer draft alone. A waiting answer is
 // sent before the section changes, not left to its timer. Against the real API and a fresh
 // database; every name and answer is made up.
 
@@ -18,6 +19,7 @@ import {
   LINE,
   card,
   draftsHeld,
+  gate,
   openSection,
   openVoice,
   until,
@@ -90,6 +92,49 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saving on their ow
     expect(page.host.querySelector(`${card(LINE)} [data-save="failed"]`)?.textContent).toContain(
       'Your answer remains in this browser',
     );
+  });
+
+  it('a newer answer that fails keeps its draft when the older save before it lands, and Try again sends it', async () => {
+    const client = await freshClient('Voice Overlap');
+    const person = await clientPerson(client.id);
+    const on = wire();
+    const held = gate();
+    on.holdSaves = held.promise;
+    page = await openVoice(client.id, voiceClient(person.token, on));
+    await openSection(page, FIRST_SECTION);
+    const saves = (): number =>
+      on.sent.filter((call) => call.name === 'questionnaire.answer').length;
+
+    await page.type(BOX, 'Older');
+    await until('the older save is on its way', () => saves() === 1);
+    await page.type(BOX, 'Newest');
+    await until('the newest value is drafted', () =>
+      JSON.stringify(draftsHeld(client.id)[LINE]).includes('"Newest"'),
+    );
+    // Past the pause: the newest value leaves the waiting list and queues behind the older save.
+    await new Promise((resolve) => {
+      setTimeout(resolve, 900);
+    });
+    on.failSaves = true;
+    on.holdSaves = null;
+    held.open();
+    await until('the newest save fails', () =>
+      Boolean(page?.host.querySelector(`${card(LINE)} [data-save="failed"]`)),
+    );
+    expect(await savedLine(client.id, person.token)).toBe('Older');
+    expect(draftsHeld(client.id)[LINE]).toMatchObject({ main: 'Newest' });
+
+    on.failSaves = false;
+    await page.click(`${card(LINE)} [data-save="failed"] button`);
+    await until(
+      'Try again saves the newest value',
+      async () => (await savedLine(client.id, person.token)) === 'Newest',
+    );
+    await until(
+      'the message goes',
+      () => page?.host.querySelector(`${card(LINE)} [data-save="failed"]`) === null,
+    );
+    expect(draftsHeld(client.id)[LINE]).toBeUndefined();
   });
 
   it('an answer still waiting for its pause is sent before the section changes', async () => {
