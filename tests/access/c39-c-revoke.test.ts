@@ -151,7 +151,10 @@ describe.skipIf(noDatabase)("a client's login revoked", () => {
     const at = await placed();
     const { token } = await invitedLogin(at);
     expect((await enrol(token)).status).toBe(200);
-    await w.db.admin.execute('update clients set archived_at = now() where id = $1', [at.clientId]);
+    await w.db.admin.execute(
+      'update clients set archived_at = now(), archived_by_actor_id = $2 where id = $1',
+      [at.clientId, c.admin.actorId],
+    );
     expect(codeOf(await revoke(at.clientId))).toBe('applied');
     expect(await grantsOf(at.personId)).toStrictEqual([]);
   });

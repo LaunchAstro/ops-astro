@@ -105,7 +105,10 @@ describe.skipIf(noDatabase)('a client login refused', () => {
 
   it('refuses an archived client', async () => {
     const at = await placed();
-    await w.db.admin.execute('update clients set archived_at = now() where id = $1', [at.clientId]);
+    await w.db.admin.execute(
+      'update clients set archived_at = now(), archived_by_actor_id = $2 where id = $1',
+      [at.clientId, c.admin.actorId],
+    );
     expect(await refusedWith(c.admin, at)).toBe('CLIENT_ARCHIVED');
   });
 
