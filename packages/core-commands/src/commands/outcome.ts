@@ -140,6 +140,16 @@ export interface Refused {
    */
   readonly retains?: true;
   /**
+   * A refusal that keeps the locks its handler took, to commit, and nothing
+   * else. The handler rolled its own writes back to a savepoint taken after
+   * those locks, so releasing its work savepoint keeps no row. The only one is
+   * the invitation refused `LOGIN_HELD_ELSEWHERE` (`invitations.ts`): the
+   * person's limit counts it, so its audit event is written under the
+   * limiter's lock, which rolling back would have let go. Unlike `retains`,
+   * the caller is not judged again at commit: the answer is the refusal.
+   */
+  readonly keepsLocks?: true;
+  /**
    * The refusal as the register keeps it, when the answer names what only the
    * caller's rights at the time may see: a refused mention names a person to
    * an author who may see them, and keeps each one by the identifier as sent

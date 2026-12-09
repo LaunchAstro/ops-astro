@@ -18,10 +18,10 @@
 // (`core-custody/src/broker-invitation.ts`): the send counts these acts from
 // the audit chain, so nothing here sends and nothing here holds a token.
 //
-// **Rate limits** (SP-14): at most `perAddressPerHour` acts on one address
-// and `perAccountPerHour` by one person, counted from the applied audit events
-// under the durable limiter's locks (`hasRoom`), so there is no counter to
-// drift. A refused act is no act. Expiry is the business's worker's
+// **Rate limits** (SP-14, `invitation-limit.ts`): per address and per person
+// in an hour, counted from the audit events: an address its applied acts, a
+// person their applied acts and their held-elsewhere refusals. Any other
+// refused act is no act. Expiry is the business's worker's
 // (`invitation-expiry.ts`).
 //
 // An address already pending, or confirmed on a member of this business, is
@@ -30,25 +30,25 @@
 // **One email, one login** (#1999 D3, `login-address.ts`): a create or a
 // resend takes the address's lock first in its own work and, last, refuses an
 // address another business holds with `LOGIN_HELD_ELSEWHERE`, writing and
-// extending nothing. The caller's own input is judged before any other
-// business is asked. An administrator's create or resend asks
+// extending nothing, and keeping its locks to commit so the person's limit
+// counts it. The caller's own input is judged before any other business is
+// asked. An administrator's create or resend asks
 // `access:manage` again after the act's last wait (`lastCheck`).
 
-import { hasRoom, isUuid, type TenantQuery } from '../../../core-records/src/index.ts';
-import { INVITATION_SEND_ACTS } from '../../../core-custody/src/index.ts';
+import { isUuid, type TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
 import type { CommandRequest } from './requests.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { expireDue } from './invitation-expiry.ts';
 import { ADMIN_ROLE, managedToTheEnd, notManager } from './invitation-manage.ts';
-import { heldElsewhere, lockLoginAddress, refuseHeldElsewhere } from './login-address.ts';
+import { heldElsewhere, lockLoginAddress } from './login-address.ts';
+import { checksAfterRoom, heldElsewhereCounted, overLimit } from './invitation-limit.ts';
+
+export { INVITATION_LIMITS } from './invitation-limit.ts';
 
 /** How long an invitation, and the link each send mints, stays good. */
 export const INVITATION_LIFETIME_DAYS = 7;
-
-/** The abuse limits, per hour (SP-14). */
-export const INVITATION_LIMITS = { perAddressPerHour: 3, perAccountPerHour: 30 } as const;
 
 /** The roles a team invitation may name. An owner is never invited. */
 const ROLES: ReadonlySet<string> = new Set(['member', 'admin']);
@@ -72,15 +72,6 @@ const taken = (): HandlerOutcome =>
     ),
   );
 
-const limited = (name: 'email' | 'account'): HandlerOutcome =>
-  refused(
-    refuseCommand(
-      'RATE_LIMITED',
-      [name],
-      [`Too many invitations for this ${name === 'email' ? 'address' : 'account'} this hour.`],
-    ),
-  );
-
 const notPending = (): HandlerOutcome =>
   refused(
     refuseCommand(
@@ -89,51 +80,6 @@ const notPending = (): HandlerOutcome =>
       ['Only a pending invitation is resent or revoked. Invite again instead.'],
     ),
   );
-
-/** Applied acts in the last hour that one of the counts below selects. */
-const ACTS_IN_HOUR = `a.business_id = $1 and a.outcome = 'applied' and a.command = any($2::text[])
-   and a.occurred_at > now() - interval '1 hour'`;
-
-async function count(tx: TenantQuery, sql: string, values: readonly unknown[]): Promise<number> {
-  const [row] = await tx.query<{ n: number }>(sql, [
-    tx.businessId,
-    INVITATION_SEND_ACTS,
-    ...values,
-  ]);
-  return row?.n ?? 0;
-}
-
-/** Room for one more act on this address and by this account; the locks hold to commit. */
-async function overLimit(
-  tx: TenantQuery,
-  address: string,
-  actorId: string,
-): Promise<HandlerOutcome | undefined> {
-  const onAddress = {
-    name: `invitation:address:${address}`,
-    limit: INVITATION_LIMITS.perAddressPerHour,
-    count: async (q: TenantQuery) =>
-      await count(
-        q,
-        `select count(*)::int as n from audit_events a
-           join invitations i on i.business_id = a.business_id and i.id = a.subject_record_id
-          where ${ACTS_IN_HOUR} and i.address = $3`,
-        [address],
-      ),
-  };
-  if (!(await hasRoom(tx, [onAddress]))) return limited('email');
-  const byAccount = {
-    name: `invitation:account:${actorId}`,
-    limit: INVITATION_LIMITS.perAccountPerHour,
-    count: async (q: TenantQuery) =>
-      await count(
-        q,
-        `select count(*)::int as n from audit_events a where ${ACTS_IN_HOUR} and a.actor_id = $3`,
-        [actorId],
-      ),
-  };
-  return (await hasRoom(tx, [byAccount])) ? undefined : limited('account');
-}
 
 /** Pending, or confirmed on a person who is a member now. */
 async function addressTaken(tx: TenantQuery, address: string): Promise<boolean> {
@@ -169,10 +115,11 @@ async function create(
   if (unmanaged !== undefined) return unmanaged;
   const limit = await overLimit(tx, address, context.session.actorId);
   if (limit !== undefined) return limit;
+  await checksAfterRoom(tx);
   // A pending invitation whose lifetime has passed is expired first, by the worker.
   await expireDue(tx, address);
   if (await addressTaken(tx, address)) return taken();
-  if (await heldElsewhere(tx, address)) return refused(refuseHeldElsewhere());
+  if (await heldElsewhere(tx, address)) return await heldElsewhereCounted(tx);
   const [made] = await tx.query<{ id: string }>(
     `with person as (
        insert into people (business_id, id, display_name)
@@ -261,9 +208,10 @@ async function move(
     if (unmanaged !== undefined) return unmanaged;
     const limit = await overLimit(tx, found.address, context.session.actorId);
     if (limit !== undefined) return limit;
+    await checksAfterRoom(tx);
     // The limit locks may have been waited on: judged again with every lock held.
     if (!(await liveNow(tx, found.id))) return notPending();
-    if (await heldElsewhere(tx, found.address)) return refused(refuseHeldElsewhere());
+    if (await heldElsewhere(tx, found.address)) return await heldElsewhereCounted(tx);
   }
   const [moved] = resend
     ? await tx.query<{ revision: number; state: string }>(

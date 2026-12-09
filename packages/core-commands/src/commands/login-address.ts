@@ -12,6 +12,8 @@
 //   other and the second sees what the first committed. A refused act's
 //   command work rolls back to its savepoint, which lets the lock go before
 //   its own transaction ends; it made no hold, so nothing is admitted twice.
+//   An invitation's held-elsewhere refusal keeps it to commit instead, with
+//   the limiter's lock its count is read under (`invitations.ts`).
 //   Nothing taken before it is taken after it by another holder of the key.
 // - One key per address means one key per trimmed, lower-cased address. The
 //   lookup compares addresses its own way; the two agree for plain ASCII

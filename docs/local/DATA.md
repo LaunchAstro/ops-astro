@@ -516,7 +516,10 @@ lower-cased, exclusive, one key across every business) before their rows and
 then ask `public.login_address_held_elsewhere`, refusing
 `LOGIN_HELD_ELSEWHERE`. An act that makes or extends a hold keeps the lock to
 commit; a refused act's work rolls back to its savepoint and lets it go
-earlier, having made no hold. The key and the lookup fold case alike for
+earlier, having made no hold. An invitation's create or resend refused
+`LOGIN_HELD_ELSEWHERE` undoes its writes to a savepoint of its own and keeps
+its locks to commit, the address's and the limiters' alike, so its refused
+audit event is written under the person's limiter lock that counts it. The key and the lookup fold case alike for
 plain ASCII addresses; one folding for both is #2761. A provision the provider answers `taken` is
 `held`, its `person_logins` row deactivated in the same transaction, so the
 business holds the address no longer. Agent addresses are not yet asked at

@@ -11,13 +11,16 @@
 // expired invitation, a login whose mapping is off, and an address no one
 // holds are no hold; another case or spaces are the same address. A
 // malformed address is still `FIELD_VALUE_INVALID`, judged from the caller's
-// own input.
+// own input. Held-elsewhere refusals count toward the person's hourly
+// invitation limit: each, and its replay, answers the same 409, and past the
+// limit the next create answers `RATE_LIMITED` naming the account.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { enrolCaller, type Caller } from '../acceptance/cast.ts';
 import { serverUrl } from '../acceptance/world.ts';
+import { INVITATION_LIMITS } from '../../packages/core-commands/src/commands/invitations.ts';
 import { HELD_ELSEWHERE, holdIn, release, type HoldKind } from './held-elsewhere-world.ts';
 
 let harness: Harness;
@@ -158,6 +161,46 @@ describe.skipIf(serverUrl === undefined)(
       // The hold ended: the resend goes ahead.
       await release(harness.world.db.app, hold);
       expect((await resend()).code).toBe('ok');
+    });
+
+    it('held-elsewhere refusals over HTTP count toward the person hourly limit: each and its replay answer the same 409, and the create past the limit answers RATE_LIMITED naming account', async () => {
+      const prober = await enrolCaller(harness.world.db, harness.world.alpha, 'alpha', 'prober', {
+        membership: true,
+        actions: ['share'],
+        collections: ['access'],
+      });
+      const asProber = async (email: string, operationId: string = randomUUID()) =>
+        await harness.asPerson(
+          'invitation.create',
+          { name: 'Ivy Invitee', email, role: 'member', operationId },
+          'alpha',
+          prober,
+        );
+      const kinds = ['pending', 'teammate', 'client'] as const;
+      for (let n = 0; n < INVITATION_LIMITS.perAccountPerHour; n += 1) {
+        const email = address('probe');
+        // oxlint-disable-next-line no-await-in-loop -- one probe at a time, in order
+        await held(email, kinds[n % kinds.length] ?? 'pending');
+        const operationId = randomUUID();
+        // oxlint-disable-next-line no-await-in-loop
+        const refused = await asProber(email, operationId);
+        expect(refused.status, String(n)).toBe(409);
+        expect(refused.body, String(n)).toStrictEqual(HELD_ELSEWHERE);
+        if (n === 0) {
+          // oxlint-disable-next-line no-await-in-loop
+          const replay = await asProber(email, operationId);
+          expect(replay.status).toBe(409);
+          expect(replay.text).toBe(refused.text);
+        }
+      }
+      const over = await asProber(address('free'));
+      expect(over.status).toBe(409);
+      expect(over.body).toStrictEqual({
+        refused: true,
+        code: 'RATE_LIMITED',
+        names: ['account'],
+        fixes: ['Too many invitations for this account this hour.'],
+      });
     });
   },
 );
