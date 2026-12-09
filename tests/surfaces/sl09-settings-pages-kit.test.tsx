@@ -37,10 +37,10 @@ describe('SL09 settings pages in the page kit', () => {
     expect(page?.querySelector('section.sec > h2.sec__head')?.textContent).toBe('Who may do what');
     const lists = view.find('[data-access-lists]');
     expect(lists?.classList.contains('stack')).toBe(true);
-    for (const id of ['team', 'clients', 'agents'])
-      expect(lists?.querySelector(`[data-access="${id}"] .card`)).not.toBeNull();
-    // Give access is its own section: a lone content card, as the page kit's last one.
-    expect(view.find('section.sec > [data-access="give"] .card')).not.toBeNull();
+    // Everyone sits in one members card; a person opens on their own page.
+    expect(lists?.querySelector('[data-access="members"] .card')).not.toBeNull();
+    // Client privacy is its own section: a lone content card under the list.
+    expect(view.find('section.sec > [data-access="client-privacy"] .card')).not.toBeNull();
   });
 
   it('Telemetry: one section head, the sources and the services each their own titled card', async () => {
