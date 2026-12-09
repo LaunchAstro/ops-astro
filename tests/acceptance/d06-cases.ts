@@ -53,7 +53,7 @@ import { createCli } from '../../apps/cli/client.ts';
 import { OperationsClient, type ReadName } from '../../apps/web/src/operations/client.ts';
 import type { Harness } from './role-case-harness.ts';
 import { asBrowser } from '../support/sign-in.ts';
-import { isInvitation } from './role-case-invitation-bodies.ts';
+import { asInviter } from './role-case-invitation-bodies.ts';
 
 export type Surface = 'api' | 'cli' | 'web';
 export const SURFACES: readonly Surface[] = ['api', 'cli', 'web'];
@@ -220,9 +220,9 @@ export function surfacesOf(
   // The admin's doors, kept while the admin's bearer is the one they were made with:
   // `signInAgain` replaces it (#2478), and doors made before would send the lapsed one.
   let admin = { token: world.ada.token, ...doors(world.ada.token) };
-  // C39-T's invitation acts come from the harness's current inviter (`freshInviter`).
+  // Invitation acts, a client login's too, come from the current inviter (`freshInviter`).
   return async (surface, name, body) => {
-    const caller = isInvitation(name) ? harness.inviter() : world.ada;
+    const caller = asInviter(name) ? harness.inviter() : world.ada;
     if (surface === 'api') {
       const answer = await harness.asPerson(name, body, 'alpha', caller);
       return said(answer.body, answer.status);

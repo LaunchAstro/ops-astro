@@ -100,6 +100,8 @@ async function clientLoginBody(
 ): Promise<Record<string, unknown>> {
   const clientId = await newClient(context);
   if (name === 'client_login.get') return { clientId };
+  // Each recipe's acts come from a new inviter, so a run of many never meets the hourly limit.
+  await context.freshInviter?.();
   const added = await context.asPerson('record.create', {
     type: 'person',
     clientRecordId: clientId,

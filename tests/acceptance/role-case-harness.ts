@@ -29,7 +29,7 @@ import type { WorldOptions } from './world.ts';
 import { agentOwnedBy, enrol } from '../commands/fixture.ts';
 import { enrolCaller, type Caller } from './cast.ts';
 import { signInAgainAll } from './sign-in-again.ts';
-import { isInvitation } from './role-case-invitation-bodies.ts';
+import { asInviter } from './role-case-invitation-bodies.ts';
 import { PROPOSAL, type Task } from './role-case-bodies.ts';
 import { createPositiveBody } from './role-case-positive-body.ts';
 import { taskBodyContext } from './c80-bodies.ts';
@@ -245,7 +245,7 @@ export async function createHarness(part: string, kept: WorldOptions = {}): Prom
       ...taskBodyContext(world, alphaTask.id),
       assigneePersonId: world.mia.personId as string,
       asPerson: async (name, body) =>
-        await asPerson(name, body, 'alpha', isInvitation(name) ? inviter : world.ada),
+        await asPerson(name, body, 'alpha', asInviter(name) ? inviter : world.ada),
       asAgent,
       freshTask: makeTask,
       clientTask: own.clientTask,
