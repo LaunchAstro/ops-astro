@@ -648,6 +648,14 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       clientId,
       toVersion: 'voice-2026-10-22-v5',
     }));
+    // Bravo's client named in an alpha client login's invite, resend, revoke and read.
+    byAda('client_login.invite', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      contactRecordId: NO_CONTACT,
+    }));
+    byAda('client_login.resend', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('client_login.revoke', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('client_login.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('onboarding.step_result', 'recordId', f.stepTaskId, (recordId) => ({
       recordId,
       outcome: 'done',
@@ -839,11 +847,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 166 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 170 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(166);
-    expect(names).toHaveLength(166);
+    expect(new Set(names).size, 'distinct operations').toBe(170);
+    expect(names).toHaveLength(170);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

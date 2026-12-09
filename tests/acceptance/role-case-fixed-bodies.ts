@@ -118,6 +118,13 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'questionnaire.submit') return { clientId: randomUUID() };
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
+  // A client's login: a well-formed client id, and for an invite a well-formed contact id.
+  if (name === 'client_login.invite')
+    return { clientId: randomUUID(), contactRecordId: randomUUID() };
+  if (name === 'client_login.resend' || name === 'client_login.revoke') {
+    return { clientId: randomUUID() };
+  }
+  if (name === 'client_login.get') return { clientId: randomUUID() };
   if (name === 'questionnaire.answer') {
     return {
       clientId: randomUUID(),

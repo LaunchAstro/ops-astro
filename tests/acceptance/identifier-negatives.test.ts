@@ -85,6 +85,9 @@ const START = (clientId: string): Body => ({ clientId, templateKey: 'standard' }
 const STEP = (recordId: string): Body => ({ recordId, outcome: 'done', result: 'aimed abroad' });
 
 /** An operand in its foreign and fabricated forms. */
+/** A contact id no business holds: a client login's invite sends one beside the client named. */
+const NO_CONTACT = randomUUID();
+
 const pair = (
   operand: string,
   foreignId: string,
@@ -650,6 +653,14 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
             toVersion: 'voice-2026-10-22-v5',
           })),
         ],
+        // Bravo's client named in an alpha client login's invite, resend, revoke and read.
+        [
+          'client_login.invite',
+          pair('clientId', f.clientId, (clientId) => ({ clientId, contactRecordId: NO_CONTACT })),
+        ],
+        ['client_login.resend', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
+        ['client_login.revoke', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
+        ['client_login.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         ...automationCells(f),
       );
       // AW-05's answers name the task and the run on it. Bravo's run is the

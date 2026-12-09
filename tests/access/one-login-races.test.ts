@@ -54,10 +54,11 @@ const act = async (
  */
 async function preRule(business: string, address: string) {
   const sent = await invited(business === w.alpha ? c.admin : c.bravoAdmin, 'member', business);
-  await w.db.admin.execute('update public.invitations set address = $2 where id = $1', [
-    sent.id,
-    address,
-  ]);
+  // An invitation's address is fixed now, so the move is made as a restore writes it.
+  await w.db.admin.transaction(async (execute) => {
+    await execute('set local session_replication_role = replica');
+    await execute('update public.invitations set address = $2 where id = $1', [sent.id, address]);
+  });
   return sent;
 }
 
