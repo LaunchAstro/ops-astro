@@ -36,13 +36,18 @@ import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 
 export interface QuestionnaireReadOperands {
-  readonly 'questionnaire.get': { readonly clientId: string; readonly snapshots: boolean };
+  readonly 'questionnaire.get': {
+    readonly clientId: string;
+    readonly snapshots: boolean;
+    readonly history: boolean;
+  };
 }
 
 export type { QuestionnaireGetResult };
 
 const CLIENT_FIX = 'Send clientId as a client’s id from client.list.';
 const SNAPSHOTS_FIX = 'Send snapshots as true for each submission’s answers, or leave it out.';
+const HISTORY_FIX = 'Send history as true for each answer’s earlier values, or leave it out.';
 
 /** A caller holding `questionnaire:read` at no client and not business-wide: no id is looked at. */
 const NO_KEY_ANYWHERE = refuseCommand(
@@ -100,13 +105,19 @@ export const QUESTIONNAIRE_READS: {
 } = {
   'questionnaire.get': {
     identifiers: ['clientId'],
-    parse: ({ clientId, snapshots }) => {
+    parse: ({ clientId, snapshots, history }) => {
       if (!isUuid(clientId)) return { ok: false, refusal: invalid('clientId', CLIENT_FIX) };
       if (snapshots !== undefined && typeof snapshots !== 'boolean')
         return { ok: false, refusal: invalid('snapshots', SNAPSHOTS_FIX) };
+      if (history !== undefined && typeof history !== 'boolean')
+        return { ok: false, refusal: invalid('history', HISTORY_FIX) };
       return {
         ok: true,
-        operands: { clientId: clientId.toLowerCase(), snapshots: snapshots === true },
+        operands: {
+          clientId: clientId.toLowerCase(),
+          snapshots: snapshots === true,
+          history: history === true,
+        },
       };
     },
     spine: false,
