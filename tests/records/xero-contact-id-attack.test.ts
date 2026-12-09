@@ -671,7 +671,7 @@ describe.skipIf(serverUrl === undefined)('Xero contact id against a record erasu
     expect(outcome(await getRecord(client.id)).status).toBe(404);
   }, 60_000);
 
-  it('R3b reversed: the set first, parked at the chain key holding the record; the erasure waits on it, then its record delete is refused by the Xero key and changes nothing, the field history it would have taken kept (#2681)', async () => {
+  it('R3b reversed: the set first, parked at the chain key holding the record; the erasure waits on it, then its record delete is refused by the Xero key and changes nothing, the field history it would have taken kept', async () => {
     const client = await freshClient('Set Meanwhile');
     // An edited fact: the erasure's record delete would take this history (#2681), so
     // the refusal is the Xero key's alone, and the rollback keeps the history.
