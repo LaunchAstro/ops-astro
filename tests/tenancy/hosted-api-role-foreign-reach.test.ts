@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Reach into `public` through foreign data, on a hosted-shaped database
-// (`hosted-shaped-database.ts`), that `20261209004000_api_roles_foreign_data_check.sql`
+// (`hosted-shaped-database.ts`), that `20261209085758_api_roles_foreign_data_check.sql`
 // refuses. A foreign table can point back at this database (`postgres_fdw`
 // over a loopback server), so reading one is reading whatever its server and
 // user mapping reach: a user mapping for PUBLIC or an API role, USAGE on a
@@ -16,7 +16,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261209004000_api_roles_foreign_data_check.sql',
+  '../../migrations/20261209085758_api_roles_foreign_data_check.sql',
   import.meta.url,
 );
 
