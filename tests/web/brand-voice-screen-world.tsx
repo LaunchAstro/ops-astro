@@ -34,9 +34,11 @@ export interface Wire {
   readonly sent: Sent[];
   /** While true, every answer save is lost on the way, as a dropped connection loses it. */
   failSaves: boolean;
+  /** While true, the session's keys are asked and never answered, as a slow connection leaves them. */
+  holdKeys: boolean;
 }
 
-export const wire = (): Wire => ({ sent: [], failSaves: false });
+export const wire = (): Wire => ({ sent: [], failSaves: false, holdKeys: false });
 
 /** An operations client speaking as `token`, through the in-process app. */
 export function voiceClient(token: string, on: Wire): OperationsClient {
@@ -46,6 +48,7 @@ export function voiceClient(token: string, on: Wire): OperationsClient {
     const name = path.split('/').slice(-2).join('.');
     on.sent.push({ name, at: Date.now() });
     if (on.failSaves && name === 'questionnaire.answer') throw new TypeError('Failed to fetch');
+    if (on.holdKeys && name === 'session.capabilities') return await new Promise<never>(() => {});
     return await harness.world.api.fetch(
       new Request(`http://api.test${path}`, {
         method: 'POST',
@@ -77,8 +80,12 @@ export async function until(
   throw new Error(`never: ${what}`);
 }
 
-/** The screen for one client, read and drawn. */
-export async function openVoice(clientId: string, client: OperationsClient): Promise<Mounted> {
+/** The screen for one client, read and drawn: drawn when `drawn` shows, its mode by default. */
+export async function openVoice(
+  clientId: string,
+  client: OperationsClient,
+  drawn = '[data-voice-mode]',
+): Promise<Mounted> {
   const page = await mount(
     <BrandVoiceScreen
       client={client}
@@ -87,10 +94,7 @@ export async function openVoice(clientId: string, client: OperationsClient): Pro
       storage={sessionStorage}
     />,
   );
-  await until(
-    'the questionnaire is drawn',
-    () => page.host.querySelector('[data-voice-mode]') !== null,
-  );
+  await until('the questionnaire is drawn', () => page.host.querySelector(drawn) !== null);
   return page;
 }
 

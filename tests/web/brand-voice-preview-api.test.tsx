@@ -4,8 +4,9 @@
 //
 // A teammate who may read a client's brand voice answers sees the client's own questionnaire as
 // a preview: labelled "The client answers this", every answer box held, the submit held, and
-// nothing sent however the boxes are pressed. Against the real API and a fresh database; every
-// name and answer is made up.
+// nothing sent however the boxes are pressed. Until the person's keys are known the page claims
+// neither answering nor the preview. Against the real API and a fresh database; every name and
+// answer is made up.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
@@ -74,6 +75,22 @@ describe.skipIf(serverUrl === undefined)("a teammate's preview of a client's que
     await new Promise((resolve) => {
       setTimeout(resolve, 900);
     });
+    expect(on.sent.filter((call) => WRITES.has(call.name))).toEqual([]);
+  });
+
+  it("while the person's keys are still being asked, the page claims neither answering nor the preview", async () => {
+    const client = await freshClient('Voice Keys Pending');
+    const person = await clientPerson(client.id);
+    const on = wire();
+    on.holdKeys = true;
+    page = await openVoice(client.id, voiceClient(person.token, on), '[data-voice-statement]');
+
+    expect(on.sent.some((call) => call.name === 'session.capabilities')).toBe(true);
+    expect(page.host.querySelector('[data-voice-mode]')).toBeNull();
+    expect(page.text()).not.toContain('The client answers this');
+    expect(
+      (page.host.querySelector('[data-voice-submit] button') as HTMLButtonElement | null)?.disabled,
+    ).toBe(true);
     expect(on.sent.filter((call) => WRITES.has(call.name))).toEqual([]);
   });
 });
