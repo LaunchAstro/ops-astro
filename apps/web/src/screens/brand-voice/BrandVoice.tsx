@@ -51,6 +51,15 @@ interface Held {
   readonly words: string;
 }
 
+/** Held while the keys are still being asked: nothing is sent, nothing said, no mode claimed. */
+const WAITING: Held = { lead: '', words: '' };
+
+/** The mode the page names: answering, the preview, or none while it is not yet known. */
+const modeOf = (held: Held | null): 'answer' | 'preview' | undefined => {
+  if (held === null) return 'answer';
+  return held === WAITING ? undefined : 'preview';
+};
+
 /**
  * Why the answers read and do not change here, or null when the client answers them. While the
  * keys are still being asked (`writes` null) nothing is sent and nothing is said yet.
@@ -68,7 +77,7 @@ function heldBecause(questionnaire: Questionnaire, writes: boolean | null): Held
       words: 'These answers are on another version of the questionnaire, so they read only here.',
     };
   }
-  if (writes === null) return { lead: '', words: '' };
+  if (writes === null) return WAITING;
   return writes ? null : { lead: 'Preview.', words: 'The client answers this.' };
 }
 
@@ -173,7 +182,7 @@ function useAnswers(
 }
 
 const HeldBanner = (props: { readonly held: Held | null }): ReactElement | null =>
-  props.held === null || props.held.words === '' ? null : (
+  props.held === null || props.held === WAITING ? null : (
     <Banner tone="info" lead={props.held.lead}>
       {props.held.words}
     </Banner>
@@ -197,11 +206,7 @@ function Answering(
     void saves.flush().then(() => setOpen(index));
   };
   return (
-    <section
-      className="page"
-      data-screen="brand-voice"
-      data-voice-mode={held === null ? 'answer' : 'preview'}
-    >
+    <section className="page" data-screen="brand-voice" data-voice-mode={modeOf(held)}>
       <HeldBanner held={held} />
       {open === null ? (
         <Overview
