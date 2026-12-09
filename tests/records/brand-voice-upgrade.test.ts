@@ -185,6 +185,7 @@ describe.skipIf(serverUrl === undefined)(
 
     it('an upgrade to an unknown, an older or an unconnected release, or of a client with no answers, is refused by name and writes nothing', async () => {
       const { clientId } = on('refused');
+      const empty = await freshClient('Upgrade Empty');
       const stored = await voiceStored();
       const unknown = await upgrade(clientId, UNKNOWN);
       expect(outcome(unknown)).toEqual({ status: 422, code: 'VOICE_VERSION_UNKNOWN' });
@@ -195,11 +196,10 @@ describe.skipIf(serverUrl === undefined)(
       const unconnected = await upgrade(onFive.clientId, SECOND_VERSION);
       expect(outcome(unconnected)).toEqual({ status: 409, code: 'VOICE_UPGRADE_REFUSED' });
       expect(unconnected.text).toContain(VOICE_V5.version);
-      const empty = await freshClient('Upgrade Empty');
       const none = await upgrade(empty.id, SECOND_VERSION);
       expect(outcome(none)).toEqual({ status: 409, code: 'VOICE_UPGRADE_REFUSED' });
       const shapeless = await upgrade(clientId, 7);
-      expect(outcome(shapeless).status).toBe(400);
+      expect(outcome(shapeless)).toEqual({ status: 422, code: 'FIELD_VALUE_INVALID' });
       expect(await voiceStored()).toEqual(stored);
 
       // Upgraded, the client is refused a move back to the release it came from.

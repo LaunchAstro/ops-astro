@@ -9,7 +9,12 @@
 // and once it commits an answer naming the earlier release is refused with the earlier answers
 // unchanged, while one naming the new release lands on it. Two upgrades at once make one new
 // record, and the second is refused by name. An archive held open makes the upgrade wait, and
-// once it commits the upgrade is refused. Every name and answer is made up.
+// once it commits the upgrade is refused. A questionnaire read an upgrade commits in the middle
+// of shows the client wholly before it: its current record is never listed among its earlier
+// ones. A record of a release this build does not hold, as a later build would make, stands as
+// the client's current one, so this build refuses answers, submits and upgrades for that client
+// rather than take them on the record the later build moved it off. Every name and answer is
+// made up.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -21,6 +26,8 @@ import {
 import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
 import { saveVoiceAnswer } from '../../packages/core-records/src/voice/answers-store.ts';
 import { upgradeVoiceAnswers } from '../../packages/core-records/src/voice/upgrade-store.ts';
+import { submitVoiceQuestionnaire } from '../../packages/core-records/src/voice/submissions-store.ts';
+import { readQuestionnaire } from '../../packages/core-commands/src/reads/questionnaire-read.ts';
 import {
   createFreshDatabase,
   databaseUrlFromEnvironment,
@@ -125,7 +132,7 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saved while an upg
     });
     releaseFirst();
     await db.app.withBusiness(businessId, async (tx) => {
-      for (let index = 0; index < 4; index += 1) {
+      for (let index = 0; index < 6; index += 1) {
         // oxlint-disable-next-line no-await-in-loop -- one client after another
         const [row] = await tx.query<{ readonly id: string }>(
           `insert into public.clients (business_id, id, name, created_by_actor_id)
@@ -217,5 +224,56 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saved while an upg
       await holder.letGo().catch(() => null);
     }
     expect(await recordsOf(clientId)).toEqual(before);
+  });
+
+  it('a questionnaire read that an upgrade commits in the middle of shows the client wholly before it, its current record never also an earlier one', async () => {
+    const clientId = next();
+    let upgraded = '';
+    const seen = await own(async (tx) => {
+      const between: TenantQuery = {
+        businessId: tx.businessId,
+        query: async <Row>(text: string, parameters?: readonly unknown[]) => {
+          const rows = await tx.query<Row>(text, parameters);
+          if (upgraded === '' && text.includes('public.record_links'))
+            upgraded = await own(async (other) => await upgradeIn(other, clientId));
+          return rows;
+        },
+      };
+      return await readQuestionnaire(between, true, clientId);
+    });
+    expect(upgraded).toBe('ok');
+    if (!('questionnaire' in seen)) throw new Error('the read was refused');
+    const { questionnaire } = seen;
+    expect(questionnaire.version).toBe(FIRST_VERSION);
+    expect(questionnaire.earlier.map((one) => one.recordId)).not.toContain(questionnaire.recordId);
+    expect(questionnaire.earlier).toEqual([]);
+  });
+
+  it('a record of a release this build does not hold stands as the client’s current one: answers, submits and upgrades for that client are refused and its earlier record is unchanged', async () => {
+    const clientId = next();
+    const later = 'madeup-2026-12-31-v9';
+    const before = await onVersion(clientId, FIRST_VERSION);
+    await own(async (tx) => {
+      await tx.query(
+        `with made as (
+           insert into public.records (business_id, id, record_type_id, data)
+           select $1, gen_random_uuid(), t.id, jsonb_build_object('questionnaire_version', $3::text)
+             from public.record_types t where t.business_id = $1 and t.key = 'brand_voice'
+           returning id)
+         insert into public.record_links (business_id, id, link_type, from_record_id, to_record_id)
+         select $1, gen_random_uuid(), 'brand_voice', $2::uuid, made.id from made`,
+        [businessId, clientId, later],
+      );
+    });
+    expect(
+      await own(async (tx) => await answerIn(tx, clientId, FIRST_VERSION, NAME, said('Stranded'))),
+    ).toBe('VOICE_ANSWER_REFUSED');
+    const submitted = await own(
+      async (tx) =>
+        await submitVoiceQuestionnaire(tx, { clientId, actorId, operationId: randomUUID() }),
+    );
+    expect(submitted.ok ? 'ok' : submitted.refusal.code).toBe('VOICE_NOT_READY');
+    expect(await own(async (tx) => await upgradeIn(tx, clientId))).toBe('VOICE_UPGRADE_REFUSED');
+    expect(await onVersion(clientId, FIRST_VERSION)).toEqual(before);
   });
 });

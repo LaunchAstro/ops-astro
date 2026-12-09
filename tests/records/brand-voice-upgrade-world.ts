@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import type { Answer } from '../acceptance/world.ts';
 import { as, harness, member, outcome } from '../authority/c32-clients-world.ts';
-import { grantTo } from '../commands/fixture.ts';
+import { grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import { freshClient } from './client-record-world.ts';
 import { answer, clientPerson, type ClientPerson } from './brand-voice-world.ts';
 import { FIRST_ANSWERS, FIRST_VERSION } from './brand-voice-upgrade-releases.ts';
@@ -78,22 +78,19 @@ export const upgrade = async (
     options.key ?? 'alpha',
   );
 
-/** A `questionnaire:manage` grant for a member of the business, at one client only. */
+/**
+ * A `questionnaire:manage` grant for a member of the business, at one client only, or across
+ * the business when no client is named.
+ */
 export async function grantManageAtClient(
   who: unknown,
-  clientId: string,
+  clientId: string | undefined,
   key: Key = 'alpha',
 ): Promise<void> {
   const businessId = key === 'alpha' ? harness.world.alpha : harness.world.bravo;
+  const scope = clientId === undefined ? WHOLE_BUSINESS : { kind: 'party' as const, id: clientId };
   await harness.world.db.app.withBusiness(businessId, async (tx) => {
-    await grantTo(
-      tx,
-      member(who),
-      'manage',
-      { kind: 'party', id: clientId },
-      false,
-      'questionnaire',
-    );
+    await grantTo(tx, member(who), 'manage', scope, false, 'questionnaire');
   });
 }
 

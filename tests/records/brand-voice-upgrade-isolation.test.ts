@@ -64,6 +64,7 @@ describe.skipIf(serverUrl === undefined)('brand-voice upgrade isolation', () => 
     b = await side('bravo', 'Upgrade Iso Bravo');
     releaseSecond();
     await grantManageAtClient(tia, a.clientId);
+    await grantManageAtClient(harness.world.bea, undefined, 'bravo');
     teammate = { name: 'alpha teammate', token: tiaToken, key: 'alpha' };
     bravoOwner = { name: 'bravo owner', token: harness.world.bea.token, key: 'bravo' };
   }, 180_000);
