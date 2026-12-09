@@ -21,7 +21,10 @@ export const Code = (props: { readonly children: string }): ReactElement => (
 export const Codes = (props: { readonly codes: readonly string[] }): ReactElement => (
   <>
     {props.codes.map((code) => (
-      <Code key={code}>{code}</Code>
+      <span key={code}>
+        {' '}
+        <Code>{code}</Code>
+      </span>
     ))}
   </>
 );
