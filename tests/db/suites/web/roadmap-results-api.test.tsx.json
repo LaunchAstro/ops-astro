@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A client's Scaling Roadmap results: shown only with all 24 answered and equal to the voice app's score, else the count still needed; the teammate preview draws it read only; the client record shows the same score."
+}
