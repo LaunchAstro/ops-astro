@@ -22,11 +22,13 @@
 --   - USAGE on a foreign server or foreign-data wrapper, or owning one, for
 --     PUBLIC or any role but the migrating role and the platform's
 --     superusers: such a role may make its own server and user mapping at
---     run time, inside a definer or cascade trigger it owns;
+--     run time, inside a definer or cascade trigger it owns. An owner
+--     counts whatever the ACL says: one that revoked its own USAGE may
+--     grant it back;
 --   - a routine of the `dblink` extension that PUBLIC (as installed) or any
 --     role but the migrating role and the superusers may run: with a
 --     password in a connection string it opens a session with no server
---     or mapping at all;
+--     or mapping at all. Its owner counts too, as for a server;
 --   - any privilege on a foreign table, or a column of one, for PUBLIC, an
 --     API role or a role one is a member of;
 --   - any privilege, for those, on a relation that reads or writes a
@@ -101,7 +103,8 @@ begin
              format('%s on server %s', case when g.grantee = 0 then 'PUBLIC'
                                             else pg_get_userbyid(g.grantee) end, s.srvname)
         from pg_foreign_server s
-        cross join lateral aclexplode(coalesce(s.srvacl, acldefault('S', s.srvowner))) g
+        cross join lateral (select x.grantee from aclexplode(coalesce(s.srvacl, acldefault('S', s.srvowner))) x
+                            union select s.srvowner) g
        where g.grantee = 0 or not exists (select 1 from pg_roles u
                                            where u.oid = g.grantee and (u.rolsuper or u.oid = any (mig)))
       union all
@@ -109,7 +112,8 @@ begin
              format('%s on wrapper %s', case when g.grantee = 0 then 'PUBLIC'
                                              else pg_get_userbyid(g.grantee) end, w.fdwname)
         from pg_foreign_data_wrapper w
-        cross join lateral aclexplode(coalesce(w.fdwacl, acldefault('F', w.fdwowner))) g
+        cross join lateral (select x.grantee from aclexplode(coalesce(w.fdwacl, acldefault('F', w.fdwowner))) x
+                            union select w.fdwowner) g
        where g.grantee = 0 or not exists (select 1 from pg_roles u
                                            where u.oid = g.grantee and (u.rolsuper or u.oid = any (mig)))
       union all
@@ -120,7 +124,8 @@ begin
         join pg_depend d on d.refclassid = 'pg_extension'::regclass and d.refobjid = e.oid
                         and d.classid = 'pg_proc'::regclass and d.deptype = 'e'
         join pg_proc f on f.oid = d.objid
-        cross join lateral aclexplode(coalesce(f.proacl, acldefault('f', f.proowner))) g
+        cross join lateral (select x.grantee from aclexplode(coalesce(f.proacl, acldefault('f', f.proowner))) x
+                            union select f.proowner) g
        where e.extname = 'dblink'
          and (g.grantee = 0 or not exists (select 1 from pg_roles u
                                             where u.oid = g.grantee and (u.rolsuper or u.oid = any (mig))))
