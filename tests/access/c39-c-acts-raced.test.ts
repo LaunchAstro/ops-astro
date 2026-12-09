@@ -24,14 +24,22 @@ import {
   useClientLoginWorld,
   w,
 } from './c39-c-world.ts';
-import { enrol as enrolMember } from '../commands/fixture.ts';
+import { enrol as enrolMember, grantTo } from '../commands/fixture.ts';
 import { act, clientRow, liveAt, twoConnections, until, within } from './c39-c-race-world.ts';
 import { one } from './enrolment-accept-world.ts';
 
 useClientLoginWorld();
 
+/** `record:write` at the client for the administrator, who edits its contacts here. */
+async function editsContacts(clientId: string): Promise<void> {
+  await w.db.app.withBusiness(w.alpha, async (tx) => {
+    await grantTo(tx, c.admin, 'write', { kind: 'party', id: clientId }, false, 'record');
+  });
+}
+
 /** The contact's card corrected to `address`, as a teammate edits it. */
 async function correctCard(clientId: string, personId: string, address: string): Promise<void> {
+  await editsContacts(clientId);
   const { revision } = await one<{ revision: number }>(
     'select revision from records where id = $1',
     [personId],
@@ -149,6 +157,7 @@ describe.skipIf(noDatabase)("a client's login's acts raced", () => {
   it('a link is dead once its contact is unlinked from the client', async () => {
     const at = await placed();
     const { token } = await invitedLogin(at);
+    await editsContacts(at.clientId);
     expect(
       codeOf(
         await as(c.admin, 'record.unlink', {

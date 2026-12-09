@@ -114,10 +114,9 @@ describe.skipIf(noDatabase)('a client login seated by its invitation', () => {
     const applied: string[] = [];
     const notAuthority: string[] = [];
     for (const declaration of writes) {
+      // No identifiers, so nothing is refused on its body before the external-party check.
       // eslint-disable-next-line no-await-in-loop -- one attempt at a time
-      const result = await asLogin(login, at.business, declaration.name, {
-        clientId: at.clientId,
-      });
+      const result = await asLogin(login, at.business, declaration.name, {});
       const code = codeOf(result);
       if (code === 'applied') applied.push(declaration.name);
       else if (code !== 'SCOPE_NOT_GRANTED') notAuthority.push(`${declaration.name} ${code}`);
