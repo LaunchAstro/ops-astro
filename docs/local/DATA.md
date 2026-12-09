@@ -942,16 +942,21 @@ and when; keyed by business then id; select and insert only, written once.
 Both tenancy-keyed with the restrictive policy.
 
 A client's brand voice answers (#2715, migration
-`20261208235500_brand_voice_record`) are one `records` row of the `agency`
-preset's `brand_voice` type (origin `preset`), joined to the client's record by
-one `record_links` row of link type `brand_voice`. The type has one
-`field_defs` row per question code of the current questionnaire (value type
+`20261208235500_brand_voice_record`) are a `records` row of the `agency`
+preset's `brand_voice` type (origin `preset`) per questionnaire release the
+client answered on, each joined to the client's record by a `record_links` row
+of link type `brand_voice`; the links never end. The record whose release
+stands latest in the release registry is the client's current one; an upgrade
+(`questionnaire.upgrade`) adds the next and leaves the earlier records as they
+were, read only. The type has one
+`field_defs` row per question code of each release a business's clients answer on (value type
 `json`, `{ main, followup, note }`) and `questionnaire_version` (`text`), each
 with no slot, write mode `operation` and owned by `questionnaire.answer`, so
 `record.update` writes none of them. Metadata rows only (ADR 0030): no table,
 column or policy is added. The migration writes the type for each business that
 has the client type; any other business gets the same rows with its first
-answer (`installBrandVoiceType`). Every answer locks the client row first, so
+answer, and a later release's fields come with a client's first record of it
+(`installBrandVoiceType`). Every answer locks the client row first, so
 first answers at once make one record and one link. Each changed answer is a
 `record_field_changes` row: old and new value, revision, actor and operation.
 

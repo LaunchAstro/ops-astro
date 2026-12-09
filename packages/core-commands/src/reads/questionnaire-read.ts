@@ -6,7 +6,8 @@
 // client's submissions (#2716), each with its answer snapshot only when `snapshots` is sent,
 // and with `history` each held answer's earlier values from the engine's field change history,
 // newest first, by whom and when: what the client record's Brand voice section draws. Neither is
-// read on the agent path, which calls `readQuestionnaire` with both off.
+// read on the agent path, which calls `readQuestionnaire` with both off. The answers given on
+// earlier releases before an upgrade come back too, read only, all of that client's.
 //
 // `questionnaire:read` is asked at that client's party scope inside `serve`, never at the
 // door: the door asks a business read at business scope, and a client person holds the key at
@@ -29,9 +30,13 @@ import {
   subjectsOf,
   voiceProgress,
   voiceReadiness,
-  VOICE_V5,
+  BRAND_VOICE_FORM,
+  currentQuestionnaireRelease,
+  questionnaireRelease,
+  readEarlierVoiceAnswers,
   type TenantQuery,
   type VoiceAnswersRead,
+  type VoiceEarlierRead,
   type VoiceSubmissionRead,
 } from '../../../core-records/src/index.ts';
 import type {
@@ -70,8 +75,12 @@ export function questionnaireView(
   held: VoiceAnswersRead,
   submissions: readonly VoiceSubmissionRead[] = [],
   history?: AnswerHistory,
+  earlier: readonly VoiceEarlierRead[] = [],
 ): QuestionnaireGetResult {
-  const definition = VOICE_V5;
+  const definition = (
+    questionnaireRelease(BRAND_VOICE_FORM, held.version) ??
+    currentQuestionnaireRelease(BRAND_VOICE_FORM)
+  ).definition;
   const { answers } = held;
   const codes = definition.questions.map((question) => question.code);
   const progress = voiceProgress(definition, answers);
@@ -94,6 +103,7 @@ export function questionnaireView(
       },
       submissions,
       ...(history === undefined ? {} : { history }),
+      earlier,
     },
   };
 }
@@ -126,6 +136,7 @@ export async function readQuestionnaire(
     held,
     await listVoiceSubmissions(tx, clientId, snapshots),
     history ? await answerHistory(tx, held) : undefined,
+    await readEarlierVoiceAnswers(tx, clientId),
   );
 }
 

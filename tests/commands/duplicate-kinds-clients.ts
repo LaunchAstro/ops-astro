@@ -27,4 +27,8 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's brand voice submission, not task content",
   },
+  'questionnaire.upgrade': {
+    carry: 'not carried',
+    plant: "a client's brand voice answers moved to a later release, not task content",
+  },
 };

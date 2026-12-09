@@ -116,6 +116,8 @@ export function probeOperands(name: CommandName): Body {
   // #2715: a well-formed client id and, for an answer, a well-formed answer.
   if (name === 'questionnaire.get') return { clientId: randomUUID() };
   if (name === 'questionnaire.submit') return { clientId: randomUUID() };
+  if (name === 'questionnaire.upgrade')
+    return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
   if (name === 'questionnaire.answer') {
     return {
       clientId: randomUUID(),

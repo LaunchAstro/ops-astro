@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The `agency` preset's `brand_voice` record type (#2715, spec #2712), re-exported by
-// `answers-store.ts`: one json field per question code of the current questionnaire and the
+// `answers-store.ts`: one json field per question code of a questionnaire release and the
 // questionnaire version, each with no slot and owned by `questionnaire.answer`, so
 // `record.update` writes none of them. Migration `20261208235500_brand_voice_record` writes the
-// same rows for the businesses that kept clients before it.
+// v5 rows for the businesses that kept clients before it; a later release's fields are added
+// when a client's first record of it is made (`voice-records.ts`).
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import { VOICE_V5, type VoiceDefinition } from './definition.ts';
@@ -17,7 +18,7 @@ export const VOICE_VERSION_FIELD = 'questionnaire_version';
 /** The command that owns every field of the type. */
 export const VOICE_ANSWER_OPERATION = 'questionnaire.answer';
 
-/** The questionnaire a client answers now. */
+/** The release this build ships as current; the registry (`releases.ts`) says which is current. */
 export const CURRENT_VOICE: VoiceDefinition = VOICE_V5;
 
 /** The type's fields: the version, then one per question, each with its label. */
@@ -31,18 +32,22 @@ export function brandVoiceFields(
 }
 
 /**
- * The preset's brand voice type and its fields, written once per business: a business that
- * has them already, or makes them at the same moment, changes nothing (a second writer waits
- * on the type's key, then finds it). The rows are the ones the migration writes.
+ * The preset's brand voice type and the fields of one release, written once per business: a
+ * business that has them already, or makes them at the same moment, changes nothing (a second
+ * writer waits on the type's key, then finds it). For v5 the rows are the ones the migration
+ * writes; a later release adds the fields of its new question codes.
  */
-export async function installBrandVoiceType(tx: TenantQuery): Promise<void> {
+export async function installBrandVoiceType(
+  tx: TenantQuery,
+  definition: VoiceDefinition = CURRENT_VOICE,
+): Promise<void> {
   await tx.query(
     `insert into public.record_types (business_id, id, key, name, origin, retention_class)
      values ($1, gen_random_uuid(), $2, 'Brand voice', 'preset', 'work')
      on conflict (business_id, key) do nothing`,
     [tx.businessId, BRAND_VOICE_TYPE_KEY],
   );
-  const fields = brandVoiceFields();
+  const fields = brandVoiceFields(definition);
   await tx.query(
     `insert into public.field_defs
        (business_id, id, record_type_id, key, label, value_type, slot, write_mode,

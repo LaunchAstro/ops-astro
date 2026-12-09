@@ -7,8 +7,11 @@
 // contact answer (its code translated) and leaves the words and humour questions unanswered.
 // Every name, question and answer is made up.
 
+import bank from '../../packages/core-records/src/voice/questionnaire-v5.json' with { type: 'json' };
+import display from '../../packages/core-records/src/voice/questionnaire-v5-display.json' with { type: 'json' };
 import {
   BRAND_VOICE_FORM,
+  VOICE_V5,
   loadVoiceDefinition,
   questionnaireRelease,
   registerQuestionnaireRelease,
@@ -134,4 +137,22 @@ export function releaseSecond(): void {
     mapping: SECOND_MAPPING,
     current: true,
   });
+}
+
+/** v5's bank again under a made-up later version, mapped from v5: every answer carries. */
+export const LATER_FIVE_VERSION = 'madeup-2026-12-09-v6';
+
+/** The made-up later v5, registered once and never made current; answers its version. */
+export function laterVoiceRelease(): string {
+  if (questionnaireRelease(BRAND_VOICE_FORM, LATER_FIVE_VERSION) === undefined) {
+    registerQuestionnaireRelease({
+      form: BRAND_VOICE_FORM,
+      definition: loadVoiceDefinition({
+        bank: { ...bank, version: LATER_FIVE_VERSION },
+        display: { ...display, version: LATER_FIVE_VERSION },
+      }),
+      mapping: { from: VOICE_V5.version, options: {} },
+    });
+  }
+  return LATER_FIVE_VERSION;
 }
