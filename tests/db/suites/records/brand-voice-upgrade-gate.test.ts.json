@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "questionnaire.upgrade is classed client-data, and with the first-client gate shut on a real-data installation the owner's upgrade is refused GATE_SHUT naming the open item, with nothing written."
+}

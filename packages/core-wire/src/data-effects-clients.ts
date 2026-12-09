@@ -35,4 +35,10 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'record.set_external_id': writing(client('record_external_ids', 'record_external_id_changes')),
   // #2716: one submission of the client's answers, a snapshot beside them, never changed.
   'questionnaire.submit': writing(client('questionnaire_submissions')),
+  // The answers moved to a later release: a new brand voice record and its link, each carried
+  // answer's change beside it, and the release's fields on the preset's type.
+  'questionnaire.upgrade': writing([
+    ...client('records', 'record_links', 'record_field_changes'),
+    ...business('record_types', 'field_defs'),
+  ]),
 };

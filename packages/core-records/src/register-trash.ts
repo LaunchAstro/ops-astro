@@ -78,6 +78,20 @@ export const TRASH_ROWS = [
     meaning: 'Fewer brand voice questions are answered than a submit needs',
     source: '#2716',
   },
+  // A brand voice upgrade naming a release that is not released, the version named in the fix.
+  {
+    code: 'VOICE_VERSION_UNKNOWN',
+    status: 422,
+    meaning: 'No questionnaire release has that version',
+    source: '#2730',
+  },
+  // A brand voice upgrade that is not to a later release the client's answers reach.
+  {
+    code: 'VOICE_UPGRADE_REFUSED',
+    status: 409,
+    meaning: "The release is not a later one the client's answers can move to",
+    source: '#2730',
+  },
   // #2644: a person reached through a client must be that client's contact.
   {
     code: 'CONTACT_NOT_OF_THIS_CLIENT',

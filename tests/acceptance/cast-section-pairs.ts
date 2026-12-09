@@ -16,4 +16,6 @@ export const SECTION_PAIRS: readonly (readonly [string, Action])[] = [
   // Docs (#2493): folders and pages filed, and read.
   ['docs', 'write'],
   ['docs', 'read'],
+  // A client's brand voice answers moved to a later release, and imported.
+  ['questionnaire', 'manage'],
 ];

@@ -101,6 +101,12 @@ export type PrivacyRequest<E> =
     } & E)
   // #2716: the client's brand voice answers submitted, the readiness checked by the store.
   | ({ readonly command: 'questionnaire.submit'; readonly clientId: string } & E)
+  // The client's answers moved to a later release; the version is checked by the store.
+  | ({
+      readonly command: 'questionnaire.upgrade';
+      readonly clientId: string;
+      readonly toVersion: unknown;
+    } & E)
   // #2642: a client's facts, each value checked against its field by the store.
   | ({
       readonly command: 'record.update';

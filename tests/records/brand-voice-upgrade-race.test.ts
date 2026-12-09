@@ -1,0 +1,221 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- one suite on one database, its cases in order */
+//
+// Answers saved while an upgrade runs, each writer on its own connection. An upgrade locks the
+// client row before it reads the answers it carries, as every answer does before it writes, so
+// an answer is wholly before the upgrade, and carried, or wholly after it, on the new release.
+// Each proof is ordered by what the database reports, never by a sleep: an answer held open
+// makes the upgrade wait, and its value is carried; an upgrade held open makes an answer wait,
+// and once it commits an answer naming the earlier release is refused with the earlier answers
+// unchanged, while one naming the new release lands on it. Two upgrades at once make one new
+// record, and the second is refused by name. An archive held open makes the upgrade wait, and
+// once it commits the upgrade is refused. Every name and answer is made up.
+
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  connect,
+  type BusinessId,
+  type TenantQuery,
+} from '../../packages/core-records/src/tenancy/database.ts';
+import { installTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
+import { saveVoiceAnswer } from '../../packages/core-records/src/voice/answers-store.ts';
+import { upgradeVoiceAnswers } from '../../packages/core-records/src/voice/upgrade-store.ts';
+import {
+  createFreshDatabase,
+  databaseUrlFromEnvironment,
+  type FreshDatabase,
+} from '../support/fresh-database.ts';
+import { hold, waitingOn } from '../support/lock-waits.ts';
+import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';
+import {
+  FIRST_ANSWERS,
+  FIRST_VERSION,
+  NAME,
+  SECOND_VERSION,
+  WORDS,
+  releaseFirst,
+  releaseSecond,
+  said,
+} from './brand-voice-upgrade-releases.ts';
+
+const serverUrl = databaseUrlFromEnvironment();
+
+if (serverUrl === undefined) {
+  console.warn('brand voice upgrade race: DATABASE_URL is unset, so nothing below ran.');
+}
+
+describe.skipIf(serverUrl === undefined)('brand voice answers saved while an upgrade runs', () => {
+  let db: FreshDatabase;
+  let businessId: string;
+  let actorId: string;
+  /** Clients answered on the first release before the second was released, taken in turn. */
+  const waiting: string[] = [];
+
+  const answerIn = async (
+    tx: TenantQuery,
+    clientId: string,
+    version: string,
+    code: string,
+    value: unknown,
+  ): Promise<string> => {
+    const saved = await saveVoiceAnswer(tx, {
+      clientId,
+      version,
+      questionCode: code,
+      value,
+      actorId,
+      operationId: randomUUID(),
+    });
+    return saved.ok ? 'ok' : saved.refusal.code;
+  };
+
+  const upgradeIn = async (tx: TenantQuery, clientId: string): Promise<string> => {
+    const moved = await upgradeVoiceAnswers(tx, {
+      clientId,
+      toVersion: SECOND_VERSION,
+      actorId,
+      operationId: randomUUID(),
+    });
+    return moved.ok ? 'ok' : moved.refusal.code;
+  };
+
+  /** One write on a connection of its own, closed after. */
+  const own = async <T>(work: (tx: TenantQuery) => Promise<T>): Promise<T> => {
+    const connection = connect(db.appUrl, { source: 'racer' });
+    try {
+      return await connection.withBusiness(businessId as BusinessId, work);
+    } finally {
+      await connection.close();
+    }
+  };
+
+  /** Every brand voice record of a client, with its version and answers, oldest first. */
+  const recordsOf = async (
+    clientId: string,
+  ): Promise<readonly { readonly id: string; readonly data: Record<string, unknown> }[]> =>
+    await db.admin.execute(
+      `select r.id::text as id, r.data from public.record_links l
+         join public.records r on r.id = l.to_record_id
+        where l.link_type = 'brand_voice' and l.from_record_id = $1
+        order by r.created_at, r.id`,
+      [clientId],
+    );
+
+  const onVersion = async (clientId: string, version: string): Promise<Record<string, unknown>> => {
+    const found = (await recordsOf(clientId)).find(
+      (one) => one.data['questionnaire_version'] === version,
+    );
+    if (found === undefined) throw new Error(`no ${version} record for ${clientId}`);
+    return found.data;
+  };
+
+  const next = (): string => {
+    const clientId = waiting.shift();
+    if (clientId === undefined) throw new Error('no client answered on the first release is left');
+    return clientId;
+  };
+
+  beforeAll(async () => {
+    db = await createFreshDatabase({ part: 'bu' });
+    businessId = await insertBusiness(db.app, 'upgrade-race');
+    actorId = await db.app.withBusiness(businessId, async (tx) => {
+      await installTaskSpine(tx);
+      return await insertActor(tx, await insertPerson(tx, 'Ada'));
+    });
+    releaseFirst();
+    await db.app.withBusiness(businessId, async (tx) => {
+      for (let index = 0; index < 4; index += 1) {
+        // oxlint-disable-next-line no-await-in-loop -- one client after another
+        const [row] = await tx.query<{ readonly id: string }>(
+          `insert into public.clients (business_id, id, name, created_by_actor_id)
+           values ($1, gen_random_uuid(), $2, $3) returning id::text as id`,
+          [businessId, `Upgrade Race ${index} ${randomUUID().slice(0, 6)}`, actorId],
+        );
+        const clientId = String(row?.id);
+        for (const [code, value] of Object.entries(FIRST_ANSWERS)) {
+          // oxlint-disable-next-line no-await-in-loop -- one answer after another
+          expect(await answerIn(tx, clientId, FIRST_VERSION, code, value)).toBe('ok');
+        }
+        waiting.push(clientId);
+      }
+    });
+    releaseSecond();
+  }, 90_000);
+  afterAll(async () => {
+    await db?.drop();
+  });
+
+  it('an answer held open makes the upgrade wait on the client row, and once it commits its value is carried', async () => {
+    const clientId = next();
+    const holder = await hold(db.appUrl, businessId, async (tx) => {
+      expect(await answerIn(tx, clientId, FIRST_VERSION, NAME, said('Held Joinery'))).toBe('ok');
+    });
+    try {
+      const upgrading = own(async (tx) => await upgradeIn(tx, clientId));
+      await waitingOn(db.admin, 'transactionid', 'public.clients');
+      await holder.letGo();
+      expect(await upgrading).toBe('ok');
+    } finally {
+      await holder.letGo().catch(() => null);
+    }
+    expect((await onVersion(clientId, SECOND_VERSION))[NAME]).toEqual(said('Held Joinery'));
+    expect((await onVersion(clientId, FIRST_VERSION))[NAME]).toEqual(said('Held Joinery'));
+  });
+
+  it('an upgrade held open makes answers wait on the client row; once it commits, one naming the earlier release is refused with the earlier answers unchanged, and one naming the new release lands on it', async () => {
+    const clientId = next();
+    const earlier = await onVersion(clientId, FIRST_VERSION);
+    const holder = await hold(db.appUrl, businessId, async (tx) => {
+      expect(await upgradeIn(tx, clientId)).toBe('ok');
+    });
+    try {
+      const stale = own(
+        async (tx) => await answerIn(tx, clientId, FIRST_VERSION, NAME, said('Too late')),
+      );
+      await waitingOn(db.admin, 'transactionid', 'public.clients');
+      await holder.letGo();
+      expect(await stale).toBe('VOICE_ANSWER_REFUSED');
+    } finally {
+      await holder.letGo().catch(() => null);
+    }
+    expect(await onVersion(clientId, FIRST_VERSION)).toEqual(earlier);
+    const fresh = await own(
+      async (tx) => await answerIn(tx, clientId, SECOND_VERSION, WORDS, said(['opt_madeup_w1'])),
+    );
+    expect(fresh).toBe('ok');
+    expect((await onVersion(clientId, SECOND_VERSION))[WORDS]).toEqual(said(['opt_madeup_w1']));
+    expect(await onVersion(clientId, FIRST_VERSION)).toEqual(earlier);
+  });
+
+  it('two upgrades at once make one new record, and the one that waited is refused by name', async () => {
+    const clientId = next();
+    const outcomes = await Promise.all([
+      own(async (tx) => await upgradeIn(tx, clientId)),
+      own(async (tx) => await upgradeIn(tx, clientId)),
+    ]);
+    expect(outcomes.toSorted()).toEqual(['VOICE_UPGRADE_REFUSED', 'ok']);
+    const versions = (await recordsOf(clientId)).map((one) => one.data['questionnaire_version']);
+    expect(versions.toSorted()).toEqual([FIRST_VERSION, SECOND_VERSION].toSorted());
+  });
+
+  it('an archive held open makes an upgrade wait on the client row, and once it commits the upgrade is refused CLIENT_ARCHIVED with nothing written', async () => {
+    const clientId = next();
+    const before = await recordsOf(clientId);
+    const holder = await hold(db.appUrl, businessId, async (tx) => {
+      await tx.query(
+        'update public.clients set archived_at = now(), archived_by_actor_id = $2 where id = $1',
+        [clientId, actorId],
+      );
+    });
+    try {
+      const upgrading = own(async (tx) => await upgradeIn(tx, clientId));
+      await waitingOn(db.admin, 'transactionid', 'public.clients');
+      await holder.letGo();
+      expect(await upgrading).toBe('CLIENT_ARCHIVED');
+    } finally {
+      await holder.letGo().catch(() => null);
+    }
+    expect(await recordsOf(clientId)).toEqual(before);
+  });
+});

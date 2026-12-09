@@ -29,6 +29,8 @@ export const CLIENT_OPERANDS = {
   'questionnaire.answer': { clientId: 'id', version: 'any', questionCode: 'any', value: 'any' },
   // #2716: the client's answers submitted, as they stand.
   'questionnaire.submit': { clientId: 'id' },
+  // The client's answers moved to a later release, named by its version.
+  'questionnaire.upgrade': { clientId: 'id', toVersion: 'any' },
   'client.set_privacy': {
     clientId: 'id',
     modelEgress: 'any',

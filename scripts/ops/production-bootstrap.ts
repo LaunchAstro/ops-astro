@@ -80,6 +80,7 @@ export const OWNER_GRANTS: readonly (readonly [string, Action])[] = [
   ['docs', 'write'],
   ['docs', 'read'],
   ['questionnaire', 'read'],
+  ['questionnaire', 'manage'],
   ['operations', 'manage'],
 ];
 

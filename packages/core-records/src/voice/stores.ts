@@ -5,3 +5,4 @@
 
 export * from './answers-store.ts';
 export * from './submissions-store.ts';
+export * from './upgrade-store.ts';

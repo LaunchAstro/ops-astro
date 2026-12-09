@@ -26,7 +26,8 @@ type ClientWrite =
   | 'record.set_main_contact'
   | 'record.set_external_id'
   | 'questionnaire.answer'
-  | 'questionnaire.submit';
+  | 'questionnaire.submit'
+  | 'questionnaire.upgrade';
 
 export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   // C60: a client's privacy settings.
@@ -48,6 +49,8 @@ export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   'questionnaire.answer': atClient('clientId'),
   // The submit of those answers, under the same key at that client.
   'questionnaire.submit': atClient('clientId'),
+  // The answers moved to a later release, under `questionnaire:manage` at that client.
+  'questionnaire.upgrade': atClient('clientId'),
 };
 
 /**
