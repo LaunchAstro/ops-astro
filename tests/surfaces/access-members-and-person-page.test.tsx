@@ -19,6 +19,7 @@ import {
   AGENT,
   BOLT,
   CLEO,
+  MANAGE_AND_SHARE,
   MIA,
   RAW_CODE,
   access,
@@ -164,6 +165,18 @@ describe("Settings ▸ Access a person's page, its words", () => {
     const page = await pageOf(view, MIA.personId);
     expect(page).toContain('a client not listed here');
     expect(view.find('[data-screen="access"]')?.textContent).not.toContain(stray);
+  });
+
+  it("draws the invitation section and give forms with the members list, never on a person's page", async () => {
+    const view = await open(server([json(access([ADA, MIA]))], undefined, MANAGE_AND_SHARE).fetch);
+    expect(view.find('[data-access-section="invitations"]')).not.toBeNull();
+    expect(view.find('[data-access="give"]')).not.toBeNull();
+    await openPerson(view, MIA.personId);
+    expect(view.find('[data-access="person"]')).not.toBeNull();
+    expect(view.find('[data-access-section="invitations"]')).toBeNull();
+    expect(view.find('[data-access="give"]')).toBeNull();
+    await view.click('[data-act="members"] button');
+    expect(view.find('[data-access-section="invitations"]')).not.toBeNull();
   });
 
   it('goes back to the members list', async () => {
