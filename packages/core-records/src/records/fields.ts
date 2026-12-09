@@ -116,6 +116,9 @@ export interface SlotRequest {
   readonly requestedSlot?: string;
 }
 
+/** What slot planning reads of a field that holds or held one. */
+export type SlotHolder = Pick<FieldDefinition, 'key' | 'slot' | 'valueType'>;
+
 /**
  * Which slot a new field gets, or why it gets none.
  *
@@ -128,7 +131,7 @@ export interface SlotRequest {
 export function planSlotAssignment(
   request: SlotRequest,
   slots: readonly Slot[],
-  taken: readonly FieldDefinition[],
+  taken: readonly SlotHolder[],
 ): { readonly slot: string } | RecordsRefusal {
   if (request.valueType === 'json') {
     return refuse(
@@ -174,7 +177,7 @@ function planNamedSlot(
   named: string,
   ofType: readonly Slot[],
   held: ReadonlySet<string>,
-  taken: readonly FieldDefinition[],
+  taken: readonly SlotHolder[],
 ): { readonly slot: string } | RecordsRefusal {
   const slot = ofType.find((candidate) => candidate.slot === named);
   if (slot === undefined) {
@@ -211,10 +214,7 @@ function planNamedSlot(
   return { slot: named };
 }
 
-function holdersOf(
-  valueType: FieldValueType,
-  taken: readonly FieldDefinition[],
-): readonly string[] {
+function holdersOf(valueType: FieldValueType, taken: readonly SlotHolder[]): readonly string[] {
   return taken
     .filter((field) => field.valueType === valueType && field.slot !== null)
     .map((field) => `${field.key}=${field.slot ?? ''}`)

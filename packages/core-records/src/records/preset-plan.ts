@@ -24,7 +24,12 @@
 
 import { checkAuthority, type Subject } from '../authority/grants.ts';
 import { readFieldDefinitions } from './field-store.ts';
-import { planSlotAssignment, type FieldOrigin, type FieldValueType } from './fields.ts';
+import {
+  planSlotAssignment,
+  type FieldOrigin,
+  type FieldValueType,
+  type SlotHolder,
+} from './fields.ts';
 import { isRecordsRefusal } from './refusals.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import { invalidFields } from './preset-fields.ts';
@@ -253,7 +258,7 @@ export async function planPresetSync(
   // The plan's own view of what is taken: the installed fields plus the ones
   // earlier in this plan, because two preset fields of one type cannot both be
   // given the same free slot.
-  const taken = [...installed];
+  const taken: SlotHolder[] = [...installed];
   const actions: PlannedAction[] = [];
 
   for (const field of request.fields) {
@@ -278,25 +283,7 @@ export async function planPresetSync(
       );
     }
     actions.push({ action: 'create_field', key: field.key, slot: placed.slot });
-    taken.push({
-      id: `planned:${field.key}`,
-      recordTypeId: typeId,
-      key: field.key,
-      valueType: field.valueType,
-      slot: placed.slot,
-      writeMode: 'generic',
-      owningOperations: [],
-      owningOperation: null,
-      escalatingOperation: null,
-      visibilityClass: 'internal',
-      searchable: false,
-      uniqueValue: false,
-      origin: PRESET_ORIGIN,
-      kind: null,
-      position: null,
-      tracked: false,
-      deactivatedAt: null,
-    });
+    taken.push({ key: field.key, valueType: field.valueType, slot: placed.slot });
   }
 
   return { ok: true, value: { recordTypeId: typeId, presetKey: request.presetKey, actions } };
