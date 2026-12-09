@@ -34,7 +34,8 @@ export function brandVoiceFields(
 /**
  * The preset's brand voice type and the fields of one release, written once per business: a
  * business that has them already, or makes them at the same moment, changes nothing (a second
- * writer waits on the type's key, then finds it). For v5 the rows are the ones the migration
+ * writer waits on the type's key, then finds it). The fields go in by key, so two releases
+ * first installed at once take their keys in one order and never deadlock. For v5 the rows are the ones the migration
  * writes; a later release adds the fields of its new question codes.
  */
 export async function installBrandVoiceType(
@@ -59,6 +60,7 @@ export async function installBrandVoiceType(
        from public.record_types t
        cross join unnest($3::text[], $4::text[]) as f (key, label)
       where t.business_id = $1 and t.key = $2
+      order by f.key
      on conflict (business_id, record_type_id, key) do nothing`,
     [
       tx.businessId,
