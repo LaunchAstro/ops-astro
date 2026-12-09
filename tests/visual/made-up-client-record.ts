@@ -4,13 +4,21 @@
 // screen opens Harbour Physio's:
 // the client type's fields in its layout, some set and some not, with the
 // history of billing email and lifecycle, and the services it takes, picked
-// from the business's own (`service.list`). Every name and address is made up.
+// from the business's own (`service.list`), and its brand voice: two answers,
+// one changed twice, and one submission (`questionnaire.get`). Every name and
+// address is made up.
 
 import type {
   ClientListResult,
+  QuestionnaireGetResult,
   RecordGetResult,
   ServiceListResult,
 } from '../../packages/core-wire/src/index.ts';
+import {
+  VOICE_V5,
+  voiceProgress,
+  voiceReadiness,
+} from '../../packages/core-records/src/voice/index.ts';
 import { HARBOUR, MERIDIAN, MIA, NATHAN } from './made-up-access.ts';
 
 const AT = '2026-09-24T03:00:00.000Z';
@@ -58,13 +66,72 @@ const HARBOUR_RECORD: RecordGetResult = {
   brandVoiceRecordId: null,
 };
 
+const said = (main: string | readonly string[], note = '') => ({ main, followup: '', note });
+
+/** The public name, what the client calls the people they serve, and a line about them. */
+const HARBOUR_ANSWERS = {
+  q_9b3091711feb: said('Harbour Physio'),
+  q_218b8b512372: said('opt_8ae520644a07', 'Mostly locals and weekend athletes'),
+};
+
+const HARBOUR_VOICE: QuestionnaireGetResult = {
+  ok: true,
+  questionnaire: {
+    clientId: HARBOUR.clientId,
+    version: VOICE_V5.version,
+    archived: false,
+    recordId: 'r-harbour-voice',
+    answers: HARBOUR_ANSWERS,
+    shows: VOICE_V5.questions.map((question) => question.code),
+    followups: [],
+    progress: {
+      ...voiceProgress(VOICE_V5, HARBOUR_ANSWERS),
+      required: voiceReadiness(VOICE_V5, HARBOUR_ANSWERS).required,
+      remaining: voiceReadiness(VOICE_V5, HARBOUR_ANSWERS).remaining,
+      ready: false,
+    },
+    submissions: [
+      {
+        submissionId: 'sub-harbour-1',
+        version: VOICE_V5.version,
+        submittedBy: 'a-harbour-mia',
+        submittedAt: '2026-11-28T02:00:00.000Z',
+      },
+    ],
+    history: {
+      q_9b3091711feb: [
+        { from: null, to: said('Harbour Physio'), by: 'Mia Park', byKind: 'person', at: AT },
+      ],
+      q_218b8b512372: [
+        {
+          from: said('opt_4936d42029db', 'Mostly locals and weekend athletes'),
+          to: said('opt_8ae520644a07', 'Mostly locals and weekend athletes'),
+          by: 'Mia Park',
+          byKind: 'person',
+          at: '2026-11-27T05:00:00.000Z',
+        },
+        {
+          from: said('opt_025c77cbfeba'),
+          to: said('opt_4936d42029db', 'Mostly locals and weekend athletes'),
+          by: 'Mia Park',
+          byKind: 'person',
+          at: '2026-11-26T05:00:00.000Z',
+        },
+        { from: null, to: said('opt_025c77cbfeba'), by: 'Mia Park', byKind: 'person', at: AT },
+      ],
+    },
+  },
+};
+
 /** The client reads the harness answers. */
 export const CLIENT_READS: {
   readonly 'client.list': ClientListResult;
   readonly 'record.get': RecordGetResult;
   readonly 'service.list': ServiceListResult;
+  readonly 'questionnaire.get': QuestionnaireGetResult;
 } = {
   'client.list': { ok: true, clients: [HARBOUR, MERIDIAN] },
   'record.get': HARBOUR_RECORD,
   'service.list': { ok: true, services: [SEO, WEBSITES] },
+  'questionnaire.get': HARBOUR_VOICE,
 };
