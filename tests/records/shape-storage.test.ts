@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFieldChoices } from '../../packages/core-records/src/records/field-store.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { insertActor, insertPerson } from '../identity/fixture.ts';
 import {
   choiceField,
   clientShape,
@@ -125,6 +126,75 @@ async function choicesReadBack(): Promise<void> {
   expect(crossed).toHaveLength(0);
 }
 
+/** An update in alpha's session, answering the error code or 'ok'. */
+async function inAlpha(statement: string, parameters: readonly unknown[] = []): Promise<string> {
+  try {
+    await w.db.app.withBusiness(w.alpha.id, async (tx) => {
+      await tx.query(statement, [...parameters]);
+    });
+    return 'ok';
+  } catch (error) {
+    return (error as { code?: string }).code ?? 'thrown';
+  }
+}
+
+async function retirementFinal(): Promise<void> {
+  const other = await w.db.app.withBusiness(
+    w.alpha.id,
+    async (tx) => await insertActor(tx, await insertPerson(tx, 'alpha second owner')),
+  );
+  await w.db.app.withBusiness(w.alpha.id, async (tx) => {
+    const field = await choiceField(tx, w.alpha.clientType, 'retire_band');
+    await option(tx, field, 'gone', 1);
+    await tx.query(
+      `update public.field_choices set retired_at = now(), retired_by_actor_id = $1
+        where key = 'gone'`,
+      [w.alpha.actor],
+    );
+  });
+  const where = `where key = 'gone'`;
+  expect({
+    undone: await inAlpha(
+      `update public.field_choices set retired_at = null, retired_by_actor_id = null ${where}`,
+    ),
+    renamed: await inAlpha(`update public.field_choices set retired_by_actor_id = $1 ${where}`, [
+      other,
+    ]),
+    redated: await inAlpha(`update public.field_choices set retired_at = now() ${where}`),
+    relabelled: await inAlpha(`update public.field_choices set label = 'Gone, renamed' ${where}`),
+  }).toStrictEqual({ undone: '23001', renamed: '23001', redated: '23001', relabelled: 'ok' });
+  const [kept] = await w.db.admin.execute<{ by: string }>(
+    `select retired_by_actor_id as by from public.field_choices ${where}`,
+  );
+  expect(kept?.by).toBe(w.alpha.actor);
+}
+
+async function originFixed(): Promise<void> {
+  await w.db.app.withBusiness(
+    w.alpha.id,
+    async (tx) => await choiceField(tx, w.alpha.clientType, 'origin_band'),
+  );
+  expect(
+    await inAlpha(`update public.field_defs set origin = 'preset' where key = 'origin_band'`),
+  ).toBe('23001');
+}
+
+async function revisionSteps(): Promise<void> {
+  const set = async (to: number): Promise<string> =>
+    await inAlpha(`update public.record_types set shape_revision = $1 where id = $2`, [
+      to,
+      w.alpha.clientType,
+    ]);
+  expect({
+    jump: await set(3),
+    step: await set(2),
+    back: await set(1),
+    same: await inAlpha(`update public.record_types set name = name where id = $1`, [
+      w.alpha.clientType,
+    ]),
+  }).toStrictEqual({ jump: '23001', step: 'ok', back: '23001', same: 'ok' });
+}
+
 describe.skipIf(databaseUrlFromEnvironment() === undefined)('record shape storage', () => {
   beforeAll(async () => {
     w = await shapeWorld('shapestore');
@@ -151,4 +221,13 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('record shape storag
     'a choice field reads back its options in order, a retired one marked, and only in its own business',
     choicesReadBack,
   );
+  it(
+    'a retired option stays retired, naming who retired it, and only its label may change',
+    retirementFinal,
+  );
+  it(
+    "a field's origin never changes, so a business field stays plain and a preset upgrade never takes it",
+    originFixed,
+  );
+  it("a record type's shape revision only ever rises, one at a time", revisionSteps);
 });
