@@ -28,6 +28,7 @@ export const CASE = {
   review: 'refuses a foreign and a fabricated task, revision, review or picture alike (C35)',
   changeRequest: 'refuses a foreign and a fabricated pin or change request alike (C57)',
   docs: 'refuses a foreign and a fabricated folder or page alike (#2493)',
+  media: 'refuses a foreign and a fabricated task or upload alike on the media commands (#2123)',
   reviewDecision:
     'refuses a foreign and a fabricated review alike on the decision commands (C35-X)',
   conversation:
@@ -76,6 +77,11 @@ export const IDENTIFIER_BEARING: Readonly<
   'review.capture': ['revisionId', 'review'],
   'review.pin_comment': ['revisionId', 'review'],
   'review.read': ['reviewId', 'review'],
+  // #2123: a start names the task its upload goes on; the rest name the upload.
+  'media.upload_start': ['taskId', 'media'],
+  'media.upload_parts': ['assetId', 'media'],
+  'media.upload_complete': ['assetId', 'media'],
+  'media.upload_abandon': ['assetId', 'media'],
   // C35's worker writes go by the lease, as a check does; the landed picture by its id.
   'review.capture_claim': ['leaseId and revisionId', 'agent'],
   'review.capture_land': ['leaseId and revisionId', 'agent'],

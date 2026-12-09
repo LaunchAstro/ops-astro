@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2123 composed API: the shipped default answers MEDIA_STORE_OFF on the route and the command line and writes nothing; ApiConfig.mediaStore makes a start apply on both; upload starts are counted from committed rows across two composed APIs on one database, per credential and per business."
+}

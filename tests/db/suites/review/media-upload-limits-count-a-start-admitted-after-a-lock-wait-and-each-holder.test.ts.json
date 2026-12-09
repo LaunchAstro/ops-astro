@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#2123 (Sol S2799-1): the durable media upload limits count a start that committed after waiting past the window, and refuse by person and by the business's bytes of a day."
+}

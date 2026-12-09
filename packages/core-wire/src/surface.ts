@@ -37,6 +37,7 @@ import { OWN_AGENT_SURFACE } from './surface-agents.ts';
 import { SITE_SURFACE } from './surface-site.ts';
 import { LAUNCH_SURFACE } from './surface-launch.ts';
 import { REVIEW_SURFACE } from './surface-review.ts';
+import { MEDIA_SURFACE } from './surface-media.ts';
 import { DOCS_SURFACE } from './surface-docs.ts';
 import { CLIENT_ARCHIVE_SURFACE } from './surface-clients.ts';
 import { RECORD_SURFACE } from './surface-records.ts';
@@ -640,6 +641,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   }),
   ...SITE_SURFACE,
   ...REVIEW_SURFACE,
+  ...MEDIA_SURFACE,
   ...DOCS_SURFACE,
   // The lease holder's, asked of the lease's task like the heartbeat. The
   // agent path checks the delegation; the broker then verifies the lease, the

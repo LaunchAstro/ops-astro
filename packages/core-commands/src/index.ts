@@ -23,7 +23,7 @@ export {
   type CredentialQuota,
   type QuotaSlot,
 } from './commands/credential-envelope.ts';
-export { withCarrier } from './commands/context.ts';
+export { withCarrier, withMediaStore } from './commands/context.ts';
 export { describeFault, executeCommand } from './commands/envelope.ts';
 export { runLiveRevert } from './commands/live-correction-revert.ts';
 export {

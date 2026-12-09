@@ -19,6 +19,7 @@
 
 import { C80_REQUEST, seedLiveCorrection } from './c80-bodies.ts';
 import { LANDING, seedAskedRevision, seedForeignPicture, seedForeignReview } from './c35-bodies.ts';
+import { seedForeignAsset, UPLOAD } from './media-bodies.ts';
 import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
 import { seedForeignTag } from './tag-recipes.ts';
@@ -916,6 +917,37 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
       await refuses('review.pin_comment', 'revisionId', ada, 'NOT_FOUND', {
         foreign: { ...pin, revisionId },
         fabricated: { ...pin, revisionId: randomUUID() },
+      });
+    },
+    120_000,
+  );
+
+  it(
+    CASE.media,
+    async () => {
+      // An upload started on bravo's media review, and bravo's task as the start's.
+      const db = w.h.world.db.admin;
+      const { reviewId } = await seedForeignReview(
+        db,
+        w.h.world.bravo,
+        w.foreign.task.id,
+        w.foreign.admin,
+      );
+      const assetId = await seedForeignAsset(db, w.h.world.bravo, reviewId, w.foreign.admin);
+      await refuses('media.upload_start', 'taskId', ada, 'NOT_FOUND', {
+        foreign: { ...UPLOAD, taskId: w.foreign.task.id },
+        fabricated: { ...UPLOAD, taskId: randomUUID() },
+      });
+      for (const name of ['media.upload_complete', 'media.upload_abandon'] as const) {
+        // oxlint-disable-next-line no-await-in-loop -- each command's pair is timed alone
+        await refuses(name, 'assetId', ada, 'NOT_FOUND', {
+          foreign: { assetId },
+          fabricated: { assetId: randomUUID() },
+        });
+      }
+      await refuses('media.upload_parts', 'assetId', ada, 'NOT_FOUND', {
+        foreign: { assetId, want: 1 },
+        fabricated: { assetId: randomUUID(), want: 1 },
       });
     },
     120_000,

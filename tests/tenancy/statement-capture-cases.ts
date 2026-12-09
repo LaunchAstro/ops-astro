@@ -28,7 +28,7 @@ import {
 } from '../../packages/core-wire/src/surface.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
-import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
+import { executeCommand } from '../acceptance/media-envelope.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   createStatementLog,
@@ -70,15 +70,14 @@ export interface Observed {
 }
 
 /**
- * The application `world.ts` builds, over a connection of its own with a log.
- *
- * `rebuildApi` is the same composition, but it opens its connection without a
- * log, so this is that function's body with the one option it lacks.
+ * The application `world.ts` builds, over a connection of its own with a log: `rebuildApi`'s
+ * body with the options it lacks, the log and no idle close (a reopened connection would send
+ * the driver's type lookup again).
  */
 /** `execute` is the shipped envelope unless a mutation proof hands in its copy's. */
 export function observe(world: World, execute: typeof executeCommand = executeCommand): Observed {
   const log = createStatementLog();
-  const database = connect(world.db.appUrl, { source: 'runtime', log, max: 1 });
+  const database = connect(world.db.appUrl, { source: 'runtime', log, max: 1, idleSeconds: 0 });
   const byKey: Readonly<Record<string, string>> = { alpha: world.alpha, bravo: world.bravo };
   const api = createApi({
     database,

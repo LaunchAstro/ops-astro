@@ -138,9 +138,11 @@ export class MediaStoreDouble implements ObjectTransfers {
     );
   }
 
+  /** True for an absent key too, as R2's delete answers 204 for one (#2123's recovery leans on it). */
   remove(key: string): Promise<boolean> {
     this.calls.push('remove');
-    return Promise.resolve(this.objects.delete(key));
+    this.objects.delete(key);
+    return Promise.resolve(true);
   }
 
   signRead(key: string, lifeSeconds: number): Promise<SignedTransfer | TransferRefusal> {

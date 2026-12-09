@@ -63,6 +63,8 @@ export const STOP_CONTROLS: ReadonlySet<CommandName> = new Set<CommandName>([
   'budget.write_off',
   'task.trash',
   'task.purge',
+  // #2123: stopping an upload, and removing what a failed completion left, never waits on the gate.
+  'media.upload_abandon',
 ]);
 
 const GATE_FIXES: readonly string[] = [

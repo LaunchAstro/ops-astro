@@ -20,12 +20,34 @@ export interface QuotaLimits {
   readonly concurrent: Readonly<Record<Holder, number>>;
   /** A list read's page: its size when none is asked for, and the most one may ask for. */
   readonly pageSize: { readonly standard: number; readonly most: number };
+  /**
+   * Media uploads started (#2123), counted from the committed uploads themselves, so every
+   * serving process and a restart see the same count: per calling actor (the credential's), per
+   * person and per business in any window of `windowMs`, and the business's declared bytes in
+   * any 24 hours. Absent: `QUOTAS`'.
+   */
+  readonly mediaUploads?: MediaUploadLimits;
+}
+
+export interface MediaUploadLimits {
+  readonly windowMs: number;
+  readonly actor: number;
+  readonly person: number;
+  readonly business: number;
+  readonly businessBytesPerDay: number;
 }
 
 export const QUOTAS: QuotaLimits = {
   requests: { windowMs: 60_000, credential: 1_200, person: 1_200, business: 12_000 },
   concurrent: { credential: 16, person: 16, business: 128 },
   pageSize: { standard: 20, most: 100 },
+  mediaUploads: {
+    windowMs: 3_600_000,
+    actor: 60,
+    person: 60,
+    business: 600,
+    businessBytesPerDay: 200 * 1024 ** 3,
+  },
 };
 
 export interface QuotaOptions {
@@ -174,6 +196,12 @@ export function holdQuotaSlot(): () => void {
 }
 
 const nothingHeld = (): void => {};
+
+/** The media upload limits: the table this request is served under, else `QUOTAS`'. */
+export function mediaUploadLimits(): MediaUploadLimits {
+  const served = scopes.getStore()?.gate.limits.mediaUploads;
+  return served ?? (QUOTAS.mediaUploads as MediaUploadLimits);
+}
 
 /** A list read's page sizes: the table this request is served under, else `QUOTAS`'. */
 export function pageSizes(): QuotaLimits['pageSize'] {

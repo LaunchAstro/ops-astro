@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2123 audit: a start, a parts ask, a refused completion, a completion and an abandon each leave one row in the business's chain, in order, naming caller and review; the chain still verifies."
+}

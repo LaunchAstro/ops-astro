@@ -56,6 +56,7 @@ import type {
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { refused, type Refused } from './outcome.ts';
 import { REVIEW_TARGET_LOOKUPS } from './review-lookups.ts';
+import { MEDIA_TARGET_LOOKUPS } from './media-lookups.ts';
 import { CLIENT_FIRST_LOOKUPS, CLIENT_TARGET_LOOKUPS } from './client-lookups.ts';
 import { deploymentCarrier, readTaskSpine, type CommandContext, type TaskRow } from './context.ts';
 import {
@@ -456,6 +457,7 @@ const TARGET_LOOKUPS: Readonly<Record<string, ScopeLookup>> = {
   'live_correction.revert': CORRECTION_PARTY,
   'live_correction.record_review': CORRECTION_PARTY,
   ...REVIEW_TARGET_LOOKUPS,
+  ...MEDIA_TARGET_LOOKUPS,
   'grant.revoke': [
     'grantId',
     (tx, id) =>

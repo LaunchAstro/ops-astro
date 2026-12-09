@@ -172,6 +172,8 @@ const NO_CHANGE: Readonly<Record<string, string>> = {
     'a sign-out writes only its audit event; the browser ends the credential (tests/commands/c23-session-end.test.ts)',
   'notifications.set_channel':
     'in-app is always on and email waits on AW-07b, so nothing is stored yet (tests/commands/inbox-escalation-settings.test.ts)',
+  'media.upload_parts':
+    'it signs part URLs at the store and writes no row (tests/review/finished-media-parts-are-not-sent-again-after-a-disconnect.test.ts)',
 };
 
 const TRASH_PAST_WINDOW = `update records set deleted_at = now() - interval '9 years' where deleted_at is not null`;

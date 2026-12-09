@@ -37,7 +37,7 @@ if (serverUrl === undefined) {
 }
 /** Every path is a collection and an operation; the collections are named in the case below. */
 const PATH_SHAPE =
-  /^\/(?:agent|task|team|person|preset|settings|session|grant|delegation|budget|time|tag|gate|conversation|model|run|definition|trace|harness|chat|preference|access|operations|privacy|legal|credential|client|inbox|notifications|secret|map|connection|connector|automation|activation|approval|invitation|record|onboarding|mandate|graduation|live_correction|finance|review|docs|questionnaire|service)\/[a-z_]+$/u;
+  /^\/(?:agent|task|team|person|preset|settings|session|grant|delegation|budget|time|tag|gate|conversation|model|run|definition|trace|harness|chat|preference|access|operations|privacy|legal|credential|client|inbox|notifications|secret|map|connection|connector|automation|activation|approval|invitation|record|onboarding|mandate|graduation|live_correction|finance|review|media|docs|questionnaire|service)\/[a-z_]+$/u;
 
 describe('the surface as a table', () => {
   it('carries the contract’s nine, named', () => {
@@ -83,7 +83,8 @@ describe('the surface as a table', () => {
     // task); `mandate`, `graduation` MP-14-10a. By piece: `tag` MP-4-11; `chat` C71-D; `invitation`
     // C39-T; `map` WF-1; `automation`, `activation` C33; `approval` C52-A; `record`, `onboarding`
     // C41-A; `live_correction` C80; `finance` MP-14-9, MP-14-6; `review` C35; `agent`, own agents;
-    // `docs`, the Docs thin slice (#2493); `questionnaire`, a client's brand voice answers (#2715).
+    // `docs`, the Docs thin slice (#2493); `questionnaire`, a client's brand voice answers (#2715);
+    // `media`, a review's media uploads (#2123).
     expect(paths.every((path) => PATH_SHAPE.test(path))).toBe(true);
   });
 });

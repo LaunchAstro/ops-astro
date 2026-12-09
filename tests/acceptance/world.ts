@@ -77,7 +77,7 @@ import { testSignIn } from '../support/sign-in.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
 import { executeCredentialCommand } from '../../packages/core-commands/src/commands/credential-envelope.ts';
-import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
+import { executeCommand } from './media-envelope.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import type { BusinessId } from '../../packages/core-records/src/tenancy/database.ts';
 import type { InstalledTaskSpine } from '../../packages/core-records/src/tasks/install.ts';

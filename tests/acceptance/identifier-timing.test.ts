@@ -38,6 +38,7 @@ import { foreignConversation } from './foreign-conversation.ts';
 import { foreignInvitation } from './foreign-invitation.ts';
 import { foreignLaunch } from './foreign-launch.ts';
 import { serverUrl, type AgentIdentity, type Caller } from './world.ts';
+import { seedForeignAsset, UPLOAD } from './media-bodies.ts';
 import { createIdentWorld, type IdentWorld, type RawAnswer } from './ident-audit-cases.ts';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -437,6 +438,12 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       changeRequestId,
       decision: 'approve',
     }));
+    // #2123: an upload started on bravo's media review, and bravo's task as the start's.
+    const asset = await seedForeignAsset(db, w.h.world.bravo, review.reviewId, f.admin);
+    byAda('media.upload_start', 'taskId', f.task.id, (taskId) => ({ taskId, ...UPLOAD }));
+    byAda('media.upload_parts', 'assetId', asset, (assetId) => ({ assetId, want: 1 }));
+    byAda('media.upload_complete', 'assetId', asset, (assetId) => ({ assetId }));
+    byAda('media.upload_abandon', 'assetId', asset, (assetId) => ({ assetId }));
     const request = C80_REQUEST;
     out.push({
       op: 'live_correction.request',
@@ -827,11 +834,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 161 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 165 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(161);
-    expect(names).toHaveLength(161);
+    expect(new Set(names).size, 'distinct operations').toBe(165);
+    expect(names).toHaveLength(165);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

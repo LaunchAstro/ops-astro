@@ -32,7 +32,8 @@ import {
 } from '../../packages/core-wire/src/surface.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
-import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
+// The real envelope with the media store stand-in set (#2123), as the acceptance world's.
+import { executeCommand } from '../acceptance/media-envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import * as shipped from '../../packages/core-records/src/tenancy/database.ts';
 import { createFreshDatabase, type FreshDatabase } from '../support/fresh-database.ts';
