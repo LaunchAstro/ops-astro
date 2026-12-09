@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Submitting the brand voice questionnaire: below 80 percent refused with the count still needed and nothing written; at 80 percent one submission with its answer snapshot and one audit event; a later answer leaves the snapshot alone and a second submit adds a row; a resend adds nothing; archived, teammate, reader and agent refused; the command line alike."
+}

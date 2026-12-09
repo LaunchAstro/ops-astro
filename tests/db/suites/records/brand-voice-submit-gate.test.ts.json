@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "S0-5 gate coverage: questionnaire.submit is classed client-data, and with the first-client gate shut on a real-data installation a ready client person's submit is refused GATE_SHUT and nothing is written."
+}

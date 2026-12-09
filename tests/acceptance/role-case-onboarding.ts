@@ -52,11 +52,31 @@ async function clientContact(
   return { recordId, contactRecordId };
 }
 
-/** #2715: a fresh client's brand voice questionnaire, read, and one answer saved on it. */
+/** A fresh client with the brand voice answers a submit needs, each a note, saved one by one. */
+async function voiceReadyClient(context: BodyContext): Promise<string> {
+  const clientId = await newClient(context);
+  const needed = Math.ceil((VOICE_V5.questions.length * 80) / 100);
+  for (const question of VOICE_V5.questions.slice(0, needed)) {
+    // oxlint-disable-next-line no-await-in-loop -- one answer after another, as a client saves them
+    await context.asPerson('questionnaire.answer', {
+      clientId,
+      version: VOICE_V5.version,
+      questionCode: question.code,
+      value: { main: '', followup: '', note: 'A note the matrix leaves' },
+    });
+  }
+  return clientId;
+}
+
+/**
+ * #2715: a fresh client's brand voice questionnaire, read, and one answer saved on it; a fresh
+ * client answered far enough to submit, then submitted.
+ */
 async function questionnaireBody(
-  name: 'questionnaire.get' | 'questionnaire.answer',
+  name: 'questionnaire.get' | 'questionnaire.answer' | 'questionnaire.submit',
   context: BodyContext,
 ): Promise<Record<string, unknown>> {
+  if (name === 'questionnaire.submit') return { clientId: await voiceReadyClient(context) };
   const clientId = await newClient(context);
   if (name === 'questionnaire.get') return { clientId };
   return {
@@ -109,6 +129,7 @@ export async function onboardingBody(
       };
     case 'questionnaire.get':
     case 'questionnaire.answer':
+    case 'questionnaire.submit':
       return { body: await questionnaireBody(name, context) };
     case 'onboarding.step_result':
       return {

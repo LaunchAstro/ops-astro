@@ -942,7 +942,9 @@ answers. Reading them (`questionnaire.get`) is `questionnaire:read` at that
 client's party scope, the owner's and administrators' by default, and an agent's
 only under a delegation minted for that client's record: the purpose is checked
 on that record and the delegating person's grant at that client's party scope
-(`grantScope`, `checkDelegatedAuthority`). Reading the
+(`grantScope`, `checkDelegatedAuthority`). Submitting them
+(`questionnaire.submit`, #2716) asks the same `questionnaire:write` at that
+client's party scope, and an agent never submits. Reading the
 record (`record.get`) asks a live grant of any kind, then whether the caller's
 grants reach that client, as `client.list` does. The business's services, the
 list a client's card picks from (`service.list`, #2703), ask a live grant

@@ -15,11 +15,17 @@
 //   and the progress under `questionnaire:read`: the owner, administrators and
 //   teammates where granted, the client person on their own client, and an
 //   agent inside a delegation minted for that client's record.
+// - `questionnaire.submit` submits the answers once 80 percent are given: one
+//   append-only submission holding a snapshot of the answers, the tracked
+//   action `form submitted (brand voice, version)`, audited (CS-11.25). Under
+//   the same `questionnaire:write` at the client as an answer, never an
+//   agent's. Submitting again adds a submission; nothing is locked.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
 
-export type QuestionnaireCommandName = 'questionnaire.answer' | 'questionnaire.get';
+export type QuestionnaireCommandName =
+  'questionnaire.answer' | 'questionnaire.get' | 'questionnaire.submit';
 
 export const QUESTIONNAIRE_COLLECTION = 'questionnaire';
 
@@ -32,4 +38,10 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     audited: false,
   }),
   read('questionnaire.get', QUESTIONNAIRE_COLLECTION, { agent: 'delegated' }),
+  declare('questionnaire.submit', 'write', {
+    collection: QUESTIONNAIRE_COLLECTION,
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['clientId'],
+  }),
 ];

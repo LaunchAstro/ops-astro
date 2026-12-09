@@ -4075,6 +4075,24 @@ clientId, version, archived, recordId, answers, shows, followups, progress }
   is `DELEGATION_EXCLUDES_OPERATION`. A refused answer names its question and
   never repeats the value sent; text holding a NUL or an unpaired surrogate is
   refused `VOICE_ANSWER_REFUSED` the same way.
+- `questionnaire.submit` takes `{ operationId, clientId }` and submits the
+  client's answers as they stand (#2716): one submission holding a snapshot of
+  the answers, the version and who and when, never changed afterwards. It is
+  `questionnaire:write` asked at that client's party scope, as an answer is,
+  and never an agent's (`DELEGATION_EXCLUDES_OPERATION`). Below 80 percent of
+  the questions answered it is `VOICE_NOT_READY` 409, its fix naming how many
+  more answers are needed, with nothing written. Submitting does not lock the
+  answers: a later answer leaves every snapshot as it was, and submitting
+  again adds a submission. A resend of one `operationId` answers as the first
+  did and adds nothing. It answers `{ clientId, submissionId, version }`,
+  never an answer. Audited, tracked as `form submitted (brand voice,
+version)` and classed `client-data`, so the first-client gate stands in
+  front of it; an archived client is `CLIENT_ARCHIVED` 409, and a client the
+  caller's grants do not reach is answered as an id naming nothing.
+- `questionnaire.get` also answers `submissions`, newest first: `{
+submissionId, version, submittedBy, submittedAt }` per submit, the actor who
+  submitted and the instant. Each carries the snapshot as `answers` only when
+  the body sends `snapshots: true`.
 
 ### Ending a person's access (C58)
 

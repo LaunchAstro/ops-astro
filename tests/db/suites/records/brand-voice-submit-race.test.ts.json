@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Answers saved while a submit runs, each on its own connection: an answer held open is in the snapshot, a submit held open leaves the answer after it, four answers and a submit at once agree with the revision the submission names; an archive held open refuses the waiting submit; one submission per person and operation; the application role never updates or deletes a submission."
+}

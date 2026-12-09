@@ -23,4 +23,8 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's brand voice answer, not task content",
   },
+  'questionnaire.submit': {
+    carry: 'not carried',
+    plant: "a client's brand voice submission, not task content",
+  },
 };

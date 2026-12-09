@@ -27,6 +27,8 @@ export const CLIENT_OPERANDS = {
   'record.set_external_id': { recordId: 'any', sourceSystem: 'any', sourceId: 'any' },
   // #2715: one brand voice answer; the version, code and value are checked by the store.
   'questionnaire.answer': { clientId: 'id', version: 'any', questionCode: 'any', value: 'any' },
+  // #2716: the client's answers submitted, as they stand.
+  'questionnaire.submit': { clientId: 'id' },
   'client.set_privacy': {
     clientId: 'id',
     modelEgress: 'any',

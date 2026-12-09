@@ -71,6 +71,13 @@ export const TRASH_ROWS = [
       'The answer is not valid for its brand voice question, or the question or version is unknown',
     source: '#2715',
   },
+  // #2716: a brand voice submit before enough answers are given, the count named in the fix.
+  {
+    code: 'VOICE_NOT_READY',
+    status: 409,
+    meaning: 'Fewer brand voice questions are answered than a submit needs',
+    source: '#2716',
+  },
   // #2644: a person reached through a client must be that client's contact.
   {
     code: 'CONTACT_NOT_OF_THIS_CLIENT',

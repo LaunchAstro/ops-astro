@@ -935,6 +935,20 @@ answer (`installBrandVoiceType`). Every answer locks the client row first, so
 first answers at once make one record and one link. Each changed answer is a
 `record_field_changes` row: old and new value, revision, actor and operation.
 
+A submitted brand voice questionnaire (#2716, migration
+`20261209002000_questionnaire_submissions`) is one `questionnaire_submissions`
+row per submit: the client, the questionnaire version, a snapshot of the
+answers as they stood (`answers`, an object keyed by question code), the brand
+voice record's revision at that moment (`record_revision`), who submitted
+(`submitted_by_actor_id`), the operation and `submitted_at` (the insert's own
+instant). `questionnaire.submit` writes it under the client row's lock, the one
+every answer takes first, so an answer is wholly in the snapshot or wholly
+after it. Submitting again adds a row, and the table keeps one row per person
+and operation (`questionnaire_submissions_operation_key`). The application role
+holds `select` and `insert` only, so a submission is never changed or removed;
+the table carries the tenancy policy and composite keys to its business, client
+and actor.
+
 ## Access endings (0056, C58)
 
 `access_endings` holds one row per login of a person whose access was ended

@@ -137,5 +137,18 @@ export interface QuestionnaireGetResult {
     /** The question codes whose follow-up box shows now. */
     readonly followups: readonly string[];
     readonly progress: VoiceProgressView;
+    /** #2716: the client's submissions, newest first. */
+    readonly submissions: readonly VoiceSubmissionView[];
   };
+}
+
+/** #2716: one submit of a client's brand voice answers; never changed afterwards. */
+export interface VoiceSubmissionView {
+  readonly submissionId: string;
+  readonly version: string;
+  /** The actor who submitted. */
+  readonly submittedBy: string;
+  readonly submittedAt: string;
+  /** The answers as they stood at the submit, only when the read sends `snapshots: true`. */
+  readonly answers?: Readonly<Record<string, VoiceAnswerView>>;
 }
