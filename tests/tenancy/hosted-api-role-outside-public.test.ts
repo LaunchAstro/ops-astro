@@ -89,6 +89,20 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
       'R DELETE on R_s.t, owned by R',
     ],
     [
+      'a table a role an API role is a member of owns, with its own privileges revoked',
+      `${TABLE}; alter table R_s.t owner to R; grant R to anon; revoke all on R_s.t from R`,
+      'R owns R_s.t',
+    ],
+    [
+      'a large object a role an API role is a member of owns, with its own privileges revoked',
+      `grant R to anon;
+       do $$ declare o oid := lo_from_bytea(0, 'x'); begin
+         execute format('alter large object %s owner to R', o);
+         execute format('revoke all on large object %s from R', o);
+       end $$`,
+      'owned by R, which may grant itself back',
+    ],
+    [
       'Realtime messages, for a privilege the exception leaves out',
       'grant update on realtime.messages to authenticated',
       'authenticated UPDATE on realtime.messages, owned by',
