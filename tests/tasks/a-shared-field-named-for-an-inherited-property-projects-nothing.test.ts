@@ -41,6 +41,9 @@ const shared = (key: string): FieldDefinition => ({
   searchable: false,
   uniqueValue: false,
   origin: 'preset',
+  kind: null,
+  position: null,
+  tracked: false,
   deactivatedAt: null,
 });
 

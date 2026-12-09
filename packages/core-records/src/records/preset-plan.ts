@@ -292,6 +292,9 @@ export async function planPresetSync(
       searchable: false,
       uniqueValue: false,
       origin: PRESET_ORIGIN,
+      kind: null,
+      position: null,
+      tracked: false,
       deactivatedAt: null,
     });
   }

@@ -24,8 +24,29 @@ export type WriteMode = 'generic' | 'operation' | 'system';
 /** The external projection is built by allowlist from `shared` (minimum contract, 3.6). */
 export type VisibilityClass = 'internal' | 'shared';
 
-/** `core` is the migration's own; `preset` arrives through a sync at runtime. */
-export type FieldOrigin = 'core' | 'preset';
+/**
+ * `core` is the migration's own; `preset` arrives through a sync at runtime;
+ * `business` is a field a person added, which a preset upgrade never touches.
+ */
+export type FieldOrigin = 'core' | 'preset' | 'business';
+
+/**
+ * How a field is drawn and checked: one way of showing its value type, never a
+ * second type. `choice` is text holding one of the field's option keys.
+ */
+export type FieldKind =
+  | 'text'
+  | 'long_text'
+  | 'email'
+  | 'url'
+  | 'phone'
+  | 'abn'
+  | 'date'
+  | 'number'
+  | 'money'
+  | 'flag'
+  | 'person'
+  | 'choice';
 
 export interface FieldDefinition {
   readonly id: string;
@@ -60,8 +81,28 @@ export interface FieldDefinition {
   readonly searchable: boolean;
   readonly uniqueValue: boolean;
   readonly origin: FieldOrigin;
+  /** Null: drawn and checked by its value type, as a field no preset describes is. */
+  readonly kind: FieldKind | null;
+  /** Its place in its type's layout. Null sorts after every placed field, by label. */
+  readonly position: number | null;
+  /** The record shows this field's earlier values. */
+  readonly tracked: boolean;
   /** A removed field deactivates and keeps its data; it never frees its slot. */
   readonly deactivatedAt: Date | null;
+}
+
+/**
+ * One option of a choice field. A record stores the key, which never changes;
+ * the label is what a person reads. A retired option keeps labelling the
+ * values that hold it.
+ */
+export interface FieldChoice {
+  readonly id: string;
+  readonly fieldDefId: string;
+  readonly key: string;
+  readonly label: string;
+  readonly position: number;
+  readonly retiredAt: Date | null;
 }
 
 export function isLive(field: FieldDefinition): boolean {

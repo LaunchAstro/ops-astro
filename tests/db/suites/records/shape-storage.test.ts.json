@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "Record shape storage: each field's kind, place and tracked mark on its definition, choice options as rows and shape changes append only; the domain model conformance set flags each rule broken by hand, and a choice option never points at another business's field."
+}
