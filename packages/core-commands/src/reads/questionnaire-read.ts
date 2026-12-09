@@ -69,12 +69,15 @@ const NO_KEY_ANYWHERE = refuseCommand(
 
 type AnswerHistory = Readonly<Record<string, readonly RecordFieldChangeView[]>>;
 
-/** The release the answers were given on, or the current one before the first answer. */
-const definitionOf = (held: VoiceAnswersRead): VoiceDefinition =>
-  (
-    questionnaireRelease(BRAND_VOICE_FORM, held.version) ??
-    currentQuestionnaireRelease(BRAND_VOICE_FORM)
-  ).definition;
+/**
+ * The release the answers were given on, or the current one before the first answer. A release
+ * this build does not hold has no questions here, so no progress or readiness is claimed for it.
+ */
+function definitionOf(held: VoiceAnswersRead): VoiceDefinition {
+  if (held.recordId === null) return currentQuestionnaireRelease(BRAND_VOICE_FORM).definition;
+  const release = questionnaireRelease(BRAND_VOICE_FORM, held.version);
+  return release?.definition ?? { version: held.version, questions: [], sections: [] };
+}
 
 /** The answer `questionnaire.get` gives for answers held: the rules module's view of them. */
 export function questionnaireView(
