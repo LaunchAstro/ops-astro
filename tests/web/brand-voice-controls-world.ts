@@ -4,7 +4,9 @@
 // for the control screen tests. Codes are the bank's own; every answer the tests type is made up.
 
 import type { Mounted } from '../surfaces/mount.tsx';
-import { card } from './brand-voice-screen-world.tsx';
+
+/** The question's card. This file reaches no database, so the bank walk can use it alone. */
+const card = (code: string): string => `[data-question="${code}"]`;
 
 export const STORY = 'Your story and your shoot';
 export const SOUND = 'How you sound';
