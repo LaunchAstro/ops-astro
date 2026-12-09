@@ -20,7 +20,13 @@
 // lapses, until the browser drops it. Ending such sessions without the page
 // would need the server to sweep them: not this module.
 
-import { abandonSignIn, endAccountSession, endNamedCookie, type ApiRoute } from './sign-in.ts';
+import {
+  abandonSignIn,
+  endAccountSession,
+  endNamedCookie,
+  letGo,
+  type ApiRoute,
+} from './sign-in.ts';
 
 /** What one attempt left: its token, and once traded its business and cookie id. */
 export interface Left {
@@ -84,6 +90,8 @@ export function cleanUp(route: ApiRoute, attempt: object, left: Left, how: Depar
     };
   entry.left = { ...entry.left, ...defined(left) };
   const { token, key, sessionId } = entry.left;
+  // At once, before any duty: a rewrite of this attempt's cookie still waiting is never sent.
+  if (token !== undefined) letGo(token);
   const owed: Duty[] = [];
   if (token !== undefined) owed.push('abandon');
   if (key !== undefined && sessionId !== undefined) owed.push('account', 'cookie');
