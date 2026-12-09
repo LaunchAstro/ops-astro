@@ -20,6 +20,7 @@ import type { BusinessId } from '../../packages/core-records/src/tenancy/databas
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
 import { SYNTHETIC_STEP } from '../../apps/worker/worker.ts';
 import { applied, ownerLaunchWorld, type OwnerLaunchWorld } from './owner-launch-world.ts';
+import { NO_TASK, OPERANDS } from './taken-launch-operands.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -37,22 +38,6 @@ const ADMITTED: ReadonlySet<string> = new Set([
   'task.pickup',
 ]);
 
-/** Each operand the agent entry reads before the delegation, well formed, so the answer is the exclusion. */
-const OPERANDS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
-  'task.handback': { leaseId: randomUUID(), fence: 1, outcome: 'completed' },
-  'model.call': { leaseId: randomUUID(), fence: 1, operation: 'model.replay_compose', fields: [] },
-  'run.delegate_child': {
-    leaseId: randomUUID(),
-    fence: 1,
-    helperActorId: randomUUID(),
-    purpose: 'helper',
-    collections: ['task'],
-    actions: ['read'],
-    expiresInSeconds: 60,
-  },
-  'run.child_handback': { outcome: 'completed' },
-};
-
 const correction = (taskId: string, page = '/') => ({
   operationId: randomUUID(),
   taskId,
@@ -64,7 +49,8 @@ const correction = (taskId: string, page = '/') => ({
 /**
  * What each refusal is: a take presenting any credential is refused before the
  * launch is looked at, intake has its own exclusion, and a helper's handback
- * finds no live child of its own in a launch's delegation.
+ * finds no live child of its own in a launch's delegation. Every other one is
+ * excluded, the brand voice read sent a well-formed client included.
  */
 const refusalOf = (name: string): { readonly status: number; readonly code: string } =>
   name === 'task.take_launch'
@@ -103,7 +89,7 @@ async function outsideOf(
       declaration.name,
       declaration.name === 'live_correction.request'
         ? correction(taskId)
-        : declaration.name === 'task.take_launch' || declaration.name === 'run.child_handback'
+        : NO_TASK.has(declaration.name)
           ? { operationId: randomUUID(), ...OPERANDS[declaration.name] }
           : {
               operationId: randomUUID(),

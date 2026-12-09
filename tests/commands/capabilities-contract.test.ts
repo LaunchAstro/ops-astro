@@ -70,7 +70,14 @@ const BEFORE_PICKUP: ReadonlySet<string> = new Set([
   'task.take_launch',
 ]);
 
-/** AW-11's two, well formed, so the answer before a pickup is the exclusion. */
+/** Reads whose bodies declare no `recordId`, so a stray one is a malformed body. */
+const NO_RECORD_ID: ReadonlySet<string> = new Set(['session.capabilities', 'questionnaire.get']);
+
+/**
+ * AW-11's two, and the brand voice read's client, well formed, so the answer before a pickup is
+ * the exclusion. `questionnaire.get` reads `clientId` before the delegation (its agent row's
+ * subject is the client the body names).
+ */
 const AW_11_OPERANDS: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   'run.delegate_child': {
     leaseId: randomUUID(),
@@ -82,6 +89,7 @@ const AW_11_OPERANDS: Readonly<Record<string, Readonly<Record<string, unknown>>>
     expiresInSeconds: 60,
   },
   'run.child_handback': { outcome: 'completed' },
+  'questionnaire.get': { clientId: randomUUID() },
 };
 
 const detail = (answer: Answer): Record<string, unknown> =>
@@ -142,8 +150,8 @@ describe.skipIf(serverUrl === undefined)(
           operationId: randomUUID(),
           // Each operand the agent entry reads before the delegation (Sol 6
           // AUTHORITY-2 and -3) is well formed, so the answer is the exclusion:
-          // no stray recordId on the capabilities read, and a typed handback.
-          ...(declaration.name === 'session.capabilities' ? {} : { recordId: randomUUID() }),
+          // no stray recordId on a read that declares none, and a typed handback.
+          ...(NO_RECORD_ID.has(declaration.name) ? {} : { recordId: randomUUID() }),
           ...(declaration.name === 'task.handback'
             ? { leaseId: randomUUID(), fence: 1, outcome: 'completed' }
             : {}),
@@ -173,6 +181,11 @@ describe.skipIf(serverUrl === undefined)(
           },
         ]),
       );
+      // The brand voice read, its client well formed, is the exclusion, not a malformed body.
+      expect(answers.get('questionnaire.get')).toStrictEqual({
+        status: 403,
+        code: 'DELEGATION_EXCLUDES_OPERATION',
+      });
       expect(Object.fromEntries(answers)).toStrictEqual(Object.fromEntries(expected));
       expect(answers.size).toBe(COMMAND_SURFACE.length - BEFORE_PICKUP.size);
     });
