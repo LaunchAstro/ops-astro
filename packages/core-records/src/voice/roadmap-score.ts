@@ -117,7 +117,7 @@ export function roadmapScore(definition: VoiceDefinition, answers: VoiceAnswers)
   const stages: Record<string, RoadmapPart> = {};
   for (const stage of ROADMAP_CONTENT.stages) {
     const group = questions.filter((question) => question.stage === stage.key);
-    const yes = group.filter(said).length;
+    const yes = group.filter((question) => said(question)).length;
     stages[stage.key] = { yes, total: group.length, percent: percent(yes, group.length) };
   }
   const categories: Record<string, RoadmapPart> = {};
@@ -127,7 +127,7 @@ export function roadmapScore(definition: VoiceDefinition, answers: VoiceAnswers)
     const total = parts.reduce((sum, part) => sum + part.total, 0);
     categories[category.key] = { yes, total, percent: percent(yes, total) };
   }
-  const yes = questions.filter(said).length;
+  const yes = questions.filter((question) => said(question)).length;
   const answered = questions.filter((question) =>
     hasVoiceAnswer(answerOf(answers, question.code)),
   ).length;
