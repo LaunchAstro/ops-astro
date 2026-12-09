@@ -100,7 +100,7 @@ describe.skipIf(serverUrl === undefined)('API-role privileges outside public', (
          execute format('alter large object %s owner to R', o);
          execute format('revoke all on large object %s from R', o);
        end $$`,
-      'owned by R, which may grant itself back',
+      'owned by R, which may restore what it revoked',
     ],
     [
       'Realtime messages, for a privilege the exception leaves out',

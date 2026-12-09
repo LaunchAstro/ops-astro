@@ -160,6 +160,23 @@ begin
        where g.grantee in (select role from reached)
          and not (m.lomowner in (select role from exempt) and g.grantor in (select role from exempt))
       union all
+      -- an owner holds its object whatever the ACL says: one that revoked its
+      -- own privileges may grant them back
+      select format('%s owns %s, and may restore what it revoked',
+                    pg_get_userbyid(c.relowner), c.oid::regclass)
+        from pg_class c
+        join pg_namespace n on n.oid = c.relnamespace
+       where c.relkind in ('r', 'p', 'v', 'm', 'f', 'S')
+         and n.nspname not in ('public', 'pg_catalog', 'information_schema')
+         and c.relowner in (select role from reached)
+         and c.relowner not in (select role from exempt)
+      union all
+      select format('large object %s, owned by %s, which may restore what it revoked',
+                    m.oid, pg_get_userbyid(m.lomowner))
+        from pg_largeobject_metadata m
+       where m.lomowner in (select role from reached)
+         and m.lomowner not in (select role from exempt)
+      union all
       -- any role may then read and write every large object, one a routine
       -- makes at run time included, whether or not one exists yet
       select 'any role may read and write every large object, with lo_compat_privileges on'
