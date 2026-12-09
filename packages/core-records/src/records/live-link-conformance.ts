@@ -68,7 +68,7 @@ const FUNCTIONS: readonly FunctionRule[] = [
   {
     name: 'contact_link_set_main',
     arguments: 'client_id uuid, link_id uuid',
-    body: 'c9ce82a05cdde3354b3d2650b575a715',
+    body: '757dff85c997751dfe30ba0e1bccb687',
     rule: "a client's main contact is moved only through contact_link_set_main, in the caller's business",
   },
   {

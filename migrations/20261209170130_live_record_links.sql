@@ -23,7 +23,9 @@
 --   * `public.contact_link_lock(client_id, person_id)`: locks the client's
 --     live link to that person and answers its id and main mark.
 --   * `public.contact_link_set_main(client_id, link_id)`: clears the client's
---     main contact and, given a link, marks that live link main.
+--     main contact and, given a link, marks that live link main. Given a link
+--     that is no live contact link of that client, it changes nothing: it
+--     locks the target first and clears only when the target is there.
 --   * `public.contact_link_set_role(link_id, role)`: sets a live contact
 --     link's role.
 --   * `public.end_contact_link(link_id, actor_id)`: ends one live contact
@@ -218,12 +220,27 @@ create function public.contact_link_set_main(client_id uuid, link_id uuid)
   security definer
   set search_path = pg_catalog, pg_temp
 as $$
+  select 1
+    from public.record_links t
+   where t.business_id = public.app_business_id()
+     and t.link_type = 'contact'
+     and t.from_record_id = contact_link_set_main.client_id
+     and t.id = contact_link_set_main.link_id
+     and t.ended_at is null
+     for update;
   update public.record_links l
      set is_main = false
    where l.business_id = public.app_business_id()
      and l.link_type = 'contact'
      and l.from_record_id = contact_link_set_main.client_id
-     and l.is_main;
+     and l.is_main
+     and (contact_link_set_main.link_id is null
+          or exists (select from public.record_links t
+                      where t.business_id = public.app_business_id()
+                        and t.link_type = 'contact'
+                        and t.from_record_id = contact_link_set_main.client_id
+                        and t.id = contact_link_set_main.link_id
+                        and t.ended_at is null));
   with made as (
     update public.record_links l
        set is_main = true
@@ -310,7 +327,8 @@ comment on function public.contact_link_lock(uuid, uuid) is
   'Locks a client''s live contact link to a person in the caller''s business, answering its id '
   'and main mark.';
 comment on function public.contact_link_set_main(uuid, uuid) is
-  'Clears a client''s main contact in the caller''s business and, given a live link, marks it main.';
+  'Clears a client''s main contact in the caller''s business and, given a live link of that client, '
+  'marks it main; given any other link, changes nothing.';
 comment on function public.contact_link_set_role(uuid, text) is
   'Sets a live contact link''s role in the caller''s business.';
 comment on function public.end_contact_link(uuid, uuid) is
