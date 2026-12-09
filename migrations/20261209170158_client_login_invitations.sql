@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- 20261209063459 a client's login, by invitation (C39-C).
+-- 20261209170158 a client's login, by invitation (C39-C).
 --
 -- A teammate gives one contact of a client a login: an invitation bound to
 -- that client and the contact's address, accepted on its one-time link as a
