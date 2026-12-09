@@ -181,8 +181,15 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
       for (const cell of TOP_LEVEL_CELLS) {
         if (cell.key !== SYSTEM_OWNED_FIELDS[0] || cell.surface !== 'api') continue;
         // A plan's `fields` is not a record's, and the two revokes are this file's own recipes.
-        // A client's `fields` (C41-A's `record.create`) holds `name` alone and no derived field.
-        const own = ['preset.plan', 'grant.revoke', 'delegation.revoke', 'record.create'];
+        // A client's `fields` (C41-A's `record.create`, #2642's `record.update`) holds no derived
+        // field: every client field is generic, so neither recipe carries a system-owned one.
+        const own = [
+          'preset.plan',
+          'grant.revoke',
+          'delegation.revoke',
+          'record.create',
+          'record.update',
+        ];
         if (own.includes(cell.operation)) continue;
         // eslint-disable-next-line no-await-in-loop -- one recipe at a time, as a person would
         const body = await positive(cell.operation);
