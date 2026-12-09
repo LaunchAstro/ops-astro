@@ -15,12 +15,12 @@ import { executeCommand } from '../../packages/core-commands/src/commands/envelo
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { VerifiedSubject } from '../../packages/core-records/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
-import { harness, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { enrol, grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import { tokenFor } from '../acceptance/cast.ts';
-import { hold, holdRow, waitPast, waiterOf, type Held } from '../support/lock-wait-race.ts';
-import { freshClient } from './client-record-world.ts';
-import { atClient, contactId, idChangesOf, storedIds } from './xero-contact-id-world.ts';
+import { hold, holdRow, latch, waitPast, waiterOf, type Held } from '../support/lock-wait-race.ts';
+import { freshClient, getRecord } from './client-record-world.ts';
+import { atClient, contactId, idChangesOf, setXero, storedIds } from './xero-contact-id-world.ts';
 
 useClientsWorld();
 
@@ -557,3 +557,128 @@ describe.skipIf(serverUrl === undefined)(
     }, 60_000);
   },
 );
+
+// #2689, the director's watch on #2679: a set racing a privacy erasure of the same client record
+// (PRIVACY-RUNBOOK, Erasure, step 2) is never a raw 23503, in either order.
+
+/** The runbook's record erasure as written: the application's connection, the record locked first. */
+const ERASE_RECORD = [
+  'select 1 from public.records where business_id = $1 and id = $2 for update',
+  'delete from public.record_unique_values where business_id = $1 and record_id = $2',
+  'delete from public.record_links where business_id = $1 and (from_record_id = $2 or to_record_id = $2)',
+  'delete from public.records where business_id = $1 and id = $2',
+];
+
+interface Erasure {
+  /** The erasure's backend, once its transaction has begun. */
+  readonly pid: Promise<number>;
+  /** Opens once every statement has run, the transaction still open. */
+  readonly parked: Promise<void>;
+  /** Commit it. */
+  readonly letGo: () => void;
+  /** `committed`, or `THREW <code> <constraint>` (the transaction rolled back). */
+  readonly outcome: Promise<string>;
+}
+
+function erase(db: Database, recordId: string): Erasure {
+  const began = latch<number>();
+  const parked = latch();
+  const go = latch();
+  const done = db
+    .withBusiness(harness.world.alpha, async (tx) => {
+      const [me] = await tx.query<{ readonly pid: number }>('select pg_backend_pid() as pid');
+      began.open(Number(me?.pid));
+      for (const sql of ERASE_RECORD) {
+        // oxlint-disable-next-line no-await-in-loop -- the runbook's steps, in order
+        await tx.query(sql, [tx.businessId, recordId]);
+      }
+      parked.open();
+      await go.promise;
+    })
+    .then(
+      () => 'committed',
+      (cause: unknown) => {
+        const error = cause as { code?: string; constraint_name?: string; message?: string };
+        return `THREW ${error.code ?? ''} ${error.constraint_name ?? error.message ?? ''}`.trim();
+      },
+    );
+  return { pid: began.promise, parked: parked.promise, letGo: () => go.open(), outcome: done };
+}
+
+/** What the erasure could take or leave: the record and every row the runbook or a set writes. */
+const rowsOf = async (recordId: string): Promise<Record<string, number>> => {
+  const [row] = await harness.world.db.admin.execute<Record<string, number>>(
+    `select (select count(*)::int from public.records where id = $1) as records,
+            (select count(*)::int from public.record_unique_values where record_id = $1) as unique_values,
+            (select count(*)::int from public.record_links
+              where from_record_id = $1 or to_record_id = $1) as links,
+            (select count(*)::int from public.record_external_ids where record_id = $1) as ids,
+            (select count(*)::int from public.record_external_id_changes where record_id = $1) as changes`,
+    [recordId],
+  );
+  return row ?? {};
+};
+
+describe.skipIf(serverUrl === undefined)('Xero contact id against a record erasure', () => {
+  it('R3b: the erasure first, parked uncommitted; a set over HTTP waits on the record row and is refused NOT_FOUND, nothing orphaned, no 5xx', async () => {
+    const client = await freshClient('Erased Meanwhile');
+    const eraser = pool();
+    const erasure = erase(eraser, client.id);
+    try {
+      await erasure.parked;
+      const setting = setXero(client.id, contactId());
+      await waitersOf(await erasure.pid);
+      erasure.letGo();
+      expect(await erasure.outcome).toBe('committed');
+      expect(outcome(await setting)).toEqual({ status: 404, code: 'NOT_FOUND' });
+    } finally {
+      erasure.letGo();
+      await erasure.outcome;
+      await eraser.close();
+    }
+    expect(await rowsOf(client.id)).toEqual({
+      records: 0,
+      unique_values: 0,
+      links: 0,
+      ids: 0,
+      changes: 0,
+    });
+    expect(outcome(await getRecord(client.id)).status).toBe(404);
+  }, 60_000);
+
+  it('R3b reversed: the set first, parked at the chain key holding the record; the erasure waits on it, then its record delete is refused by the key and changes nothing', async () => {
+    const client = await freshClient('Set Meanwhile');
+    const id = contactId();
+    const eraser = pool();
+    const chain = await holdChain();
+    let erasure: Erasure | undefined;
+    let before: Record<string, number> = {};
+    try {
+      const setting = setXero(client.id, id);
+      const [setPid] = await waitersOf(chain.pid);
+      erasure = erase(eraser, client.id);
+      expect(await waitersOf(setPid!)).toEqual([await erasure.pid]);
+      await chain.letGo();
+      expect(outcome(await setting)).toEqual({ status: 200, code: 'ok' });
+      before = await rowsOf(client.id);
+      // A refusal ends the erasure; every step run means it would erase on commit.
+      const refused = await Promise.race([
+        erasure.outcome,
+        erasure.parked.then(() => 'every step ran'),
+      ]);
+      expect([
+        'THREW 23503 record_external_ids_record_fkey',
+        'THREW 23503 record_external_id_changes_record_fkey',
+      ]).toContain(refused);
+    } finally {
+      await chain.letGo();
+      erasure?.letGo();
+      await erasure?.outcome;
+      await eraser.close();
+    }
+    expect(before).toMatchObject({ records: 1, ids: 1, changes: 1 });
+    expect(await rowsOf(client.id)).toEqual(before);
+    expect(await heldBy(client.id)).toBe(id);
+    expect(outcome(await getRecord(client.id)).status).toBe(200);
+  }, 60_000);
+});
