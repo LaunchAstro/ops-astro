@@ -620,13 +620,36 @@ const rowsOf = async (recordId: string): Promise<Record<string, number>> => {
   return row ?? {};
 };
 
+/** One edit of the client's billing email, so its record has field history to erase (#2681). */
+async function editOnce(
+  client: { readonly id: string; readonly revision: number },
+  tag: string,
+): Promise<void> {
+  expect(
+    outcome(
+      await update(client.id, client.revision, {
+        billing_email: `${tag}-${randomUUID().slice(0, 8)}@example.com`,
+      }),
+    ),
+  ).toEqual({ status: 200, code: 'ok' });
+  expect((await rowsOf(client.id))['field_changes']).toBe(1);
+}
+
 describe.skipIf(serverUrl === undefined)('Xero contact id against a record erasure', () => {
   it('R3b: the erasure first, parked uncommitted; a set over HTTP waits on the record row and is refused NOT_FOUND, nothing orphaned, no 5xx', async () => {
     const client = await freshClient('Erased Meanwhile');
+    // An edited fact, so the erasure has field history to take with the record (#2681).
+    await editOnce(client, 'erased-meanwhile');
     const eraser = pool();
     const erasure = erase(eraser, client.id);
     try {
-      await erasure.parked;
+      // An erasure that ends before every step has run failed: say how, never wait out the case.
+      await Promise.race([
+        erasure.parked,
+        erasure.outcome.then((ended) => {
+          throw new Error(`the erasure ended before its last step: ${ended}`);
+        }),
+      ]);
       const setting = setXero(client.id, contactId());
       await waitersOf(await erasure.pid);
       erasure.letGo();
@@ -652,13 +675,7 @@ describe.skipIf(serverUrl === undefined)('Xero contact id against a record erasu
     const client = await freshClient('Set Meanwhile');
     // An edited fact: the erasure's record delete would take this history (#2681), so
     // the refusal is the Xero key's alone, and the rollback keeps the history.
-    expect(
-      outcome(
-        await update(client.id, client.revision, {
-          billing_email: `set-meanwhile-${randomUUID().slice(0, 8)}@example.com`,
-        }),
-      ),
-    ).toEqual({ status: 200, code: 'ok' });
+    await editOnce(client, 'set-meanwhile');
     const id = contactId();
     const eraser = pool();
     const chain = await holdChain();

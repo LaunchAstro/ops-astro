@@ -13,28 +13,85 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
-import { as, detailOf, harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
+import {
+  as,
+  detailOf,
+  harness,
+  member,
+  outcome,
+  tia,
+  tiaToken,
+  useClientsWorld,
+} from '../authority/c32-clients-world.ts';
+import { grantTo } from '../commands/fixture.ts';
 import { changesOf, freshClient, update } from './client-record-world.ts';
 
 useClientsWorld();
 
 const ok = { status: 200, code: 'ok' };
 
-/** A fresh client of alpha's whose billing email was set, then changed. */
-async function editedClient(prefix: string): Promise<string> {
-  const client = await freshClient(prefix);
+/** A fresh client of alpha's (or `key`'s) whose billing email was set, then changed. */
+async function editedClient(
+  prefix: string,
+  token: string = harness.world.ada.token,
+  key = 'alpha',
+): Promise<string> {
+  const client = await freshClient(prefix, token, key);
   const tag = randomUUID().slice(0, 8);
   expect(
-    outcome(await update(client.id, client.revision, { billing_email: `a-${tag}@example.com` })),
+    outcome(
+      await update(
+        client.id,
+        client.revision,
+        { billing_email: `a-${tag}@example.com` },
+        { token, key },
+      ),
+    ),
   ).toEqual(ok);
   expect(
     outcome(
-      await update(client.id, client.revision + 1, { billing_email: `b-${tag}@example.com` }),
+      await update(
+        client.id,
+        client.revision + 1,
+        { billing_email: `b-${tag}@example.com` },
+        { token, key },
+      ),
     ),
   ).toEqual(ok);
   expect(await changesOf(client.id)).toHaveLength(2);
   return client.id;
 }
+
+/** A fresh client of alpha's that tia, granted that one client, edits once. */
+async function editedByTia(prefix: string): Promise<string> {
+  const { world } = harness;
+  const client = await freshClient(prefix);
+  await world.db.app.withBusiness(world.alpha, async (tx) => {
+    await grantTo(tx, member(tia), 'write', { kind: 'party', id: client.id }, false, 'record');
+  });
+  expect(
+    outcome(
+      await update(
+        client.id,
+        client.revision,
+        { billing_email: `t-${randomUUID().slice(0, 8)}@example.com` },
+        { token: tiaToken },
+      ),
+    ),
+  ).toEqual(ok);
+  return client.id;
+}
+
+/** Every other record's field changes, counted by business and by the person's actor. */
+const spreadOf = async (
+  recordId: string,
+): Promise<readonly { readonly business: string; readonly actor: string; readonly n: number }[]> =>
+  await harness.world.db.admin.execute(
+    `select business_id::text as business, actor_id::text as actor, count(*)::int as n
+       from public.record_field_changes where record_id <> $1
+      group by 1, 2 order by 1, 2`,
+    [recordId],
+  );
 
 /** Every field change of every business but `recordId`'s, as one digest. */
 const othersHistory = async (recordId: string): Promise<unknown> =>
@@ -70,9 +127,21 @@ describe.skipIf(serverUrl === undefined)("a client record's erasure", () => {
   it('the runbook erasure, run as written on the application connection, completes on a client record with edited facts and takes its field history, and nothing else', async () => {
     const { world } = harness;
     const erased = await editedClient('Erased Clinic');
-    // Another client of the business keeps its own history.
+    // Another client of the business keeps its own history; so does a client
+    // another person of the business edited, and a client of another business
+    // edited by that business's own person.
     const kept = await editedClient('Kept Clinic');
+    const tias = await editedByTia('Tia Kept Clinic');
+    const bravos = await editedClient('Bravo Kept Clinic', world.bea.token, 'bravo');
     const before = await othersHistory(erased);
+    const spread = await spreadOf(erased);
+    const has = (business: unknown, actor: unknown): boolean =>
+      spread.some(
+        (row) => row.business === String(business) && row.actor === String(actor) && row.n > 0,
+      );
+    expect(has(world.alpha, world.ada.actorId), "ada's history in alpha").toBe(true);
+    expect(has(world.alpha, tia.actorId), "another person's history in alpha").toBe(true);
+    expect(has(world.bravo, world.bea.actorId), "another business's history").toBe(true);
 
     // Erasure step 2, a record, as the runbook gives it: lock the record, then
     // its unique values, its links (either end), then the record.
@@ -92,7 +161,10 @@ describe.skipIf(serverUrl === undefined)("a client record's erasure", () => {
     expect(await rowsOf(erased)).toBe(0);
     expect(await changesOf(erased)).toEqual([]);
     expect(await othersHistory(erased)).toEqual(before);
+    expect(await spreadOf(erased)).toEqual(spread);
     expect(await changesOf(kept)).toHaveLength(2);
+    expect(await changesOf(tias)).toHaveLength(1);
+    expect(await changesOf(bravos)).toHaveLength(2);
   });
 
   it('the application connection may add and read a field change, never change or delete one', async () => {
