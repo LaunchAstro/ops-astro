@@ -8,7 +8,8 @@
 // back, the last sign-in keeps its cookie, a sign-out waits for its own
 // session's rewrite only, and nothing is written after a newer say or after
 // the page has let the attempt go. The page's steps are called as it calls
-// them (`adoptToken`, then `cleanUp`), unmounted. `it.fails` marks open defects.
+// them (`adoptToken`, then `cleanUp`), unmounted. `it.fails` marks open
+// defects, older than this file and low, ticketed as #2834.
 
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it } from 'vitest';
