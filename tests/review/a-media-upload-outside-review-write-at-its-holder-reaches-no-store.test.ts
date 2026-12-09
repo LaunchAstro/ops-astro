@@ -77,7 +77,7 @@ const matrix = (clientA: string, beta: string, madeUp: string): readonly Attempt
   ...onAsset(w.cal, clientA, 'SCOPE_NOT_GRANTED'),
 ];
 
-describe.skipIf(serverUrl === undefined)('#2123 the media door matrix', () => {
+describe.skipIf(serverUrl === undefined)('the media door matrix', () => {
   it("refuses each command outside the caller's review:write at the holder, storing nothing", async () => {
     const clientA = await media.sent(w.taskA);
     const clientB = await media.sent(w.taskB, w.dee);

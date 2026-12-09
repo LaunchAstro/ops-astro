@@ -71,7 +71,7 @@ const MEDIA = [
   'media.upload_abandon',
 ] as const;
 
-describe.skipIf(serverUrl === undefined)('#2123 media uploads and the first-client gate', () => {
+describe.skipIf(serverUrl === undefined)('media uploads and the first-client gate', () => {
   it('classes every media upload command client-data', () => {
     for (const name of MEDIA) expect(classOf(COMMAND_EFFECTS[name]), name).toBe('client-data');
   });

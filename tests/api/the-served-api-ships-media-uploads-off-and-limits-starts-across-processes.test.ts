@@ -199,7 +199,7 @@ async function oneBurst(): Promise<void> {
   expect(store.calls).toStrictEqual(['open', 'open', 'open']);
 }
 
-describe.skipIf(serverUrl === undefined)('#2123 media uploads on the composed API', () => {
+describe.skipIf(serverUrl === undefined)('media uploads on the composed API', () => {
   it('ships with no media store: every media command answers MEDIA_STORE_OFF on both', shippedOff);
   it(
     'with ApiConfig.mediaStore set, a start applies on the route and on the command line',

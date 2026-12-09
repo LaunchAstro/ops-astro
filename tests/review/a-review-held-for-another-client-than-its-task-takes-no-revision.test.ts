@@ -44,7 +44,7 @@ const moveReviews = async (kind: 'media' | 'page'): Promise<void> => {
   );
 };
 
-describe.skipIf(serverUrl === undefined)('#2123 a review on another client than its task', () => {
+describe.skipIf(serverUrl === undefined)('a review on another client than its task', () => {
   it('a media upload start on it is refused NOT_FOUND and asks the store nothing', async () => {
     expect(outcome(await media.start(w.ava, w.taskA))).toBe('applied');
     await moveReviews('media');

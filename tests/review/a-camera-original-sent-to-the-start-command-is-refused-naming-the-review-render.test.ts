@@ -37,7 +37,7 @@ afterAll(async () => {
   if (serverUrl !== undefined) await w.world.drop();
 });
 
-describe.skipIf(serverUrl === undefined)('#2123 the start command and its declaration', () => {
+describe.skipIf(serverUrl === undefined)('the start command and its declaration', () => {
   it('refuses a camera original naming the review render preset, and a malformed declaration by field', async () => {
     const before = await mediaState(w);
     const original = await media.start(w.ava, w.taskA, {

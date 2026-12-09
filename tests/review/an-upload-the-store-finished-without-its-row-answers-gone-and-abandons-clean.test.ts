@@ -53,7 +53,7 @@ async function rowOf(assetId: string) {
   return row!;
 }
 
-describe.skipIf(serverUrl === undefined)('#2123 recovery after a store call kept no row', () => {
+describe.skipIf(serverUrl === undefined)('recovery after a store call kept no row', () => {
   it('an upload the store completed is refused UPLOAD_GONE, then abandoned removes its object', async () => {
     const { assetId } = await media.sent(w.taskA);
     const { key, upload, revisions } = await rowOf(assetId);

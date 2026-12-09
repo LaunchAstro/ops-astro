@@ -150,7 +150,7 @@ async function partsAndAbandon(): Promise<void> {
   }
 }
 
-describe.skipIf(serverUrl === undefined)('#2123 media commands racing on one upload', () => {
+describe.skipIf(serverUrl === undefined)('media commands racing on one upload', () => {
   it('two completions of one upload make one revision and one object', async () => {
     const { assetId } = await media.sent(w.taskA);
     expect(await queued(assetId, [complete(assetId), complete(assetId)])).toStrictEqual([

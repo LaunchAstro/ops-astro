@@ -36,7 +36,7 @@ afterAll(async () => {
   if (serverUrl !== undefined) await w.world.drop();
 });
 
-describe.skipIf(serverUrl === undefined)('#2123 media uploads in the audit chain', () => {
+describe.skipIf(serverUrl === undefined)('media uploads in the audit chain', () => {
   it('reads back started, parts, refused, completed and abandoned in order, the chain intact', async () => {
     const started = applied(await media.start(w.ava, w.taskA), 'start');
     const assetId = String(started['assetId']);

@@ -113,7 +113,7 @@ async function afterALockWait(): Promise<void> {
   }
 }
 
-describe.skipIf(serverUrl === undefined)('#2123 media upload limits', () => {
+describe.skipIf(serverUrl === undefined)('media upload limits', () => {
   it('count a start that committed after waiting on the task past the window', afterALockWait);
 
   it('refuse past the person limit while the credential has room', async () => {

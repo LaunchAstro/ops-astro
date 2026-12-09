@@ -121,7 +121,7 @@ const REVIEW_LOCK = 'select 1 from public.reviews where business_id = $1 and id 
 const ASSET_LOCK =
   'select 1 from public.review_media_assets where business_id = $1 and id = $2 for update';
 
-describe.skipIf(serverUrl === undefined)('#2123 standing judged before the store', () => {
+describe.skipIf(serverUrl === undefined)('standing judged before the store', () => {
   it('a start whose review grant is revoked while it waits on the review opens no upload', async () => {
     const first = await media.sent(w.taskB, w.dee);
     const answered = await staged(
