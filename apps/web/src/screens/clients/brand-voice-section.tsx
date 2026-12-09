@@ -14,6 +14,9 @@
 // so and offers to read again. Keyed on the grant like the record above it, so
 // nothing of this client stays after a business or person switch.
 //
+// Beside the progress, the Scaling Roadmap score from section five (or how many of its questions
+// are left), with the way to the results page the client sees.
+//
 // Each submission is drawn by `SubmittedLine`, the one place a mark a
 // submission gains is drawn; anything kept beside the answers is drawn after
 // `AnswersBySection` in `BrandVoiceBody`.
@@ -37,6 +40,7 @@ import {
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
+import { RoadmapDoor, roadmapOf } from '../brand-voice/RoadmapResults.tsx';
 
 type Questionnaire = QuestionnaireGetResult['questionnaire'];
 type History = Readonly<Record<string, readonly RecordFieldChangeView[]>>;
@@ -224,6 +228,7 @@ function BrandVoiceBody(props: { readonly questionnaire: Questionnaire }): React
   const { questionnaire } = props;
   const answers = questionnaire.answers as VoiceAnswers;
   const answered = Object.values(answers).some((answer) => hasVoiceAnswer(answer));
+  const roadmap = roadmapOf(questionnaire);
   if (!answered && questionnaire.submissions.length === 0) {
     return (
       <p className="card__sub" data-brand-voice-empty>
@@ -234,6 +239,7 @@ function BrandVoiceBody(props: { readonly questionnaire: Questionnaire }): React
   return (
     <>
       <Progress progress={questionnaire.progress} />
+      {roadmap === null ? null : <RoadmapDoor score={roadmap} clientId={questionnaire.clientId} />}
       <Submissions submissions={questionnaire.submissions} />
       <AnswersBySection
         definition={definitionOf(questionnaire)}
