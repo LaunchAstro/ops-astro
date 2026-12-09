@@ -9,7 +9,7 @@
 // password's link, so the reset token is minted here as the reset ask will
 // mint one: 32 random bytes, kept as their SHA-256 alone.
 
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -17,17 +17,24 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createApi } from '../../apps/api/app.ts';
+import { createSupabaseVerifier } from '../../apps/api/auth/supabase.ts';
 import { mountPasswordSet, PASSWORD_SET_PATH } from '../../apps/api/password-set.ts';
+import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
+import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
+import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import type { Custody } from '../../packages/core-custody/src/index.ts';
+import { pathOf, type CommandName } from '../../packages/core-wire/src/index.ts';
+import { ACCEPTANCE_ISSUER, bearer, call, personPath, type Answer } from '../acceptance/world.ts';
 import { brokerFor } from '../api/c40-password-set-broker.ts';
+import { signBearer, testSignIn } from '../support/sign-in.ts';
+import { linkIn } from './c39-t-world.ts';
 import {
   c,
-  codeOf,
   enrol,
-  invitedLogin,
   noDatabase,
   placed,
-  readAs,
+  send,
   signedIn,
   useClientLoginWorld,
   w,
@@ -43,6 +50,34 @@ let provider: Server | undefined;
 let custody: Custody | undefined;
 let folder = '';
 let reset: Hono | undefined;
+let api: ReturnType<typeof createApi> | undefined;
+
+/** A signed-in provider session's bearer for `subject`. */
+const sessionOf = async (
+  subject: string,
+  signedInAt = Math.floor(Date.now() / 1000) - 5,
+): Promise<string> =>
+  await signBearer({
+    sub: subject,
+    aud: 'authenticated',
+    iss: ACCEPTANCE_ISSUER,
+    exp: Math.floor(Date.now() / 1000) + 600,
+    aal: 'aal1',
+    session_id: randomUUID(),
+    amr: [{ method: 'password', timestamp: signedInAt }],
+  });
+
+/** A command or read through the person route, as `subject` signed in. */
+async function through(
+  subject: string,
+  name: CommandName,
+  body: Readonly<Record<string, unknown>>,
+  signedInAt?: number,
+): Promise<Answer> {
+  if (api === undefined) throw new Error('no API');
+  const session = await sessionOf(subject, signedInAt);
+  return await call(api, personPath('alpha', pathOf(name)), body, bearer(session));
+}
 
 beforeAll(async () => {
   if (noDatabase) return;
@@ -66,6 +101,15 @@ beforeAll(async () => {
   const origin = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
   const held = await brokerFor(origin, `servicekey-${randomBytes(18).toString('hex')}`, folder);
   custody = held.custody;
+  api = createApi({
+    database: w.db.app,
+    verify: createSupabaseVerifier(testSignIn(ACCEPTANCE_ISSUER)),
+    resolveBusiness: async (key: string) =>
+      await Promise.resolve({ alpha: w.alpha, bravo: w.bravo }[key]),
+    executeCommand,
+    executeRead,
+    executeAgentCommand,
+  });
   reset = new Hono();
   mountPasswordSet(reset, w.db.app, {
     businesses: async () => await Promise.resolve([w.alpha, w.bravo]),
@@ -98,20 +142,29 @@ async function mintFirstPassword(business: string, subject: string): Promise<str
 }
 
 describe.skipIf(noDatabase)('the local owner check of a client login', () => {
-  it('invites a contact, sends one mock invitation, sets its first password, and reads only its questionnaire', async () => {
+  it('invites a contact through the API, sends one mock invitation, sets its first password, and reads only its questionnaire through the API', async () => {
     const at = await placed();
     const neighbour = await placed();
     const before = w.provider.outbox.length;
-    const { invitationId, token } = await invitedLogin(at);
+    const invited = await through(c.admin.presented.subject, 'client_login.invite', {
+      operationId: randomUUID(),
+      clientId: at.clientId,
+      contactRecordId: at.personId,
+    });
+    expect(invited.status, invited.code).toBe(200);
+    const invitationId = String(invited.body['recordId']);
+    expect(await send(invitationId)).toMatchObject({ ok: true });
     expect(w.provider.outbox.length - before).toBe(1);
+    const { token } = linkIn(w.provider.outbox.at(-1)?.body);
 
     expect(await enrol(token)).toStrictEqual({
       status: 200,
       body: { accepted: true, for: 'client' },
     });
-    expect(
-      await readAs(c.admin, at.business, 'client_login.get', { clientId: at.clientId }),
-    ).toMatchObject({ login: { state: 'active', personId: at.personId } });
+    const named = await through(c.admin.presented.subject, 'client_login.get', {
+      clientId: at.clientId,
+    });
+    expect(named.body).toMatchObject({ login: { state: 'active', personId: at.personId } });
 
     const login = await signedIn(invitationId, at.business);
     const subject = login.presented.subject;
@@ -133,19 +186,27 @@ describe.skipIf(noDatabase)('the local owner check of a client login', () => {
     expect(JSON.parse(seen[0]?.body ?? '{}')).toStrictEqual({ password: PASSWORD });
 
     // No membership: no team role, so the team's reads and the login's own management are refused.
-    expect(
-      codeOf(await readAs(login, at.business, 'questionnaire.get', { clientId: at.clientId })),
-    ).toBe('applied');
+    // It signs in with the new password, after the reset ended every earlier session.
+    const after = Math.floor(Date.now() / 1000) + 1;
+    const own = await through(subject, 'questionnaire.get', { clientId: at.clientId }, after);
+    expect(own.status, own.code).toBe(200);
+    const crossing = await through(
+      subject,
+      'questionnaire.get',
+      { clientId: neighbour.clientId },
+      after,
+    );
+    expect(crossing.status).not.toBe(200);
+    expect(crossing.text).not.toContain(neighbour.address);
     for (const [read, body] of [
-      ['questionnaire.get', { clientId: neighbour.clientId }],
       ['client_login.get', { clientId: at.clientId }],
       ['invitation.list', {}],
       ['record.get', { recordId: neighbour.clientId }],
     ] as const) {
       // eslint-disable-next-line no-await-in-loop -- one read at a time
-      const refused = await readAs(login, at.business, read, body);
-      expect(codeOf(refused), read).not.toBe('applied');
-      expect(JSON.stringify(refused)).not.toContain(neighbour.address);
+      const refused = await through(subject, read, body, after);
+      expect(refused.status, `${read} ${refused.code}`).not.toBe(200);
+      expect(refused.text).not.toContain(neighbour.address);
     }
   });
 });

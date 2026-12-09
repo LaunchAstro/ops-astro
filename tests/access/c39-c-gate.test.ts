@@ -11,6 +11,12 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts';
 import {
+  sendInvitation,
+  sendOwedInvitation,
+} from '../../packages/core-custody/src/broker-invitation.ts';
+import { workerActor } from '../../packages/core-commands/src/commands/conversation-lifecycle.ts';
+import { MAIL } from '../broker/email-world.ts';
+import {
   as,
   c,
   codeOf,
@@ -84,6 +90,33 @@ describe.skipIf(noDatabase)('the first-client gate on a client login (C39-C gate
     ).toStrictEqual(outbox);
     await realData('made-up');
     expect(await send(invitationId)).toMatchObject({ ok: true });
+  });
+
+  it("sends no client's link through the provider's hook or the mail unit's worker while the gate is open", async () => {
+    const at = await placed();
+    const made = await inviteLogin(c.admin, at);
+    const invitationId = String((made as { recordId: string }).recordId);
+    const worker = await w.db.app.withBusiness(w.alpha, async (tx) => await workerActor(tx));
+    const mails = w.provider.outbox.length;
+    const attempts = await w.db.admin.execute(
+      'select count(*)::int as n from invitation_delivery_attempts',
+    );
+    await realData('real');
+    expect(
+      await sendInvitation(w.db.app, w.alpha, invitationId, w.broker, MAIL, 'hook-made-up-1'),
+    ).toStrictEqual({ ok: false, code: 'GATE_SHUT' });
+    expect(
+      await sendOwedInvitation(w.db.app, w.alpha, worker, invitationId, w.broker, MAIL),
+    ).toStrictEqual({ ok: false, code: 'GATE_SHUT' });
+    const [minted] = await w.db.admin.execute<{ n: number }>(
+      'select count(*)::int as n from enrolment_tokens where invitation_id = $1',
+      [invitationId],
+    );
+    expect(minted).toStrictEqual({ n: 0 });
+    expect(
+      await w.db.admin.execute('select count(*)::int as n from invitation_delivery_attempts'),
+    ).toStrictEqual(attempts);
+    expect(w.provider.outbox.length).toBe(mails);
   });
 
   it('lets an accepted login be ended while the gate is open', async () => {

@@ -76,7 +76,7 @@ describe.skipIf(noDatabase)('a client login seated by its invitation', () => {
     expect(codeOf(submitted)).toBe('applied');
   });
 
-  it("reaches no other client's questionnaire, in its business or another", async () => {
+  it("reaches no other client's questionnaire, in its business or another, to read, answer or submit", async () => {
     const at = await placed();
     const neighbour = await placed();
     const bravo = await placed(w.bravo);
@@ -94,9 +94,12 @@ describe.skipIf(noDatabase)('a client login seated by its invitation', () => {
         questionCode: LINE,
         value,
       });
+      // eslint-disable-next-line no-await-in-loop
+      const submitted = await asLogin(login, at.business, 'questionnaire.submit', { clientId });
       expect(codeOf(read), `read ${clientId}`).not.toBe('applied');
       expect(codeOf(wrote), `answer ${clientId}`).not.toBe('applied');
-      expect(JSON.stringify([read, wrote])).not.toContain(neighbour.address);
+      expect(codeOf(submitted), `submit ${clientId}`).not.toBe('applied');
+      expect(JSON.stringify([read, wrote, submitted])).not.toContain(neighbour.address);
     }
   });
 
@@ -116,8 +119,12 @@ describe.skipIf(noDatabase)('a client login seated by its invitation', () => {
     for (const declaration of writes) {
       // No identifiers, so nothing is refused on its body before the external-party check.
       // eslint-disable-next-line no-await-in-loop -- one attempt at a time
-      const result = await asLogin(login, at.business, declaration.name, {});
-      const code = codeOf(result);
+      let code = codeOf(await asLogin(login, at.business, declaration.name, {}));
+      // A write that carries a revision asks for it first; sent one, it meets the party check.
+      if (code === 'EXPECTED_REVISION_REQUIRED') {
+        // eslint-disable-next-line no-await-in-loop
+        code = codeOf(await asLogin(login, at.business, declaration.name, { expectedRevision: 1 }));
+      }
       if (code === 'applied') applied.push(declaration.name);
       else if (code !== 'SCOPE_NOT_GRANTED') notAuthority.push(`${declaration.name} ${code}`);
     }

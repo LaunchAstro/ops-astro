@@ -112,6 +112,40 @@ describe.skipIf(noDatabase)("a client contact's invitation link (C39-C token)", 
     expect(await seated(invitationId)).toMatchObject({ state: 'pending', ...NOTHING });
   });
 
+  it("is dead once its invitation's own lifetime has passed, whatever the link's", async () => {
+    const at = await placed();
+    const { invitationId, token } = await invitedLogin(at);
+    await w.db.admin.execute(
+      `update invitations set expires_at = clock_timestamp() - interval '1 second' where id = $1`,
+      [invitationId],
+    );
+    expect(await enrol(token)).toStrictEqual(INVALID);
+    expect(await seated(invitationId)).toMatchObject({ ...NOTHING });
+  });
+
+  it('cannot be moved to another client, address or person once written', async () => {
+    const at = await placed();
+    const other = await placed();
+    const { invitationId, token } = await invitedLogin(at);
+    for (const [column, value] of [
+      ['client_id', other.clientId],
+      ['address', other.address],
+      ['person_id', other.personId],
+    ] as const) {
+      // eslint-disable-next-line no-await-in-loop -- one column at a time
+      await expect(
+        w.db.admin.execute(`update invitations set ${column} = $2 where id = $1`, [
+          invitationId,
+          value,
+        ]),
+        column,
+      ).rejects.toThrow();
+    }
+    expect((await enrol(token)).status).toBe(200);
+    expect(await grantsOf(at.personId)).toHaveLength(2);
+    expect(await grantsOf(other.personId)).toStrictEqual([]);
+  });
+
   it('is replaced by a resend: the older link is dead, the newer one seats', async () => {
     const at = await placed();
     const { invitationId, token: older } = await invitedLogin(at);

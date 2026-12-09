@@ -47,7 +47,7 @@ async function correctCard(clientId: string, personId: string, address: string):
   const edited = await as(c.admin, 'record.update', {
     recordId: personId,
     clientRecordId: clientId,
-    expectedRevision: revision,
+    expectedRevision: Number(revision),
     fields: { email: address },
   });
   expect(codeOf(edited)).toBe('applied');
