@@ -77,6 +77,18 @@ alter table public.field_defs
     )
   );
 
+-- A field's origin never changes: the plain rule above and "a preset upgrade
+-- never touches a business field" both read it, so a field that could change
+-- its origin could leave both behind. 0004's immutable columns, and origin.
+drop trigger field_defs_immutable on public.field_defs;
+
+create trigger field_defs_immutable
+  before update on public.field_defs
+  for each row
+  execute function public.refuse_immutable_columns(
+    'id', 'key', 'business_id', 'value_type', 'record_type_id', 'origin'
+  );
+
 -- What an option's foreign key names: the field and its kind together, so an
 -- option can only point at a choice field, and a choice field holding options
 -- cannot stop being one. The key leads with business_id, as every composite
@@ -91,6 +103,30 @@ alter table public.field_defs
 alter table public.record_types
   add column shape_revision bigint not null default 1,
   add constraint record_types_shape_revision_positive check (shape_revision >= 1);
+
+-- A revision only rises, one at a time, so a plan drafted against an older
+-- shape can never meet a revision that came back to its number.
+create function public.record_types_shape_revision_steps()
+  returns trigger
+  language plpgsql
+  set search_path = pg_catalog, public
+as $$
+begin
+  if new.shape_revision is distinct from old.shape_revision
+     and new.shape_revision is distinct from old.shape_revision + 1 then
+    raise exception 'SHAPE_REVISION_STEP: %.shape_revision rises by one at a time',
+      tg_table_name
+      using errcode = 'restrict_violation';
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.record_types_shape_revision_steps() from public;
+
+create trigger record_types_shape_revision_steps
+  before update on public.record_types
+  for each row execute function public.record_types_shape_revision_steps();
 
 -- ---------------------------------------------------------------------------
 -- 3. Choice options.
@@ -161,6 +197,30 @@ create trigger field_choices_immutable
   before update on public.field_choices
   for each row
   execute function public.refuse_immutable_columns('id', 'business_id', 'field_def_id', 'key');
+
+-- A retirement is final: the option stays retired, and who retired it and
+-- when never change. Only its label and position may move after it.
+create function public.field_choices_retirement_is_final()
+  returns trigger
+  language plpgsql
+  set search_path = pg_catalog, public
+as $$
+begin
+  if old.retired_at is not null
+     and (new.retired_at is distinct from old.retired_at
+          or new.retired_by_actor_id is distinct from old.retired_by_actor_id) then
+    raise exception 'RETIREMENT_IS_FINAL: %.retired_at cannot change once set', tg_table_name
+      using errcode = 'restrict_violation';
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.field_choices_retirement_is_final() from public;
+
+create trigger field_choices_retirement_is_final
+  before update on public.field_choices
+  for each row execute function public.field_choices_retirement_is_final();
 
 -- ---------------------------------------------------------------------------
 -- 4. The shape history.
