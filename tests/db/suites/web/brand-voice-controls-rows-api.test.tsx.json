@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The brand voice questionnaire's row answers against the real API: repeatable text, repeatable fields and repeatable lines each save, a row added or removed saves, and a reload reads them back."
+}
