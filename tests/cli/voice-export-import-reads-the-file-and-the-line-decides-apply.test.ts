@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- one suite on one stand-in server, its cases in order */
 //
 // The command line's import of a voice app export, against a stand-in server: the line, never
 // the file, decides whether a space is applied and which operation it is, so a file copied
@@ -56,7 +57,9 @@ describe('the command line import of a voice app export', () => {
     const sent: Record<string, unknown>[] = [];
     const run = async (verb: string, payload: Readonly<Record<string, unknown>>) => {
       sent.push({ verb, ...payload });
-      return ok({ clientId: payload['clientId'], spaceCode: payload['spaceCode'] });
+      return await Promise.resolve(
+        ok({ clientId: payload['clientId'], spaceCode: payload['spaceCode'] }),
+      );
     };
     const path = written('two.json', exportOf([spaceOf(randomUUID()), spaceOf(randomUUID())]));
     const dry = await importVoiceExport(run, path, false);
@@ -73,13 +76,14 @@ describe('the command line import of a voice app export', () => {
 
   it('a refusal, a failure and no answer each skip their space, the rest still go, and the exit is the worst', async () => {
     const answers: (() => Promise<CliAnswer>)[] = [
-      async () => ({
-        status: 409,
-        body: { refused: true, code: 'CLIENT_ARCHIVED', fixes: ['Unarchive it.'] },
-      }),
-      async () => ({ status: 500, body: { code: 'SERVICE_UNAVAILABLE' } }),
-      async () => await Promise.reject(new Error(`socket closed ${CANARY}`)),
-      async () => ok({ clientId: 'c', spaceCode: 'space-cli' }),
+      () =>
+        Promise.resolve({
+          status: 409,
+          body: { refused: true, code: 'CLIENT_ARCHIVED', fixes: ['Unarchive it.'] },
+        }),
+      () => Promise.resolve({ status: 500, body: { code: 'SERVICE_UNAVAILABLE' } }),
+      () => Promise.reject(new Error(`socket closed ${CANARY}`)),
+      () => Promise.resolve(ok({ clientId: 'c', spaceCode: 'space-cli' })),
     ];
     let at = 0;
     const run = async () => await (answers[at++] as () => Promise<CliAnswer>)();
