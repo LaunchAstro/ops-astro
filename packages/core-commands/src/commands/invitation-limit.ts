@@ -17,7 +17,7 @@
 
 import { hasRoom, type TenantQuery } from '../../../core-records/src/index.ts';
 import { INVITATION_SEND_ACTS } from '../../../core-custody/src/index.ts';
-import { refuseCommand } from './refusal.ts';
+import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import { refused, type HandlerOutcome } from './outcome.ts';
 import { refuseHeldElsewhere } from './login-address.ts';
 
@@ -52,10 +52,16 @@ export async function checksAfterRoom(tx: TenantQuery): Promise<void> {
   await tx.query(`savepoint ${CHECKS}`);
 }
 
-/** The held-elsewhere refusal: this act's writes since `CHECKS` undone, its locks kept to commit. */
-export async function heldElsewhereCounted(tx: TenantQuery): Promise<HandlerOutcome> {
+/**
+ * The held-elsewhere refusal: this act's writes since `CHECKS` undone, its locks kept to commit.
+ * `refusal` names the field the act sent the address in, `email` unless given.
+ */
+export async function heldElsewhereCounted(
+  tx: TenantQuery,
+  refusal: CommandRefusal = refuseHeldElsewhere(),
+): Promise<HandlerOutcome> {
   await tx.query(`rollback to savepoint ${CHECKS}`);
-  return { ...refused(refuseHeldElsewhere()), keepsLocks: true };
+  return { ...refused(refusal), keepsLocks: true };
 }
 
 async function count(tx: TenantQuery, sql: string, values: readonly unknown[]): Promise<number> {

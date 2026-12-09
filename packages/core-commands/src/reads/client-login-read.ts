@@ -52,7 +52,7 @@ async function viewOf(
        from invitations i
        join people p on p.business_id = i.business_id and p.id = i.person_id
       where i.business_id = $1 and i.client_id = $2
-        and ((i.state = 'pending' and i.expires_at > now())
+        and ((i.state = 'pending' and i.expires_at > clock_timestamp())
           or (i.state = 'accepted' and i.login_ended_at is null))`,
     [tx.businessId, clientId],
   );

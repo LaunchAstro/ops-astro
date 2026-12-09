@@ -741,9 +741,8 @@ const JUDGED_BY_HANDLER =
  * door asked it, map and all, judged at this statement's instant. A grant that
  * expired, or a step-up that went stale, while the command waited refuses it.
  * A revocation cannot commit in that wait (the access lock is held), but time
- * passes. A write on authority itself (`ACCESS_LOCKERS`) is judged by its
- * handler under the exclusive access lock, and asked after the act the door
- * would read the act's own change, so only its step-up is asked again.
+ * passes. A write whose own act may change its caller's grant (`JUDGED_BY_HANDLER`) is judged
+ * by its handler under the exclusive access lock, so only its step-up is asked again.
  */
 export async function askedAtCommit(
   tx: TenantQuery,

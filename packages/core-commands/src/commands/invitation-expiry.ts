@@ -8,7 +8,8 @@
 // so a lapsed invitation never blocks a new one; `client_login.invite` over its
 // address and its client's, in the one statement, before any audit event takes
 // the chain. The worker's sweep skips a row an act holds (next pass ends it),
-// so it never waits on a row while it holds the chain.
+// so it never waits on a row while it holds the chain. A lifetime is judged
+// on the clock, so one that passed while the act waited for its locks counts.
 
 import { payloadDigest } from '../../../core-digest/src/index.ts';
 import type { Database, TenantQuery } from '../../../core-records/src/index.ts';
@@ -26,9 +27,9 @@ export async function expireDue(
   const sweep = address === undefined && clientId === undefined;
   const ended = await tx.query<{ id: string }>(
     `update invitations set state = 'expired', ended_at = now(), revision = revision + 1
-      where business_id = $1 and state = 'pending' and expires_at <= now()
+      where business_id = $1 and state = 'pending' and expires_at <= clock_timestamp()
         and id in (select id from invitations
-                    where business_id = $1 and state = 'pending' and expires_at <= now()
+                    where business_id = $1 and state = 'pending' and expires_at <= clock_timestamp()
                       and ($2::text is null or address = $2 or client_id = $3::uuid)
                     for update ${sweep ? 'skip locked' : ''})
       returning id`,

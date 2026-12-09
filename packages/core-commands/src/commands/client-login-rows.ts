@@ -79,3 +79,15 @@ export async function heldHere(tx: TenantQuery, address: string): Promise<boolea
   );
   return row?.held === true;
 }
+
+/**
+ * The contact's person row, `for key share`, taken before anything that may take the audit chain:
+ * the invitation's reference to the person waits on the same row later, and a teammate editing
+ * the contact holds it `for update` before its own audit, so neither waits on the other in turn.
+ */
+export async function lockContactRow(tx: TenantQuery, personId: string): Promise<void> {
+  await tx.query('select 1 from people where business_id = $1 and id = $2 for key share', [
+    tx.businessId,
+    personId,
+  ]);
+}

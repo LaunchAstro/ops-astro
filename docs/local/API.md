@@ -4120,8 +4120,9 @@ submissionId, version, submittedBy, submittedAt }` per submit, the actor who
 from, to, by, byKind, at }` (the person's name, or null for an agent or the
   system), at most ten, from the record's field change history and only up to
   the revision the answers were read at. The client record's Brand voice
-  section reads it. A flag that is not true or false is
-  `FIELD_VALUE_INVALID` 422 naming `history`. The agent path never carries
+  section reads it. A client's own login, reading outside the team, gets `by`
+  only on its own changes and null on the team's. A flag that is not true or
+  false is `FIELD_VALUE_INVALID` 422 naming `history`. The agent path never carries
   history.
 - `questionnaire.upgrade` takes `{ operationId, clientId, toVersion }` and
   moves the client's answers to a later questionnaire release. Every released
@@ -4170,7 +4171,10 @@ invitationId, clientId, state: 'pending' }`. Refused: a client of another
   `FIELD_VALUE_INVALID` 422; an archived client `CLIENT_ARCHIVED` 409; a client
   with a live login or invitation `CLIENT_LOGIN_TAKEN` 409; an address with any
   login or pending invitation, in this business or another,
-  `LOGIN_HELD_ELSEWHERE` 409; a card changed meanwhile `TRANSITION_NOT_PERMITTED` 409. Classed `invitation`: the first-client gate stands in front of it.
+  `LOGIN_HELD_ELSEWHERE` 409 (another business's hold counts against the
+  asker's hourly limit, as for `invitation.create`); a card changed meanwhile
+  `TRANSITION_NOT_PERMITTED` 409. Classed `invitation`: the first-client gate
+  stands in front of it.
 - `client_login.resend` takes `{ operationId, clientId }`: the pending
   invitation's 7 days start again and a new link is mailed; the older one
   dies. Classed `invitation`. Nothing pending is `TRANSITION_NOT_PERMITTED`.

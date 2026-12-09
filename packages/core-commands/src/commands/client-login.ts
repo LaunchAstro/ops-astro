@@ -8,8 +8,8 @@
 //
 // Locks, in the one order every invitation writer takes them: the access lock
 // (the door's: shared, or exclusive for the revoke), the address's
-// (`login-address.ts`), the client's row, the invitation's row. Everything is
-// judged after the last of them, on the clock.
+// (`login-address.ts`), the client's row, the contact's row (the invite), the
+// invitation's row. Everything is judged after the last of them, on the clock.
 //
 // - `client_login.invite { clientId, contactRecordId }`: the person must be a live
 //   contact of that client (no login, membership or acting identity of their
@@ -42,9 +42,15 @@ import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { endPersonAuthority } from './authority-controls.ts';
 import { expireDue } from './invitation-expiry.ts';
 import { INVITATION_LIFETIME_DAYS, validAddress } from './invitations.ts';
-import { overLimit } from './invitation-limit.ts';
+import { checksAfterRoom, heldElsewhereCounted, overLimit } from './invitation-limit.ts';
 import { heldElsewhere, lockLoginAddress } from './login-address.ts';
-import { contactAddress, heldHere, liveInvitation, lockedClient } from './client-login-rows.ts';
+import {
+  contactAddress,
+  heldHere,
+  liveInvitation,
+  lockContactRow,
+  lockedClient,
+} from './client-login-rows.ts';
 
 /** The role a client invitation names: no membership carries it. */
 export const CLIENT_ROLE = 'client';
@@ -108,15 +114,19 @@ async function invite(
   await lockLoginAddress(tx, seen);
   const archived = await lockedClient(tx, clientId);
   if (archived === undefined) return refused(refuseNotFound(['clientId']));
+  await lockContactRow(tx, person);
   if ((await contactAddress(tx, clientId, person)) !== seen) return refused(CHANGED);
   if (archived) return refused(ARCHIVED);
   const limit = await overLimit(tx, seen, context.session.actorId);
   if (limit !== undefined) return limit;
+  await checksAfterRoom(tx);
   // A pending invitation whose lifetime has passed is expired first, by the worker, this
   // address's and the client's own alike, in one statement before any audit event.
   await expireDue(tx, seen, clientId);
   if ((await liveInvitation(tx, clientId, false)) !== undefined) return refused(TAKEN);
-  if ((await heldHere(tx, seen)) || (await heldElsewhere(tx, seen))) return refused(HELD);
+  if (await heldHere(tx, seen)) return refused(HELD);
+  // Another business's hold counts against the asker's limit, as the team invite's does.
+  if (await heldElsewhere(tx, seen)) return await heldElsewhereCounted(tx, HELD);
   const [made] = await tx.query<{ id: string }>(
     `insert into public.invitations
        (business_id, id, person_id, role_key, address, expires_at, created_by_actor_id, client_id)
@@ -154,6 +164,7 @@ async function resend(
   }
   const limit = await overLimit(tx, seen.address, context.session.actorId);
   if (limit !== undefined) return limit;
+  await checksAfterRoom(tx);
   const [live] = await tx.query<{ id: string }>(
     `select id from public.invitations
       where business_id = $1 and id = $2 and state = 'pending' and expires_at > clock_timestamp()
@@ -161,7 +172,7 @@ async function resend(
     [tx.businessId, seen.id],
   );
   if (live === undefined) return refused(NOTHING_LIVE);
-  if (await heldElsewhere(tx, seen.address)) return refused(HELD);
+  if (await heldElsewhere(tx, seen.address)) return await heldElsewhereCounted(tx, HELD);
   const [moved] = await tx.query<{ revision: number }>(
     `update public.invitations set expires_at = now() + make_interval(days => $3::int),
             revision = revision + 1
@@ -203,8 +214,8 @@ async function revoke(
   context: CommandContext,
   clientId: string,
 ): Promise<HandlerOutcome> {
-  // The door holds the access lock exclusively for this act, and, as for every access locker,
-  // does not ask its key again at commit; so it is asked here, after the last wait.
+  // The door holds the access lock exclusively for this act; its key is asked here under the
+  // client's and the invitation's locks, and again at commit, after the audit chain's wait.
   if ((await lockedClient(tx, clientId)) === undefined)
     return refused(refuseNotFound(['clientId']));
   const live = await liveInvitation(tx, clientId, true);
