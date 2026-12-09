@@ -187,7 +187,7 @@ describe('the questionnaire release registry', () => {
         },
       }),
     ).toThrow(
-      /madeup-7: opt_madeup_o1 and opt_madeup_o2 both map to opt_madeup_o3 in madeup-2026-12-06-v6/u,
+      /^questionnaire release madeup-2026-12-06-v6: madeup-7: opt_madeup_o1 and opt_madeup_o2 both map to opt_madeup_o3$/u,
     );
     const beside = 'madeup-2026-12-07-v7';
     expect(() =>
@@ -197,7 +197,7 @@ describe('the questionnaire release registry', () => {
         mapping: { from, options: { 'madeup-7': { opt_madeup_o1: 'opt_madeup_o2' } } },
       }),
     ).toThrow(
-      /madeup-7: opt_madeup_o1 and opt_madeup_o2 both map to opt_madeup_o2 in madeup-2026-12-07-v7/u,
+      /^questionnaire release madeup-2026-12-07-v7: madeup-7: opt_madeup_o1 and opt_madeup_o2 both map to opt_madeup_o2$/u,
     );
     expect(questionnaireRelease(FORM, collapsing)).toBeUndefined();
     expect(questionnaireRelease(FORM, beside)).toBeUndefined();

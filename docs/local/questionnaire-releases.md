@@ -55,8 +55,9 @@ words. A carried answer that fails its question's check in the later release
    `registerQuestionnaireRelease({ form: BRAND_VOICE_FORM, definition, mapping, current: true })`.
    Registering checks the mapping against the release it follows and throws,
    naming the question, when a mapped code is missing from either release,
-   when it maps one label onto another, or when an unchanged question's moved
-   code has no entry. A broken mapping fails the module's load, so every test
+   when it maps one label onto another, when an unchanged question's moved
+   code has no entry, or when two of an unchanged question's options would land
+   on one code. A broken mapping fails the module's load, so every test
    that imports it goes red.
 5. **Mapping test.** Write a test that carries a fixture client's answers from
    the earlier release with `carryVoiceAnswers` and names what is carried and

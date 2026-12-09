@@ -14,11 +14,11 @@
 // passes (a choice its source no longer offers) is left behind too.
 //
 // Registering checks the release against the one it follows and throws, naming the question, on
-// a mapping that names an option either release lacks, maps one label onto another, or misses
-// an option of an unchanged question whose code moved. So a release's content and mapping are
-// proven when the module that registers it loads (`docs/local/questionnaire-releases.md`).
-// Pure: the server's stores and any screen read the same registry. The brand voice v5 release
-// is registered here; another form's module registers its own.
+// a mapping that names an option either release lacks, maps one label onto another, misses an
+// option of an unchanged question whose code moved, or sends two of its options to one code. So
+// a release's content and mapping are proven when the module that registers it loads
+// (`docs/local/questionnaire-releases.md`). Pure: the server's stores and any screen read the
+// same registry. The brand voice v5 release is registered here; another form's module its own.
 
 import { VOICE_V5, type VoiceDefinition, type VoiceQuestion } from './definition.ts';
 import { checkVoiceAnswer } from './check.ts';
@@ -141,9 +141,16 @@ function checkMapping(
   for (const now of later.questions) {
     const was = before.get(now.sourceId);
     if (was === undefined || !unchanged(was, now)) continue;
+    // Each earlier option lands on a code of its own, or an answer ticking two would not carry.
+    const landed = new Map<string, string>();
     for (const option of was.options) {
-      if (translated(mapping, was, now, option.code) === undefined)
+      const code = translated(mapping, was, now, option.code);
+      if (code === undefined)
         fail(later.version, `${now.sourceId}: ${option.code} has no code in ${later.version}`);
+      const first = landed.get(code);
+      if (first !== undefined)
+        fail(later.version, `${now.sourceId}: ${first} and ${option.code} both map to ${code}`);
+      landed.set(code, option.code);
     }
   }
 }
