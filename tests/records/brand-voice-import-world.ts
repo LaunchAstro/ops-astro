@@ -148,3 +148,24 @@ export const importStored = async (): Promise<readonly unknown[]> => [
   ...(await voiceStored()),
   await submissionsStored(),
 ];
+
+/** One admin query's `row` column, each row as text. */
+const rowsOf = async (sql: string): Promise<readonly string[]> =>
+  ((await harness.world.db.admin.execute(sql)) as readonly { readonly row: string }[]).map(
+    (one) => one.row,
+  );
+
+/** The import's own audit events and operation records, each row as text: what every call adds. */
+export async function importKept(): Promise<{
+  readonly audit: readonly string[];
+  readonly operations: readonly string[];
+}> {
+  return {
+    audit: await rowsOf(
+      "select a::text as row from public.audit_events a where a.command = 'questionnaire.import'",
+    ),
+    operations: await rowsOf(
+      "select o.result::text as row from public.operations o where o.command = 'questionnaire.import'",
+    ),
+  };
+}

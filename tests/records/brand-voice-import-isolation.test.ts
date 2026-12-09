@@ -39,6 +39,18 @@ const planted = (clientId: string): ExportSpace =>
     unmapped: [{ code: `old_${CANARY}`, question: `Q ${CANARY}`, answer: `A ${CANARY}` }],
   });
 
+/** A space keyed by a code that names no question, the code carrying the canary. */
+const oddKey = (clientId: string): ExportSpace => ({
+  ...planted(clientId),
+  answers: { [`q_${CANARY}`]: { main: 'made-up', followup: '', note: '' } },
+});
+
+/** A space carrying a field the format does not name, its text the canary. */
+const extraField = (clientId: string): ExportSpace =>
+  Object.assign({}, planted(clientId), {
+    createdAt: { main: CANARY, followup: '', note: '' },
+  });
+
 /** The audit rows the import wrote, as text for a search. */
 const auditText = async (): Promise<string> =>
   JSON.stringify(
@@ -106,6 +118,7 @@ describe.skipIf(serverUrl === undefined)('brand-voice import isolation', () => {
     const good = await freshClient('Import Canary');
     const archived = await freshClient('Import Canary Archived');
     const foreign = await freshClient('Import Canary Bravo', harness.world.bea.token, 'bravo');
+    const odd = await freshClient('Import Canary Odd Key');
     await as('/client/archive', { operationId: randomUUID(), clientId: archived.id });
 
     const logged: string[] = [];
@@ -123,9 +136,11 @@ describe.skipIf(serverUrl === undefined)('brand-voice import isolation', () => {
         await importSpace({ ...bad, submittedAt: CANARY }, { apply: true }),
         await importSpace({ ...bad, unmapped: CANARY }, { apply: true }),
         await importSpace(planted(good.id), { token: tiaToken, apply: true }),
+        await importSpace(oddKey(odd.id), { apply: true }),
       ];
-      const dry = await importFile(exportFile([planted(good.id), planted(foreign.id)]), false);
-      const wet = await importFile(exportFile([planted(good.id), planted(foreign.id)]), true);
+      const file = [extraField(good.id), planted(foreign.id), oddKey(odd.id)];
+      const dry = await importFile(exportFile(file), false);
+      const wet = await importFile(exportFile(file), true);
       const broken = exportFile([]);
       writeFileSync(broken, `{"format": "${CANARY}`);
       const unreadable = await importFile(broken, true).catch((cause: unknown) => ({

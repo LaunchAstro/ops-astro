@@ -43,6 +43,7 @@ import {
   importAsAgent,
   importFile,
   importSpace,
+  importKept,
   importStored,
   removeExports,
   space,
@@ -128,7 +129,7 @@ describe.skipIf(serverUrl === undefined)("copying the voice app's answers onto c
     expect(digestOf(path)).toBe(before);
   });
 
-  it('a dry run writes nothing: every table an import writes reads the same before and after, and the receipt still counts what would be copied', async () => {
+  it('a dry run writes no client data: every table an import writes reads the same before and after, only the call’s own audit event and operation record are added, and the receipt still counts what would be copied', async () => {
     const [one, two] = await Promise.all(
       ['Import Dry One', 'Import Dry Two'].map(async (name) => await freshClient(name)),
     );
@@ -139,8 +140,17 @@ describe.skipIf(serverUrl === undefined)("copying the voice app's answers onto c
       space(String(two?.id), 'Dry'),
     ];
     const before = await importStored();
+    const kept = await importKept();
     const dry = await importFile(exportFile(spaces), false);
     expect(await importStored()).toEqual(before);
+    // Every call is audited and registered for replay, a dry run too: one of each per space,
+    // the record saying applied false, and neither naming an answer.
+    const now = await importKept();
+    const audit = now.audit.filter((row) => !kept.audit.includes(row));
+    const operations = now.operations.filter((row) => !kept.operations.includes(row));
+    expect([audit.length, operations.length]).toEqual([2, 2]);
+    for (const row of operations) expect(row).toContain('"applied": false');
+    expect([...audit, ...operations].join('\n')).not.toContain('Dry');
     expect(dry.exit).toBe(0);
     expect(dry.receipt.applied).toBe(false);
     expect(dry.receipt.totals).toMatchObject({ spaces: 2, copied: 2, unmapped: 1, skipped: 0 });

@@ -42,6 +42,8 @@ const spaceOf = (clientId: string): Record<string, unknown> => ({
   // A file carrying its own apply and operation: the line's win.
   apply: true,
   operationId: 'from-the-file',
+  // A field the format does not name: never sent.
+  createdAt: { main: CANARY, followup: '', note: '' },
 });
 
 const exportOf = (spaces: readonly unknown[]): string =>
@@ -53,7 +55,7 @@ const ok = (body: Readonly<Record<string, unknown>>): CliAnswer => ({
 });
 
 describe('the command line import of a voice app export', () => {
-  it('sends each space with the line’s apply and a fresh operation, never the file’s', async () => {
+  it('sends each space’s own fields with the line’s apply and a fresh operation, never the file’s or another field', async () => {
     const sent: Record<string, unknown>[] = [];
     const run = async (verb: string, payload: Readonly<Record<string, unknown>>) => {
       sent.push({ verb, ...payload });
@@ -71,6 +73,19 @@ describe('the command line import of a voice app export', () => {
     const ids = sent.map((one) => one['operationId']);
     expect(ids).not.toContain('from-the-file');
     expect(new Set(ids).size).toBe(2);
+    for (const one of sent) {
+      expect(Object.keys(one).toSorted()).toEqual([
+        'answers',
+        'apply',
+        'clientId',
+        'operationId',
+        'referenceCount',
+        'spaceCode',
+        'submittedAt',
+        'verb',
+        'version',
+      ]);
+    }
     expect(JSON.stringify(dry.receipt)).not.toContain(CANARY);
   });
 
