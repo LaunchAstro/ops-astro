@@ -44,10 +44,16 @@ export const CLIENT_RECORD_SEEDS: Readonly<Record<string, string>> = {
             (select id from public.actors where business_id = $1 order by id limit 1) a
      returning 1`,
   // One option and one shape change per business: the journey changes no shape.
-  'public.field_choices': `insert into public.field_choices
-       (business_id, field_def_id, key, label, position)
-     select $1, f.id, 'restricted_calls_seed', 'Restricted calls seed', 1
-       from (select id from public.field_defs where business_id = $1 order by id limit 1) f
+  // The option's field is a choice field of its own, so a copy of the row meets its key.
+  'public.field_choices': `with f as (
+       insert into public.field_defs
+         (business_id, id, record_type_id, key, label, value_type, write_mode, origin, kind)
+       select $1, gen_random_uuid(), t.id, 'restricted_calls_band', 'Restricted calls band',
+              'text', 'generic', 'business', 'choice'
+         from (select id from public.record_types where business_id = $1 order by id limit 1) t
+       returning id)
+     insert into public.field_choices (business_id, field_def_id, key, label, position)
+     select $1, f.id, 'restricted_calls_seed', 'Restricted calls seed', 1 from f
      returning 1`,
   'public.shape_changes': `insert into public.shape_changes
        (business_id, record_type_id, shape_revision, actor_id, operation_id, actions)
