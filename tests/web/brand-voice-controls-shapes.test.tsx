@@ -29,6 +29,7 @@ import {
   PARAGRAPH,
   PRICES,
   PRIORITY,
+  PRIORITY_LOCATION,
   PRIORITY_REPLIES,
   REASONS,
   REASON_LOCATION,
@@ -236,6 +237,17 @@ describe('what the richer controls write, edit by edit', () => {
     await tick(page, REASONS, REASON_REPLIES);
     expect(main(held, PRIORITY)).toBe(PRIORITY_REPLIES);
     expect(held.sent.filter((each) => each.code === PRIORITY)).toHaveLength(1);
+    expect(page.host.querySelector(`${card(PRIORITY)} [data-voice-retained]`)).not.toBeNull();
+
+    await page.click(`${card(PRIORITY)} .sel__btn`);
+    const left = page.all(`${card(PRIORITY)} li[role="option"]`);
+    expect(left.map((node) => node.textContent?.trim())).toEqual(['Location']);
+    await act(() => {
+      (left[0] as HTMLElement).click();
+    });
+    expect(main(held, PRIORITY)).toBe(PRIORITY_LOCATION);
+    expect(held.sent.filter((each) => each.code === PRIORITY)).toHaveLength(2);
+    expect(page.host.querySelector(`${card(PRIORITY)} [data-voice-retained]`)).toBeNull();
     everyAccepted(held);
   });
 
