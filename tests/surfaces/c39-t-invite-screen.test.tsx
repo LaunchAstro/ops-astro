@@ -104,7 +104,7 @@ describe('C39-T invite a team member on Settings ▸ Access', () => {
   it('C39-T refusal access:share on the screen: without the key the form is not drawn and nothing is sent', async () => {
     const api = server([json(access([ADA, MIA]))]);
     const view = await open(api.fetch);
-    expect(view.find('[data-access="team"]'), 'the screen itself is drawn').not.toBeNull();
+    expect(view.find('[data-access="members"]'), 'the screen itself is drawn').not.toBeNull();
     expect(view.find('[data-access="invite"]')).toBeNull();
     expect(view.text()).not.toContain('Invite a team member');
     expect(api.commands()).toEqual([]);
@@ -140,7 +140,7 @@ describe('C39-T invite a team member on Settings ▸ Access', () => {
   it('C39-T admin invitation asks access:manage on the screen: without it Administrator is not offered', async () => {
     const api = server([json(access([ADA, MIA]))], undefined, SHARE_ONLY);
     const view = await open(api.fetch);
-    expect(view.find('[data-access="team"]'), 'the access list asks access:manage').toBeNull();
+    expect(view.find('[data-access="members"]'), 'the access list asks access:manage').toBeNull();
     expect(view.find(`${FORM}`), 'the form, for a holder of access:share').not.toBeNull();
     expect(await roles(view)).toEqual(['Team member']);
     expect(api.commands()).toEqual([]);

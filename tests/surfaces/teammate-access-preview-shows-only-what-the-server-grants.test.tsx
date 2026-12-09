@@ -23,6 +23,7 @@ import {
   json,
   live,
   open,
+  pressEnd,
   refusal,
   server,
   unmountAll,
@@ -45,28 +46,28 @@ describe('preview of a teammate on Settings ▸ Access', () => {
     const view = await open(api.fetch);
     await previewMia(view);
     expect(preview(view)).toContain(MIA.name);
-    expect(preview(view)).toContain('No permission');
-    await choose(view, 'key', 'task:read');
+    expect(preview(view)).toContain('Nothing yet');
+    await choose(view, 'key', 'Tasks: Read');
     await choose(view, 'scope', ACME.name);
     await view.click('[data-access="give"] button[type="submit"]');
     await settle();
     await settle();
     // The preview is the server's reread, not the choice in the form.
     expect(preview(view)).toContain(ACME.name);
-    expect(preview(view)).toContain('task:read');
+    expect(preview(view)).toContain('Tasks: Read');
     expect(preview(view)).not.toContain(BOLT.name);
-    expect(preview(view)).not.toContain('whole business');
+    expect(preview(view)).not.toMatch(/whole business/iu);
   });
 
   it('a refused grant leaves the preview as the server last answered', async () => {
     const api = server([json(access([ADA, MIA]))], () => refusal('SCOPE_NOT_GRANTED', 403));
     const view = await open(api.fetch);
     await previewMia(view);
-    await choose(view, 'key', 'task:read');
+    await choose(view, 'key', 'Tasks: Read');
     await choose(view, 'scope', ACME.name);
     await view.click('[data-access="give"] button[type="submit"]');
     await settle();
-    expect(preview(view)).toContain('No permission');
+    expect(preview(view)).toContain('Nothing yet');
     expect(preview(view)).not.toContain(ACME.name);
   });
 
@@ -78,7 +79,7 @@ describe('preview of a teammate on Settings ▸ Access', () => {
     const api = server([json(access([ADA, hidden]))]);
     const view = await open(api.fetch);
     await previewMia(view);
-    expect(preview(view)).toContain('a client not listed here');
+    expect(preview(view)).toMatch(/a client not listed here/iu);
     expect(view.host.innerHTML).not.toContain(HIDDEN);
   });
 });
@@ -97,10 +98,12 @@ describe('preview of a teammate on Settings ▸ Access: what it sends and when i
     const api = server([json(access([ADA, MIA_ON_ACME])), json(access([ADA]))]);
     const view = await open(api.fetch);
     await previewMia(view);
-    await view.click(`[data-end="${MIA.personId}"] button`);
+    await pressEnd(view, MIA.personId);
     await view.click('[data-confirm="end-access"] [data-act="end"] button');
     await settle();
     await settle();
+    // Her page goes with her, back to the members list, where no preview of her is left.
+    expect(view.find('[data-access="members"]')).not.toBeNull();
     expect(view.find('[data-access="preview"]')).toBeNull();
   });
 

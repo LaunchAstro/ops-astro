@@ -17,9 +17,10 @@ import {
   access,
   json,
   open,
+  pageText,
   refusal,
-  rowOf,
   server,
+  showGrant,
   unmountAll,
 } from './access-screen-world.tsx';
 
@@ -46,6 +47,7 @@ describe('C32 revoke one grant on Settings ▸ Access', () => {
   it('C32 revoke grant: each grant is its own act, confirmed, sent by its id, then the list reread', async () => {
     const api = server([json(access([ADA, MIA_HOLDING])), json(access([ADA, MIA_AFTER]))]);
     const view = await open(api.fetch);
+    await showGrant(view, MIA.personId, 'g-mia-acme');
     await view.click('[data-revoke-grant="g-mia-acme"] button');
     expect(api.commands()).toEqual([]);
     expect(view.find('[data-confirm="revoke-grant"]')?.textContent).toContain(ACME.name);
@@ -67,6 +69,7 @@ describe('C32 revoke one grant on Settings ▸ Access', () => {
   it('C32 revoke grant can be called off: nothing is sent', async () => {
     const api = server([json(access([ADA, MIA_HOLDING]))]);
     const view = await open(api.fetch);
+    await showGrant(view, MIA.personId, 'g-mia-acme');
     await view.click('[data-revoke-grant="g-mia-acme"] button');
     await view.click('[data-confirm="revoke-grant"] [data-act="keep"] button');
     expect(view.find('[data-confirm="revoke-grant"]')).toBeNull();
@@ -76,8 +79,9 @@ describe('C32 revoke one grant on Settings ▸ Access', () => {
   it('C32 revoke grant: a grant over a client the read does not list is named as that, never by its id', async () => {
     const api = server([json(access([ADA, MIA_HOLDING]))]);
     const view = await open(api.fetch);
+    await showGrant(view, MIA.personId, 'g-mia-hidden');
     expect(view.find('[data-revoke-grant="g-mia-hidden"]')).not.toBeNull();
-    expect(rowOf(view, MIA.personId)).toContain('a client not listed here');
+    expect(pageText(view)).toContain('a client not listed here');
     expect(view.find('[data-screen="access"]')?.textContent).not.toContain(HIDDEN);
   });
 });
@@ -86,6 +90,7 @@ describe('C32 revoke one grant on Settings ▸ Access, refused', () => {
   it("C32 revoke grant: a refusal is shown as an alert in the server's words and the list is not reread", async () => {
     const api = server([json(access([ADA, MIA_HOLDING]))], () => refusal('SCOPE_NOT_GRANTED', 403));
     const view = await open(api.fetch);
+    await showGrant(view, MIA.personId, 'g-mia-acme');
     await view.click('[data-revoke-grant="g-mia-acme"] button');
     await view.click('[data-confirm="revoke-grant"] [data-act="revoke"] button');
     await settle();
