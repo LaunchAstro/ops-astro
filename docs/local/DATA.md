@@ -1063,12 +1063,17 @@ The migration writes the client type's seventeen preset fields their kind,
 place and mark on every business that has the type, and
 `client_record_type()` writes them for every new one. The free slots have
 carried an index since 0009, whatever 20261208100000's header says.
-`record_types.shape_revision` starts at 1; each applied shape change raises it.
+A field's origin never changes (`field_defs_immutable` now names it).
+`record_types.shape_revision` starts at 1; each applied shape change raises it,
+and the trigger `record_types_shape_revision_steps` lets it rise only by one at a
+time, never fall.
 
 `field_choices` holds a choice field's options: a key (never changed, and what
 a record stores), a label (unique among the field's live options, ignoring case
 and surrounding spaces) and a position. An option is retired, naming who
-retired it, never deleted, and keeps labelling the values that hold it. Its
+retired it, never deleted, and keeps labelling the values that hold it; the
+retirement is final, and who retired it and when never change
+(`field_choices_retirement_is_final`). Its
 foreign key names the field and the field's kind (`field_kind`, held to
 `choice` by its check), so an option only ever points at a choice field of its own
 business, and a field holding options stays a choice. The application holds
