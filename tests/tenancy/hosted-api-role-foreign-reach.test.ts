@@ -155,6 +155,11 @@ describe.skipIf(serverUrl === undefined)('API-role reach through foreign data', 
       `${SERVER}; alter server R_srv owner to R`,
     ],
     [
+      'USAGE on a foreign server',
+      'that a role other than the migrating role owns, with its own USAGE revoked',
+      `${SERVER}; alter server R_srv owner to R; revoke all on foreign server R_srv from R`,
+    ],
+    [
       'USAGE on a foreign-data wrapper',
       'for a role that is not the migrating role, which may make its own server',
       `${SERVER}; grant usage on foreign data wrapper postgres_fdw to R`,
@@ -170,6 +175,14 @@ describe.skipIf(serverUrl === undefined)('API-role reach through foreign data', 
       `create schema R_s; create extension dblink schema R_s;
        revoke all on all functions in schema R_s from public;
        grant execute on all functions in schema R_s to R`,
+    ],
+    [
+      'a dblink routine a role other than the migrating role may run',
+      'owned by a role that is not the migrating role, with its own EXECUTE revoked',
+      `create schema R_s; create extension dblink schema R_s;
+       revoke all on all functions in schema R_s from public;
+       alter function R_s.dblink_connect(text) owner to R;
+       revoke all on function R_s.dblink_connect(text) from R`,
     ],
   ])('fails the check through %s, %s', async (route, _, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(
