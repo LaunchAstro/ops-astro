@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C local owner check: a contact invited, sent one mock invitation, accepted, its first password set through the reset route, reading only its own questionnaire"
+}
