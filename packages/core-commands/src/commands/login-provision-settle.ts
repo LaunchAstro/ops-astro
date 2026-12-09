@@ -23,14 +23,15 @@
 // `taken` after another settle stamped it changes nothing), the login's
 // person mapping is switched off, which releases this business's hold on the
 // address, and one audit event refuses `login.create` with
-// `LOGIN_HELD_ELSEWHERE`, as the business's worker, naming the login alone.
+// `LOGIN_HELD_ELSEWHERE`, as the business's worker, naming the login alone,
+// written by the envelope's one writer of a refused audit row.
 
 import { payloadDigest } from '../../../core-digest/src/index.ts';
 import type { BusinessId, Database, TenantQuery } from '../../../core-records/src/index.ts';
 import type { LoginProvider, SettleReport } from './access-end.ts';
 import type { ProviderAnswer } from './account-factor-provider.ts';
-import { writeAuditEvent } from './audit.ts';
 import { workerActor } from './conversation-lifecycle.ts';
+import { writeRefusedAuditEvent } from './envelope.ts';
 import { LOGIN_CREATE_OPERATION } from './invitation-accept.ts';
 
 /** The provider's one call a settle makes; `LoginProvider` carries it beside C58's and C59's. */
@@ -105,11 +106,10 @@ async function refuseHeld(tx: TenantQuery, loginId: string): Promise<void> {
       where business_id = $1 and login_id = $2 and active`,
     [tx.businessId, loginId],
   );
-  await writeAuditEvent(tx, {
+  await writeRefusedAuditEvent(tx, {
     actorId: await workerActor(tx),
     command: LOGIN_CREATE_OPERATION,
     operationId: `${LOGIN_CREATE_OPERATION}:${loginId}:held`,
-    outcome: 'refused',
     refusalCode: 'LOGIN_HELD_ELSEWHERE',
     subjectRecordId: loginId,
     payloadDigest: payloadDigest({ loginId }),
