@@ -65,6 +65,8 @@ export const STOP_CONTROLS: ReadonlySet<CommandName> = new Set<CommandName>([
   'task.purge',
   // #2123: stopping an upload, and removing what a failed completion left, never waits on the gate.
   'media.upload_abandon',
+  // Ending a client's login withdraws access and brings nothing in.
+  'client_login.revoke',
 ]);
 
 const GATE_FIXES: readonly string[] = [

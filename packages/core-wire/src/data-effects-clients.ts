@@ -41,4 +41,12 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...client('records', 'record_links', 'record_field_changes'),
     ...business('record_types', 'field_defs'),
   ]),
+  // A client's login: the invitation and its link admit an outsider (the gate's invitation
+  // class); ending it only withdraws access, so the gate never holds it.
+  'client_login.invite': { ...writing(business('invitations')), access: true },
+  'client_login.resend': { ...writing(business('invitations')), access: true },
+  'client_login.revoke': writing(
+    business('invitations', 'grants', 'delegations', 'actors', 'access_endings'),
+  ),
+  'client_login.get': READ,
 };

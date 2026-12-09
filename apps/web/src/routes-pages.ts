@@ -49,12 +49,12 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
-  // A team invitation's one-time link (C39-T): the token is in the fragment,
+  // An invitation's one-time link (C39-T, C39-C): the token is in the fragment,
   // so the address the registry matches is the page alone, with no sign-in.
   'agency:enrol': {
     namespace: 'agency',
     path: '/enrol/',
-    title: 'Join your team',
+    title: 'Accept your invitation',
     surface: 'none',
     authenticated: false,
   },

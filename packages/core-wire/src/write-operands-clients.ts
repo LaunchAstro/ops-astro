@@ -4,6 +4,10 @@
 // with the archive commands, #2209, to keep that file under the product line limit).
 
 export const CLIENT_OPERANDS = {
+  // A client's login: the client, and for a new login the contact it is for.
+  'client_login.invite': { clientId: 'id', contactRecordId: 'id' },
+  'client_login.resend': { clientId: 'id' },
+  'client_login.revoke': { clientId: 'id' },
   'client.create': { name: 'any' },
   'client.archive': { clientId: 'id' },
   'client.unarchive': { clientId: 'id' },

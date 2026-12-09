@@ -9,7 +9,8 @@
 // the worker ends it (`invitation-expiry.ts`), judged on the clock when the
 // list is read, not at its transaction's start, which may precede a wait. `sentAt` is the last delivery
 // the provider took. The enrolment tokens are never read: nothing here can
-// carry a token or its hash.
+// carry a token or its hash. A client's invitation is not the team's and is
+// not listed: `client_login.get` reads it, at its client.
 
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import type { InvitationListResult } from '../../../core-wire/src/index.ts';
@@ -39,7 +40,7 @@ export async function listInvitations(tx: TenantQuery): Promise<InvitationListRe
                 and a.state in ('accepted', 'delivered')) as "sentAt"
        from public.invitations i
        join public.people p on p.business_id = i.business_id and p.id = i.person_id
-      where i.business_id = $1
+      where i.business_id = $1 and i.client_id is null
       order by i.created_at desc, i.id`,
     [tx.businessId],
   );

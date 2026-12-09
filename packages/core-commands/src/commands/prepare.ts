@@ -725,7 +725,7 @@ async function coveringMap(
 
 /** OWNER-3 A: writes judged under revocations' access lock; exclusive where the handler takes it. */
 const ACCESS_LOCKERS =
-  /^(?:access\.(?:grant|grant_preset|revoke|end|reset_factor)|grant\.revoke|credential\.issue)$/u;
+  /^(?:access\.(?:grant|grant_preset|revoke|end|reset_factor)|grant\.revoke|credential\.issue|client_login\.revoke)$/u;
 
 /**
  * The door's grant and money step-up asked once more after the command's last

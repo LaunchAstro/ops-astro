@@ -936,7 +936,22 @@ naming it in `recordId`) are `record:write` asked at that client's party scope
 the same way, and then the person must be that client's contact or the write
 is `CONTACT_NOT_OF_THIS_CLIENT` with nothing written; the grant is asked first,
 so a caller holding nothing at a client learns nothing of its contacts. A
-contact is never given a login, a membership or a grant. A client's services
+contact is never given a membership, and a login only as a client's login
+(C39-C, below), which seats it with two grants at that client and nothing else.
+
+A client's login (C39-C): `client_login.invite`, `client_login.resend` and
+`client_login.revoke` are `access:share` asked at that client's party scope,
+a person's and never an agent's, so a teammate holding the key at one client
+gives that client's login alone. Accepting the invitation writes no
+membership: it issues two root grants to the person, `questionnaire:read` and
+`questionnaire:write` at that client's party scope, not delegable, given by
+the inviter, whose `access:share` at that client is asked again at the accept.
+The person stands as an external party (R4) on the read grant. Revoking ends
+every grant the person holds and every delegation they gave, turns off their
+acting identity and writes one access ending per login, as `access.end` does;
+it takes the access lock exclusively and asks the caller's key again after its
+last wait. A person who has held a client login is no longer a contact the
+invite reaches, so a later login for that client goes to another contact. A client's services
 (#2646: `record.link` and `record.unlink` naming the service in
 `serviceRecordId`) are asked at the client the same way, and then the service
 must be one of this business's or the write is `SERVICE_NOT_FOUND`; making a

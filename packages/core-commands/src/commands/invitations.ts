@@ -24,8 +24,8 @@
 // refused act is no act. Expiry is the business's worker's
 // (`invitation-expiry.ts`).
 //
-// An address already pending, or confirmed on a member of this business, is
-// refused: the inviter can see the team, so the answer tells them nothing new.
+// An address already pending, or confirmed on a member or a login of this
+// business, is refused: the inviter can see the team, so it tells them nothing.
 //
 // **One email, one login** (#1999 D3, `login-address.ts`): a create or a
 // resend takes the address's lock first in its own work and, last, refuses an
@@ -81,16 +81,21 @@ const notPending = (): HandlerOutcome =>
     ),
   );
 
-/** Pending, or confirmed on a person who is a member now. */
+/** Whether `address`, trimmed and lower-cased, is one email address an invitation may name. */
+export const validAddress = (address: string): boolean =>
+  address.length <= ADDRESS_MAX && ADDRESS.test(address);
+
+/** Pending, or confirmed on a person who is a member now or holds a login here. */
 async function addressTaken(tx: TenantQuery, address: string): Promise<boolean> {
   const [row] = await tx.query<{ taken: boolean }>(
     `select exists (select 1 from invitations
                      where business_id = $1 and address = $2 and state = 'pending')
          or exists (select 1 from person_identifiers p
-                      join memberships m on m.business_id = p.business_id
-                                        and m.person_id = p.person_id and m.active
                      where p.business_id = $1 and p.kind = 'email' and p.value = $2
-                       and p.review_state = 'confirmed') as taken`,
+                       and p.review_state = 'confirmed' and p.person_id in (
+                         select person_id from memberships where business_id = $1 and active
+                         union
+                         select person_id from person_logins where business_id = $1 and active)) as taken`,
     [tx.businessId, address],
   );
   return row?.taken === true;
@@ -106,9 +111,7 @@ async function create(
   if (name === '' || name.length > NAME_MAX) {
     return invalid('name', `Send the person's name, 1 to ${String(NAME_MAX)} characters.`);
   }
-  if (address.length > ADDRESS_MAX || !ADDRESS.test(address)) {
-    return invalid('email', 'Send one email address.');
-  }
+  if (!validAddress(address)) return invalid('email', 'Send one email address.');
   if (!ROLES.has(request.role)) return invalid('role', 'Send member or admin.');
   await lockLoginAddress(tx, address);
   const unmanaged = request.role === ADMIN_ROLE ? await notManager(tx, context) : undefined;
@@ -169,21 +172,21 @@ async function liveNow(tx: TenantQuery, id: string): Promise<boolean> {
 async function addressOf(tx: TenantQuery, id: string): Promise<string | undefined> {
   if (!isUuid(id)) return undefined;
   const [row] = await tx.query<{ address: string }>(
-    'select address from invitations where business_id = $1 and id = $2',
+    'select address from invitations where business_id = $1 and id = $2 and client_id is null',
     [tx.businessId, id],
   );
   return row?.address;
 }
 
 /**
- * The invitation, locked; another business's and an unissued id are one answer. Whether it is
- * live is read by a second statement once the lock is held.
+ * The team invitation, locked; another business's, a client's and an unissued id are one
+ * answer. Whether it is live is read by a second statement once the lock is held.
  */
 async function locked(tx: TenantQuery, id: string): Promise<Pending | undefined> {
   if (!isUuid(id)) return undefined;
   const [row] = await tx.query<Omit<Pending, 'live'>>(
     `select id, address, role_key, state from invitations
-      where business_id = $1 and id = $2 for update`,
+      where business_id = $1 and id = $2 and client_id is null for update`,
     [tx.businessId, id],
   );
   if (row === undefined) return undefined;

@@ -4153,6 +4153,42 @@ notCarried }`, the counts of answers moved and left behind, never an answer.
 recordId, answers }` for each release the client's answers were moved on from,
   as they stood when moved.
 
+### A client's login (C39-C)
+
+A teammate gives one contact of a client a login to that client's
+questionnaire. Each act is `access:share` asked at that client's party scope,
+a person's and never an agent's (`DELEGATION_EXCLUDES_OPERATION`); a caller
+without the key there is `SCOPE_NOT_GRANTED` 403 whatever id it sends. A
+client has at most one live login or invitation, so each act names the client.
+
+- `client_login.invite` takes `{ operationId, clientId, contactRecordId }`:
+  an invitation to the address on that contact's card, bound to the client and
+  that address, for 7 days, mailed through the invitation send. It answers `{
+invitationId, clientId, state: 'pending' }`. Refused: a client of another
+  business or none, or a person who is not a live contact of it (a teammate, a
+  person who has held a login), `NOT_FOUND` 404; a card with no address
+  `FIELD_VALUE_INVALID` 422; an archived client `CLIENT_ARCHIVED` 409; a client
+  with a live login or invitation `CLIENT_LOGIN_TAKEN` 409; an address with any
+  login or pending invitation, in this business or another,
+  `LOGIN_HELD_ELSEWHERE` 409; a card changed meanwhile `TRANSITION_NOT_PERMITTED` 409. Classed `invitation`: the first-client gate stands in front of it.
+- `client_login.resend` takes `{ operationId, clientId }`: the pending
+  invitation's 7 days start again and a new link is mailed; the older one
+  dies. Classed `invitation`. Nothing pending is `TRANSITION_NOT_PERMITTED`.
+- `client_login.revoke` takes `{ operationId, clientId }`: a pending
+  invitation is revoked and its link dies; an accepted one's login ends as
+  `access.end` ends a person's access, answering `{ invitationId, clientId,
+state: 'ended', endingIds, grantsRevoked }`; the person's next request is
+  `AUTH_ACCESS_ENDED`. Never held by the gate; an archived client's login can be
+  ended.
+- `client_login.get` takes `{ clientId }` and answers `{ login: { clientId,
+state, personId, name, expiresAt } }`, `state` one of `none`, `pending` (with
+  when it lapses) or `active`; never an address or a link. A person with a
+  login is not in the client's contacts list, so this names them.
+- The link is accepted on the enrolment page (`POST /api/enrol`), which
+  answers `{ accepted: true, for: 'client' }` for a client's invitation. The
+  team's `invitation.resend` and `invitation.revoke` answer `NOT_FOUND` for a
+  client's invitation, and `invitation.list` does not list one.
+
 ### Ending a person's access (C58)
 
 `access.end` takes `{ operationId, holderId }` under `access:manage`, never an

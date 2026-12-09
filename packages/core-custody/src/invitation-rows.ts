@@ -42,6 +42,15 @@ export async function liveNow(tx: TenantQuery, invitationId: string): Promise<bo
 }
 
 /**
+ * True of an invitation row aliased `i` whose send the first-client gate lets go: a team
+ * invitation always, a client's only while the installation is made-up or its gate is closed (no
+ * open item). It fails closed: an installation the readiness function cannot read sends none.
+ */
+export const GATE_LETS_SEND = `(i.client_id is null or coalesce(
+     (select r.mode = 'made-up' or (r.mode = 'real' and cardinality(r.open_items) = 0)
+        from public.first_client_readiness() r), false))`;
+
+/**
  * Why a reserved email may not go now, or undefined, judged just before custody is asked. The
  * invitation's lock ended with the reservation's transaction, so this read is the point a revoke,
  * an acceptance or the expiry is ordered against: one committed before it sends nothing, one after
@@ -57,7 +66,8 @@ export async function undispatchable(
     businessId,
     async (tx) =>
       await tx.query<{ live: boolean }>(
-        `select state = 'pending' and expires_at > clock_timestamp() as live from invitations
+        `select state = 'pending' and expires_at > clock_timestamp() and ${GATE_LETS_SEND} as live
+           from invitations i
           where business_id = $1 and id = $2`,
         [tx.businessId, invitationId],
       ),
