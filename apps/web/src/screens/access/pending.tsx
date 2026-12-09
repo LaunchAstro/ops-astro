@@ -4,7 +4,7 @@
 // sent: ending a person's access (`access.end`), removing one grant
 // (`access.revoke`) and revoking an agent's delegation (`delegation.revoke`).
 // The confirmations stay open across a move between the members list and a
-// person's page; one whose delegation a reread no longer lists closes.
+// person's page; one whose grant or delegation a reread no longer lists closes.
 
 import { useState, type ReactElement } from 'react';
 import type { AccessReadResult, PersonView } from '../../../../../packages/core-wire/src/index.ts';
@@ -13,6 +13,12 @@ import type { Act, Send } from './use-act.tsx';
 import { keyWords } from './words.ts';
 
 type Agent = AccessReadResult['agents'][number];
+
+/** Whether the read still lists a grant, on a team member or a client login. */
+const listsGrant = (result: AccessReadResult, grantId: string): boolean =>
+  [...result.team, ...result.clients].some((person) =>
+    person.grants.some((grant) => grant.grantId === grantId),
+  );
 
 /** Revoking an agent's delegation, sent once its confirmation is pressed. */
 function usePendingDelegation(send: Send, act: Act) {
@@ -63,7 +69,8 @@ export function usePending(send: Send, act: Act) {
   const confirmations = (result: AccessReadResult): ReactElement => (
     <>
       {delegation.confirmation(result)}
-      {revoking === null ? null : (
+      {/* A confirmation whose grant a reread no longer lists closes: it would name a gone grant. */}
+      {revoking === null || !listsGrant(result, revoking.grant.grantId) ? null : (
         <ConfirmRevokeGrant
           revoking={revoking}
           result={result}

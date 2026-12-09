@@ -189,6 +189,15 @@ function MembersForms(props: {
   );
 }
 
+/** Which page is open; any business switch shows the members list, even one undone before its read answers. */
+function useShowing(business: string) {
+  const [showing, setShowing] = useState<Showing>({ business: '', kind: 'members', id: '' });
+  useEffect(() => {
+    setShowing({ business, kind: 'members', id: '' });
+  }, [business]);
+  return [showing, setShowing] as const;
+}
+
 export function AccessScreen(props: AccessScreenProps): ReactElement {
   const { client, grantKey } = props;
   const { state, reload } = useRead<AccessReadResult>({
@@ -203,7 +212,7 @@ export function AccessScreen(props: AccessScreenProps): ReactElement {
   });
   const lists = useAct(reload);
   const invites = useAct(reload);
-  const [showing, setShowing] = useState<Showing>({ business: '', kind: 'members', id: '' });
+  const [showing, setShowing] = useShowing(client.businessKey);
   // The invitation and agent credential sections belong to the members list, not a person's page.
   const onMembers = showing.kind === 'members' || showing.business !== client.businessKey;
   // The top bar names the page; the body is the page kit's sections (PAGE-MAP SH-40 to 44).

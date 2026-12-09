@@ -54,32 +54,44 @@ export function MayDo(props: {
         Nothing yet.
       </p>
     );
+  // A place is its scope, not its name: two clients of one name stay two places.
   const places = new Map<string, (AccessPermission & { readonly stepUp?: boolean })[]>();
   for (const each of props.permissions) {
-    const place = scopeWords(each.scope, props.clients);
+    const place = `${each.scope.kind} ${each.scope.id ?? ''}`;
     places.set(place, [...(places.get(place) ?? []), each]);
   }
   return (
     <ul className="stack" data-access="may-do">
-      {[...places].map(([place, held]) => (
-        <li key={place}>
-          <strong>{place.charAt(0).toUpperCase() + place.slice(1)}</strong>
-          <ul>
-            {accessWords(held).map((line) => {
-              const stepUp = held.some(
-                (x) => x.collection === line.collection && x.stepUp === true,
-              );
-              return (
-                <li key={line.collection}>
-                  {line.words}
-                  {stepUp && props.stepUpWords !== undefined ? `, ${props.stepUpWords}` : ''}{' '}
-                  <Codes codes={line.codes} />
-                </li>
-              );
-            })}
-          </ul>
-        </li>
+      {[...places].map(([key, held]) => (
+        <Place key={key} held={held} clients={props.clients} stepUpWords={props.stepUpWords} />
       ))}
     </ul>
+  );
+}
+
+/** One place someone may act, named in words, with what they may do there. */
+function Place(props: {
+  readonly held: readonly (AccessPermission & { readonly stepUp?: boolean })[];
+  readonly clients: readonly ClientView[];
+  readonly stepUpWords: string | undefined;
+}): ReactElement {
+  const { held } = props;
+  const place = held[0] === undefined ? '' : scopeWords(held[0].scope, props.clients);
+  return (
+    <li>
+      <strong>{place.charAt(0).toUpperCase() + place.slice(1)}</strong>
+      <ul>
+        {accessWords(held).map((line) => {
+          const stepUp = held.some((x) => x.collection === line.collection && x.stepUp === true);
+          return (
+            <li key={line.collection}>
+              {line.words}
+              {stepUp && props.stepUpWords !== undefined ? `, ${props.stepUpWords}` : ''}{' '}
+              <Codes codes={line.codes} />
+            </li>
+          );
+        })}
+      </ul>
+    </li>
   );
 }

@@ -23,40 +23,56 @@ import { keyWords, STEP_UP_WORDS } from './words.ts';
 type Person = AccessReadResult['team'][number];
 type Agent = AccessReadResult['agents'][number];
 
+/** One place a policy applies to: keyed by its scope id, so two clients of one name stay two. */
+interface Place {
+  readonly key: string;
+  readonly name: string;
+}
+
 /** One policy: a scope, what it applies to, and the grants behind it. */
 interface Policy {
   readonly id: string;
   readonly scope: string;
-  readonly appliesTo: readonly string[];
+  readonly appliesTo: readonly Place[];
   readonly grants: readonly AccessGrant[];
 }
 
 const keysOf = (grants: readonly AccessGrant[]): string =>
   [...new Set(grants.map((each) => `${each.collection}:${each.action}`))].toSorted().join(' ');
 
-/** A person's grants as policies: the whole business, clients holding the same keys, records. */
+/** Grants of one scope kind, by the id of the client or record each is over, in read order. */
+function byScope(grants: readonly AccessGrant[], kind: string): ReadonlyMap<string, AccessGrant[]> {
+  const by = new Map<string, AccessGrant[]>();
+  for (const each of grants)
+    if (each.scope.kind === kind) {
+      const id = each.scope.id ?? '';
+      by.set(id, [...(by.get(id) ?? []), each]);
+    }
+  return by;
+}
+
+/** A person's grants as policies: the whole business, clients holding the same keys, each record. */
 export function policiesOf(
   grants: readonly AccessGrant[],
   clients: readonly ClientView[],
 ): readonly Policy[] {
   const whole = grants.filter((each) => each.scope.kind === 'business');
-  const records = grants.filter((each) => each.scope.kind === 'record');
-  const byClient = new Map<string | null, AccessGrant[]>();
-  for (const each of grants.filter((grant) => grant.scope.kind === 'party'))
-    byClient.set(each.scope.id, [...(byClient.get(each.scope.id) ?? []), each]);
+  const byClient = byScope(grants, 'party');
   const byKeys = new Map<string, AccessGrant[]>();
   for (const held of byClient.values())
     byKeys.set(keysOf(held), [...(byKeys.get(keysOf(held)) ?? []), ...held]);
-  const named = (held: readonly AccessGrant[]): readonly string[] => [
-    ...new Set(held.map((each) => scopeWords(each.scope, clients))),
-  ];
+  const named = (held: readonly AccessGrant[]): readonly Place[] =>
+    [...byScope(held, 'party').keys()].map((id) => ({
+      key: id,
+      name: scopeWords({ kind: 'party', id }, clients),
+    }));
   return [
     ...(whole.length > 0
       ? [
           {
             id: 'business',
             scope: 'Whole business',
-            appliesTo: ['All of the business'],
+            appliesTo: [{ key: 'business', name: 'All of the business' }],
             grants: whole,
           },
         ]
@@ -68,9 +84,13 @@ export function policiesOf(
       appliesTo: named(held),
       grants: held,
     })),
-    ...(records.length > 0
-      ? [{ id: 'records', scope: 'One record', appliesTo: ['One record each'], grants: records }]
-      : []),
+    // Each record is its own policy: its grants are that record's alone.
+    ...[...byScope(grants, 'record')].map(([id, held]) => ({
+      id: `record ${id}`,
+      scope: 'One record',
+      appliesTo: [{ key: id, name: 'One record' }],
+      grants: held,
+    })),
   ];
 }
 
@@ -112,9 +132,9 @@ function PolicyRow(props: {
         <strong>{policy.scope}</strong>
       </td>
       <td>
-        {policy.appliesTo.map((name) => (
-          <span key={name} data-applies-to>
-            <Chip>{name}</Chip>
+        {policy.appliesTo.map((place) => (
+          <span key={place.key} data-applies-to>
+            <Chip>{place.name}</Chip>
           </span>
         ))}
       </td>
