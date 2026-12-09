@@ -127,13 +127,15 @@ export const linksOf = async (accepted: Accepted): Promise<number> =>
 export const tokensOf = async (
   accepted: Accepted,
 ): Promise<readonly { hours: number; spent: boolean; hash: string }[]> =>
-  await w.db.admin.execute<{ hours: number; spent: boolean; hash: string }>(
-    `select extract(epoch from expires_at - created_at)::int / 3600 as hours,
-            spent_at is not null as spent, token_hash as hash
-       from password_reset_tokens where login_id = $1 and link_id is not null
-      order by created_at`,
-    [accepted.login],
-  );
+  (
+    await w.db.admin.execute<{ hours: number; spent: boolean; hash: string }>(
+      `select extract(epoch from expires_at - created_at)::int / 3600 as hours,
+              spent_at is not null as spent, token_hash as hash
+         from password_reset_tokens where login_id = $1 and link_id is not null
+        order by created_at`,
+      [accepted.login],
+    )
+  ).map((row) => ({ hours: row.hours, spent: row.spent, hash: row.hash }));
 
 /** The states the attempts on a login's links went through, in order. */
 export const attemptsOf = async (accepted: Accepted): Promise<readonly string[]> =>

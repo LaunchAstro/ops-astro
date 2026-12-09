@@ -9,8 +9,9 @@
 //    definer function that answers the business and the token's id, and only
 //    for a hash exactly one business holds (`password_reset_token_find`). The
 //    token is then read in its own business: live only while unspent and
-//    inside its 30 minutes. Every other token, an unknown one among them, is
-//    one answer: `RESET_LINK_INVALID`.
+//    inside its life (a reset link's 30 minutes, an invited login's first
+//    link's 72 hours, `first_password_links`). Every other token, an unknown
+//    one among them, is one answer: `RESET_LINK_INVALID`.
 // 2. Where the token's login stands, business by business. A login mapped in
 //    none of the deployment's businesses is `RESET_LINK_INVALID` too.
 // 3. A login with a live verified second factor, in any business, cannot
@@ -22,9 +23,11 @@
 //    That admission is read here, before the locks, and not again: a person
 //    deactivated there between this read and the spend still resets, a
 //    decided risk (deactivation takes no lock the reset could share).
-// 4. Spend it, in one transaction: under C59's login lock, which a factor's
-//    verification takes too, then the token row's lock, the token is read
-//    again (spent or past its life is `RESET_LINK_INVALID`) and so is the
+// 4. Spend it, in one transaction: under the business's access lock, shared,
+//    then C59's login lock, which a factor's verification takes too, then the
+//    token row's lock, the token is read again (spent or past its life is
+//    `RESET_LINK_INVALID`, and so is a login an access ending names: an
+//    ending committed first refuses it, one started after waits) and so is the
 //    login's factor (one verified meanwhile is `RESET_NEEDS_SUPPORT`, nothing
 //    spent). Then every live token of the login is spent and the reset's
 //    window opens (20261005144947): every session of the login, in every
@@ -48,6 +51,7 @@
 import { createHash } from 'node:crypto';
 import {
   holdSubjectEnding,
+  lockAccess,
   lockLoginFactors,
   loginHasVerifiedFactor,
   NO_ASSURANCE,
@@ -172,16 +176,22 @@ async function spend(
   tx: TenantQuery,
   found: Found,
 ): Promise<{ readonly window: string } | 'invalid' | 'factored'> {
+  // The access lock first, shared, as every write judging who may act: an ending holds it
+  // exclusive, so one committed before this read refuses the token and one after it waits.
+  await lockAccess(tx, 'shared');
   await lockLoginFactors(tx, found.subject);
   const [held] = await tx.query<{ login_id: string }>(
     `select login_id from password_reset_tokens where business_id = $1 and id = $2 for update`,
     [tx.businessId, found.tokenId],
   );
   if (held === undefined) return 'invalid';
-  // Read once the lock is held, at that moment, not when the wait began.
+  // Read once the locks are held, at that moment, not when the wait began; a
+  // login an access ending names is refused too.
   const [state] = await tx.query<{ live: boolean }>(
-    `select spent_at is null and expires_at > clock_timestamp() as live
-       from password_reset_tokens where business_id = $1 and id = $2`,
+    `select t.spent_at is null and t.expires_at > clock_timestamp()
+            and not exists (select 1 from access_endings e
+                             where e.business_id = t.business_id and e.login_id = t.login_id) as live
+       from password_reset_tokens t where t.business_id = $1 and t.id = $2`,
     [tx.businessId, found.tokenId],
   );
   if (state?.live !== true) return 'invalid';

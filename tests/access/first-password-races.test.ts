@@ -74,13 +74,11 @@ async function holding(business: string, sql: string, values: unknown[]) {
   };
 }
 
-/** The owed link's row held `for update`. */
+/** The owed link held as a send's ask holds it: its provision's row, `for update`. */
 const holdingLink = async (accepted: Accepted) =>
-  await holding(
-    accepted.business,
-    'select id from first_password_links where provision_id = $1 for update',
-    [accepted.provision],
-  );
+  await holding(accepted.business, 'select id from login_provisions where id = $1 for update', [
+    accepted.provision,
+  ]);
 
 /** The business's audit chain held, as its trigger takes it. */
 const holdingChain = async (business: string) =>
@@ -176,11 +174,16 @@ describe.skipIf(noDatabase)('the first-password link under concurrency', () => {
     const team = await teamAccepted();
     await made(team);
     const link = await holdingLink(team);
-    const passing = pass(worker);
-    await expect.poll(async () => await waitingOn('first_password_links')).toBe(true);
-    expect(await ended(team)).toBe('applied');
-    await link.release();
-    expect(await passing).toStrictEqual({ ok: true, emails: 0 });
+    const unit = connect(w.db.appUrl);
+    try {
+      const passing = pass(worker, w.alpha, unit);
+      await expect.poll(async () => await waitingOn('first_password_links')).toBe(true);
+      expect(await ended(team)).toBe('applied');
+      await link.release();
+      expect(await passing).toStrictEqual({ ok: true, emails: 0 });
+    } finally {
+      await unit.close();
+    }
     expect(await tokensOf(team)).toStrictEqual([]);
   });
 
@@ -228,12 +231,18 @@ describe.skipIf(noDatabase)('the first-password link under concurrency', () => {
         return await w.custody.dispatch(ref, request, onPiece, held, handoff);
       },
     };
-    expect(
-      await deliverOwedPasswordLinks(w.db.app, w.alpha, worker, {
-        ...timing(),
-        broker: { ...w.broker, custody },
-      }),
-    ).toStrictEqual({ ok: true, emails: 1 });
+    // The mail unit on its own connection, so the ending waits on the lock alone.
+    const unit = connect(w.db.appUrl);
+    try {
+      expect(
+        await deliverOwedPasswordLinks(unit, w.alpha, worker, {
+          ...timing(),
+          broker: { ...w.broker, custody },
+        }),
+      ).toStrictEqual({ ok: true, emails: 1 });
+    } finally {
+      await unit.close();
+    }
     expect(await ending).toBe('applied');
     const { token } = passwordLinkIn(heardFor(team.address, from)[0]);
     expect(await setWith(token)).toStrictEqual({

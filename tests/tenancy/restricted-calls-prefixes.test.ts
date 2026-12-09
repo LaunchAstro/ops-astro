@@ -744,6 +744,9 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     state: 'asked',
   },
   'public.login_provisions': { invitation_id: randomUUID(), login_id: randomUUID() },
+  // Nothing on the journey makes a login, so none owes a first-password link.
+  'public.first_password_links': { provision_id: randomUUID(), login_id: randomUUID() },
+  'public.first_password_link_attempts': { token_id: randomUUID(), state: 'asked' },
   // C40B: nothing on the journey asks for a password reset.
   'public.password_reset_tokens': {
     login_id: randomUUID(),

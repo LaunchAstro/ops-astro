@@ -21,3 +21,16 @@ export const HELD_ELSEWHERE: readonly string[] = [
   'RESTORE_STORE_URL',
   'RESTORE_KEY_FILE',
 ];
+
+/**
+ * The password route's switch, which only the API server's `main()` reads: setting a password
+ * needs the provider's service key, which the hosted function never holds. Why the function
+ * refuses it, when it is set.
+ */
+export function passwordSetRefused(
+  settings: Readonly<Record<string, string | undefined>>,
+): string | undefined {
+  return (settings['PASSWORD_SET'] ?? '') === ''
+    ? undefined
+    : "PASSWORD_SET is the API server's: the function never holds the provider's service key.";
+}

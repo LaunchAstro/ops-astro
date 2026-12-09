@@ -16,6 +16,7 @@ import { Hono } from 'hono';
 import { afterAll, beforeAll } from 'vitest';
 import { mountPasswordSet, PASSWORD_SET_PATH } from '../../apps/api/password-set.ts';
 import type { Custody } from '../../packages/core-custody/src/index.ts';
+import { connect, type Database } from '../../packages/core-records/src/index.ts';
 import { brokerFor } from '../api/c40-password-set-broker.ts';
 import { noDatabase, w } from './c39-c-world.ts';
 
@@ -27,6 +28,8 @@ let provider: Server | undefined;
 let custody: Custody | undefined;
 let folder = '';
 let route: Hono | undefined;
+/** The route's own connection, so a case holding the world's waits on locks, never on it. */
+let routeDb: Database | undefined;
 
 /** Mount the route over the world's two businesses for this file. */
 export function usePasswordRoute(): void {
@@ -53,7 +56,8 @@ export function usePasswordRoute(): void {
     const held = await brokerFor(origin, `servicekey-${randomBytes(18).toString('hex')}`, folder);
     custody = held.custody;
     route = new Hono();
-    mountPasswordSet(route, w.db.app, {
+    routeDb = connect(w.db.appUrl);
+    mountPasswordSet(route, routeDb, {
       businesses: async () => await Promise.resolve([w.alpha, w.bravo]),
       broker: held.broker,
     });
@@ -66,6 +70,7 @@ export function usePasswordRoute(): void {
       else provider.close(() => resolve());
     });
     await custody?.stop();
+    await routeDb?.close();
     if (folder !== '') rmSync(folder, { recursive: true, force: true });
   });
 }

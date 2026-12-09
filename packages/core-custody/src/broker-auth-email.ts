@@ -24,6 +24,8 @@
 // - Every other action (a reset, a magic link, an address change, a
 //   reauthentication, a sign-up) has no delivery attempt to carry it yet,
 //   so nothing is sent: no mail without its attempt (C40 brings the reset's).
+//   An invited login's first-password link never comes through here: the
+//   mail unit mails it with a token of our own (`broker-password-link.ts`).
 //
 // The answer is `SENT` or `NOT_SENT`, and the route answers both alike.
 

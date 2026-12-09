@@ -256,10 +256,23 @@ async function invitationsInFlight(tx: TenantQuery, boundMs: number): Promise<nu
   return flight?.n ?? 0;
 }
 
+/** First-password mails asked and not yet answered, inside the bound, as invitations' are. */
+async function passwordLinksInFlight(tx: TenantQuery, boundMs: number): Promise<number> {
+  const [flight] = await tx.query<{ readonly n: number }>(
+    `select count(*)::int as n
+       from (select distinct on (token_id) state from public.first_password_link_attempts
+              where business_id = $1 and ${INSIDE_BOUND}
+              order by token_id, observed_seq desc) last
+      where last.state = 'asked'`,
+    [tx.businessId, boundMs],
+  );
+  return flight?.n ?? 0;
+}
+
 /**
  * The catalogued concurrency, as one durable limit over every email the
- * broker sends through the provider, an inbox item's and an invitation's
- * alike: an ask counts until its outcome is kept, or until custody's timeout
+ * broker sends through the provider, an inbox item's, an invitation's and a
+ * first-password link's alike: an ask counts until its outcome is kept, or until custody's timeout
  * and the grace have passed. Checked under the limit's lock just before
  * `asked` is written, so a refusal writes nothing.
  */
@@ -271,7 +284,9 @@ export function roomFor(tx: TenantQuery, operation: ModelOperation): Room {
     name: `email:${operation.key}`,
     limit: operation.concurrency,
     count: async (q: TenantQuery) =>
-      (await inboxInFlight(q, boundMs)) + (await invitationsInFlight(q, boundMs)),
+      (await inboxInFlight(q, boundMs)) +
+      (await invitationsInFlight(q, boundMs)) +
+      (await passwordLinksInFlight(q, boundMs)),
   };
   return async () => await hasRoom(tx, [limit]);
 }

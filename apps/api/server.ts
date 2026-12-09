@@ -107,6 +107,7 @@ import { carriedAnswers } from './model-carriage.ts';
 import { mailDeliverySettings, startMailDelivery } from './mail-delivery.ts';
 import { mountEnrolment } from './enrolment.ts';
 import { mountPasswordSet, type PasswordSetOptions } from './password-set.ts';
+import { passwordSetSettings, startPasswordSet } from './password-set-settings.ts';
 import { startTraceExporter, traceExportSettings } from './trace-exporter.ts';
 import { startConversationSweeper } from './conversation-sweeper.ts';
 import { startOccurrenceSweeper } from './occurrence-sweeper.ts';
@@ -649,6 +650,14 @@ async function main(): Promise<void> {
     console.error(`api: ${(error as Error).message}`);
     process.exit(1);
   }
+  // The password-set route, mounted only with `PASSWORD_SET=on`: its custody
+  // holds the provider's service key for the issuer alone, and starts before
+  // the port is bound; a bad setting stops the server, naming the setting.
+  const passwordConfig = passwordSetSettings(environment);
+  if (passwordConfig.kind === 'invalid') {
+    console.error(`api: ${passwordConfig.problem}`);
+    process.exit(1);
+  }
   // AW-07b: the provider's delivery hook, mounted only with a hook secret in
   // the provider's form; a malformed one stops the server, naming the setting.
   const hookConfig = mailHookSettings(environment);
@@ -659,6 +668,11 @@ async function main(): Promise<void> {
   // The hook's events land over the businesses restart recovery resolves, set
   // below before the port is bound.
   let hookBusinesses: readonly BusinessId[] = [];
+  const passwords =
+    passwordConfig.kind === 'on'
+      ? await startPasswordSet(passwordConfig, async () => await Promise.resolve(hookBusinesses))
+      : undefined;
+  console.log(`api: password set ${passwords === undefined ? 'not mounted' : 'mounted'}`);
 
   // Wiring only: nothing here runs a statement or binds a port, so building it
   // before recovery changes nothing recovery sees, and recovery resolves its
@@ -692,6 +706,7 @@ async function main(): Promise<void> {
           },
         }
       : {}),
+    ...(passwords === undefined ? {} : { passwordSet: passwords.passwordSet }),
   });
   console.log(`api: email hook ${hookConfig.kind === 'configured' ? 'mounted' : 'not mounted'}`);
 
@@ -710,7 +725,13 @@ async function main(): Promise<void> {
   const recovered = await withRuntimeKeys(keys, recovery);
   if (!recovered.ok) {
     console.error(`api: ${recovered.problem}`);
-    await Promise.allSettled([database.close(), admin.close(), topics.close(), broker?.stop()]);
+    await Promise.allSettled([
+      database.close(),
+      admin.close(),
+      topics.close(),
+      broker?.stop(),
+      passwords?.stop(),
+    ]);
     process.exit(1);
   }
   for (const business of recovered.businesses) console.log(describeRecovered(business));
@@ -786,7 +807,9 @@ async function main(): Promise<void> {
       tracer: tracer?.stop,
       database: async () => await database.close(),
       admin: async () => await admin.close(),
-      broker: broker?.stop,
+      broker: async () => {
+        await Promise.all([broker?.stop(), passwords?.stop()]);
+      },
     });
     void shutDown(...stages).then(() => process.exit(0));
   };

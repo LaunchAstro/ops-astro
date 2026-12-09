@@ -58,6 +58,15 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: false,
   },
+  // An invited login's first-password link: the token is in the fragment, so
+  // the address the registry matches is the page alone, with no sign-in.
+  'agency:password': {
+    namespace: 'agency',
+    path: '/password/',
+    title: 'Set your password',
+    surface: 'none',
+    authenticated: false,
+  },
   // The Review workspace (C35, #2105): one review, under the projects' Reviews page. The
   // manifest's row keeps it out of the rail; the Projects section is lit for it.
   'agency:review-workspace': {

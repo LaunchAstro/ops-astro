@@ -90,7 +90,7 @@ import {
   registerEffectLookup,
   SWEEP_INTERVAL_MS,
 } from './recovery-entry.ts';
-import { HELD_ELSEWHERE } from './held-elsewhere.ts';
+import { HELD_ELSEWHERE, passwordSetRefused } from './held-elsewhere.ts';
 import { adminConnections, composeApi, withLive } from './server.ts';
 
 type Settings = Readonly<Record<string, string | undefined>>;
@@ -104,7 +104,7 @@ const HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9]
  * naming the setting and never its value, so the function does not start.
  */
 export function createFunctionHandler(settings: Settings): (request: Request) => Promise<Response> {
-  const seam = crashSeamProblem(settings);
+  const seam = crashSeamProblem(settings) ?? passwordSetRefused(settings);
   if (seam !== undefined) throw new Error(seam);
   const required = (name: string): string => {
     const value = settings[name];

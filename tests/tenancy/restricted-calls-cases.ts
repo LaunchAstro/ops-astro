@@ -109,6 +109,8 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['siu', 'inbox_items'],
   // C39-T (20261005154858, 20261013053949): attempt, token and owed login, written once.
   ['si', 'enrolment_tokens invitation_delivery_attempts login_provisions'],
+  // An invited login's first-password link and each attempt to mail it, written once.
+  ['si', 'first_password_link_attempts first_password_links'],
   ['siu', 'invitations'],
   ['siu', 'actor_logins attempts budget_caps business_settings delegations gates grants'],
   ['siu', 'planned_steps proposal_lineages proposal_versions task_launches'],
