@@ -78,6 +78,12 @@ const SCHEMA_RULES: readonly SchemaRule[] = [
   },
   {
     table: 'field_choices',
+    constraint: 'field_choices_field_kind_is_choice',
+    definition: "CHECK ((field_kind = 'choice'::text))",
+    rule: 'an option names its field and that field is a choice',
+  },
+  {
+    table: 'field_choices',
     constraint: 'field_choices_retirement_is_whole',
     definition: 'CHECK (((retired_at IS NULL) = (retired_by_actor_id IS NULL)))',
     rule: 'a retired option names who retired it',
@@ -94,30 +100,13 @@ async function schemaRules(read: Read): Promise<readonly Finding[]> {
         and t.relname in ('field_defs', 'field_choices')`,
   );
   const byName = new Map(rows.map((row) => [row.name, row.definition]));
-  const findings: Finding[] = SCHEMA_RULES.filter(
+  return SCHEMA_RULES.filter(
     (each) => byName.get(`${each.table}.${each.constraint}`) !== each.definition,
   ).map((each) => ({
     rule: each.rule,
     object: `${each.table}.${each.constraint}`,
     detail: `the schema no longer holds ${each.definition} as a validated constraint`,
   }));
-  // The key's third column only means "a choice" while nothing can write it.
-  const [kind] = await read<{ readonly generated: string; readonly expression: string | null }>(
-    `select a.attgenerated::text as generated, pg_get_expr(d.adbin, d.adrelid) as expression
-       from pg_attribute a
-       left join pg_attrdef d on d.adrelid = a.attrelid and d.adnum = a.attnum
-      where a.attrelid = to_regclass('public.field_choices') and a.attname = 'field_kind'
-        and not a.attisdropped`,
-  );
-  if (kind?.generated !== 's' || kind.expression !== "'choice'::text") {
-    findings.push({
-      rule: 'an option names its field and that field is a choice',
-      object: 'field_choices.field_kind',
-      detail:
-        "the column is not generated always as 'choice', so an option could name another kind",
-    });
-  }
-  return findings;
 }
 
 /** An expression as the tenancy set compares it: lower case, spaces collapsed, none inside brackets. */

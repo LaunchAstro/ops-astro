@@ -96,16 +96,16 @@ alter table public.record_types
 -- 3. Choice options.
 -- ---------------------------------------------------------------------------
 
--- `field_kind` is always 'choice' and exists for the foreign key: it is the
--- half that refuses an option on a text, date or any other field, in the
--- schema, where a second entry point cannot forget it. The foreign key's
--- share lock on the field also orders an option insert against a concurrent
--- change of that field's kind.
+-- `field_kind` is always 'choice' (its check) and exists for the foreign key:
+-- it is the half that refuses an option on a text, date or any other field,
+-- in the schema, where a second entry point cannot forget it. The foreign
+-- key's share lock on the field also orders an option insert against a
+-- concurrent change of that field's kind.
 create table public.field_choices (
   business_id         uuid        not null,
   id                  uuid        not null default gen_random_uuid(),
   field_def_id        uuid        not null,
-  field_kind          text        not null generated always as ('choice') stored,
+  field_kind          text        not null default 'choice',
   key                 text        not null,
   label               text        not null,
   position            integer     not null,
@@ -120,6 +120,7 @@ create table public.field_choices (
     references public.field_defs (business_id, id, kind),
   constraint field_choices_retired_by_fkey foreign key (business_id, retired_by_actor_id)
     references public.actors (business_id, id),
+  constraint field_choices_field_kind_is_choice check (field_kind = 'choice'),
   constraint field_choices_key_shape check (key ~ '^[a-z][a-z0-9_]{0,62}$'),
   constraint field_choices_label_present check (length(btrim(label)) > 0),
   constraint field_choices_retirement_is_whole
