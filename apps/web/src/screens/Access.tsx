@@ -2,12 +2,16 @@
 //
 // `/settings/access/`: Settings ▸ Access (C32), and C58's act on it.
 //
-// Team, Clients and Agents come from one read, `access.read`, which is one
-// list of people underneath all three (RC-22): this screen keeps no people list
-// of its own. Each row shows what the grant check would allow that person now,
-// over the whole business, one client or one record, and names a client only
-// from the read's own client records. A scope the read does not list is said
-// as that, never by its identifier.
+// The members list and each person's or agent's page come from one read,
+// `access.read`, which is one list of people underneath team members, client
+// logins and agents (RC-22): this screen keeps no people list of its own. A
+// row opens that person's page (`access/members.tsx`, `access/person.tsx`):
+// their grants as policy rows and what the grant check would allow them now,
+// in plain words, over the whole business, one client or one record. A client
+// is named only from the read's own client records; a scope the read does not
+// list is said as that, never by its identifier. Which page is open belongs to
+// one business: a business switch, or a reread that no longer lists the
+// person, shows the members list.
 //
 // C60's client privacy card is a fifth write, `client.set_privacy`, under
 // `privacy:manage`; its refusals are drawn like the others.
@@ -15,9 +19,10 @@
 // Four writes, each the command the server checks under `access:manage`:
 // `access.grant` gives one person one key over the business or one client,
 // or the staff preset's keys in one act (`access.grant_preset`, #2559);
-// `access.revoke` ends one grant, by the id the read lists, once confirmed;
-// `access.end` ends a person's access in one act (their login, every session
-// and their grants), sent only once it is confirmed; `delegation.revoke` ends
+// `access.revoke` ends one grant, by the id the read lists, from its policy's
+// Remove list once confirmed; `access.end`, on a team member's page, ends a
+// person's access in one act (their login, every session and their grants),
+// sent only once it is confirmed; `delegation.revoke` ends
 // an agent's, by its delegation, also once confirmed. After each, the list is
 // read again: the preview on the page is always the server's, never this
 // screen's guess. A refusal is shown in the server's words and changes nothing
@@ -51,20 +56,15 @@ import type {
   CapabilitiesResult,
   PersonView,
 } from '../../../../packages/core-wire/src/index.ts';
-import {
-  ConfirmEnd,
-  ConfirmRevokeDelegation,
-  ConfirmRevokeGrant,
-  GiveAccess,
-  GiveStaffAccess,
-  giveStaffWith,
-  type Revoking,
-} from './access/acts.tsx';
+import { GiveAccess, GiveStaffAccess, giveStaffWith } from './access/acts.tsx';
 import { AgentCredential, holdsCredentialWrite } from './access/credential.tsx';
 import { holdsAccess, InviteMember, type Invitation } from './access/invite.tsx';
 import { Invitations, type InvitationAct } from './access/invitations.tsx';
 import { ClientPrivacy } from './access/privacy.tsx';
-import { Agents, People } from './access/rows.tsx';
+import { Members, type Open } from './access/members.tsx';
+import { AgentPage, PersonPage } from './access/person.tsx';
+import { keyWords } from './access/words.ts';
+import { usePending } from './access/pending.tsx';
 import { useAct, useHeldSend, type Act, type Send } from './access/use-act.tsx';
 
 export interface AccessScreenProps {
@@ -72,14 +72,13 @@ export interface AccessScreenProps {
   readonly grantKey: string;
 }
 
-type Agent = AccessReadResult['agents'][number];
-
 const giveWith =
   (send: Send, act: Act) =>
   (holder: PersonView, key: string, clientId: string | null): void => {
     const [collection, action] = key.split(':');
     const body = { holderId: holder.personId, collection, action, clientId };
-    void act(() => send('access.grant', body), `Gave ${holder.name} ${key}.`);
+    const words = keyWords(collection ?? '', action ?? '');
+    void act(() => send('access.grant', body), `Gave ${holder.name} ${words}.`);
   };
 
 const inviteWith =
@@ -100,80 +99,44 @@ const actOnInvitationWith =
     );
   };
 
-/** Revoking an agent's delegation, sent once its confirmation is pressed. */
-function usePendingDelegation(send: Send, act: Act) {
-  const [delegation, setDelegation] = useState<Agent | null>(null);
-  const revoke = (agent: Agent): void => {
-    setDelegation(null);
-    void act(
-      () => send('delegation.revoke', { delegationId: agent.delegationId }),
-      `Revoked the delegation for ${agent.purpose}.`,
-    );
-  };
-  // A confirmation whose delegation a reread no longer lists closes.
-  const confirmation = (result: AccessReadResult): ReactElement | null =>
-    delegation === null ||
-    !result.agents.some((agent) => agent.delegationId === delegation.delegationId) ? null : (
-      <ConfirmRevokeDelegation
-        agent={delegation}
-        onKeep={() => setDelegation(null)}
-        onRevoke={() => revoke(delegation)}
-      />
-    );
-  return { confirmation, onRevokeDelegation: setDelegation };
+/** Which view the lists show: the members list, or one person's or agent's page, in one business. */
+interface Showing {
+  readonly business: string;
+  readonly kind: 'members' | 'person' | 'agent';
+  readonly id: string;
 }
 
-/**
- * The three acts that wait on a confirmation before anything is sent: ending a
- * person's access (`access.end`), revoking one grant (`access.revoke`) and
- * revoking an agent's delegation (`delegation.revoke`).
- */
-function usePending(send: Send, act: Act) {
-  const [ending, setEnding] = useState<PersonView | null>(null);
-  const [revoking, setRevoking] = useState<Revoking | null>(null);
-  const endAccess = (person: PersonView): void => {
-    setEnding(null);
-    void act(
-      () => send('access.end', { holderId: person.personId }),
-      `Ended ${person.name}'s access: their login, sessions and grants.`,
+/** The open person or agent page, while this read still lists them; else null. */
+function openPage(props: {
+  readonly showing: Showing;
+  readonly result: AccessReadResult;
+  readonly onBack: () => void;
+  readonly pending: ReturnType<typeof usePending>;
+}): ReactElement | null {
+  const { showing, result, pending } = props;
+  if (showing.kind === 'agent') {
+    const agent = result.agents.find((each) => each.delegationId === showing.id);
+    return agent === undefined ? null : (
+      <AgentPage
+        agent={agent}
+        clients={result.clientRecords}
+        onBack={props.onBack}
+        onRevoke={pending.onRevokeDelegation}
+      />
     );
-  };
-  const revokeGrant = ({ person, grant }: Revoking): void => {
-    setRevoking(null);
-    void act(
-      () => send('access.revoke', { grantId: grant.grantId }),
-      `Revoked ${person.name}'s ${grant.collection}:${grant.action}.`,
-    );
-  };
-  const delegation = usePendingDelegation(send, act);
-  const confirmations = (result: AccessReadResult): ReactElement => (
-    <>
-      {delegation.confirmation(result)}
-      {revoking === null ? null : (
-        <ConfirmRevokeGrant
-          revoking={revoking}
-          result={result}
-          onKeep={() => setRevoking(null)}
-          onRevoke={() => revokeGrant(revoking)}
-        />
-      )}
-      {ending === null ? null : (
-        <ConfirmEnd
-          person={ending}
-          onKeep={() => setEnding(null)}
-          onEnd={() => endAccess(ending)}
-        />
-      )}
-    </>
+  }
+  const member = result.team.find((each) => each.personId === showing.id);
+  const person = member ?? result.clients.find((each) => each.personId === showing.id);
+  return showing.kind !== 'person' || person === undefined ? null : (
+    <PersonPage
+      person={person}
+      team={member !== undefined}
+      result={result}
+      onBack={props.onBack}
+      onRevokeGrant={pending.onRevokeGrant}
+      onEnd={pending.onEnd}
+    />
   );
-  const onRevokeGrant = (person: PersonView, grant: Revoking['grant']): void =>
-    setRevoking({ person, grant });
-  return {
-    confirmations,
-    onEnd: setEnding,
-    onRevokeGrant,
-    onRevokeDelegation: delegation.onRevokeDelegation,
-  };
 }
 
 function AccessLists(props: {
@@ -185,9 +148,14 @@ function AccessLists(props: {
 }): ReactElement {
   const { client, result, act } = props;
   const send = useHeldSend(client);
-  const { confirmations, onEnd, onRevokeGrant, onRevokeDelegation } = usePending(send, act);
-  const clients = result.clientRecords;
-  const lists = { clients, onEnd, onRevokeGrant };
+  const pending = usePending(send, act);
+  const business = client.businessKey;
+  const [showing, setShowing] = useState<Showing>({ business, kind: 'members', id: '' });
+  const onOpen: Open = (to) => setShowing({ business, ...to });
+  const onBack = (): void => setShowing({ business, kind: 'members', id: '' });
+  // A page from another business, or of someone a reread no longer lists, is the members list.
+  const page =
+    showing.business === business ? openPage({ showing, result, onBack, pending }) : null;
   return (
     <>
       <section className="sec">
@@ -195,25 +163,27 @@ function AccessLists(props: {
         <p className="card__sub">In {client.businessKey}, as the server grants it now.</p>
         {props.outcome}
         <div className="stack" data-access-lists>
-          {confirmations(result)}
-          <People id="team" title="Team" people={result.team} {...lists} />
-          <People id="clients" title="Clients" people={result.clients} {...lists} />
-          <Agents result={result} onRevoke={onRevokeDelegation} />
+          {pending.confirmations(result)}
+          {page ?? <Members result={result} onOpen={onOpen} />}
         </div>
       </section>
-      <section className="sec">
-        <GiveStaffAccess result={result} busy={props.busy} onGive={giveStaffWith(send, act)} />
-        <GiveAccess result={result} busy={props.busy} onGive={giveWith(send, act)} />
-      </section>
-      <section className="sec">
-        <ClientPrivacy
-          result={result}
-          busy={props.busy}
-          onSet={(body, name) =>
-            act(() => send('client.set_privacy', body), `Saved ${name}'s privacy settings.`)
-          }
-        />
-      </section>
+      {page === null ? (
+        <>
+          <section className="sec">
+            <GiveStaffAccess result={result} busy={props.busy} onGive={giveStaffWith(send, act)} />
+            <GiveAccess result={result} busy={props.busy} onGive={giveWith(send, act)} />
+          </section>
+          <section className="sec">
+            <ClientPrivacy
+              result={result}
+              busy={props.busy}
+              onSet={(body, name) =>
+                act(() => send('client.set_privacy', body), `Saved ${name}'s privacy settings.`)
+              }
+            />
+          </section>
+        </>
+      ) : null}
     </>
   );
 }
