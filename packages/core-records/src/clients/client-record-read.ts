@@ -91,7 +91,14 @@ export async function clientAnchorOf(
   };
 }
 
-async function historyOf(
+/**
+ * The earlier values of a record's fields `keys`, newest first, at most HISTORY_SHOWN each, from
+ * changes up to `revision` only: the revision the caller read the values at. Newest is the
+ * highest revision, the order the writes took the record's lock in, never the time each write's
+ * transaction began, which two saves can reach in the other order. Also the brand voice answers'
+ * history (`questionnaire.get`), whose fields are its question codes.
+ */
+export async function fieldHistoryOf(
   tx: TenantQuery,
   recordId: string,
   keys: readonly string[],
@@ -108,15 +115,15 @@ async function historyOf(
   }>(
     `select field_key, old_value, new_value, by, by_kind, at from (
        select f.field_key, f.old_value, f.new_value, p.display_name as by, a.kind as by_kind,
-              f.changed_at as at,
-              row_number() over (partition by f.field_key order by f.changed_at desc, f.revision desc) as n
+              f.changed_at as at, f.revision,
+              row_number() over (partition by f.field_key order by f.revision desc) as n
          from public.record_field_changes f
          left join public.actors a on a.business_id = f.business_id and a.id = f.actor_id
          left join public.people p on p.business_id = a.business_id and p.id = a.person_id
         where f.business_id = $1 and f.record_id = $2::uuid and f.field_key = any($3::text[])
           and f.revision <= $5
      ) h where n <= $4
-     order by field_key, at desc`,
+     order by field_key, revision desc`,
     [tx.businessId, recordId, keys, HISTORY_SHOWN, revision],
   );
   const by = new Map<string, FieldChangeView[]>();
@@ -156,7 +163,7 @@ export async function readClientRecord(
       a.label.localeCompare(b.label) ||
       (a.key < b.key ? -1 : 1),
   );
-  const history = await historyOf(
+  const history = await fieldHistoryOf(
     tx,
     recordId,
     ordered.map((def) => def.key).filter((key) => showsHistory(key)),

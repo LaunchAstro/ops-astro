@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Brand voice record isolation: two businesses and two clients with one questionnaire:read grant each, plus a same-business wrong client, every answer changed twice: through questionnaire.get with its history, on the person route and the command line, no answer, earlier value, count or progress of another client is sent, and a client not reached answers as an id naming nothing."
+}

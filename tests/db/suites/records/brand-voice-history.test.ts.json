@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The brand voice answers as the client record reads them: questionnaire.get with history answers each held answer's earlier values from the field change history, newest first, with who and when; no history unless asked, and never on the agent path; a teammate without questionnaire:read at that client is refused, history or not."
+}

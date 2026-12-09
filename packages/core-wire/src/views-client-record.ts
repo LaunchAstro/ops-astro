@@ -139,6 +139,11 @@ export interface QuestionnaireGetResult {
     readonly progress: VoiceProgressView;
     /** #2716: the client's submissions, newest first. */
     readonly submissions: readonly VoiceSubmissionView[];
+    /**
+     * Each held answer's earlier values, newest first, keyed by question code, only when the read
+     * sends `history: true`: what the client record's Brand voice section shows.
+     */
+    readonly history?: Readonly<Record<string, readonly RecordFieldChangeView[]>>;
   };
 }
 
