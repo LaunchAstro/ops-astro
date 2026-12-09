@@ -14,7 +14,7 @@ import { recordLink, recordUnlink } from './service-handlers.ts';
 import { setRecordExternalId } from './record-external-id.ts';
 import { answerQuestionnaire } from './questionnaire-answer.ts';
 import { submitQuestionnaire } from './questionnaire-submit.ts';
-import { upgradeQuestionnaire } from './questionnaire-upgrade.ts'
+import { upgradeQuestionnaire } from './questionnaire-upgrade.ts';
 import { clientLoginAct } from './client-login.ts';
 
 export const CLIENT_HANDLERS: {

@@ -93,9 +93,15 @@ async function questionnaireBody(
   };
 }
 
+type ClientLoginName =
+  'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get';
+
+const isClientLogin = (name: CommandName): name is ClientLoginName =>
+  name.startsWith('client_login.');
+
 /** C39-C: a fresh client's contact with an address, invited to a login (but for the invite). */
 async function clientLoginBody(
-  name: 'client_login.invite' | 'client_login.resend' | 'client_login.revoke' | 'client_login.get',
+  name: ClientLoginName,
   context: BodyContext,
 ): Promise<Record<string, unknown>> {
   const clientId = await newClient(context);
@@ -130,6 +136,7 @@ export async function onboardingBody(
   context: BodyContext,
   target: Target,
 ): Promise<Prepared> {
+  if (isClientLogin(name)) return { body: await clientLoginBody(name, context) };
   switch (name) {
     case 'record.create':
       return { body: { type: 'client', fields: { name: clientName() } } };
@@ -159,11 +166,6 @@ export async function onboardingBody(
     case 'questionnaire.submit':
     case 'questionnaire.upgrade':
       return { body: await questionnaireBody(name, context) };
-    case 'client_login.invite':
-    case 'client_login.resend':
-    case 'client_login.revoke':
-    case 'client_login.get':
-      return { body: await clientLoginBody(name, context) };
     case 'onboarding.step_result':
       return {
         body: {
