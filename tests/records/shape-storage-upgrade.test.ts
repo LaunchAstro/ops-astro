@@ -37,6 +37,7 @@ interface Table {
 }
 
 let db: EmptyDatabase;
+let installed: Map<string, Table>;
 const businesses: { id: string; key: string }[] = [];
 
 /**
@@ -80,74 +81,89 @@ const PRESET_SHAPE = CLIENT_FIELDS.map((field, at) => ({
   tracked: field.history === true,
 }));
 
+/** Two businesses with a client each before the migration, then the upgrade; the rows before. */
+async function installedThenUpgraded(): Promise<Map<string, Table>> {
+  db = await createEmptyDatabase({ part: 'shapeupgrade' });
+  await applyMigrations(db.admin, BEFORE);
+  for (const [key, client] of [
+    ['upgrade-alpha', 'Saltbush Joinery'],
+    ['upgrade-bravo', 'Harbour Lane Bakery'],
+  ] as const) {
+    const id = await insertBusiness(db.app, key);
+    await db.app.withBusiness(id, async (tx) => {
+      const actor = await insertActor(tx, await insertPerson(tx, `${key} owner`));
+      await tx.query(
+        `insert into public.clients (business_id, id, name, created_by_actor_id)
+         values ($1, $2, $3, $4)`,
+        [id, randomUUID(), client, actor],
+      );
+    });
+    businesses.push({ id, key });
+  }
+  await db.closeSessions();
+  const shot = await snapshot(db.admin);
+  await applyMigrations(db.admin, ALL);
+  return shot;
+}
+
+async function presetShapeAfterUpgrade(): Promise<void> {
+  expect(SHAPE).toBeDefined();
+  for (const { id } of businesses) {
+    const fields = await db.app.withBusiness(id, async (tx) => {
+      const [type] = await tx.query<{ id: string }>(
+        `select id from public.record_types where business_id = $1 and key = 'client'`,
+        [id],
+      );
+      return await readFieldDefinitions(tx, type?.id ?? '');
+    });
+    const shape = fields
+      .map(({ key, kind, position, tracked }) => ({ key, kind, position, tracked }))
+      .toSorted((a, b) => (a.position ?? 0) - (b.position ?? 0));
+    expect(shape).toStrictEqual(PRESET_SHAPE);
+  }
+}
+
+async function drillSeesOnlyAddedColumns(): Promise<void> {
+  // No row of any table changed in a column it had before, so the drill
+  // excuses nothing and the migration needs no `.changes.json`.
+  const after = await snapshot(db.admin, installed);
+  expect(compare(installed, after, [])).toStrictEqual([]);
+  // The rows the migration did write, in the columns it added: the client
+  // type's preset fields of each business, and no other field.
+  const written = await db.admin.execute<{ business_id: string; key: string }>(
+    `select f.business_id, f.key from public.field_defs f
+      where f.kind is not null or f.position is not null or f.tracked`,
+  );
+  const expected = businesses.flatMap(({ id }) =>
+    CLIENT_FIELDS.map((field) => ({ business_id: id, key: field.key })),
+  );
+  expect(written.map((row) => rowName(row)).toSorted()).toStrictEqual(
+    expected.map((row) => rowName(row)).toSorted(),
+  );
+  const clientTypes = await db.admin.execute<{ n: number }>(
+    `select count(*)::int as n from public.record_types where key = 'client'`,
+  );
+  expect(clientTypes.map((row) => row.n)).toStrictEqual([businesses.length]);
+}
+
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'the record shape migration on installed businesses',
   () => {
-    let before: Map<string, Table>;
-
     beforeAll(async () => {
-      db = await createEmptyDatabase({ part: 'shapeupgrade' });
-      await applyMigrations(db.admin, BEFORE);
-      for (const [key, client] of [
-        ['upgrade-alpha', 'Saltbush Joinery'],
-        ['upgrade-bravo', 'Harbour Lane Bakery'],
-      ] as const) {
-        const id = await insertBusiness(db.app, key);
-        await db.app.withBusiness(id, async (tx) => {
-          const actor = await insertActor(tx, await insertPerson(tx, `${key} owner`));
-          await tx.query(
-            `insert into public.clients (business_id, id, name, created_by_actor_id)
-             values ($1, $2, $3, $4)`,
-            [id, randomUUID(), client, actor],
-          );
-        });
-        businesses.push({ id, key });
-      }
-      await db.closeSessions();
-      before = await snapshot(db.admin);
-      await applyMigrations(db.admin, ALL);
+      installed = await installedThenUpgraded();
     }, 300_000);
 
     afterAll(async () => {
       await db?.drop();
     });
 
-    it("field definitions carry kind, position and tracked, and the client type's seventeen fields match the preset after the migration", async () => {
-      expect(SHAPE).toBeDefined();
-      for (const { id } of businesses) {
-        const fields = await db.app.withBusiness(id, async (tx) => {
-          const [type] = await tx.query<{ id: string }>(
-            `select id from public.record_types where business_id = $1 and key = 'client'`,
-            [id],
-          );
-          return await readFieldDefinitions(tx, type?.id ?? '');
-        });
-        const shape = fields
-          .map(({ key, kind, position, tracked }) => ({ key, kind, position, tracked }))
-          .toSorted((a, b) => (a.position ?? 0) - (b.position ?? 0));
-        expect(shape).toStrictEqual(PRESET_SHAPE);
-      }
-    });
-
-    it('the upgrade drill sees exactly the field definition rows the shape migration declares', async () => {
-      // No row of any table changed in a column it had before, so the drill
-      // excuses nothing and the migration needs no `.changes.json`.
-      const after = await snapshot(db.admin, before);
-      expect(compare(before, after, [])).toStrictEqual([]);
-      // The rows the migration did write, in the columns it added: the client
-      // type's preset fields of each business, and no other field.
-      const written = await db.admin.execute<{ business_id: string; key: string }>(
-        `select f.business_id, f.key from public.field_defs f
-          where f.kind is not null or f.position is not null or f.tracked`,
-      );
-      const expected = businesses.flatMap(({ id }) =>
-        CLIENT_FIELDS.map((field) => ({ business_id: id, key: field.key })),
-      );
-      expect(written.map(rowName).toSorted()).toStrictEqual(expected.map(rowName).toSorted());
-      const clientTypes = await db.admin.execute<{ n: number }>(
-        `select count(*)::int as n from public.record_types where key = 'client'`,
-      );
-      expect(clientTypes).toStrictEqual([{ n: businesses.length }]);
-    });
+    it(
+      "field definitions carry kind, position and tracked, and the client type's seventeen fields match the preset after the migration",
+      presetShapeAfterUpgrade,
+    );
+    it(
+      'the upgrade drill sees exactly the field definition rows the shape migration declares',
+      drillSeesOnlyAddedColumns,
+    );
   },
 );
