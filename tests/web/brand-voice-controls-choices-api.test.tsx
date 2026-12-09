@@ -175,7 +175,7 @@ describe.skipIf(serverUrl === undefined)("the questionnaire's richer choices on 
     page = await openVoice(client.id, voiceClient(person.token, wire()));
     await openSection(page, PASTE);
 
-    expect(page.find(field(WEBSITE, 'Page URL'))).toBeNull();
+    expect(page.host.querySelector(field(WEBSITE, 'Page URL'))).toBeNull();
     await press(page, `${card(WEBSITE)} [role="group"]`, 'Yes');
     await page.type(field(WEBSITE, 'Page URL'), 'https://example.test/about');
     await page.type(field(WEBSITE, 'Words to change'), 'world-class\nsynergy');
@@ -186,7 +186,7 @@ describe.skipIf(serverUrl === undefined)("the questionnaire's richer choices on 
     });
 
     await press(page, `${card(WEBSITE)} [role="group"]`, 'No');
-    expect(page.find(field(WEBSITE, 'Page URL'))).toBeNull();
+    expect(page.host.querySelector(field(WEBSITE, 'Page URL'))).toBeNull();
     await until(
       'the No is saved',
       async () => (await saved(client.id, person.token))[WEBSITE]?.main === 'No',
@@ -201,8 +201,8 @@ describe.skipIf(serverUrl === undefined)("the questionnaire's richer choices on 
       'world-class',
     );
     await press(page, `${card(WEBSITE)} [role="group"]`, 'Yes');
-    expect((page.find(field(WEBSITE, 'Page URL')) as HTMLInputElement | null)?.value).toBe(
-      'https://example.test/about',
-    );
+    expect(
+      (page.host.querySelector(field(WEBSITE, 'Page URL')) as HTMLInputElement | null)?.value,
+    ).toBe('https://example.test/about');
   });
 });

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+/* oxlint-disable max-lines-per-function -- each case walks the whole bank in order */
 //
 // Every question of the v5 bank draws with its own control: the card names the control it
 // drew, and no read-only stand-in is left. Every box, button and tick in every card has a name
@@ -29,9 +30,11 @@ const ANSWERS: VoiceAnswers = {
   [REASONS]: { main: [REASON_LOCATION], followup: '', note: '' },
 };
 
+const ignored = (): null => null;
+
 async function drawn(
   question: VoiceQuestion,
-  onChange: (answer: VoiceAnswer) => void = () => undefined,
+  onChange: (answer: VoiceAnswer) => void = ignored,
 ): Promise<Mounted> {
   return await mount(
     <QuestionCard
@@ -41,7 +44,7 @@ async function drawn(
       disabled={false}
       failure={undefined}
       onChange={onChange}
-      onRetry={() => undefined}
+      onRetry={ignored}
     />,
   );
 }
@@ -69,7 +72,7 @@ describe('every v5 question draws with its own control', () => {
       // oxlint-disable-next-line no-await-in-loop -- one card at a time, each unmounted after
       const page = await drawn(each);
       const control = page.find(`[data-question="${each.code}"] [data-voice-control]`);
-      const named = control?.getAttribute('data-voice-control');
+      const named = (control as HTMLElement | null)?.dataset['voiceControl'];
       if (named !== expected(each) || page.text().includes('More options soon')) {
         wrong.push(`${each.code} ${expected(each)} drew ${named ?? 'nothing'}`);
       }

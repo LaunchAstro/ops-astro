@@ -82,10 +82,10 @@ describe.skipIf(serverUrl === undefined)("the questionnaire's row answers on the
     await page.unmount();
     page = await openVoice(client.id, voiceClient(person.token, wire()));
     await openSection(page, STORY);
-    expect((page.find(field(OFFERS, 'Entry 1')) as HTMLTextAreaElement | null)?.value).toBe(
-      'Shopfront photos',
-    );
-    expect(page.find(field(OFFERS, 'Entry 2'))).toBeNull();
+    expect(
+      (page.host.querySelector(field(OFFERS, 'Entry 1')) as HTMLTextAreaElement | null)?.value,
+    ).toBe('Shopfront photos');
+    expect(page.host.querySelector(field(OFFERS, 'Entry 2'))).toBeNull();
   });
 
   it('repeatable fields: an offer and its price per row save as labelled rows, a second row and a removal save, and a reload reads them back', async () => {
@@ -116,13 +116,14 @@ describe.skipIf(serverUrl === undefined)("the questionnaire's row answers on the
     await page.unmount();
     page = await openVoice(client.id, voiceClient(person.token, wire()));
     await openSection(page, SELL);
-    expect((page.find(field(PRICES, 'Offer 1')) as HTMLTextAreaElement | null)?.value).toBe(
-      'Headshots\nfor a team',
-    );
     expect(
-      (page.find(field(PRICES, 'Price or range 1')) as HTMLTextAreaElement | null)?.value,
+      (page.host.querySelector(field(PRICES, 'Offer 1')) as HTMLTextAreaElement | null)?.value,
+    ).toBe('Headshots\nfor a team');
+    expect(
+      (page.host.querySelector(field(PRICES, 'Price or range 1')) as HTMLTextAreaElement | null)
+        ?.value,
     ).toBe('From $60 each');
-    expect(page.find(field(PRICES, 'Offer 2'))).toBeNull();
+    expect(page.host.querySelector(field(PRICES, 'Offer 2'))).toBeNull();
   });
 
   it('repeatable lines: a new line appears as the person types, the lines save as one answer, a removal saves, and a reload reads them back', async () => {
@@ -132,9 +133,12 @@ describe.skipIf(serverUrl === undefined)("the questionnaire's row answers on the
     await openSection(page, PASTE);
 
     const label = 'Organisation name or website URL';
-    expect(page.find(field(ADMIRED, `${label} 2`))).toBeNull();
+    expect(page.host.querySelector(field(ADMIRED, `${label} 2`))).toBeNull();
     await page.type(field(ADMIRED, `${label} 1`), 'Harbour Lane Bakery');
-    await until('a new line appears', () => page?.find(field(ADMIRED, `${label} 2`)) !== null);
+    await until(
+      'a new line appears',
+      () => page?.host.querySelector(field(ADMIRED, `${label} 2`)) !== null,
+    );
     await page.type(field(ADMIRED, `${label} 2`), 'example.test');
     await until('both lines are saved', async () =>
       same(await savedMain(client.id, person.token, ADMIRED), 'Harbour Lane Bakery\nexample.test'),
@@ -148,9 +152,11 @@ describe.skipIf(serverUrl === undefined)("the questionnaire's row answers on the
     await page.unmount();
     page = await openVoice(client.id, voiceClient(person.token, wire()));
     await openSection(page, PASTE);
-    expect((page.find(field(ADMIRED, `${label} 1`)) as HTMLInputElement | null)?.value).toBe(
-      'example.test',
-    );
-    expect((page.find(field(ADMIRED, `${label} 2`)) as HTMLInputElement | null)?.value).toBe('');
+    expect(
+      (page.host.querySelector(field(ADMIRED, `${label} 1`)) as HTMLInputElement | null)?.value,
+    ).toBe('example.test');
+    expect(
+      (page.host.querySelector(field(ADMIRED, `${label} 2`)) as HTMLInputElement | null)?.value,
+    ).toBe('');
   });
 });
