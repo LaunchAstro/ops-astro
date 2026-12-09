@@ -268,7 +268,7 @@ export async function acceptInvitation(database: Database, token: string): Promi
   return await database.withBusiness(found.business, async (tx) => {
     const held = await heldLive(tx, found);
     if (held === undefined || !(await inviterHolds(tx, held))) return INVALID;
-    if (!(await clientStands(tx, held.clientId, held.personId))) return INVALID;
+    if (!(await clientStands(tx, held.clientId, held.personId, held.address))) return INVALID;
     if ((await effectsGate(tx, ADMITS)) !== undefined) return NOT_YET;
     if (await heldElsewhere(tx, held.address)) return { ok: false, code: 'LOGIN_HELD_ELSEWHERE' };
     return await seatJudged(tx, found, held);

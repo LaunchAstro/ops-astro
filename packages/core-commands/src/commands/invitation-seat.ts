@@ -4,21 +4,21 @@
 // out for its line cap): a team invitation's membership, or a client's login,
 // then the login owed to the provider and the accept and the login audited.
 //
-// A client's invitation (`client-login.ts`) at its accept:
-// its client's row is locked after the address and before the invitation's,
-// as the client's acts take it; under that lock the client must not be
-// archived and the person must still be a live contact of it, with no login,
-// membership or acting identity of their own (judged before the seat, which
-// writes both). Its seat is no membership but two root grants at that
-// client's party scope, `questionnaire:read` and `questionnaire:write`, not
-// delegable, given by the inviter, on which the person stands as an external
-// party (R4). The inviter's `access:share` is asked at that client.
+// A client's invitation (`client-login.ts`) at its accept: its client's row
+// is locked after the address and before the invitation's, as the client's
+// acts take it; under that lock the client must not be archived, and the
+// person must still be a live contact of it, with no login, membership or
+// acting identity of their own (judged before the seat, which writes them),
+// whose card still carries the invited address. Its seat is no membership but
+// two root grants at that client's party scope, `questionnaire:read` and
+// `questionnaire:write`, not delegable, given by the inviter, on which the
+// person stands as an external party (R4). The inviter's `access:share` is
+// asked at that client.
 
 import { payloadDigest } from '../../../core-digest/src/index.ts';
 import type { Scope, TenantQuery } from '../../../core-records/src/index.ts';
 import { issueGrant } from '../../../core-records/src/authority/index.ts';
-import { CONTACT_LINK } from '../../../core-records/src/people/contacts.ts';
-import { NOT_A_MEMBER } from '../../../core-records/src/people/contact-locks.ts';
+import { contactAddress } from './client-login-rows.ts';
 import { writeAuditEvent } from './audit.ts';
 import { workerActor } from './conversation-lifecycle.ts';
 
@@ -83,24 +83,28 @@ export async function seatAs(
   }
 }
 
-/** Under the client's lock: the client is live and the person still a live contact of it. */
+/**
+ * Under the client's lock: the client is live, and the person is still a live contact of it
+ * whose card still carries the invited address (a corrected card ends what the old address may
+ * do). The person's row is locked first, after the client's as the contact writers take it, so
+ * a second client's accept of the same person waits here and then finds them seated.
+ */
 export async function clientStands(
   tx: TenantQuery,
   clientId: string | null,
   personId: string,
+  address: string,
 ): Promise<boolean> {
   if (clientId === null) return true;
-  const [row] = await tx.query<{ ok: boolean }>(
-    `select exists (
-       select 1 from clients c
-         join record_links l on l.business_id = c.business_id and l.from_record_id = c.id
-         join people p on p.business_id = l.business_id and p.id = l.to_record_id
-        where c.business_id = $1 and c.id = $2::uuid and c.archived_at is null
-          and l.link_type = $3 and l.to_record_id = $4::uuid and l.ended_at is null
-          and ${NOT_A_MEMBER}) as ok`,
-    [tx.businessId, clientId, CONTACT_LINK, personId],
+  await tx.query('select id from people where business_id = $1 and id = $2 for no key update', [
+    tx.businessId,
+    personId,
+  ]);
+  const [client] = await tx.query<{ live: boolean }>(
+    'select archived_at is null as live from clients where business_id = $1 and id = $2',
+    [tx.businessId, clientId],
   );
-  return row?.ok === true;
+  return client?.live === true && (await contactAddress(tx, clientId, personId)) === address;
 }
 
 /** Owe the new login to the provider and audit the accept and the login. */

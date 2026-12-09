@@ -113,11 +113,8 @@ async function invite(
   const limit = await overLimit(tx, seen, context.session.actorId);
   if (limit !== undefined) return limit;
   // A pending invitation whose lifetime has passed is expired first, by the worker, this
-  // address's and the client's own alike.
-  await expireDue(tx, seen);
-  const current = await liveInvitation(tx, clientId, false);
-  if (current?.state === 'pending' && current.address !== seen)
-    await expireDue(tx, current.address);
+  // address's and the client's own alike, in one statement before any audit event.
+  await expireDue(tx, seen, clientId);
   if ((await liveInvitation(tx, clientId, false)) !== undefined) return refused(TAKEN);
   if ((await heldHere(tx, seen)) || (await heldElsewhere(tx, seen))) return refused(HELD);
   const [made] = await tx.query<{ id: string }>(
@@ -151,6 +148,10 @@ async function resend(
   const archived = await lockedClient(tx, clientId);
   if (archived === undefined) return refused(refuseNotFound(['clientId']));
   if (archived) return refused(ARCHIVED);
+  // A card corrected since the invite ends what its old address may do: no new link to it.
+  if ((await contactAddress(tx, clientId, seen.person_id)) !== seen.address) {
+    return refused(CHANGED);
+  }
   const limit = await overLimit(tx, seen.address, context.session.actorId);
   if (limit !== undefined) return limit;
   const [live] = await tx.query<{ id: string }>(

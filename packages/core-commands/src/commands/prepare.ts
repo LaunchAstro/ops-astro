@@ -728,6 +728,14 @@ const ACCESS_LOCKERS =
   /^(?:access\.(?:grant|grant_preset|revoke|end|reset_factor)|grant\.revoke|credential\.issue|client_login\.revoke)$/u;
 
 /**
+ * The access lockers whose own act may change the caller's grant, so the door's ask is not
+ * repeated at commit. `client_login.revoke` changes only the client's login, never its caller's
+ * key, so its `access:share` at the client is asked again after its last wait like any write's.
+ */
+const JUDGED_BY_HANDLER =
+  /^(?:access\.(?:grant|grant_preset|revoke|end|reset_factor)|grant\.revoke|credential\.issue)$/u;
+
+/**
  * The door's grant and money step-up asked once more after the command's last
  * wait, the audit chain's included (#444, #1011): the grant at the scope the
  * door asked it, map and all, judged at this statement's instant. A grant that
@@ -746,7 +754,7 @@ export async function askedAtCommit(
   /** A replay (#2307) applied no act, so a write on authority is asked its grant too. */
   replaying = false,
 ): Promise<CommandRefusal | undefined> {
-  if (asked !== undefined && (replaying || !ACCESS_LOCKERS.test(declaration.name))) {
+  if (asked !== undefined && (replaying || !JUDGED_BY_HANDLER.test(declaration.name))) {
     const still = await askCovered(tx, session, request, declaration, asked);
     if ('refusal' in still) return still.refusal;
   }
