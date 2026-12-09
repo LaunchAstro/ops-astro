@@ -15,7 +15,9 @@
 // `service.list` to pick from. Their writes go through this view's operations
 // client, and an applied one reads the record (and the services) again.
 // Below them, the client's brand voice, read only (`brand-voice-section.tsx`),
-// on its own read: absent for a reader not granted it.
+// on its own read: absent for a reader not granted it. Between the contacts and
+// the services, the client's one login (`client-login.tsx`), on its own read
+// and drawn only for a teammate who may share the client.
 //
 // An archived client's record reads and offers no Edit. The panel is keyed on
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
@@ -43,6 +45,7 @@ import {
 } from '../services/ClientServices.tsx';
 import { useServiceCatalogue, type ServiceCatalogue } from '../services/service-catalogue.ts';
 import { BrandVoiceSection } from './brand-voice-section.tsx';
+import { ClientLogin } from './client-login.tsx';
 
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
@@ -166,6 +169,13 @@ function RecordBody(props: BodyProps): ReactElement {
         send={async (name, body, options) => await client.mutate(name, body, options)}
         newOperationId={() => client.newOperationId()}
         onChanged={props.onReload}
+      />
+      <ClientLogin
+        client={client}
+        grantKey={props.grantKey}
+        clientId={record.recordId}
+        contacts={props.contacts}
+        archived={record.archived}
       />
       <ClientServices
         clientId={record.recordId}

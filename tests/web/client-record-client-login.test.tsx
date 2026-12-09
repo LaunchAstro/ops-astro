@@ -11,166 +11,26 @@
 // write whose answer was lost keeps its operation id when it is sent again. A server stand-in
 // answers; every name and address is made up.
 
-import { afterEach, describe, expect, it } from 'vitest';
-import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
-import { OperationsClient } from '../../apps/web/src/operations/client.ts';
-import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
+import { describe, expect, it } from 'vitest';
+import {
+  CLIENT,
+  DAY,
+  LAPSES,
+  RUTH,
+  RUTH_EMAIL,
+  applied,
+  button,
+  card,
+  loginOf,
+  loginReads,
+  opened,
+  press,
+  refused,
+  standIn,
+  stateOf,
+  writesOf,
+} from './client-login-world.tsx';
 import { json } from './mp-2-1-support.tsx';
-
-const CLIENT = { clientId: '7a3c1f0e-0000-4000-8000-0000000002c1', name: 'Harbour Physio' };
-const RUTH = '7a3c1f0e-0000-4000-8000-0000000002a1';
-const LEE = '7a3c1f0e-0000-4000-8000-0000000002a2';
-const RUTH_EMAIL = 'ruth@example.test';
-const LAPSES = '2026-12-16T03:30:00.000Z';
-const DAY = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
-
-const contact = (personId: string, name: string, email: string | null) => ({
-  personId,
-  name,
-  role: null,
-  isMain: false,
-  email,
-  phone: null,
-  lines: [],
-  revision: 1,
-  startedAt: '2026-12-01T00:00:00.000Z',
-});
-
-function recordGet(options: { readonly archived: boolean; readonly emails: boolean }) {
-  return {
-    ok: true,
-    record: {
-      recordId: CLIENT.clientId,
-      name: CLIENT.name,
-      revision: 3,
-      archived: options.archived,
-      externalIds: [],
-      fields: [{ key: 'abn', label: 'ABN', format: 'abn', value: null }],
-    },
-    contacts: options.emails
-      ? [contact(RUTH, 'Ruth Park', RUTH_EMAIL), contact(LEE, 'Lee Wong', null)]
-      : [contact(LEE, 'Lee Wong', null)],
-    services: [],
-    brandVoiceRecordId: null,
-  };
-}
-
-type State = 'none' | 'pending' | 'active';
-
-const loginOf = (state: State) => ({
-  ok: true,
-  login: {
-    clientId: CLIENT.clientId,
-    state,
-    personId: state === 'none' ? null : RUTH,
-    name: state === 'none' ? null : 'Ruth Park',
-    expiresAt: state === 'pending' ? LAPSES : null,
-  },
-});
-
-const applied = () => json({ ok: true, outcome: 'applied', detail: {} });
-const refused = (code: string, names: readonly string[], fixes: readonly string[], status = 409) =>
-  json({ refused: true, code, names, fixes }, status);
-
-interface Sent {
-  readonly path: string;
-  readonly body: Record<string, unknown>;
-}
-
-interface Stand {
-  readonly client: OperationsClient;
-  readonly sent: Sent[];
-}
-
-/**
- * A server: one client in the book and its record. `client_login.get` answers the next of
- * `logins` (the last one again once they run out); each write answers the next of `writes`,
- * where `'lost'` is a write whose answer never arrives.
- */
-function standIn(options: {
-  readonly logins: readonly (() => Response)[];
-  readonly writes?: readonly ((() => Response) | 'lost')[];
-  readonly archived?: boolean;
-  readonly emails?: boolean;
-}): Stand {
-  const sent: Sent[] = [];
-  const logins = [...options.logins];
-  const writes = [...(options.writes ?? [])];
-  const record = recordGet({
-    archived: options.archived ?? false,
-    emails: options.emails ?? true,
-  });
-  const client = new OperationsClient({
-    origin: 'http://api.test',
-    businessKey: 'alpha',
-    signedIn: true,
-    fetch: (url, init) => {
-      const path = new URL(String(url)).pathname;
-      const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
-      sent.push({ path, body });
-      if (/\/client_login\/(invite|resend|revoke)$/u.test(path)) {
-        const next = writes.shift() ?? applied;
-        return next === 'lost'
-          ? Promise.reject(new TypeError('Failed to fetch'))
-          : Promise.resolve(next());
-      }
-      if (path.endsWith('/client_login/get')) {
-        const next = logins.length > 1 ? logins.shift() : logins[0];
-        return Promise.resolve(next === undefined ? json({}, 500) : next());
-      }
-      const answer = path.endsWith('/client/list')
-        ? json({ ok: true, clients: [CLIENT] })
-        : path.endsWith('/record/get')
-          ? json(record)
-          : path.endsWith('/team/list')
-            ? json({ ok: true, people: [] })
-            : path.endsWith('/service/list')
-              ? json({ ok: true, services: [] })
-              : path.endsWith('/questionnaire/get')
-                ? refused('SCOPE_NOT_GRANTED', [], [], 403)
-                : new Response('{}', { status: 404 });
-      return Promise.resolve(answer);
-    },
-  });
-  return { client, sent };
-}
-
-const live: Mounted[] = [];
-afterEach(async () => {
-  for (const page of live.splice(0)) {
-    // eslint-disable-next-line no-await-in-loop -- one act() scope at a time
-    await page.unmount();
-  }
-});
-
-async function opened(stand: Stand): Promise<Mounted> {
-  const page = await mount(<ClientsScreen client={stand.client} grantKey="alpha:ada" />);
-  live.push(page);
-  await settle();
-  await page.click(`[aria-label="Open ${CLIENT.name}'s record"]`);
-  await settle();
-  await settle();
-  return page;
-}
-
-async function press(page: Mounted, selector: string): Promise<void> {
-  await page.click(selector);
-  await settle();
-  await settle();
-}
-
-const card = (page: Mounted): Element | null => page.find('[data-client-login]');
-const button = (page: Mounted, selector: string): HTMLButtonElement | null =>
-  page.find(`[data-client-login] ${selector}`) as HTMLButtonElement | null;
-
-/** The writes sent, without the reads around them. */
-const writesOf = (stand: Stand) =>
-  stand.sent
-    .filter((each) => /\/client_login\/(invite|resend|revoke)$/u.test(each.path))
-    .map((each) => ({ act: each.path.split('/').slice(-2).join('.'), body: each.body }));
-
-const loginReads = (stand: Stand): number =>
-  stand.sent.filter((each) => each.path.endsWith('/client_login/get')).length;
 
 describe("a client's login on the client record", () => {
   it('with no login, Give login offers only contacts with an email address and invites the one chosen', async () => {
@@ -178,7 +38,7 @@ describe("a client's login on the client record", () => {
       logins: [() => json(loginOf('none')), () => json(loginOf('pending'))],
     });
     const page = await opened(stand);
-    expect(card(page)?.getAttribute('data-client-login')).toBe('none');
+    expect(stateOf(page)).toBe('none');
     const offered = page
       .all('#client-login-pick option')
       .map((option) => (option as HTMLOptionElement).value)
@@ -199,7 +59,7 @@ describe("a client's login on the client record", () => {
     ]);
     // Read again once applied: the card now shows the invitation waiting.
     expect(loginReads(stand)).toBe(2);
-    expect(card(page)?.getAttribute('data-client-login')).toBe('pending');
+    expect(stateOf(page)).toBe('pending');
   });
 
   it('with no contact holding an email address, it says to add one and offers no Give login', async () => {
@@ -228,7 +88,7 @@ describe("a client's login on the client record", () => {
 
   it('a login in use names its contact and offers End login alone', async () => {
     const page = await opened(standIn({ logins: [() => json(loginOf('active'))] }));
-    expect(card(page)?.getAttribute('data-client-login')).toBe('active');
+    expect(stateOf(page)).toBe('active');
     expect(card(page)?.textContent).toContain('Ruth Park');
     expect(card(page)?.textContent).not.toContain(RUTH_EMAIL);
     expect(button(page, '[data-login-end]')).not.toBeNull();
@@ -244,7 +104,7 @@ describe("a client's login on the client record", () => {
       await press(page, '[data-login-end]');
       expect(writesOf(stand)).toEqual([]);
       if (state === 'active') {
-        expect(card(page)?.textContent).toContain('anyone signed in with it is signed out');
+        expect(card(page)?.textContent).toContain('Anyone signed in with it is signed out');
       }
       await press(page, '[data-login-keep]');
       expect(button(page, '[data-login-confirm]')).toBeNull();
@@ -257,7 +117,7 @@ describe("a client's login on the client record", () => {
           body: { clientId: CLIENT.clientId, operationId: expect.any(String) as string },
         },
       ]);
-      expect(card(page)?.getAttribute('data-client-login')).toBe('none');
+      expect(stateOf(page)).toBe('none');
     },
   );
 

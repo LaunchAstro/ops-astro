@@ -173,8 +173,10 @@
   overflow-wrap: anywhere;
 }
 /* A client's contacts (#2654), set apart from the facts and their Edit above,
-   and its services (#2703) below them, each a row with its Remove. */
+   and its services (#2703) below them, each a row with its Remove. The
+   client's login sits between them, set apart the same way. */
 .clbook__contacts,
+.clbook__login,
 .clbook__services {
   margin-top: var(--s-6);
 }
