@@ -41,6 +41,11 @@ export function drawContent(props: {
     if (!props.signedIn) return props.signIn;
     return props.refused ? <ClientRefused /> : <PagePlaceholder page={at.page} />;
   }
+  // A built page at a client's address is refused exactly as its placeholder is: the screen
+  // never draws, and never reads, for a client the session holds no grant on.
+  if (match !== null && props.signedIn && props.refused) {
+    return <ClientRefused />;
+  }
   const gate = gateOf(match, props.signedIn);
   switch (gate.kind) {
     case 'not-found':

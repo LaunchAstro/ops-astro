@@ -169,6 +169,8 @@ export function frameAt(
   };
 }
 
+const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/iu;
+
 /**
  * The client's identity for the app strip, from the address's slug. Client
  * records arrive with MP-10-1; until then the slug is the only name held, so it
@@ -176,7 +178,8 @@ export function frameAt(
  */
 export function stripClient(slug: string | null): StripClient | null {
   const words = slug === null ? null : decoded(slug);
-  if (words === null) return null;
+  // A client named by its id has no name in the address to show.
+  if (words === null || UUID.test(words)) return null;
   const name = words
     .split('-')
     .filter((word) => word !== '')

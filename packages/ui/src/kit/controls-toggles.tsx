@@ -69,6 +69,8 @@ export interface SegmentedProps {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly look?: 'segmented' | 'facet' | undefined;
+  /** Every option held, as a preview draws a choice it may not make. */
+  readonly disabled?: boolean | undefined;
 }
 
 export function Segmented(props: SegmentedProps): ReactElement {
@@ -85,6 +87,7 @@ export function Segmented(props: SegmentedProps): ReactElement {
           type="button"
           className={look === 'facet' ? 'facet' : 'segmented__opt'}
           aria-pressed={option.value === props.value}
+          disabled={props.disabled}
           onClick={() => {
             props.onChange(option.value);
           }}
