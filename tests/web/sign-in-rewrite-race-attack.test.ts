@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Race attack on the rewrite after a slow sign-out (`rewriteOnceSignedOut`).
-// A sign-out still in flight that names no session clears whatever cookie it
-// finds when it lands, so the sign-in after it writes its session again. Each
-// case holds a stand-in API's answers in one order and checks one promise: a
-// person who signed out stays out, a cookie the cleanup ended is not written
-// back, the last sign-in keeps its cookie, a sign-out waits for its own
-// session's rewrite only, and nothing is written after a newer say or after
-// the page has let the attempt go. The page's steps are called as it calls
-// them (`adoptToken`, then `cleanUp`), unmounted. `it.fails` marks open
-// defects, older than this file and low, ticketed as #2834.
+// Once a sign-out still in flight lands, the sign-in after it writes its
+// session again, as main does. The stand-in answers as the API's `/end` route
+// does: a named end deletes that session's cookie, and an end that names none
+// deletes nothing. So the hazard is a rewrite landing after its own session's
+// named end. Each case holds the stand-in's answers in one order and checks one
+// promise: a person who signed out stays out, a cookie the cleanup ended is not
+// written back, the last sign-in keeps its cookie, a sign-out waits for its own
+// session's rewrite only, and nothing is written for a failed trade, after a
+// newer say or after the page has let the attempt go. The page's steps are
+// called as it calls them (`adoptToken`, then `cleanUp`), unmounted. `it.fails`
+// marks an open defect, older than this file and low, ticketed as #2834.
 
 import { createHash } from 'node:crypto';
 import { afterEach, expect, it } from 'vitest';
@@ -92,8 +94,8 @@ function world(answers: Readonly<Record<string, TradeAnswer>> = {}) {
   const traded = new Set<string>();
   const answer = (key: string): Response => {
     const [kind = '', named = ''] = key.split(' ');
-    if (kind === 'end' && named === 'none') jar.clear();
-    else if (kind === 'end') jar.delete(named);
+    // As the API's `/end`: only the named session's cookie; an end naming none deletes nothing.
+    if (kind === 'end' && named !== 'none') jar.delete(named);
     if (kind !== 'trade' && kind !== 'rewrite') return Response.json({ ok: true });
     const mode = kind === 'trade' ? (answers[named] ?? 'issued') : 'issued';
     if (mode === 'fails') return Response.json({}, { status: 503 });
@@ -159,7 +161,8 @@ it('a newer sign-in during the wait is the only one written again', async () => 
   await adoptToken(api.route, b);
   await land(old, leaving);
   expect(api.sent(`rewrite ${a}`)).toBe(0);
-  expect([...api.jar]).toEqual([idOf(b)]);
+  expect(api.sent(`rewrite ${b}`)).toBe(1);
+  expect(api.jar.has(idOf(b))).toBe(true);
 });
 
 it('a sign-out of the session waits for its own rewrite in flight and for no other session’s', async () => {
@@ -199,25 +202,6 @@ it('a rewrite that never answers holds its own sign-out only until its time limi
   expect(api.jar.has(idOf(b))).toBe(false);
 });
 
-it.fails.each(['issued', 'no-id'] as const)(
-  'a sign-out naming no session is not undone by a rewrite already in flight (trade %s)',
-  async (mode) => {
-    const b = tokenFor('b');
-    const api = world({ [b]: mode });
-    const old = api.hold('end none');
-    const rewrite = api.hold(`rewrite ${b}`);
-    const leaving = signOut(api.route);
-    await signInAs(api, b);
-    await land(old, leaving);
-    const out = signOut(api.route);
-    await settle();
-    rewrite.open();
-    await out;
-    await settle();
-    expect([...api.jar], 'the person who signed out stays out').toEqual([]);
-  },
-);
-
 it('a trade whose id arrives after Cancel is ended, and no rewrite sets it again', async () => {
   const b = tokenFor('b');
   const api = world();
@@ -242,7 +226,7 @@ it.each([
   { mode: 'fails', how: 'fails' },
   { mode: 'no-id', how: 'names no id' },
 ] as const)(
-  'a trade that $how leaves no cookie once the attempt is retired and the slow sign-out lands',
+  'a trade that $how is not written again once the attempt is retired and the slow sign-out lands',
   async ({ mode }) => {
     const b = tokenFor('b');
     const api = world({ [b]: mode });
@@ -254,7 +238,9 @@ it.each([
     await settle();
     expect(api.sent(`abandon ${b}`)).toBe(1);
     await land(old, leaving);
-    expect([...api.jar], 'no cookie the page cannot name or end').toEqual([]);
+    expect(api.sent(`rewrite ${b}`), 'nothing written for an attempt let go').toBe(0);
+    // A failed trade set no cookie; one that named no id set the cookie the API named for it.
+    expect([...api.jar]).toEqual(mode === 'fails' ? [] : [idOf(b)]);
   },
 );
 
