@@ -26,7 +26,7 @@ import {
   DERIVED_SCHEME,
   type DelegationCredentialKeys,
 } from './credential-keys.ts';
-import { digestOf } from './delegations.ts';
+import { digestOf } from './credential-digest.ts';
 import type { Action } from './grants.ts';
 import { isMoneyKey } from './step-up.ts';
 

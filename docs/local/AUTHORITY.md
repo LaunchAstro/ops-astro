@@ -69,9 +69,17 @@ The order of its checks matters:
    exactly as a call on the picked-up task does. A business- or party-scoped
    request under a delegation is refused here too. A collection may also carry
    fewer actions than the delegation lists: `run` carries `write` only (MP-6-2,
-   `CEILING` in `delegations.ts`), so a delegation that reaches `run` answers
+   `CEILING` in `delegation-keys.ts`), so a delegation that reaches `run` answers
    any other action on it here, and a mint that asks `run` for no `write` is
-   `DELEGATION_WIDENS` naming the ceiling.
+   `DELEGATION_WIDENS` naming the ceiling. A key no agent may hold is outside
+   every purpose (#2649): `decide`, `share` or `manage`, a money key, or a key
+   the catalogue gives no agent, the rule an agent credential keeps
+   (`agentMayHold`). `decide` keeps item 1's refusal. A mint asking any other
+   such pair of its collections times actions, or a pair that is not
+   key-shaped, is `DELEGATION_WIDENS` naming it, before a grant is read and
+   whatever its person holds; `run` asked for `manage` or `share` alone names
+   the pair and the ceiling. A child mint is a mint. A call on such a key is
+   refused here, so a row minted before the rule reaches nothing on it.
 3. `DELEGATION_ALREADY_LIVE`: the agent already holds a live delegation for
    this purpose. `delegations_one_live_per_purpose_idx` (`0008:195`) is unique
    on `(business_id, agent_actor_id, purpose)` where
@@ -953,7 +961,8 @@ business, or one at a live client. A grant at a task alone reads none. Names onl
 party's or an agent's.
 Pasting, changing or clearing a client's Xero ContactID
 (`record.set_external_id`, #2643) is `billing:manage`, a money key with the
-step-up, asked at that client's party scope, never an agent's.
+step-up, asked at that client's party scope, never an agent's: no delegation
+carries it (item 2 above, #2649), and the command is declared never an agent's.
 
 Settings ▸ Access also makes an agent credential (API-2, owner check U18) for a
 session holding `credential:write`: `credential.issue` with task access only,

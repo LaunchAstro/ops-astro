@@ -35,15 +35,37 @@
 // out is `DELEGATION_EXPIRED`, withdrawn or handed back `DELEGATION_REVOKED`,
 // each named at the child's next call because every call walks to the parent.
 //
+// A delegation never carries a key no agent may hold (#2649): never `decide`,
+// `share` or `manage`, a money key, or a catalogue key no agent holds, the
+// rule an agent credential keeps (`agentMayHold`, agent-credentials.ts).
+// `decide` keeps its own `DELEGATION_EXCLUDES_DECISION`, first (I07). A mint
+// asking any other such pair of its collections times actions, or a pair
+// that is not key-shaped, is `DELEGATION_WIDENS` naming the pair, before a
+// grant is read, whatever its person holds; `run` asked for one adds the
+// ceiling's words. A child mint is a mint. Every call asks the rule again, so
+// a row written before it answers `DELEGATION_OUT_OF_PURPOSE` on such a key.
+//
 // The intersection is the whole mechanism. `effectiveGrants` is asked, inside
 // the serving transaction, what the *person* holds right now; the delegation
 // only ever narrows that. So revoking the person's grant collapses the agent's
 // authority on its next call, and no code path can widen it, because no code
 // path here reads a permission the delegation stored.
 
-import { createHash, randomUUID } from 'node:crypto';
-import { refuseCommand, type CommandRefusal } from '../register.ts';
+import { randomUUID } from 'node:crypto';
 import type { TenantQuery } from '../tenancy/database.ts';
+import { digestOf } from './credential-digest.ts';
+import {
+  agentMay,
+  ceilingWords,
+  DECISION_FIX,
+  decideRefused,
+  NO_AGENT_KEY_FIX,
+  refuse,
+  refusedAsAsked,
+  withinCeiling,
+  type DelegableAction,
+  type DelegationDecision,
+} from './delegation-keys.ts';
 import {
   configuredCredentialKeys,
   DERIVED_SCHEME,
@@ -56,39 +78,6 @@ import {
   type ScopeRequest,
   type Subject,
 } from './grants.ts';
-
-export type DelegationRefusalCode =
-  | 'DELEGATION_EXCLUDES_DECISION'
-  | 'DELEGATION_OUT_OF_PURPOSE'
-  | 'DELEGATION_NARROWED'
-  | 'DELEGATION_NOT_LIVE'
-  | 'DELEGATION_WIDENS'
-  | 'DELEGATION_ALREADY_LIVE'
-  | 'DELEGATION_EXPIRED'
-  | 'DELEGATION_REVOKED';
-
-/** The same shape `grants.ts` returns, with this module's codes. Returned, never thrown. */
-export type DelegationDecision<T> =
-  | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly refusal: CommandRefusal<DelegationRefusalCode> };
-
-/** The actions a delegation may carry. `decide` is not one of them (I07). */
-export type DelegableAction = Exclude<Action, 'decide'>;
-
-/**
- * The actions a collection carries in a delegation, where that is fewer than
- * every action. A delegation's reach is its collections times its actions, so
- * `run` is held to `write` (MP-6-2's `state revised`, ORCH34): an agent whose
- * person holds `run:write` may revise its run's state, and reaches nothing
- * else on `run`, since no other `run` key exists.
- */
-const CEILING: Readonly<Record<string, readonly DelegableAction[]>> = { run: ['write'] };
-
-const withinCeiling = (collection: string, action: string): boolean =>
-  CEILING[collection]?.includes(action as DelegableAction) ?? true;
-
-const ceilingWords = (collection: string): string =>
-  `${collection} carries ${(CEILING[collection] ?? []).join(' and ')} only`;
 
 /**
  * The one resource a delegation was minted for.
@@ -185,22 +174,17 @@ function delegationColumns(alias?: string): string {
   ).join(', ');
 }
 
-const DECISION_FIX = 'A person decides. Propose the change and let one of them decide it.';
-
-function refuse(
-  code: DelegationRefusalCode,
-  reason: string,
-  fix: string,
-): DelegationDecision<never> {
-  return { ok: false, refusal: refuseCommand(code, [], [reason, fix]) };
-}
-
-const decideRefused = (): DelegationDecision<never> =>
-  refuse('DELEGATION_EXCLUDES_DECISION', 'a delegation never carries decide', DECISION_FIX);
-
-export function digestOf(credential: string): string {
-  return createHash('sha256').update(credential, 'utf8').digest('hex');
-}
+export { digestOf } from './credential-digest.ts';
+export {
+  DELEGATION_STANDS,
+  DELEGATION_STANDS_AT_CHECK,
+  delegationStandsAt,
+} from './delegation-standing.ts';
+export type {
+  DelegableAction,
+  DelegationDecision,
+  DelegationRefusalCode,
+} from './delegation-keys.ts';
 
 function delegationOf(row: DelegationRow): Delegation {
   return {
@@ -238,20 +222,16 @@ export async function mintDelegation(
   // The command layer answers `DEPENDENCY_NOT_LANDED` before it gets here;
   // reaching this line without a key is a fault in whoever called it.
   if (!keys.ok) throw new Error(`delegations: no delegation credential key: ${keys.problem}`);
-  if (request.actions.includes('decide')) return decideRefused();
+  // Before any grant is read: the rule is the agent's, not the person's.
+  const asked = refusedAsAsked(request.collections, request.actions);
+  if (asked !== undefined) return asked;
 
   const holders = request.holders ?? [{ kind: 'person', id: request.delegatePersonId }];
   const scope: Scope =
     request.holders === undefined ? { kind: 'business', id: null } : request.purposeScope;
   for (const collection of request.collections) {
+    // Every collection keeps an asked action here: `refusedAsAsked` refused one that did not.
     const actions = request.actions.filter((action) => withinCeiling(collection, action));
-    if (actions.length === 0) {
-      return refuse(
-        'DELEGATION_WIDENS',
-        `${ceilingWords(collection)}, and the purpose asks for none of it`,
-        'narrow the purpose, or grant the person that authority first',
-      );
-    }
     for (const action of actions) {
       // Sequential on purpose: one transaction, one connection, and a refusal
       // that names the first pair the person does not hold.
@@ -411,6 +391,9 @@ export async function mintChildDelegation(
       'hand the work back to the parent, which may delegate it',
     );
   }
+  // Before the parent or its person's authority is read.
+  const asked = refusedAsAsked(request.collections, request.actions);
+  if (asked !== undefined) return asked;
   const held = await parentStanding(tx, parent.id, 'for share');
   if (!held.ok) return held;
   const reach = await checkDelegatedAuthority(tx, held.value, {
@@ -422,29 +405,21 @@ export async function mintChildDelegation(
   return await mintUnder(tx, held.value, request, keys);
 }
 
+export type PickupMintRequest = ChildMintRequest & {
+  readonly delegatePersonId: string;
+  readonly mintedByActorId: string;
+  /** The task the claimed work is on, which must be the launch's own. */
+  readonly taskId: string;
+};
+
 /**
- * The pickup's delegation under a taken launch's (#2178): a child of the
- * launch's, so a revocation or lapse of the launch ends the run with it. It is
- * the launch's own work, not a hand-off to a helper, so it asks no `run:write`
- * of the parent; it is strictly narrower, on the parent's person, authoriser
- * and task, and ends no later than the parent. Its collections are those
- * asked that the launch carries; the person who approved the plan must be the
- * one who launched it, whose authority the lease is judged on.
+ * What a pickup is refused against its launch, read: another task, another
+ * person or authoriser, a launch that is itself a child, or a later end.
  */
-export async function mintPickupChild(
-  tx: TenantQuery,
-  parentId: string,
-  request: ChildMintRequest & {
-    readonly delegatePersonId: string;
-    readonly mintedByActorId: string;
-    /** The task the claimed work is on, which must be the launch's own. */
-    readonly taskId: string;
-  },
-  keys: CredentialKeysDecision = configuredCredentialKeys(),
-): Promise<DelegationDecision<MintedDelegation>> {
-  const held = await parentStanding(tx, parentId, 'for share');
-  if (!held.ok) return held;
-  const parent = held.value;
+function pickupRefusedUnder(
+  parent: Delegation,
+  request: PickupMintRequest,
+): DelegationDecision<never> | undefined {
   if (parent.purposeScope.id !== request.taskId) {
     return refuse(
       'DELEGATION_OUT_OF_PURPOSE',
@@ -469,7 +444,41 @@ export async function mintPickupChild(
       'take the launch again, or ask the owner to launch it again',
     );
   }
+  return undefined;
+}
+
+/**
+ * The pickup's delegation under a taken launch's (#2178): a child of the
+ * launch's, so a revocation or lapse of the launch ends the run with it. It is
+ * the launch's own work, not a hand-off to a helper, so it asks no `run:write`
+ * of the parent; it is strictly narrower, on the parent's person, authoriser
+ * and task, and ends no later than the parent. Its collections are those
+ * asked that the launch carries; the person who approved the plan must be the
+ * one who launched it, whose authority the lease is judged on.
+ */
+export async function mintPickupChild(
+  tx: TenantQuery,
+  parentId: string,
+  request: PickupMintRequest,
+  keys: CredentialKeysDecision = configuredCredentialKeys(),
+): Promise<DelegationDecision<MintedDelegation>> {
+  // As asked, before the launch's collections narrow it: a pair no agent may
+  // hold is refused, never quietly dropped.
+  const asked = refusedAsAsked(request.collections, request.actions);
+  if (asked !== undefined) return asked;
+  const held = await parentStanding(tx, parentId, 'for share');
+  if (!held.ok) return held;
+  const parent = held.value;
+  const under = pickupRefusedUnder(parent, request);
+  if (under !== undefined) return under;
   const collections = request.collections.filter((name) => parent.collections.includes(name));
+  if (collections.length === 0) {
+    return refuse(
+      'DELEGATION_WIDENS',
+      'the launch carries none of the collections this pickup asks for',
+      'ask only for what the launch carries',
+    );
+  }
   return await mintUnder(tx, parent, { ...request, collections }, keys);
 }
 
@@ -514,34 +523,6 @@ const strictlyNarrower = (child: ChildMintRequest, parent: Delegation): boolean 
   !(within(parent.collections, child.collections) && within(parent.actions, child.actions));
 
 const PARENT_FIX = 'the work this helper was given has ended; hand back what it has';
-
-/**
- * SQL that holds while the delegation aliased `d` stands: not revoked, handed
- * back or expired, nor its parent (children go one level deep), as
- * `checkDelegatedAuthority` asks at each of a child's calls. For what a read
- * lists or offers and what an assignment accepts, and for a lease's
- * re-check after its lock wait, judged at the instant read after the locks
- * (#2195); a call still asks `checkDelegatedAuthority` at its start.
- */
-export const delegationStandsAt = (
-  clock: string,
-): string => `(d.revoked_at is null and d.settled_at is null and d.expires_at > ${clock}
-   and (d.parent_delegation_id is null
-        or exists (select 1 from public.delegations stands_parent
-                    where stands_parent.business_id = d.business_id
-                      and stands_parent.id = d.parent_delegation_id
-                      and stands_parent.revoked_at is null and stands_parent.settled_at is null
-                      and stands_parent.expires_at > ${clock})))`;
-
-/** Judged as the statement starts, so a read after a lock wait sees an expiry during it. */
-export const DELEGATION_STANDS: string = delegationStandsAt('statement_timestamp()');
-
-/**
- * `DELEGATION_STANDS` on the clock as it is evaluated, not the statement's
- * start: for a write that may wait on a lock within the statement, so an
- * expiry during the wait counts.
- */
-export const DELEGATION_STANDS_AT_CHECK: string = delegationStandsAt('clock_timestamp()');
 
 /**
  * A child's parent as it stands in this transaction (the U6 fallback: the row,
@@ -882,6 +863,14 @@ export async function checkDelegatedAuthority(
       'DELEGATION_EXCLUDES_DECISION',
       `the purpose ${delegation.purpose} does not carry decide, and no purpose does`,
       DECISION_FIX,
+    );
+  }
+  // A row minted before #2649 may name such a key; it reaches nothing on it.
+  if (!agentMay(request.collection, request.action)) {
+    return refuse(
+      'DELEGATION_OUT_OF_PURPOSE',
+      `no purpose reaches ${request.collection}:${request.action} for an agent`,
+      NO_AGENT_KEY_FIX,
     );
   }
   if (!delegation.collections.includes(request.collection)) {

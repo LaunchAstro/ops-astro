@@ -6,11 +6,11 @@
 // the first-client gate sits in front (`xero-contact-id-gate.test.ts`). The
 // Xero ContactID is the money mapping under `billing:manage`, a money key no
 // agent may hold (CAPABILITY-SLICES key table: agent no; `agentMayHold`), so
-// an agent never sets it: the command is declared never an agent's, so an
-// agent is refused even under a delegation naming `billing:manage` itself
-// (the mint does not refuse a money key today; the door does), an agent
-// inside a full `record:write` delegation for the client is refused, and so is
-// one on a client with "no agent edits" on. Each refusal writes nothing.
+// an agent never sets it. No delegation carries `billing:manage`: the mint
+// refuses it, naming the pair, and writes nothing. The command is declared
+// never an agent's too, so an agent inside a full `record:write` delegation
+// for the client is refused, and so is one on a client with "no agent edits"
+// on. Each refusal writes nothing.
 // Every name and id is made up.
 
 import { randomUUID } from 'node:crypto';
@@ -24,9 +24,10 @@ import { agentSetXero, contactId, storedIds, xeroOf } from './xero-contact-id-wo
 useClientsWorld();
 
 describe.skipIf(serverUrl === undefined)('a Xero contact id and an agent', () => {
-  it('an agent under a delegation naming billing:manage for the client is refused and nothing is written', async () => {
+  it('no delegation naming billing:manage for the client is minted for an agent, and nothing is written', async () => {
     const client = await freshClient('Money Key Clinic');
     const { world } = harness;
+    const before = await storedIds();
     const minted = await world.db.app.withBusiness(
       world.alpha,
       async (tx) =>
@@ -41,10 +42,8 @@ describe.skipIf(serverUrl === undefined)('a Xero contact id and an agent', () =>
           expiresAt: new Date(Date.now() + 3_600_000),
         }),
     );
-    if (!minted.ok) throw new Error(`mint: ${minted.refusal.code}`);
-    const before = await storedIds();
-    const answer = await agentSetXero(minted.value.credential, client.id, contactId());
-    expect(outcome(answer).status).toBe(403);
+    expect(minted.ok || minted.refusal.code).toBe('DELEGATION_WIDENS');
+    expect(minted.ok || minted.refusal.fixes.join(' ')).toContain('no agent holds billing:manage');
     expect(await storedIds()).toEqual(before);
     expect(await xeroOf(client.id)).toEqual([]);
   });
