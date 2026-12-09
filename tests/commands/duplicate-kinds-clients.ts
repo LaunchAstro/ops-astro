@@ -31,4 +31,8 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's brand voice answers moved to a later release, not task content",
   },
+  'questionnaire.import': {
+    carry: 'not carried',
+    plant: "a client's brand voice answers copied from the voice app, not task content",
+  },
 };

@@ -125,6 +125,16 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
   if (name.startsWith('client_login.')) return clientLoginOperands(name);
+  if (name === 'questionnaire.import') {
+    return {
+      clientId: randomUUID(),
+      spaceCode: 'space-probe',
+      version: 'voice-2026-10-22-v5',
+      answers: { q_9b3091711feb: { main: 'A probe', followup: '', note: '' } },
+      submittedAt: null,
+      referenceCount: 0,
+    };
+  }
   if (name === 'questionnaire.answer') {
     return {
       clientId: randomUUID(),

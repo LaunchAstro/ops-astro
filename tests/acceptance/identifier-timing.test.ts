@@ -656,6 +656,16 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     byAda('client_login.resend', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('client_login.revoke', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('client_login.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    // Bravo's client named in an alpha copy of the voice app's answers.
+    byAda('questionnaire.import', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      spaceCode: 'space-probe',
+      version: 'voice-2026-10-22-v5',
+      answers: { q_9b3091711feb: { main: 'A copy never made', followup: '', note: '' } },
+      submittedAt: null,
+      referenceCount: 0,
+      apply: true,
+    }));
     byAda('onboarding.step_result', 'recordId', f.stepTaskId, (recordId) => ({
       recordId,
       outcome: 'done',
