@@ -237,7 +237,7 @@ it('a trade whose id arrives after Cancel is ended, and no rewrite sets it again
   expect(api.jar.has(idOf(b))).toBe(false);
 });
 
-it.fails.each([
+it.each([
   { mode: 'fails', how: 'fails' },
   { mode: 'no-id', how: 'names no id' },
 ] as const)(
