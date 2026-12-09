@@ -8,6 +8,7 @@
 // removing one each save, and a reload reads back what was saved. Every name and answer is
 // made up.
 
+import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { useClientsWorld } from '../authority/c32-clients-world.ts';
@@ -54,7 +55,13 @@ async function savedMain(clientId: string, token: string, code: string): Promise
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
 
 async function removeRow(at: Mounted, code: string, row: number): Promise<void> {
-  await at.click(`${card(code)} [data-voice-row="${String(row)}"] button[aria-label^="Remove"]`);
+  const button = at
+    .all(`${card(code)} [data-voice-row="${String(row)}"] button`)
+    .find((node) => node.textContent?.startsWith('Remove'));
+  expect(button, `${code} row ${String(row)} remove`).toBeInstanceOf(HTMLButtonElement);
+  await act(() => {
+    (button as HTMLButtonElement).click();
+  });
 }
 
 describe.skipIf(serverUrl === undefined)("the questionnaire's row answers on the screen", () => {
@@ -97,19 +104,19 @@ describe.skipIf(serverUrl === undefined)("the questionnaire's row answers on the
     await page.type(field(PRICES, 'Offer 1'), 'Half-day shoot');
     await page.type(field(PRICES, 'Price or range 1'), '$900');
     await press(page, card(PRICES), 'Add another');
-    await page.type(field(PRICES, 'Offer 2'), 'Headshots\nfor a team');
+    await page.type(field(PRICES, 'Offer 2'), 'Headshots \\ portraits');
     await page.type(field(PRICES, 'Price or range 2'), 'From $60 each');
     await until('both rows are saved', async () =>
       same(await savedMain(client.id, person.token, PRICES), [
         'Offer: Half-day shoot\nPrice or range: $900',
-        'Offer: Headshots\\nfor a team\nPrice or range: From $60 each',
+        'Offer: Headshots \\\\ portraits\nPrice or range: From $60 each',
       ]),
     );
 
     await removeRow(page, PRICES, 0);
     await until('the removal is saved', async () =>
       same(await savedMain(client.id, person.token, PRICES), [
-        'Offer: Headshots\\nfor a team\nPrice or range: From $60 each',
+        'Offer: Headshots \\\\ portraits\nPrice or range: From $60 each',
       ]),
     );
 
@@ -117,10 +124,10 @@ describe.skipIf(serverUrl === undefined)("the questionnaire's row answers on the
     page = await openVoice(client.id, voiceClient(person.token, wire()));
     await openSection(page, SELL);
     expect(
-      (page.host.querySelector(field(PRICES, 'Offer 1')) as HTMLTextAreaElement | null)?.value,
-    ).toBe('Headshots\nfor a team');
+      (page.host.querySelector(field(PRICES, 'Offer 1')) as HTMLInputElement | null)?.value,
+    ).toBe('Headshots \\ portraits');
     expect(
-      (page.host.querySelector(field(PRICES, 'Price or range 1')) as HTMLTextAreaElement | null)
+      (page.host.querySelector(field(PRICES, 'Price or range 1')) as HTMLInputElement | null)
         ?.value,
     ).toBe('From $60 each');
     expect(page.host.querySelector(field(PRICES, 'Offer 2'))).toBeNull();

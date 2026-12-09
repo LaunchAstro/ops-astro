@@ -7,7 +7,7 @@
 // Every change is handed up whole and saves as any answer does.
 
 import { useState, type ReactElement } from 'react';
-import { Button, IconButton, TextField } from '@launchastro/ui';
+import { Button, TextField } from '@launchastro/ui';
 import {
   decodeFields,
   encodeFields,
@@ -24,14 +24,11 @@ function RemoveRow(props: {
   readonly onClick: () => void;
 }): ReactElement {
   return (
-    <IconButton
-      icon="cross-small"
-      size="compact"
-      tone="danger"
-      label={props.label}
-      disabled={props.disabled}
-      onClick={props.onClick}
-    />
+    <span>
+      <Button variant="text" icon="cross-small" disabled={props.disabled} onClick={props.onClick}>
+        {props.label}
+      </Button>
+    </span>
   );
 }
 
@@ -72,15 +69,16 @@ function FieldsRow(props: {
       </p>
     );
   }
+  // One line a box, side by side; a value saved with a line break keeps a box that holds it.
   return (
-    <>
+    <div className="grid g3">
       {fields.map((label, position) => (
         <Box
           key={label}
           label={`${label} ${String(number)}`}
           value={decoded.values[position] ?? ''}
           disabled={props.disabled}
-          multiline
+          multiline={(decoded.values[position] ?? '').includes('\n')}
           onChange={(text) => {
             const values = decoded.values.map((value, at) => (at === position ? text : value));
             props.write(
@@ -89,7 +87,7 @@ function FieldsRow(props: {
           }}
         />
       ))}
-    </>
+    </div>
   );
 }
 
