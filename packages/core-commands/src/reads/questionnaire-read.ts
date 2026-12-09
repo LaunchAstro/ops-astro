@@ -33,10 +33,8 @@ import {
   BRAND_VOICE_FORM,
   currentQuestionnaireRelease,
   questionnaireRelease,
-  readEarlierVoiceAnswers,
   type TenantQuery,
   type VoiceAnswersRead,
-  type VoiceEarlierRead,
   type VoiceSubmissionRead,
 } from '../../../core-records/src/index.ts';
 import type {
@@ -75,7 +73,6 @@ export function questionnaireView(
   held: VoiceAnswersRead,
   submissions: readonly VoiceSubmissionRead[] = [],
   history?: AnswerHistory,
-  earlier: readonly VoiceEarlierRead[] = [],
 ): QuestionnaireGetResult {
   const definition = (
     questionnaireRelease(BRAND_VOICE_FORM, held.version) ??
@@ -103,7 +100,7 @@ export function questionnaireView(
       },
       submissions,
       ...(history === undefined ? {} : { history }),
-      earlier,
+      earlier: held.earlier,
     },
   };
 }
@@ -136,7 +133,6 @@ export async function readQuestionnaire(
     held,
     await listVoiceSubmissions(tx, clientId, snapshots),
     history ? await answerHistory(tx, held) : undefined,
-    await readEarlierVoiceAnswers(tx, clientId),
   );
 }
 

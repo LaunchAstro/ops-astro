@@ -9,7 +9,10 @@
 // first answer makes the first, and each upgrade makes one for the later release and leaves the
 // earlier as it was, read only. Every link stays live (a brand voice link never ends), so the
 // client's current record is the one whose release stands latest in the registry
-// (`releases.ts`); the rest are its earlier answers, latest first.
+// (`releases.ts`); the rest are its earlier answers, latest first. A record of a release this
+// build does not hold was made by a later build, so it stands above every release held here:
+// this build then refuses answers and submits for that client rather than take them on an
+// earlier record the later build has moved the client off.
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import type { VoiceDefinition } from './definition.ts';
@@ -54,7 +57,12 @@ export interface VoiceRecord {
   readonly version: string;
 }
 
-const rankOf = (record: VoiceRecord): number => releaseRank(BRAND_VOICE_FORM, record.version);
+/** A record's standing: its release's rank, above them all for a release this build lacks. */
+function rankOf(record: VoiceRecord): number {
+  if (record.version === '') return -1;
+  const rank = releaseRank(BRAND_VOICE_FORM, record.version);
+  return rank === -1 ? Number.MAX_SAFE_INTEGER : rank;
+}
 
 /**
  * The client's brand voice records through their links, the latest release first (one release

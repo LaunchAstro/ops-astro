@@ -33,6 +33,7 @@ import {
   keepChange,
   makeVoiceRecord,
   voiceRecordOf,
+  voiceRecordsOf,
 } from './voice-records.ts';
 
 export * from './brand-voice-type.ts';
@@ -122,6 +123,13 @@ export async function saveVoiceAnswer(
   };
 }
 
+/** A client's answers on one earlier release. */
+export interface VoiceEarlierRead {
+  readonly version: string;
+  readonly recordId: string;
+  readonly answers: VoiceAnswers;
+}
+
 export interface VoiceAnswersRead {
   readonly clientId: string;
   readonly archived: boolean;
@@ -131,6 +139,12 @@ export interface VoiceAnswersRead {
   /** That record's revision, read with its answers; null before the first answer. */
   readonly revision: number | null;
   readonly answers: VoiceAnswers;
+  /**
+   * The client's answers on releases before its current one, latest first, none before an
+   * upgrade: read in the one statement the current record is, so an upgrade committing meanwhile
+   * shows wholly or not at all.
+   */
+  readonly earlier: readonly VoiceEarlierRead[];
 }
 
 /**
@@ -145,7 +159,7 @@ export async function readVoiceAnswers(
 ): Promise<VoiceAnswersRead | undefined> {
   const client = await clientOf(tx, clientId, lock);
   if (client === undefined) return undefined;
-  const held = await voiceRecordOf(tx, clientId);
+  const [held, ...before] = await voiceRecordsOf(tx, clientId);
   return {
     clientId,
     archived: client.archived,
@@ -153,6 +167,11 @@ export async function readVoiceAnswers(
     recordId: held?.recordId ?? null,
     revision: held?.revision ?? null,
     answers: answersIn(held),
+    earlier: before.map((record) => ({
+      version: record.version,
+      recordId: record.recordId,
+      answers: answersIn(record),
+    })),
   };
 }
 

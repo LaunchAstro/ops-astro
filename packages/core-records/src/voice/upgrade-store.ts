@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client's brand voice answers moved to a later questionnaire release, and the answers they
-// gave on earlier ones. An upgrade locks the client row first, `for update`, the lock every
+// A client's brand voice answers moved to a later questionnaire release. An upgrade locks the client row first, `for update`, the lock every
 // answer and submit take before they write (`answers-store.ts`, `submissions-store.ts`), then
 // reads the client's current record under it: an answer saved meanwhile is wholly before the
 // upgrade and carried, or wholly after it, where one naming the earlier release is refused.
@@ -34,7 +33,6 @@ import {
   keepChange,
   makeVoiceRecord,
   voiceRecordOf,
-  voiceRecordsOf,
   type VoiceChangeBy,
   type VoiceRecord,
 } from './voice-records.ts';
@@ -148,24 +146,4 @@ export async function upgradeVoiceAnswers(
     carried: carry.carried.length,
     notCarried: carry.notCarried.length,
   };
-}
-
-/** A client's answers on one earlier release. */
-export interface VoiceEarlierRead {
-  readonly version: string;
-  readonly recordId: string;
-  readonly answers: VoiceAnswers;
-}
-
-/** The client's answers on releases before its current one, latest first; none before an upgrade. */
-export async function readEarlierVoiceAnswers(
-  tx: TenantQuery,
-  clientId: string,
-): Promise<readonly VoiceEarlierRead[]> {
-  const [, ...earlier] = await voiceRecordsOf(tx, clientId);
-  return earlier.map((record) => ({
-    version: record.version,
-    recordId: record.recordId,
-    answers: answersIn(record),
-  }));
 }
