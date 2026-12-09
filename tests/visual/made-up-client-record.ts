@@ -96,9 +96,12 @@ const HARBOUR_VOICE: QuestionnaireGetResult = {
         version: VOICE_V5.version,
         submittedBy: 'a-harbour-mia',
         submittedAt: '2026-11-28T02:00:00.000Z',
+        copiedFrom: null,
+        copiedAt: null,
       },
     ],
     earlier: [],
+    unmapped: [],
     history: {
       q_9b3091711feb: [
         { from: null, to: said('Harbour Physio'), by: 'Mia Park', byKind: 'person', at: AT },
