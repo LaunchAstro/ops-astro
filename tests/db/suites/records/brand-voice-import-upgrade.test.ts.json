@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A client copied from the voice app with unmapped answers, then moved to a later release: questionnaire.get still answers the unmapped answers, which stay on the earlier record the copy wrote them on."
+}
