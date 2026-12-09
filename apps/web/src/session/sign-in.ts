@@ -69,7 +69,7 @@ export async function openSession(
     request,
     result.token,
     mine,
-    traded.then((named) => (named.ok ? named.sessionId : undefined)),
+    traded.then((named) => (named.ok ? { id: named.sessionId } : undefined)),
   );
   return await traded;
 }
@@ -84,15 +84,18 @@ function rewriteOnceSignedOut(
   route: ApiRoute,
   token: string,
   mine: number,
-  named: Promise<string | undefined>,
+  named: Promise<{ readonly id?: string | undefined } | undefined>,
 ): void {
   if (signingOut.size === 0) return;
   const landed = Promise.allSettled(signingOut);
   void (async () => {
     await landed;
     // The rewrite sets the cookie the trade named (the id is the token's own).
-    const id = await named;
-    if (latest !== mine || (id !== undefined && endedCookies.has(id))) return;
+    // A trade that failed wrote no cookie, and the page has let its attempt go: nothing to write.
+    const trade = await named;
+    if (latest !== mine || trade === undefined) return;
+    const { id } = trade;
+    if (id !== undefined && endedCookies.has(id)) return;
     // Bounded like every sign-in call. Sent whether or not the trade named its id, as
     // before; listed by the id when it did, so that cookie's own end waits for it.
     const sent = toApi(route, SESSION_PATH, { authorization: `Bearer ${token}` }, undefined, false);
@@ -125,7 +128,7 @@ export async function adoptToken(route: ApiRoute, token: string): Promise<Trade>
     route,
     token,
     mine,
-    traded.then((trade) => (trade.answer === 'issued' ? trade.sessionId : undefined)),
+    traded.then((trade) => (trade.answer === 'issued' ? { id: trade.sessionId } : undefined)),
   );
   return await traded;
 }
