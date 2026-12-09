@@ -4093,6 +4093,14 @@ version)` and classed `client-data`, so the first-client gate stands in
 submissionId, version, submittedBy, submittedAt }` per submit, the actor who
   submitted and the instant. Each carries the snapshot as `answers` only when
   the body sends `snapshots: true`.
+- `questionnaire.get` with `history: true` also answers `history`: for each
+  held answer, by question code, its earlier values newest first, each `{
+from, to, by, byKind, at }` (the person's name, or null for an agent or the
+  system), at most ten, from the record's field change history and only up to
+  the revision the answers were read at. The client record's Brand voice
+  section reads it. A flag that is not true or false is
+  `FIELD_VALUE_INVALID` 422 naming `history`. The agent path never carries
+  history.
 
 ### Ending a person's access (C58)
 
