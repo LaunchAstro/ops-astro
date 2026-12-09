@@ -243,6 +243,8 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['CLIENT_NOT_ARCHIVED', 409, 'caller'],
   // #2642: an archived client's record reads and does not change.
   ['CLIENT_ARCHIVED', 409, 'caller'],
+  // #2715: a brand voice answer not valid for its question, named in the refusal.
+  ['VOICE_ANSWER_REFUSED', 422, 'caller'],
   ['CONTACT_NOT_OF_THIS_CLIENT', 404, 'caller'],
   // #2646: a service named on a client is one of this business's; a service name is taken once.
   ['SERVICE_NOT_FOUND', 404, 'caller'],

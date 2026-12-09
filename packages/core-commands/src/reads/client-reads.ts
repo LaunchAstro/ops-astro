@@ -17,6 +17,7 @@
 // and none names a client.
 
 import {
+  brandVoiceRecordId,
   clientsReached,
   isUuid,
   listBusinessServices,
@@ -31,14 +32,16 @@ import { invalid } from '../commands/operands.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 import { isInternalReader } from './tasks.ts';
+import { QUESTIONNAIRE_READS, type QuestionnaireReadOperands } from './questionnaire-read.ts';
 
-export interface ClientReadOperands {
+export interface ClientReadOperands extends QuestionnaireReadOperands {
   readonly 'record.get': { readonly recordId: string };
   readonly 'service.list': Readonly<Record<never, never>>;
 }
 
 /** `record.get`'s and `service.list`'s answers, as the wire names them. */
 export type { RecordGetResult, ServiceListResult };
+export type { QuestionnaireGetResult } from './questionnaire-read.ts';
 
 const NO_GRANT_AT_ALL = refuseCommand(
   'SCOPE_NOT_GRANTED',
@@ -49,8 +52,11 @@ const NO_GRANT_AT_ALL = refuseCommand(
 export const CLIENT_READS: {
   readonly 'client.list': ReadRow<'client.list'>;
   readonly 'record.get': ReadRow<'record.get'>;
+  readonly 'questionnaire.get': ReadRow<'questionnaire.get'>;
   readonly 'service.list': ReadRow<'service.list'>;
 } = {
+  // #2715: a client's brand voice questionnaire (`questionnaire-read.ts`).
+  ...QUESTIONNAIRE_READS,
   'client.list': {
     identifiers: [],
     parse: () => ({ ok: true, operands: {} }),
@@ -92,6 +98,8 @@ export const CLIENT_READS: {
         record,
         contacts: await listContacts(tx, recordId),
         services: await listServices(tx, recordId),
+        // #2715: the client's brand voice record, through its link.
+        brandVoiceRecordId: await brandVoiceRecordId(tx, recordId),
       };
     },
   },

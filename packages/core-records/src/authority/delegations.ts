@@ -862,10 +862,19 @@ export async function delegatingSubjects(
   return [person, { kind: 'actor', id: delegation.mintedByActorId, whileActive: true }];
 }
 
+/**
+ * A delegated call's question: the resource its purpose is checked on and, when the key is held
+ * at another scope, where the delegating person's grant is asked. A client's questionnaire key
+ * is held at the client's party scope while the delegation is minted for its record (#2715).
+ */
+export interface DelegatedRequest extends ScopeRequest {
+  readonly grantScope?: ScopeRequest['scope'];
+}
+
 export async function checkDelegatedAuthority(
   tx: TenantQuery,
   delegation: Delegation,
-  request: ScopeRequest,
+  request: DelegatedRequest,
   clock: ExpiryClock = 'clock_timestamp()',
 ): Promise<DelegationDecision<readonly string[]>> {
   if (request.action === 'decide') {
@@ -923,7 +932,10 @@ export async function checkDelegatedAuthority(
     return parent.ok ? await checkDelegatedAuthority(tx, parent.value, request, clock) : parent;
   }
 
-  const held = await effectiveGrants(tx, await delegatingSubjects(tx, delegation), request);
+  const held = await effectiveGrants(tx, await delegatingSubjects(tx, delegation), {
+    ...request,
+    scope: request.grantScope ?? request.scope,
+  });
   if (held.length === 0) {
     return refuse(
       'DELEGATION_NARROWED',

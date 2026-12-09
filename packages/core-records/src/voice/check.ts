@@ -2,7 +2,9 @@
 //
 // Whether a value is a valid answer to its brand voice question (#2714): the answer's shape and
 // sizes, then its question's kind and control, as the voice app's screens write them. A refusal
-// names the question. The server checks every write here before it stores one.
+// names the question and never repeats the value sent (#2715). Text Postgres cannot keep, a
+// NUL or an unpaired surrogate, is refused here too. The server checks every write here before
+// it stores one.
 
 import type { VoiceDefinition, VoiceQuestion } from './definition.ts';
 import {
@@ -27,6 +29,11 @@ export const VOICE_MAX_TEXT = 20_000;
 export const VOICE_MAX_ROWS = 200;
 const YN: ReadonlySet<string> = new Set(['', 'Yes', 'No', 'Not sure']);
 const LIKERT: ReadonlySet<string> = new Set(['', '1', '2', '3', '4', '5']);
+/** A surrogate standing alone: under the `u` flag a paired one is one code point, unmatched. */
+const LONE_SURROGATE = /[\uD800-\uDFFF]/u;
+
+/** Whether jsonb keeps this text as sent: it holds no NUL and no unpaired surrogate. */
+const keepable = (text: string): boolean => !text.includes('\u0000') && !LONE_SURROGATE.test(text);
 
 // A repeatable-fields row is "Label: value" per field, one per line, with backslashes and line
 // breaks escaped; the voice app's decodeFields reads it the same way.
@@ -78,7 +85,7 @@ function tickProblem(
   main: readonly string[],
 ): string | null {
   const unknown = main.find((code) => !offered.includes(code));
-  if (unknown !== undefined) return `option ${unknown} is not offered`;
+  if (unknown !== undefined) return 'a ticked option is not offered';
   if (new Set(main).size !== main.length) return 'an option is ticked twice';
   const alone = standAloneOptions(asked);
   return main.length > 1 && main.some((code) => alone.includes(code))
@@ -107,7 +114,7 @@ function mainProblem(
       return one && LIKERT.has(main) ? null : 'main must be 1 to 5';
     case 'pick':
       if (!one) return 'main must be one option code';
-      return main === '' || offered().includes(main) ? null : `option ${main} is not offered`;
+      return main === '' || offered().includes(main) ? null : 'the option chosen is not offered';
     case 'tick':
       if (one) return main === '' ? null : 'main must be a list of option codes';
       return tickProblem(asked, offered(), main);
@@ -144,6 +151,8 @@ export function checkVoiceAnswer(
   if (rows.length > VOICE_MAX_ROWS) return refuse(`main holds over ${VOICE_MAX_ROWS} rows`);
   if ([...(rows as string[]), followup, note].some((part) => part.length > VOICE_MAX_TEXT))
     return refuse(`a part is over ${VOICE_MAX_TEXT} characters`);
+  if (![...(rows as string[]), followup, note].every((part) => keepable(part)))
+    return refuse('a part holds a character that cannot be kept');
   const checked: VoiceAnswer = {
     main: Array.isArray(main) ? [...(main as string[])] : (main as string),
     followup,

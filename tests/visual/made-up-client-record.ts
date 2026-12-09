@@ -55,6 +55,7 @@ const HARBOUR_RECORD: RecordGetResult = {
   },
   contacts: [],
   services: [SEO],
+  brandVoiceRecordId: null,
 };
 
 /** The client reads the harness answers. */

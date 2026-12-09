@@ -99,6 +99,12 @@
 // agent reaches, to `setRecordExternalId` with its request; one row each in
 // the tables that list every write, every untargeted one or every operation
 // with no expected revision.
+// The twenty-fourth is #2715's brand voice questionnaire: `questionnaire.answer`, an
+// untargeted write naming the client in `clientId`, which no agent reaches, to
+// `answerQuestionnaire` with its request; and the `questionnaire.get` read, which an agent
+// reaches inside a delegation minted for that client's record. One row each in the tables
+// that list every write, every untargeted one, every agent operation or every operation with
+// no expected revision.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -410,6 +416,10 @@ vi.mock('../../packages/core-commands/src/commands/record-external-id.ts', async
   ...(await original<object>()),
   setRecordExternalId: recorder('setRecordExternalId'),
 }));
+vi.mock('../../packages/core-commands/src/commands/questionnaire-answer.ts', async (original) => ({
+  ...(await original<object>()),
+  answerQuestionnaire: recorder('answerQuestionnaire'),
+}));
 vi.mock('../../packages/core-commands/src/commands/access-end.ts', async (original) => ({
   ...(await original<object>()),
   endAccessOnSettings: recorder('endAccessOnSettings'),
@@ -609,6 +619,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'record.unlink': ['recordId', 'contactRecordId', 'serviceRecordId'],
   'record.set_main_contact': ['recordId', 'contactRecordId'],
   'record.set_external_id': ['recordId'],
+  'questionnaire.answer': ['clientId'],
   'conversation.message': ['conversationId'],
   'conversation.archive': ['conversationId'],
   'conversation.rename': ['conversationId'],
@@ -824,6 +835,8 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'privacy.record_incident',
   'privacy.set_data_class',
   'privacy.set_overseas_service',
+  'questionnaire.answer',
+  'questionnaire.get',
   'record.create',
   'record.get',
   'record.link',
@@ -919,6 +932,8 @@ const PINNED_AGENT_SURFACE = [
   'live_correction.request',
   'model.call',
   'onboarding.step_result',
+  // A client's brand voice answers, read on the client the agent names in clientId (#2715).
+  'questionnaire.get',
   'record.create',
   'record.link',
   'record.set_main_contact',
@@ -1136,6 +1151,14 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'record.link', operationId: 'op', recordId: 'r', contactRecordId: 'p' },
   { command: 'record.unlink', operationId: 'op', recordId: 'r', contactRecordId: 'p' },
   { command: 'record.set_main_contact', operationId: 'op', recordId: 'r', contactRecordId: 'p' },
+  {
+    command: 'questionnaire.answer',
+    operationId: 'op',
+    clientId: 'c',
+    version: 'v-answer',
+    questionCode: 'q-answer',
+    value: { main: 'm-answer', followup: '', note: '' },
+  },
   {
     command: 'client.set_privacy',
     operationId: 'op',
@@ -1490,6 +1513,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'record.link': ['recordLink', 'request'],
   'record.unlink': ['recordUnlink', 'request'],
   'record.set_main_contact': ['recordSetMainContact', 'request'],
+  'questionnaire.answer': ['answerQuestionnaire', 'request'],
   'access.grant': ['grantOnAccess', 'request'],
   'access.grant_preset': ['grantPresetOnAccess', 'request'],
   'access.revoke': ['revokeGrantOnAccess', 'grant'],

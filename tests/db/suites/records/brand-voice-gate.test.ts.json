@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2715 S0-5 gate coverage: questionnaire.answer is classed client-data, and with the first-client gate shut on a real-data installation a client person's answer is GATE_SHUT naming the open item, writing nothing."
+}

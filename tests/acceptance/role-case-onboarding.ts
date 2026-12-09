@@ -3,11 +3,11 @@
 // The matrix's positive recipes for new client onboarding (C41-A): a client
 // record, an onboarding started on one, and a result on its first ready
 // step; a client record's facts changed (#2642); a client's contact
-// brought back, ended and made main (#2644); and its Xero contact pasted
-// (#2643). Each is written through
-// the commands by the caller the context posts as; a context that cannot
-// write one gets a fabricated identifier, which the recipe survives. Every
-// client takes a name of its own (one name per business). Reached from
+// brought back, ended and made main (#2644); its Xero contact pasted
+// (#2643); and its brand voice questionnaire read and answered (#2715).
+// Each is written through the commands by the caller the context posts as; a
+// context that cannot write one gets a fabricated identifier, which the recipe
+// survives. Every client takes a name of its own (one name per business). Reached from
 // `role-case-positive-body.ts`'s last case, so that file stays under the
 // per-file cap; any other name goes on to `laterBody`.
 //
@@ -15,6 +15,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
+import { VOICE_V5 } from '../../packages/core-records/src/voice/index.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { laterBody } from './role-case-automations.ts';
 import type { Target } from './role-case-wayfinder.ts';
@@ -49,6 +50,21 @@ async function clientContact(
   const contactRecordId = typeof id === 'string' ? id : randomUUID();
   if (ended) await context.asPerson('record.unlink', { recordId, contactRecordId });
   return { recordId, contactRecordId };
+}
+
+/** #2715: a fresh client's brand voice questionnaire, read, and one answer saved on it. */
+async function questionnaireBody(
+  name: 'questionnaire.get' | 'questionnaire.answer',
+  context: BodyContext,
+): Promise<Record<string, unknown>> {
+  const clientId = await newClient(context);
+  if (name === 'questionnaire.get') return { clientId };
+  return {
+    clientId,
+    version: VOICE_V5.version,
+    questionCode: 'q_9b3091711feb',
+    value: { main: 'Made-up Matrix Co', followup: '', note: '' },
+  };
 }
 
 async function readyStep(context: BodyContext): Promise<string> {
@@ -91,6 +107,9 @@ export async function onboardingBody(
       return {
         body: { recordId: await newClient(context), sourceSystem: 'xero', sourceId: randomUUID() },
       };
+    case 'questionnaire.get':
+    case 'questionnaire.answer':
+      return { body: await questionnaireBody(name, context) };
     case 'onboarding.step_result':
       return {
         body: {

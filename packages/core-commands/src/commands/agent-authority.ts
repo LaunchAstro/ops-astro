@@ -41,7 +41,7 @@ const PRE_PICKUP_DECISION_FIXES: readonly string[] = [
 /** What a record or purpose row's check asked, which the final standing check asks again. */
 export interface Asked {
   readonly delegation: Delegation;
-  readonly request: ScopeRequest;
+  readonly request: Parameters<typeof checkDelegatedAuthority>[2];
 }
 
 /**
@@ -184,13 +184,17 @@ export async function authorise<O extends object>(
     );
   }
   const named = await namedTaskId(tx, request, operation.subjectTask);
-  const question: ScopeRequest = {
+  // A client's questionnaire key is held at its party scope (#2715): the purpose is the
+  // client's record, and the person's grant is asked at that client.
+  const atParty = operation.subjectTask === 'party' && named !== undefined;
+  const question: Asked['request'] = {
     collection: declaration.collection,
     action: declaration.action,
     // Always the record, never the business: a business-scoped request under a
     // delegation is outside its purpose by construction, and the one-task
     // ceiling is the whole of what `purposeScope` buys.
     scope: { kind: 'record', id: named ?? delegation.purposeScope.id },
+    ...(atParty ? { grantScope: { kind: 'party', id: named } } : {}),
   };
   const decision = await checkDelegatedAuthority(tx, delegation, question);
   const { serve } = operation;
@@ -253,6 +257,11 @@ async function namedTaskId(
   if (subjectTask === 'client' && request['clientRecordId'] !== undefined) {
     const clientRecordId = request['clientRecordId'];
     return isUuid(clientRecordId) ? clientRecordId.toLowerCase() : '';
+  }
+  // #2715: a brand voice read names its client in `clientId`, checked on that client's record.
+  if (subjectTask === 'party') {
+    const clientId = request['clientId'];
+    return isUuid(clientId) ? clientId.toLowerCase() : '';
   }
   // A pin names its task through its revision (C35): a stored pin replayed under another
   // task's delegation is judged on the revision's task, never the presenting delegation's.

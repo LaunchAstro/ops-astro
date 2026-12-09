@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2715: the agency preset's brand_voice type: the migration installs it on every business that keeps clients and on no other, with the same type and fields installBrandVoiceType gives a business made after it; installs at once make one."
+}

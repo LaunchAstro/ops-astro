@@ -141,6 +141,9 @@ export const IDENTIFIER_BEARING: Readonly<
   'record.set_main_contact': ['recordId', 'control'],
   // #2643: a client's Xero contact pasted, by the client record.
   'record.set_external_id': ['recordId', 'control'],
+  // #2715: a client's brand voice answers, saved and read by the client they belong to.
+  'questionnaire.answer': ['clientId', 'control'],
+  'questionnaire.get': ['clientId', 'control'],
   'task.duplicate': ['recordId', 'duplicate'],
   'inbox.seen': ['itemId', 'control'],
   // C33: a version and an activation, and a definition to release on.

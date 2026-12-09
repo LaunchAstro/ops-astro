@@ -4,7 +4,7 @@
 // `COMMAND_EFFECTS` in `data-effects.ts`, which is at its line cap.
 
 import type { ClientCommandName } from './surface-client-names.ts';
-import { client, writing, type DataEffects } from './data-effects-types.ts';
+import { business, client, writing, type DataEffects } from './data-effects-types.ts';
 import { READ } from './data-effects-shapes.ts';
 
 export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects } = {
@@ -22,6 +22,13 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'record.link': writing(client('record_links')),
   'record.unlink': writing(client('record_links')),
   'record.set_main_contact': writing(client('record_links')),
+  // #2715: a brand voice answer, the client's record and link made on the first one, each
+  // changed answer's old and new value beside it; the preset's type comes with the first.
+  'questionnaire.answer': writing([
+    ...client('records', 'record_links', 'record_field_changes'),
+    ...business('record_types', 'field_defs'),
+  ]),
+  'questionnaire.get': READ,
   // #2703: the business's services, read.
   'service.list': READ,
   // #2643: a client's Xero ContactID, each change's old and new id beside it.

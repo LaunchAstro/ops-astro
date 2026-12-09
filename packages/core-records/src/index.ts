@@ -293,8 +293,8 @@ export * from './mandates/mandates.ts';
 export * from './mandates/question.ts';
 export * from './mandates/writes.ts';
 export * from './docs/index.ts';
-// A client's contacts and the person type (#2644).
+// Contacts (#2644), services (#2646), brand voice rules (#2714) and answers (#2715) of a client.
 export * from './people/index.ts';
 export * from './services/index.ts';
-// The brand voice questionnaire's v5 definition and rules (#2714).
 export * from './voice/index.ts';
+export * from './voice/answers-store.ts';

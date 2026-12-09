@@ -927,6 +927,8 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
       // (#1623 R1), with a code it may end on; the helper's handback by its credential.
       // C35's claim, land and carry go by the lease, a revision named beside it. C57's task
       // making (#2117) names its task through the lease as well.
+      // A brand voice read (#2715) names its client in `clientId`, never a `recordId`, so the
+      // sibling is named there.
       const probe = harness.probeBody(declaration);
       const body = [
         'task.heartbeat',
@@ -962,7 +964,9 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           ? probe
           : declaration.name === 'live_correction.request'
             ? { ...probe, ...C80_REQUEST, taskId: sibling.id }
-            : { ...probe, recordId: sibling.id };
+            : declaration.name === 'questionnaire.get'
+              ? { ...probe, clientId: sibling.id }
+              : { ...probe, recordId: sibling.id };
       // eslint-disable-next-line no-await-in-loop
       const answer = await harness.asAgent(declaration.name, body, credential);
       observe('agent-after-pickup', table, declaration.name, answer, expected);

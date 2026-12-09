@@ -113,6 +113,16 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'docs.page') return { pageId: randomUUID() };
   // #2642: a well-formed client record id, so what answers is authority.
   if (name === 'record.get') return { recordId: randomUUID() };
+  // #2715: a well-formed client id and, for an answer, a well-formed answer.
+  if (name === 'questionnaire.get') return { clientId: randomUUID() };
+  if (name === 'questionnaire.answer') {
+    return {
+      clientId: randomUUID(),
+      version: 'voice-2026-10-22-v5',
+      questionCode: 'q_9b3091711feb',
+      value: { main: 'A probe', followup: '', note: '' },
+    };
+  }
   if (name === 'live_correction.read' || name === 'live_correction.receipts') {
     return { correctionId: randomUUID() };
   }

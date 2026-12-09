@@ -2003,6 +2003,7 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `record.link`                              | `recordLink` (`commands/service-handlers.ts`)                                             | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.unlink`                            | `recordUnlink` (`commands/service-handlers.ts`)                                           | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.set_main_contact`                  | `recordSetMainContact` (`commands/contact-handlers.ts`)                                   | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
+| `questionnaire.answer`                     | `answerQuestionnaire` (`commands/questionnaire-answer.ts`)                                | refused `DELEGATION_EXCLUDES_OPERATION`: a client person's only, never an agent's                                                                                                      |
 | `onboarding.start`                         | `startOnboarding` (`commands/onboarding.ts`)                                              | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `onboarding.step_result`                   | `recordStepResult` (`commands/onboarding.ts`)                                             | served under a live delegation on the step's task (the row's `serve`, `writeStepResult`)                                                                                               |
 | `task.reparent`                            | `reparentTask` (`commands/tasks-place.ts`)                                                | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
@@ -4037,6 +4038,43 @@ admin or member) whose grant reaches that client, with any key: no billing
 key is needed to see it. No agent reads it, delegated or standing; a client
 login, an outside party and a member whose grants reach other clients only
 are told `NOT_FOUND` (`tests/records/xero-contact-id-reach.test.ts`).
+
+A client's brand voice answers (#2715, spec #2712) are kept on a record of the
+`brand_voice` type linked from the client's record; `record.get` of a client
+answers `brandVoiceRecordId`, null before the first answer.
+
+- `questionnaire.answer` takes `{ operationId, clientId, version, questionCode,
+value }`: one answer, `{ main, followup, note }`, to one question of the
+  current questionnaire (`voice-2026-10-22-v5`). It is `questionnaire:write`
+  asked at that client's party scope: a client person's, on their own client,
+  never a teammate's through `record:write` and never an agent's
+  (`DELEGATION_EXCLUDES_OPERATION`). The first answer makes the record and its
+  link; a second value for a question replaces the first, and each change is
+  kept in `record_field_changes`. A resend of one `operationId` answers as the
+  first did and writes nothing. It answers `{ clientId, recordId, questionCode,
+changed }`, never a value. Not audited, as autosave is; tracked as
+  `questionnaire answer saved (question)` and classed `client-data`, so the
+  first-client gate stands in front of it.
+- An answer that is not valid for its question (an unknown option code, the
+  wrong shape), an unknown question code or a version that is not the current
+  one is `VOICE_ANSWER_REFUSED` 422, naming the question in `names`, with
+  nothing written. An archived client is `CLIENT_ARCHIVED` 409.
+- `questionnaire.get` takes `{ clientId }` and answers `{ questionnaire: {
+clientId, version, archived, recordId, answers, shows, followups, progress }
+}`: the answers held, the question codes that show now and whose follow-up
+  shows, and answered of total per section with what is still needed to
+  submit. It is `questionnaire:read` asked at that client's party scope: the
+  owner, administrators and a teammate where granted, the client person on
+  their own client. A client the caller's grants do not reach, another
+  business's and an id naming nothing are all `NOT_FOUND` 404. An archived
+  client's answers read. An agent reads them on the agent path only, under a
+  delegation minted for that client's record carrying `questionnaire:read`,
+  while its delegating person holds `questionnaire:read` at that client's party
+  scope or business-wide (otherwise `DELEGATION_NARROWED`); another client's or
+  a task's delegation is `DELEGATION_OUT_OF_PURPOSE`, and a standing credential
+  is `DELEGATION_EXCLUDES_OPERATION`. A refused answer names its question and
+  never repeats the value sent; text holding a NUL or an unpaired surrogate is
+  refused `VOICE_ANSWER_REFUSED` the same way.
 
 ### Ending a person's access (C58)
 

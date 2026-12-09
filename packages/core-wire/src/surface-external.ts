@@ -9,7 +9,8 @@ import type { CommandName } from './command-names.ts';
  * The writes an external party (R4) may reach: a comment, only in the client audience; signing
  * out, which writes only the record that this person's session ended (C23); opening their
  * own inbox item; and their own preference rows, which every signed-in person writes
- * (`preference:write`, CAPABILITY-SLICES.md; ORCH50's ruling). `commands/prepare.ts` refuses
+ * (`preference:write`, CAPABILITY-SLICES.md; ORCH50's ruling); and a brand voice answer on their
+ * own client, under the `questionnaire:write` a client login holds there (#2715). `commands/prepare.ts` refuses
  * every other write to a person without a membership, and `session.capabilities` and
  * discovery read this same list.
  */
@@ -19,6 +20,7 @@ export const EXTERNAL_WRITES: readonly CommandName[] = [
   'inbox.seen',
   'preference.save',
   'preference.dismiss_tip',
+  'questionnaire.answer',
 ];
 
 /** Whether a person of this standing may send this write: the envelope and discovery ask it. */

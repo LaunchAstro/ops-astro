@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "#2715: questionnaire:write is a client person's at their own client: a teammate with record:write and a reader are refused, Settings ▸ Access gives read and never write; a caller holding the read key nowhere is SCOPE_NOT_GRANTED; an agent never answers and reads only inside a delegation minted for that client's record."
+}
