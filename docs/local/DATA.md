@@ -974,6 +974,16 @@ holds `select` and `insert` only, so a submission is never changed or removed;
 the table carries the tenancy policy and composite keys to its business, client
 and actor.
 
+A submission copied from the voice app (`questionnaire.import`, migration
+`20261209062638_questionnaire_submission_copied`) is the same row with
+`submitted_at` the voice app's own submission time, `copied_from` `voice_app`
+and `copied_at` the instant of the copy; a submission made here has both null
+(`questionnaire_submissions_copied_pair`). The copy writes the client's answers
+as `questionnaire.answer` would, and its unmapped voice app answers as one
+`voice_app_unmapped` field of the brand voice type (value type `json`, no slot,
+write mode `operation`, owned by `questionnaire.import` alone), installed with
+the first copy that has one.
+
 ## Access endings (0056, C58)
 
 `access_endings` holds one row per login of a person whose access was ended

@@ -26,12 +26,20 @@
 //   unanswered; the earlier release's answers stay on the record, read only.
 //   Under `questionnaire:manage` at the client, a person's only: never an
 //   agent's and never a client login's. Audited.
+// - `questionnaire.import` copies one space of the voice app's export onto its
+//   client: a dry run unless `apply` is true. Under `questionnaire:manage`
+//   business-wide, the owner's and administrators', never an agent's. A client
+//   that already has answers, of another business or archived is refused.
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
 
 export type QuestionnaireCommandName =
-  'questionnaire.answer' | 'questionnaire.get' | 'questionnaire.submit' | 'questionnaire.upgrade';
+  | 'questionnaire.answer'
+  | 'questionnaire.get'
+  | 'questionnaire.submit'
+  | 'questionnaire.upgrade'
+  | 'questionnaire.import';
 
 export const QUESTIONNAIRE_COLLECTION = 'questionnaire';
 
@@ -54,6 +62,11 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     collection: QUESTIONNAIRE_COLLECTION,
     targetsExistingRecord: false,
     authorisedOn: 'target',
+    untargetedIdentifiers: ['clientId'],
+  }),
+  declare('questionnaire.import', 'manage', {
+    collection: QUESTIONNAIRE_COLLECTION,
+    targetsExistingRecord: false,
     untargetedIdentifiers: ['clientId'],
   }),
 ];

@@ -85,7 +85,55 @@ export function readVoiceExport(path: string): readonly unknown[] {
 const count = (value: unknown): number =>
   typeof value === 'number' && Number.isInteger(value) ? value : 0;
 
-/** Every space of the file sent once; the receipt, and 0 only when no space was skipped. */
+/** One space sent once: what it copied, or why it was skipped and the exit that says so. */
+async function sendSpace(
+  run: Run,
+  one: unknown,
+  apply: boolean,
+): Promise<
+  { readonly copied: CopiedSpace } | { readonly skipped: SkippedSpace; readonly exit: number }
+> {
+  const body = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
+  const named = {
+    clientId: shaped(body['clientId'], UUID),
+    spaceCode: shaped(body['spaceCode'], SPACE_CODE),
+  };
+  let answer: CliAnswer;
+  try {
+    answer = await run('questionnaire.import', { ...body, operationId: randomUUID(), apply });
+  } catch {
+    return {
+      skipped: { ...named, code: 'NO_ANSWER', why: ['The server did not answer.'] },
+      exit: 3,
+    };
+  }
+  const said = (answer.body ?? {}) as Record<string, unknown>;
+  if (answer.status >= 200 && answer.status < 300) {
+    const detail = (said['detail'] ?? {}) as Record<string, unknown>;
+    return {
+      copied: {
+        clientId: String(detail['clientId']),
+        spaceCode: String(detail['spaceCode']),
+        answers: count(detail['answers']),
+        unmapped: count(detail['unmapped']),
+        submission: detail['submission'] === true,
+        referenceCount: count(detail['referenceCount']),
+      },
+    };
+  }
+  const refused = said['refused'] === true && typeof said['code'] === 'string';
+  const fixes = Array.isArray(said['fixes']) ? said['fixes'].map(String) : [];
+  return {
+    skipped: {
+      ...named,
+      code: refused ? String(said['code']) : `HTTP_${answer.status}`,
+      why: refused ? fixes : ['The server failed this space; send the file again to retry it.'],
+    },
+    exit: refused ? 1 : 4,
+  };
+}
+
+/** Every space of the file sent once, in file order; the receipt, and 0 only when none was skipped. */
 export async function importVoiceExport(
   run: Run,
   path: string,
@@ -96,56 +144,23 @@ export async function importVoiceExport(
   const skipped: SkippedSpace[] = [];
   let worst = 0;
   for (const one of spaces) {
-    const body = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
-    const named = {
-      clientId: shaped(body['clientId'], UUID),
-      spaceCode: shaped(body['spaceCode'], SPACE_CODE),
-    };
-    let answer: CliAnswer;
-    try {
-      // oxlint-disable-next-line no-await-in-loop -- one space, one transaction, in file order
-      answer = await run('questionnaire.import', { ...body, operationId: randomUUID(), apply });
-    } catch {
-      skipped.push({ ...named, code: 'NO_ANSWER', why: ['The server did not answer.'] });
-      worst = Math.max(worst, 3);
-      continue;
+    // oxlint-disable-next-line no-await-in-loop -- one space, one transaction, in file order
+    const sent = await sendSpace(run, one, apply);
+    if ('copied' in sent) copied.push(sent.copied);
+    else {
+      skipped.push(sent.skipped);
+      worst = Math.max(worst, sent.exit);
     }
-    const said = (answer.body ?? {}) as Record<string, unknown>;
-    if (answer.status >= 200 && answer.status < 300) {
-      const detail = (said['detail'] ?? {}) as Record<string, unknown>;
-      copied.push({
-        clientId: String(detail['clientId']),
-        spaceCode: String(detail['spaceCode']),
-        answers: count(detail['answers']),
-        unmapped: count(detail['unmapped']),
-        submission: detail['submission'] === true,
-        referenceCount: count(detail['referenceCount']),
-      });
-      continue;
-    }
-    const refused = said['refused'] === true && typeof said['code'] === 'string';
-    const fixes = Array.isArray(said['fixes']) ? said['fixes'].map(String) : [];
-    skipped.push({
-      ...named,
-      code: refused ? String(said['code']) : `HTTP_${answer.status}`,
-      why: refused ? fixes : ['The server failed this space; send the file again to retry it.'],
-    });
-    worst = Math.max(worst, refused ? 1 : 4);
   }
   const sum = (pick: (space: CopiedSpace) => number): number =>
     copied.reduce((total, space) => total + pick(space), 0);
-  const receipt: VoiceImportReceipt = {
-    applied: apply,
-    copied,
-    skipped,
-    totals: {
-      spaces: spaces.length,
-      copied: copied.length,
-      answers: sum((space) => space.answers),
-      unmapped: sum((space) => space.unmapped),
-      submissions: sum((space) => (space.submission ? 1 : 0)),
-      skipped: skipped.length,
-    },
+  const totals = {
+    spaces: spaces.length,
+    copied: copied.length,
+    answers: sum((space) => space.answers),
+    unmapped: sum((space) => space.unmapped),
+    submissions: sum((space) => (space.submission ? 1 : 0)),
+    skipped: skipped.length,
   };
-  return { exit: worst, receipt };
+  return { exit: worst, receipt: { applied: apply, copied, skipped, totals } };
 }

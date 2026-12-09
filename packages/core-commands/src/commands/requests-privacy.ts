@@ -107,6 +107,18 @@ export type PrivacyRequest<E> =
       readonly clientId: string;
       readonly toVersion: unknown;
     } & E)
+  // One space of the voice app's export copied onto its client, its shape checked by the handler.
+  | ({
+      readonly command: 'questionnaire.import';
+      readonly clientId: string;
+      readonly spaceCode: unknown;
+      readonly version: unknown;
+      readonly answers: unknown;
+      readonly unmapped?: unknown;
+      readonly submittedAt: unknown;
+      readonly referenceCount: unknown;
+      readonly apply?: unknown;
+    } & E)
   // #2642: a client's facts, each value checked against its field by the store.
   | ({
       readonly command: 'record.update';

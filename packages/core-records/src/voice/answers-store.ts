@@ -34,7 +34,9 @@ import {
   makeVoiceRecord,
   voiceRecordOf,
   voiceRecordsOf,
+  type VoiceRecord,
 } from './voice-records.ts';
+import { VOICE_UNMAPPED_FIELD, type VoiceUnmapped } from './brand-voice-type.ts';
 
 export * from './brand-voice-type.ts';
 
@@ -145,6 +147,17 @@ export interface VoiceAnswersRead {
    * shows wholly or not at all.
    */
   readonly earlier: readonly VoiceEarlierRead[];
+  /** The voice app answers copied with no question here, read only; empty for none. */
+  readonly unmapped: readonly VoiceUnmapped[];
+}
+
+/**
+ * The voice app answers copied with no question here, from whichever of the client's records the
+ * copy wrote them on (an upgrade leaves them on the earlier record); empty for none.
+ */
+function unmappedIn(records: readonly VoiceRecord[]): readonly VoiceUnmapped[] {
+  const holding = records.find((record) => Array.isArray(record.data[VOICE_UNMAPPED_FIELD]));
+  return holding === undefined ? [] : (holding.data[VOICE_UNMAPPED_FIELD] as VoiceUnmapped[]);
 }
 
 /**
@@ -172,6 +185,7 @@ export async function readVoiceAnswers(
       recordId: record.recordId,
       answers: answersIn(record),
     })),
+    unmapped: unmappedIn(held === undefined ? [] : [held, ...before]),
   };
 }
 

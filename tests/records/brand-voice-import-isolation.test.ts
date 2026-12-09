@@ -5,28 +5,31 @@
 // one in the second, each owner importing its own business's file. An import never reaches a
 // client of the other business: that space is refused exactly as an id naming nothing, and
 // neither business's other client changes. A client person and a teammate of the same
-// business never import onto any client. A planted marker in every answer, unmapped answer,
-// question text and space code never reaches the command line's output, a refusal, the audit
-// chain or the console. Every name and answer is made up.
+// business never import onto any client. A planted marker in every answer, note, unmapped
+// answer and question text, and in a malformed space code and submission time, never reaches
+// the command line's output, a refusal, the audit chain or the console. Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { consoleLine } from '../support/console-text.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { as, harness, outcome, tiaToken, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { freshClient } from './client-record-world.ts';
 import { answersOf, clientPerson } from './brand-voice-world.ts';
 import {
+  bravoOwnerCopies,
   exportFile,
   importFile,
   importSpace,
   importStored,
+  removeExports,
   space,
   type ExportSpace,
 } from './brand-voice-import-world.ts';
 
 useClientsWorld();
+afterEach(removeExports);
 
 const CANARY = `CANARY-voice-import-${randomUUID().slice(0, 8)}`;
 
@@ -46,6 +49,7 @@ const auditText = async (): Promise<string> =>
 
 describe.skipIf(serverUrl === undefined)('brand-voice import isolation', () => {
   it("an owner's import never reaches the other business's client: refused exactly as an id naming nothing, both businesses' other clients unchanged", async () => {
+    await bravoOwnerCopies();
     const a1 = await freshClient('Import Iso Alpha One');
     const a2 = await freshClient('Import Iso Alpha Two');
     const b = await freshClient('Import Iso Bravo', harness.world.bea.token, 'bravo');
@@ -115,7 +119,7 @@ describe.skipIf(serverUrl === undefined)('brand-voice import isolation', () => {
       const answers = [
         await importSpace(planted(foreign.id), { apply: true }),
         await importSpace(planted(archived.id), { apply: true }),
-        await importSpace({ ...bad, spaceCode: CANARY }, { apply: true }),
+        await importSpace({ ...bad, spaceCode: `${CANARY} space` }, { apply: true }),
         await importSpace({ ...bad, submittedAt: CANARY }, { apply: true }),
         await importSpace({ ...bad, unmapped: CANARY }, { apply: true }),
         await importSpace(planted(good.id), { token: tiaToken, apply: true }),

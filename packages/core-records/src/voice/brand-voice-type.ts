@@ -17,6 +17,19 @@ export const BRAND_VOICE_LINK = 'brand_voice';
 export const VOICE_VERSION_FIELD = 'questionnaire_version';
 /** The command that owns every field of the type. */
 export const VOICE_ANSWER_OPERATION = 'questionnaire.answer';
+/**
+ * The field holding a copied client's voice app answers that have no question in the current
+ * questionnaire. Only `questionnaire.import` writes it, so it reads and never changes.
+ */
+export const VOICE_UNMAPPED_FIELD = 'voice_app_unmapped';
+export const VOICE_IMPORT_OPERATION = 'questionnaire.import';
+
+/** One voice app answer with no question here: its old code, its question and the answer. */
+export interface VoiceUnmapped {
+  readonly code: string;
+  readonly question: string;
+  readonly answer: string;
+}
 
 /** The release this build ships as current; the registry (`releases.ts`) says which is current. */
 export const CURRENT_VOICE: VoiceDefinition = VOICE_V5;

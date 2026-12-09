@@ -12,7 +12,7 @@
 // without it, a client person and an agent never do. Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import {
   as,
@@ -32,6 +32,7 @@ import {
   clientPerson,
   grantAtClient,
   said,
+  voiceCounts,
   voiceDelegation,
 } from './brand-voice-world.ts';
 import { submissionsOf } from './brand-voice-submit-world.ts';
@@ -43,10 +44,12 @@ import {
   importFile,
   importSpace,
   importStored,
+  removeExports,
   space,
 } from './brand-voice-import-world.ts';
 
 useClientsWorld();
+afterEach(removeExports);
 
 const OK = { status: 200, code: 'ok' };
 
@@ -72,9 +75,9 @@ describe.skipIf(serverUrl === undefined)("copying the voice app's answers onto c
     const path = exportFile(spaces);
 
     const copied = await importFile(path, true);
+    expect(copied.receipt.skipped).toEqual([]);
     expect(copied.exit).toBe(0);
     expect(copied.receipt.applied).toBe(true);
-    expect(copied.receipt.skipped).toEqual([]);
     expect(copied.receipt.totals).toEqual({
       spaces: 3,
       copied: 3,
@@ -105,11 +108,10 @@ describe.skipIf(serverUrl === undefined)("copying the voice app's answers onto c
         continue;
       }
       expect(submissions).toHaveLength(1);
-      expect(submissions[0]).toMatchObject({
-        copiedFrom: 'voice_app',
-        submittedAt: each.submittedAt,
-        answers: each.answers,
-      });
+      expect(submissions[0]).toMatchObject({ copiedFrom: 'voice_app', answers: each.answers });
+      expect(Date.parse(String(submissions[0]?.['submittedAt']))).toBe(
+        Date.parse(each.submittedAt),
+      );
       expect(Date.parse(String(submissions[0]?.['copiedAt']))).toBeGreaterThan(
         Date.parse(each.submittedAt),
       );
@@ -205,7 +207,7 @@ describe.skipIf(serverUrl === undefined)("copying the voice app's answers onto c
     ]);
     expect(run.receipt.copied.map((each) => each.clientId)).toEqual([good.id]);
     expect(Object.keys((await answersOf(good.id))['answers'] as object).length).toBeGreaterThan(0);
-    expect((await answersOf(bravo.id, harness.world.bea.token, 'bravo'))['answers']).toEqual({});
+    expect(await voiceCounts(bravo.id)).toEqual({ records: 0, links: 0 });
     expect((await answersOf(archived.id))['answers']).toEqual({});
     expect(await importStored()).not.toEqual(before);
   });

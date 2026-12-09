@@ -110,6 +110,7 @@ export function questionnaireView(
       submissions,
       ...(history === undefined ? {} : { history }),
       earlier: held.earlier,
+      unmapped: held.unmapped,
     },
   };
 }

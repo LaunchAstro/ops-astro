@@ -7,13 +7,14 @@
 // is made up; none comes from the voice app's data.
 
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { importVoiceExport, type VoiceImportReceipt } from '../../apps/cli/voice-import.ts';
 import { DELEGATION_HEADER } from '../../packages/core-wire/src/surface.ts';
 import { agentPath, bearer, call, type Answer } from '../acceptance/world.ts';
-import { as, harness } from '../authority/c32-clients-world.ts';
+import { as, harness, member } from '../authority/c32-clients-world.ts';
+import { grantTo } from '../commands/fixture.ts';
 import { LINE, PICK, PICK_OPTION, cliAs, said, voiceStored } from './brand-voice-world.ts';
 import { filledCodes, submissionsStored } from './brand-voice-submit-world.ts';
 
@@ -42,10 +43,10 @@ export interface ExportSpace {
 export function space(
   clientId: string,
   marker: string,
-  options: Partial<ExportSpace> & { readonly count?: number } = {},
+  { count = 5, ...options }: Partial<ExportSpace> & { readonly count?: number } = {},
 ): ExportSpace {
   const notes = Object.fromEntries(
-    filledCodes(options.count ?? 5)
+    filledCodes(count)
       .filter((code) => code !== LINE && code !== PICK)
       .map((code) => [code, said('', '', `${marker} ${code}`)]),
   );
@@ -72,9 +73,18 @@ export const exportOf = (spaces: readonly ExportSpace[]): Readonly<Record<string
   spaces,
 });
 
+const folders: string[] = [];
+
+/** Every folder `exportFile` made, removed: each suite calls it after each case. */
+export function removeExports(): void {
+  for (const folder of folders.splice(0)) rmSync(folder, { recursive: true, force: true });
+}
+
 /** The export written as a private file in a fresh folder; answers its path. */
 export function exportFile(spaces: readonly ExportSpace[]): string {
-  const path = join(mkdtempSync(join(tmpdir(), 'voice-export-')), 'voice-export.json');
+  const folder = mkdtempSync(join(tmpdir(), 'voice-export-'));
+  folders.push(folder);
+  const path = join(folder, 'voice-export.json');
   writeFileSync(path, JSON.stringify(exportOf(spaces), null, 2), { mode: 0o600 });
   return path;
 }
@@ -122,6 +132,16 @@ export const importFile = async (
   key: Key = 'alpha',
 ): Promise<{ readonly exit: number; readonly receipt: VoiceImportReceipt }> =>
   await importVoiceExport(cliAs(token, key).run, path, apply);
+
+/** Bea, bravo's owner, given the questionnaire keys business-wide, as an owner holds them. */
+export async function bravoOwnerCopies(): Promise<void> {
+  await harness.world.db.app.withBusiness(harness.world.bravo, async (tx) => {
+    for (const action of ['manage', 'read'] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- one grant after another, in one transaction
+      await grantTo(tx, member(harness.world.bea), action, undefined, false, 'questionnaire');
+    }
+  });
+}
 
 /** Every table an import writes, each as a digest, with every submission. */
 export const importStored = async (): Promise<readonly unknown[]> => [

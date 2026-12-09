@@ -146,6 +146,8 @@ export interface QuestionnaireGetResult {
     readonly history?: Readonly<Record<string, readonly RecordFieldChangeView[]>>;
     /** The answers given on earlier releases before an upgrade, read only, latest first. */
     readonly earlier: readonly VoiceEarlierView[];
+    /** Voice app answers copied with no question here: read only, empty for none. */
+    readonly unmapped: readonly VoiceUnmappedView[];
   };
 }
 
@@ -163,6 +165,16 @@ export interface VoiceSubmissionView {
   /** The actor who submitted. */
   readonly submittedBy: string;
   readonly submittedAt: string;
+  /** `voice_app` for a submission copied from the voice app, with when it was copied; else null. */
+  readonly copiedFrom: string | null;
+  readonly copiedAt: string | null;
   /** The answers as they stood at the submit, only when the read sends `snapshots: true`. */
   readonly answers?: Readonly<Record<string, VoiceAnswerView>>;
+}
+
+/** A voice app answer copied with no question here: its old code, its question and the answer. */
+export interface VoiceUnmappedView {
+  readonly code: string;
+  readonly question: string;
+  readonly answer: string;
 }

@@ -92,6 +92,13 @@ export const TRASH_ROWS = [
     meaning: "The release is not a later one the client's answers can move to",
     source: '#2730',
   },
+  // A voice app space copied onto a client that already has brand voice answers here.
+  {
+    code: 'VOICE_ALREADY_ANSWERED',
+    status: 409,
+    meaning: 'The client already has brand voice answers, so the voice app copy is refused',
+    source: '#2725',
+  },
   // #2644: a person reached through a client must be that client's contact.
   {
     code: 'CONTACT_NOT_OF_THIS_CLIENT',
