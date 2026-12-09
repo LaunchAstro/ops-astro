@@ -100,6 +100,12 @@ function useQueue(save: Save): Queue {
 const without = (map: ReadonlyMap<string, string>, code: string): ReadonlyMap<string, string> =>
   new Map([...map].filter(([held]) => held !== code));
 
+/** Whether two answers hold the same main value, follow-up and note. */
+const sameAnswer = (one: VoiceAnswer | undefined, other: VoiceAnswer): boolean =>
+  one !== undefined &&
+  JSON.stringify([one.main, one.followup, one.note]) ===
+    JSON.stringify([other.main, other.followup, other.note]);
+
 export function useVoiceSaves(options: Options): VoiceSaves {
   const { client, clientId, version, storage, enabled } = options;
   const store = useMemo(() => draftStore(storage, client.businessKey), [storage, client]);
@@ -118,6 +124,8 @@ export function useVoiceSaves(options: Options): VoiceSaves {
         setFailed((map) => new Map(map).set(code, KEPT_IN_BROWSER));
         return;
       }
+      // Only the value saved clears its draft: a newer one typed since keeps its own outcome.
+      if (!sameAnswer(store.of(clientId)[code], answer)) return;
       store.drop(clientId, code);
       setDrafts(store.of(clientId));
       setFailed((map) => without(map, code));
