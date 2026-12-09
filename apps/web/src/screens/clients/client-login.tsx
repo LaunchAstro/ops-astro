@@ -48,18 +48,18 @@ function loginOrUnavailable(
   };
 }
 
-/** One act at a time, its operation id kept per intent until an answer comes. */
+/** One act at a time, its operation id kept per intent until any answer comes. */
 function useLoginActs(client: OperationsClient, clientId: string, onAnswered: () => void) {
   const [busy, setBusy] = useState(false);
   const [because, setBecause] = useState<string | null>(null);
   const unanswered = useRef(new Map<string, string>());
-  const send = async (name: LoginAct, body: object, intent: string, operationId: string) => {
+  const send = async (name: LoginAct, body: object, operationId: string) => {
     const answer = await client.mutate(name, { ...body }, { operationId });
     setBusy(false);
     if (isUnavailable(answer)) return setBecause(answer.because);
-    unanswered.current.delete(intent);
+    // Any answer means the login may have moved: replay no earlier write, and read it again.
+    unanswered.current.clear();
     if (isRefusal(answer)) setBecause(describeRefusal(answer));
-    // Applied or refused, the login may have moved: read it again.
     onAnswered();
   };
   const act = (name: LoginAct, body: object): void => {
@@ -69,7 +69,7 @@ function useLoginActs(client: OperationsClient, clientId: string, onAnswered: ()
     setBusy(true);
     setBecause(null);
     // A throw is no answer either: the id stays for the next press of the same intent.
-    void send(name, body, intent, operationId).catch(() => {
+    void send(name, body, operationId).catch(() => {
       setBusy(false);
       setBecause('The write did not get an answer. Try again.');
     });
