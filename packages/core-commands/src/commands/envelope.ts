@@ -774,8 +774,9 @@ async function attemptWork(
   await tx.query(
     // A refusal rolls back, except the one that kept something on purpose:
     // `Refused.retains` is set by a handler that wrote a row the contract
-    // retains alongside the refusal, and rolling back would discard it.
-    isRefused(outcome) && outcome.retains !== true
+    // retains alongside the refusal, and rolling back would discard it;
+    // `Refused.keepsLocks` by one that undid its own writes and keeps its locks.
+    isRefused(outcome) && outcome.retains !== true && outcome.keepsLocks !== true
       ? 'rollback to savepoint command_work'
       : 'release savepoint command_work',
   );

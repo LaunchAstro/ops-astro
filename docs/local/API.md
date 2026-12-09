@@ -2805,9 +2805,11 @@ active login (teammate or client), with `LOGIN_HELD_ELSEWHERE` 409 naming
 it and names no business; a malformed address is still `FIELD_VALUE_INVALID`,
 judged before any other business is asked. An `admin` invitation's create and
 resend ask `access:manage` again after the act's last wait. Creates
-and resends are limited to 3 an hour per address and 30 an hour per person,
-counted from the applied audit events (`RATE_LIMITED` naming `email` or
-`account`). The answer is the invitation's id, its revision and
+and resends are limited to 3 an hour per address and 30 an hour per person
+(`RATE_LIMITED` naming `email` or `account`). An address counts its applied
+acts; a person counts their applied acts and their acts refused
+`LOGIN_HELD_ELSEWHERE`, so the question of whether an address has an account
+at another business can't be asked without end. The answer is the invitation's id, its revision and
 `{ invitationId, state }`. The business's worker expires lapsed invitations
 (`expireInvitations`, audited `invitation.expire`).
 
