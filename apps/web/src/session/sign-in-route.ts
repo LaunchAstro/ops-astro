@@ -8,6 +8,7 @@
 // anything the page did not expect reads as unavailable, never as success.
 
 import { CSRF_HEADER, SIGN_IN_PATHS } from '../../../../packages/core-wire/src/index.ts';
+import { isWireRefusal, type WireRefusal } from '../operations/results.ts';
 import type { ApiRoute } from './sign-in.ts';
 
 /** The `business` step's answer, read into a closed set. */
@@ -72,23 +73,13 @@ async function toStep(
   return { status: response.status, body: await response.json().catch(() => {}) };
 }
 
-interface Refusal {
-  readonly refused: true;
-  readonly code: string;
-  readonly names: readonly string[];
-  readonly fixes: readonly string[];
-}
-
 const words = (value: unknown): readonly string[] =>
   Array.isArray(value) ? value.filter((one): one is string => typeof one === 'string') : [];
 
-/** The refusal a call answered with, when it is one: its code, names and fixes. */
-export function refusalOf(sent: Sent | undefined): Refusal | undefined {
+/** The refusal a call answered with, when it is one: the API's own shape, checked before it is read. */
+export function refusalOf(sent: Sent | undefined): WireRefusal | undefined {
   const body = sent?.body;
-  if (typeof body !== 'object' || body === null) return;
-  const { refused, code, names, fixes } = body as Record<string, unknown>;
-  if (refused !== true || typeof code !== 'string') return;
-  return { refused: true, code, names: words(names), fixes: words(fixes) };
+  return isWireRefusal(body) ? body : undefined;
 }
 
 /** The step's own end of the sign-in: 401 on the two codes every step shares. */
@@ -123,8 +114,13 @@ export async function giveCode(route: ApiRoute, token: string, code: string): Pr
   const refusal = refusalOf(sent);
   // The act's own refusal (a wrong code, say): its words, and the code step stays.
   if (refusal !== undefined && sent !== undefined && sent.status < 500) {
-    const named = refusal.names.length === 0 ? '' : ` (${refusal.names.join(', ')})`;
-    return { answer: 'wrong', because: [`${refusal.code}${named}.`, ...refusal.fixes].join(' ') };
+    // Its words as the page shows them: only the strings among its names and fixes.
+    const names = words(refusal.names);
+    const named = names.length === 0 ? '' : ` (${names.join(', ')})`;
+    return {
+      answer: 'wrong',
+      because: [`${refusal.code}${named}.`, ...words(refusal.fixes)].join(' '),
+    };
   }
   return { answer: 'unavailable' };
 }
