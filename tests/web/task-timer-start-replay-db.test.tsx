@@ -26,6 +26,9 @@ afterAll(async () => {
   await w?.db.drop();
 });
 const stop = `${STRIP} [data-timer]`;
+// Since #2613 the bar names the timed task beside Stop, not inside it; an
+// unreadable task is named 'Task unavailable'.
+const named = `${STRIP} [data-task-timer-task]`;
 function proof(run: () => Promise<void>) {
   return withTimerCleanup(
     () => w,
@@ -67,7 +70,7 @@ it.skipIf(serverUrl === undefined)(
     expect(replay).toMatchObject({ recordId: null, revision: null, detail: { entryId: entryA } });
     if (!('detail' in replay)) throw new Error('Start replay returned no own handle');
     expect(Object.keys(replay.detail ?? {}).toSorted()).toEqual(['entryId', 'startedAt']);
-    expect(second.view.find(stop)?.textContent).toContain('Task unavailable');
+    expect(second.view.find(named)?.textContent).toBe('Task unavailable');
     hidden(second, model.key);
     expect(await outcomes(w, String(intent.body['operationId']))).toEqual(['applied', 'replayed']);
     model.loseStop();
@@ -198,7 +201,7 @@ it.skipIf(serverUrl === undefined)(
       await first.act(held.release);
       await model.drain(first);
       expect(model.writes()[1]).toEqual(intent);
-      expect(first.view.find(stop)?.textContent).toContain('Task unavailable');
+      expect(first.view.find(named)?.textContent).toBe('Task unavailable');
       hidden(first, model.key);
       await first.view.click(stop);
       await model.drain(first);
