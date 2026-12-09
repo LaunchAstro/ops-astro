@@ -14,20 +14,21 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { domainModelConformance } from '../../packages/core-records/src/records/conformance.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import {
   add,
-  call,
   clientWithRecord,
   inAlpha,
   openWorld,
   theWorld,
   useWorld,
 } from './contacts-fixture.ts';
-import { endContact } from '../../packages/core-records/src/people/contacts.ts';
-import { domainModelConformance } from '../../packages/core-records/src/records/conformance.ts';
-import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
-import type { Finding } from '../../packages/core-records/src/tenancy/conformance.ts';
+import {
+  clientWithAnEndedContact,
+  linkOf,
+  objectsWhenTheSchemaIs,
+} from './live-record-links-world.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -38,53 +39,6 @@ if (serverUrl === undefined) {
 }
 
 const DENIED = { code: '42501' };
-
-class Rollback extends Error {}
-
-type Execute = AdminConnection['execute'];
-
-/** Break the schema as the owner, ask the conformance set, and roll back. */
-async function whenTheSchemaIs(
-  breakage: (execute: Execute) => Promise<void>,
-): Promise<readonly Finding[]> {
-  let seen: readonly Finding[] = [];
-  try {
-    await theWorld().db.admin.transaction(async (execute) => {
-      await breakage(execute);
-      seen = await domainModelConformance(execute);
-      throw new Rollback();
-    });
-  } catch (error) {
-    if (!(error instanceof Rollback)) throw error;
-  }
-  return seen;
-}
-
-/** A client with one live contact and one whose link has ended. */
-async function clientWithAnEndedContact(): Promise<{
-  readonly clientId: string;
-  readonly live: string;
-  readonly ended: string;
-}> {
-  const clientId = await clientWithRecord(theWorld().alpha, theWorld().ada);
-  const live = await add(clientId, { name: 'Iris Vale', role: 'Accounts' });
-  const ended = await add(clientId, { name: 'Owen Marsh', role: 'Reception' });
-  const done = await inAlpha(
-    async (tx) => await endContact(tx, { ...call(clientId), personId: ended }),
-  );
-  expect(done.ok).toBe(true);
-  return { clientId, live, ended };
-}
-
-/** The id of the contact link from a client to a person, live or ended, read as the owner. */
-async function linkOf(from: string, to: string): Promise<string> {
-  const [row] = await theWorld().db.admin.execute<{ readonly id: string }>(
-    `select id::text as id from public.record_links
-      where link_type = 'contact' and from_record_id = $1 and to_record_id = $2`,
-    [from, to],
-  );
-  return String(row?.id);
-}
 
 describe.skipIf(serverUrl === undefined)('record links through the live view', () => {
   beforeAll(async () => {
@@ -301,15 +255,13 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
 
   it('the conformance set holds, and names a grant given back, a view holding ended links and a history reaching past the business', async () => {
     expect(await domainModelConformance(theWorld().db.admin.execute)).toStrictEqual([]);
-    const objects = async (breakage: (execute: Execute) => Promise<void>): Promise<string[]> =>
-      (await whenTheSchemaIs(breakage)).map((finding) => finding.object);
     expect(
-      await objects(async (execute) => {
+      await objectsWhenTheSchemaIs(async (execute) => {
         await execute('grant select (id) on public.record_links to ops_astro_app');
       }),
     ).toEqual(['record_links.ops_astro_app']);
     expect(
-      await objects(async (execute) => {
+      await objectsWhenTheSchemaIs(async (execute) => {
         await execute(
           `create or replace view public.live_record_links as
              select * from public.record_links where ended_at is null or link_type = 'contact'`,
@@ -317,7 +269,7 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
       }),
     ).toEqual(['live_record_links']);
     expect(
-      await objects(async (execute) => {
+      await objectsWhenTheSchemaIs(async (execute) => {
         await execute(
           `create or replace function public.contact_link_history(client_id uuid, person_id uuid)
              returns table (role text, started_at timestamptz, ended_at timestamptz)
@@ -329,7 +281,7 @@ describe.skipIf(serverUrl === undefined)('record links through the live view', (
       }),
     ).toEqual(['contact_link_history']);
     expect(
-      await objects(async (execute) => {
+      await objectsWhenTheSchemaIs(async (execute) => {
         await execute('create role planted_link_member nologin');
         await execute('grant ops_astro_link_path to planted_link_member');
       }),
