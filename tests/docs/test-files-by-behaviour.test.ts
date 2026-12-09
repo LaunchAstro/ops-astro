@@ -379,10 +379,6 @@ const NO_PRODUCT_IMPORTER_YET = new Map([
     "the task type's half of the domain model's conformance proof",
   ],
   [
-    'packages/core-records/src/authority/index.ts',
-    'the authority contract: the names a consumer may import, pinned in one place',
-  ],
-  [
     'packages/core-records/src/tenancy/privileges.ts',
     "the tenancy wrapper's default-deny conformance check, part of that protected component",
   ],
