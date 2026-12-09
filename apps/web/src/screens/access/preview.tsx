@@ -10,7 +10,9 @@
 import { useState, type ReactElement } from 'react';
 import { Button, Card } from '@launchastro/ui';
 import type { AccessPerson, ClientView } from '../../../../../packages/core-wire/src/index.ts';
-import { Preview, scopeWords, STEP_UP_WORDS } from './rows.tsx';
+import { MayDo } from './may-do.tsx';
+import { scopeWords } from './rows.tsx';
+import { STEP_UP_WORDS } from './words.ts';
 
 /** Where their permissions reach, each place once, in the read's order. */
 const reachOf = (person: AccessPerson, clients: readonly ClientView[]): readonly string[] => [
@@ -31,13 +33,11 @@ export function AccessPreview(props: {
         sub="As the server grants it now, read again after each change"
       >
         {reach.length === 0 ? null : <p className="card__sub">Reaches {reach.join(', ')}</p>}
-        <div className="btnrow">
-          <Preview
-            permissions={person.permissions}
-            clients={clients}
-            stepUpWords={STEP_UP_WORDS.team}
-          />
-        </div>
+        <MayDo
+          permissions={person.permissions}
+          clients={clients}
+          stepUpWords={STEP_UP_WORDS.team}
+        />
         <span data-act="close-preview">
           <Button variant="ghost" onClick={props.onClose}>
             Close preview
