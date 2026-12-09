@@ -137,6 +137,7 @@ clients | Account
   ~activation-map | Activation map | activation-map/ | MP-14-13 | /agency/activation-map/
 portal | Home
   home | Home | | MP-11-2 | /client-portal/home/
+  ~brand-voice | Brand voice | @portal:brand-voice | 2720
 portal | Reports
   weekly-report | Weekly report | reports/weekly/ | MP-11-3
   monthly-report | Monthly report | reports/monthly/ | MP-11-3

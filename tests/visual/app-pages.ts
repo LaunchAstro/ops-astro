@@ -16,11 +16,13 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import type { Browser, Page } from 'playwright';
 import { createServer } from 'vite';
 import { launchChromium } from '../support/chromium.ts';
 import { load, openSide, shoot, type Catalogue, type Side } from './capture.ts';
 import { scrollMetrics } from './drift.ts';
+import { HARBOUR } from './made-up-access.ts';
 import { CONVERSATION_ID } from './made-up-agent.ts';
 import { REVIEW_ID } from './made-up-review.ts';
 import { answerMadeUp } from './made-up-api.ts';
@@ -103,6 +105,7 @@ export const MADE_UP_PARAMS: Readonly<Record<string, string>> = {
   document: 'privacy-policy',
   conversation: CONVERSATION_ID,
   review: REVIEW_ID,
+  client: HARBOUR.clientId,
 };
 
 /** A built page drawn at one width in one theme: `<page>@<width>-<theme>`. */
@@ -135,6 +138,22 @@ async function loadNamed(
 }
 
 /**
+ * The app's own entry with every client open (`client-grant-entry.tsx`), served in place of
+ * `main.tsx` for a page at a client's portal address: the real entry opens no client yet, so
+ * the page would draw the refusal instead of itself.
+ */
+const CLIENT_ENTRY = fileURLToPath(new URL('client-grant-entry.tsx', import.meta.url));
+
+async function openClients(side: Side): Promise<void> {
+  await side.context.route(/\/portal\/[^/]+\//u, async (route) => {
+    if (route.request().resourceType() !== 'document') return await route.fallback();
+    const response = await route.fetch();
+    const body = (await response.text()).replace('/src/main.tsx', `/@fs${CLIENT_ENTRY}`);
+    return await route.fulfill({ response, body });
+  });
+}
+
+/**
  * Every built page (or only `pages`) at each width in each theme, each on the
  * side its route asks for (a public page signed out, a working page signed
  * in), handed to `visit`, then closed. `route` sets each width and theme's
@@ -161,6 +180,7 @@ export async function eachBuiltPage<T>(
       const signedIn = await openSide(browser, packet, width, { app, session, colorScheme: theme });
       try {
         await options.route?.({ signedOut, signedIn });
+        await openClients(signedIn);
         for (const id of options.pages ?? builtPages()) {
           const side = needsSession(id) ? signedIn : signedOut;
           const address = addressOf(id, MADE_UP_PARAMS) ?? '/';

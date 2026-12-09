@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Brand voice answers saving on their own: a lost save keeps the answer in the tab and says so, the next save that lands clears both, the draft survives a reopen, and a waiting answer is sent before the section changes."
+}

@@ -67,4 +67,13 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
+  // A client's brand voice questionnaire, in the client's own face. The address names the
+  // client by its id; a person holding no grant on that client is refused before it draws.
+  'portal:brand-voice': {
+    namespace: 'portal',
+    path: '/portal/:client/brand-voice/',
+    title: 'Brand voice',
+    surface: 'none',
+    authenticated: true,
+  },
 } as const;

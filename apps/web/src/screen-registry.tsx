@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The screen each authenticated route draws, and each open one (a public
-// route other than sign-in, drawn from public reads with or without a session).
+// The screen each authenticated route draws; each open one is in `open-screens.tsx`.
 //
 // The route registry is the router, so the screens are looked up by route id
 // rather than chosen by comparing strings. Keyed by `AuthenticatedRouteId`, a
@@ -12,22 +11,17 @@
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Gallery } from '@launchastro/ui';
 import { clientNamedIn } from './client-address.ts';
-import {
-  type AuthenticatedRouteId,
-  type OpenRouteId,
-  type ParamsOf,
-  type RouteMatch,
-} from './routes.ts';
+import { type AuthenticatedRouteId, type ParamsOf, type RouteMatch } from './routes.ts';
 import type { PanelId } from './panels.ts';
+export { drawOpenScreen, type OpenContext } from './open-screens.tsx';
 import { tabRollupFloor } from './data/rollup-floor.ts';
 import type { OperationsClient } from './operations/client.ts';
+import { BrandVoiceScreen } from './screens/brand-voice/BrandVoice.tsx';
 import { ConnectionsScreen } from './screens/Connections.tsx';
 import { ConversationScreen } from './screens/Conversation.tsx';
 import { AccessScreen } from './screens/Access.tsx';
 import { ClientsScreen } from './screens/Clients.tsx';
 import { InboxScreen } from './screens/Inbox.tsx';
-import { EnrolScreen } from './screens/Enrol.tsx';
-import { legalPage } from './screens/Legal.tsx';
 import { MapsScreen } from './screens/Maps.tsx';
 import { DocsScreen } from './screens/Docs.tsx';
 import { MapScreen } from './screens/Map.tsx';
@@ -237,6 +231,14 @@ export const SCREENS: {
           })}
     />
   ),
+  'portal:brand-voice': (context) => (
+    <BrandVoiceScreen
+      client={context.client}
+      grantKey={context.grantKey}
+      clientId={context.params.client}
+      storage={context.storage}
+    />
+  ),
 };
 
 /**
@@ -254,40 +256,4 @@ export function drawScreen<Id extends AuthenticatedRouteId>(
       {SCREENS[match.id]({ ...context, params: match.params })}
     </Fragment>
   );
-}
-
-/** What an open route's screen is handed: the public reads only, never the session's client. */
-export interface OpenContext {
-  readonly apiOrigin: string;
-  readonly fetch: typeof globalThis.fetch;
-  /** The whole address, its query included: an evidence link pins a version there. */
-  readonly path: string;
-}
-
-/** The screen each open route draws, with or without a session; keyed so none is missed. */
-const OPEN_SCREENS: {
-  readonly [Id in OpenRouteId]: (params: ParamsOf<Id>, context: OpenContext) => ReactElement;
-} = {
-  // Keyed by the whole address: a new link arriving in the same document is a
-  // new page, which takes its own token and clears its own fragment.
-  'agency:enrol': (_, context) => (
-    <EnrolScreen
-      key={context.path}
-      path={context.path}
-      apiOrigin={context.apiOrigin}
-      fetch={context.fetch}
-      tab={globalThis.window}
-    />
-  ),
-  'agency:legal': (params, context) =>
-    legalPage({ business: params.business }, params.document, context),
-  'agency:installation-legal': (params, context) =>
-    legalPage('installation', params.document, context),
-};
-
-export function drawOpenScreen<Id extends OpenRouteId>(
-  match: RouteMatch<Id>,
-  context: OpenContext,
-): ReactElement {
-  return OPEN_SCREENS[match.id](match.params, context);
 }

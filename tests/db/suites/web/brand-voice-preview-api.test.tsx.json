@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A teammate's preview of a client's brand voice questionnaire: every answer box held, 'The client answers this', and no write sent."
+}
