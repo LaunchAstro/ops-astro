@@ -88,6 +88,21 @@ const SCHEMA_RULES: readonly SchemaRule[] = [
     definition: 'CHECK (((retired_at IS NULL) = (retired_by_actor_id IS NULL)))',
     rule: 'a retired option names who retired it',
   },
+  // Each key to a business's own rows, by table, name, column and target.
+  ...(
+    [
+      ['field_choices', 'business', 'business_id', 'businesses'],
+      ['field_choices', 'retired_by', 'retired_by_actor_id', 'actors'],
+      ['shape_changes', 'business', 'business_id', 'businesses'],
+      ['shape_changes', 'record_type', 'record_type_id', 'record_types'],
+      ['shape_changes', 'actor', 'actor_id', 'actors'],
+    ] as const
+  ).map(([table, name, column, target]) => ({
+    table,
+    constraint: `${table}_${name}_fkey`,
+    definition: `FOREIGN KEY (business_id, ${column}) REFERENCES ${target}(business_id, id)`,
+    rule: 'a shape row names only rows of its own business',
+  })),
 ];
 
 async function schemaRules(read: Read): Promise<readonly Finding[]> {
@@ -97,7 +112,7 @@ async function schemaRules(read: Read): Promise<readonly Finding[]> {
        join pg_class t on t.oid = c.conrelid
        join pg_namespace n on n.oid = t.relnamespace
       where n.nspname = 'public' and c.convalidated and c.contype in ('c', 'f')
-        and t.relname in ('field_defs', 'field_choices')`,
+        and t.relname in ('field_defs', 'field_choices', 'shape_changes')`,
   );
   const byName = new Map(rows.map((row) => [row.name, row.definition]));
   return SCHEMA_RULES.filter(
@@ -142,7 +157,7 @@ async function tableRules(read: Read): Promise<readonly Finding[]> {
                        is distinct from 'business_id'
                   or (select attname from pg_attribute where attrelid = c.confrelid and attnum = c.confkey[1])
                        is distinct from 'business_id')) as loose_keys,
-            has_table_privilege('ops_astro_app', t.oid, 'UPDATE') as update,
+            has_any_column_privilege('ops_astro_app', t.oid, 'UPDATE') as update,
             has_table_privilege('ops_astro_app', t.oid, 'DELETE') as delete
        from pg_class t join pg_namespace n on n.oid = t.relnamespace
       where n.nspname = 'public' and t.relname in ('field_choices', 'shape_changes')`,
