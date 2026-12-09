@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the held-elsewhere limit attacked with fixed interleavings on separate connections: probes at once near the limit, mixed creates and resends, the hour edge during a wait, one address raced by two people and two businesses, probes behind a revoke, a resend and the expiry pass, killed probes, a lost answer and a retry; the person limit is never over-run and nothing else is written"
+}
