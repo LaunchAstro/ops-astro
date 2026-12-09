@@ -18,6 +18,7 @@ import {
   FIRST_SECTION,
   LINE,
   card,
+  answerSaves,
   draftsHeld,
   gate,
   openSection,
@@ -37,6 +38,13 @@ afterEach(async () => {
 });
 
 const BOX = `${card(LINE)} input`;
+
+/** Waits past the save pause, so a typed value leaves the waiting list for its save. */
+const pastThePause = async (): Promise<void> => {
+  await new Promise((resolve) => {
+    setTimeout(resolve, 900);
+  });
+};
 
 const savedLine = async (clientId: string, token: string): Promise<unknown> =>
   ((await answersOf(clientId, token))['answers'] as Record<string, { main: unknown }>)[LINE]?.main;
@@ -102,8 +110,7 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saving on their ow
     on.holdSaves = held.promise;
     page = await openVoice(client.id, voiceClient(person.token, on));
     await openSection(page, FIRST_SECTION);
-    const saves = (): number =>
-      on.sent.filter((call) => call.name === 'questionnaire.answer').length;
+    const saves = (): number => answerSaves(on);
 
     await page.type(BOX, 'Older');
     await until('the older save is on its way', () => saves() === 1);
@@ -135,6 +142,67 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saving on their ow
       () => page?.host.querySelector(`${card(LINE)} [data-save="failed"]`) === null,
     );
     expect(draftsHeld(client.id)[LINE]).toBeUndefined();
+  });
+
+  it('typed A, then B, then A again: the first A landing leaves the last A its draft, and Try again sends it', async () => {
+    const client = await freshClient('Voice A B A');
+    const person = await clientPerson(client.id);
+    const on = wire();
+    const held = gate();
+    on.holdSaves = held.promise;
+    on.failSave = 3;
+    page = await openVoice(client.id, voiceClient(person.token, on));
+    await openSection(page, FIRST_SECTION);
+
+    await page.type(BOX, 'Alder Street');
+    await until('the first save is on its way', () => answerSaves(on) === 1);
+    await page.type(BOX, 'Birch Lane');
+    await pastThePause();
+    await page.type(BOX, 'Alder Street');
+    await pastThePause();
+    on.holdSaves = null;
+    held.open();
+    await until('the third save fails', () =>
+      Boolean(page?.host.querySelector(`${card(LINE)} [data-save="failed"]`)),
+    );
+    expect(answerSaves(on)).toBe(3);
+    expect(await savedLine(client.id, person.token)).toBe('Birch Lane');
+    expect(draftsHeld(client.id)[LINE]).toMatchObject({ main: 'Alder Street' });
+
+    await page.click(`${card(LINE)} [data-save="failed"] button`);
+    await until(
+      'Try again saves the last value',
+      async () => (await savedLine(client.id, person.token)) === 'Alder Street',
+    );
+    await until(
+      'the message goes',
+      () => page?.host.querySelector(`${card(LINE)} [data-save="failed"]`) === null,
+    );
+    expect(draftsHeld(client.id)[LINE]).toBeUndefined();
+  });
+
+  it('with no tab storage, a save that lands after a lost one clears its message', async () => {
+    const client = await freshClient('Voice No Storage');
+    const person = await clientPerson(client.id);
+    const on = wire();
+    page = await openVoice(client.id, voiceClient(person.token, on), '[data-voice-mode]', null);
+    await openSection(page, FIRST_SECTION);
+
+    on.failSaves = true;
+    await page.type(BOX, 'Older');
+    await until('the save fails', () =>
+      Boolean(page?.host.querySelector(`${card(LINE)} [data-save="failed"]`)),
+    );
+    on.failSaves = false;
+    await page.type(BOX, 'Newest');
+    await until(
+      'the newer save lands',
+      async () => (await savedLine(client.id, person.token)) === 'Newest',
+    );
+    await until(
+      'the message goes',
+      () => page?.host.querySelector(`${card(LINE)} [data-save="failed"]`) === null,
+    );
   });
 
   it('an answer still waiting for its pause is sent before the section changes', async () => {

@@ -38,9 +38,21 @@ export interface Wire {
   holdKeys: boolean;
   /** While set, an answer save that gets this far waits for it before it reaches the server. */
   holdSaves: Promise<void> | null;
+  /** The one answer save, counted from 1, that is lost on the way; null loses none. */
+  failSave: number | null;
 }
 
-export const wire = (): Wire => ({ sent: [], failSaves: false, holdKeys: false, holdSaves: null });
+export const wire = (): Wire => ({
+  sent: [],
+  failSaves: false,
+  holdKeys: false,
+  holdSaves: null,
+  failSave: null,
+});
+
+/** How many answer saves `on` has sent. */
+export const answerSaves = (on: Wire): number =>
+  on.sent.filter((call) => call.name === 'questionnaire.answer').length;
 
 /** A gate shut until `open` is called: hand `promise` to `holdSaves`. */
 export function gate(): { readonly promise: Promise<void>; readonly open: () => void } {
@@ -64,6 +76,9 @@ export function voiceClient(token: string, on: Wire): OperationsClient {
     const name = path.split('/').slice(-2).join('.');
     on.sent.push({ name, at: Date.now() });
     if (on.failSaves && name === 'questionnaire.answer') throw new TypeError('Failed to fetch');
+    if (name === 'questionnaire.answer' && answerSaves(on) === on.failSave) {
+      throw new TypeError('Failed to fetch');
+    }
     if (on.holdKeys && name === 'session.capabilities') return await new Promise<never>(() => {});
     if (on.holdSaves !== null && name === 'questionnaire.answer') await on.holdSaves;
     return await harness.world.api.fetch(
@@ -97,18 +112,22 @@ export async function until(
   throw new Error(`never: ${what}`);
 }
 
-/** The screen for one client, read and drawn: drawn when `drawn` shows, its mode by default. */
+/**
+ * The screen for one client, read and drawn: drawn when `drawn` shows, its mode by default. Its
+ * drafts go to `storage`, the document's own tab storage unless a test passes none.
+ */
 export async function openVoice(
   clientId: string,
   client: OperationsClient,
   drawn = '[data-voice-mode]',
+  storage: Storage | null = sessionStorage,
 ): Promise<Mounted> {
   const page = await mount(
     <BrandVoiceScreen
       client={client}
       grantKey={`alpha:${clientId}`}
       clientId={clientId}
-      storage={sessionStorage}
+      storage={storage}
     />,
   );
   await until('the questionnaire is drawn', () => page.host.querySelector(drawn) !== null);
