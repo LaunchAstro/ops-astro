@@ -274,6 +274,10 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saved while an upg
     );
     expect(submitted.ok ? 'ok' : submitted.refusal.code).toBe('VOICE_NOT_READY');
     expect(await own(async (tx) => await upgradeIn(tx, clientId))).toBe('VOICE_UPGRADE_REFUSED');
+    const read = await own(async (tx) => await readQuestionnaire(tx, true, clientId));
+    if (!('questionnaire' in read)) throw new Error('the read was refused');
+    expect(read.questionnaire.version).toBe(later);
+    expect(read.questionnaire.progress).toMatchObject({ total: 0, ready: false });
     expect(await onVersion(clientId, FIRST_VERSION)).toEqual(before);
   });
 });
