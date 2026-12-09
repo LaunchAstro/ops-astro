@@ -48,6 +48,13 @@ let latest = 0;
 const rewriting = new Map<string, Promise<unknown>>();
 /** Cookies a half-made sign-in's cleanup has ended: a rewrite not yet sent never sets one again. */
 const endedCookies = new Set<string>();
+/** Rewrites not yet sent, by token, while they wait: `letGo` holds one back, its id named or not. */
+const waiting = new Map<string, { letGo: boolean }>();
+/** The page has let the attempt with this token go (Cancel, a refusal, the page going). */
+export function letGo(token: string): void {
+  const rewrite = waiting.get(token);
+  if (rewrite !== undefined) rewrite.letGo = true;
+}
 
 /**
  * The browser's sign-in: the password grant, then the token straight to the
@@ -77,8 +84,9 @@ export async function openSession(
 /**
  * A sign-out still in flight that names no session may clear the cookie just
  * written when it lands, so once it has, the session is written again, unless
- * a later sign-in or sign-out has had its say. The rewrite is listed by the
- * cookie id it sets, so that session's own end waits for it.
+ * a later sign-in or sign-out has had its say or the page has let the attempt
+ * go. The rewrite is listed by the cookie id it sets, so that session's own end
+ * waits for it.
  */
 function rewriteOnceSignedOut(
   route: ApiRoute,
@@ -88,12 +96,15 @@ function rewriteOnceSignedOut(
 ): void {
   if (signingOut.size === 0) return;
   const landed = Promise.allSettled(signingOut);
+  const mark = { letGo: false };
+  waiting.set(token, mark);
   void (async () => {
     await landed;
     // The rewrite sets the cookie the trade named (the id is the token's own).
     // A trade that failed wrote no cookie, and the page has let its attempt go: nothing to write.
     const trade = await named;
-    if (latest !== mine || trade === undefined) return;
+    if (waiting.get(token) === mark) waiting.delete(token);
+    if (mark.letGo || latest !== mine || trade === undefined) return;
     const { id } = trade;
     if (id !== undefined && endedCookies.has(id)) return;
     // Bounded like every sign-in call. Sent whether or not the trade named its id, as
