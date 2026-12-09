@@ -13,6 +13,7 @@ import type {
   RecordGetResult,
   ServiceListResult,
 } from './client-reads.ts';
+import type { WebsiteQuestionnaireGetResult } from '../../../core-wire/src/index.ts';
 
 export interface SectionReadOperands
   extends ReviewReadOperands, DocsReadOperands, TimeReadOperands, ClientReadOperands {}
@@ -24,4 +25,5 @@ export type SectionReadsResult =
   | RecordGetResult
   | QuestionnaireGetResult
   | ClientLoginGetResult
+  | WebsiteQuestionnaireGetResult
   | ServiceListResult;

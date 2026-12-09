@@ -4299,6 +4299,32 @@ state, personId, name, expiresAt } }`, `state` one of `none`, `pending` (with
   team's `invitation.resend` and `invitation.revoke` answer `NOT_FOUND` for a
   client's invitation, and `invitation.list` does not list one.
 
+A client's website onboarding answers are kept the same way, on a record of the
+`website_onboarding` type linked from the client's record, beside the brand
+voice one (`packages/core-records/src/voice/website-store.ts`).
+
+- `questionnaire.answer`, `questionnaire.submit` and `questionnaire.get` take
+  `form`: `brand_voice` (the default, sent or left out) or `website_onboarding`.
+  Any other is `FIELD_VALUE_INVALID` 422 naming `form`. The same key at the
+  same party scope, the same agent rules, gate class, archive refusal and replay
+  hold for both forms; a website answer's or submit's applied detail also names
+  `form`, and a website submit is tracked as `form submitted (website
+onboarding, version)`. The website release is `website-2026-11-30-v1`, the
+  website form's current release in the registry; an answer naming another
+  release, or a brand voice question code, is `VOICE_ANSWER_REFUSED` 422.
+- A website submit needs every shown required question met: a link question by
+  a valid link on its hosts, or by an answer to its fallback question. Short of
+  that it is `VOICE_NOT_READY` 409, its fix naming how many required questions
+  are still unmet, with nothing written. A submission is a row of
+  `questionnaire_submissions` with `form` `website_onboarding`; each form's
+  `questionnaire.get` lists its own submissions only.
+- `questionnaire.get` with `form: website_onboarding` answers `{ questionnaire:
+{ clientId, form, version, archived, recordId, answers, shows, followups,
+progress, submissions } }`, `history` with `history: true`. `shows`
+  holds a fallback question only while its link question shows and holds no
+  valid link; `progress` counts the shown questions and adds `missingLinks`,
+  the required link questions still unmet. Reading writes nothing.
+
 ### Ending a person's access (C58)
 
 `access.end` takes `{ operationId, holderId }` under `access:manage`, never an

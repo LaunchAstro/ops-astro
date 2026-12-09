@@ -9,7 +9,8 @@
 // fallback questions that stand in for a link, the section list with minutes, and the prefill map
 // (which brand voice, account and earlier website answers are offered into which question).
 // Files are links, never uploads. `tests/records/website-onboarding-digest.test.ts` proves the
-// copy. No database, network or clock.
+// copy. Released through the registry as its form's current release, so a later version is cut
+// as `docs/local/questionnaire-releases.md` says. No database, network or clock.
 
 import bank from './website-onboarding-v1.json' with { type: 'json' };
 import {
@@ -19,6 +20,7 @@ import {
   type VoiceQuestion,
   type VoiceSection,
 } from './definition.ts';
+import { registerQuestionnaireRelease } from './releases.ts';
 import { readPrefill, type WebsitePrefill } from './website-prefill.ts';
 import { fail, optionalText, record, rowFieldsOf, text, texts, type Raw } from './website-read.ts';
 
@@ -152,3 +154,12 @@ export function loadWebsiteDefinition(
 
 /** The website onboarding questionnaire, as every client answers it. */
 export const WEBSITE_V1: WebsiteDefinition = loadWebsiteDefinition(bank);
+
+/** The form the website onboarding questionnaire is in the release registry (`releases.ts`). */
+export const WEBSITE_ONBOARDING_FORM = 'website-onboarding';
+
+registerQuestionnaireRelease({
+  form: WEBSITE_ONBOARDING_FORM,
+  definition: WEBSITE_V1,
+  current: true,
+});

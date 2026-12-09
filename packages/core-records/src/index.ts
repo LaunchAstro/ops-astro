@@ -298,3 +298,6 @@ export * from './people/index.ts';
 export * from './services/index.ts';
 export * from './voice/index.ts';
 export * from './voice/stores.ts';
+// A client's website onboarding answers, beside the brand voice ones.
+export * from './voice/website-store.ts';
+export * from './voice/website-submissions.ts';

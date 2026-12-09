@@ -95,12 +95,17 @@ export type PrivacyRequest<E> =
   | ({
       readonly command: 'questionnaire.answer';
       readonly clientId: string;
+      readonly form?: unknown;
       readonly version: unknown;
       readonly questionCode: unknown;
       readonly value: unknown;
     } & E)
   // #2716: the client's brand voice answers submitted, the readiness checked by the store.
-  | ({ readonly command: 'questionnaire.submit'; readonly clientId: string } & E)
+  | ({
+      readonly command: 'questionnaire.submit';
+      readonly clientId: string;
+      readonly form?: unknown;
+    } & E)
   // The client's answers moved to a later release; the version is checked by the store.
   | ({
       readonly command: 'questionnaire.upgrade';

@@ -9,7 +9,11 @@ code is needed for a revision.
 
 `packages/core-records/src/voice/releases.ts` keeps every released definition,
 looked up by form and version, and marks one release current per form. The
-brand voice form (`brand-voice`) ships `voice-2026-10-22-v5` as current.
+brand voice form (`brand-voice`) ships `voice-2026-10-22-v5` as current, and
+the website onboarding form (`website-onboarding`, registered in
+`website-definition.ts`) ships `website-2026-11-30-v1`. A website answer, submit
+and read follow the same release rules; moving a client's website answers to a
+later release has no command yet.
 
 - A new client's first answer starts on the current release.
 - A client with answers keeps answering the release they are on. Their answers
