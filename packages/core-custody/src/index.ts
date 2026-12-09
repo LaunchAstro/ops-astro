@@ -29,7 +29,13 @@ export {
   type OutboundFault,
   type OutboundRequest,
 } from './egress.ts';
-export { startCustody, type Custody, type CustodyConfig, type CustodyOutcome } from './custody.ts';
+export {
+  startCustody,
+  type Admit,
+  type Custody,
+  type CustodyConfig,
+  type CustodyOutcome,
+} from './custody.ts';
 export { routeTemplate, siteCustody, siteDestination } from './site-custody.ts';
 export { onThisMachine, startLoopbackMockCustody } from './email-mock-custody.ts';
 export { custodySenderSource, type DomainRead } from './email-sender-custody.ts';
@@ -46,6 +52,7 @@ export {
   type InvitationSendResult,
 } from './broker-invitation.ts';
 export { deliverAuthMessage, type AuthMessageOutcome } from './broker-auth-email.ts';
+export { deliverOwedPasswordLinks, PASSWORD_PATH } from './broker-password-link.ts';
 export { callModelInConversation } from './broker-priced.ts';
 export type { ConversationCallRequest, ConversationScope } from './broker-conversation-types.ts';
 export type { PaidCaller, PaidSeams } from './broker-types.ts';
