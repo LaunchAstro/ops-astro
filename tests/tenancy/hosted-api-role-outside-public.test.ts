@@ -2,7 +2,7 @@
 //
 // Privileges for API roles on relations outside `public`, on a hosted-shaped
 // database (`hosted-shaped-database.ts`), that
-// `20261209004500_api_roles_outside_public_check.sql` refuses. A routine in
+// `20261209171353_api_roles_outside_public_check.sql` refuses. A routine in
 // `public` may copy `public`'s rows into a table elsewhere, which no catalogue
 // records, so an API role reads no relation outside `public` (`pg_catalog` and
 // `information_schema` aside) unless the hosted platform owns it: a superuser
@@ -18,7 +18,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261209004500_api_roles_outside_public_check.sql',
+  '../../migrations/20261209171353_api_roles_outside_public_check.sql',
   import.meta.url,
 );
 
