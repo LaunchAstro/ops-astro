@@ -391,7 +391,7 @@ export async function mintChildDelegation(
       'hand the work back to the parent, which may delegate it',
     );
   }
-  // Before the parent or its person's authority is read (Sol S2655-3).
+  // Before the parent or its person's authority is read.
   const asked = refusedAsAsked(request.collections, request.actions);
   if (asked !== undefined) return asked;
   const held = await parentStanding(tx, parent.id, 'for share');
@@ -462,8 +462,8 @@ export async function mintPickupChild(
   request: PickupMintRequest,
   keys: CredentialKeysDecision = configuredCredentialKeys(),
 ): Promise<DelegationDecision<MintedDelegation>> {
-  // As asked, before the launch's collections narrow it (Sol S2655-2): a pair
-  // no agent may hold is refused, never quietly dropped.
+  // As asked, before the launch's collections narrow it: a pair no agent may
+  // hold is refused, never quietly dropped.
   const asked = refusedAsAsked(request.collections, request.actions);
   if (asked !== undefined) return asked;
   const held = await parentStanding(tx, parentId, 'for share');
