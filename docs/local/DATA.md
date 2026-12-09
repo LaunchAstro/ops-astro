@@ -975,7 +975,7 @@ the table carries the tenancy policy and composite keys to its business, client
 and actor.
 
 A submission copied from the voice app (`questionnaire.import`, migration
-`20261209062638_questionnaire_submission_copied`) is the same row with
+`20261209170303_questionnaire_submission_copied`) is the same row with
 `submitted_at` the voice app's own submission time, `copied_from` `voice_app`
 and `copied_at` the instant of the copy; a submission made here has both null
 (`questionnaire_submissions_copied_pair`). The copy writes the client's answers
