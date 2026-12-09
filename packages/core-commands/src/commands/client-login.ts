@@ -45,6 +45,7 @@ import { INVITATION_LIFETIME_DAYS, validAddress } from './invitations.ts';
 import { checksAfterRoom, heldElsewhereCounted, overLimit } from './invitation-limit.ts';
 import { heldElsewhere, lockLoginAddress } from './login-address.ts';
 import {
+  clientKnown,
   contactAddress,
   heldHere,
   liveInvitation,
@@ -151,6 +152,8 @@ async function resend(
   context: CommandContext,
   clientId: string,
 ): Promise<HandlerOutcome> {
+  // An unknown client is unknown before anything is said of its invitation.
+  if (!(await clientKnown(tx, clientId))) return refused(refuseNotFound(['clientId']));
   // The address is fixed once written, so it is read unlocked to take its lock first.
   const seen = await liveInvitation(tx, clientId, false);
   if (seen === undefined || seen.state !== 'pending') return refused(NOTHING_LIVE);

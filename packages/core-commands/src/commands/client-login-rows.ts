@@ -10,6 +10,15 @@ import { BY_HAND, CONTACT_LINK } from '../../../core-records/src/people/contacts
 import { NOT_A_MEMBER } from '../../../core-records/src/people/contact-locks.ts';
 
 /** The client's row, locked; whether it is archived. Undefined when this business has none. */
+/** Whether this business has the client, read unlocked, ahead of any lock the act takes. */
+export async function clientKnown(tx: TenantQuery, clientId: string): Promise<boolean> {
+  const [row] = await tx.query<{ known: boolean }>(
+    'select exists (select 1 from public.clients where business_id = $1 and id = $2::uuid) as known',
+    [tx.businessId, clientId],
+  );
+  return row?.known === true;
+}
+
 export async function lockedClient(
   tx: TenantQuery,
   clientId: string,

@@ -4178,7 +4178,8 @@ invitationId, clientId, state: 'pending' }`. Refused: a client of another
   stands in front of it.
 - `client_login.resend` takes `{ operationId, clientId }`: the pending
   invitation's 7 days start again and a new link is mailed; the older one
-  dies. Classed `invitation`. Nothing pending is `TRANSITION_NOT_PERMITTED`.
+  dies. Classed `invitation`. A client of another business or none is
+  `NOT_FOUND` 404; nothing pending is `TRANSITION_NOT_PERMITTED`.
 - `client_login.revoke` takes `{ operationId, clientId }`: a pending
   invitation is revoked and its link dies; an accepted one's login ends as
   `access.end` ends a person's access, answering `{ invitationId, clientId,
