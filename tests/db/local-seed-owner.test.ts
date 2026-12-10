@@ -34,27 +34,27 @@ it('the synthetic cast includes one alpha owner with only the conversation grant
   ]);
 });
 
+let world: World;
+let business: BusinessId;
+let users: readonly Login[];
+let before: readonly unknown[];
+
+const identities = async () =>
+  await world.db!.admin.execute(
+    `select l.id as login, pl.id as mapping, pl.person_id, m.id as membership, m.role_key
+       from public.logins l
+       left join public.person_logins pl on pl.business_id = l.business_id and pl.login_id = l.id
+       left join public.memberships m on m.business_id = pl.business_id and m.person_id = pl.person_id
+      order by l.id, pl.id, m.id`,
+  );
+
+const presented = (email: string): VerifiedSubject => {
+  const user = users.find((login) => login.email === email);
+  expect(user).toBeDefined();
+  return { provider: 'supabase', subject: user!.subject };
+};
+
 describe.skipIf(serverUrl === undefined)('the seeded owner on the documented local stack', () => {
-  let world: World;
-  let business: BusinessId;
-  let users: readonly Login[];
-  let before: readonly unknown[];
-
-  const identities = async () =>
-    await world.db!.admin.execute(
-      `select l.id as login, pl.id as mapping, pl.person_id, m.id as membership, m.role_key
-         from public.logins l
-         left join public.person_logins pl on pl.business_id = l.business_id and pl.login_id = l.id
-         left join public.memberships m on m.business_id = pl.business_id and m.person_id = pl.person_id
-        order by l.id, pl.id, m.id`,
-    );
-
-  const presented = (email: string): VerifiedSubject => {
-    const user = users.find((login) => login.email === email);
-    expect(user).toBeDefined();
-    return { provider: 'supabase', subject: user!.subject };
-  };
-
   beforeAll(async () => {
     world = await openWorld();
     const first = await startAsDocumented(world);
@@ -98,6 +98,10 @@ describe.skipIf(serverUrl === undefined)('the seeded owner on the documented loc
     expect(await world.db!.admin.execute('select id from public.model_calls')).toEqual([]);
   });
 
+  nonOwnerRefusals();
+});
+
+function nonOwnerRefusals() {
   it('keeps the administrator ineligible for the owner-only plan models', async () => {
     const offered = await executeRead(world.db!.app, business, presented('ada@alpha.local'), {
       read: 'conversation.models',
@@ -109,6 +113,11 @@ describe.skipIf(serverUrl === undefined)('the seeded owner on the documented loc
         ),
       ),
     });
+    for (const id of planIds) {
+      expect(offered).not.toMatchObject({
+        models: expect.arrayContaining([expect.objectContaining({ id })]),
+      });
+    }
   });
 
   it('preserves the member with no grant and the login with no membership', async () => {
@@ -121,4 +130,4 @@ describe.skipIf(serverUrl === undefined)('the seeded owner on the documented loc
     });
     expect(orphan).toMatchObject({ code: 'AUTH_NO_MEMBERSHIP' });
   });
-});
+}
