@@ -21,8 +21,8 @@ import { COMMAND_EFFECTS, classOf, type CommandName } from '../../packages/core-
 
 const COMMANDS = Object.keys(COMMAND_EFFECTS) as CommandName[];
 const KEPT = COMMANDS.filter((name) => !UNKEPT_ATTEMPTS.has(name));
-const CLIENT_DATA = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) === 'client-data');
-const OTHER = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) !== 'client-data');
+const CLIENT_DATA = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) !== 'made-up-safe');
+const OTHER = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) === 'made-up-safe');
 
 /** Two system-owned fields, one holding a client's text as the voice app's answers do. */
 function spoof(canary: string): Record<string, unknown> {
@@ -61,12 +61,14 @@ async function refusedRow(command: string, attempted: Record<string, unknown>): 
   return inserted[0];
 }
 
-describe('a refused attempt keeps only field names for client-data commands', () => {
+describe('a refused attempt keeps only field names for client-data and invitation commands', () => {
   it('reads its classes from the catalogue, the voice answer and the task writes among client data', () => {
     expect(CLIENT_DATA).toContain('questionnaire.answer');
     expect(CLIENT_DATA).toContain('task.update');
     expect(CLIENT_DATA).toContain('task.decide');
     expect(CLIENT_DATA).toContain('task.observe');
+    expect(CLIENT_DATA).toContain('client_login.invite');
+    expect(CLIENT_DATA).toContain('client_login.resend');
     expect(OTHER.length).toBeGreaterThan(0);
   });
 

@@ -150,12 +150,12 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
     const audit = await lastAudit(harness);
     const attempt = declarationFor(cell.operation).kind !== 'read';
     expectUnchanged(before, after, audit, { operation: cell.operation, code, attempt });
-    // A client-data command's refused row keeps no value the attempt carried, wherever it sat.
-    const namesOnly = attempt && classOf(COMMAND_EFFECTS[cell.operation]) === 'client-data';
+    // Reads, invitations and client-data commands keep no caller value in a refused row.
+    const namesOnly = !attempt || classOf(COMMAND_EFFECTS[cell.operation]) !== 'made-up-safe';
     if (namesOnly && typeof value === 'string') expect(JSON.stringify(audit)).not.toContain(value);
     if (inject(body, value)[cell.key] !== undefined) {
-      // A secret and a voice app copy keep nothing of the attempt. A client-data command keeps
-      // the field's name and never its value; any other command, and every read, keeps both.
+      // A secret and a voice app copy keep nothing. Reads, invitations and client-data
+      // commands keep names only; other commands keep names and values.
       const kept = UNKEPT_ATTEMPTS.has(cell.operation)
         ? null
         : namesOnly
