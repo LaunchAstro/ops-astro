@@ -134,7 +134,7 @@ function AddMember(props: {
 }
 
 /** A manager's member list: remove anyone but themselves (leaving is Leave), add a teammate not yet in it. */
-function Members(props: {
+export function GroupMembers(props: {
   readonly group: GroupThread;
   readonly others: readonly Teammate[];
   readonly teammates: readonly Teammate[];
@@ -241,7 +241,7 @@ export function GroupHead(props: {
         {group.left ? 'You left this group.' : `With ${others.map((p) => p.short).join(', ')}`}
       </p>
       {group.canManage ? (
-        <Members
+        <GroupMembers
           group={group}
           others={others}
           teammates={props.teammates}
