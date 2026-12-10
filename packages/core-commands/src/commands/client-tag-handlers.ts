@@ -40,6 +40,12 @@ const BAD_NAME = refuseCommand(
   ],
 );
 
+const BAD_RENAME_NAME = refuseCommand(
+  'FIELD_VALUE_INVALID',
+  ['name'],
+  [`Send name as the tag name, 1 to ${String(CLIENT_TAG_NAME_MOST)} characters on one line.`],
+);
+
 /** A tag name as sent, trimmed, or null when it is not one. */
 function tagNameOf(fields: unknown): string | null {
   if (typeof fields !== 'object' || fields === null) return null;
@@ -133,7 +139,7 @@ export const manageClientTag: Handler<'client_tag.rename' | 'client_tag.delete'>
   const denied = await lost();
   if (denied !== undefined) return refused(denied);
   const name = request.command === 'client_tag.rename' ? tagNameOf({ name: request.name }) : null;
-  if (request.command === 'client_tag.rename' && name === null) return refused(BAD_NAME);
+  if (request.command === 'client_tag.rename' && name === null) return refused(BAD_RENAME_NAME);
   const tagId = request.tagRecordId.toLowerCase();
   const changed = await changeClientTag(tx, {
     tagId,
