@@ -2,12 +2,13 @@
 //
 // A client's website prefill offers read through `questionnaire.get`: they come from the same
 // client's brand voice answers, reading them writes nothing, accepting one is an ordinary website
-// answer, and an answered or submitted question is never offered over. Every name and answer is
-// made up.
+// answer, an answered or submitted question is never offered over, and an archived client is
+// offered nothing. Every name and answer is made up.
 
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
-import { outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { as, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { freshClient } from './client-record-world.ts';
 import { answer, clientPerson, said } from './brand-voice-world.ts';
 import {
@@ -57,5 +58,21 @@ describe.skipIf(serverUrl === undefined)("a client's website prefill offers", ()
     await webAnswer(client.id, WEB_ABN, said(''), { token: person.token });
     const cleared = await websiteOf(client.id, { token: person.token });
     expect(cleared['offers'] as Record<string, unknown>).not.toHaveProperty(WEB_ABN);
+  });
+
+  it('an archived client is offered nothing, as no answer of theirs can be saved', async () => {
+    const client = await freshClient('Website Prefill Archived');
+    const person = await clientPerson(client.id);
+    expect(
+      outcome(
+        await answer(client.id, VOICE_ABN, said('Yes', '12 100 000 691'), { token: person.token }),
+      ),
+    ).toEqual(OK);
+    expect(
+      outcome(await as('/client/archive', { operationId: randomUUID(), clientId: client.id })),
+    ).toEqual(OK);
+    const read = await websiteOf(client.id, { token: person.token });
+    expect(read['archived']).toBe(true);
+    expect(read['offers']).toEqual({});
   });
 });
