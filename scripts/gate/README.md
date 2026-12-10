@@ -137,7 +137,19 @@ The pre-push hook refuses a push when that happens: its message names
 `HUB_GATE_TERMS`, never the list or its path. Every machine that pushes needs
 the list; `HUSKY=0` still skips every hook, deliberately.
 
-The historical approval checks give each Git read 120 seconds (`HUB_GATE_GIT_TIMEOUT` sets another bound). A read that runs over stops the sweep with exit 3 and says it timed out; it never passes.
+Every scanner Git read has a 120-second limit. `HUB_GATE_GIT_TIMEOUT` sets
+another finite, positive limit in seconds. A read that exceeds it stops the
+sweep with exit 3 and names the Git operation. Its process group is stopped,
+including helpers holding output pipes after Git exits. The push is refused.
+The history and literal phases print commit and blob counts every 100 items
+and at completion, so a large scan shows progress without disclosing content.
+
+A bare SHA in the hook's `scanning what this push would publish` line means
+the full reachable history. A `BASE..HEAD` range means a matching local scan
+receipt covers the earlier history. A different PATH or scanner version
+requires a fresh scan. To prepare main's receipt, run
+`sh scripts/gate/pass-main.sh` in the same shell environment used to push.
+This scans through the normal hook and publishes nothing.
 
 Neither layer is sufficient alone. Together with gitleaks over the full
 history, and with the rule that no material is ever copied across by hand,
