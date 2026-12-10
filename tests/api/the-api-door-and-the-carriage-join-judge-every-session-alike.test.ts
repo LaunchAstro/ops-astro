@@ -135,7 +135,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await alike(world, claimsOf(owner, randomUUID(), nowSeconds() - 43_200 - 600), false, true);
     });
 
-    it('a session adopted for renewal and in use: served inside its 7 days, refused past them', async () => {
+    it('a session adopted for renewal and in use: served long past its first sign-in, with no fixed end', async () => {
       const world = await carriageBusiness(db.app, 'paritycap');
       const owner = world.owner.sub;
       const adoptedAt = async (signedIn: number): Promise<Record<string, unknown>> => {
@@ -149,7 +149,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         return claims;
       };
       await alike(world, await adoptedAt(nowSeconds() - 604_800 + 600), true, true);
-      await alike(world, await adoptedAt(nowSeconds() - 604_800 - 1), false, true);
+      await alike(world, await adoptedAt(nowSeconds() - 604_800 - 1), true, true);
+      await alike(world, await adoptedAt(nowSeconds() - 30 * 86_400), true, true);
     });
 
     it('fresh, the 12 hours, and the minute of clock skew', async () => {
