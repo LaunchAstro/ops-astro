@@ -6,7 +6,6 @@ import { randomUUID } from 'node:crypto';
 import {
   advisoryLock,
   hasRoom,
-  isUuid,
   refuseCommand,
   type CommandRefusal,
   type TenantQuery,
@@ -26,7 +25,7 @@ import { placeOf, type Place } from './broker-limit.ts';
 import { fieldsOf } from './broker-turn.ts';
 import { oversized } from './broker-size.ts';
 import { endCodeOfRefusal, retireAttempt } from './broker-stop.ts';
-import { stopAtCeiling } from './broker-wait.ts';
+import { lockBudgetEnvelope, stopAtCeiling } from './broker-wait.ts';
 import type {
   Broker,
   BrokerRefusal,
@@ -125,18 +124,7 @@ export async function reserveModelCall(
   request: ModelCallRequest,
   broker: Broker,
 ): Promise<Reservation> {
-  if (!isUuid(request.leaseId) || !isUuid(request.stepId) || !Number.isSafeInteger(request.fence)) {
-    return refusing('LEASE_NOT_OWNED', null);
-  }
-  // A final budget stop can close this hold. Take its envelope before the task,
-  // lease and reservation, in the same order as settlement and pickup.
-  await tx.query(
-    `select 1 from public.leases l
-       join public.reservations r on r.business_id = l.business_id and r.id = l.reservation_id
-       join public.task_envelopes e on e.business_id = r.business_id and e.id = r.envelope_id
-      where l.business_id = $1 and l.id = $2 for update of e`,
-    [tx.businessId, request.leaseId],
-  );
+  if (!(await lockBudgetEnvelope(tx, request))) return refusing('LEASE_NOT_OWNED', null);
   const checked = await lockFacts(tx, caller, request);
   if (!checked.ok) return refusing(checked.code, null);
   const { facts } = checked;
@@ -153,9 +141,7 @@ export async function reserveModelCall(
     return await refused('OPERATION_NOT_CATALOGUED');
   if (operation.nothingHappened === 'not_reconcilable')
     return await refused('EFFECT_NOT_RECONCILABLE');
-  // C60, before any route is chosen: a client's model use is off and cannot be
-  // switched on while no local model exists (owner line 72), so no call on a
-  // client's task reaches a route, naming any subscription offered (C32 stores it).
+  // A client's model use stays off while no local model exists.
   if (facts.clientId !== null) return await refused(clientRefusal(broker.routes, operation));
   // #1623 R3: the attempt's calls stop at its limit, counted under the run lock.
   const place = await placeOf(tx, facts.leaseId, broker.callLimit);

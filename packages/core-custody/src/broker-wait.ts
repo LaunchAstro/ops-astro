@@ -33,11 +33,32 @@
 //   (`core-runtime/src/budget-answer.ts`).
 
 import { randomUUID } from 'node:crypto';
-import { raiseAlert, type TenantQuery } from '../../core-records/src/index.ts';
+import { isUuid, raiseAlert, type TenantQuery } from '../../core-records/src/index.ts';
 import type { Facts } from './broker-facts.ts';
+import type { ModelCallRequest } from './broker-types.ts';
 import { retireAttempt } from './broker-stop.ts';
 import { COMMITTED } from './broker-committed.ts';
 import { giveBackReleased } from './broker-give-back.ts';
+
+/** Reserve's envelope before its facts; malformed identities reach no SQL. */
+export async function lockBudgetEnvelope(
+  tx: TenantQuery,
+  request: Pick<ModelCallRequest, 'leaseId' | 'stepId' | 'fence'>,
+): Promise<boolean> {
+  if (!isUuid(request.leaseId) || !isUuid(request.stepId) || !Number.isSafeInteger(request.fence)) {
+    return false;
+  }
+  // A final budget stop can close this hold. Take its envelope before the task,
+  // lease and reservation, in the same order as settlement and pickup.
+  await tx.query(
+    `select 1 from public.leases l
+       join public.reservations r on r.business_id = l.business_id and r.id = l.reservation_id
+       join public.task_envelopes e on e.business_id = r.business_id and e.id = r.envelope_id
+      where l.business_id = $1 and l.id = $2 for update of e`,
+    [tx.businessId, request.leaseId],
+  );
+  return true;
+}
 
 /** The most asks one run may raise; the last is the consolidated decision. */
 export const MAX_BUDGET_ASKS = 3;
