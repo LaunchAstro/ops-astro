@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// The rows a renewable browser session keeps
+// (20261210061459_session_renewals.sql): the provider's live refresh token for
+// the session, the access tokens the browser's cookie may hold, and the latest
+// input the page reported.
+//
+// Every change to a session's tokens (a renewal, a factor verify, the trade)
+// takes the session's renewal key first (`holdRenewal`), so the provider's
+// rotations and their records are made in one order. It is not an ending key:
+// an ending never waits for a renewal, and a token a renewal mints while an
+// ending commits is refused at every door (`ops.session_refusal`).
+
+import { createHash } from 'node:crypto';
+import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
+import { END_PROVIDER_SESSIONS } from './sessions.ts';
+import { SESSION_IDLE_SECONDS } from './verified-subject.ts';
+
+/** A token's or subject's sha256, as the row and the SQL keep it. */
+export const digestOf = (value: string): string =>
+  createHash('sha256').update(value, 'utf8').digest('hex');
+
+export interface Renewal {
+  readonly sessionId: string;
+  readonly subjectDigest: string;
+  readonly refreshToken: string;
+  readonly currentAccess: string;
+  readonly currentDigest: string;
+  readonly previousDigest: string | null;
+  readonly pendingDigest: string | null;
+  readonly adopted: boolean;
+  /** When the idle limit ends the session, in whole seconds, by the database's clock. */
+  readonly idleEndsAt: number;
+  /** The idle limit has passed. */
+  readonly idle: boolean;
+}
+
+/** How long a writer waits for a session's renewal key before it gives up. */
+const HOLD_TIMEOUT = '5s';
+
+/** How long a code step's kept token waits for the trade to adopt it. */
+const UNADOPTED_SECONDS = 60 * 60;
+
+/**
+ * Take the session's renewal key and read its row, if there is one. Waits at
+ * most `HOLD_TIMEOUT`; anything read after reads the clock after the wait.
+ */
+export async function holdRenewal(
+  tx: TenantQuery,
+  sessionId: string,
+): Promise<Renewal | undefined> {
+  await tx.query(`set local lock_timeout = '${HOLD_TIMEOUT}'`);
+  await advisoryLock(tx, `session-renewal:${sessionId.toLowerCase()}`);
+  const [row] = await tx.query<{
+    readonly session_id: string;
+    readonly subject_digest: string;
+    readonly refresh_token: string;
+    readonly current_access: string;
+    readonly current_digest: string;
+    readonly previous_digest: string | null;
+    readonly pending_digest: string | null;
+    readonly adopted: boolean;
+    readonly idle_ends_at: number;
+    readonly idle: boolean;
+  }>(
+    `select session_id::text, subject_digest, refresh_token, current_access, current_digest,
+            previous_digest, pending_digest, adopted,
+            floor(extract(epoch from active_at + make_interval(secs => $2)))::float8
+              as idle_ends_at,
+            active_at + make_interval(secs => $2) <= clock_timestamp() as idle
+       from ops.session_renewals where session_id = $1::uuid`,
+    [sessionId, SESSION_IDLE_SECONDS],
+  );
+  return row === undefined
+    ? undefined
+    : {
+        sessionId: row.session_id,
+        subjectDigest: row.subject_digest,
+        refreshToken: row.refresh_token,
+        currentAccess: row.current_access,
+        currentDigest: row.current_digest,
+        previousDigest: row.previous_digest,
+        pendingDigest: row.pending_digest,
+        adopted: row.adopted,
+        idleEndsAt: row.idle_ends_at,
+        idle: row.idle,
+      };
+}
+
+/**
+ * Keep a code step's tokens for the trade to come (un-adopted, judged by
+ * nothing), or a factor verify's for a kept session: the provider swapped the
+ * session's refresh token, so the kept one is replaced whatever the act then
+ * records. A kept session's new access token is pending until the page trades it.
+ */
+export async function keepVerified(
+  tx: TenantQuery,
+  sessionId: string,
+  subject: string,
+  minted: { readonly accessToken: string; readonly refreshToken: string },
+): Promise<void> {
+  await sweep(tx);
+  const access = digestOf(minted.accessToken);
+  await tx.query(
+    `insert into ops.session_renewals
+       (session_id, subject_digest, refresh_token, current_access, current_digest)
+     values ($1::uuid, $2, $3, $4, $5)
+     on conflict (session_id) do update
+       set refresh_token = excluded.refresh_token,
+           pending_digest = case when ops.session_renewals.adopted then excluded.current_digest end,
+           current_access = case when ops.session_renewals.adopted
+                                 then ops.session_renewals.current_access
+                                 else excluded.current_access end,
+           current_digest = case when ops.session_renewals.adopted
+                                 then ops.session_renewals.current_digest
+                                 else excluded.current_digest end
+     where ops.session_renewals.subject_digest = excluded.subject_digest`,
+    [sessionId, digestOf(subject), minted.refreshToken, minted.accessToken, access],
+  );
+}
+
+/**
+ * The page's trade asked to renew (`adopt`): the bearer it traded becomes the
+ * cookie's token. A kept session's bearer must be its current or pending one;
+ * a pending one takes no handover from the token before it (a step-up's proof
+ * is never handed to a cookie that did not give the code). With no row, the
+ * no-code sign-in's own refresh token starts one. Answers the row adopted, or
+ * nothing when there is nothing to renew with.
+ */
+export async function adopt(
+  tx: TenantQuery,
+  sessionId: string,
+  subject: string,
+  bearer: string,
+  refreshToken: string | undefined,
+): Promise<Renewal | undefined> {
+  const held = await holdRenewal(tx, sessionId);
+  const digest = digestOf(bearer);
+  if (held === undefined) {
+    if (refreshToken === undefined) return undefined;
+    await sweep(tx);
+    await tx.query(
+      `insert into ops.session_renewals
+         (session_id, subject_digest, refresh_token, current_access, current_digest, adopted)
+       values ($1::uuid, $2, $3, $4, $5, true)`,
+      [sessionId, digestOf(subject), refreshToken, bearer, digest],
+    );
+    return await holdRenewal(tx, sessionId);
+  }
+  if (held.subjectDigest !== digestOf(subject)) return undefined;
+  if (held.currentDigest !== digest && held.pendingDigest !== digest) return undefined;
+  await tx.query(
+    `update ops.session_renewals
+        set adopted = true, current_access = $2, current_digest = $3,
+            previous_digest = case when current_digest = $3 then previous_digest end,
+            pending_digest = null,
+            active_at = case when adopted then active_at else clock_timestamp() end
+      where session_id = $1::uuid`,
+    [sessionId, bearer, digest],
+  );
+  return await holdRenewal(tx, sessionId);
+}
+
+/** A renewal's rotation: the provider's new tokens replace the current, which becomes previous. */
+export async function rotate(
+  tx: TenantQuery,
+  sessionId: string,
+  minted: { readonly accessToken: string; readonly refreshToken: string },
+): Promise<void> {
+  await tx.query(
+    `update ops.session_renewals
+        set refresh_token = $2, previous_digest = current_digest,
+            current_access = $3, current_digest = $4, pending_digest = null
+      where session_id = $1::uuid`,
+    [sessionId, minted.refreshToken, minted.accessToken, digestOf(minted.accessToken)],
+  );
+}
+
+/**
+ * The page's input, `secondsAgo` before now by the database's clock: the
+ * latest only, never later than now, never earlier than the one kept.
+ */
+export async function recordInput(
+  tx: TenantQuery,
+  sessionId: string,
+  secondsAgo: number,
+): Promise<void> {
+  await tx.query(
+    `update ops.session_renewals
+        set active_at = greatest(active_at, clock_timestamp() - make_interval(secs => $2))
+      where session_id = $1::uuid`,
+    [sessionId, Math.max(0, secondsAgo)],
+  );
+}
+
+/** End the session for good (idle, or the provider refused its token) and forget its row. */
+export async function endRenewal(tx: TenantQuery, sessionId: string): Promise<void> {
+  await tx.query(END_PROVIDER_SESSIONS, [[sessionId]]);
+  await tx.query('delete from ops.session_renewals where session_id = $1::uuid', [sessionId]);
+}
+
+/** Forget a row whose session ended elsewhere: its ending is already kept. */
+export async function forgetRenewal(tx: TenantQuery, sessionId: string): Promise<void> {
+  await tx.query('delete from ops.session_renewals where session_id = $1::uuid', [sessionId]);
+}
+
+/**
+ * Rows past their use, on each insert: an adopted session idle past the limit
+ * is ended for good, and a code step's token no trade adopted within the hour
+ * is dropped.
+ */
+async function sweep(tx: TenantQuery): Promise<void> {
+  await tx.query(
+    `with idle as (
+       delete from ops.session_renewals
+        where adopted and active_at + make_interval(secs => $1) <= clock_timestamp()
+        returning session_id)
+     insert into ops.ended_provider_sessions (session_id)
+     select session_id from idle order by session_id
+     on conflict (session_id) do nothing`,
+    [SESSION_IDLE_SECONDS],
+  );
+  await tx.query(
+    `delete from ops.session_renewals
+      where not adopted and created_at + make_interval(secs => $1) <= clock_timestamp()`,
+    [UNADOPTED_SECONDS],
+  );
+}

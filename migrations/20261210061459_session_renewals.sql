@@ -1,0 +1,66 @@
+-- SPDX-License-Identifier: AGPL-3.0-only
+--
+-- A browser session that renews while it is used: the provider's
+-- refresh token, kept by the API and never by the page, and the idle rule that
+-- ends it.
+--
+-- One row per provider session (`session_id`, which a refresh carries
+-- unchanged). `refresh_token` is the provider's live one for the session;
+-- `current_access` is the access token the browser's renewable cookie holds,
+-- `current_digest` its sha256, `previous_digest` the one it replaced (a lost
+-- answer or a second tab gets the current token back) and `pending_digest` a
+-- token a factor verify minted that the page has not yet traded. The provider
+-- keeps the same refresh tokens in its own schema of this database, so the row
+-- holds nothing a reader of the database could not already read there.
+--
+-- A row is `adopted` once the page's trade asked for a renewable cookie;
+-- before that (the code step kept the token for the trade to come) nothing
+-- judges it. `active_at` is the latest input the page reported, never a read.
+
+create table ops.session_renewals (
+  session_id uuid primary key,
+  subject_digest text not null check (subject_digest ~ '^[0-9a-f]{64}$'),
+  refresh_token text not null check (length(refresh_token) between 1 and 512),
+  current_access text not null check (length(current_access) between 1 and 8192),
+  current_digest text not null check (current_digest ~ '^[0-9a-f]{64}$'),
+  previous_digest text check (previous_digest ~ '^[0-9a-f]{64}$'),
+  pending_digest text check (pending_digest ~ '^[0-9a-f]{64}$'),
+  adopted boolean not null default false,
+  active_at timestamptz not null default clock_timestamp(),
+  created_at timestamptz not null default clock_timestamp()
+);
+create index session_renewals_active_at on ops.session_renewals (active_at);
+revoke all on ops.session_renewals from public;
+grant select, insert, update, delete on ops.session_renewals to ops_astro_app;
+
+-- The session rule (20261013044500), with the renewable session's own limit:
+-- when `judge_limit`, a session the page adopted for renewal is refused once
+-- 8 hours (`SESSION_IDLE_SECONDS`) have passed since its latest input, with
+-- no absolute limit; every other session keeps the 12 hours from its first
+-- sign-in (`SESSION_ABSOLUTE_SECONDS`). The minute of future skew and a
+-- missing first sign-in are refused either way. The rest is unchanged.
+create or replace function ops.session_refusal(
+  subject text, session uuid, signed_in bigint, aal2 boolean, factor_asked boolean,
+  judge_limit boolean)
+  returns text
+  language sql
+  stable
+  set search_path = pg_catalog
+  as $$
+    select case
+      when judge_limit and (signed_in is null
+             or extract(epoch from clock_timestamp()) - signed_in < -60)
+        then 'AUTH_SESSION_EXPIRED'
+      when judge_limit and coalesce(
+             (select r.active_at + make_interval(secs => 28800) <= clock_timestamp()
+                from ops.session_renewals r
+               where r.session_id = session and r.adopted),
+             extract(epoch from clock_timestamp()) - signed_in > 43200)
+        then 'AUTH_SESSION_EXPIRED'
+      when session is not null
+           and (select e.ended from ops.session_ended(session, subject, signed_in, 60) e)
+        then 'AUTH_SESSION_EXPIRED'
+      when factor_asked and not aal2 and cardinality(ops.login_verified_factors(subject)) > 0
+        then 'AUTH_SECOND_FACTOR_REQUIRED'
+    end
+  $$;
