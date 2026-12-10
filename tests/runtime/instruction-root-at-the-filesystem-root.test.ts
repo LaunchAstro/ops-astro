@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// DIRANS0755: a filesystem root is a configuration fault in every spelling.
+// A filesystem root is a configuration fault in every spelling.
 import { mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, expect, it } from 'vitest';
@@ -19,7 +20,7 @@ afterAll(() => rmSync(folder, { recursive: true, force: true }));
 it.each(['/', '//', '/.', '/./', alias, `${alias}/`, parents])(
   'refuses root spelling %s as an unavailable store before it can capture bytes',
   async (root) => {
-    expect(realpathSync(root)).toBe('/');
+    expect(await realpath(root)).toBe('/');
     const source = directorySource(root);
     expect(await source.available?.()).toBe(false);
     expect(await source.read(ownedPath)).toBeUndefined();
