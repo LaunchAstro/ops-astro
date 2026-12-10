@@ -70,7 +70,7 @@ function docsReply(
 export async function docsWorld(address = '/docs/', signedIn = true) {
   window.history.replaceState(null, '', address);
   const sessions = new SessionStore(window.sessionStorage);
-  if (signedIn) sessions.set({ businessKey: 'alpha', email: 'ada@example.test' });
+  if (signedIn) sessions.set({ businessKey: 'alpha', email: 'ada@example.test', portal: null });
   const reads: PageRead[] = [];
   let expired = false;
   const own: typeof globalThis.fetch = (input, init) =>
