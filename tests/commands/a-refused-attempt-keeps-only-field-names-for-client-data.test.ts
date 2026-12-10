@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// A refused attempt's audit row, for every command the catalogue holds, as `settle` hands it to
+// the database: every refusal, on the person and the agent surfaces alike, is settled there. A
+// client-data command's row keeps the names of the fields the attempt carried and none of their
+// values, since a value sent to one may be a client's own text and the audit chain outlives the
+// record. Any other command's row keeps names and values, for spoof forensics. A sealed body and
+// a voice app copy keep nothing. The transaction records the insert and stands in for nothing
+// else. Made-up ids and text only.
+
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { settle } from '../../packages/core-commands/src/commands/envelope.ts';
+import { UNKEPT_ATTEMPTS } from '../../packages/core-commands/src/commands/payload.ts';
+import { refuseCommand } from '../../packages/core-commands/src/commands/refusal.ts';
+import type { UncheckedRequest } from '../../packages/core-commands/src/commands/requests.ts';
+import type { TenantQuery } from '../../packages/core-records/src/index.ts';
+import { COMMAND_EFFECTS, classOf, type CommandName } from '../../packages/core-wire/src/index.ts';
+
+const COMMANDS = Object.keys(COMMAND_EFFECTS) as CommandName[];
+const KEPT = COMMANDS.filter((name) => !UNKEPT_ATTEMPTS.has(name));
+const CLIENT_DATA = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) === 'client-data');
+const OTHER = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) !== 'client-data');
+
+/** Two system-owned fields, one holding a client's text as the voice app's answers do. */
+function spoof(canary: string): Record<string, unknown> {
+  return {
+    createdAt: { main: `${canary} Pty Ltd`, followup: '', note: '' },
+    actorId: canary,
+  };
+}
+
+/** The `attempted` value of the one audit row `settle` inserted for this refused attempt. */
+async function refusedRow(command: string, attempted: Record<string, unknown>): Promise<unknown> {
+  const inserted: unknown[] = [];
+  const tx = {
+    businessId: '11111111-1111-4111-8111-111111111111',
+    query: async (text: string, parameters: readonly unknown[] = []) => {
+      if (text.includes('insert into audit_events')) inserted.push(parameters[9]);
+      return [{ id: randomUUID(), seq: '1', hash: '0'.repeat(64) }];
+    },
+  } as unknown as TenantQuery;
+  await settle(
+    tx,
+    { actorId: '22222222-2222-4222-8222-222222222222' },
+    { command } as UncheckedRequest,
+    'made-up-digest',
+    refuseCommand('FIELD_NOT_WRITABLE', Object.keys(attempted), []),
+    'none',
+    attempted,
+  );
+  expect(inserted).toHaveLength(1);
+  return inserted[0];
+}
+
+describe('a refused attempt keeps only field names for client-data commands', () => {
+  it('reads its classes from the catalogue, the voice answer and the task update among client data', () => {
+    expect(CLIENT_DATA).toContain('questionnaire.answer');
+    expect(CLIENT_DATA).toContain('task.update');
+    expect(OTHER.length).toBeGreaterThan(0);
+  });
+
+  it.each(CLIENT_DATA)('%s keeps the field names, sorted, and no value', async (name) => {
+    const canary = `canary-${randomUUID()}`;
+    const row = await refusedRow(name, spoof(canary));
+    expect(row).toStrictEqual({ keys: ['actorId', 'createdAt'] });
+    expect(JSON.stringify(row)).not.toContain(canary);
+  });
+
+  it('keeps only names for a command the catalogue does not know', async () => {
+    const canary = `canary-${randomUUID()}`;
+    const row = await refusedRow('made.up_command', spoof(canary));
+    expect(row).toStrictEqual({ keys: ['actorId', 'createdAt'] });
+  });
+
+  it.each(OTHER)('%s keeps the field names with their values', async (name) => {
+    const attempted = spoof(`canary-${randomUUID()}`);
+    expect(await refusedRow(name, attempted)).toStrictEqual(attempted);
+  });
+
+  it.each([...UNKEPT_ATTEMPTS])('%s keeps nothing of the attempt', async (name) => {
+    expect(await refusedRow(name, spoof(`canary-${randomUUID()}`))).toBeNull();
+  });
+});
