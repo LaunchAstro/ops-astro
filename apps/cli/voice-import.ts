@@ -9,16 +9,27 @@
 // receipt adds up the server's answers: what was copied, what had no question in Ops Astro,
 // what an earlier run had already copied, and what was skipped and why. A space an earlier run
 // copied is not skipped: a file sent again after an answer was lost on the way back lists it as
-// copied earlier, and it leaves the exit as it was. Every rule is the server's; this file only
-// reads and counts.
+// copied earlier, and it leaves the exit as it was. A space's other sections (its roadmap and
+// consent receipts) follow its brand voice answers in a call of their own
+// (`voice-import-sections.ts`). Every rule is the server's; this file only reads and counts.
 //
 // No answer, question or note from the file is ever printed: the receipt carries ids, codes
 // and counts, and a file that cannot be read or parsed is named by its fault alone (a JSON
 // parse error quotes the text it stopped at).
 
-import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import type { CliAnswer } from './client.ts';
+import {
+  SectionsTally,
+  count,
+  fieldsOf,
+  hasBrandVoice,
+  hasSections,
+  namedOf,
+  sendOnce,
+  sendSections,
+  type SectionsReceipt,
+} from './voice-import-sections.ts';
 
 export const VOICE_EXPORT_FORMAT = 'ops-astro-voice-export-1';
 
@@ -56,6 +67,8 @@ export interface VoiceImportReceipt {
   readonly copied: readonly CopiedSpace[];
   readonly skipped: readonly SkippedSpace[];
   readonly copiedEarlier: readonly CopiedEarlierSpace[];
+  /** The spaces' other sections, each client's sent after its brand voice answers. */
+  readonly sections: SectionsReceipt;
   readonly totals: {
     readonly spaces: number;
     readonly copied: number;
@@ -77,15 +90,6 @@ const SPACE_FIELDS = [
   'submittedAt',
   'referenceCount',
 ] as const;
-
-/** The space's own fields, those it holds, and nothing else of it. */
-const fieldsOf = (body: Readonly<Record<string, unknown>>): Record<string, unknown> =>
-  Object.fromEntries(SPACE_FIELDS.filter((field) => field in body).map((f) => [f, body[f]]));
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
-const SPACE_CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
-const shaped = (value: unknown, pattern: RegExp): string | null =>
-  typeof value === 'string' && pattern.test(value) ? value : null;
 
 /** The export's spaces, or the file's fault in words that quote none of it. */
 export function readVoiceExport(path: string): readonly unknown[] {
@@ -109,61 +113,80 @@ export function readVoiceExport(path: string): readonly unknown[] {
   return body.spaces as readonly unknown[];
 }
 
-const count = (value: unknown): number =>
-  typeof value === 'number' && Number.isInteger(value) ? value : 0;
-
 /** The server's refusal for a client an earlier copy already brought across. */
 const COPIED_EARLIER = 'VOICE_ALREADY_COPIED';
+
+/** The server's refusal for a client that answered in Ops Astro: its sections still go. */
+const ANSWERED_HERE = 'VOICE_ALREADY_ANSWERED';
 
 type Sent =
   | { readonly copied: CopiedSpace }
   | { readonly copiedEarlier: CopiedEarlierSpace }
   | { readonly skipped: SkippedSpace; readonly exit: number };
 
-/** One space sent once: what it copied, that an earlier run had, or why it was skipped. */
-async function sendSpace(run: Run, one: unknown, apply: boolean): Promise<Sent> {
-  const body = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
-  const named = {
-    clientId: shaped(body['clientId'], UUID),
-    spaceCode: shaped(body['spaceCode'], SPACE_CODE),
-  };
-  let answer: CliAnswer;
-  try {
-    answer = await run('questionnaire.import', {
-      ...fieldsOf(body),
-      operationId: randomUUID(),
-      apply,
-    });
-  } catch {
-    return {
-      skipped: { ...named, code: 'NO_ANSWER', why: ['The server did not answer.'] },
-      exit: 3,
-    };
+/** One space's brand voice answers sent once: what they copied, that an earlier run had, or why they were skipped. */
+async function sendSpace(
+  run: Run,
+  body: Readonly<Record<string, unknown>>,
+  apply: boolean,
+): Promise<Sent> {
+  const named = namedOf(body);
+  const sent = await sendOnce(run, { ...fieldsOf(body, SPACE_FIELDS), apply }, named);
+  if (!('detail' in sent)) {
+    return sent.skipped.code === COPIED_EARLIER ? { copiedEarlier: named } : sent;
   }
-  const said = (answer.body ?? {}) as Record<string, unknown>;
-  if (answer.status >= 200 && answer.status < 300) {
-    const detail = (said['detail'] ?? {}) as Record<string, unknown>;
-    return {
-      copied: {
-        clientId: String(detail['clientId']),
-        spaceCode: String(detail['spaceCode']),
-        answers: count(detail['answers']),
-        unmapped: count(detail['unmapped']),
-        submission: detail['submission'] === true,
-        referenceCount: count(detail['referenceCount']),
-      },
-    };
-  }
-  const refused = said['refused'] === true && typeof said['code'] === 'string';
-  if (refused && said['code'] === COPIED_EARLIER) return { copiedEarlier: named };
-  const fixes = Array.isArray(said['fixes']) ? said['fixes'].map(String) : [];
+  const { detail } = sent;
   return {
-    skipped: {
-      ...named,
-      code: refused ? String(said['code']) : `HTTP_${answer.status}`,
-      why: refused ? fixes : ['The server failed this space; send the file again to retry it.'],
+    copied: {
+      clientId: String(detail['clientId']),
+      spaceCode: String(detail['spaceCode']),
+      answers: count(detail['answers']),
+      unmapped: count(detail['unmapped']),
+      submission: detail['submission'] === true,
+      referenceCount: count(detail['referenceCount']),
     },
-    exit: refused ? 1 : 4,
+  };
+}
+
+interface BrandVoiceTally {
+  readonly copied: CopiedSpace[];
+  readonly skipped: SkippedSpace[];
+  readonly copiedEarlier: CopiedEarlierSpace[];
+}
+
+/**
+ * A space's brand voice answers sent and counted, unless it has none but its other sections:
+ * whether its sections may follow, and the exit it earns.
+ */
+async function brandVoicePart(
+  run: Run,
+  body: Readonly<Record<string, unknown>>,
+  apply: boolean,
+  tally: BrandVoiceTally,
+): Promise<{ readonly sectionsGo: boolean; readonly exit: number }> {
+  if (hasSections(body) && !hasBrandVoice(body)) return { sectionsGo: true, exit: 0 };
+  const sent = await sendSpace(run, body, apply);
+  if ('copied' in sent) tally.copied.push(sent.copied);
+  else if ('copiedEarlier' in sent) tally.copiedEarlier.push(sent.copiedEarlier);
+  else {
+    tally.skipped.push(sent.skipped);
+    return { sectionsGo: sent.skipped.code === ANSWERED_HERE, exit: sent.exit };
+  }
+  return { sectionsGo: true, exit: 0 };
+}
+
+/** The brand voice receipt's totals over every space of the file. */
+function totalsOf(spaces: number, tally: BrandVoiceTally): VoiceImportReceipt['totals'] {
+  const sum = (pick: (space: CopiedSpace) => number): number =>
+    tally.copied.reduce((total, space) => total + pick(space), 0);
+  return {
+    spaces,
+    copied: tally.copied.length,
+    answers: sum((space) => space.answers),
+    unmapped: sum((space) => space.unmapped),
+    submissions: sum((space) => (space.submission ? 1 : 0)),
+    skipped: tally.skipped.length,
+    copiedEarlier: tally.copiedEarlier.length,
   };
 }
 
@@ -174,30 +197,24 @@ export async function importVoiceExport(
   apply: boolean,
 ): Promise<{ readonly exit: number; readonly receipt: VoiceImportReceipt }> {
   const spaces = readVoiceExport(path);
-  const copied: CopiedSpace[] = [];
-  const skipped: SkippedSpace[] = [];
-  const copiedEarlier: CopiedEarlierSpace[] = [];
+  const tally: BrandVoiceTally = { copied: [], skipped: [], copiedEarlier: [] };
+  const sections = new SectionsTally();
   let worst = 0;
   for (const one of spaces) {
+    const body = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
     // oxlint-disable-next-line no-await-in-loop -- one space, one transaction, in file order
-    const sent = await sendSpace(run, one, apply);
-    if ('copied' in sent) copied.push(sent.copied);
-    else if ('copiedEarlier' in sent) copiedEarlier.push(sent.copiedEarlier);
-    else {
-      skipped.push(sent.skipped);
-      worst = Math.max(worst, sent.exit);
-    }
+    const part = await brandVoicePart(run, body, apply, tally);
+    // oxlint-disable-next-line no-await-in-loop -- then its sections, in their own transaction
+    const sectionsExit = await sendSections(run, body, apply, part.sectionsGo, sections);
+    worst = Math.max(worst, part.exit, sectionsExit);
   }
-  const sum = (pick: (space: CopiedSpace) => number): number =>
-    copied.reduce((total, space) => total + pick(space), 0);
-  const totals = {
-    spaces: spaces.length,
-    copied: copied.length,
-    answers: sum((space) => space.answers),
-    unmapped: sum((space) => space.unmapped),
-    submissions: sum((space) => (space.submission ? 1 : 0)),
-    skipped: skipped.length,
-    copiedEarlier: copiedEarlier.length,
+  return {
+    exit: worst,
+    receipt: {
+      applied: apply,
+      ...tally,
+      sections: sections.receipt(),
+      totals: totalsOf(spaces.length, tally),
+    },
   };
-  return { exit: worst, receipt: { applied: apply, copied, skipped, copiedEarlier, totals } };
 }

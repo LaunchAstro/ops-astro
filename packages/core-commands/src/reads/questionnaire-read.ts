@@ -8,7 +8,8 @@
 // newest first, by whom and when: what the client record's Brand voice section draws. A reader
 // outside the team (a client's login) sees a name only on its own changes. Neither is
 // read on the agent path, which calls `readQuestionnaire` with both off. The answers given on
-// earlier releases before an upgrade come back too, read only, all of that client's.
+// earlier releases before an upgrade come back too, read only, all of that client's, and the
+// consent receipts copied from the voice app, as history only.
 //
 // `questionnaire:read` is asked at that client's party scope inside `serve`, never at the
 // door: the door asks a business read at business scope, and a client person holds the key at
@@ -27,6 +28,7 @@ import {
   followupShows,
   heldScopes,
   isUuid,
+  listVoiceConsents,
   listVoiceSubmissions,
   questionShows,
   readVoiceAnswers,
@@ -38,6 +40,7 @@ import {
   questionnaireRelease,
   type TenantQuery,
   type VoiceAnswersRead,
+  type VoiceConsentRead,
   type VoiceDefinition,
   type VoiceSubmissionRead,
 } from '../../../core-records/src/index.ts';
@@ -90,6 +93,7 @@ export function questionnaireView(
   held: VoiceAnswersRead,
   submissions: readonly VoiceSubmissionRead[] = [],
   history?: AnswerHistory,
+  consentHistory: readonly VoiceConsentRead[] = [],
 ): QuestionnaireGetResult {
   const definition = definitionOf(held);
   const { answers } = held;
@@ -116,6 +120,7 @@ export function questionnaireView(
       ...(history === undefined ? {} : { history }),
       earlier: held.earlier,
       unmapped: held.unmapped,
+      consentHistory,
     },
   };
 }
@@ -153,6 +158,7 @@ export async function readQuestionnaire(
     held,
     await listVoiceSubmissions(tx, clientId, snapshots),
     history ? await answerHistory(tx, held, namedOnly) : undefined,
+    await listVoiceConsents(tx, clientId),
   );
 }
 

@@ -51,10 +51,17 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...business('grants', 'delegations', 'actors', 'access_endings'),
   ]),
   'client_login.get': READ,
-  // A voice app space copied: the client's record, link, answers with their changes and the
-  // copied submission; the preset's type and the unmapped answers' field come with the first.
+  // A voice app space copied: the client's record, link, answers with their changes, the copied
+  // submission and consent receipts; the preset's type and the unmapped answers' field come with
+  // the first.
   'questionnaire.import': writing([
-    ...client('records', 'record_links', 'record_field_changes', 'questionnaire_submissions'),
+    ...client(
+      'records',
+      'record_links',
+      'record_field_changes',
+      'questionnaire_submissions',
+      'client_voice_consents',
+    ),
     ...business('record_types', 'field_defs'),
   ]),
 };

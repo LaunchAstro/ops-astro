@@ -42,7 +42,8 @@ export const CLIENT_OPERANDS = {
   'questionnaire.submit': { clientId: 'id', form: 'any?' },
   // The client's answers moved to a later release, named by its version.
   'questionnaire.upgrade': { clientId: 'id', toVersion: 'any' },
-  // One space of the voice app's export; its shape is checked by the handler, the rest by the store.
+  // One space of the voice app's export, its brand voice answers or its other sections; its shape
+  // is checked by the handler, the rest by the store.
   'questionnaire.import': {
     clientId: 'id',
     spaceCode: 'any',
@@ -52,6 +53,8 @@ export const CLIENT_OPERANDS = {
     submittedAt: 'any',
     referenceCount: 'any',
     apply: 'flag?',
+    roadmap: 'any?',
+    consents: 'any?',
   },
   'client.set_privacy': {
     clientId: 'id',

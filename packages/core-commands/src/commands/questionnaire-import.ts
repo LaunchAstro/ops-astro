@@ -7,7 +7,9 @@
 // administrators copy, never a teammate without it, a client person or an agent. The space's
 // shape is checked here; the client, its answers and the copy are the store's
 // (`core-records/src/voice/import-store.ts`). The applied detail names the client, the space
-// and the counts, never an answer, a question or a note.
+// and the counts, never an answer, a question or a note. A call sent with the space's other
+// sections (`roadmap`, `consents`) and no answers copies those instead
+// (`questionnaire-import-sections.ts`).
 
 import {
   isUuid,
@@ -20,6 +22,7 @@ import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { invalid } from './operands.ts';
 import { refuseNotFound } from './refusal.ts';
 import type { RequestOf } from './handler-types.ts';
+import { carriesSections, importQuestionnaireSections } from './questionnaire-import-sections.ts';
 
 const FIXES = {
   clientId: 'Send clientId as the Ops Astro client’s id from client.list.',
@@ -124,6 +127,7 @@ export async function importQuestionnaire(
   context: CommandContext,
   request: RequestOf<'questionnaire.import'>,
 ): Promise<HandlerOutcome> {
+  if (carriesSections(request)) return await importQuestionnaireSections(tx, context, request);
   const space = spaceOf(request);
   if (!('spaceCode' in space)) return space;
   const copied = await importVoiceSpace(tx, {

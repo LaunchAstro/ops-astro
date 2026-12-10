@@ -4263,6 +4263,81 @@ submission, referenceCount }`: counts, never an answer.
   2, named by its fault alone. Running it on production is a switch-on step on
   Nathan's go, after the first-client gate.
 
+#### The space's other sections: the Scaling Roadmap and consent receipts
+
+A space may also carry the client's standalone Scaling Roadmap answers and the
+consent receipts the client's voice account recorded:
+
+```json
+{
+  "clientId": "<the Ops Astro client's id>",
+  "spaceCode": "<the voice space's code>",
+  "answers": {},
+  "roadmap": {
+    "version": "roadmap-2026-10-13-v1",
+    "answers": { "roadmap-attract-search": { "main": "Yes", "followup": "", "note": "" } }
+  },
+  "consents": [
+    {
+      "revision": 3,
+      "noticeVersion": "voice-consent-2026-10-11-v1",
+      "termsAgreed": true,
+      "privacyAcknowledged": true,
+      "allowExternalAi": false,
+      "acceptedAt": "2026-10-11T04:05:06.000Z",
+      "recordedAt": "2026-10-12T04:05:06.000Z",
+      "privacyVersion": "<the privacy notice's version>",
+      "privacySourceUrl": "<its address>",
+      "privacySourceSha256": "<64 hex>",
+      "termsSourceUrl": "<the terms' address>",
+      "termsPolicyId": "<the terms' policy id>",
+      "termsSnapshotSha256": "<64 hex>"
+    }
+  ]
+}
+```
+
+- `roadmap.answers` are keyed by question source id, which the standalone
+  roadmap and the brand voice questionnaire's Scaling Roadmap section share
+  (`roadmap-attract-search` and its 23 siblings). `consents` are the voice
+  app's `voice_consent_events` rows for the client's voice account, at most
+  100, each once by `revision`, the voice account's own id left out. A space
+  with no brand voice answers sends `answers: {}` or leaves `answers` and
+  `unmapped` out.
+- The command line sends a space's sections as a second `questionnaire.import`
+  for the same client, `{ operationId, clientId, spaceCode, roadmap?,
+consents?, apply? }`, in its own transaction, after the brand voice answers:
+  only when those were copied, copied earlier, already given in Ops Astro
+  (`VOICE_ALREADY_ANSWERED`), or the space has none. Otherwise the sections
+  are skipped as `BRAND_VOICE_NOT_COPIED`, so a roadmap answer never makes the
+  brand voice record that a refused copy still has to make. A call carrying
+  `roadmap` or `consents` with any of `answers`, `unmapped`, `version`,
+  `submittedAt` or `referenceCount` is `FIELD_VALUE_INVALID` naming that
+  field.
+- Under the client row's lock, a roadmap answer is written only where the
+  client has no answer to that question; one the client has is kept and
+  counted, never overwritten, so a second run copies nothing. Each is checked
+  as the client's own answer is: one it cannot take is `VOICE_ANSWER_REFUSED`
+  naming the question, and a source id naming no Scaling Roadmap question is
+  the same refusal naming `roadmap`, never the id. Either refuses the whole
+  call, receipts included. The written answers' changes are kept as any copy's.
+- A receipt is copied once per client and `revision`
+  (`client_voice_consents`), read only. It is history: copying a receipt
+  whose `allowExternalAi` is true never switches the client's model use on;
+  the client marks that again, or a teammate sets it on the client's written
+  request.
+- The call answers `{ clientId, spaceCode, applied, roadmap: { copied, kept },
+consents: { copied, already } }`: counts, never an answer or a receipt's
+  text. Refusals, authority and the gate are the brand voice call's, above.
+- `questionnaire.get` adds `consentHistory`: the copied receipts, latest
+  revision first, each with `copiedFrom: "voice_app"` and `copiedAt`.
+- The receipt adds `sections: { copied, skipped, totals }`: per client the
+  roadmap answers copied and kept and the receipts copied and already held,
+  so a second run says per client why nothing was copied; `totals` holds
+  `spaces`, `roadmapCopied`, `roadmapKept`, `consentsCopied`,
+  `consentsAlready` and `skipped`. A skipped sections call counts toward the
+  exit as a skipped space does.
+
 ### A client's login (C39-C)
 
 A teammate gives one contact of a client a login to that client's
