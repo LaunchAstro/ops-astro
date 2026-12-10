@@ -39,6 +39,9 @@ It is not a conformance proof for a migration-time guard. Each fix must add a
 refusal test at its actual enforcement point; changing a witness expectation
 does not prove that control. A missing cached image, failed migration,
 wrong role or HTTP error is a failed setup, never evidence of a closed channel.
+The type-USAGE withdrawal control deliberately also requires catalogue enum
+readability. A later catalogue control needs a separately reviewed boundary
+expectation for that assertion.
 The test creates and removes only its own containers and anonymous database
 volume. No external service, secret store or paid model is used.
 

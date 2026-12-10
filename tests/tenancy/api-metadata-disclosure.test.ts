@@ -85,7 +85,10 @@ const checkDisclosure = (exposed: boolean, channel: string) => {
 };
 
 const waitForAdmittedTable = (stack: Awaited<ReturnType<typeof metadataStack>>) =>
-  waitUntil(async () => includes((await stack.http('anon', '/')).body, 'DefaultSyntheticMarker'));
+  waitUntil(async () => {
+    const response = await stack.http('anon', '/object_synthetic_marker?select=id&limit=0');
+    return response.status === 200 && Array.isArray(response.body);
+  });
 
 // oxlint-disable-next-line max-lines-per-function -- one disposable stack, ordered privilege boundaries
 describe('API schema metadata disclosure inventory', () => {
