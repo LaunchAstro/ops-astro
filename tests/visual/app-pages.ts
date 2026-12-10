@@ -92,8 +92,8 @@ export async function withSignedInApp<T>(use: (at: SignedInApp) => Promise<T>): 
   const browser = await launchChromium(MODE);
   // A test timeout does not cancel its async callback. Close the resources
   // from the runner's own completion hook as well as the callback's finally.
-  onTestFinished(() => browser.close());
   try {
+    onTestFinished(() => browser.close());
     const { app, close } = await serveApp();
     onTestFinished(close);
     try {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -67,6 +67,7 @@ it('MP-1-1 the named page capture passes in a browser, and CI without one fails'
       `error=${String(run.error)}\n${run.stdout}\n${run.stderr}`;
     expect(run.error, output).toBeUndefined();
     expect(run.signal, output).toBeNull();
+    expect(existsSync(report), output).toBe(true);
     const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as JsonReport;
     const ran = testResults
       .flatMap((file) => file.assertionResults)
