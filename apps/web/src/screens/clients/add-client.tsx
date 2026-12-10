@@ -46,10 +46,12 @@ function useAddClient(props: AddClientProps) {
         return answer;
       },
       (settlement) => {
-        if (!current.current || settlement.kind !== 'ok') return;
+        if (settlement.kind !== 'ok') return;
+        // A closed form still refreshes its board; a retired read ignores reload.
+        props.onAdded();
+        if (!current.current) return;
         // Only the name it sent: one typed while it was out stays.
         setName((now) => (now.trim() === wanted ? '' : now));
-        props.onAdded();
         const clientId = settlement.value.detail?.['clientId'];
         if (typeof clientId === 'string') props.onCreated?.(clientId);
       },

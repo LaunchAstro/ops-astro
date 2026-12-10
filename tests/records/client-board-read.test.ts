@@ -23,6 +23,7 @@ describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
   case2();
   case3();
   case4();
+  case5();
 });
 
 function case1(): void {
@@ -133,5 +134,33 @@ function case4(): void {
     expect(unlinked.body['clients']).toContainEqual(
       expect.objectContaining({ clientId: client.id, tags: [] }),
     );
+  });
+}
+
+function case5(): void {
+  it('refuses a task-read-only credential even when its issuer can read the client board', async () => {
+    const client = await freshClient(`Board withheld ${randomUUID()}`);
+    await update(client.id, client.revision, { monthly_value: 7500 });
+    const human = await as('/client/board', {});
+    expect(human.body['clients']).toContainEqual(
+      expect.objectContaining({ clientId: client.id, monthlyValue: 7500 }),
+    );
+    const issued = await as('/credential/issue', {
+      operationId: randomUUID(),
+      scope: [{ collection: 'task', action: 'read' }],
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      purpose: 'Read tasks without client board authority',
+    });
+    expect(outcome(issued)).toEqual({ status: 200, code: 'ok' });
+    const secret = String((issued.body['detail'] as Record<string, unknown>)['credential']);
+    const answer = await call(
+      harness.world.api,
+      agentPath('alpha', '/client/board'),
+      {},
+      bearer(secret),
+    );
+    expect(outcome(answer)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
+    expect(answer.body).not.toHaveProperty('clients');
+    expect(answer.text).not.toContain(client.id);
   });
 }
