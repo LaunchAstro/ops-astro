@@ -6,7 +6,7 @@ import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'no
 import test from 'node:test';
 import { firstPushFixture, source, tokenShaped, githubShaped } from './first-push-fixture.mjs';
 
-const history = (f) => {
+const history = (f, repo = f.repo) => {
   const installed = join(f.scratch, 'installed runner');
   mkdirSync(installed);
   copyFileSync(join(source, 'scripts/ops/nightly-parts.sh'), join(installed, 'nightly-parts.sh'));
@@ -14,7 +14,7 @@ const history = (f) => {
   copyFileSync(join(source, '.husky/pre-push'), join(f.repo, '.husky/pre-push'));
   const result = spawnSync(
     'bash',
-    [join(installed, 'nightly-parts.sh'), '--history', f.repo, f.git('rev-parse', 'HEAD')],
+    [join(installed, 'nightly-parts.sh'), '--history', repo, f.git('rev-parse', 'HEAD')],
     {
       cwd: f.scratch,
       encoding: 'utf8',
@@ -28,6 +28,13 @@ const history = (f) => {
 test('a copied nightly runner accepts a clean complete history from the supplied repository', (t) => {
   const f = firstPushFixture(t, { hooked: false });
   const result = history(f);
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /history scan passed/u);
+});
+
+test('a copied nightly runner resolves a relative repository path from the calling directory', (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  const result = history(f, 'local');
   assert.equal(result.status, 0, result.output);
   assert.match(result.output, /history scan passed/u);
 });
