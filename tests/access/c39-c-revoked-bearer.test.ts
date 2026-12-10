@@ -15,6 +15,7 @@ import {
   type LoginProvider,
   type ProviderAnswer,
 } from '../../packages/core-commands/src/index.ts';
+import { connect } from '../../packages/core-records/src/index.ts';
 import { grantTo } from '../commands/fixture.ts';
 import {
   c,
@@ -137,14 +138,16 @@ describe.skipIf(noDatabase)('a revoked client login, its person given another', 
         return { ok: true, value: undefined };
       },
     };
-    const settling = settleAccessEndings(w.db.app, at.business as never, slow, {
+    // The settle pass on a connection of its own, which it keeps through the provider's call.
+    const own = connect(w.db.appUrl);
+    const settling = settleAccessEndings(own, at.business as never, slow, {
       sharedElsewhere: notShared,
-    });
-    await inCall.opened;
+    }).finally(async () => await own.close());
+    await within(inCall.opened, 'the provider call');
     expect(await doorsFor(first.login, at)).toStrictEqual(ENDED);
     expect(await doorsFor(second.login, at)).toStrictEqual(STANDS);
     letGo.open();
-    await settling;
+    await within(settling, 'settle');
     expect(await doorsFor(first.login, at)).toStrictEqual(ENDED);
   });
 

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C re-invite: a client login's standing stopped between its two reads while the login is revoked and its person given another login is refused as ended, never served on the new login's grants"
+}
