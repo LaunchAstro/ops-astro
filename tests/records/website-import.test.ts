@@ -62,7 +62,7 @@ describe.skipIf(serverUrl === undefined)('website answers copied from a voice ex
         }),
       ]);
       const submissions = form['submissions'] as Record<string, unknown>[];
-      expect(Date.parse(String(submissions[0]?.['submittedAt']))).toBe(Date.parse(COPIED_AT));
+      expect(submissions[0]?.['submittedAt']).toBe(COPIED_AT);
     }
   });
 

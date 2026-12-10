@@ -9,7 +9,7 @@ import { space, type ExportSpace } from './brand-voice-import-world.ts';
 export const WEBSITE = 'website_onboarding';
 export const PHONE: string =
   WEBSITE_V1.questions.find((q) => q.sourceId === 'w-facts-phone')?.code ?? '';
-export const COPIED_AT = '2026-12-01T03:04:05.000Z';
+export const COPIED_AT = '2026-12-01T03:04:05.123456Z';
 
 export interface WebsiteSection {
   readonly version: string;
