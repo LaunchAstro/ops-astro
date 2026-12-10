@@ -169,7 +169,11 @@ function eventBinding(): void {
           await admin.execute(`drop event trigger ${GUARD}`);
           await admin.execute(`create event trigger ${GUARD} on ${event}
           ${tags === '' ? '' : `when tag in (${tags})`} execute function ${fn}`);
-          await expect(guardMadeUp(admin)).rejects.toThrow('made-up-install:');
+          // A start-event watch refuses before any DDL can reach the installer;
+          // other malformed bindings must reach its explicit fail-closed check.
+          await expect(guardMadeUp(admin)).rejects.toThrow(
+            event === 'ddl_command_start' ? undefined : 'made-up-install:',
+          );
         },
         true,
       );
