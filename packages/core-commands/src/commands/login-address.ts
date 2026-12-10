@@ -6,18 +6,28 @@
 // address's own lock first in its own work, then asks whether another
 // business holds it, and refuses with one answer if so.
 //
-// - The lock is one key per address across every business, exclusive. An
-//   act that makes or extends a hold keeps it until its transaction commits,
-//   so two such acts on one address key, in any businesses, run one after the
-//   other and the second sees what the first committed. A refused act's
-//   command work rolls back to its savepoint, which lets the lock go before
-//   its own transaction ends; it made no hold, so nothing is admitted twice.
-//   An invitation's held-elsewhere refusal keeps it to commit instead, with
-//   the limiter's lock its count is read under (`invitations.ts`).
-//   Nothing taken before it is taken after it by another holder of the key.
-// - One key per address means one key per trimmed, lower-cased address. The
-//   lookup compares addresses its own way; the two agree for plain ASCII
-//   addresses, and one folding for both is #2761.
+// - The lock is one key per address across every business, exclusive, a
+//   transaction lock. An act that makes or extends a hold keeps it to commit,
+//   so two such acts on one key, in any businesses, run one after the other
+//   and the second sees what the first committed. Nothing taken before it is
+//   taken after it by another holder of the key. Which rollback lets it go
+//   earlier depends on where the act took it:
+//   - an invitation's create and resend, and a client login's, take it inside
+//     the envelope's `command_work` savepoint (`envelope.ts`). A refusal rolls
+//     that savepoint back, which lets the lock go before the transaction ends;
+//     the act made no hold, so nothing is admitted twice. A held-elsewhere
+//     refusal keeps its locks to commit instead, with the limiter's lock its
+//     count is read under (`invitation-limit.ts`).
+//   - the accept takes it in `heldLive`, before its `accept_seat` savepoint
+//     exists, so a held-elsewhere refusal or a seat rolled back keeps it until
+//     the transaction ends (`invitation-accept.ts`).
+//   - the agent login tool's provider phase keeps it until its enclosing
+//     transaction ends (`scripts/ops/agent-login-acting.ts`).
+// - The key is the address as the lookup folds it: the database's own
+//   `lower(btrim())`, read in a statement of its own before the lock, so two
+//   spellings the lookup treats as one address take one key. JavaScript's
+//   `trim().toLowerCase()` folds some of them apart (a final capital sigma,
+//   a dotted capital I).
 // - The ask is one statement, run after the lock is granted, so it reads a
 //   fresh snapshot (read committed): `login_address_held_elsewhere` (#2752),
 //   which answers true when a business other than this one holds the
@@ -33,15 +43,25 @@ import { refuseCommand, type CommandRefusal } from './refusal.ts';
 export const HELD_ELSEWHERE_FIX =
   'This address already has an Ops Astro account with another business. Use a different address for this business.';
 
-/** The address's lock key: trimmed and lower-cased, as invitations store it (one folding with the lookup: #2761). */
-const keyOf = (address: string): string => `login-address:${address.trim().toLowerCase()}`;
+/** The address's lock key, folded by the database as `login_address_held_elsewhere` folds it. */
+async function keyOf(tx: Pick<TenantQuery, 'query'>, address: string): Promise<string> {
+  const [row] = await tx.query<{ key: string }>(
+    "select 'login-address:' || pg_catalog.lower(pg_catalog.btrim($1::text)) as key",
+    [address],
+  );
+  if (row === undefined) throw new Error('the address lock key was not read');
+  return row.key;
+}
 
-/** The address's lock, exclusive, kept to commit unless its savepoint rolls back. Take it before the act's own rows. */
+/**
+ * The address's lock, exclusive. Take it before the act's own rows; which
+ * rollback lets it go before commit is in this file's header.
+ */
 export async function lockLoginAddress(
   tx: Pick<TenantQuery, 'query'>,
   address: string,
 ): Promise<void> {
-  await advisoryLock(tx, keyOf(address));
+  await advisoryLock(tx, await keyOf(tx, address));
 }
 
 /** Whether another business holds `address`, asked after `lockLoginAddress`. */

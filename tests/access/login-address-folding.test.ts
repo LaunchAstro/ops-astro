@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// One email, one login (#1999 D3): the address lock and the lookup that asks
-// whether another business holds an address fold the address the same way,
-// the database's own `lower(btrim())`. Two spellings the lookup treats as one
+// One email, one login: the address lock and the lookup that asks whether
+// another business holds an address fold the address the same way, the
+// database's own `lower(btrim())`. Two spellings the lookup treats as one
 // address take one lock, so the acts that make or extend a hold on them run
 // one after the other. The cases are spellings JavaScript's
 // `trim().toLowerCase()` folds apart and the database folds together: a
 // capital sigma at the end of a word, and a dotted capital I. Each case first
-// shows the lookup treating the pair as one, on a client login another business wrote.
+// shows the lookup treating the pair as one, on a client login another
+// business wrote.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
