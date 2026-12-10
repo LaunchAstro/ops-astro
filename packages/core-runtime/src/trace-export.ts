@@ -29,7 +29,7 @@ import {
   type ExportGapCode,
   type TerminalCode,
 } from './trace-delivery.ts';
-import { recordTerminal, TERMINAL_RECEIPT } from './trace-receipts.ts';
+import { recordTerminal, TERMINAL_RECEIPT, withoutTerminal } from './trace-receipts.ts';
 import { letGo, release, renew, take, type Cursor } from './trace-lease.ts';
 import { owedSince } from './trace-owed.ts';
 import { derivedId, otlp, traceSpan } from './trace-span.ts';
@@ -98,24 +98,24 @@ export async function exportOnce(
   let { version } = from;
   let code: GapCode | null = null;
   let terminal: TerminalCode | null = null;
-  let spans = 0;
-  const before = async (): Promise<boolean> => {
-    version = await database.withBusiness(
-      businessId,
-      async (tx) => await renew(tx, holder, version),
-    );
-    return version !== null;
-  };
+  const attempted = new Set<string>();
+  const before = async (rows: readonly ExportRow[]): Promise<readonly ExportRow[] | null> =>
+    await database.withBusiness(businessId, async (tx) => {
+      version = await renew(tx, holder, version);
+      return version === null ? null : await withoutTerminal(tx, rows);
+    });
   const received = async (ack: TerminalCode, rows: readonly ExportRow[]): Promise<void> => {
     await database.withBusiness(businessId, async (tx) => await recordTerminal(tx, ack, rows));
     if (terminal !== 'target_partial_rejection') terminal = ack;
   };
   for (const body of sent) {
-    spans += body.length;
     // eslint-disable-next-line no-await-in-loop -- each body's receipts commit before any later send
     const result = await send(
       body,
-      (rows) => deliver(otlp(rows.map((row) => spanOf(key, businessId, row)))),
+      (rows) => {
+        for (const row of rows) attempted.add(row.id);
+        return deliver(otlp(rows.map((row) => spanOf(key, businessId, row))));
+      },
       before,
       received,
     );
@@ -129,6 +129,7 @@ export async function exportOnce(
     await letGo(tx, holder, code);
   });
   const outcome = code ?? terminal;
+  const spans = attempted.size;
   return outcome === null ? { kind: 'delivered', spans } : { kind: 'gap', code: outcome, spans };
 }
 
@@ -161,12 +162,14 @@ async function readBatch(
  * earliest span still leaves first.
  */
 async function send(
-  rows: readonly ExportRow[],
+  cached: readonly ExportRow[],
   deliver: (rows: readonly ExportRow[]) => ReturnType<Deliver>,
-  before: () => Promise<boolean>,
+  before: (rows: readonly ExportRow[]) => Promise<readonly ExportRow[] | null>,
   received: (code: TerminalCode, rows: readonly ExportRow[]) => Promise<void>,
 ): Promise<GapCode | 'held' | null> {
-  if (!(await before())) return 'held';
+  const rows = await before(cached);
+  if (rows === null) return 'held';
+  if (rows.length === 0) return null;
   const code = exportGapOf(await deliver(rows));
   if (isTerminal(code)) {
     await received(code, rows);

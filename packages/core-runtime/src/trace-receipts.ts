@@ -9,6 +9,21 @@ export const TERMINAL_RECEIPT = `exists (
    where receipt.business_id = $1 and receipt.from_tx = ev.tx and receipt.from_id = ev.id
      and receipt.code in ('target_partial_rejection', 'target_partial_warning'))`;
 
+/** Refresh a cached body's eligibility after renewing: a former holder may have just receipted it. */
+export async function withoutTerminal<T extends { readonly id: string }>(
+  tx: TenantQuery,
+  events: readonly T[],
+): Promise<readonly T[]> {
+  const rows = await tx.query<{ readonly id: string }>(
+    `select ev.id from public.run_events ev
+      where ev.business_id = $1 and ev.id = any($2::uuid[])
+        and ${TERMINAL_RECEIPT}`,
+    [tx.businessId, events.map((event) => event.id)],
+  );
+  const terminal = new Set(rows.map((row) => row.id));
+  return events.filter((event) => !terminal.has(event.id));
+}
+
 /**
  * An acknowledged partial body is terminal in full: OTLP gives no rejected event ids.
  * These monotonic observations survive lease loss, but never authorise cursor advancement.
