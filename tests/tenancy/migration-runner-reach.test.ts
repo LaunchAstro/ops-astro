@@ -17,6 +17,7 @@ import {
 } from '../support/fresh-database.ts';
 import { syntheticMigration } from '../support/prefix-harness.ts';
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
+import { leadingVerb } from '../../packages/core-records/src/tenancy/statements.ts';
 
 const onDisk = readMigrations('migrations');
 const shim = readFileSync(new URL('../support/realtime-shim.sql', import.meta.url), 'utf8');
@@ -66,7 +67,7 @@ it('every shipped API-role check is one DO block, and revoke migrations are not 
   expect(checks.length).toBeGreaterThanOrEqual(4);
   for (const check of checks) {
     expect(check.statements, check.version).toHaveLength(1);
-    expect(check.statements[0], check.version).toMatch(/^do \$\$/u);
+    expect(leadingVerb(check.statements[0] ?? ''), check.version).toBe('DO');
   }
   expect(checks.some((m) => m.version.endsWith('_revoke'))).toBe(false);
 });

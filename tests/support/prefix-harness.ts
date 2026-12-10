@@ -83,7 +83,7 @@ export async function proveEachPrefix(
     // Prefixes are ordered and each one is the state the one before it left.
     // Applying them together, or in parallel, would be a different proof.
     // oxlint-disable-next-line no-await-in-loop
-    await applyMigrations(database.admin, [migration]);
+    await applyMigrations(database.admin, migrations.slice(0, through.length + 1));
     through.push(migration.version);
     const read = database.admin.execute;
     // oxlint-disable-next-line no-await-in-loop

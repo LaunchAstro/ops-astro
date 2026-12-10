@@ -145,6 +145,23 @@ other role, so a role without that would find nobody connected. With a
 migration pending, the runner refuses such a role (`MigrationRoleCannotSee`)
 and names the grant it needs, and the CLI exits 2.
 
+Before commit, the runner repeats every check-only migration whose name ends
+in `_api_roles_...check`, after the last pending file. It uses their original
+SQL, including checks already recorded in the ledger. A caller supplying a
+partial list must include every applied check whenever it has pending work;
+an up-to-date call still applies nothing. A new check-only migration follows
+the same naming convention. The revoke migrations are excluded because they
+change privileges. The checks remain a no-op on Postgres without API roles.
+
+A final reach refusal names the check and the last pending migration. The
+whole batch rolled back. Correct accidental reach with a new migration that
+removes it, then run the upgrade again; there is no skip flag. A deliberate
+grant beyond the checks' existing allowlists requires an approved replacement
+policy, tracked in [#3019](https://github.com/LaunchAstro/ops-astro/issues/3019).
+Until that exists, later migrations must stay within those allowlists. These
+are deploy-time checks: a grant committed by another session after the final
+check is outside their coverage. They do not enforce runtime grant changes.
+
 One run is one transaction. Every pending file's statements run in order,
 each file's ledger row is written after its statements, and there is one
 commit at the end, so a refused or failed run leaves the database at the

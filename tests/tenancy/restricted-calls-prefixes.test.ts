@@ -921,7 +921,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at every pre
   const catchUpTo = async (index: number): Promise<void> => {
     for (const migration of onDisk.slice(applied, index)) {
       // oxlint-disable-next-line no-await-in-loop
-      await applyMigrations(db.admin, [migration]);
+      await applyMigrations(db.admin, onDisk.slice(0, onDisk.indexOf(migration) + 1));
       // oxlint-disable-next-line no-await-in-loop
       if (migration.version.startsWith('0001')) await openBusinesses();
     }
