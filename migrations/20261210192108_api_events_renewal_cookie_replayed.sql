@@ -2,7 +2,7 @@
 --
 -- The API's outbox takes the `renewal-cookie-replayed` signal.
 --
--- The renewal of a renewable sign-in (20261210145118, `apps/api/auth/renewal.ts`)
+-- The renewal of a renewable sign-in (20261210192107, `apps/api/auth/renewal.ts`)
 -- observes one `renewal-cookie-replayed` signal when a verified token of a kept
 -- session is neither its current token nor the one before: the browser keeps
 -- one cookie for every tab, so a token two renewals old is a copy kept and

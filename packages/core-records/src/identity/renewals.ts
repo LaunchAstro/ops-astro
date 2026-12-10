@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The rows a renewable browser session keeps
-// (20261210145118_session_renewals.sql): the provider's live refresh token for
+// (20261210192107_session_renewals.sql): the provider's live refresh token for
 // the session, the access tokens the browser's cookie may hold, and the latest
 // input the page reported. Both tokens are kept sealed (`renewal-sealing.ts`):
 // the writers here seal them, and only the renewal opens them.
