@@ -50,7 +50,7 @@ const STREET_START =
   /^(?:(?:shop|unit|suite|level|lot|building|bldg)\s+[^\s,]+[,\s]+)*(?:(?:shop|unit|suite|lot)\s+)?\d+[a-z]?(?:[-/]\d+[a-z]?)?\s+\S/iu;
 const SUBURB = /^[A-Za-z][A-Za-z' .-]*$/u;
 // Longer than a client's list of ten addresses: shown as written, never split.
-const LONGEST = 400;
+export const ADDRESS_LONGEST = 400;
 
 function stateOf(match: RegExpMatchArray, at: number): string {
   const word = (match[at] ?? match[at + 1] ?? '').toLowerCase().replaceAll(/\s+/gu, ' ');
@@ -100,7 +100,7 @@ function splitOne(before: string, state: string, postcode: string): AuAddress | 
 /** One entry's addresses, or undefined when any part of it cannot be split with confidence. */
 export function auAddresses(text: string): readonly AuAddress[] | undefined {
   // Counted as saved, before its spaces are folded, so padding cannot bring an entry under it.
-  if (text.length > LONGEST) return undefined;
+  if (text.length > ADDRESS_LONGEST) return undefined;
   const value = text.replaceAll(/\s+/gu, ' ').trim();
   if (value === '') return undefined;
   const anchor = new RegExp(String.raw`${STATE_AT}\b[,\s]*(\d{4})\b`, 'giu');

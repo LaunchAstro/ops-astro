@@ -18,7 +18,7 @@
 import { checkVoiceAnswer } from './check.ts';
 import type { VoiceDefinition, VoiceQuestion } from './definition.ts';
 import { answerOf, type VoiceAnswer, type VoiceAnswers } from './rules.ts';
-import { auAddresses } from './website-address.ts';
+import { ADDRESS_LONGEST, auAddresses } from './website-address.ts';
 import {
   abnDigits,
   decodeRow,
@@ -60,16 +60,21 @@ interface Source {
 function addressRows(entry: WebsitePrefill, target: WebsiteQuestion, source: Source): Piece {
   const { question } = source;
   const answer = answerOf(source.answers, question.code);
-  const entries =
-    question.control.kind === 'repeatable-fields' || Array.isArray(answer?.main)
-      ? rowsOf(question, answer?.main ?? '').map((row) => wholeRow(row))
-      : textOf(source.definition, source.answers, question, source.part).split('\n');
+  const inRows = question.control.kind === 'repeatable-fields' || Array.isArray(answer?.main);
+  // Each row as saved, ends and all: it is measured before its ends are trimmed below.
+  const saved = inRows ? listed(answer?.main) : [];
+  const entries = inRows
+    ? rowsOf(question, answer?.main ?? '').map((row) => wholeRow(row))
+    : textOf(source.definition, source.answers, question, source.part).split('\n');
   const fields = fieldsOf(target);
   const map = entry.map ?? {};
   const rows: string[] = [];
   const unread: string[] = [];
-  for (const raw of entries.map((item) => item.trim()).filter(Boolean)) {
-    const split = auAddresses(raw);
+  for (const [index, item] of entries.entries()) {
+    const raw = item.trim();
+    if (raw === '') continue;
+    const long = (saved[index] ?? item).length > ADDRESS_LONGEST;
+    const split = long ? undefined : auAddresses(raw);
     if (split === undefined) unread.push(raw);
     else
       for (const address of split) {
