@@ -51,7 +51,13 @@ async function holder(sql: string, values: unknown[]): Promise<Holder> {
     ready.open();
     await gate.opened;
   });
-  await Promise.race([ready.opened, done]);
+  try {
+    await Promise.race([ready.opened, done]);
+  } catch (failed) {
+    // A statement that never took its locks leaves no connection behind.
+    await db.close();
+    throw failed;
+  }
   let gone: Promise<void> | undefined;
   return {
     pid,
@@ -67,9 +73,15 @@ async function holder(sql: string, values: unknown[]): Promise<Holder> {
   };
 }
 
-/** The sweep's connection: one backend, so its pid is the pass's. */
-async function sweeper(): Promise<{ readonly db: Database; readonly pid: number }> {
+/**
+ * The sweep's connection: one backend, so its pid is the pass's. It joins `opened` before its
+ * first statement, so whoever opened it closes it whatever happens.
+ */
+async function sweeper(
+  opened: Database[],
+): Promise<{ readonly db: Database; readonly pid: number }> {
   const db = connect(w.db.appUrl, { max: 1 });
+  opened.push(db);
   const pid = await db.withBusiness(w.alpha, async (tx) => {
     const [row] = await tx.query<{ pid: number }>('select pg_backend_pid() as pid');
     return row?.pid ?? 0;
@@ -104,6 +116,27 @@ async function waits(): Promise<readonly Wait[]> {
   return rows
     .map(({ pid, on, by }) => ({ pid, on, by: by.toSorted((m, n) => m - n) }))
     .toSorted((m, n) => m.pid - n.pid);
+}
+
+/** Client backends of this database other than the asker's own. */
+const sessions = async (): Promise<number> =>
+  (
+    await one<{ n: number }>(
+      `select count(*)::int as n from pg_stat_activity
+        where datname = current_database() and backend_type = 'client backend'
+          and pid <> pg_backend_pid()`,
+      [],
+    )
+  ).n;
+
+/** The client backends once they are back to `count`, or as many as there are after a bound. */
+async function sessionsBackTo(count: number): Promise<number> {
+  let now = await sessions();
+  for (let tries = 0; tries < 80 && now !== count; tries += 1) {
+    await delay(25);
+    now = await sessions();
+  }
+  return now;
 }
 
 /** The look once a backend waits. */
@@ -156,15 +189,18 @@ describe.skipIf(noDatabase)('the expiry sweep beside an act holding a lapsed inv
       const [held, free] = [await lapsedInvitation(), await lapsedInvitation()];
       const before = await expiryOf(held);
       expect(before).toMatchObject({ state: 'pending', ended: false, events: [] });
-      const sweep = await sweeper();
-      // An act's lock on the invitation's row: it ends nothing, and holds the row to its commit.
-      const acting = await holder(
-        'select id from invitations where business_id = $1 and id = $2 for update',
-        [w.alpha, held],
-      );
-      const chain = await holder(CHAIN, [w.alpha]);
+      const opened: Database[] = [];
+      let acting: Holder | undefined;
+      let chain: Holder | undefined;
       let pass: Promise<PromiseSettledResult<readonly string[]>> | undefined;
       try {
+        const sweep = await sweeper(opened);
+        // An act's lock on the invitation's row: it ends nothing, and holds the row to its commit.
+        acting = await holder(
+          'select id from invitations where business_id = $1 and id = $2 for update',
+          [w.alpha, held],
+        );
+        chain = await holder(CHAIN, [w.alpha]);
         // Settled from the start, so a failure is held for the checks, never unhandled.
         pass = expireInvitations(sweep.db, w.alpha).then(
           (value) => ({ status: 'fulfilled', value }) as const,
@@ -195,10 +231,10 @@ describe.skipIf(noDatabase)('the expiry sweep beside an act holding a lapsed inv
           [],
         );
       } finally {
-        await chain.release();
-        await acting.release();
+        await chain?.release();
+        await acting?.release();
         if (pass !== undefined) await within(pass, 'the pass, drained').catch(() => null);
-        await sweep.db.close();
+        await Promise.all(opened.map(async (db) => await db.close()));
       }
       expect(await expiryOf(held)).toStrictEqual({
         state: 'expired',
@@ -209,4 +245,10 @@ describe.skipIf(noDatabase)('the expiry sweep beside an act holding a lapsed inv
     },
     BUDGET,
   );
+
+  it('a lock holder whose statement fails closes its connection, so a failed setup leaves none behind', async () => {
+    const before = await sessions();
+    await expect(holder('select 1 / 0', [])).rejects.toThrow(/division by zero/u);
+    expect(await sessionsBackTo(before), 'client backends after the failed hold').toBe(before);
+  });
 });
