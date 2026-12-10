@@ -73,8 +73,8 @@ export type SecondFactorRule = 'required' | 'enrolling';
 
 interface ResolutionRow {
   readonly login_id: string;
-  /** Whether this login's access here was ended (C58): by `access.end` or a client login's revoke. */
-  readonly ended: boolean;
+  /** Whether endings are kept (0056); an installation stopped before it has ended no login. */
+  readonly endings_kept: boolean;
   readonly person_id: string | null;
   readonly membership_id: string | null;
   readonly role_key: string | null;
@@ -95,13 +95,12 @@ const SECOND_FACTOR_FIXES = [
 // a policy is in place is a join that stops working the day one is not.
 const RESOLUTION = `
   select l.id as login_id,
-         exists (select 1 from public.access_endings e
-                  where e.business_id = l.business_id and e.login_id = l.id) as ended,
          pl.person_id,
          m.id as membership_id,
          m.role_key,
          a.id as actor_id,
-         to_regclass('ops.second_factor_subjects') is not null as by_subject
+         to_regclass('ops.second_factor_subjects') is not null as by_subject,
+         to_regclass('public.access_endings') is not null as endings_kept
     from public.logins l
     left join public.person_logins pl
       on pl.business_id = l.business_id and pl.login_id = l.id and pl.active
@@ -148,10 +147,10 @@ export async function standingOf(
   if (found === undefined) return refuse('AUTH_NO_MEMBERSHIP', NO_MEMBERSHIP_FIXES);
   // An ended login stays ended (C58), whatever its person holds again through a new login, a new
   // acting identity or new grants, and however late the provider's own ending is.
-  if (found.ended) return accessEnded();
+  if (found.endings_kept && (await endedHere(tx, found.login_id))) return accessEnded();
   if (found.person_id === null) return await noMembership(tx, found.login_id);
   const outside = found.membership_id === null;
-  const unshared = outside ? await withoutShares(tx, found.login_id, found.person_id) : undefined;
+  const unshared = outside ? await withoutShares(tx, found, found.person_id) : undefined;
   if (unshared !== undefined) return unshared;
   if (found.actor_id === null) return refuse('ACTOR_INACTIVE', INACTIVE_FIXES);
 
@@ -239,11 +238,11 @@ const STANDING = `
  *  login ended meanwhile is refused as ended, never standing on what came after it. */
 async function withoutShares(
   tx: TenantQuery,
-  loginId: string,
+  found: ResolutionRow,
   personId: string,
 ): Promise<Refusal | undefined> {
   const shares = await standsOnShares(tx, personId);
-  if (await endedHere(tx, loginId)) return accessEnded();
+  if (found.endings_kept && (await endedHere(tx, found.login_id))) return accessEnded();
   return shares ? undefined : refuse('AUTH_NO_MEMBERSHIP', NO_MEMBERSHIP_FIXES);
 }
 
