@@ -51,6 +51,11 @@ it('parses every supported mark and preserves a single newline as a break', () =
   );
 });
 
+it('exposes line breaks in unsupported blocks to every token consumer', () => {
+  const inline = parseRichText('```\nfirst\nsecond\n```')[1];
+  expect(inline?.children?.filter((token) => token.type === 'softbreak')).toHaveLength(3);
+});
+
 it('canonicalises marks, bullets, ordered starts, quotes and setext headings', () => {
   expect(canonical('_italic_\n\n+ bullet\n\n3) third\n\n> quote')).toBe(
     '*italic*\n\n- bullet\n\n3. third\n\n> quote',

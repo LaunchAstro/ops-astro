@@ -202,9 +202,11 @@ richTextMarkdown.core.ruler.after('inline', 'literal_inline', (state) => {
   for (const token of state.tokens) {
     if (token.type !== 'literal_inline') continue;
     token.type = 'inline';
-    const text = new Token('text', '', 0);
-    text.content = token.content;
-    token.children = [text];
+    token.children = token.content.split('\n').flatMap((line, index) => {
+      const text = new Token('text', '', 0);
+      text.content = line;
+      return index ? [new Token('softbreak', 'br', 0), text] : [text];
+    });
   }
 });
 
