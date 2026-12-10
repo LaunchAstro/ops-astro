@@ -17,8 +17,10 @@ import {
   openResetWindow,
   settleResetWindow,
 } from '../../packages/core-records/src/identity/sessions.ts';
+import { digestOf, keepVerified } from '../../packages/core-records/src/index.ts';
+import { signBearer } from '../support/sign-in.ts';
 import { personPath, serverUrl } from '../acceptance/world.ts';
-import { gate, waitingOn } from '../support/lock-waits.ts';
+import { gate } from '../support/lock-waits.ts';
 import {
   adopted,
   asked,
@@ -32,6 +34,7 @@ import {
   renew,
   renewedToken,
   rotateAtProvider,
+  rowOf,
   send,
   useRenewalWorld,
   world,
@@ -157,9 +160,8 @@ describe.skipIf(serverUrl === undefined)('two tabs renewing at once', () => {
     const session = await adoptedMember();
     const provider = heldProvider();
     const first = renew(session.token);
-    await until(() => asked.length === 1, 'the first tab reached the provider');
     const second = renew(session.token);
-    await waitingOn(world.db.admin, 'advisory', 'pg_advisory_xact_lock');
+    await until(() => asked.length === 2, 'both tabs reached the provider');
     provider.release();
     const answers: Answered[] = await Promise.all([first, second]);
 
@@ -167,23 +169,61 @@ describe.skipIf(serverUrl === undefined)('two tabs renewing at once', () => {
     const tokens = answers.map((a) => renewedToken(a));
     expect(tokens[0]).toBeDefined();
     expect(tokens[1]).toBe(tokens[0]);
-    expect(asked).toHaveLength(1);
+    // Rotated once: the token both tabs held is the one before the new one.
+    expect((await rowOf(session.sessionId))?.previous_digest).toBe(digestOf(session.token));
     expect(await servedTo(tokens[0] ?? '')).toBe('ok');
+    expect(await ended(session.sessionId)).toBe(false);
   });
 
-  it('a renewal waiting on another tab’s renewal while a sign-out commits is refused too', async () => {
+  it('two tabs at the provider while a sign-out commits are both refused', async () => {
     const session = await adoptedMember();
     const provider = heldProvider();
     const first = renew(session.token);
-    await until(() => asked.length === 1, 'the first tab reached the provider');
     const second = renew(session.token);
-    await waitingOn(world.db.admin, 'advisory', 'pg_advisory_xact_lock');
+    await until(() => asked.length === 2, 'both tabs reached the provider');
     await within(commit('a sign-out', session), 'a sign-out');
     provider.release();
     const answers = await Promise.all([first, second]);
     expect(answers.map((a) => a.code)).toEqual(['AUTH_SESSION_EXPIRED', 'AUTH_SESSION_EXPIRED']);
-    expect(asked).toHaveLength(1);
+    expect(answers.map((a) => renewedToken(a))).toEqual([undefined, undefined]);
     expect(await ended(session.sessionId)).toBe(true);
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('a renewal at the provider holds nothing', () => {
+  it('another person’s read is served while a renewal waits on the provider', async () => {
+    const session = await adoptedMember();
+    const other = await adoptedMember();
+    const provider = heldProvider();
+    const renewing = renew(session.token);
+    await until(() => asked.length === 1, 'the renewal reached the provider');
+    expect(await within(servedTo(other.token), 'another read')).toBe('ok');
+    provider.release();
+    expect((await renewing).status).toBe(200);
+  });
+
+  it('a factor verify that moves the session meanwhile drops the renewal’s answer and ends nothing', async () => {
+    const session = await adoptedMember();
+    const held = gate();
+    provideWith(async () => {
+      await held.promise;
+      return { ok: false, fault: 'refused' };
+    });
+    const renewing = renew(session.token);
+    await until(() => asked.length === 1, 'the renewal reached the provider');
+    const stepped = await signBearer({ ...session.claims, aal: 'aal2' });
+    await world.db.app.withBusiness(world.alpha, async (tx) => {
+      await keepVerified(tx, session.sessionId, session.subject, {
+        accessToken: stepped,
+        refreshToken: 'refresh-after-the-step-up',
+      });
+    });
+    held.release();
+    const renewed = await renewing;
+    expect(renewed.status, renewed.text).toBe(200);
+    expect(renewedToken(renewed)).toBeUndefined();
+    expect(await ended(session.sessionId)).toBe(false);
+    expect((await rowOf(session.sessionId))?.refresh_token).toBe('refresh-after-the-step-up');
   });
 });
 

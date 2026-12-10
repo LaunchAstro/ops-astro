@@ -161,8 +161,26 @@ export async function read(
   return await send(personPath('alpha', '/session/capabilities'), cookieHeaders(token, kind), {});
 }
 
-/** What the door answers that read: `ok`, or the refusal's code. */
-export const servedTo = async (token: string): Promise<string> => (await read(token)).code;
+/** The refusals the door answers before any grant is read. */
+const ADMISSION_REFUSALS: ReadonlySet<string> = new Set([
+  'AUTH_UNKNOWN_LOGIN',
+  'AUTH_NO_MEMBERSHIP',
+  'AUTH_ACCESS_ENDED',
+  'ACTOR_INACTIVE',
+  'AUTH_SECOND_FACTOR_REQUIRED',
+  'AUTH_SESSION_EXPIRED',
+  'AUTH_SESSION_MISMATCH',
+  'AUTH_CROSS_SITE',
+]);
+
+/**
+ * Whether the door admits the tab's cookie: `ok`, or the admission refusal's
+ * code. A read the grants then refuse (these members hold none) was admitted.
+ */
+export const servedTo = async (token: string): Promise<string> => {
+  const { code } = await read(token);
+  return ADMISSION_REFUSALS.has(code) ? code : 'ok';
+};
 
 /** The renewal, carried by the tab's renewable cookie. */
 export async function renew(token: string, body: unknown = {}): Promise<Answered> {

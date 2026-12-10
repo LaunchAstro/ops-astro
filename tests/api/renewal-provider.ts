@@ -42,18 +42,30 @@ export function mintFor(seconds: number): void {
   mintedLife = seconds;
 }
 
-/** The provider's own rotation: the refresh token answers once, with the same session's claims. */
+/** Each spent refresh token and the one that replaced it, for the reuse window. */
+const spent = new Map<string, string>();
+
+/**
+ * The provider's own rotation: a live refresh token answers once with the
+ * same session's claims and a new refresh token. A spent one, inside the
+ * provider's reuse window, answers with the session's live refresh token and
+ * rotates nothing (another tab's refresh a moment earlier); any other is refused.
+ */
 export async function rotateAtProvider(
   refreshToken: string,
 ): Promise<ProviderAnswer<FactorSession>> {
-  const claims = live.get(refreshToken);
+  let active = refreshToken;
+  while (spent.has(active)) active = spent.get(active) ?? '';
+  const claims = live.get(active);
   if (claims === undefined) return { ok: false, fault: 'refused' };
-  live.delete(refreshToken);
   const accessToken = await signBearer({ ...claims, iat: now(), exp: now() + mintedLife });
-  return {
-    ok: true,
-    value: { accessToken, refreshToken: issueRefresh(claims), expiresIn: mintedLife },
-  };
+  if (active !== refreshToken) {
+    return { ok: true, value: { accessToken, refreshToken: active, expiresIn: mintedLife } };
+  }
+  live.delete(active);
+  const next = issueRefresh(claims);
+  spent.set(active, next);
+  return { ok: true, value: { accessToken, refreshToken: next, expiresIn: mintedLife } };
 }
 
 /** A refresh token the provider will honour for `claims`'s session. */
