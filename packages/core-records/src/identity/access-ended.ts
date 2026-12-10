@@ -21,6 +21,18 @@ const ACCESS_ENDED_FIXES = [
   'ask an administrator of this business to restore your access',
 ] as const;
 
+/**
+ * Whether this login's access here has been ended (C58), read by a statement of its own, so it
+ * sees every ending committed before it. Endings are never removed.
+ */
+export async function endedHere(tx: TenantQuery, loginId: string): Promise<boolean> {
+  const ended = await tx.query(
+    `select 1 from public.access_endings where business_id = $1 and login_id = $2 limit 1`,
+    [tx.businessId, loginId],
+  );
+  return ended.length > 0;
+}
+
 /** A login whose access here was ended (C58): refused, whatever its person holds now. */
 export const accessEnded = (): Refusal => refuse('AUTH_ACCESS_ENDED', ACCESS_ENDED_FIXES);
 
@@ -31,9 +43,7 @@ export const accessEnded = (): Refusal => refuse('AUTH_ACCESS_ENDED', ACCESS_END
  * this login are read, so it says nothing the login did not already hold.
  */
 export async function noMembership(tx: TenantQuery, loginId: string): Promise<Refusal> {
-  const ended = await tx.query(
-    `select 1 from public.access_endings where business_id = $1 and login_id = $2 limit 1`,
-    [tx.businessId, loginId],
-  );
-  return ended.length > 0 ? accessEnded() : refuse('AUTH_NO_MEMBERSHIP', NO_MEMBERSHIP_FIXES);
+  return (await endedHere(tx, loginId))
+    ? accessEnded()
+    : refuse('AUTH_NO_MEMBERSHIP', NO_MEMBERSHIP_FIXES);
 }
