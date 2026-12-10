@@ -80,6 +80,7 @@ export const CLIENT_OPERANDS = {
     requestedOn: 'any?',
     requestLink: 'any?',
   },
+  'client.set_ai_permission': { clientId: 'id', enabled: 'flag' },
   'client.bind_site': {
     clientId: 'id',
     repository: 'any',

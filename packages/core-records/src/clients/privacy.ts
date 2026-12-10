@@ -5,8 +5,7 @@
 // it, and the one check an edit run (C77, C78) calls.
 //
 // The checks fail closed: a client this business does not hold, a provider
-// not named, a cloud provider while no local-model path exists (owner line
-// 72), or a provider with no assessed row on the overseas-services register
+// not named, or a provider with no assessed row on the overseas-services register
 // (0052, APP 8.1) is each refused, and "no agent edits" (owner line O2)
 // refuses every edit run whatever the egress says.
 
@@ -15,7 +14,7 @@ import type { TenantQuery } from '../tenancy/database.ts';
 /** The providers a client's setting may name. `replay` is the tests' stand-in, not a cloud model. */
 export const MODEL_PROVIDERS = ['claude', 'chatgpt', 'replay'] as const;
 
-/** Overseas cloud models: refused for client content while no local-model path exists. */
+/** Named cloud providers: enabled only by a client's own permission command. */
 export const CLOUD_PROVIDERS: readonly string[] = ['claude', 'chatgpt'];
 
 export interface ClientPrivacy {
@@ -42,6 +41,8 @@ export type RequestOutcome =
 
 /** A client's written request for model use, as the command checked it. */
 export interface ModelRequest {
+  readonly id?: string;
+  readonly enabled?: boolean;
   readonly clientId: string;
   readonly requestedBy: string;
   readonly requestedOn: string;
@@ -93,11 +94,32 @@ export async function checkClientModelUse(
   clientId: string,
   provider: string,
 ): Promise<ClientUse> {
-  const privacy = await readClientPrivacy(tx, clientId);
+  return await judgeClientUse(tx, await readClientPrivacy(tx, clientId), provider);
+}
+
+/** Holds permission until this transaction finishes reading the client's content. */
+export async function holdClientModelUse(
+  tx: TenantQuery,
+  clientId: string,
+  provider: string,
+): Promise<ClientUse> {
+  const [privacy] = await tx.query<ClientPrivacy>(
+    `select ${SETTINGS} from public.clients
+      where business_id = $1 and id = $2::uuid for share`,
+    [tx.businessId, clientId],
+  );
+  return await judgeClientUse(tx, privacy, provider);
+}
+
+async function judgeClientUse(
+  tx: TenantQuery,
+  privacy: ClientPrivacy | undefined,
+  provider: string,
+): Promise<ClientUse> {
   if (privacy === undefined || !privacy.modelEgress || !privacy.providers.includes(provider)) {
     return { ok: false, code: 'CLIENT_MODEL_USE_OFF' };
   }
-  if (CLOUD_PROVIDERS.includes(provider)) return { ok: false, code: 'LOCAL_MODEL_REQUIRED' };
+  if (privacy.handlesHealth) return { ok: false, code: 'CLIENT_MODEL_USE_OFF' };
   if (!(await isProviderAssessed(tx, provider))) {
     return { ok: false, code: 'PROVIDER_NOT_ASSESSED' };
   }
@@ -127,6 +149,22 @@ export async function judgeModelRequest(
   if (providers.some((provider) => CLOUD_PROVIDERS.includes(provider))) {
     return 'LOCAL_MODEL_REQUIRED';
   }
+  return await assessModelRequest(tx, providers, handlesHealth);
+}
+
+/** A bound client's own request uses the server's named cloud providers. */
+export async function judgeClientAiRequest(
+  tx: TenantQuery,
+  handlesHealth: boolean,
+): Promise<RequestOutcome> {
+  return await assessModelRequest(tx, CLOUD_PROVIDERS, handlesHealth);
+}
+
+async function assessModelRequest(
+  tx: TenantQuery,
+  providers: readonly string[],
+  handlesHealth: boolean,
+): Promise<RequestOutcome> {
   if (handlesHealth) return 'CLIENT_HANDLES_HEALTH';
   for (const provider of providers) {
     // oxlint-disable-next-line no-await-in-loop -- one register row per provider, at most three
@@ -145,8 +183,8 @@ export async function recordModelRequest(
   await tx.query(
     `insert into public.client_model_requests
        (business_id, id, client_id, requested_by, requested_on, request_link, providers,
-        outcome, recorded_by_actor)
-     values ($1, gen_random_uuid(), $2, $3, $4::date, $5, $6, $7, $8)`,
+        outcome, recorded_by_actor, requested_enabled)
+     values ($1, coalesce($9::uuid, gen_random_uuid()), $2, $3, $4::date, $5, $6, $7, $8, $10)`,
     [
       tx.businessId,
       request.clientId,
@@ -156,6 +194,8 @@ export async function recordModelRequest(
       request.providers,
       outcome,
       actorId,
+      request.id ?? null,
+      request.enabled ?? true,
     ],
   );
 }

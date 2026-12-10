@@ -9,6 +9,8 @@ import { READ } from './data-effects-shapes.ts';
 
 export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects } = {
   'client.set_privacy': writing(client('clients')),
+  'client.set_ai_permission': writing(client('clients', 'client_model_requests')),
+  'client.ai_permission': READ,
   'client.bind_site': writing(client('party_sites', 'party_site_pages')),
   'client.archive': writing(client('clients')),
   'client.unarchive': writing(client('clients')),
