@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Lease, delegation and grant expiry are judged at the locked instant's full microsecond precision through the real database driver."
+}
