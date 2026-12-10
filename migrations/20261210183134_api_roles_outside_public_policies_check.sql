@@ -24,6 +24,8 @@
 -- `pg_get_functiondef`) of every routine of this repo's each reaches, callees
 -- included, so a migration cannot widen one under the same name or text. A
 -- changed definition needs a reviewed replacement check.
+-- pg_cron's two platform-owned policies also pass only with their exact relation,
+-- command, PUBLIC role and condition, extension membership and row security.
 -- `ops_carry_may_join` must have `pg_catalog` alone on its path.
 -- What the pinned routines do must not change under them either, so this refuses:
 --   - an operator or routine in `public` named as one in `pg_catalog`
@@ -114,6 +116,37 @@ begin
           ('public', 'model_call_carriers'), ('public', 'model_calls'),
           ('public', 'person_logins')) x(nsp, rel_name)
         cross join lateral (select array[x.nsp, x.rel_name] as rel) r),
+    cron_pinned(policy) as (
+      select p.oid
+        from pg_policy p
+        join pg_class c on c.oid = p.polrelid
+        join pg_namespace n on n.oid = c.relnamespace
+        join pg_roles o on o.oid = c.relowner
+        join pg_extension e on e.extname = 'pg_cron' and e.extowner = o.oid
+        join (values ('job', 'cron_job_policy'),
+                     ('job_run_details', 'cron_job_run_details_policy')) k(rel, policy)
+          on k.rel = c.relname and k.policy = p.polname
+       where n.nspname = 'cron' and n.nspowner = o.oid
+         and o.rolname = 'supabase_admin' and o.rolsuper
+         and not pg_has_role(current_user, o.oid, 'member')
+         and not pg_has_role(session_user, o.oid, 'member')
+         and c.relkind = 'r' and c.relrowsecurity
+         and p.polpermissive and p.polcmd = '*' and p.polroles = array[0::oid]
+         and pg_get_expr(p.polqual, p.polrelid) = '(username = CURRENT_USER)'
+         and p.polwithcheck is null
+         and exists (select 1 from pg_attribute a
+                      where a.attrelid = c.oid and a.attname = 'username'
+                        and a.attnum > 0 and not a.attisdropped
+                        and a.atttypid = 'text'::regtype
+                        and a.attcollation = 'pg_catalog."default"'::regcollation)
+         and exists (select 1 from pg_depend d
+                      where d.classid = 'pg_class'::regclass and d.objid = c.oid
+                        and d.objsubid = 0 and d.refclassid = 'pg_extension'::regclass
+                        and d.refobjid = e.oid and d.deptype = 'e')
+         and exists (select 1 from pg_depend d
+                      where d.classid = 'pg_namespace'::regclass and d.objid = n.oid
+                        and d.objsubid = 0 and d.refclassid = 'pg_extension'::regclass
+                        and d.refobjid = e.oid and d.deptype = 'e')),
     found(h) as (
       select format('%s on %s, for %s, to %s', p.polname, c.oid::regclass,
                     case p.polcmd when 'r' then 'SELECT' when 'a' then 'INSERT'
@@ -126,6 +159,7 @@ begin
         join pg_namespace n on n.oid = c.relnamespace
        where p.polpermissive
          and c.oid in (select rel from used)
+         and p.oid not in (select policy from cron_pinned)
          and not (n.nspname = 'realtime' and c.relname = 'messages'
                   and p.polroles = array[(select oid from pg_roles where rolname = 'authenticated')]
                   and exists (select 1 from pinned k
@@ -191,7 +225,10 @@ begin
       select format('%s without row security', c.oid::regclass)
         from pg_class c
         join pg_namespace n on n.oid = c.relnamespace
-       where n.nspname = 'realtime' and c.relname = 'messages' and not c.relrowsecurity)
+       where not c.relrowsecurity
+         and ((n.nspname = 'realtime' and c.relname = 'messages')
+              or (n.nspname = 'cron' and c.relname in ('job', 'job_run_details')
+                  and c.oid in (select rel from used))))
     select found.h into hit from found order by 1 limit 1;
     if hit is not null then
       raise exception 'API-role catalogue check failed: %', hit;
