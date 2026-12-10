@@ -62,7 +62,7 @@ procedure; do not enable parameter logging to diagnose it.
 
 The command sets `log_parameter_max_length_on_error` to zero locally and
 locks `operations` with a five-second `lock_timeout`. A lock conflict refuses
-the run. It refuses an unexpected owner, row-security state, user trigger,
+the run. It refuses an unexpected owner, row-security state, user trigger, rewrite rule, inheritance,
 enabled event trigger or logical publication covering the table.
 
 Under the exclusive lock it temporarily removes forced row security for the

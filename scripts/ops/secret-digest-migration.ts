@@ -31,7 +31,8 @@ export function secretDigestCutoff(value: string | undefined, now: number = Date
 /** Fail before reading fingerprints if an unreviewed mechanism can copy or change them. */
 async function requireStorage(execute: Execute): Promise<void> {
   const [table] = await execute<{ readonly safe: boolean }>(`select
-    c.relkind = 'r' and c.relowner = (select oid from pg_roles where rolname = current_user)
+    c.relkind = 'r' and not c.relhasrules and not c.relispartition and not c.relhassubclass
+    and c.relowner = (select oid from pg_roles where rolname = current_user)
     and c.relrowsecurity and c.relforcerowsecurity as safe
     from pg_class c where c.oid = 'public.operations'::regclass`);
   const [triggers] = await execute<{ readonly safe: boolean }>(`select count(*) = 1 and bool_and(
