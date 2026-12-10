@@ -51,7 +51,9 @@ describe('a page refusal and the page note', () => {
     const asked = addPage(said(initial(), 'chat-1', question('user-1')), 'chat-1', OLD);
     expect(note(said(asked, 'chat-1', REFUSAL, 'user-1'))).toMatch(/^Adding \/task\/T-gone /u);
   });
+});
 
+describe('an answer and the page note', () => {
   it('claims the page read only once an answer cites its task', () => {
     const asked = said(addPage(initial(), 'chat-1', NEW), 'chat-1', question('user-1'));
     expect(note(asked)).toMatch(/^Adding \/task\/T-here /u);
@@ -66,11 +68,11 @@ describe('a page refusal and the page note', () => {
     expect(note(said(replaced, 'chat-1', answer, 'user-1'))).toMatch(/^Adding \/task\/T-here /u);
   });
 
-  it('claims a page added by its id read when the answer cites the task by its key', () => {
+  it('never claims a page added by its id read by a cite of a task by its key', () => {
     const byId = { address: '/task/22222222-2222-4222-8222-222222222222', shows: 'Task' };
     const asked = said(addPage(initial(), 'chat-1', byId), 'chat-1', question('user-1'));
-    const answer = { ...ANSWER, cites: [{ label: 'Here', href: '/task/T-here' }] };
-    expect(note(said(asked, 'chat-1', answer, 'user-1'))).toMatch(/^Read this page into/u);
+    const answer = { ...ANSWER, cites: [{ label: 'Earlier', href: '/task/T-gone' }] };
+    expect(note(said(asked, 'chat-1', answer, 'user-1'))).toMatch(/^Adding /u);
   });
 
   it('never claims a page added again since by an answer for its earlier addition', () => {
@@ -86,28 +88,25 @@ describe('a page refusal and the page note', () => {
     expect(note(said(before, 'chat-1', answer, 'user-1'))).toMatch(/^Adding /u);
     expect(note(said(before, 'chat-1', answer))).toMatch(/^Adding /u);
   });
+});
 
+/** Tab chat-1, and chat-2 reopened on conversation c-1 that chat-1's start will fold in. */
+const twin: AssistantState = {
+  ...initial(),
+  chats: [
+    { ...initial().chats[0]!, key: 'chat-1' },
+    { ...initial().chats[0]!, key: 'chat-2', conversationId: 'c-1' },
+  ],
+};
+
+describe('a folded twin and the page note', () => {
   it('keeps a folded twin’s questions, so its refusal is still matched to its page', () => {
-    const twin: AssistantState = {
-      ...initial(),
-      chats: [
-        { ...initial().chats[0]!, key: 'chat-1' },
-        { ...initial().chats[0]!, key: 'chat-2', conversationId: 'c-1' },
-      ],
-    };
     const asked = said(addPage(twin, 'chat-2', OLD), 'chat-2', question('user-1'));
     const folded = started(asked, 'chat-1', 'c-1');
     expect(note(said(folded, 'chat-1', REFUSAL, 'user-1'))).toMatch(/couldn’t be read/u);
   });
 
   it('claims a folded twin’s page read when the answer to its question cites it', () => {
-    const twin: AssistantState = {
-      ...initial(),
-      chats: [
-        { ...initial().chats[0]!, key: 'chat-1' },
-        { ...initial().chats[0]!, key: 'chat-2', conversationId: 'c-1' },
-      ],
-    };
     const asked = said(addPage(twin, 'chat-2', NEW), 'chat-2', question('user-1'));
     const folded = started(asked, 'chat-1', 'c-1');
     const answer = { ...ANSWER, cites: [{ label: 'Here', href: '/task/T-here' }] };
