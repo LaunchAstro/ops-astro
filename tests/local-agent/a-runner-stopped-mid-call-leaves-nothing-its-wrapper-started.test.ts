@@ -8,7 +8,7 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
@@ -39,15 +39,14 @@ it.each(['SIGTERM', 'SIGINT'] as const)(
   async (signal) => {
     const root = mkdtempSync(join(tmpdir(), 'codex-stopped-'));
     roots.push(root);
-    const [wrapperFile, descendantFile] = [join(root, 'wrapper.pid'), join(root, 'child.pid')];
-    const wrapper = join(root, 'codex-wrapper.sh');
-    // The wrapper and the process it starts each write their pid, then wait.
-    writeFileSync(
-      wrapper,
-      `#!/bin/sh\necho $$ > '${wrapperFile}'\n(sh -c 'echo $$ > "${descendantFile}"; sleep 30') &\nwait\n`,
-    );
-    chmodSync(wrapper, 0o700);
+    const [wrapperFile, descendantFile] = [
+      join(root, 'runner', 'codex-home', 'wrapper.pid'),
+      join(root, 'runner', 'codex-home', 'descendant.pid'),
+    ];
+    const wrapper = resolve(import.meta.dirname, 'exec-wrapper.fixture.mjs');
     const home = join(root, 'runner');
+    mkdirSync(join(home, 'codex-home'), { recursive: true });
+    writeFileSync(join(home, 'codex-home', 'fake.json'), '{}');
     const settings = {
       key: 'k',
       home,
@@ -69,7 +68,7 @@ await runCodex(${JSON.stringify(settings)}, 'gpt-5', 'Hello');`;
       })
       .toBe(true);
     const pids = [pidIn(wrapperFile) ?? 0, pidIn(descendantFile) ?? 0];
-    left.push(...pids);
+    left.push(...pids, runner.pid ?? 0);
     const exited = once(runner, 'exit');
     runner.kill(signal);
     await exited;
