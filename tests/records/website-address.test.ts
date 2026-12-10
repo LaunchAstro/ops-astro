@@ -30,6 +30,8 @@ describe('the address splitter behind the locations offer', () => {
 
   it('leaves a very long entry as written, in a moment', () => {
     expect(auAddresses('12 Example Lane, Elm Creek QLD 4999; '.repeat(11))).toBeUndefined();
+    // Counted as saved, before spaces are folded: padding does not bring an entry under the limit.
+    expect(auAddresses(`12${' '.repeat(410)}Example Lane, Elm Creek QLD 4999`)).toBeUndefined();
     const { value, ms } = timed(() => auAddresses(', '.repeat(10_000)));
     expect(value).toBeUndefined();
     expect(ms).toBeLessThan(250);

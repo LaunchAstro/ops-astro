@@ -6,8 +6,9 @@
 // 0cef403: an ABN cut to its digits, addresses split into rows, ticked networks made rows, a
 // web address cut to its host, and a row's columns read from one earlier row. An offer is only
 // ever an offer: a question with an answer, or one answered in a submission, is never offered
-// over, and every value offered is one `questionnaire.answer` takes as it stands. Pure: no
-// database. Every name and address is made up.
+// over, and every value offered is one `questionnaire.answer` takes as it stands; an address
+// that will not split is shown as written with nothing to fill. Pure: no database. Every name
+// and address is made up.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -137,12 +138,26 @@ describe("the website form's prefill offers", () => {
       expect(offers[webCode(sourceId)]).toBeUndefined();
   });
 
+  it('shows an address that will not split as written, with nothing to fill, when none splits', () => {
+    const offers = offersOf({
+      [voiceCode('profile-business-locations-v3')]: said(['somewhere out the back']),
+    });
+    expect(offers[LOCATIONS]).toEqual({
+      code: LOCATIONS,
+      value: null,
+      text: 'as written: "somewhere out the back"',
+      from: ['brand_voice'],
+    });
+  });
+
   it('offers only values questionnaire.answer takes for that question as they stand', () => {
     const offers = offersOf(VOICE);
     expect(Object.keys(offers).length).toBeGreaterThanOrEqual(6);
     for (const [code, offer] of Object.entries(offers)) {
       expect(offer.code).toBe(code);
-      expect(checkVoiceAnswer(WEBSITE_V1, {}, code, offer.value).ok, code).toBe(true);
+      expect(offer.value, code).not.toBeNull();
+      if (offer.value !== null)
+        expect(checkVoiceAnswer(WEBSITE_V1, {}, code, offer.value).ok, code).toBe(true);
     }
   });
 });
