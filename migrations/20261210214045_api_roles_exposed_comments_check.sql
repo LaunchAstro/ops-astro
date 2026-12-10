@@ -90,7 +90,16 @@ begin
     select identity.type into hit
       from pg_description d
       cross join lateral pg_identify_object(d.classoid,d.objoid,d.objsubid) identity
-     where ((parse_ident(identity.schema,true))[1]=any(exposed) or (d.classoid='pg_namespace'::regclass
+     -- Table children have no schema in pg_identify_object; resolve their
+     -- owning relation through catalogue OIDs, never from display text.
+     left join pg_class parent on parent.oid=case d.classoid
+       when 'pg_trigger'::regclass then (select tgrelid from pg_trigger where oid=d.objoid)
+       when 'pg_policy'::regclass then (select polrelid from pg_policy where oid=d.objoid)
+       when 'pg_rewrite'::regclass then (select ev_class from pg_rewrite where oid=d.objoid)
+       else null end
+     left join pg_namespace parent_schema on parent_schema.oid=parent.relnamespace
+     where ((parse_ident(identity.schema,true))[1]=any(exposed)
+              or parent_schema.nspname=any(exposed) or (d.classoid='pg_namespace'::regclass
               and exists(select 1 from pg_namespace n where n.oid=d.objoid and n.nspname=any(exposed))))
        and not exists(select 1 from reviewed r where r.classid=d.classoid and r.objid=d.objoid
                        and r.subid=d.objsubid and r.description=d.description)
