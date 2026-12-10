@@ -94,6 +94,8 @@ describe('website answer controls', () => {
     await page.click('[data-website-offer] button');
     expect((page.find(field('w-facts-phone')) as HTMLInputElement).value).toBe('07 5555 0101');
     expect(page.text()).toContain('Filled from your brand voice answer.');
+    await page.render(<Cards sources={['w-facts-phone']} />);
+    expect(page.text()).toContain('Filled from your brand voice answer.');
     await page.type(field('w-facts-phone'), '07 5555 0102');
     expect(page.text()).not.toContain('Filled from your brand voice answer.');
   });
