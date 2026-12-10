@@ -39,7 +39,7 @@ const RUNBOOK = readFileSync(
   'utf8',
 );
 
-/** What is left of a client record, its answer records, their history and its Xero rows. */
+/** What is left of a client record, its answer records, their history and links, and its Xero rows. */
 async function heldOf(
   clientId: string,
   answerIds: readonly string[],
@@ -49,6 +49,8 @@ async function heldOf(
             (select count(*)::int from public.records where id = any($2::uuid[])) as answers,
             (select count(*)::int from public.record_field_changes
               where record_id = any($2::uuid[])) as history,
+            (select count(*)::int from public.record_links
+              where from_record_id = any($2::uuid[]) or to_record_id = any($2::uuid[])) as links,
             (select count(*)::int from public.record_external_ids
               where record_id = $1::uuid) as xero,
             (select count(*)::int from public.record_external_id_changes
@@ -59,7 +61,7 @@ async function heldOf(
 }
 
 describe("the privacy runbook keeps a Xero-held client record but not its client's answers", () => {
-  it("Erasure step 2 checks the client record for a Xero contact and names the owner's statements that list and remove submissions", () => {
+  it("Erasure step 2 checks the client record for a Xero contact and names the owner's statements that list and remove submissions, checked against the step 1 export", () => {
     // One line however the page wraps it: a code span may break across lines.
     const erasure = RUNBOOK.slice(
       RUNBOOK.indexOf('### Erasure'),
@@ -70,8 +72,8 @@ describe("the privacy runbook keeps a Xero-held client record but not its client
     expect(erasure).toContain('`set local row_security = off`');
     expect(erasure).toContain(inRunbook(LEFT_OVER_SUBMISSIONS));
     expect(erasure).toContain(inRunbook(OWNER_REMOVES_SUBMISSIONS));
-    expect(erasure).toContain('as many rows as that count');
-    expect(erasure).toContain('Then commit, and run the list again after the commit');
+    expect(erasure).toContain('as many rows as the step 1 export holds');
+    expect(erasure).toContain("the kept client's submissions count 0");
   });
 });
 
@@ -89,7 +91,13 @@ describe.skipIf(serverUrl === undefined)(
       const answers = await answerRecordIds(erased.clientId);
       expect(answers).toHaveLength(2);
       const held = await heldOf(erased.clientId, answers);
-      expect(held).toMatchObject({ client_record: 1, answers: 2, xero: 1, xero_changes: 1 });
+      expect(held).toMatchObject({
+        client_record: 1,
+        answers: 2,
+        links: 2,
+        xero: 1,
+        xero_changes: 1,
+      });
       expect(await submissionCount(erased.clientId)).toBe(2);
       const before = await everythingBut(erased.clientId, answers);
 
@@ -105,6 +113,7 @@ describe.skipIf(serverUrl === undefined)(
         client_record: 1,
         answers: 0,
         history: 0,
+        links: 0,
         xero: 1,
         xero_changes: 1,
       });
