@@ -89,12 +89,16 @@ export async function unmountAll(): Promise<void> {
 
 export async function show(
   send: ContactSend,
-  options: { readonly archived?: boolean; readonly changed?: () => void } = {},
+  options: {
+    readonly archived?: boolean;
+    readonly changed?: () => void;
+    readonly contacts?: readonly ContactCard[];
+  } = {},
 ): Promise<Mounted> {
   const view = await mount(
     <ClientContacts
       clientId={CLIENT}
-      contacts={CONTACTS}
+      contacts={options.contacts ?? CONTACTS}
       archived={options.archived ?? false}
       send={send}
       newOperationId={newOperationId}
