@@ -63,14 +63,21 @@ export function createGoTrueRefresh(
   };
 }
 
-/** A token answer shaped to the session it gives, or `malformed`. */
+/** A token: printable ASCII, so its characters are its bytes, `limit` at most. */
+const isToken = (value: unknown, limit: number): value is string =>
+  isBoundedText(value, limit) && /^[\u0021-\u007E]+$/u.test(value);
+
+/**
+ * A token answer shaped to the session it gives, or `malformed`: its tokens
+ * within what the renewal's kept row holds, so nothing tries to keep more.
+ */
 function sessionOf(value: Json): ProviderAnswer<FactorSession> {
   const access = value['access_token'];
   const refresh = value['refresh_token'];
   const expiresIn = value['expires_in'];
   if (
-    !isBoundedText(access, 8192) ||
-    !isBoundedText(refresh, 512) ||
+    !isToken(access, 8192) ||
+    !isToken(refresh, 512) ||
     !Number.isSafeInteger(expiresIn) ||
     (expiresIn as number) <= 0
   ) {
