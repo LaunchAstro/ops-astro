@@ -31,7 +31,10 @@ export function useApiDoors(): void {
     served.provider = createServer((request, response) => {
       request.resume();
       request.on('end', () => {
-        const found = new Map(Object.entries(GOOD)).get(`${request.method} ${request.url}`);
+        // The reply is chosen by comparing the request line with each known route, so the
+        // request never names what is called.
+        const route = `${request.method} ${request.url}`;
+        const found = Object.entries(GOOD).find(([known]) => known === route)?.[1];
         if (found === undefined) {
           response.writeHead(404);
           response.end();
