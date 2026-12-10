@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactElement } from 'react';
-import type { ClientBoardResult } from '../../../../../packages/core-wire/src/views-client-board.ts';
+import type { ClientBoardResult } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
 import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import type { CallResult } from '../../operations/client.ts';
