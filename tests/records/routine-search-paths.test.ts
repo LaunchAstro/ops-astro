@@ -9,7 +9,9 @@ import {
 } from '../support/fresh-database.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
+class Rollback extends Error {}
 
+// eslint-disable-next-line max-lines-per-function -- one migrated catalogue and its exact configuration cases
 describe.skipIf(serverUrl === undefined)('routine search paths', () => {
   let db: FreshDatabase;
   beforeAll(async () => {
@@ -53,7 +55,6 @@ describe.skipIf(serverUrl === undefined)('routine search paths', () => {
     'set search_path = pg_catalog',
     'set row_security = off',
   ])('refuses an immutable guard with an unexpected configuration: %s', async (change) => {
-    class Rollback extends Error {}
     await expect(
       db.admin.transaction(async (execute) => {
         await execute(`alter function public.refuse_immutable_columns() ${change}`);
@@ -67,7 +68,6 @@ describe.skipIf(serverUrl === undefined)('routine search paths', () => {
   });
 
   it('does not accept the immutable guard configuration for the ended-link guard', async () => {
-    class Rollback extends Error {}
     await expect(
       db.admin.transaction(async (execute) => {
         await execute(
