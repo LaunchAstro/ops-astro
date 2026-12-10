@@ -22,6 +22,7 @@ import {
   type AdminConnection,
 } from '../../packages/core-records/src/tenancy/database.ts';
 import { createEmptyDatabase } from '../support/fresh-database.ts';
+import { ADMITTED } from '../../scripts/ops/made-up-install.ts';
 
 const LIST = ['ada@alpha.local'];
 
@@ -79,7 +80,45 @@ describe.skipIf(serverUrl === undefined)('made-up guard installs at once', () =>
   overlappingInstall();
   refreshPauses();
   installPauses();
+  failedReplacement();
 });
+
+function failedReplacement(): void {
+  it('a failed list replacement leaves no partial list for the next refresh', async () => {
+    await withAuthDatabase(
+      'failedlist',
+      async (admin) => {
+        await guardMadeUp(admin, LIST);
+        await admin.execute(`create function ops_astro_made_up.interrupt_list() returns trigger
+          language plpgsql as $$ begin raise exception 'list replacement interrupted'; end $$`);
+        await admin.execute(`create trigger interrupt_list before delete on ${ADMITTED}
+          for each row execute function ops_astro_made_up.interrupt_list()`);
+        await expect(guardMadeUp(admin, ['mia@alpha.local'])).rejects.toThrow(
+          'list replacement interrupted',
+        );
+        await admin.execute(`drop trigger interrupt_list on ${ADMITTED}`);
+        await guardMadeUp(admin);
+        await admin.transaction(async (execute) => {
+          await execute('savepoint replacement_probe');
+          try {
+            await execute('insert into auth.users (id, email) values ($1, $2)', [
+              randomUUID(),
+              'mia@alpha.local',
+            ]);
+            // Pending provenance alone is insufficient: the attempted address
+            // must remain off the list after the failed replacement and refresh.
+            expect(await productionSigns({ execute })).toContain(
+              'it holds a sign-in that is not a made-up address',
+            );
+          } finally {
+            await execute('rollback to savepoint replacement_probe');
+          }
+        });
+      },
+      true,
+    );
+  }, 60_000);
+}
 
 function staleRefresh(): void {
   it('a refresh started without a list cannot erase a concurrently installed restriction', async () => {
