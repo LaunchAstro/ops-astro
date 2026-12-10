@@ -210,10 +210,14 @@ export async function recordInput(
   );
 }
 
-/** End the session for good (idle, or the provider refused its token) and forget its row. */
+/**
+ * End the session for good (idle, or the provider refused its token) and forget
+ * its row: the row first, then the ending, in the sweep's order, so the two
+ * never wait on each other.
+ */
 export async function endRenewal(tx: TenantQuery, sessionId: string): Promise<void> {
-  await tx.query(END_PROVIDER_SESSIONS, [[sessionId]]);
   await tx.query('delete from ops.session_renewals where session_id = $1::uuid', [sessionId]);
+  await tx.query(END_PROVIDER_SESSIONS, [[sessionId]]);
 }
 
 /** Forget a row whose session ended elsewhere: its ending is already kept. */
