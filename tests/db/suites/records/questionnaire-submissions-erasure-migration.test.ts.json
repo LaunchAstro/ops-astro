@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The submissions-to-client-record key migration on an installation where an earlier erasure left a submission: it completes and deletes nothing, the key stays unvalidated, and it still refuses a new submission for the erased client and still cascades a client record's submissions."
+}

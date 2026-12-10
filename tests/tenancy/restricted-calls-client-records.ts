@@ -41,28 +41,47 @@ export const CLIENT_RECORD_SEEDS: Readonly<Record<string, string>> = {
 };
 
 /**
- * One brand voice submission and one copied consent receipt per business, on the client the
- * suite's own seed writes, by the actor who made it, so a copy of the row meets its keys;
- * spread after that seed.
+ * One brand voice submission per business, by the actor who made the suite's own seed client,
+ * on a client of its own written here with the record the client trigger makes (the seeds run
+ * with triggers off), so a copy of the row meets its keys to the client and its record; and one
+ * copied consent receipt per business on the suite's own seed client, by the actor who made it.
+ * The suite's seed client keeps no record, so a copy of it can fire that trigger again. Spread
+ * after that seed.
  */
 export const SUBMISSION_SEEDS: Readonly<Record<string, string>> = {
-  'public.questionnaire_submissions': `insert into public.questionnaire_submissions
+  'public.questionnaire_submissions': `with client as (
+       insert into public.clients (business_id, id, name, created_by_actor_id)
+       select business_id, gen_random_uuid(), 'restricted calls submitting client',
+              created_by_actor_id
+         from public.clients where business_id = $1 order by id limit 1
+       returning business_id, id, created_by_actor_id
+     ), made as (
+       insert into public.records (business_id, id, record_type_id, data)
+       select c.business_id, c.id, public.client_record_type(c.business_id), '{}'::jsonb
+         from client c
+       returning 1
+     )
+     insert into public.questionnaire_submissions
        (business_id, id, client_id, version, answers, record_revision, submitted_by_actor_id,
         operation_id)
      select business_id, gen_random_uuid(), id, 'voice-2026-10-22-v5', '{}'::jsonb, 1,
             created_by_actor_id, 'restricted-calls-seed'
-       from public.clients where business_id = $1 order by id limit 1 returning 1`,
-  // A consent receipt copied from the voice app onto that client; no journey copies one.
+       from client returning 1`,
+  // A consent receipt copied from the voice app onto the suite's seed client (the one with no
+  // record); no journey copies one.
   'public.client_voice_consents': `insert into public.client_voice_consents
        (business_id, client_id, voice_revision, notice_version, terms_agreed,
         privacy_acknowledged, allow_external_ai, accepted_at, recorded_at, privacy_version,
         privacy_source_url, privacy_source_sha256, terms_source_url, terms_policy_id,
         terms_snapshot_sha256, copied_by_actor_id, operation_id)
-     select business_id, id, 1, 'restricted-calls-seed', true, true, false, now(), now(),
+     select c.business_id, c.id, 1, 'restricted-calls-seed', true, true, false, now(), now(),
             'restricted-calls-seed', 'https://example.test/privacy', repeat('a', 64),
             'https://example.test/terms', 'restricted-calls-seed', repeat('b', 64),
-            created_by_actor_id, 'restricted-calls-seed'
-       from public.clients where business_id = $1 order by id limit 1 returning 1`,
+            c.created_by_actor_id, 'restricted-calls-seed'
+       from public.clients c where c.business_id = $1
+        and not exists (select 1 from public.records r
+                         where r.business_id = c.business_id and r.id = c.id)
+      order by c.id limit 1 returning 1`,
 };
 
 /** The same at each migration prefix (`restricted-calls-prefixes.test.ts`), foreign keys off. */

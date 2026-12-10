@@ -988,7 +988,17 @@ after it. Submitting again adds a row, and the table keeps one row per person
 and operation (`questionnaire_submissions_operation_key`). The application role
 holds `select` and `insert` only, so a submission is never changed or removed;
 the table carries the tenancy policy and composite keys to its business, client
-and actor.
+and actor. A second key ties it to the client's record and cascades
+(`questionnaire_submissions_client_record_fkey`, 20261210133305, #2842), so the
+privacy runbook's erasure of a client record takes the client's submissions of
+either form with it, as its brand voice and website onboarding records take
+their answer history; the application
+still never deletes a submission itself. The key is validated as added unless an
+erasure before it left a submission behind, which leaves it unvalidated, still
+checked on new rows and still cascading, and deletes nothing. A submission no
+client-record delete takes (a client record kept for its Xero contact, or one an
+earlier erasure left) goes by the runbook's one statement on the owner's
+connection; the application role never holds a delete on submissions.
 
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with
