@@ -311,16 +311,22 @@ describe.skipIf(serverUrl === undefined)('C55 security alerts, the forwarder', (
 });
 
 describe.skipIf(serverUrl === undefined)('security alert retention authority', () => {
-  beforeEach(async () => {
-    await admin('truncate ops.security_alert_log');
-    await admin(
-      `insert into ops.security_alert_log (kind, at) values
+  beforeEach(seedRetentionAlerts);
+  retentionDeleteCases();
+  retentionCompatibilityCases();
+});
+
+async function seedRetentionAlerts() {
+  await admin('truncate ops.security_alert_log');
+  await admin(
+    `insert into ops.security_alert_log (kind, at) values
          ('expired', clock_timestamp() - interval '90 days 1 minute'),
          ('recent', clock_timestamp()),
          ('future', clock_timestamp() + interval '1 day')`,
-    );
-  });
+  );
+}
 
+function retentionDeleteCases() {
   it('an unrestricted forwarder delete removes only alerts older than ninety days', async () => {
     await harness.world.db.admin.transaction(async (execute) => {
       await execute('set local role ops_astro_forwarder');
@@ -353,7 +359,9 @@ describe.skipIf(serverUrl === undefined)('security alert retention authority', (
     ).rejects.toMatchObject({ code: '42501' });
     expect(await admin('select kind from ops.security_alert_log order by at')).toHaveLength(3);
   });
+}
 
+function retentionCompatibilityCases() {
   it('the forwarder can still append an alert and the application can read its kind and time', async () => {
     await harness.world.db.admin.transaction(async (execute) => {
       await execute('set local role ops_astro_forwarder');
@@ -383,4 +391,4 @@ describe.skipIf(serverUrl === undefined)('security alert retention authority', (
     ).rejects.toBe(rollback);
     expect(await admin('select kind from ops.security_alert_log order by at')).toHaveLength(3);
   });
-});
+}
