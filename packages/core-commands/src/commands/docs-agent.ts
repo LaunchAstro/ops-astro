@@ -31,15 +31,14 @@
 // A client's own folder (#2930), and every folder and page under it, is left out of all of it:
 // the agent's tree names none of them (nor the client's name or id), a page in one is the same
 // NOT_FOUND a missing page is, and a write naming one as its folder, parent or page is refused
-// NOT_FOUND on that field. A client's material filed there reaches no agent until an agent's reach
+// NOT_FOUND on that field (`outsideClientFolders`, `docs.ts`, which a standing credential's write
+// goes through too). A client's material filed there reaches no agent until an agent's reach
 // honours that client's privacy.
 
 import {
-  clientFolderView,
   clientFoldersIn,
   delegatingSubjects,
   coveredAt,
-  holdDocsPage,
   isUuid,
   readDocsTree,
   readPageOutsideClientFolders,
@@ -54,7 +53,7 @@ import {
   NOT_GRANTED,
   fileDocsFolderAs,
   fileDocsPageAs,
-  notFound,
+  outsideClientFolders,
   reviseDocsPageAs,
 } from './docs.ts';
 import { invalid } from './operands.ts';
@@ -178,49 +177,6 @@ const readRow = (read: (tx: TenantQuery, request: AgentRequest) => Promise<Handl
         : NOT_GRANTED,
     'serveAgain',
   );
-
-/**
- * The field of a write that names a folder under a client's, or undefined for none: the folders
- * and the page's folder read in one statement, and `left`, the folder the page sat in when it was
- * held, judged too, so a write never takes a page out of a client's folder.
- */
-async function namesClientFolder(
-  tx: TenantQuery,
-  request: AgentRequest,
-  left: string | undefined,
-): Promise<{ readonly field: string; readonly what: string } | undefined> {
-  const pageId = request['pageId'];
-  const { held, pageFolderId } = await clientFolderView(
-    tx,
-    typeof pageId === 'string' ? pageId : undefined,
-  );
-  for (const field of ['parentId', 'folderId'] as const) {
-    const named = request[field];
-    if (typeof named === 'string' && held.has(named.toLowerCase()))
-      return { field, what: 'folder' };
-  }
-  return [left, pageFolderId].some((folder) => folder !== undefined && held.has(folder))
-    ? { field: 'pageId', what: 'page' }
-    : undefined;
-}
-
-/**
- * A write that never reaches into a client's folder: one naming it is the fabricated id's answer.
- * The page it names is held first, so no person moves it while the write is judged. Asked again
- * once the store holds the write's rows, whatever it answered: a person's move of a folder into a
- * client's that committed meanwhile turns the answer, and the write rolls back with it.
- */
-const outsideClientFolders =
-  (write: Write): Write =>
-  async (tx, writer, request) => {
-    const pageId = request['pageId'];
-    const left = await holdDocsPage(tx, typeof pageId === 'string' ? pageId : undefined);
-    const before = await namesClientFolder(tx, request, left);
-    if (before !== undefined) return notFound(before.field, before.what);
-    const outcome = await write(tx, writer, request);
-    const after = await namesClientFolder(tx, request, left);
-    return after === undefined ? outcome : notFound(after.field, after.what);
-  };
 
 /** The business's tree, every client's folder and what is under it left out. */
 const TREE_READ = readRow(async (tx) => {
