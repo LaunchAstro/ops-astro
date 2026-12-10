@@ -198,7 +198,7 @@ const declaredOf = (asset: AssetRow) => ({
 async function completeAtStore(
   asset: AssetRow,
   store: ObjectTransfers,
-): Promise<{ readonly byteCount: number; readonly digest: string } | MediaRefusal> {
+): Promise<{ readonly byteCount: number; readonly digest: string | null } | MediaRefusal> {
   const held = await store.listParts(asset.object_key, asset.upload_id);
   if ('refused' in held)
     return mediaRefusal(held.refused === 'UPLOAD_UNKNOWN' ? 'UPLOAD_GONE' : 'STORE_REFUSED');
