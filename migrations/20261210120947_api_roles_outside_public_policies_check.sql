@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- #2776: refuse row security policies outside `public` for API roles.
+-- Refuse row security policies outside `public` for API roles.
 --
--- 20261209004500 lets the API roles (`anon`, `authenticated`,
+-- The outside-public privilege check lets API roles (`anon`, `authenticated`,
 -- `service_role`) keep the hosted platform's own privileges on tables outside
 -- `public`, such as Realtime's `realtime.messages` and Storage's
 -- `storage.objects`, which row security alone guards. A migration may write
@@ -17,20 +17,17 @@
 --     its member; a restrictive policy only narrows, and on a relation no
 --     such role may use a policy opens nothing);
 --   - Realtime's `realtime.messages` without row security, where
---     20261209004500 lets `authenticated` read and write it.
+--     the privilege check lets `authenticated` read and write it.
 -- This repo's three Realtime policies pass, pinned as written: name,
 -- command, roles, the text of their conditions as Postgres prints them here,
 -- the exact routines each calls, and the full definition (an md5 of
 -- `pg_get_functiondef`) of every routine of this repo's each reaches, callees
 -- included, so a migration cannot widen one under the same name or text. A
--- new policy, or a changed routine, is one reviewed line here.
--- `ops_carry_may_join` passes with `pg_catalog` alone on its path, as
--- 20261209014200 sets it, and as written before that only until that
--- migration has run (`ops.schema_migrations`; unreadable counts as run). What those
--- routines do must not change under them either, so it also refuses:
+-- changed definition needs a reviewed replacement check.
+-- `ops_carry_may_join` must have `pg_catalog` alone on its path.
+-- What the pinned routines do must not change under them either, so this refuses:
 --   - an operator or routine in `public` named as one in `pg_catalog`
---     (`ops_carry_may_join` runs with `public` on its path, where an exact
---     match beats `pg_catalog`'s implicit cast);
+--     (an exact match on a session path can beat an implicit catalogue cast);
 --   - a stored `search_path` (for a role or this database) naming
 --     `pg_catalog` after another schema (Realtime's `topic()` sets none);
 --   - the tables the carry routines read other than ordinary tables owned by
@@ -45,7 +42,6 @@ declare
   caller_path pg_catalog.text := pg_catalog.current_setting('search_path');
   api pg_catalog.oid[];
   hit pg_catalog.text;
-  before_014200 pg_catalog.bool := false;
 begin
   set local search_path = pg_catalog, pg_temp;
 
@@ -53,23 +49,6 @@ begin
     from pg_roles where rolname in ('anon', 'authenticated', 'service_role');
 
   if api is not null then
-    -- Today's carry routine, with public on its path, passes only at this check's own place,
-    -- before 20261209014200 takes public off it: where the ledger records that migration, or
-    -- cannot be read, only the routine with pg_catalog alone does. PL/pgSQL resolves the
-    -- ledger's name only on the branch that reads it.
-    if exists (select 1 from pg_namespace where nspname = 'ops') then
-      if has_schema_privilege('ops', 'USAGE') then
-        if to_regclass('ops.schema_migrations') is not null then
-          if has_table_privilege('ops.schema_migrations', 'SELECT') then
-            -- the ledger names a migration by its file without .sql: the id, '_', a name
-            select not exists (select 1 from ops.schema_migrations m
-                                where split_part(m.version::text, '_', 1) = '20261209014200')
-              into before_014200;
-          end if;
-        end if;
-      end if;
-    end if;
-
     with reached(role) as (
       select 0::oid
       union
@@ -113,14 +92,11 @@ begin
       select k.policy, x.fn, x.sum
         from (values ('ops_carry_receive'), ('ops_carry_send')) k(policy)
         cross join (values
-          ('public.ops_carry_may_join(text)', '9c5cf27c1e16bb14048919d1e3248059'),
-          -- the same with pg_catalog alone on its path, as 20261209014200 sets it
           ('public.ops_carry_may_join(text)', '1402cbd87e26bc62d755a11caac2d8d4'),
           ('ops.session_refusal(text, uuid, bigint, boolean, boolean, boolean)',
            '237dd3a162c4ae7dc69d2565bf3a7abf'),
           ('ops.session_ended(uuid, text, bigint, integer)', 'ec953d2ac89334daef8ec78887523b74'),
           ('ops.login_verified_factors(text)', 'ae7dd457a011019026989a0dc52d86ba')) x(fn, sum)
-       where x.sum <> '9c5cf27c1e16bb14048919d1e3248059' or before_014200
       union all
       values ('ops_live_receive', 'public.ops_live_may_receive(text)',
               '5f661d4c5796de7bcd9c0c7f747e1b13')),
