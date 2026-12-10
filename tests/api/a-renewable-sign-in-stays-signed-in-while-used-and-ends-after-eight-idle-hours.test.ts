@@ -27,6 +27,7 @@ import {
   member,
   now,
   read,
+  servedTo,
   renew,
   renewedToken,
   rowOf,
@@ -65,7 +66,7 @@ it.skipIf(serverUrl === undefined)(
     expect(lowered.some((a) => a.startsWith('max-age') || a.startsWith('expires'))).toBe(false);
     expect(await rowOf(String(claims['session_id']))).toMatchObject({ adopted: true });
     expect((await rowOf(String(claims['session_id'])))?.refresh_token).toBe(refreshToken);
-    expect((await read(token)).status).toBe(200);
+    expect(await servedTo(token)).toBe('ok');
   },
 );
 
@@ -91,13 +92,13 @@ it.skipIf(serverUrl === undefined)(
   'a session in use stays signed in past 12 hours from its first sign-in, and renews',
   async () => {
     const session = await adopted({ signedInAt: now() - 13 * HOUR });
-    expect((await read(session.token)).status).toBe(200);
+    expect(await servedTo(session.token)).toBe('ok');
     const renewed = await renew(session.token, { inputSecondsAgo: 5 });
     expect(renewed.status, renewed.text).toBe(200);
     expect(asked).toHaveLength(1);
     const next = renewedToken(renewed);
     expect(next).toBeDefined();
-    expect((await read(next ?? '')).status).toBe(200);
+    expect(await servedTo(next ?? '')).toBe('ok');
   },
 );
 
@@ -106,7 +107,7 @@ it.skipIf(serverUrl === undefined)(
   async () => {
     const session = await adopted();
     await idleFor(session.sessionId, SESSION_IDLE_SECONDS - 60);
-    expect((await read(session.token)).status).toBe(200);
+    expect(await servedTo(session.token)).toBe('ok');
 
     await idleFor(session.sessionId, SESSION_IDLE_SECONDS + 1);
     expect((await read(session.token)).code).toBe('AUTH_SESSION_EXPIRED');
@@ -131,7 +132,7 @@ it.skipIf(serverUrl === undefined)(
     expect(asked).toHaveLength(1);
     const next = renewedToken(renewed) ?? '';
     expect(renewableIdOf(next)).toBe(renewableIdOf(session.token));
-    expect((await read(next)).status).toBe(200);
+    expect(await servedTo(next)).toBe('ok');
   },
 );
 
@@ -190,7 +191,7 @@ it.skipIf(serverUrl === undefined)(
     const inside = await signBearer({
       ...claimsFor(subject, { signedInAt: now() - SESSION_ABSOLUTE_SECONDS + 30 }),
     });
-    expect((await read(inside)).status).toBe(200);
+    expect(await servedTo(inside)).toBe('ok');
   },
 );
 
@@ -226,6 +227,6 @@ it.skipIf(serverUrl === undefined)(
     expect((await renew(token)).code).toBe('AUTH_SESSION_EXPIRED');
     expect(asked).toEqual([]);
     expect(await ended(String(claims['session_id']))).toBe(false);
-    expect((await read(token)).status).toBe(200);
+    expect(await servedTo(token)).toBe('ok');
   },
 );

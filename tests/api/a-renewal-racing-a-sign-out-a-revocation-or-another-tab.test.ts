@@ -28,6 +28,7 @@ import {
   memberOf,
   provideWith,
   read,
+  servedTo,
   renew,
   renewedToken,
   rotateAtProvider,
@@ -167,7 +168,7 @@ describe.skipIf(serverUrl === undefined)('two tabs renewing at once', () => {
     expect(tokens[0]).toBeDefined();
     expect(tokens[1]).toBe(tokens[0]);
     expect(asked).toHaveLength(1);
-    expect((await read(tokens[0] ?? '')).status).toBe(200);
+    expect(await servedTo(tokens[0] ?? '')).toBe('ok');
   });
 
   it('a renewal waiting on another tab’s renewal while a sign-out commits is refused too', async () => {

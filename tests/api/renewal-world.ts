@@ -161,6 +161,9 @@ export async function read(
   return await send(personPath('alpha', '/session/capabilities'), cookieHeaders(token, kind), {});
 }
 
+/** What the door answers that read: `ok`, or the refusal's code. */
+export const servedTo = async (token: string): Promise<string> => (await read(token)).code;
+
 /** The renewal, carried by the tab's renewable cookie. */
 export async function renew(token: string, body: unknown = {}): Promise<Answered> {
   return await send(personPath('alpha', RENEW_PATH), cookieHeaders(token), body);

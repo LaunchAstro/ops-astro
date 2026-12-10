@@ -21,6 +21,7 @@ import {
   now,
   provideWith,
   read,
+  servedTo,
   renew,
   renewedToken,
   rotateAtProvider,
@@ -73,7 +74,7 @@ it.skipIf(serverUrl === undefined)(
     expect(old.setCookies).toEqual([]);
     expect(asked).toHaveLength(2);
     expect(await ended(session.sessionId)).toBe(false);
-    expect((await read(third)).status).toBe(200);
+    expect(await servedTo(third)).toBe('ok');
     expect((await renew(second)).status).toBe(200);
   },
 );
@@ -105,7 +106,7 @@ it.skipIf(serverUrl === undefined)(
     }
     expect(await rowOf(session.sessionId)).toEqual(before);
     expect(await ended(session.sessionId)).toBe(false);
-    expect((await read(session.token)).status).toBe(200);
+    expect(await servedTo(session.token)).toBe('ok');
 
     provideWith(rotateAtProvider);
     const renewed = await renew(session.token);

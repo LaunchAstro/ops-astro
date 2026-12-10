@@ -60,6 +60,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['si', 'ops.second_factor_subjects'],
   // 20261005144947 (C40): a reset in flight, by subject digest; settled by its column grant alone.
   ['si', 'ops.subject_resets'],
+  ['siud', 'ops.session_renewals'],
   // 0072 (C59): a second-factor code sent or answered, by subject digest, for every business.
   ['si', 'ops.second_factor_codes'],
   // 20261005190651 (C39-T): a Send Email hook message claimed by its send, by
@@ -177,8 +178,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['siud', 'actors businesses field_defs logins memberships people person_identifiers'],
   // 0028 revokes delete on these two: identity history is kept (0002).
   ['siu', 'person_logins person_merges'],
-  ['siud', 'record_types record_unique_values'],
-  ['siud', 'records'],
+  ['siud', 'record_types record_unique_values records'],
   // 20261005023013 (C31): custody's select is a column grant without the sealed
   // columns, proved by name in `tests/custody/c31-credentials.test.ts`.
   ['siu', 'custody_secrets'],

@@ -20,7 +20,7 @@ import {
   issueRefresh,
   member,
   now,
-  read,
+  servedTo,
   renewal,
   rowOf,
   trade,
@@ -97,7 +97,7 @@ it.skipIf(serverUrl === undefined)(
     expect(traded.status, traded.text).toBe(200);
     expect(traded.body['renewable']).toBe(true);
     expect((await rowOf(session.sessionId))?.current_digest).toBe(digestOf(stepped));
-    expect((await read(stepped)).status).toBe(200);
+    expect(await servedTo(stepped)).toBe('ok');
   },
 );
 
