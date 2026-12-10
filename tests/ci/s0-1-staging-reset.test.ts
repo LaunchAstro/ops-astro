@@ -19,6 +19,8 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { requireOperatingOperator } from '../../scripts/ops/operator.ts';
 import { STAGING_CAST, notInvented } from '../../scripts/ops/staging-reset.ts';
+import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
+import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { signBearer, TEST_ISSUER } from '../support/sign-in.ts';
 import {
   calls,
@@ -58,6 +60,25 @@ const elsewhere = (role: string, password: string): string =>
   databaseUrl(`${db?.name ?? ''}_${role}.${OTHER}`, password);
 
 stagingResetHooks();
+
+live('uses a private PostgreSQL cluster when files can run in parallel', async () => {
+  const parent = connectAsAdmin(databaseUrlFromEnvironment()!);
+  try {
+    const [configured] = await parent.execute<{ id: string }>(
+      'select system_identifier::text as id from pg_control_system()',
+    );
+    const [reset] = await onDatabase((admin) =>
+      admin.execute<{ id: string }>(
+        'select system_identifier::text as id from pg_control_system()',
+      ),
+    );
+    expect(reset?.id).toBeDefined();
+    expect(configured?.id).toBeDefined();
+    expect(reset?.id === configured?.id).toBe(process.env['SUITE_PART'] !== undefined);
+  } finally {
+    await parent.close();
+  }
+});
 
 live(
   `${NAME}: refuses a database or sign-in address of another project, by setting name`,
