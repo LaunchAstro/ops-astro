@@ -107,7 +107,7 @@ begin
     end if;
 
     if current_setting('lo_compat_privileges')::boolean or exists (
-      select 1 from pg_settings where name='lo_compat_privileges'
+      select 1 from pg_show_all_settings() where name='lo_compat_privileges'
        and source in ('session','client','database','user','database user')) then
       raise exception 'unsafe catalogue platform state: large-object compatibility is enabled or masked';
     end if;
