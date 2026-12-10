@@ -6,11 +6,14 @@
 // request the page makes, an answer's save or the questionnaire read again,
 // is refused for the ended access, the session ends in the tab, and the
 // sign-in page says the session ended with the server's code; the save was
-// refused, not kept. Over the real API; every name and address is made up.
+// refused, not kept. A client whose standing goes with no access ending (its
+// two keys revoked one by one) is answered as a login with no standing, and
+// that too ends the session, as its business was the server's from sign-in.
+// Over the real API; every name and address is made up.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
-import { useSignInWorld } from '../api/sign-in-world.ts';
+import { useSignInWorld, world } from '../api/sign-in-world.ts';
 import { browser, person, until } from './sign-in-page-world.tsx';
 import { FIRST_SECTION, YES_NO, card } from './brand-voice-screen-world.tsx';
 import {
@@ -85,5 +88,33 @@ describe.skipIf(serverUrl === undefined)("a client's login revoked while its pag
         (one) => one.path.endsWith('/questionnaire/answer') && one.status === 403,
       ),
     ).toBe(true);
+  });
+
+  it('ends the session when its keys are revoked with no access ending, at its next read', async () => {
+    const cal = person();
+    const at = await seatedAt('alpha', await clientOf('alpha', 'Copper Kettle'), cal);
+    opened = await openApp(browser([cal]));
+    await signedInAs(opened, cal);
+    const page = opened;
+    await until(() => page.view.find('[data-voice-mode="answer"]') !== null, 'it is open');
+
+    await world.db.app.withBusiness(at.business, async (tx) => {
+      await tx.query(
+        `update public.grants set revoked_at = greatest(now(), granted_at)
+          where revoked_at is null and collection = 'questionnaire'
+            and ((subject_kind = 'person' and subject_id = $1)
+              or (subject_kind = 'actor'
+                  and subject_id in (select id from actors where person_id = $1)))`,
+        [at.personId],
+      );
+    });
+    await page.go('/portal/');
+    await page.go(`/portal/${at.clientId}/brand-voice/`);
+    await until(() => page.sessions.session === null, 'the session ends');
+    await until(() => page.view.find('[data-reason="session-ended"]') !== null, 'ended state');
+    expect(page.view.find('[data-reason="session-ended"]')?.textContent).toContain(
+      'AUTH_NO_MEMBERSHIP',
+    );
+    expect(page.view.find('[data-client-frame]')).toBeNull();
   });
 });
