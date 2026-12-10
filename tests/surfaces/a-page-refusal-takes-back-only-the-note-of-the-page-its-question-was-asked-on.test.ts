@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #1467, the drawer's page note as pure moves: a refusal for its page takes back the note's claim
-// that the page was read into context only when it answers a question asked on the page the note
-// still names. A late refusal for an older page, or one answering no question, leaves the note of
-// the page added since alone. A page that is not a task's, as the server parses it, is never
-// claimed read.
+// #1467, the drawer's page note as pure moves: a task's page is only being added until an answer
+// cites its task, and a refusal for its page says it couldn't be read only when it answers a
+// question asked on the page the note still names. A late refusal for an older page, or one
+// answering no question, leaves the note of the page added since alone. A page that is not a
+// task's, as the server parses it, is said at once not to be read.
 
 import { describe, expect, it } from 'vitest';
 import {
@@ -24,6 +24,7 @@ const REFUSAL = {
   body: 'Models are off for this material until a local model is available, so nothing was sent.',
   cites: [],
 };
+const ANSWER = { id: 'ai-9', role: 'ai' as const, body: 'It is this.', cites: [] };
 const question = (id: string) => ({ id, role: 'user' as const, body: 'What is this?', cites: [] });
 
 const note = (state: AssistantState, key = 'chat-1'): string | undefined =>
@@ -38,17 +39,31 @@ describe('a page refusal and the page note', () => {
   it('leaves a page added since alone when the refusal is for the older page', () => {
     const asked = said(addPage(initial(), 'chat-1', OLD), 'chat-1', question('user-1'));
     const replaced = addPage(asked, 'chat-1', NEW);
-    expect(note(said(replaced, 'chat-1', REFUSAL, 'user-1'))).toMatch(/^Read this page into/u);
+    expect(note(said(replaced, 'chat-1', REFUSAL, 'user-1'))).toMatch(/^Adding \/task\/T-here /u);
   });
 
   it('leaves the note alone for a refusal that answers no question', () => {
     const asked = said(addPage(initial(), 'chat-1', OLD), 'chat-1', question('user-1'));
-    expect(note(said(asked, 'chat-1', REFUSAL))).toMatch(/^Read this page into/u);
+    expect(note(said(asked, 'chat-1', REFUSAL))).toMatch(/^Adding \/task\/T-gone /u);
   });
 
   it('leaves the note alone for a question asked before any page was added', () => {
     const asked = addPage(said(initial(), 'chat-1', question('user-1')), 'chat-1', OLD);
-    expect(note(said(asked, 'chat-1', REFUSAL, 'user-1'))).toMatch(/^Read this page into/u);
+    expect(note(said(asked, 'chat-1', REFUSAL, 'user-1'))).toMatch(/^Adding \/task\/T-gone /u);
+  });
+
+  it('claims the page read only once an answer cites its task', () => {
+    const asked = said(addPage(initial(), 'chat-1', NEW), 'chat-1', question('user-1'));
+    expect(note(asked)).toMatch(/^Adding \/task\/T-here /u);
+    const answer = { ...ANSWER, cites: [{ label: 'Here', href: '/task/T-here' }] };
+    expect(note(said(asked, 'chat-1', answer, 'user-1'))).toMatch(/^Read this page into/u);
+  });
+
+  it('never claims a page added since read by an answer citing the older page', () => {
+    const asked = said(addPage(initial(), 'chat-1', OLD), 'chat-1', question('user-1'));
+    const replaced = addPage(asked, 'chat-1', NEW);
+    const answer = { ...ANSWER, cites: [{ label: 'Gone', href: '/task/T-gone' }] };
+    expect(note(said(replaced, 'chat-1', answer, 'user-1'))).toMatch(/^Adding \/task\/T-here /u);
   });
 
   it('keeps a folded twin’s questions, so its refusal is still matched to its page', () => {
@@ -87,9 +102,9 @@ describe('a page that is not a task’s', () => {
       'https://example.test/task/T-1',
     ];
     for (const address of spellings) {
-      const claimed = (
+      const claimed = !(
         note(addPage(initial(), 'chat-1', { address, shows: 'Page' })) ?? ''
-      ).startsWith('Read this page into');
+      ).startsWith('This page can’t be read');
       expect([address, claimed]).toEqual([address, taskPageRef(address) !== undefined]);
     }
   });
