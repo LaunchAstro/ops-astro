@@ -105,6 +105,7 @@ it.each(['revoked', 'ended issuer'])(
     const { call, detail, issuer } = await issued();
     const body = request();
     const fault = new WriteFailed();
+    const warning = vi.spyOn(console, 'warn').mockImplementation(() => null);
     const db = failingDatabase(
       world.db.app,
       (text) => (insertsRecords(text) ? fault : undefined),
@@ -128,6 +129,7 @@ it.each(['revoked', 'ended issuer'])(
     );
     expect(answer === fault).toBe(true);
     expect(await auditFor(body.operationId)).toEqual([]);
+    expect(warning).not.toHaveBeenCalled();
   },
 );
 
@@ -203,10 +205,22 @@ it('a failed refusal of a sealed credential request keeps a keyed digest and no 
 it('a credential from another business records no failed write in either business', async () => {
   const { call } = await issued();
   const body = request();
-  const db = failingDatabase(world.db.app, (text) =>
-    insertsRecords(text) ? new WriteFailed() : undefined,
+  const fault = new WriteFailed();
+  const warning = vi.spyOn(console, 'warn').mockImplementation(() => null);
+  let resolutions = 0;
+  let refusalWrites = 0;
+  const db = failingDatabase(world.db.app, (text) => {
+    if (text.includes('from public.agent_credentials c')) resolutions += 1;
+    if (!/insert\s+into\s+(?:public\.)?authentication_attempts\b/iu.test(text)) return;
+    refusalWrites += 1;
+    return fault;
+  });
+  const answer = await executeCredentialCommand(db, world.bravo, call, body).catch(
+    (error: unknown) => error,
   );
-  const answer = await executeCredentialCommand(db, world.bravo, call, body);
-  expect(answer).toMatchObject({ refused: true, code: 'DELEGATION_NOT_LIVE' });
+  expect(answer === fault).toBe(true);
+  expect(refusalWrites).toBe(1);
+  expect(resolutions).toBe(2);
   expect(await auditFor(body.operationId)).toEqual([]);
+  expect(warning).not.toHaveBeenCalled();
 });
