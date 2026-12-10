@@ -864,6 +864,8 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           .map((one) => `${one.collection}:${one.action}`)
           .toSorted();
         expect(reported, declaration.name).toStrictEqual([
+          'docs:read',
+          'docs:write',
           'run:write',
           'task:comment',
           'task:read',
@@ -902,17 +904,15 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         continue;
       }
       // A child handback answers to a child credential, which the pickup's is
-      // not, and names no record: the credential is its whole target. A Docs
-      // write needs a delegation carrying docs itself (#2519, the director's
-      // condition 2), which the pickup's is not, so it is excluded before its
-      // task is read.
+      // not, and names no record: the credential is its whole target. Docs
+      // reaches only the pickup's own task, so a sibling is outside its purpose.
       const expected = refusal(
         declaration.name === 'task.decide'
           ? 'DELEGATION_EXCLUDES_DECISION'
           : declaration.name === 'run.child_handback'
             ? 'DELEGATION_NOT_LIVE'
-            : declaration.collection === 'docs'
-              ? 'DELEGATION_EXCLUDES_OPERATION'
+            : declaration.collection === 'docs' && declaration.agent === 'delegated'
+              ? 'DELEGATION_OUT_OF_PURPOSE'
               : AGENT_SURFACE.has(declaration.name)
                 ? 'DELEGATION_OUT_OF_PURPOSE'
                 : declaration.name === 'task.triage'

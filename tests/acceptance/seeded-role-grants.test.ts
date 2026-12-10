@@ -14,6 +14,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { GRANTS_BY_ROLE } from '../../scripts/local-seed-roles.ts';
+import { GRANTABLE_KEYS } from '../../packages/core-wire/src/permission-keys.ts';
+import { SECTION_PAIRS } from './cast-section-pairs.ts';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
 import { ADMIN_ACTIONS, ADMIN_COLLECTIONS, ADMIN_EXTRA_PAIRS, MEMBER_ACTIONS } from './cast.ts';
 
@@ -122,5 +124,12 @@ describe('the acceptance cast against the seed', () => {
     // The one difference (ORCH38): a fixture admin holds no run, so its
     // pickups mint the task delegation the agent suites pin.
     expect(held('admin').filter((pair) => !cast.has(pair))).toStrictEqual(['run:write']);
+  });
+});
+
+describe('the section acceptance fixtures', () => {
+  it('holds only keys in the grantable catalogue', () => {
+    const keys = SECTION_PAIRS.map(([collection, action]) => `${collection}:${action}`);
+    expect(keys.filter((key) => !GRANTABLE_KEYS.includes(key))).toEqual([]);
   });
 });

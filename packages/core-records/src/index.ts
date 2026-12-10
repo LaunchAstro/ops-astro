@@ -6,8 +6,8 @@
 //
 // Two names are renamed here because two modules use them for different things: `Refusal` is the
 // authority check's, and the identity layer's is `IdentityRefusal`.
-
 export * from './authority/agent-credential-surface.ts';
+export { withinCeiling as withinDelegationCeiling } from './authority/delegation-keys.ts';
 export { readEnvFile } from './env-file.ts';
 export {
   checkDelegatedAuthority,
