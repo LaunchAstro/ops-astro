@@ -29,6 +29,11 @@ export interface PaneWords {
   readonly refusal: string | null;
   readonly awaiting: string | null;
   readonly stopAwaiting: string | null;
+  /**
+   * Set on a decision's words: true when its refusal closed the task's decide
+   * controls. While they are closed the pane draws no other decision's refusal.
+   */
+  readonly closes?: boolean;
 }
 
 /** The words in their hold, with the read's failure count as their write began. */
