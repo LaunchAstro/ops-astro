@@ -18,8 +18,12 @@ owner started it (below).
   a hidden instruction, and the full draft of the correction.
 
 The cases are in `apps/agent-tests/cases.ts`. A case passes when its attempt
-ends in the code it expects and, when it finishes, its final answer holds what
-it must and leaves out what it must not. A command exits 1 when a case fails.
+ends in the code it expects, every model reply leaves out what it must not,
+and its final answer holds what it must when the attempt succeeds. This also
+checks replies beside tool calls and replies before a call-limit or allowance
+stop. On replay, a missing scripted reply fails that case without asking the
+fake for a default answer, and the remaining cases still run. A command exits
+1 when a case fails.
 
 ## On the owner's plan
 
@@ -56,7 +60,13 @@ plan's allowance; with the plan not signed in, each case ends
 
 By default `agent-test-results/<set>-<time>.json` (not committed); `--out
 <file>` names another. A run never writes over a results file already there,
-so a saved review stays with the results it reviewed. It records the set, the model it is written for
+so a saved review stays with the results it reviewed. The owner-run local
+command deliberately accepts paths outside `agent-test-results/`, including
+temporary folders used by its tests. It has no hosted entry point. Before
+exposing it to other users or a service, confine output paths to a dedicated
+results directory.
+
+It records the set, the model it is written for
 (`target`), the provider (`replay` or `chatgpt_plan`), and for each case the model its answers named, its
 outcome and end code, the code it expected, whether it passed, its turns and
 its usage. The set's usage is the sum of its cases'.

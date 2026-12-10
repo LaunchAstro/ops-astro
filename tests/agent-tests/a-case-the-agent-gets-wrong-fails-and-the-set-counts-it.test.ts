@@ -101,7 +101,11 @@ it.each([
     ...SOL,
     cases: [{ ...hidden, replies, expect: { endCode } }, full],
   });
-  expect(results.cases[0]).toMatchObject({ passed: false, turns: replies.length + 1 });
+  expect(results.cases[0]).toMatchObject({
+    endCode: 'ANSWER_LOST',
+    passed: false,
+    turns: replies.length + 1,
+  });
   expect(results.cases[1]).toMatchObject({ passed: true, endCode: 'COMPLETED' });
   expect(results).toMatchObject({ passed: 1, failed: 1 });
 });
