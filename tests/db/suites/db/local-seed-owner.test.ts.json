@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "The documented local seed creates one repeatable made-up owner who can read the owner-only model offer, while the administrator, no-grant member and orphan login retain their refusals"
+}
