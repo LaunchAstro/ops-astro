@@ -6,11 +6,18 @@ import {
   at,
   entries,
   latch,
+  lease,
+  publish,
   receipt,
   serverUrl,
   useRegisterWorld,
   w,
 } from './c80-register-world.ts';
+import { doubles } from './c80-runner-doubles.ts';
+import {
+  correctionEffectId,
+  registerCorrectionEffect,
+} from '../../packages/core-commands/src/commands/live-correction-effect.ts';
 import { bound } from './c80-site-ports-bound.ts';
 import { MERGED, line } from './c80-site-provider.ts';
 import { runLivePublish } from '../../packages/core-commands/src/index.ts';
@@ -79,6 +86,49 @@ describe.skipIf(serverUrl === undefined)(
     });
   },
 );
+
+describe.skipIf(serverUrl === undefined)('a publish reconciled after a person was asked', () => {
+  it('a reconciled but unconfirmed publish keeps its person ask and is never sent again', async () => {
+    const id = await approved();
+    const timeout = doubles({
+      publish: (input) => {
+        timeout.seen.dispatched.push(input);
+        return Promise.resolve({ kind: 'unknown', code: 'PROVIDER_TIMEOUT' });
+      },
+    });
+    expect(await publish(id, timeout)).toMatchObject({ kind: 'recorded', state: 'unknown' });
+    expect((await receipt(id, 'publish'))['effect_operation_id']).toEqual({
+      observed: correctionEffectId(id, 'publish'),
+    });
+    expect(await entries(id)).toEqual([]);
+    const sent = (await receipt(id, 'publish'))['attempt_and_dispatch_token']?.observed;
+    expect(await publish(id, timeout)).toEqual({
+      kind: 'refused',
+      code: 'OUTCOME_UNKNOWN',
+      waitsOn: 'person',
+    });
+
+    const asked = await receipt(id, 'publish');
+    const receipts = await w.receiptsOf(id);
+    const correction = { id, taskId: lease.taskId };
+    const answer = { revision: 'rev-2', deploymentId: 'dep-2', dispatchToken: String(sent) };
+    expect(
+      await registerCorrectionEffect(w.world.db.app, at(id), correction, 'publish', answer),
+    ).toBe(true);
+    // Registered by hand, without the place its live check reads: the person ask still stands.
+    const later = doubles();
+    expect(await publish(id, later)).toEqual({
+      kind: 'refused',
+      code: 'OUTCOME_UNKNOWN',
+      waitsOn: 'person',
+    });
+    expect([timeout.seen.dispatched.length, later.seen.dispatched.length]).toEqual([1, 0]);
+    expect(await receipt(id, 'publish')).toEqual(asked);
+    expect(asked['waits_on']).toEqual({ observed: 'person' });
+    expect([await w.stateOf(id), await w.receiptsOf(id)]).toEqual(['unknown', receipts]);
+    expect((await entries(id)).map((entry) => entry.detail['dispatchToken'])).toEqual([sent]);
+  });
+});
 
 describe.skipIf(serverUrl === undefined)('the cap survives a late observation', () => {
   it('a deployment-less effect stays within its business, client and lease holder', async () => {
