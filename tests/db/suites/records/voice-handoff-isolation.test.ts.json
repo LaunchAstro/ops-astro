@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Operator handoff requires questionnaire manage at the client, refuses client logins and agents, and discloses no sibling or foreign business client."
+}
