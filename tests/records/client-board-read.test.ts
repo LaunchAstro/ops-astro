@@ -22,6 +22,7 @@ describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
   case1();
   case2();
   case3();
+  case4();
 });
 
 function case1(): void {
@@ -105,5 +106,32 @@ function case3(): void {
     expect(answer.body['clients']).toContainEqual(expect.objectContaining({ clientId: mine }));
     expect(answer.text).not.toContain('sourceId');
     expect(answer.text).not.toContain('externalIds');
+  });
+}
+
+// Uses #2950's public tag commands, so the board cannot pass on an empty projection.
+function case4(): void {
+  it('projects a real client tag by name and drops it after unlinking', async () => {
+    const client = await freshClient('Board tagged client');
+    const name = `Board priority ${randomUUID().slice(0, 6)}`;
+    const created = await send([
+      '/record/create',
+      { type: 'client_tag', clientRecordId: client.id, fields: { name } },
+    ]);
+    expect(outcome(created)).toEqual({ status: 200, code: 'ok' });
+    const tagRecordId = (created.body['detail'] as Record<string, unknown>)['recordId'];
+    const answer = await as('/client/board', {});
+    expect(outcome(answer)).toEqual({ status: 200, code: 'ok' });
+    expect(answer.body['clients']).toContainEqual(
+      expect.objectContaining({ clientId: client.id, tags: [name] }),
+    );
+    expect(outcome(await send(['/record/unlink', { recordId: client.id, tagRecordId }]))).toEqual({
+      status: 200,
+      code: 'ok',
+    });
+    const unlinked = await as('/client/board', {});
+    expect(unlinked.body['clients']).toContainEqual(
+      expect.objectContaining({ clientId: client.id, tags: [] }),
+    );
   });
 }

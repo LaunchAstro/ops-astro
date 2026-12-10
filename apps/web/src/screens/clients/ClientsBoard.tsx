@@ -4,7 +4,7 @@ import { BoardMachine } from '@launchastro/ui';
 import type {
   ClientBoardResult,
   ClientBoardRow,
-} from '../../../../../packages/core-wire/src/views-client-board.ts';
+} from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useRead } from '../../data/use-read.ts';
 import { tabRollupFloor } from '../../data/rollup-floor.ts';
