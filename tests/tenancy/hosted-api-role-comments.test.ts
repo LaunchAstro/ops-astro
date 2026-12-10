@@ -95,6 +95,27 @@ const PRESERVED_COMMENTS = [
   ],
 ];
 
+async function proveColumnCommentRefused(db: EmptyDatabase) {
+  const name = `comment_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+  const attempt = db.admin.transaction(async (execute) => {
+    await execute(
+      `${TABLE}; comment on column public.R_note.id is 'short-canary'`.replaceAll('R', name),
+    );
+    await execute('set local role anon');
+    const [row] = await execute<{
+      allowed: boolean;
+      comment: string;
+    }>(`select has_table_privilege(current_user, 'public.${name}_note', 'select') as allowed,
+        col_description('public.${name}_note'::regclass, 1) as comment`);
+    expect(row).toEqual({ allowed: false, comment: 'short-canary' });
+    await execute('reset role');
+    await execute(readFileSync(CHECK, 'utf8'));
+    throw new Error('the migration ran');
+  });
+  await expect(attempt).rejects.toThrow('unreviewed API-exposed comment');
+  await expect(attempt).rejects.not.toThrow('short-canary');
+}
+
 // eslint-disable-next-line max-lines-per-function -- one isolated hosted database's cases
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'comments on API-exposed objects',
@@ -122,24 +143,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
 
     it('proves a column comment is readable without table privileges, then refuses it without echoing it', async () => {
-      const name = `comment_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
-      const attempt = db.admin.transaction(async (execute) => {
-        await execute(
-          `${TABLE}; comment on column public.R_note.id is 'short-canary'`.replaceAll('R', name),
-        );
-        await execute('set local role anon');
-        const [row] = await execute<{
-          allowed: boolean;
-          comment: string;
-        }>(`select has_table_privilege(current_user, 'public.${name}_note', 'select') as allowed,
-        col_description('public.${name}_note'::regclass, 1) as comment`);
-        expect(row).toEqual({ allowed: false, comment: 'short-canary' });
-        await execute('reset role');
-        await execute(readFileSync(CHECK, 'utf8'));
-        throw new Error('the migration ran');
-      });
-      await expect(attempt).rejects.toThrow('unreviewed API-exposed comment');
-      await expect(attempt).rejects.not.toThrow('short-canary');
+      await proveColumnCommentRefused(db);
     });
 
     it.each(PRESERVED_COMMENTS)('preserves %s', async (_, plant) => {
