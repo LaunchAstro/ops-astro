@@ -74,6 +74,22 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
 
     it.each([
+      [
+        'a policy calling an invoker routine under the view owner',
+        `${PLANT}; create function R_s.hidden_read() returns boolean language sql
+           as 'select visible from public.R_secret limit 1';
+         alter policy read_secret on R_s.carrier using (R_s.hidden_read());
+         grant select on R_s.exposed to anon`,
+      ],
+      [
+        'a policy invoker routine reached through nested differently owned views',
+        `${PLANT}; create function R_s.hidden_read() returns boolean language sql
+           as 'select visible from public.R_secret limit 1';
+         alter policy read_secret on R_s.carrier using (R_s.hidden_read());
+         grant select on R_s.exposed to R;
+         create view R_s.outer_view as select id from R_s.exposed;
+         alter view R_s.outer_view owner to R; grant select on R_s.outer_view to anon`,
+      ],
       ['a PUBLIC view grant', `${PLANT}; grant select on R_s.exposed to public`],
       ['an authenticated view grant', `${PLANT}; grant select on R_s.exposed to authenticated`],
       ['a service-role view grant', `${PLANT}; grant select on R_s.exposed to service_role`],
