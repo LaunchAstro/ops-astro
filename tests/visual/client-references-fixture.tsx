@@ -11,11 +11,14 @@ import type {
   ReferenceSummary,
 } from '../../apps/web/src/screens/brand-voice/references/api.ts';
 
+const edge = new URLSearchParams(location.search).get('edge') === '1';
 const base: ReferenceSummary = {
   referenceId: 'example-a',
   clientId: 'made-up-client',
-  originalName: 'Writing examples.pdf',
-  type: 'application/pdf',
+  originalName: edge ? `${'r'.repeat(245)}.docx` : 'Writing examples.pdf',
+  type: edge
+    ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+    : 'application/pdf',
   byteCount: 2048,
   status: 'ready',
   uploadedBy: 'made-up-person',
@@ -24,7 +27,7 @@ const base: ReferenceSummary = {
   kind: 'writing',
   direction: 'keep',
   currentFit: 'current',
-  likes: 'Direct language and a welcoming tone.',
+  likes: edge ? `https://example.test/${'a'.repeat(240)}` : 'Direct language and a welcoming tone.',
   dislikes: 'Long introductions.',
   desiredChanges: 'Use shorter headings.',
 };
