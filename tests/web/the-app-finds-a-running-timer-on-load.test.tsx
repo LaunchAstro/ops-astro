@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, it } from 'vitest';
+import { pathTo } from '../../apps/web/src/routes.ts';
 import { draftApp, tick, type Sent } from './projects-draft-app-support.tsx';
+import { task } from './task-page-stub.tsx';
 
 const TASK = '11111111-1111-4111-8111-111111111111';
 const ENTRY = '22222222-2222-4222-8222-222222222222';
@@ -125,4 +127,64 @@ it('a Stop refused after a live grant loss stays unavailable after dismissing th
   await app.rebindTransport();
   await tick();
   expect(app.view.find('.appbar__timer')?.textContent).toContain('Stop');
+});
+
+async function readableTimer(write: boolean) {
+  const api = server(write);
+  const app = await draftApp({
+    path: pathTo('agency:task-detail', { key: 'Readable-timer' }),
+    reply: (request) =>
+      request.path === '/task/read'
+        ? Promise.resolve(
+            json({
+              ok: true,
+              task: task({
+                id: TASK,
+                key: 'Readable-timer',
+                time: {
+                  entries: [],
+                  totalMinutes: 0,
+                  running: { entryId: ENTRY, startedAt: START },
+                },
+              }),
+            }),
+          )
+        : api.reply(request),
+  });
+  await tick();
+  return { ...app, state: api.state };
+}
+
+it('a readable task keeps its clock and explains why Stop is absent without time write', async () => {
+  const app = await readableTimer(false);
+  expect(app.view.find('[data-time-running-clock]')).not.toBeNull();
+  expect(app.view.find('.ttime__timer [data-timer]')).toBeNull();
+  expect(app.view.find('.ttime__timer')?.textContent).toContain(
+    'You no longer have permission to stop this timer.',
+  );
+  expect(app.sent.filter((one) => one.path === '/time/stop')).toHaveLength(0);
+});
+
+it('the task page keeps a refused Stop unavailable after dismissal until permission returns', async () => {
+  const app = await readableTimer(true);
+  expect(app.view.find('.ttime__timer [data-timer]')?.textContent).toContain('Stop');
+  app.state.write = false;
+  await app.view.click('.ttime__timer [data-timer]');
+  await tick();
+  expect(app.view.find('.ttime__timer [data-timer]')).toBeNull();
+  expect(app.view.find('.ttime__timer')?.textContent).toContain(
+    'You no longer have permission to stop this timer.',
+  );
+  await app.view.click('[data-task-timer-notice] button:last-child');
+  expect(app.view.find('.ttime__timer [data-timer]')).toBeNull();
+  expect(app.view.find('[data-time-running-clock]')).not.toBeNull();
+  expect(app.view.find('[data-task-timer-retry]')).toBeNull();
+  expect(app.sent.filter((one) => one.path === '/time/stop')).toHaveLength(1);
+  await app.rebindTransport();
+  await tick();
+  expect(app.view.find('.ttime__timer [data-timer]')).toBeNull();
+  app.state.write = true;
+  await app.rebindTransport();
+  await tick();
+  expect(app.view.find('.ttime__timer [data-timer]')?.textContent).toContain('Stop');
 });
