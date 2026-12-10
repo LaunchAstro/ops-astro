@@ -10,10 +10,16 @@ import { WebsiteForm } from '../../apps/web/src/screens/website-onboarding/Websi
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-definition.ts';
 import { websiteReadiness } from '../../packages/core-records/src/voice/website-rules.ts';
 import type { VoiceAnswers } from '../../packages/core-records/src/voice/rules.ts';
+import type { WebsiteOffer } from '../../apps/web/src/screens/website-onboarding/model.ts';
 import { mount } from '../surfaces/mount.tsx';
 
 afterEach(() => sessionStorage.clear());
-function world(writes: boolean, answers: VoiceAnswers = {}, offline = false) {
+function world(
+  writes: boolean,
+  answers: VoiceAnswers = {},
+  offline = false,
+  offers: Readonly<Record<string, WebsiteOffer>> = {},
+) {
   const calls: unknown[] = [];
   const client = new OperationsClient({
     origin: '',
@@ -37,7 +43,7 @@ function world(writes: boolean, answers: VoiceAnswers = {}, offline = false) {
           version: WEBSITE_V1.version,
           archived: false,
           answers,
-          offers: {},
+          offers,
           submissions: [],
         }}
         writes={writes}
@@ -63,6 +69,27 @@ const READY = Object.fromEntries(
     },
   ]),
 );
+
+it('keeps an accepted source through section navigation and browser reload until the answer changes', async () => {
+  const phone = q('w-facts-phone').code;
+  const value = { main: '07 5555 0101', followup: '', note: '' };
+  const w = world(true, {}, false, {
+    [phone]: { code: phone, value, text: value.main, from: ['brand_voice'] },
+  });
+  let page = await mount(w.page);
+  await page.click('[data-website-section="facts"] button');
+  await page.click('[data-website-offer] button');
+  expect(page.text()).toContain('Filled from your brand voice answer.');
+  await page.click('[data-website-back] button');
+  await page.click('[data-website-section="facts"] button');
+  expect(page.text()).toContain('Filled from your brand voice answer.');
+  await page.unmount();
+  page = await mount(world(true, { [phone]: value }).page);
+  await page.click('[data-website-section="facts"] button');
+  expect(page.text()).toContain('Filled from your brand voice answer.');
+  await page.type(`[data-question="${phone}"] input`, '07 5555 0102');
+  expect(page.text()).not.toContain('Filled from your brand voice answer.');
+});
 
 it('retries a lost submit with the same operation identity and website form', async () => {
   const w = world(true, READY, true);
