@@ -334,15 +334,15 @@ async function plantMapReadModels(map: string, ticket: string, own: string): Pro
     [w.alpha, map, ticket],
   );
   await w.db.admin.execute(
+    `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id)
+     values ($1, gen_random_uuid(), 'blocks', $2, $3)`,
+    [w.alpha, ticket, own],
+  );
+  await w.db.admin.execute(
     `insert into map_frontier (business_id, id, map_id, ticket_id, position)
      values ($1, gen_random_uuid(), $2, $3, 1), ($1, gen_random_uuid(), $2, $4, 2)
      on conflict (business_id, map_id, ticket_id) do update set position = excluded.position`,
     [w.alpha, map, ticket, own],
-  );
-  await w.db.admin.execute(
-    `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id)
-     values ($1, gen_random_uuid(), 'blocks', $2, $3)`,
-    [w.alpha, ticket, own],
   );
 }
 
