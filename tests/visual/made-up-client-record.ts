@@ -151,6 +151,13 @@ export const CLIENT_READS: {
   },
   'record.get': HARBOUR_RECORD,
   'service.list': { ok: true, services: [SEO, WEBSITES] },
-  'client_tag.list': { ok: true, tags: [ALLIED_HEALTH, RETAINER] },
+  'client_tag.list': {
+    ok: true,
+    canManage: true,
+    tags: [
+      { ...ALLIED_HEALTH, revision: 1 },
+      { ...RETAINER, revision: 1 },
+    ],
+  },
   'questionnaire.get': HARBOUR_VOICE,
 };

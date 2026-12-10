@@ -389,6 +389,10 @@ vi.mock('../../packages/core-commands/src/commands/access-write.ts', async (orig
   grantOnAccess: recorder('grantOnAccess'),
   grantPresetOnAccess: recorder('grantPresetOnAccess'),
 }));
+vi.mock('../../packages/core-commands/src/commands/client-tag-handlers.ts', async (original) => ({
+  ...(await original<object>()),
+  manageClientTag: recorder('manageClientTag'),
+}));
 vi.mock('../../packages/core-commands/src/commands/record-create.ts', async (original) => ({
   ...(await original<object>()),
   createRecord: recorder('createRecord'),
@@ -641,6 +645,8 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'access.grant_preset': ['holderId'],
   'access.revoke': ['grantId'],
   'client.create': [],
+  'client_tag.rename': ['tagRecordId'],
+  'client_tag.delete': ['tagRecordId'],
   'record.create': ['clientRecordId'],
   'onboarding.start': ['clientId'],
   'onboarding.step_result': ['recordId'],
@@ -810,7 +816,9 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'client_login.invite',
   'client_login.resend',
   'client_login.revoke',
+  'client_tag.delete',
   'client_tag.list',
+  'client_tag.rename',
   'connection.fleet',
   'connection.graduation',
   'connection.signal',
@@ -1249,6 +1257,14 @@ const REQUESTS: readonly CommandRequest[] = [
     project: 'project',
     pages: [],
   },
+  {
+    command: 'client_tag.rename',
+    operationId: 'op',
+    tagRecordId: 'tag',
+    name: 'Renamed',
+    expectedRevision: 1,
+  },
+  { command: 'client_tag.delete', operationId: 'op', tagRecordId: 'tag', expectedRevision: 1 },
   { command: 'client.archive', operationId: 'op', clientId: 'client' },
   { command: 'client.unarchive', operationId: 'op', clientId: 'client' },
   {
@@ -1586,6 +1602,8 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'operations.record_gate_item': ['recordGateItem', 'request'],
   'operations.change_installation_mode': ['changeInstallationMode', 'request'],
   'client.create': ['createClientRecord', 'request'],
+  'client_tag.rename': ['manageClientTag', 'request'],
+  'client_tag.delete': ['manageClientTag', 'request'],
   'record.create': ['createRecord', 'request'],
   'onboarding.start': ['startOnboarding', 'request'],
   'onboarding.step_result': ['recordStepResult', 'request'],

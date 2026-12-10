@@ -17,10 +17,14 @@ import {
   addClientTag,
   addClientTagNamed,
   removeClientTag,
+  changeClientTag,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
+import type { CommandRefusal } from './refusal.ts';
+import type { Handler } from './handler-types.ts';
+import { clientTagManagementLost } from './client-tag-authority.ts';
 import type { ContactCaller } from './contact-handlers.ts';
 
 // A tag name is one line with no control character, as a task tag's (0081),
@@ -55,6 +59,7 @@ export async function createClientTag(
   tx: TenantQuery,
   caller: ContactCaller,
   request: { readonly clientRecordId?: unknown; readonly fields?: unknown },
+  authoriseCreate?: () => Promise<CommandRefusal | undefined>,
 ): Promise<HandlerOutcome> {
   if (typeof request.clientRecordId !== 'string') {
     return refused(refuseNotFound(['clientRecordId']));
@@ -62,14 +67,17 @@ export async function createClientTag(
   const name = tagNameOf(request.fields);
   if (name === null) return refused(BAD_NAME);
   const clientId = request.clientRecordId.toLowerCase();
-  const done = await addClientTagNamed(tx, { clientId, ...caller }, name);
+  const done = await addClientTagNamed(tx, { clientId, ...caller }, name, authoriseCreate);
   if (!done.ok) return refused(done.refusal);
-  return applied(clientId, null, {
-    recordId: done.tagId,
-    clientRecordId: clientId,
-    made: done.made,
-    linked: done.linked,
-  });
+  return {
+    ...applied(clientId, null, {
+      recordId: done.tagId,
+      clientRecordId: clientId,
+      made: done.made,
+      linked: done.linked,
+    }),
+    ...(done.made && authoriseCreate !== undefined ? { lastCheck: authoriseCreate } : {}),
+  };
 }
 
 interface TagBody {
@@ -114,3 +122,33 @@ export async function unlinkClientTag(
     removed: done.changed,
   });
 }
+
+/** The vocabulary commands are person-only, business-wide writes on the tag itself. */
+export const manageClientTag: Handler<'client_tag.rename' | 'client_tag.delete'> = async (
+  tx,
+  context,
+  request,
+) => {
+  const lost = () => clientTagManagementLost(tx, context.session);
+  const denied = await lost();
+  if (denied !== undefined) return refused(denied);
+  const name = request.command === 'client_tag.rename' ? tagNameOf({ name: request.name }) : null;
+  if (request.command === 'client_tag.rename' && name === null) return refused(BAD_NAME);
+  const tagId = request.tagRecordId.toLowerCase();
+  const changed = await changeClientTag(tx, {
+    tagId,
+    expectedRevision: request.expectedRevision,
+    name,
+  });
+  if (!changed.ok) return refused(changed.refusal);
+  return {
+    ...applied(tagId, changed.newRevision, {
+      tagRecordId: tagId,
+      oldRevision: changed.oldRevision,
+      newRevision: changed.newRevision,
+      clientRecordIds: changed.clientRecordIds,
+    }),
+    carried: changed.clientRecordIds.map((recordId) => ({ recordId })),
+    lastCheck: lost,
+  };
+};
