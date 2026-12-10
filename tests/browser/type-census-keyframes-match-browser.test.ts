@@ -45,6 +45,11 @@ it.each([
       encoding: 'utf8',
     });
     expect(result.status, `${name}: ${result.stderr}`).toBe(status);
+    if (name === 'escaped frame') {
+      expect(result.stderr).toContain('font-size: 99px');
+      expect(result.stderr).toContain('font-weight: 900');
+      expect(result.stderr).toContain('letter-spacing: 9px');
+    }
   } finally {
     await browser.close();
     rmSync(scratch, { recursive: true, force: true });
