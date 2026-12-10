@@ -36,8 +36,8 @@ import type {
   TaskLedgerView,
 } from '../../../../packages/core-wire/src/index.ts';
 import { pathTo } from '../routes.ts';
-import type { Settlement } from '../records/use-command.ts';
-import { usePaneSay, wordsOf, type HeldWords, type PaneSay } from './pane-words.ts';
+import type { Failure, Settlement } from '../records/use-command.ts';
+import { usePaneSay, wordsOf, type HeldWords, type PaneSay, type PaneWords } from './pane-words.ts';
 import { useStepUpHold } from './step-up-hold.ts';
 import { useMoneyCommand, type StepUpAsk } from '../records/use-money-command.ts';
 import { closedNote, refusesRecipient, type DecisionNote } from './gate-controls.tsx';
@@ -104,24 +104,38 @@ export interface AgentControls extends StopControls, UnknownControls {
   readonly stepUp: StepUpAsk | null;
 }
 
+/** A decision's answer that closes the task's decide controls, not one about the recipient chosen. */
+const closesDecide = (
+  settlement: Settlement,
+): settlement is Failure & { readonly kind: 'closed' } =>
+  settlement.kind === 'closed' && !refusesRecipient(settlement);
+
 /**
  * A write begins, and its answer settles: said only if no later write has
- * begun (`pane-words.ts`), then the task is read again.
+ * begun (`pane-words.ts`), then the task is read again. A decision's words say
+ * whether they closed the decide controls.
  */
 function settler(
   words: PaneSay,
-  hold: (settled: Settlement, decision?: boolean) => void,
+  hold: (decision: boolean) => (settled: Settlement) => void,
   onChanged: () => void,
 ) {
   return (decision = false) => {
     const write = words.begin();
+    const told = hold(decision);
     return (settlement: Settlement): void => {
-      hold(settlement, decision);
-      words.say(write, wordsOf(settlement));
+      told(settlement);
+      const said = wordsOf(settlement);
+      const closes = closesDecide(settlement);
+      words.say(write, decision && said !== null ? { ...said, closes } : said);
       onChanged();
     };
   };
 }
+
+/** The words drawn: once the decide controls close, a decision's refusal only if it closed them. */
+const drawn = (words: PaneSay, note: DecisionNote | null): PaneWords | null =>
+  words.said?.closes === false && note?.closed === true ? null : words.said;
 
 /** The pane's controls on the real commands, each ending in a reread. */
 function useAgentControls(props: AgentSectionProps): AgentControls {
@@ -142,8 +156,14 @@ function useAgentControls(props: AgentSectionProps): AgentControls {
           note: `Decided from the Agent pane (${decision}).`,
           ...(recipientPersonId === undefined ? {} : { recipientPersonId }),
         }),
-      (settlement) => {
-        if (settlement.kind === 'closed' && !refusesRecipient(settlement)) {
+      (settlement, withdrawn) => {
+        // Withdrawn as the decide controls closed: nothing is drawn of it, and
+        // an answer that may have stored it reads the task again.
+        if (withdrawn) {
+          if (settlement.kind === 'ok' || settlement.kind === 'unknown') props.onChanged();
+          return;
+        }
+        if (closesDecide(settlement)) {
           props.onDecided(closedNote(props.proposals, gate.gateId, settlement.because));
         }
         settle(settlement);
@@ -164,7 +184,7 @@ function useAgentControls(props: AgentSectionProps): AgentControls {
   };
   const send = (call: Call): void => run(call, settled());
   const acts = { ...unknownControls(props, busy, send), ...stopControls(props, busy, send) };
-  const { refusal = null, awaiting = null, stopAwaiting = null } = words.said ?? {};
+  const { refusal = null, awaiting = null, stopAwaiting = null } = drawn(words, props.note) ?? {};
   return { busy, refusal, decide, cancel, awaiting, stopAwaiting, stepUp, ...acts };
 }
 

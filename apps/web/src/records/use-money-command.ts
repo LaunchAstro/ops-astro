@@ -21,7 +21,9 @@
 // new write replaced before the new sign-in's client landed.
 //
 // A write withdrawn while it is still in flight stays withdrawn: its answer,
-// when it comes, opens no prompt and leaves no refusal drawn.
+// when it comes, opens no prompt and clears the command's failure. It still
+// goes to `then`, told it was withdrawn, since the owner may have bookkeeping
+// to settle; what it draws of a withdrawn write is the owner's to leave out.
 
 import { createContext, useContext, useEffect, useRef, useState, type RefObject } from 'react';
 import type { CallResult, OperationsClient } from '../operations/client.ts';
@@ -52,13 +54,15 @@ export interface StepUpAsk {
 export type MoneyCommand = Omit<Command, 'run'> & {
   readonly run: <T>(
     work: (client: OperationsClient) => Promise<CallResult<T>>,
-    then?: (settlement: Settlement<T>) => void,
+    /** Every answer, `withdrawn` once `withdraw` dropped the write it answers. */
+    then?: (settlement: Settlement<T>, withdrawn: boolean) => void,
   ) => void;
   /** The step-up prompt, or null when nothing waits on a code. */
   readonly stepUp: StepUpAsk | null;
   /**
    * Drops the held write: the prompt closes, a code that passed sends nothing,
-   * and a write still in flight opens no prompt and leaves no refusal.
+   * and a write still in flight opens no prompt; its answer reaches `then`
+   * marked withdrawn.
    */
   readonly withdraw: () => void;
 };
@@ -180,7 +184,7 @@ export function useMoneyCommand(client: OperationsClient): MoneyCommand {
   const run: MoneyCommand['run'] = (work, then) => {
     prompt.withdraw();
     const mine = withdrawn.current;
-    // The first answer and a step-up's resend alike: once withdrawn, it draws nothing.
+    // The first answer and a step-up's resend alike: once withdrawn, it opens no prompt.
     const kept = (): boolean => {
       if (withdrawn.current === mine) return true;
       latest.current.command.reset();
@@ -190,8 +194,7 @@ export function useMoneyCommand(client: OperationsClient): MoneyCommand {
       latest.current.command.run(
         () => work(to),
         (settlement) => {
-          kept();
-          then?.(settlement);
+          then?.(settlement, !kept());
         },
       );
     };
@@ -199,10 +202,11 @@ export function useMoneyCommand(client: OperationsClient): MoneyCommand {
       () => work(latest.current.client),
       (settlement) => {
         const refusal = settlement.kind === 'failed' ? settlement.refusal : null;
-        if (kept() && refusal?.code === 'STEP_UP_REQUIRED') {
+        const dropped = !kept();
+        if (!dropped && refusal?.code === 'STEP_UP_REQUIRED') {
           prompt.hold?.(send, refusal.names);
         }
-        then?.(settlement);
+        then?.(settlement, dropped);
       },
     );
   };
