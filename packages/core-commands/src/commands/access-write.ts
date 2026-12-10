@@ -35,6 +35,7 @@ import {
   isGrantableKey,
   SELF_SCOPED_COLLECTIONS,
 } from '../../../core-wire/src/index.ts';
+import { finishClientCreation } from './client-create-lifecycle.ts';
 import { lockAccessAsManager } from './authority-controls.ts';
 import type { CommandContext } from './context.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
@@ -76,7 +77,7 @@ export async function createClientRecord(
   if (trimmed.length === 0 || trimmed.length > CLIENT_NAME_MOST) return invalid('name');
   const made = await createClient(tx, trimmed, context.session.actorId);
   if (!made.ok) return refused(made.refusal);
-  return applied(made.value, null, { clientId: made.value });
+  return await finishClientCreation(tx, context, request, made.value);
 }
 
 export async function grantOnAccess(
