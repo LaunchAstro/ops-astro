@@ -1,17 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useState, type ReactElement } from 'react';
 import type { OperationsClient } from '../../operations/client.ts';
-import { isLead, leadAge, LeadRows } from './lead-rows.tsx';
+import { isLead, leadAge, LeadRows, type LeadRow } from './lead-rows.tsx';
 import { EMPTY_LEAD_FACETS, LeadFilters, leadReading, type LeadFacets } from './lead-filters.tsx';
 
-export interface LeadRow {
-  readonly clientId: string;
-  readonly name: string;
-  readonly industry: string | null;
-  readonly lifecycle: string | null;
-  readonly mainContact: string | null;
-  readonly createdAt: string;
-}
+export type { LeadRow } from './lead-rows.tsx';
 export interface LeadsProps {
   readonly rows: readonly LeadRow[];
   readonly client: OperationsClient;
