@@ -282,7 +282,12 @@ refresh token kept, the trade sets `ops-astro-session-r-<id>` (`id` a digest
 of the provider session) with no `Max-Age`, so closing the browser drops it,
 and answers `{ ok: true, session, renewable: true, expiresAt, idleEndsAt }`;
 with none, it sets today's cookie. The door serves that cookie by the idle
-rule (`ops.session_refusal`) and keeps it when its token's `exp` passes.
+rule (`ops.session_refusal`) and keeps it when its token's `exp` passes. A
+session already renewing trades a live token past the 12 hours too (a
+step-up's, late in a long day), judged by the idle rule; any other token past
+them is `AUTH_SESSION_EXPIRED` 401 as before. `/api/session/end` with a
+renewable cookie ends its session in every business, even when its token has
+expired, so no copy of the cookie renews after a sign-out the door refused.
 
 `POST /api/b/<key>/account/sessions/renew`, with the renewable cookie, its
 session header and the CSRF header, takes `{}` or `{ inputSecondsAgo }`
@@ -290,11 +295,13 @@ session header and the CSRF header, takes `{}` or `{ inputSecondsAgo }`
 answers `{ ok: true, expiresAt, idleEndsAt }`. The cookie's token must be the
 session's current one or the one before it. The current one is renewed at the
 provider once it has under 15 minutes left, and the new token set as the
-cookie; the one before gets the current token back. Any older token is
+cookie; the one before gets the current token back, or no cookie when a
+step-up's traded token replaced it. Any older token is
 `AUTH_SESSION_EXPIRED` 401 and ends nothing. The renewal resolves the login as
 the door does, before asking the provider and again after; a session idle
-past the limit, or whose refresh token the provider refuses, is ended in every
-business. A provider that does not answer is 503 and changes nothing.
+past the limit, or whose refresh token the provider refuses (a 400), is ended
+in every business. A provider that does not answer, or answers any other
+status (a rate limit, a refused project key), is 503 and changes nothing.
 
 Nothing else reaches identity. Not a body field, not a host or forwarded
 header, not an `apikey`, not a query parameter. A request carrying `actorId` or

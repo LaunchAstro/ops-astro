@@ -15,7 +15,10 @@ import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import {
   adopt,
+  type BusinessId,
+  digestOf,
   EXPIRED_FIXES,
+  endRenewal,
   holdRenewal,
   isBusinessId,
   keepVerified,
@@ -94,6 +97,7 @@ export async function adoptAtTrade(
   presented: VerifiedSubject,
   bearer: string,
   asked: { readonly businessKey: string; readonly refreshToken?: string },
+  onlyAdopted = false,
 ): Promise<
   | { readonly id: string; readonly expiresAt: number; readonly idleEndsAt: number }
   | CommandRefusal
@@ -107,7 +111,9 @@ export async function adoptAtTrade(
   return await options.database.withBusiness(businessId, async (tx) => {
     const standing = await resolveLogin(tx, presented);
     if (isCommandRefusal(standing)) return standing;
-    const adopted = await adopt(tx, sessionId, presented.subject, bearer, asked.refreshToken);
+    if (onlyAdopted && (await holdRenewal(tx, sessionId))?.adopted !== true) return;
+    const refreshToken = onlyAdopted ? undefined : asked.refreshToken;
+    const adopted = await adopt(tx, sessionId, presented.subject, bearer, refreshToken);
     if (adopted === undefined) return;
     return { id, expiresAt: expiryOf(bearer), idleEndsAt: adopted.idleEndsAt };
   });
@@ -196,12 +202,13 @@ export async function renewableTrade(
   options: RenewalRoute,
   presented: VerifiedSubject,
   bearer: string,
+  onlyAdopted = false,
 ): Promise<Response | undefined> {
   const asked = await renewalAsked(context);
   if (asked === 'invalid')
     return refuse(context, refuseCommand('COMMAND_BODY_INVALID', [], [OBJECT]));
   if (asked === undefined) return undefined;
-  const adopted = await adoptAtTrade(options, presented, bearer, asked);
+  const adopted = await adoptAtTrade(options, presented, bearer, asked, onlyAdopted);
   if (adopted === undefined) return undefined;
   if (isCommandRefusal(adopted)) return refuse(context, adopted);
   setCookie(context, renewableCookieNameFor(adopted.id), bearer, SESSION_COOKIE_OPTIONS);
@@ -215,4 +222,43 @@ export async function renewableTrade(
     },
     200,
   );
+}
+
+/**
+ * A trade whose bearer the door's verifier found past the 12 hours from its
+ * first sign-in (a step-up late in a long day). A session already adopted for
+ * renewal has no such limit: its bearer, still live, trades by the idle rule
+ * as any other renewable one. Any other answers undefined, and the 12 hours stand.
+ */
+export async function lateRenewableTrade(
+  context: Context,
+  options: RenewalRoute,
+  bearer: string,
+): Promise<Response | undefined> {
+  if (options.renewal === undefined) return undefined;
+  const presented = await options.renewal.verify(bearer);
+  if (typeof presented !== 'object') return undefined;
+  if (expiryOf(bearer) <= Math.floor(Date.now() / 1000)) return undefined;
+  return await renewableTrade(context, options, presented, bearer, true);
+}
+
+/** The nil id: it names no business; the renewal rows and session endings hold none. */
+const NO_BUSINESS = '00000000-0000-0000-0000-000000000000' as BusinessId;
+
+/**
+ * The page gives a renewable cookie back (`/api/session/end`): its session
+ * ends for good, in every business, however old its token. A sign-out the door
+ * refused for an expired token comes here, and no copy of the cookie may renew
+ * after it. A token naming no kept session of its subject ends nothing.
+ */
+export async function endGivenBack(options: RenewalRoute, token: string): Promise<void> {
+  if (options.renewal === undefined) return;
+  const presented = await options.renewal.verify(token);
+  if (typeof presented !== 'object' || presented.sessionId === undefined) return;
+  const { sessionId, subject } = presented;
+  await options.database.withBusiness(NO_BUSINESS, async (tx) => {
+    const held = await holdRenewal(tx, sessionId);
+    if (held?.subjectDigest !== digestOf(subject)) return;
+    await endRenewal(tx, sessionId);
+  });
 }

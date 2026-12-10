@@ -177,7 +177,7 @@ async function renewIn(
   const standing = await standingOf(tx, presented, 'required');
   if (isCommandRefusal(standing)) return { refused: standing };
   if (ago !== undefined) await recordInput(tx, sessionId, ago);
-  if (previous) return await answer(tx, sessionId, held.currentAccess);
+  if (previous) return await answer(tx, sessionId, handedOver(held));
   if (expiryOf(held.currentAccess) - (await clock(tx)) > ROTATE_WITHIN_SECONDS) {
     return await answer(tx, sessionId);
   }
@@ -228,7 +228,7 @@ async function settleIn(
     if (isCommandRefusal(standing)) return { refused: standing };
     const digest = digestOf(token);
     if (digest === held.currentDigest) return await answer(tx, held.sessionId);
-    if (digest === held.previousDigest) return await answer(tx, held.sessionId, held.currentAccess);
+    if (digest === held.previousDigest) return await answer(tx, held.sessionId, handedOver(held));
     return { refused: expired() };
   }
   if (minted === undefined) {
@@ -240,6 +240,13 @@ async function settleIn(
   await rotate(tx, held.sessionId, minted.value);
   return await answer(tx, held.sessionId, minted.value.accessToken);
 }
+
+/**
+ * What the token before the current one is handed: the current token, or
+ * nothing when a step-up's trade replaced it (that browser holds the new one).
+ */
+const handedOver = (held: Renewal): string | undefined =>
+  held.handsOver ? held.currentAccess : undefined;
 
 /** What the renewal answers: the cookie to set, when it changes, and the session's times. */
 async function answer(tx: TenantQuery, sessionId: string, cookie?: string): Promise<Renewed> {

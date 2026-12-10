@@ -142,7 +142,12 @@ import {
 } from './answers.ts';
 import { mountSignInRoutes } from './sign-in-routes.ts';
 import { mountRenewal } from './auth/renewal.ts';
-import { renewableTrade, type RenewalOptions } from './auth/renewal-custody.ts';
+import {
+  endGivenBack,
+  lateRenewableTrade,
+  renewableTrade,
+  type RenewalOptions,
+} from './auth/renewal-custody.ts';
 
 /**
  * A read, run under the same tenancy wrapper and the same grant path:
@@ -417,7 +422,10 @@ export function createApi(options: ApiOptions): Hono {
     const presented = token === undefined ? undefined : await options.verify(context.req);
     if (presented === 'unavailable') return unavailable(context);
     if (presented === 'expired') {
-      return refuse(context, refuseCommand('AUTH_SESSION_EXPIRED', [], EXPIRED_FIXES));
+      // Past the 12 hours: only a session already renewing trades, by its idle rule.
+      const late =
+        token === undefined ? undefined : await lateRenewableTrade(context, options, token);
+      return late ?? refuse(context, refuseCommand('AUTH_SESSION_EXPIRED', [], EXPIRED_FIXES));
     }
     // Only a verified subject is traded for a cookie: every other verdict is refused.
     if (token === undefined || typeof presented !== 'object' || presented === null) {
@@ -437,7 +445,7 @@ export function createApi(options: ApiOptions): Hono {
     setCookie(context, cookieNameFor(session), token, { ...SESSION_COOKIE_OPTIONS, maxAge });
     return context.json({ ok: true, session }, 200);
   });
-  api.post(`${SESSION_PATH}/end`, (context) => {
+  api.post(`${SESSION_PATH}/end`, async (context) => {
     if (!fromOwnPages(context.req)) return refuse(context, CROSS_SITE());
     // Only the named sign-in's cookie: a late answer cannot end any other.
     const session = namedSession(context.req);
@@ -445,6 +453,9 @@ export function createApi(options: ApiOptions): Hono {
       deleteCookie(context, cookieNameFor(session), SESSION_COOKIE_OPTIONS);
       if (carriesRenewable(context.req, session)) {
         deleteCookie(context, renewableCookieNameFor(session), SESSION_COOKIE_OPTIONS);
+        // A renewable cookie given back ends its session, even one whose token expired.
+        const given = namedCookieOf(context.req);
+        if (given?.renewable === true) await endGivenBack(options, given.token);
       }
     }
     return context.json({ ok: true }, 200);

@@ -8,8 +8,10 @@
 -- unchanged). `refresh_token` is the provider's live one for the session;
 -- `current_access` is the access token the browser's renewable cookie holds,
 -- `current_digest` its sha256, `previous_digest` the one it replaced (a lost
--- answer or a second tab gets the current token back) and `pending_digest` a
--- token a factor verify minted that the page has not yet traded. The provider
+-- answer or a second tab gets the current token back, unless `hands_over` is
+-- false: a step-up's token the page traded replaced it, and that proof is not
+-- handed to a cookie that did not give the code) and `pending_digest` a token a
+-- factor verify minted that the page has not yet traded. The provider
 -- keeps the same refresh tokens in its own schema of this database, so the row
 -- holds nothing a reader of the database could not already read there.
 --
@@ -25,6 +27,7 @@ create table ops.session_renewals (
   current_digest text not null check (current_digest ~ '^[0-9a-f]{64}$'),
   previous_digest text check (previous_digest ~ '^[0-9a-f]{64}$'),
   pending_digest text check (pending_digest ~ '^[0-9a-f]{64}$'),
+  hands_over boolean not null default true,
   adopted boolean not null default false,
   active_at timestamptz not null default clock_timestamp(),
   created_at timestamptz not null default clock_timestamp()

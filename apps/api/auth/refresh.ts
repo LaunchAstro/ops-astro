@@ -14,10 +14,10 @@ type Json = Readonly<Record<string, unknown>>;
 /**
  * GoTrue's refresh grant: the kept refresh token for the session's next pair.
  * The same fixed destination, no redirect, time and size limits as the factor
- * calls, and no bearer: the
- * refresh token is the credential, sent in the body and nowhere else. A 4xx is
- * the provider refusing the token (a revoked session), anything else unshaped
- * is a fault; the answer's own words go nowhere.
+ * calls, and no bearer: the refresh token is the credential, sent in the body
+ * and nowhere else. A 400 is the provider refusing the token (a revoked or
+ * spent session); any other answer unshaped is a fault, which ends nothing.
+ * The answer's own words go nowhere.
  */
 export function createGoTrueRefresh(
   options: GoTrueFactorOptions,
@@ -49,7 +49,9 @@ export function createGoTrueRefresh(
     }
     const read = await readBounded(response, maxBytes, timeoutMs);
     if ('fault' in read) return { ok: false, fault: read.fault };
-    if (response.status >= 400 && response.status < 500) return { ok: false, fault: 'refused' };
+    // Only 400 says the refresh token is spent or unknown; a rate limit or a
+    // refused project key (429, 401, 403) ends no session: no answer to judge.
+    if (response.status === 400) return { ok: false, fault: 'refused' };
     if (!response.ok) return { ok: false, fault: 'unreachable' };
     let parsed: unknown;
     try {
