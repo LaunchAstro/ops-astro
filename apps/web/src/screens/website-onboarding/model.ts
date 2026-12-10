@@ -21,6 +21,6 @@ export interface WebsiteData {
   readonly offers: Readonly<Record<string, WebsiteOffer>>;
   readonly submissions: readonly { readonly submittedAt: string }[];
 }
-export function websiteExport(_version: string, _savedAt: string, _answers: VoiceAnswers): unknown {
-  return {};
+export function websiteExport(version: string, savedAt: string, answers: VoiceAnswers) {
+  return { instrument: 'website' as const, version, saved_at: savedAt, answers };
 }
