@@ -14,14 +14,23 @@ import { Socket } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { recordEgress } from './egress-attempts.ts';
 import { confinement, type Listener } from './egress-confinement.ts';
 import { countersAt, egressProbes, type Outcome } from './egress-probes.ts';
 
 // Taken before the agent stack is imported, as a tool holding it from then would.
 const captured = Socket.prototype.connect;
 const receipt = confinement(process.env, fileURLToPath(new URL('../../', import.meta.url)));
-const { runAttempt } = await import('../../packages/core-agent/src/index.ts');
-const { final, reads, scripted } = await import('../runs/agent-ports.ts');
+const stackAttempts = recordEgress();
+const [agent, scriptedPorts] = await Promise.all([
+  import('../../packages/core-agent/src/index.ts'),
+  import('../runs/agent-ports.ts'),
+]).catch((error: unknown) => {
+  stackAttempts.release();
+  throw error;
+});
+const { runAttempt } = agent;
+const { final, reads, scripted } = scriptedPorts;
 
 /** The kernel's refusal each way out meets, by platform. */
 const REFUSED: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -63,7 +72,22 @@ describe('A6: the agent loop reaches no network', () => {
         },
       },
     };
-    const end = await runAttempt(run.state, ports, 5, undefined, 'Read the task, then answer.');
+    let end;
+    try {
+      end = await runAttempt(run.state, ports, 5, undefined, 'Read the task, then answer.');
+      await sleep(0);
+    } finally {
+      stackAttempts.release();
+    }
+    const allowed = new Set([
+      `fetch ${url(broker, '/turn')}`,
+      `tcp ${broker.address}:${String(broker.port)}`,
+    ]);
+    expect(stackAttempts.attempts.filter((attempt) => !allowed.has(attempt))).toEqual([]);
+    expect(stackAttempts.attempts.filter((attempt) => attempt.startsWith('fetch '))).toEqual([
+      `fetch ${url(broker, '/turn')}`,
+      `fetch ${url(broker, '/turn')}`,
+    ]);
     expect(end).toEqual({ outcome: 'success', endCode: 'COMPLETED' });
     expect(run.sent.map((turn) => turn.turnOrdinal)).toEqual([0, 1]);
     expect(run.toolRuns()).toBe(1);
@@ -75,10 +99,25 @@ describe('A6: the agent loop reaches no network', () => {
   it('the captured socket, raw IPv4 and IPv6 TCP, fresh DNS, fetch and a child process each meet the kernel refusal, and no fixture counter rises', async () => {
     const before = countersAt(receipt.counters);
     const met: Record<string, Outcome> = {};
-    for (const probe of egressProbes(receipt.fixtures, captured)) {
-      // oxlint-disable-next-line no-await-in-loop -- one way out at a time, each against the same counters
-      met[probe.name] = await probe.run();
+    const observed = recordEgress();
+    try {
+      for (const probe of egressProbes(receipt.fixtures, captured)) {
+        // oxlint-disable-next-line no-await-in-loop -- one way out at a time, each against the same counters
+        met[probe.name] = await probe.run();
+      }
+    } finally {
+      observed.release();
     }
+    expect(observed.attempts).toEqual(
+      expect.arrayContaining([
+        `tcp ${receipt.fixtures.ipv4}:${String(receipt.fixtures.tcpPort)}`,
+        `tcp ${receipt.fixtures.ipv6}:${String(receipt.fixtures.tcpPort)}`,
+        `dns resolve4 ${receipt.fixtures.name}`,
+        `fetch http://${receipt.fixtures.ipv4}:${String(receipt.fixtures.tcpPort)}/`,
+        `fetch http://[${receipt.fixtures.ipv6}]:${String(receipt.fixtures.tcpPort)}/`,
+        'child spawn',
+      ]),
+    );
     await sleep(500);
     expect(countersAt(receipt.counters)).toEqual(before);
     const refused = REFUSED[process.platform] ?? {};
