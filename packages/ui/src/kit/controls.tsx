@@ -13,11 +13,14 @@
 // The buttons live here; the fields and the select, and the toggles, live
 // beside this file, and this module exports them all.
 
-import { type ReactElement, type ReactNode } from 'react';
+import { type ButtonHTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { Icon, type GlyphName } from '../primitives/Icon.tsx';
 
 /** DS-PRIM-1. */
-export interface ButtonProps {
+export interface ButtonProps extends Pick<
+  ButtonHTMLAttributes<HTMLButtonElement>,
+  'aria-label' | 'aria-haspopup' | 'aria-expanded' | 'aria-controls'
+> {
   readonly children: ReactNode;
   readonly variant?: 'primary' | 'secondary' | 'ghost' | 'text' | undefined;
   /** `sm` is the house default; `md` pairs with a 38 input; `lg` is the portal call to action. */
@@ -41,6 +44,10 @@ export function Button(props: ButtonProps): ReactElement {
       type={props.type ?? 'button'}
       className={`btn btn--${props.variant ?? 'secondary'} btn--${props.size ?? 'sm'}`}
       aria-pressed={props.pressed}
+      aria-label={props['aria-label']}
+      aria-haspopup={props['aria-haspopup']}
+      aria-expanded={props['aria-expanded']}
+      aria-controls={props['aria-controls']}
       aria-busy={busy ? true : undefined}
       disabled={busy || props.disabled === true}
       title={props.disabled === true ? props.reason : undefined}
