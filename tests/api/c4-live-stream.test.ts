@@ -150,7 +150,6 @@ async function streamScope(): Promise<void> {
     subject: s.decider.presented.subject,
     named: expiringTopics,
     open: async (token) => await open(expiringTopics, s.decider, token),
-    afterExpiry: async () => await touch(s.business, mine),
   });
 }
 

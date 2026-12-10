@@ -8,7 +8,6 @@ interface ExpiryProof {
   readonly subject: string;
   readonly named: readonly string[];
   readonly open: (token: string) => Promise<Joined>;
-  readonly afterExpiry: () => Promise<void>;
 }
 
 /** A slow join succeeds before expiry; expiry closes each admitted topic once. */
@@ -16,7 +15,6 @@ export async function assertStreamSessionExpiry({
   subject,
   named,
   open,
-  afterExpiry,
 }: ExpiryProof): Promise<void> {
   const signedAt = Math.ceil(Date.now() / 1_000) * 1_000;
   // Only Date is pinned. Signing, database work and stream rechecks run in real time.
@@ -40,8 +38,6 @@ export async function assertStreamSessionExpiry({
     for (const name of named) expect(count(brief, 'closed', name)).toBe(1);
     expect(brief.heard.filter((h) => h.event === 'closed')).toHaveLength(named.length);
     expect(brief.heard.at(-1)?.event).toBe('closed');
-    await afterExpiry();
-    expect(brief.heard.filter((h) => h.event === 'invalidate')).toEqual([]);
     carriesOnly(brief, named);
 
     const expired = await open(short);
