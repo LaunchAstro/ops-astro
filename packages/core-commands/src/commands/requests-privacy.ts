@@ -126,6 +126,7 @@ export type PrivacyRequest<E> =
       readonly apply?: unknown;
       readonly roadmap?: unknown;
       readonly consents?: unknown;
+      readonly brandVoiceCodes?: unknown;
     } & E)
   // #2642: a client's facts, each value checked against its field by the store.
   | ({

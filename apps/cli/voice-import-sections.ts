@@ -6,8 +6,10 @@
 // `questionnaire.import` for the same client, after its brand voice answers, carrying only the
 // sections' own fields: only when those answers were copied, copied earlier, given in Ops Astro
 // already, or the space has none. Otherwise they wait, named, so a roadmap answer never makes
-// the brand voice record a refused copy still has to make. Every rule is the server's; this
-// file only sends, reads and counts, and prints no answer or receipt text.
+// the brand voice record a refused copy still has to make. A dry run writes no brand voice
+// answers, so after a space's answers would copy its sections call names the questions they
+// fill (`brandVoiceCodes`), and the dry run counts what the apply does. Every rule is the
+// server's; this file only sends, reads and counts, and prints no answer or receipt text.
 
 import { randomUUID } from 'node:crypto';
 import type { CliAnswer } from './client.ts';
@@ -73,6 +75,25 @@ export async function sendOnce(
 /** True when the space carries a roadmap or consent receipts. */
 export const hasSections = (body: Readonly<Record<string, unknown>>): boolean =>
   body['roadmap'] !== undefined || body['consents'] !== undefined;
+
+const filled = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
+
+/** The codes of the space's brand voice answers that hold any text: main, follow-up or note. */
+export function filledCodes(body: Readonly<Record<string, unknown>>): readonly string[] {
+  const { answers } = body;
+  if (typeof answers !== 'object' || answers === null) return [];
+  return Object.entries(answers as Readonly<Record<string, unknown>>)
+    .filter(([, answer]) => {
+      if (typeof answer !== 'object' || answer === null) return false;
+      const { main, followup, note } = answer as Readonly<Record<string, unknown>>;
+      return (
+        (Array.isArray(main) ? main.some((one) => filled(one)) : filled(main)) ||
+        filled(followup) ||
+        filled(note)
+      );
+    })
+    .map(([code]) => code);
+}
 
 /** True when the space carries brand voice answers or unmapped answers to copy. */
 export function hasBrandVoice(body: Readonly<Record<string, unknown>>): boolean {
@@ -155,21 +176,27 @@ const pair = <A extends string, B extends string>(
 };
 
 /**
- * A space's sections sent once, when it has any and its brand voice answers let them go
- * (`go`); the exit they earn. A space whose brand voice answers were refused has its sections
- * named as waiting, which earns nothing more: the refusal already did.
+ * What a space's brand voice answers did for its sections: copied (or, on a dry run, would
+ * copy) in this run, let them go (copied earlier, answered here, or none), or stop them.
+ */
+export type BrandVoiceOutcome = 'copied' | 'go' | 'stop';
+
+/**
+ * A space's sections sent once, when it has any and its brand voice answers let them go; the
+ * exit they earn. A space whose brand voice answers were refused has its sections named as
+ * waiting, which earns nothing more: the refusal already did.
  */
 export async function sendSections(
   run: Run,
   body: Readonly<Record<string, unknown>>,
   apply: boolean,
-  go: boolean,
+  brandVoice: BrandVoiceOutcome,
   tally: SectionsTally,
 ): Promise<number> {
   if (!hasSections(body)) return 0;
   tally.count();
   const named = namedOf(body);
-  if (!go) {
+  if (brandVoice === 'stop') {
     tally.skipped({
       ...named,
       code: 'BRAND_VOICE_NOT_COPIED',
@@ -180,7 +207,8 @@ export async function sendSections(
     });
     return 0;
   }
-  const sent = await sendOnce(run, { ...fieldsOf(body, SECTION_FIELDS), apply }, named);
+  const first = !apply && brandVoice === 'copied' ? { brandVoiceCodes: filledCodes(body) } : {};
+  const sent = await sendOnce(run, { ...fieldsOf(body, SECTION_FIELDS), ...first, apply }, named);
   if (!('detail' in sent)) {
     tally.skipped(sent.skipped);
     return sent.exit;

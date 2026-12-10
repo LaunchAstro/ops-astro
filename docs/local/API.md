@@ -4239,8 +4239,9 @@ untouched, until Nathan says otherwise. The export is one JSON object:
   alike; an archived client is `CLIENT_ARCHIVED` 409. A client that already
   has brand voice answers is refused 409, so a copy never overwrites and a
   second run copies nothing: `VOICE_ALREADY_COPIED` when an earlier
-  `questionnaire.import` wrote them (any field of the client's records changed
-  under one of its operations, by the same actor), even if they were changed
+  `questionnaire.import` copied them (any field of the client's records changed
+  under one of its operations that copied brand voice answers, by the same
+  actor), even if they were changed
   or moved to a later release since, and `VOICE_ALREADY_ANSWERED` when they
   were given here. An answer
   its question cannot take is `VOICE_ANSWER_REFUSED` 422 naming the question,
@@ -4314,6 +4315,17 @@ consents?, apply? }`, in its own transaction, after the brand voice answers:
   `roadmap` or `consents` with any of `answers`, `unmapped`, `version`,
   `submittedAt` or `referenceCount` is `FIELD_VALUE_INVALID` naming that
   field.
+- A dry run writes no brand voice answers, so after a space's answers would
+  copy, its sections call also sends `brandVoiceCodes`: the codes of the
+  questions those answers fill (any with text). The server counts those
+  questions as answered, so a roadmap answer to a question the space's brand
+  voice answers also fill is counted kept, as the apply counts it. On an apply,
+  or when it is not a list of at most 500 question codes, `brandVoiceCodes` is
+  `FIELD_VALUE_INVALID` naming it.
+- A roadmap copied onto a client before any brand voice answers makes the
+  client's brand voice record, so a later brand voice copy for that client is
+  refused as `VOICE_ALREADY_ANSWERED`, never as `VOICE_ALREADY_COPIED`, which
+  only a copy of brand voice answers earns.
 - Under the client row's lock, a roadmap answer is written only where the
   client has no answer to that question; one the client has is kept and
   counted, never overwritten, so a second run copies nothing. Each is checked

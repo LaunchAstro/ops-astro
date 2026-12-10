@@ -28,6 +28,7 @@ import {
   namedOf,
   sendOnce,
   sendSections,
+  type BrandVoiceOutcome,
   type SectionsReceipt,
 } from './voice-import-sections.ts';
 
@@ -163,16 +164,19 @@ async function brandVoicePart(
   body: Readonly<Record<string, unknown>>,
   apply: boolean,
   tally: BrandVoiceTally,
-): Promise<{ readonly sectionsGo: boolean; readonly exit: number }> {
-  if (hasSections(body) && !hasBrandVoice(body)) return { sectionsGo: true, exit: 0 };
+): Promise<{ readonly brandVoice: BrandVoiceOutcome; readonly exit: number }> {
+  if (hasSections(body) && !hasBrandVoice(body)) return { brandVoice: 'go', exit: 0 };
   const sent = await sendSpace(run, body, apply);
-  if ('copied' in sent) tally.copied.push(sent.copied);
-  else if ('copiedEarlier' in sent) tally.copiedEarlier.push(sent.copiedEarlier);
-  else {
-    tally.skipped.push(sent.skipped);
-    return { sectionsGo: sent.skipped.code === ANSWERED_HERE, exit: sent.exit };
+  if ('copied' in sent) {
+    tally.copied.push(sent.copied);
+    return { brandVoice: 'copied', exit: 0 };
   }
-  return { sectionsGo: true, exit: 0 };
+  if ('copiedEarlier' in sent) {
+    tally.copiedEarlier.push(sent.copiedEarlier);
+    return { brandVoice: 'go', exit: 0 };
+  }
+  tally.skipped.push(sent.skipped);
+  return { brandVoice: sent.skipped.code === ANSWERED_HERE ? 'go' : 'stop', exit: sent.exit };
 }
 
 /** The brand voice receipt's totals over every space of the file. */
@@ -205,7 +209,7 @@ export async function importVoiceExport(
     // oxlint-disable-next-line no-await-in-loop -- one space, one transaction, in file order
     const part = await brandVoicePart(run, body, apply, tally);
     // oxlint-disable-next-line no-await-in-loop -- then its sections, in their own transaction
-    const sectionsExit = await sendSections(run, body, apply, part.sectionsGo, sections);
+    const sectionsExit = await sendSections(run, body, apply, part.brandVoice, sections);
     worst = Math.max(worst, part.exit, sectionsExit);
   }
   return {

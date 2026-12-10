@@ -55,6 +55,7 @@ export const CLIENT_OPERANDS = {
     apply: 'flag?',
     roadmap: 'any?',
     consents: 'any?',
+    brandVoiceCodes: 'any?',
   },
   'client.set_privacy': {
     clientId: 'id',

@@ -3,7 +3,9 @@
 // `questionnaire.import` sent with the voice app's other sections for one client: the
 // standalone Scaling Roadmap's answers and the client's consent receipts (docs/local/API.md,
 // "The voice app's export"). Such a call carries no brand voice answers: the command line sends
-// a space's brand voice answers first, then its sections, each call in its own transaction. The
+// a space's brand voice answers first, then its sections, each call in its own transaction. A
+// dry run writes no brand voice answers, so its sections call names the questions they fill
+// (`brandVoiceCodes`), and its counts are the apply's. The
 // sections' shape is checked here; the client, the answers' checks and the copy are the store's
 // (`core-records/src/voice/import-sections-store.ts`). The applied detail names the client, the
 // space and the counts, never an answer or a receipt's text.
@@ -30,6 +32,8 @@ const FIXES = {
     'Send consents as a list of the voice app’s consent receipts, each with its fields as the format names them, at most 100.',
   both: 'Send a space’s brand voice answers and its sections in two calls, the answers first.',
   apply: 'Send apply as true to copy, or leave it out for a dry run that writes no client data.',
+  brandVoiceCodes:
+    'Send brandVoiceCodes on a dry run only, as the question codes the space’s brand voice answers fill, at most 500.',
 } as const;
 
 const SPACE_CODE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/u;
@@ -38,6 +42,8 @@ const SHA256 = /^[0-9a-f]{64}$/u;
 const MAX_CONSENTS = 100;
 const MAX_ROADMAP = 100;
 const MAX_REVISION = 2_147_483_647;
+const QUESTION_CODE = /^[a-z][a-z0-9_]{0,62}$/u;
+const MAX_CODES = 500;
 
 const isText = (value: unknown, most: number): value is string =>
   typeof value === 'string' &&
@@ -119,9 +125,25 @@ function consentsOf(value: unknown): readonly VoiceConsentReceipt[] | undefined 
   return receipts;
 }
 
+/**
+ * A dry run's codes of the questions the space's brand voice answers fill, which its apply
+ * writes before the sections; none when absent. Undefined on an apply, which follows the brand
+ * voice answers already written, or when they are not a list of question codes.
+ */
+function answeredFirstOf(value: unknown, apply: boolean): ReadonlySet<string> | undefined {
+  if (value === undefined) return new Set();
+  if (apply || !Array.isArray(value) || value.length > MAX_CODES) return undefined;
+  const codes = Array.from(value as unknown[]);
+  return codes.every((code) => typeof code === 'string' && QUESTION_CODE.test(code))
+    ? new Set(codes as string[])
+    : undefined;
+}
+
 /** True when the call carries the voice app's other sections rather than brand voice answers. */
 export const carriesSections = (request: RequestOf<'questionnaire.import'>): boolean =>
-  request.roadmap !== undefined || request.consents !== undefined;
+  request.roadmap !== undefined ||
+  request.consents !== undefined ||
+  request.brandVoiceCodes !== undefined;
 
 /** One client's roadmap answers and consent receipts copied, or checked only without `apply`. */
 export async function importQuestionnaireSections(
@@ -150,10 +172,14 @@ export async function importQuestionnaireSections(
   if (consents === undefined) return refused(invalid('consents', FIXES.consents));
   if (apply !== undefined && typeof apply !== 'boolean')
     return refused(invalid('apply', FIXES.apply));
+  const answeredFirst = answeredFirstOf(request.brandVoiceCodes, apply === true);
+  if (answeredFirst === undefined)
+    return refused(invalid('brandVoiceCodes', FIXES.brandVoiceCodes));
   const copied = await importVoiceSections(tx, {
     clientId: clientId.toLowerCase(),
     roadmap,
     consents,
+    answeredFirst,
     apply: apply === true,
     actorId: context.session.actorId,
     operationId: request.operationId,

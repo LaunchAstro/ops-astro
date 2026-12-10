@@ -100,6 +100,11 @@ export interface VoiceSectionsImport {
   /** The roadmap's answers keyed by question source id; undefined when the call has none. */
   readonly roadmap: Readonly<Record<string, unknown>> | undefined;
   readonly consents: readonly VoiceConsentReceipt[];
+  /**
+   * A dry run's question codes that the same space's brand voice answers fill, which the apply
+   * writes first: counted as the client's answers, so the dry run counts what the apply does.
+   */
+  readonly answeredFirst: ReadonlySet<string>;
   readonly apply: boolean;
   readonly actorId: string;
   readonly operationId: string;
@@ -135,13 +140,14 @@ function roadmapQuestions(definition: VoiceDefinition): ReadonlyMap<string, Voic
 
 /**
  * The roadmap answers to write, keyed by question code, each checked against the release with
- * the client's other answers; those the client already has are counted as kept. Or the first
- * refusal.
+ * the client's other answers; those the client already has, or that a dry run's brand voice
+ * answers fill first, are counted as kept. Or the first refusal.
  */
 function roadmapToWrite(
   definition: VoiceDefinition,
   held: Readonly<Record<string, VoiceAnswer>>,
   roadmap: Readonly<Record<string, unknown>>,
+  answeredFirst: ReadonlySet<string>,
 ):
   | { readonly ok: true; readonly write: Record<string, VoiceAnswer>; readonly kept: number }
   | Refused {
@@ -151,7 +157,7 @@ function roadmapToWrite(
   for (const [sourceId, value] of Object.entries(roadmap)) {
     const question = questions.get(sourceId);
     if (question === undefined) return refusing(UNKNOWN_SOURCE);
-    if (hasVoiceAnswer(held[question.code])) {
+    if (hasVoiceAnswer(held[question.code]) || answeredFirst.has(question.code)) {
       kept += 1;
       continue;
     }
@@ -220,7 +226,7 @@ export async function importVoiceSections(
   if (copy.roadmap !== undefined) {
     // A record of a release this build does not hold: its roadmap questions are not known here.
     if (definition === undefined) return refusing(UNKNOWN_SOURCE);
-    const planned = roadmapToWrite(definition, answersIn(held), copy.roadmap);
+    const planned = roadmapToWrite(definition, answersIn(held), copy.roadmap, copy.answeredFirst);
     if (!planned.ok) return planned;
     ({ write, kept } = planned);
   }

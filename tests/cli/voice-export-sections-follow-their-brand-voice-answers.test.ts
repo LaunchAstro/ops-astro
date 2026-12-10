@@ -35,7 +35,10 @@ const spaceOf = (clientId: string, brandVoice = true): Record<string, unknown> =
   spaceCode: 'space-cli',
   version: 'voice-2026-10-22-v5',
   answers: brandVoice
-    ? { q_9b3091711feb: { main: 'Made-up Pty Ltd', followup: '', note: '' } }
+    ? {
+        q_9b3091711feb: { main: 'Made-up Pty Ltd', followup: '', note: '' },
+        q_263d5cddfaf8: { main: '', followup: '', note: ' ' },
+      }
     : {},
   submittedAt: null,
   referenceCount: 0,
@@ -83,7 +86,7 @@ const copiedAnswer = (clientId: string): CliAnswer => ({
 });
 
 describe("the command line import of a voice app export's other sections", () => {
-  it('each space sends its brand voice answers, then its sections alone in a second call, each under a fresh operation', async () => {
+  it('each space sends its brand voice answers, then its sections alone in a second call, each under a fresh operation; a dry run names the questions its brand voice answers fill', async () => {
     const ids = [randomUUID(), randomUUID()];
     const { sent, run } = standIn(copiedAnswer);
     const { exit, receipt } = await importVoiceExport(
@@ -101,6 +104,7 @@ describe("the command line import of a voice app export's other sections", () =>
     for (const one of sent.filter((call) => 'roadmap' in call)) {
       expect(Object.keys(one).toSorted()).toEqual([
         'apply',
+        'brandVoiceCodes',
         'clientId',
         'consents',
         'operationId',
@@ -109,6 +113,7 @@ describe("the command line import of a voice app export's other sections", () =>
         'verb',
       ]);
       expect(one['apply']).toBe(false);
+      expect(one['brandVoiceCodes']).toEqual(['q_9b3091711feb']);
     }
     expect(new Set(sent.map((one) => one['operationId'])).size).toBe(4);
     expect(receipt.sections.totals).toEqual({
