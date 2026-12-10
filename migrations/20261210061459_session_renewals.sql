@@ -5,15 +5,18 @@
 -- ends it.
 --
 -- One row per provider session (`session_id`, which a refresh carries
--- unchanged). `refresh_token` is the provider's live one for the session;
--- `current_access` is the access token the browser's renewable cookie holds,
--- `current_digest` its sha256, `previous_digest` the one it replaced (a lost
+-- unchanged). `refresh_sealed` is the provider's live refresh token for the
+-- session and `access_sealed` the access token the browser's renewable cookie
+-- holds, both sealed under a key only the API holds (`SESSION_RENEWAL_KEY`,
+-- AES-256-GCM bound to the session and the column; renewal-sealing.ts), so a
+-- reader of this table, the application's role included, finds ciphertext. The
+-- checks refuse a value that is not sealed. `current_digest` is the access
+-- token's sha256, `previous_digest` the one it replaced (a lost
 -- answer or a second tab gets the current token back, unless `hands_over` is
 -- false: a step-up's token the page traded replaced it, and that token goes to
 -- no other cookie, so the one before renews at the provider instead) and
--- `pending_digest` a token a factor verify minted that the page has not yet traded. The provider
--- keeps the same refresh tokens in its own schema of this database, so the row
--- holds nothing a reader of the database could not already read there.
+-- `pending_digest` a token a factor verify minted that the page has not yet
+-- traded.
 --
 -- A row is `adopted` once the page's trade asked for a renewable cookie;
 -- before that (the code step kept the token for the trade to come) nothing
@@ -22,8 +25,10 @@
 create table ops.session_renewals (
   session_id uuid primary key,
   subject_digest text not null check (subject_digest ~ '^[0-9a-f]{64}$'),
-  refresh_token text not null check (length(refresh_token) between 1 and 512),
-  current_access text not null check (length(current_access) between 1 and 8192),
+  refresh_sealed text not null
+    check (refresh_sealed ~ '^v1\.[A-Za-z0-9_-]+$' and length(refresh_sealed) <= 800),
+  access_sealed text not null
+    check (access_sealed ~ '^v1\.[A-Za-z0-9_-]+$' and length(access_sealed) <= 11000),
   current_digest text not null check (current_digest ~ '^[0-9a-f]{64}$'),
   previous_digest text check (previous_digest ~ '^[0-9a-f]{64}$'),
   pending_digest text check (pending_digest ~ '^[0-9a-f]{64}$'),

@@ -48,6 +48,7 @@ import {
   connectAsAdmin,
   connectListener,
   createQuotaGate,
+  createRenewalSealer,
   loginLiveElsewhere,
   isBusinessId,
   KEY_FILE_VARIABLE,
@@ -418,14 +419,21 @@ export function composeApi(config: ApiConfig): ComposedApi {
         ? {}
         : { agentCredentials: { limits: config.agentLimits } }),
       verify: verifiers.verify,
-      // A sign-in the page asks to renew, renewed through the provider's refresh grant.
-      renewal: {
-        verify: verifiers.renewal,
-        refresh: createGoTrueRefresh({
-          baseUrl: config.signIn.issuer,
-          ...(key === '' ? {} : { projectKey: key }),
-        }),
-      },
+      // A sign-in the page asks to renew, renewed through the provider's refresh grant,
+      // only once the server holds the key its kept tokens are sealed under
+      // (`SESSION_RENEWAL_KEY`): without it every trade gets today's cookie.
+      ...(config.keys.renewal instanceof Buffer
+        ? {
+            renewal: {
+              verify: verifiers.renewal,
+              refresh: createGoTrueRefresh({
+                baseUrl: config.signIn.issuer,
+                ...(key === '' ? {} : { projectKey: key }),
+              }),
+              sealer: createRenewalSealer(config.keys.renewal),
+            },
+          }
+        : {}),
       resolveBusiness,
       executeRead,
       executeCommand,

@@ -9,11 +9,12 @@
 // adopted for renewal is judged by its idle rule on both sides: served past
 // its 12 hours while it is used, refused after 8 hours with no input.
 
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createSupabaseVerifiers } from '../../apps/api/auth/supabase.ts';
 import { standingOf } from '../../packages/core-records/src/identity/login-resolution.ts';
+import { createRenewalSealer } from '../../packages/core-records/src/identity/renewal-sealing.ts';
 import { adopt } from '../../packages/core-records/src/identity/renewals.ts';
 import {
   recordFactorEnrolled,
@@ -114,7 +115,14 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       const claims = claimsOf(owner, sessionId, nowSeconds() - 43_200 - 600);
       const token = await signBearer(claims);
       await db.app.withBusiness(world.id, async (tx) => {
-        await adopt(tx, sessionId, owner, token, 'refresh-kept');
+        await adopt(
+          tx,
+          sessionId,
+          owner,
+          token,
+          'refresh-kept',
+          createRenewalSealer(randomBytes(32)),
+        );
       });
       await alike(world, claims, true, true);
       await db.admin.execute(

@@ -11,6 +11,7 @@
 // The clock is frozen (only `Date`). No database and no network: the fixture
 // key set, stub executors and a stub renewal that records every call.
 
+import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createApi } from '../../apps/api/app.ts';
 import { RENEW_PATH } from '../../apps/api/auth/renewal.ts';
@@ -21,7 +22,10 @@ import {
   sessionIdOf,
 } from '../../apps/api/auth/session.ts';
 import { createSupabaseVerifier } from '../../apps/api/auth/supabase.ts';
-import { SESSION_ABSOLUTE_SECONDS } from '../../packages/core-records/src/index.ts';
+import {
+  createRenewalSealer,
+  SESSION_ABSOLUTE_SECONDS,
+} from '../../packages/core-records/src/index.ts';
 import { SESSION_HEADER, SESSION_PATH } from '../../packages/core-wire/src/index.ts';
 import { signBearer, testSignIn } from '../support/sign-in.ts';
 import { BOARD, ISSUER, SAME_ORIGIN, database } from './session-cookie.fixture.ts';
@@ -39,7 +43,9 @@ function build(renewal = true) {
     resolveBusiness: (key) => Promise.resolve(key === 'alpha' ? 'business-alpha' : undefined),
     executeRead: executeRead as never,
     executeCommand: (() => Promise.reject(new Error('no command here'))) as never,
-    ...(renewal ? { renewal: { verify, refresh } } : {}),
+    ...(renewal
+      ? { renewal: { verify, refresh, sealer: createRenewalSealer(randomBytes(32)) } }
+      : {}),
   });
   return { api, executeRead, verify, refresh };
 }

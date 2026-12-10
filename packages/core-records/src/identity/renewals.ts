@@ -3,7 +3,8 @@
 // The rows a renewable browser session keeps
 // (20261210061459_session_renewals.sql): the provider's live refresh token for
 // the session, the access tokens the browser's cookie may hold, and the latest
-// input the page reported.
+// input the page reported. Both tokens are kept sealed (`renewal-sealing.ts`):
+// the writers here seal them, and only the renewal opens them.
 //
 // Every change to a session's tokens (a renewal, a factor verify, the trade)
 // takes the session's renewal key first (`holdRenewal`), so the provider's
@@ -13,6 +14,7 @@
 
 import { createHash } from 'node:crypto';
 import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
+import type { RenewalSealer } from './renewal-sealing.ts';
 import { END_PROVIDER_SESSIONS } from './sessions.ts';
 import { SESSION_IDLE_SECONDS } from './verified-subject.ts';
 
@@ -23,8 +25,10 @@ export const digestOf = (value: string): string =>
 export interface Renewal {
   readonly sessionId: string;
   readonly subjectDigest: string;
-  readonly refreshToken: string;
-  readonly currentAccess: string;
+  /** The provider's live refresh token, sealed (`RenewalSealer.open` with `'refresh'`). */
+  readonly refreshSealed: string;
+  /** The cookie's current access token, sealed (`RenewalSealer.open` with `'access'`). */
+  readonly accessSealed: string;
   readonly currentDigest: string;
   readonly previousDigest: string | null;
   readonly pendingDigest: string | null;
@@ -60,8 +64,8 @@ export async function holdRenewal(
   const [row] = await tx.query<{
     readonly session_id: string;
     readonly subject_digest: string;
-    readonly refresh_token: string;
-    readonly current_access: string;
+    readonly refresh_sealed: string;
+    readonly access_sealed: string;
     readonly current_digest: string;
     readonly previous_digest: string | null;
     readonly pending_digest: string | null;
@@ -70,7 +74,7 @@ export async function holdRenewal(
     readonly idle_ends_at: number;
     readonly idle: boolean;
   }>(
-    `select session_id::text, subject_digest, refresh_token, current_access, current_digest,
+    `select session_id::text, subject_digest, refresh_sealed, access_sealed, current_digest,
             previous_digest, pending_digest, hands_over, adopted,
             floor(extract(epoch from active_at + make_interval(secs => $2)))::float8
               as idle_ends_at,
@@ -83,8 +87,8 @@ export async function holdRenewal(
     : {
         sessionId: row.session_id,
         subjectDigest: row.subject_digest,
-        refreshToken: row.refresh_token,
-        currentAccess: row.current_access,
+        refreshSealed: row.refresh_sealed,
+        accessSealed: row.access_sealed,
         currentDigest: row.current_digest,
         previousDigest: row.previous_digest,
         pendingDigest: row.pending_digest,
@@ -106,25 +110,32 @@ export async function keepVerified(
   sessionId: string,
   subject: string,
   minted: { readonly accessToken: string; readonly refreshToken: string },
+  sealer: RenewalSealer,
 ): Promise<void> {
   await sweep(tx);
   if (minted.accessToken.length > MAX_ACCESS || minted.refreshToken.length > MAX_REFRESH) return;
   const access = digestOf(minted.accessToken);
   await tx.query(
     `insert into ops.session_renewals
-       (session_id, subject_digest, refresh_token, current_access, current_digest)
+       (session_id, subject_digest, refresh_sealed, access_sealed, current_digest)
      values ($1::uuid, $2, $3, $4, $5)
      on conflict (session_id) do update
-       set refresh_token = excluded.refresh_token,
+       set refresh_sealed = excluded.refresh_sealed,
            pending_digest = case when ops.session_renewals.adopted then excluded.current_digest end,
-           current_access = case when ops.session_renewals.adopted
-                                 then ops.session_renewals.current_access
-                                 else excluded.current_access end,
+           access_sealed = case when ops.session_renewals.adopted
+                                then ops.session_renewals.access_sealed
+                                else excluded.access_sealed end,
            current_digest = case when ops.session_renewals.adopted
                                  then ops.session_renewals.current_digest
                                  else excluded.current_digest end
      where ops.session_renewals.subject_digest = excluded.subject_digest`,
-    [sessionId, digestOf(subject), minted.refreshToken, minted.accessToken, access],
+    [
+      sessionId,
+      digestOf(subject),
+      sealer.seal(minted.refreshToken, sessionId, 'refresh'),
+      sealer.seal(minted.accessToken, sessionId, 'access'),
+      access,
+    ],
   );
 }
 
@@ -142,6 +153,7 @@ export async function adopt(
   subject: string,
   bearer: string,
   refreshToken: string | undefined,
+  sealer: RenewalSealer,
 ): Promise<Renewal | undefined> {
   // A token or refresh token past what the row holds is not kept: today's cookie.
   if (bearer.length > MAX_ACCESS || (refreshToken?.length ?? 0) > MAX_REFRESH) return undefined;
@@ -152,9 +164,15 @@ export async function adopt(
     await sweep(tx);
     await tx.query(
       `insert into ops.session_renewals
-         (session_id, subject_digest, refresh_token, current_access, current_digest, adopted)
+         (session_id, subject_digest, refresh_sealed, access_sealed, current_digest, adopted)
        values ($1::uuid, $2, $3, $4, $5, true)`,
-      [sessionId, digestOf(subject), refreshToken, bearer, digest],
+      [
+        sessionId,
+        digestOf(subject),
+        sealer.seal(refreshToken, sessionId, 'refresh'),
+        sealer.seal(bearer, sessionId, 'access'),
+        digest,
+      ],
     );
     return await holdRenewal(tx, sessionId);
   }
@@ -162,14 +180,14 @@ export async function adopt(
   if (held.currentDigest !== digest && held.pendingDigest !== digest) return undefined;
   await tx.query(
     `update ops.session_renewals
-        set adopted = true, current_access = $2, current_digest = $3,
+        set adopted = true, access_sealed = $2, current_digest = $3,
             previous_digest = case when current_digest = $3 then previous_digest
                                    else current_digest end,
             hands_over = current_digest = $3 and hands_over,
             pending_digest = null,
             active_at = case when adopted then active_at else clock_timestamp() end
       where session_id = $1::uuid`,
-    [sessionId, bearer, digest],
+    [sessionId, sealer.seal(bearer, sessionId, 'access'), digest],
   );
   return await holdRenewal(tx, sessionId);
 }
@@ -182,13 +200,19 @@ export async function rotate(
   tx: TenantQuery,
   sessionId: string,
   minted: { readonly accessToken: string; readonly refreshToken: string },
+  sealer: RenewalSealer,
 ): Promise<void> {
   await tx.query(
     `update ops.session_renewals
-        set refresh_token = $2, previous_digest = current_digest,
-            current_access = $3, current_digest = $4, hands_over = true
+        set refresh_sealed = $2, previous_digest = current_digest,
+            access_sealed = $3, current_digest = $4, hands_over = true
       where session_id = $1::uuid`,
-    [sessionId, minted.refreshToken, minted.accessToken, digestOf(minted.accessToken)],
+    [
+      sessionId,
+      sealer.seal(minted.refreshToken, sessionId, 'refresh'),
+      sealer.seal(minted.accessToken, sessionId, 'access'),
+      digestOf(minted.accessToken),
+    ],
   );
 }
 

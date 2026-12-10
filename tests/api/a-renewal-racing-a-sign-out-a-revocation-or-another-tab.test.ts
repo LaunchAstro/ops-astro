@@ -23,12 +23,12 @@ import { digestOf, keepVerified } from '../../packages/core-records/src/index.ts
 import { signBearer } from '../support/sign-in.ts';
 import { personPath, serverUrl } from '../acceptance/world.ts';
 import { gate } from '../support/lock-waits.ts';
+import { ended, rowOf } from './renewal-rows.ts';
 import {
   adopted,
   asked,
   asOwner,
   cookieHeaders,
-  ended,
   giveBack,
   memberOf,
   now,
@@ -38,7 +38,7 @@ import {
   renew,
   renewedToken,
   rotateAtProvider,
-  rowOf,
+  sealer,
   send,
   useRenewalWorld,
   world,
@@ -231,10 +231,16 @@ describe.skipIf(serverUrl === undefined)('a renewal at the provider holds nothin
     await until(() => asked.length === 1, 'the renewal reached the provider');
     const stepped = await signBearer({ ...session.claims, aal: 'aal2' });
     await world.db.app.withBusiness(world.alpha, async (tx) => {
-      await keepVerified(tx, session.sessionId, session.subject, {
-        accessToken: stepped,
-        refreshToken: 'refresh-after-the-step-up',
-      });
+      await keepVerified(
+        tx,
+        session.sessionId,
+        session.subject,
+        {
+          accessToken: stepped,
+          refreshToken: 'refresh-after-the-step-up',
+        },
+        sealer,
+      );
     });
     held.release();
     const renewed = await renewing;

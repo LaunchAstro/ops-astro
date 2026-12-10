@@ -90,3 +90,9 @@ export {
   rotate,
   type Renewal,
 } from './renewals.ts';
+export {
+  createRenewalSealer,
+  renewalKeyFrom,
+  type RenewalSealer,
+  type SealedField,
+} from './renewal-sealing.ts';

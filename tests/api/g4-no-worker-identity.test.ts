@@ -109,6 +109,8 @@ const SETTINGS = [
   'PASSWORD_SET',
   'RECOVERY_BUSINESS_KEYS',
   'SERVED_HOST',
+  // The key a renewable sign-in's kept tokens are sealed under; unset, no sign-in renews.
+  'SESSION_RENEWAL_KEY',
   'SUPABASE_KEY_SET_URL',
   // S0-6: the provider's publishable key, public, for the page's sign-in.
   'SUPABASE_PUBLISHABLE_KEY',

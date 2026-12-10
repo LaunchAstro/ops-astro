@@ -3,19 +3,22 @@
 // Which cookie a renewal renews, and what the provider's answer does. The
 // current token rotates once; the token before it gets the current one back
 // with no second rotation (a lost answer, a second tab); any older token is
-// refused and ends nothing. The provider refusing the kept refresh token ends
+// refused and ends nothing. A session kept
+// under another key than the server's is refused and ends nothing. The provider refusing the kept refresh token ends
 // the session at once; the provider not answering changes nothing; a token
 // minted for another session is never kept. A renewal carries the provider's
 // factor time as the provider gives it and asks for no factor of its own.
 
+import { randomBytes } from 'node:crypto';
 import { expect, it } from 'vitest';
+import { createRenewalSealer } from '../../packages/core-records/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { signBearer } from '../support/sign-in.ts';
+import { ended, rowOf } from './renewal-rows.ts';
 import {
   adopted,
   asked,
   claimsFor,
-  ended,
   member,
   mintFor,
   now,
@@ -25,7 +28,6 @@ import {
   renew,
   renewedToken,
   rotateAtProvider,
-  rowOf,
   useRenewalWorld,
 } from './renewal-world.ts';
 
@@ -76,6 +78,19 @@ it.skipIf(serverUrl === undefined)(
     expect(await ended(session.sessionId)).toBe(false);
     expect(await servedTo(third)).toBe('ok');
     expect((await renew(second)).status).toBe(200);
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
+  'a session kept under another key than the server holds is refused, ends nothing and asks the provider nothing',
+  async () => {
+    const session = await adopted({ sealedUnder: createRenewalSealer(randomBytes(32)) });
+    const renewed = await renew(session.token);
+    expect(renewed.code).toBe('AUTH_SESSION_EXPIRED');
+    expect(renewed.setCookies).toEqual([]);
+    expect(asked).toHaveLength(0);
+    expect(await ended(session.sessionId)).toBe(false);
+    expect(await rowOf(session.sessionId)).toMatchObject({ adopted: true });
   },
 );
 

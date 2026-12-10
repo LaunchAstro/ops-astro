@@ -141,7 +141,8 @@ import {
   unavailable,
 } from './answers.ts';
 import { mountSignInRoutes } from './sign-in-routes.ts';
-import { mountGiveBack, mountRenewal } from './auth/renewal.ts';
+import { mountGiveBack } from './auth/renewal-give-back.ts';
+import { mountRenewal } from './auth/renewal.ts';
 import { lateRenewableTrade, renewableTrade, type RenewalOptions } from './auth/renewal-custody.ts';
 
 /**

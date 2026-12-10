@@ -17,12 +17,11 @@ import {
 } from '../../packages/core-records/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { signBearer } from '../support/sign-in.ts';
+import { ended, idleFor, rowOf } from './renewal-rows.ts';
 import {
   adopted,
   asked,
   claimsFor,
-  ended,
-  idleFor,
   issueRefresh,
   member,
   now,
@@ -30,7 +29,7 @@ import {
   servedTo,
   renew,
   renewedToken,
-  rowOf,
+  sealer,
   trade,
   useRenewalWorld,
   world,
@@ -246,10 +245,16 @@ it.skipIf(serverUrl === undefined)(
     });
     const token = await signBearer({ ...claims });
     await world.db.app.withBusiness(world.alpha, async (tx) => {
-      await keepVerified(tx, sessionId, subject, {
-        accessToken: token,
-        refreshToken: issueRefresh(claims),
-      });
+      await keepVerified(
+        tx,
+        sessionId,
+        subject,
+        {
+          accessToken: token,
+          refreshToken: issueRefresh(claims),
+        },
+        sealer,
+      );
     });
     expect((await read(token)).code).toBe('AUTH_SESSION_EXPIRED');
     expect((await renew(token)).code).toBe('AUTH_SESSION_EXPIRED');

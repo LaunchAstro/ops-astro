@@ -16,11 +16,11 @@ import type { FactorProvider } from '../../packages/core-commands/src/index.ts';
 import { digestOf, type VerifiedSubject } from '../../packages/core-records/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { signBearer } from '../support/sign-in.ts';
+import { ended, rowOf } from './renewal-rows.ts';
 import {
   adopted,
   asked,
   claimsFor,
-  ended,
   issueRefresh,
   member,
   mintFor,
@@ -30,7 +30,6 @@ import {
   renew,
   renewal,
   renewedToken,
-  rowOf,
   trade,
   type Session,
   useRenewalWorld,

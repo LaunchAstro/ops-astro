@@ -15,16 +15,14 @@ import type { Context } from 'hono';
 import { setCookie } from 'hono/cookie';
 import {
   adopt,
-  type BusinessId,
-  digestOf,
   EXPIRED_FIXES,
-  endRenewal,
   holdRenewal,
   isBusinessId,
   keepVerified,
   resolveLogin,
   sessionEnded,
   type Database,
+  type RenewalSealer,
   type VerifiedSubject,
 } from '../../../packages/core-records/src/index.ts';
 import {
@@ -44,6 +42,8 @@ export interface RenewalOptions {
   readonly verify: RenewalVerifier;
   /** The provider's refresh grant (`createGoTrueRefresh`). */
   readonly refresh: (refreshToken: string) => Promise<ProviderAnswer<FactorSession>>;
+  /** Seals the kept tokens under `SESSION_RENEWAL_KEY`; with no key there are no options. */
+  readonly sealer: RenewalSealer;
 }
 
 export interface RenewalRoute {
@@ -105,7 +105,8 @@ export async function adoptAtTrade(
 > {
   const sessionId = presented.sessionId;
   const id = renewableIdOf(bearer);
-  if (options.renewal === undefined || sessionId === undefined || id === undefined) return;
+  const { renewal } = options;
+  if (renewal === undefined || sessionId === undefined || id === undefined) return;
   const businessId = await options.resolveBusiness(asked.businessKey);
   if (businessId === undefined || !isBusinessId(businessId)) return unknownLogin();
   return await options.database.withBusiness(businessId, async (tx) => {
@@ -113,7 +114,14 @@ export async function adoptAtTrade(
     if (isCommandRefusal(standing)) return standing;
     if (onlyAdopted && (await holdRenewal(tx, sessionId))?.adopted !== true) return;
     const refreshToken = onlyAdopted ? undefined : asked.refreshToken;
-    const adopted = await adopt(tx, sessionId, presented.subject, bearer, refreshToken);
+    const adopted = await adopt(
+      tx,
+      sessionId,
+      presented.subject,
+      bearer,
+      refreshToken,
+      renewal.sealer,
+    );
     if (adopted === undefined) return;
     return { id, expiresAt: expiryOf(bearer), idleEndsAt: adopted.idleEndsAt };
   });
@@ -155,7 +163,7 @@ export function keepingRefresh(
         const held = await holdRenewal(tx, sessionId);
         if (held === undefined && !kept.startsRenewal) return;
         if (await sessionEnded(tx, presented)) return;
-        await keepVerified(tx, sessionId, presented.subject, verified.value);
+        await keepVerified(tx, sessionId, presented.subject, verified.value, renewal.sealer);
       });
       return verified;
     },
@@ -240,29 +248,4 @@ export async function lateRenewableTrade(
   if (typeof presented !== 'object') return undefined;
   if (expiryOf(bearer) <= Math.floor(Date.now() / 1000)) return undefined;
   return await renewableTrade(context, options, presented, bearer, true);
-}
-
-/** The nil id: it names no business; the renewal rows and session endings hold none. */
-const NO_BUSINESS = '00000000-0000-0000-0000-000000000000' as BusinessId;
-
-/**
- * A renewable cookie given back (`renewal.ts` `mountGiveBack`): its session
- * ends for good, in every business, however old its token. A token that does
- * not verify, or names no kept session of its subject, ends nothing; the
- * answer is `'unavailable'` only when the provider's keys cannot be read to tell.
- */
-export async function endGivenBack(
-  options: RenewalRoute,
-  token: string,
-): Promise<'given' | 'unavailable'> {
-  if (options.renewal === undefined) return 'given';
-  const presented = await options.renewal.verify(token);
-  if (presented === 'unavailable') return 'unavailable';
-  if (presented?.sessionId === undefined) return 'given';
-  const { sessionId, subject } = presented;
-  await options.database.withBusiness(NO_BUSINESS, async (tx) => {
-    const held = await holdRenewal(tx, sessionId);
-    if (held?.subjectDigest === digestOf(subject)) await endRenewal(tx, sessionId);
-  });
-  return 'given';
 }

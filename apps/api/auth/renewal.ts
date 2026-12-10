@@ -2,8 +2,8 @@
 //
 // A browser session that renews while it is used (the owner's ruling of
 // 10 December 2026): the renewal of a renewable cookie. Where its refresh token
-// comes from is `renewal-custody.ts`; nothing renews that the page did not ask
-// to renew.
+// comes from is `renewal-custody.ts`, and its giving back at sign-out
+// `renewal-give-back.ts`; nothing renews that the page did not ask to renew.
 //
 // **Which cookie renews.** The cookie's token must be the row's current one or
 // the one before it. The current one rotates when it has under
@@ -11,11 +11,10 @@
 // (an answer lost, a second tab, a late answer), with no second rotation,
 // unless a step-up's trade replaced it: then it rotates at the provider, as a
 // late answer may have put it back in the browser, and is never handed the
-// step-up's token. Any
-// other token of the session is refused for that request and ends nothing: no
-// evidence here tells a copied cookie from a lost answer, and ending on it
-// would sign out a person at work. A copied current cookie follows the session
-// until it ends, as any cookie session does.
+// step-up's token. Any other token of the session is refused for that request
+// and ends nothing: no evidence here tells a copied cookie from a lost answer,
+// and ending on it would sign out a person at work. A copied current cookie
+// follows the session until it ends, as any cookie session does.
 //
 // **Endings win.** The renewal judges the login in the path's business as
 // the door does (access ended, no membership, actor inactive, share expired,
@@ -30,9 +29,14 @@
 // the cookie is judged against the row as it is, ending nothing. Two tabs may
 // so both ask the provider; its reuse window answers the second with the
 // session's live refresh token.
+//
+// **Sealed tokens.** The row keeps both tokens sealed under the API's key
+// (`renewal-sealing.ts`). A row whose tokens do not open under this key (the
+// key was changed) cannot renew: the renewal refuses it as expired and ends
+// nothing, and the person signs in again.
 
 import type { Context, Hono } from 'hono';
-import { deleteCookie, setCookie } from 'hono/cookie';
+import { setCookie } from 'hono/cookie';
 import {
   digestOf,
   endRenewal,
@@ -44,6 +48,7 @@ import {
   SESSION_IDLE_SECONDS,
   standingOf,
   type Renewal,
+  type RenewalSealer,
   type TenantQuery,
   type VerifiedSubject,
 } from '../../../packages/core-records/src/index.ts';
@@ -64,7 +69,6 @@ import {
   unavailable,
 } from '../answers.ts';
 import {
-  endGivenBack,
   expired,
   expiryOf,
   sameSession,
@@ -85,9 +89,6 @@ export const ROTATE_WITHIN_SECONDS: number = 15 * 60;
 
 /** The path of the renewal, on the person prefix, where the cookie is sent. */
 export const RENEW_PATH: string = '/account/sessions/renew';
-
-/** Where the page gives a renewable cookie back, beside the renewal, where the cookie is sent. */
-export const GIVE_BACK_PATH: string = '/account/sessions/renew/end';
 
 type Renewed =
   | { readonly refused: CommandRefusal }
@@ -123,12 +124,16 @@ export function mountRenewal(api: Hono, options: RenewalRoute): void {
     }
     const run = async (work: (tx: TenantQuery) => Promise<Renewed>): Promise<Renewed> =>
       await options.database.withBusiness(businessId, work);
-    let renewed = await run(async (tx) => await renewIn(tx, presented, cookie.token, ago));
+    const { sealer } = renewal;
+    let renewed = await run(async (tx) => await renewIn(tx, sealer, presented, cookie.token, ago));
     if ('rotate' in renewed) {
       const { rotate: read } = renewed;
       const minted = await mintFor(renewal, read, presented);
       if (minted === 'unanswered') return unavailable(context);
-      renewed = await run(async (tx) => await settleIn(tx, presented, cookie.token, read, minted));
+      if (minted === 'unopened') return refuse(context, expired());
+      renewed = await run(
+        async (tx) => await settleIn(tx, sealer, presented, cookie.token, read, minted),
+      );
     }
     if ('rotate' in renewed) return unavailable(context);
     if ('refused' in renewed) return refuse(context, renewed.refused);
@@ -137,30 +142,6 @@ export function mountRenewal(api: Hono, options: RenewalRoute): void {
       setCookie(context, renewableCookieNameFor(id), renewed.cookie, SESSION_COOKIE_OPTIONS);
     }
     return context.json({ ok: true, expiresAt: renewed.expiresAt, idleEndsAt: renewed.idleEndsAt });
-  });
-}
-
-/**
- * `POST /api/b/<key>/account/sessions/renew/end`: the page gives the renewable
- * cookie back at sign-out. Its session ends in every business, however old its
- * token, so a sign-out the door refused for an expired token still ends it and
- * no copy of the cookie renews after. The cookie goes with the answer. Only a
- * token that verifies ends anything, and only its own subject's session.
- */
-export function mountGiveBack(api: Hono, options: RenewalRoute): void {
-  api.post(`${PREFIX.person}:businessKey${GIVE_BACK_PATH}`, async (context) => {
-    context.header('cache-control', 'private, no-store');
-    if (!fromOwnPages(context.req)) return refuse(context, CROSS_SITE());
-    const cookie = namedCookieOf(context.req);
-    if (cookie === undefined) (context as Context).set(NO_CREDENTIAL, true);
-    if (cookie?.renewable === true) {
-      if ((await endGivenBack(options, cookie.token)) === 'unavailable') {
-        return unavailable(context);
-      }
-      const id = renewableIdOf(cookie.token) ?? '';
-      deleteCookie(context, renewableCookieNameFor(id), SESSION_COOKIE_OPTIONS);
-    }
-    return context.json({ ok: true }, 200);
   });
 }
 
@@ -188,6 +169,7 @@ function inputAgo(body: Readonly<Record<string, unknown>>): number | undefined |
  */
 async function renewIn(
   tx: TenantQuery,
+  sealer: RenewalSealer,
   presented: VerifiedSubject,
   token: string,
   ago: number | undefined,
@@ -204,15 +186,17 @@ async function renewIn(
   const digest = digestOf(token);
   const previous = digest === held.previousDigest;
   if (digest !== held.currentDigest && !previous) return { refused: expired() };
+  const current = sealer.open(held.accessSealed, sessionId, 'access');
+  if (current === undefined) return { refused: expired() };
   // Judged as the door judges it, recording nothing: the door records the session it serves.
   const standing = await standingOf(tx, presented, 'required');
   if (isCommandRefusal(standing)) return { refused: standing };
   if (ago !== undefined) await recordInput(tx, sessionId, ago);
   // The token a step-up's trade replaced renews at the provider: it is never handed the step-up's.
   if (previous)
-    return held.handsOver ? await answer(tx, sessionId, held.currentAccess) : { rotate: held };
-  if (expiryOf(held.currentAccess) - (await clock(tx)) > ROTATE_WITHIN_SECONDS) {
-    return await answer(tx, sessionId);
+    return held.handsOver ? await answer(tx, sealer, sessionId, current) : { rotate: held };
+  if (expiryOf(current) - (await clock(tx)) > ROTATE_WITHIN_SECONDS) {
+    return await answer(tx, sealer, sessionId);
   }
   return { rotate: held };
 }
@@ -220,17 +204,23 @@ async function renewIn(
 /**
  * The provider's refresh grant for the kept token, between the renewal's two
  * transactions: the new pair when it is the presented session's, `undefined`
- * when the provider refused the token or minted another session's, and
- * `'unanswered'` when there is no answer to judge.
+ * when the provider refused the token or minted another session's,
+ * `'unanswered'` when there is no answer to judge, and `'unopened'` when the
+ * kept token does not open under this key (the provider is not asked).
  */
 async function mintFor(
   renewal: RenewalOptions,
   read: Renewal,
   presented: VerifiedSubject,
 ): Promise<
-  { readonly value: FactorSession; readonly fresh: VerifiedSubject } | undefined | 'unanswered'
+  | { readonly value: FactorSession; readonly fresh: VerifiedSubject }
+  | undefined
+  | 'unanswered'
+  | 'unopened'
 > {
-  const minted = await renewal.refresh(read.refreshToken);
+  const kept = renewal.sealer.open(read.refreshSealed, read.sessionId, 'refresh');
+  if (kept === undefined) return 'unopened';
+  const minted = await renewal.refresh(kept);
   if (!minted.ok) return minted.fault === 'refused' ? undefined : 'unanswered';
   const fresh = await renewal.verify(minted.value.accessToken);
   if (fresh === 'unavailable') return 'unanswered';
@@ -247,6 +237,7 @@ async function mintFor(
  */
 async function settleIn(
   tx: TenantQuery,
+  sealer: RenewalSealer,
   presented: VerifiedSubject,
   token: string,
   read: Renewal,
@@ -256,16 +247,18 @@ async function settleIn(
   if (held?.adopted !== true || held.subjectDigest !== read.subjectDigest) {
     return { refused: expired() };
   }
-  if (held.refreshToken !== read.refreshToken || held.currentDigest !== read.currentDigest) {
+  if (held.refreshSealed !== read.refreshSealed || held.currentDigest !== read.currentDigest) {
     const standing = await standingOf(tx, presented, 'required');
     if (isCommandRefusal(standing)) return { refused: standing };
     const digest = digestOf(token);
-    if (digest === held.currentDigest) return await answer(tx, held.sessionId);
+    if (digest === held.currentDigest) return await answer(tx, sealer, held.sessionId);
     // A replaced token whose row moved meanwhile asks again (503): it is never handed the current one.
     if (digest === held.previousDigest) {
-      return held.handsOver
-        ? await answer(tx, held.sessionId, held.currentAccess)
-        : { rotate: held };
+      if (!held.handsOver) return { rotate: held };
+      const current = sealer.open(held.accessSealed, held.sessionId, 'access');
+      return current === undefined
+        ? { refused: expired() }
+        : await answer(tx, sealer, held.sessionId, current);
     }
     return { refused: expired() };
   }
@@ -275,14 +268,20 @@ async function settleIn(
   }
   const after = await standingOf(tx, minted.fresh, 'required');
   if (isCommandRefusal(after)) return { refused: after };
-  await rotate(tx, held.sessionId, minted.value);
-  return await answer(tx, held.sessionId, minted.value.accessToken);
+  await rotate(tx, held.sessionId, minted.value, sealer);
+  return await answer(tx, sealer, held.sessionId, minted.value.accessToken);
 }
 
 /** What the renewal answers: the cookie to set, when it changes, and the session's times. */
-async function answer(tx: TenantQuery, sessionId: string, cookie?: string): Promise<Renewed> {
+async function answer(
+  tx: TenantQuery,
+  sealer: RenewalSealer,
+  sessionId: string,
+  cookie?: string,
+): Promise<Renewed> {
   const held = await holdRenewal(tx, sessionId);
-  const current = cookie ?? held?.currentAccess ?? '';
+  const kept = held === undefined ? undefined : sealer.open(held.accessSealed, sessionId, 'access');
+  const current = cookie ?? kept ?? '';
   return { cookie, expiresAt: expiryOf(current), idleEndsAt: held?.idleEndsAt ?? 0 };
 }
 

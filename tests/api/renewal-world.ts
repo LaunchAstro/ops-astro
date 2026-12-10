@@ -7,7 +7,7 @@
 // new refresh token). The test chooses when the provider answers and what.
 // Each file opens its own; the hooks are called at module level under its skip.
 
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { createApi } from '../../apps/api/app.ts';
 import type { RenewalOptions } from '../../apps/api/auth/renewal-custody.ts';
@@ -23,6 +23,7 @@ import { createSupabaseVerifiers } from '../../apps/api/auth/supabase.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
+import { createRenewalSealer } from '../../packages/core-records/src/identity/renewal-sealing.ts';
 import { adopt } from '../../packages/core-records/src/identity/renewals.ts';
 import type { BusinessId } from '../../packages/core-records/src/tenancy/database.ts';
 import { CSRF_HEADER, SESSION_HEADER, SESSION_PATH } from '../../packages/core-wire/src/index.ts';
@@ -54,6 +55,9 @@ export let api: ReturnType<typeof createApi>;
 /** The renewal the API is built with: the real renewal verifier, the stand-in refresh grant. */
 export let renewal: RenewalOptions;
 
+/** The server's sealer for the kept tokens, under a key made for this run. */
+export const sealer: RenewalOptions['sealer'] = createRenewalSealer(randomBytes(32));
+
 /** A member of alpha, with no grants: the door and the session reads are all the cases ask. */
 export async function memberOf(): Promise<{ readonly subject: string; readonly personId: string }> {
   const caller = await enrolCaller(world.db, world.alpha, 'alpha', 'renewer', {
@@ -83,14 +87,18 @@ export interface Session {
  * adopted long ago and in use since.
  */
 export async function adopted(
-  options: Parameters<typeof claimsFor>[1] & { readonly subject?: string } = {},
+  options: Parameters<typeof claimsFor>[1] & {
+    readonly subject?: string;
+    /** Sealed under another key than the server's, as if its key were changed since. */
+    readonly sealedUnder?: RenewalOptions['sealer'];
+  } = {},
 ): Promise<Session> {
   const subject = options.subject ?? (await member());
   const claims = claimsFor(subject, options);
   const token = await signBearer({ ...claims });
   const sessionId = String(claims['session_id']);
   await world.db.app.withBusiness(world.alpha, async (tx) => {
-    await adopt(tx, sessionId, subject, token, issueRefresh(claims));
+    await adopt(tx, sessionId, subject, token, issueRefresh(claims), options.sealedUnder ?? sealer);
   });
   return { subject, sessionId, claims, token };
 }
@@ -205,54 +213,10 @@ export function renewedToken(answer: Answered): string | undefined {
   return value === undefined || value === '' ? undefined : value;
 }
 
-/** The session's kept row, as the database holds it, or undefined. */
-export async function rowOf(sessionId: string): Promise<
-  | {
-      readonly adopted: boolean;
-      readonly refresh_token: string;
-      readonly current_digest: string;
-      readonly previous_digest: string | null;
-      readonly idle_ends_at: number;
-    }
-  | undefined
-> {
-  const [row] = await world.db.admin.execute<{
-    readonly adopted: boolean;
-    readonly refresh_token: string;
-    readonly current_digest: string;
-    readonly previous_digest: string | null;
-    readonly idle_ends_at: number;
-  }>(
-    `select adopted, refresh_token, current_digest, previous_digest,
-            extract(epoch from active_at + interval '8 hours')::float8 as idle_ends_at
-       from ops.session_renewals where session_id = $1::uuid`,
-    [sessionId],
-  );
-  return row;
-}
-
-/** The session's latest input put `seconds` back, as if nobody had used it since. */
-export async function idleFor(sessionId: string, seconds: number): Promise<void> {
-  await world.db.admin.execute(
-    `update ops.session_renewals set active_at = clock_timestamp() - make_interval(secs => $2)
-      where session_id = $1::uuid`,
-    [sessionId, seconds],
-  );
-}
-
-/** Whether the provider session is ended installation-wide (0061). */
-export async function ended(sessionId: string): Promise<boolean> {
-  const rows = await world.db.admin.execute<{ readonly n: number }>(
-    'select count(*)::int as n from ops.ended_provider_sessions where session_id = $1::uuid',
-    [sessionId],
-  );
-  return (rows[0]?.n ?? 0) > 0;
-}
-
 /** The API under test, with the renewal over the stand-in refresh grant. */
 export function build(): ReturnType<typeof createApi> {
   const verifiers = createSupabaseVerifiers(testSignIn(ACCEPTANCE_ISSUER));
-  renewal = { verify: verifiers.renewal, refresh };
+  renewal = { verify: verifiers.renewal, refresh, sealer };
   return createApi({
     database: world.db.app,
     verify: verifiers.verify,

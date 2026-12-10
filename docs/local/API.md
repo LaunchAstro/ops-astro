@@ -276,7 +276,14 @@ a sign-in the page asks to renew is one: the trade's body
 `{ renewable: true, businessKey, refreshToken? }` (any body without
 `renewable` is today's trade; a malformed ask is `COMMAND_BODY_INVALID` 400).
 The API keeps the provider's refresh token in `ops.session_renewals` and
-answers none: the token comes from the code step that asked to renew, or, for
+answers none. The row holds that token and the cookie's access token only
+sealed under `SESSION_RENEWAL_KEY` (32 random bytes, base64; AES-256-GCM
+bound to the session and the column, `renewal-sealing.ts`), so a reader of
+the table finds ciphertext. With no key set no sign-in renews: the trade
+answers today's cookie and the renewal routes answer 503. A key of the wrong
+size stops the server. A row whose tokens do not open under the key (the key
+was changed) is `AUTH_SESSION_EXPIRED` at its next renewal and ends nothing.
+The refresh token comes from the code step that asked to renew, or, for
 a login with no second factor, from `refreshToken` in that one body. With a
 refresh token kept, the trade sets `ops-astro-session-r-<id>` (`id` a digest
 of the provider session) with no `Max-Age`, so closing the browser drops it,
