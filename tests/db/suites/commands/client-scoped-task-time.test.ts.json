@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Client-scoped staff task reads and timing stay within business, client and person boundaries; external client logins still need explicit shares."
+}
