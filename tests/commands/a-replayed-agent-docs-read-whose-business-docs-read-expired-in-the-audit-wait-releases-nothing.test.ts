@@ -11,7 +11,7 @@ import { afterAll, beforeAll, expect, it } from 'vitest';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { hold, waitingOn } from '../support/lock-waits.ts';
+import { hold, waiterOf } from '../support/lock-wait-race.ts';
 import { grantTo } from './fixture.ts';
 import { agentWorld, codeOf, type AgentWorld, type Decider } from './agent-fixture.ts';
 import { WHOLE } from './time-world.ts';
@@ -86,8 +86,8 @@ async function pastExpiry(id: string): Promise<void> {
 async function replayedInTheWait(body: object, credential: string, grantId: string) {
   const replayer = connect(world.db.appUrl);
   try {
-    const chain = await hold(world.db.appUrl, world.business, async (tx) => {
-      await tx.query('select pg_advisory_xact_lock(hashtextextended($1::text, 0))', [
+    const chain = await hold(world.db, async (execute) => {
+      await execute('select pg_advisory_xact_lock(hashtextextended($1::text, 0))', [
         world.business,
       ]);
     });
@@ -95,7 +95,7 @@ async function replayedInTheWait(body: object, credential: string, grantId: stri
     try {
       const agent = { provider: 'supabase', subject: world.agentSubject() } as const;
       replaying = executeAgentCommand(replayer, world.business, agent, credential, body as never);
-      await waitingOn(world.db.admin, 'advisory', 'audit_events');
+      await waiterOf(world.db, chain);
       await pastExpiry(grantId);
     } finally {
       await chain.letGo();

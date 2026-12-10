@@ -21,7 +21,7 @@ import type {
 } from '../../packages/core-commands/src/commands/register-store.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { hold, waitingOn } from '../support/lock-waits.ts';
+import { hold, waiterOf } from '../support/lock-wait-race.ts';
 import { agentWorld, type AgentWorld } from './agent-fixture.ts';
 import { enrol, grantTo, WHOLE_BUSINESS, type Member } from './fixture.ts';
 
@@ -115,15 +115,15 @@ async function waitingOnTheChain(
 ): Promise<CommandResult> {
   const replayer = connect(world.db.appUrl);
   try {
-    const chain = await hold(world.db.appUrl, world.business, async (tx) => {
-      await tx.query('select pg_advisory_xact_lock(hashtextextended($1::text, 0))', [
+    const chain = await hold(world.db, async (execute) => {
+      await execute('select pg_advisory_xact_lock(hashtextextended($1::text, 0))', [
         world.business,
       ]);
     });
     let replaying: Promise<CommandResult> | undefined;
     try {
       replaying = replay(replayer);
-      await waitingOn(world.db.admin, 'advisory', 'audit_events');
+      await waiterOf(world.db, chain);
       await expired();
     } finally {
       await chain.letGo();

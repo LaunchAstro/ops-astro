@@ -339,6 +339,12 @@ delegation never releases the first delegation's `purposeScope`. A pickup replay
 is the one exception to "no credential, no call"
 ([RUNTIME.md, "The delegation credential key"](RUNTIME.md#the-delegation-credential-key)).
 
+Reads served again on replay run their final authority check under the same
+identity locks as a first call. After the audit-chain wait, their fresh answer
+replaces the earlier projection: expired capabilities and tasks removed from
+the queue are not released. The stored first receipt stays unchanged. A final
+refusal rolls back the replay event and records only the refusal.
+
 **An agent's comment on its own task** now succeeds (SPEC-ADJUDICATE (a)).
 `task.comment` has an agent row (the `task.comment` row of
 `AGENT_OPERATIONS`), and the matrix's case (i) asserts the saved comment
@@ -916,6 +922,13 @@ Its records count when its answer is decided, inside its transaction: an
 answer that would pass a records limit is refused and rolls back, so calls
 let in together cannot hand out more between them than the limit.
 The quota is held in each API process, so it multiplies across instances.
+
+API-2 reads project again after acquiring the audit-chain lock, with the same
+ticked keys and a fresh standing and grant check. Only that final answer is
+audited and counted for the records quota. A grant that expires during the wait
+cannot release task content or remain in capabilities; a credential that
+expires during either projection keeps the uniform `DELEGATION_NOT_LIVE`
+refusal (`commands/credential-not-live.ts`).
 
 ## Settings ▸ Access (C32)
 
