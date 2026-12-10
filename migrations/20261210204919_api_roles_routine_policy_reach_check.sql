@@ -26,8 +26,9 @@ declare
   own_oids pg_catalog.oid[];
   unsafe_grantees pg_catalog.oid[];
   capabilities pg_catalog.text[] := array[
-    'pg_read_file', 'pg_read_file_all', 'pg_read_file_off_len',
+    'pg_read_file', 'pg_read_file_all', 'pg_read_file_all_missing', 'pg_read_file_off_len',
     'pg_read_file_off_len_missing', 'pg_read_binary_file', 'pg_read_binary_file_all',
+    'pg_read_binary_file_all_missing',
     'pg_read_binary_file_off_len', 'pg_read_binary_file_off_len_missing',
     'pg_stat_file', 'pg_ls_dir', 'pg_ls_dir_1arg', 'pg_ls_dir_3arg',
     'pg_ls_logdir', 'pg_ls_waldir', 'pg_ls_archive_statusdir', 'pg_ls_tmpdir',
