@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "Cancel, unmount and pagehide while the portal answer is held: nothing lands and the attempt is ended (#2724)"
+}

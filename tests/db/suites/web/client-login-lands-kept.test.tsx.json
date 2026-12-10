@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a client's face kept across a reload, and a session kept before the mark dropped with nothing read (#2724)"
+}

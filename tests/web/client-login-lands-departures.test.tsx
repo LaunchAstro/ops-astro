@@ -5,8 +5,8 @@
 // A client's sign-in left while its portal read is out: Cancel, unmount or
 // `pagehide`, with the read's answer held on the way back. When the answer is
 // let go it lands nowhere: no session is kept, no address under the portal is
-// drawn, nothing is read in the business, and the attempt's provider session
-// is ended. Over the real API; every name and address is made up.
+// drawn, nothing more is read in the business than the sign-in's own two
+// reads, and the attempt's provider session is ended. Over the real API; every name and address is made up.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
@@ -39,6 +39,16 @@ describe.skipIf(serverUrl === undefined)(
         opened = page;
         await signInAs({ view: page.view, landed: [] }, cal);
         await held.reached;
+        const inBusiness = (from: number): string[] =>
+          using.sent
+            .slice(from)
+            .map((one) => one.path)
+            .filter((path) => path.startsWith('/api/b/'));
+        expect(inBusiness(0).map((path) => path.split('/').slice(-2).join('/'))).toStrictEqual([
+          'session/person',
+          'session/portal',
+        ]);
+        const before = using.sent.length;
 
         await depart({ view: page.view, landed: [] }, how);
         if (how === 'unmount') opened = null;
@@ -48,7 +58,7 @@ describe.skipIf(serverUrl === undefined)(
         expect(page.sessions.session).toBeNull();
         expect(window.sessionStorage.getItem(KEPT)).toBeNull();
         expect(page.seen.some((address) => address.startsWith('/portal/'))).toBe(false);
-        expect(using.sent.some((one) => one.path.startsWith('/api/b/'))).toBe(false);
+        expect(inBusiness(before)).toStrictEqual([]);
         if (how !== 'unmount') expect(page.view.find('[data-client-frame]')).toBeNull();
         const attempt = using.grants[0]?.sessionId ?? '';
         await until(async () => await ended(attempt), 'the provider session is ended');

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the landing raced: a revoke or a grant change against the page load and each sign-in step held (#2724)"
+}

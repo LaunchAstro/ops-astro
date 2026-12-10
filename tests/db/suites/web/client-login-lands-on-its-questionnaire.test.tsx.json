@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a client login lands on its own questionnaire in the client's frame, and a teammate lands as before, over the real API (#2724)"
+}

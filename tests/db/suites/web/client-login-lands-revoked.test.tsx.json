@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a client login revoked while its page is open ends at its next request and draws the ended state (#2724)"
+}

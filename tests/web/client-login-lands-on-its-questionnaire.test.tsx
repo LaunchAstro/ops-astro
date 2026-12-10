@@ -108,7 +108,11 @@ describe.skipIf(serverUrl === undefined)('a client login lands on its questionna
     await signedInAs(opened, tia);
 
     expect(opened.here()).toBe('/tasks/');
-    expect(opened.sessions.session?.portal).toBeUndefined();
+    expect(opened.sessions.session?.portal).toBeNull();
+    expect(JSON.parse(window.sessionStorage.getItem('ops-astro.session') ?? '{}')).toHaveProperty(
+      'portal',
+      null,
+    );
     expect(opened.view.find('[data-client-frame]')).toBeNull();
     expect(opened.view.find('nav.rail')).not.toBeNull();
     // The sign-in's reads in the business: the person, then the portal, which answers none.
