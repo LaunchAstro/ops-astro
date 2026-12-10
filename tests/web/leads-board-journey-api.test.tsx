@@ -31,6 +31,7 @@ describe.skipIf(serverUrl === undefined)('a Lead becomes a client on the mounted
     expect(creates).toHaveLength(1);
     expect(creates[0]?.body).toMatchObject({ name, lifecycle: 'Lead' });
     expect(fieldOf(await recordOf(id), 'lifecycle')?.value).toBe('Lead');
+    await leadIsSeparate(page, name, id);
     const before = await saveDetails(page, id);
     await changeLifecycle(page);
     await press(page, '[data-client-record]', 'All clients');
@@ -84,4 +85,23 @@ async function changeLifecycle(page: Mounted): Promise<void> {
       page.find('[data-client-facts] [data-field="lifecycle"]')?.textContent?.includes('Active') ===
       true,
   );
+}
+
+async function leadIsSeparate(page: Mounted, name: string, id: string): Promise<void> {
+  await press(page, '[data-client-record]', 'All clients');
+  await until(
+    'Clients is read before conversion',
+    () => page.find('.clientboard [data-outcome="ready"]') !== null,
+  );
+  expect(page.all('.clientboard__name').map((node) => node.textContent)).not.toContain(name);
+  await page.click('#clients-tab-leads');
+  await until('the new Lead appears in Leads', () =>
+    page.all('.leads__name').some((node) => node.textContent === name),
+  );
+  await page.click(`[aria-label="Open ${name}'s record"]`);
+  await until(
+    'the same Lead card opens from its row',
+    () => page.find('[data-client-record]') !== null,
+  );
+  expect(page.find('[data-client-record]')?.getAttribute('data-client-record')).toBe(id);
 }
