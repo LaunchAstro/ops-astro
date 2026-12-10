@@ -9,7 +9,9 @@
 // rows under lock at every call; finding the review grants nothing. A claim hands out only
 // the widths not yet landed, so a retry never overwrites one. When a land answers `carryDue`,
 // the runner carries the review's pins onto that revision under the same lease
-// (`review-carry.ts`, #2166).
+// (`review-carry.ts`, #2166). A pickup that finds no width left to land carries instead when
+// the task's newest revision still has a carry due, as after a carry refused once every width
+// had landed; the API judges that carry as any other.
 //
 // Spare work: the host runs it after the corrections, one capture a pass. A queue it cannot
 // read fails the pass (`QueueUnread`), as the corrections' does, and so does a claim refused or
@@ -28,6 +30,7 @@ import {
 } from '../../packages/core-connectors/src/index.ts';
 import {
   CAPTURE_WIDTHS,
+  carryDueOnto,
   type BusinessId,
   type CaptureWidth,
   type Database,
@@ -66,7 +69,7 @@ export class CaptureUnclaimed extends Error {
   }
 }
 
-/** One capture step taken: its task, and `landed` or the code it ended on. */
+/** One capture step taken: its task, and `landed`, `carried` or the code it ended on. */
 export interface Captured {
   readonly taskId: string;
   readonly outcome: string;
@@ -99,6 +102,29 @@ async function askedOn(
       [tx.businessId, taskId],
     );
     return row === undefined ? undefined : { revisionId: row.revision_id, pageUrl: row.page_url };
+  });
+}
+
+/**
+ * The task's newest revision when a carry onto it is still due: every width landed and a pin
+ * before it not carried there. A read only: the carry's call judges it again under lock.
+ */
+async function carryOwedOn(
+  db: Database,
+  business: BusinessId,
+  taskId: string,
+): Promise<string | undefined> {
+  return await db.withBusiness(business, async (tx) => {
+    const [row] = await tx.query<{ readonly revision_id: string }>(
+      `select v.id as revision_id from public.review_revisions v
+         join public.reviews c on c.business_id = v.business_id and c.id = v.review_id
+        where v.business_id = $1 and c.task_id = $2
+        order by v.created_at desc, v.id desc limit 1`,
+      [tx.businessId, taskId],
+    );
+    return row !== undefined && (await carryDueOnto(tx, row.revision_id))
+      ? row.revision_id
+      : undefined;
   });
 }
 
@@ -139,8 +165,9 @@ async function taken(
 type PassFailing = CaptureUnclaimed | PinsUncarried;
 
 /**
- * Claim, capture and land under `lease`, then carry when a land answered `carryDue`: `landed`,
- * the code it stopped on, or what fails the pass.
+ * Claim, capture and land under `lease`, then carry when a land answered `carryDue`; with no
+ * width left to land, carry when one is still due: `landed`, `carried`, the code it stopped on,
+ * or what fails the pass.
  */
 async function captureUnder(
   job: CaptureJob,
@@ -150,7 +177,11 @@ async function captureUnder(
   const { call } = job;
   const { leaseId, fence, pickup } = lease;
   const asked = await askedOn(job.db, job.business, taskId);
-  if (asked === undefined) return 'NO_CAPTURE_ASKED';
+  if (asked === undefined) {
+    const owed = await carryOwedOn(job.db, job.business, taskId);
+    if (owed === undefined) return 'NO_CAPTURE_ASKED';
+    return (await carryPins(call, lease, owed)) ?? 'carried';
+  }
   const { revisionId } = asked;
   const claimed = await call('review.capture_claim', { leaseId, fence, revisionId }, pickup).catch(
     () => ({ fault: true }) as const,
@@ -198,7 +229,7 @@ async function captureStep(
   const outcome = typeof ended === 'string' ? ended : ended.code;
   if (outcome !== 'LEASE_LOST') {
     const { leaseId, fence, pickup } = lease;
-    const done = outcome === 'landed' ? 'completed' : 'failed';
+    const done = outcome === 'landed' || outcome === 'carried' ? 'completed' : 'failed';
     const body = { leaseId, fence, outcome: done, report: { capture: outcome } };
     // A hand-back that never answered leaves the lease to lapse.
     await call('task.handback', body, pickup).catch(() => null);

@@ -114,7 +114,11 @@ corrections. It never treats a correction's claim as a capture's.
    picks up one `review_capture` entry at most, however many wait.
 3. Under that lease it finds the task's oldest revision with a width not yet
    landed and claims its captures (`review.capture_claim`). The claim hands
-   out only the widths still to land, so a retry never overwrites one.
+   out only the widths still to land, so a retry never overwrites one. When
+   no width is left to land but the task's newest revision still has a
+   carry due (a carry refused after every width landed), it skips to step 6
+   for that revision under the new lease; with no carry due either, it hands
+   the lease back `failed` with `NO_CAPTURE_ASKED` and makes no carry call.
 4. It takes the page observation once (`capturePage`) and a picture at each
    width handed out (`capturePicture`), all through the C18-1 fence. Each
    picture is its own headless Chromium (`picture-browser.ts`): started with
@@ -130,7 +134,8 @@ corrections. It never treats a correction's claim as a capture's.
    operation, and the API judges the lease again after the carry's last
    lock wait.
 7. It hands the lease back: `completed` once both widths landed and any due
-   carry was applied, else `failed` with the code in its report.
+   carry was applied (`landed`), or once a carry left due was applied on a
+   later pickup (`carried`), else `failed` with the code in its report.
 
 The fence's pool for captures holds the configured site's pages only when
 that site is the business's own (`reviewPool`, TR-P-1). A runner configured
@@ -144,7 +149,9 @@ answered fails the pass the same way: it logs its code (`CARRY_FAULT` when
 there is none) and hands the lease back `failed`. A refused carry carries
 nothing. One never answered may have committed before its answer was lost,
 so the runner cannot tell whether the pins moved; a carry is written once
-per pin and revision, so a later carry never writes one twice. The captures are spare work, so
+per pin and revision, so a later carry never writes one twice. Either way
+the pins left uncarried are carried on the task's next capture pickup
+(step 3). The captures are spare work, so
 they never keep a pass healthy: when the locate and the corrections both
 failed, the pass fails however the captures went.
 Only codes are printed or reported, never a path or a credential.
