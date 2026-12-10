@@ -34,10 +34,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { areaOf } from './ci-areas.ts';
+import { keptSuites } from './kept-suites.ts';
 import {
   FOLDER,
   ISOLATION,
-  keptSuites,
   message,
   readSuiteFiles,
   refuse,
