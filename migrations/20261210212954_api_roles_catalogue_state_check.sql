@@ -118,6 +118,16 @@ begin
       select c.oid from jsonb_each_text(reviewed_views) b(name,digest)
         join pg_class c on c.oid=to_regclass(b.name) and c.relkind='v'
        where encode(sha256(convert_to(pg_get_viewdef(c.oid,false),'UTF8')),'hex')=b.digest
+         -- PG17 pg_authid.dat pins BOOTSTRAP_SUPERUSERID=10; its name is
+         -- postgres on stock and supabase_admin on the reviewed hosted image.
+         and c.relowner=10
+         and coalesce(c.reloptions,array[]::text[])=case
+           when b.name in ('pg_catalog.pg_stats','pg_catalog.pg_stats_ext','pg_catalog.pg_stats_ext_exprs')
+             then array['security_barrier=true'] else array[]::text[] end
+         -- pg_get_viewdef describes only _RETURN, not added write rules.
+         and (select count(*)=1 and bool_and(w.rulename='_RETURN' and w.ev_type='1'
+                       and w.ev_enabled='O' and w.is_instead)
+                from pg_rewrite w where w.ev_class=c.oid)
     ), rewrite_refs(rule,rel,subid) as (
       select d.objid,d.refobjid,d.refobjsubid from pg_depend d
        where d.classid='pg_rewrite'::regclass and d.refclassid='pg_class'::regclass
