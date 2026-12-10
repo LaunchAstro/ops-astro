@@ -11,6 +11,11 @@ pending draft cannot move between records. Pass the host's saved Markdown as
 with a useful message on refusal. The host keeps its business, grant and
 revision checks. It also owns navigation and whether to close after saving.
 
+While a save is pending, the editor and formatting toolbar are read-only for
+that submitted snapshot. Editing resumes when the save settles; a refusal
+keeps the draft. Escape restores the draft but cannot undo a server write
+that has already started.
+
 `RichTextView` requires an explicit `audience`. Client mode renders in-product
 links as words. It performs no reads. The renderer builds named React elements,
 and the editor loads ProseMirror nodes from the shared parser, never HTML.

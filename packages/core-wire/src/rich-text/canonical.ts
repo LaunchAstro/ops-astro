@@ -19,9 +19,9 @@ interface Block {
 
 function escapeText(text: string): string {
   return text
-    .replaceAll(/[\\`*_[\]<>+|]/gu, '\\$&')
+    .replaceAll(/[\\`*_[\]<>+|#]/gu, '\\$&')
     .replaceAll(/&(?=#(?:x[0-9a-f]+|\d+);|[a-z][a-z0-9]+;)/giu, '\\&')
-    .replaceAll(/^(\s*)(#{1,}|[-=~]+)(?=\s|$)/gmu, '$1\\$2')
+    .replaceAll(/^(\s*)([-=~]+)(?=\s|$)/gmu, '$1\\$2')
     .replaceAll(/^(\s*\d+)([.)])(?=\s|$)/gmu, '$1\\$2');
 }
 
