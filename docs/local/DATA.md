@@ -510,20 +510,33 @@ every release; an empty answer is the pass.
 
 New duplicates are refused where logins are made (#1999 D3,
 `core-commands/src/commands/login-address.ts`): an invitation's create, resend
-and accept, and the agent login tool's provider user, each take the address's
-own advisory lock (`login-address:<address>`, the address trimmed and
-lower-cased, exclusive, one key across every business) before their rows and
-then ask `public.login_address_held_elsewhere`, refusing
-`LOGIN_HELD_ELSEWHERE`. An act that makes or extends a hold keeps the lock to
-commit; a refused act's work rolls back to its savepoint and lets it go
-earlier, having made no hold. An invitation's create or resend refused
-`LOGIN_HELD_ELSEWHERE` undoes its writes to a savepoint of its own and keeps
-its locks to commit, the address's and the limiters' alike, so its refused
-audit event is written under the person's limiter lock that counts it. The key and the lookup fold case alike for
-plain ASCII addresses; one folding for both is #2761. A provision the provider answers `taken` is
-`held`, its `person_logins` row deactivated in the same transaction, so the
-business holds the address no longer. Agent addresses are not yet asked at
-the invitation (#2758); the provider refuses them at provisioning.
+and accept, a client login's create and resend, and the agent login tool's
+provider user, each take the address's own advisory lock
+(`login-address:<address>`, exclusive, one key across every business) before
+their rows and then ask `public.login_address_held_elsewhere`, refusing
+`LOGIN_HELD_ELSEWHERE`. The key folds the address as that lookup does, with
+the database's own `lower(btrim())`, so two spellings the lookup treats as one
+address take one key; JavaScript's `trim().toLowerCase()` folds some of them
+apart, such as a final capital sigma or a dotted capital I. An act that makes
+or extends a hold keeps the lock to commit. Which rollback lets it go earlier
+depends on where the act took it:
+
+- Create and resend take it inside the envelope's `command_work` savepoint. A
+  refusal rolls that savepoint back and lets the lock go before the
+  transaction ends, having made no hold. One refused `LOGIN_HELD_ELSEWHERE`
+  instead undoes its writes to a savepoint of its own and keeps its locks to
+  commit, the address's and the limiters' alike, so its refused audit event is
+  written under the person's limiter lock that counts it.
+- The accept takes it before its `accept_seat` savepoint exists, so a
+  held-elsewhere refusal or a seat rolled back keeps it until the transaction
+  ends.
+- The agent login tool's provider phase keeps it until its enclosing
+  transaction ends.
+
+A provision the provider answers `taken` is `held`, its `person_logins` row
+deactivated in the same transaction, so the business holds the address no
+longer. Agent addresses are not yet asked at the invitation (#2758); the
+provider refuses them at provisioning.
 
 At every migration prefix, every tenant table holds an owner-written row per
 business before the calls, so cross-tenant reads are asked of rows that exist

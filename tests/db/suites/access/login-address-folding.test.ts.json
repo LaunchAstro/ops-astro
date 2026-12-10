@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "two spellings of an address that login_address_held_elsewhere treats as one (a final capital sigma, a dotted capital I) take one address lock on separate connections, as do case and surrounding spaces, and the database's folding is idempotent per character"
+}
