@@ -18,6 +18,48 @@ const PARTITION = `create schema R_s; grant usage on schema R_s to public;
   alter table R_s.messages owner to R; alter table R_s.child owner to R;
   alter table R_s.messages enable row level security`;
 
+const REFUSED_TABLES = [
+  ['an anon grant on an outside table', `${TABLE}; grant select on R_s.objects to anon`],
+  [
+    'an authenticated grant on an outside table',
+    `${TABLE}; grant select on R_s.objects to authenticated`,
+  ],
+  [
+    'a service-role grant on an outside table',
+    `${TABLE}; grant select on R_s.objects to service_role`,
+  ],
+  ['a PUBLIC table grant', `${TABLE}; grant select on R_s.objects to public`],
+  ['a PUBLIC column grant', `${TABLE}; grant select (id) on R_s.objects to public`],
+  [
+    'a SET-only member column grant',
+    `${TABLE}; create role R_member nologin; grant select (id) on R_s.objects to R_member;
+       grant R_member to authenticated with inherit false, set true`,
+  ],
+  [
+    'a directly granted partition whose parent has row security',
+    `${PARTITION}; grant select on R_s.child to anon`,
+  ],
+  [
+    'a partitioned table without row security',
+    `${PARTITION}; alter table R_s.messages disable row level security;
+       grant insert on R_s.messages to anon`,
+  ],
+  [
+    'an API-owned table with its owner ACL revoked',
+    `${TABLE}; alter table R_s.objects owner to anon; revoke all on R_s.objects from anon`,
+  ],
+  [
+    'a platform superuser-owned relation',
+    `${TABLE}; create role R_platform nologin superuser;
+       alter table R_s.objects owner to R_platform;
+       set local role R_platform; grant select on R_s.objects to anon; reset role`,
+  ],
+  [
+    'a grant in a schema without USAGE',
+    `${TABLE}; revoke usage on schema R_s from public; grant select on R_s.objects to anon`,
+  ],
+];
+
 async function runCheck(db: EmptyDatabase, plant: string, check = readFileSync(CHECK, 'utf8')) {
   const role = `platform_rls_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   await db.admin.transaction(async (execute) => {
@@ -41,47 +83,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await db?.drop();
     });
 
-    it.each([
-      ['an anon grant on an outside table', `${TABLE}; grant select on R_s.objects to anon`],
-      [
-        'an authenticated grant on an outside table',
-        `${TABLE}; grant select on R_s.objects to authenticated`,
-      ],
-      [
-        'a service-role grant on an outside table',
-        `${TABLE}; grant select on R_s.objects to service_role`,
-      ],
-      ['a PUBLIC table grant', `${TABLE}; grant select on R_s.objects to public`],
-      ['a PUBLIC column grant', `${TABLE}; grant select (id) on R_s.objects to public`],
-      [
-        'a SET-only member column grant',
-        `${TABLE}; create role R_member nologin; grant select (id) on R_s.objects to R_member;
-       grant R_member to authenticated with inherit false, set true`,
-      ],
-      [
-        'a directly granted partition whose parent has row security',
-        `${PARTITION}; grant select on R_s.child to anon`,
-      ],
-      [
-        'a partitioned table without row security',
-        `${PARTITION}; alter table R_s.messages disable row level security;
-       grant insert on R_s.messages to anon`,
-      ],
-      [
-        'an API-owned table with its owner ACL revoked',
-        `${TABLE}; alter table R_s.objects owner to anon; revoke all on R_s.objects from anon`,
-      ],
-      [
-        'a platform superuser-owned relation',
-        `${TABLE}; create role R_platform nologin superuser;
-       alter table R_s.objects owner to R_platform;
-       set local role R_platform; grant select on R_s.objects to anon; reset role`,
-      ],
-      [
-        'a grant in a schema without USAGE',
-        `${TABLE}; revoke usage on schema R_s from public; grant select on R_s.objects to anon`,
-      ],
-    ])('refuses %s while row security is disabled', async (_, plant) => {
+    it.each(REFUSED_TABLES)('refuses %s while row security is disabled', async (_, plant) => {
       await expect(runCheck(db, plant)).rejects.toThrow('an API role may reach public through');
     });
 
