@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Exercises an invited and enrolled client downloading an owned ready reference, then proves client-login revocation closes reads and removal."
+}
