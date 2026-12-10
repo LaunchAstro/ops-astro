@@ -3,13 +3,14 @@
 // C39-T, piece P1: the invitation's send keeps AW-07b's rules for every
 // broker email. It leaves only from the installation's verified sending
 // subdomain, and what the provider answers is never a place the link's token
-// is kept: an answer that carries it is read as malformed, and nothing stored
-// holds it. A mock setup report verifies the send only over the loopback mock
+// is kept: a token-shaped message id is hashed, and nothing stored holds the
+// raw token. A mock setup report verifies the send only over the loopback mock
 // custody core-custody started, and that send is recorded `mock:<id>`, never
 // `provider:<id>`; over any other custody it is refused before a token is
 // minted. The send's acts and records are `c39-t-invitations.test.ts`.
 
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -115,9 +116,9 @@ describe.skipIf(noDatabase)('C39-T invitation send', () => {
     const real = w.broker.custody;
     const custody: typeof real = {
       ...real,
-      dispatch: async (ref, request) => {
-        const outcome = await real.dispatch(ref, request);
-        const { token } = linkIn(request.body);
+      dispatch: async (...args) => {
+        const outcome = await real.dispatch(...args);
+        const { token } = linkIn(args[1].body);
         if (outcome.kind !== 'answered' || !/^[A-Za-z0-9-]{1,64}$/u.test(token)) return outcome;
         echoed = token;
         const body = JSON.stringify({ id: token });
@@ -127,8 +128,12 @@ describe.skipIf(noDatabase)('C39-T invitation send', () => {
     const id = await invite(c.admin);
     const sent = await sendInvitation(w.db.app, w.alpha, id, { ...w.broker, custody }, MAIL);
     expect(echoed, 'the answer echoed the link token').not.toBe('');
-    expect(sent).toMatchObject({ ok: false, code: 'EMAIL_FAILED' });
-    expect((await storedText()).includes(echoed)).toBe(false);
+    expect(sent).toMatchObject({ ok: true, state: 'accepted' });
+    const stored = await storedText();
+    expect(stored).not.toContain(echoed);
+    expect(stored).toContain(
+      `provider:sha256:${createHash('sha256').update(echoed).digest('hex')}`,
+    );
   });
   it('C39-T mock sender: a mock report sends over the loopback mock custody core-custody started, recorded mock:<id>', async () => {
     w.provider.mode('accept');
