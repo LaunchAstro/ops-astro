@@ -7,6 +7,7 @@
 import { act, type ReactElement } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { SessionStore, voiceDraftKey } from '../../apps/web/src/session/token.ts';
 import {
   useWebsiteSaves,
   type WebsiteSaves,
@@ -60,6 +61,36 @@ function world() {
 }
 
 describe('website answer saves', () => {
+  it('a late failed save after sign-out never restores the erased website draft', async () => {
+    const sessions = new SessionStore(sessionStorage);
+    sessions.set({ email: 'client@example.test', businessKey: 'alpha' });
+    const w = world();
+    await mount(<w.Form enabled />);
+    let release!: () => void;
+    w.hold(
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    );
+    await act(async () => {
+      w.saves.edit('one', answer('Private draft'));
+    });
+    let running!: Promise<boolean>;
+    await act(async () => {
+      running = w.saves.flush();
+    });
+    sessions.clear();
+    expect(sessionStorage.getItem(voiceDraftKey('alpha'))).toBeNull();
+    w.fail();
+    let saved = true;
+    await act(async () => {
+      release();
+      saved = await running;
+    });
+    expect(saved).toBe(false);
+    expect(sessionStorage.getItem(voiceDraftKey('alpha'))).toBeNull();
+    expect(w.sent).toHaveLength(1);
+  });
   it('keeps a failed edit through reload and retries with the same operation identity and form', async () => {
     const w = world();
     let page = await mount(<w.Form enabled />);

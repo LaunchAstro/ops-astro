@@ -4,21 +4,24 @@
 // The whole website form uses the website counts and shows only selected days' shifts. Its
 // preview opens every section without enabling answer inputs or making a command call.
 
-import { expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { WebsiteForm } from '../../apps/web/src/screens/website-onboarding/WebsiteForm.tsx';
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-definition.ts';
 import { websiteReadiness } from '../../packages/core-records/src/voice/website-rules.ts';
+import type { VoiceAnswers } from '../../packages/core-records/src/voice/rules.ts';
 import { mount } from '../surfaces/mount.tsx';
 
-function world(writes: boolean) {
+afterEach(() => sessionStorage.clear());
+function world(writes: boolean, answers: VoiceAnswers = {}, offline = false) {
   const calls: unknown[] = [];
   const client = new OperationsClient({
     origin: '',
     businessKey: 'alpha',
     signedIn: true,
-    fetch: (_url, init) => {
-      calls.push(JSON.parse(String(init?.body)));
+    fetch: (url, init) => {
+      calls.push({ url: String(url), body: JSON.parse(String(init?.body)) });
+      if (offline) return Promise.reject(new TypeError('offline'));
       return Promise.resolve(Response.json({ ok: true }));
     },
   });
@@ -33,7 +36,7 @@ function world(writes: boolean) {
           clientId: 'client-a',
           version: WEBSITE_V1.version,
           archived: false,
-          answers: {},
+          answers,
           offers: {},
           submissions: [],
         }}
@@ -59,6 +62,35 @@ it('offers eleven sections with their own minutes and the website required count
     `Answer ${String(websiteReadiness(WEBSITE_V1, {}).remaining)} more`,
   );
   expect((page.find('[data-website-submit] button') as HTMLButtonElement).disabled).toBe(true);
+});
+
+it('never submits while a queued answer save is failing', async () => {
+  const answers = Object.fromEntries(
+    WEBSITE_V1.questions.map((question) => [
+      question.code,
+      {
+        main:
+          question.linkHosts.length > 0
+            ? 'https://harbour.sharepoint.com/files'
+            : question.kind === 'tick'
+              ? [question.options[0]?.code ?? 'Made up']
+              : (question.options[0]?.code ?? 'Made up'),
+        followup: '',
+        note: '',
+      },
+    ]),
+  );
+  expect(websiteReadiness(WEBSITE_V1, answers).ready).toBe(true);
+  const w = world(true, answers, true);
+  const page = await mount(w.page);
+  await page.click('[data-website-section="facts"] button');
+  await page.type(`[data-question="${q('w-facts-phone').code}"] input`, '07 5555 0102');
+  await page.click('[data-website-back] button');
+  await page.click('[data-website-submit] button');
+  expect(page.text()).toContain('Some answers are not saved.');
+  expect(
+    w.calls.some((call) => (call as { url: string }).url.endsWith('/questionnaire/submit')),
+  ).toBe(false);
 });
 
 it('ticks individual days and offers more than one shift only for those days', async () => {
