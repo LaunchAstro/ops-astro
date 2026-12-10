@@ -68,12 +68,17 @@ describe('website answer controls', () => {
     expect(page.find(`[data-question="${question('w-file-logo-none').code}"]`)).not.toBeNull();
   });
 
-  it('draws all five style pictures beside their released names and holds every input in preview', async () => {
+  // ASSETS-2734: the director routed JPGs to a separate reviewed gate-policy PR. This screen
+  // must still draw all five style examples when no picture is approved or available.
+  it('draws five named style swatches without pictures and holds every input in preview', async () => {
     const page = await mount(<Cards sources={['w-look-style']} disabled />);
     const style = question('w-look-style');
-    expect(page.all('img')).toHaveLength(5);
+    expect(page.all('[data-website-style]')).toHaveLength(5);
+    expect(page.all('img')).toHaveLength(0);
     for (const option of style.options) {
-      expect(page.all('img').some((image) => image.getAttribute('alt') === option.text)).toBe(true);
+      expect(
+        page.all('[role="img"]').some((image) => image.getAttribute('aria-label') === option.text),
+      ).toBe(true);
     }
     for (const control of page.all('input, textarea, [role="combobox"]')) {
       expect(
