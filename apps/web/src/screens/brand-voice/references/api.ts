@@ -86,7 +86,7 @@ function validList(value: unknown, clientId: string): value is ReferenceListResu
   );
 }
 
-/** The read stubs stay unavailable until the command lanes declare their real operations. */
+/** Undeclared API operations stay unavailable. */
 // oxlint-disable-next-line max-lines-per-function -- one adapter declares the seven operations on the reference port
 export function referencesApi(client: OperationsClient, clientId: string): ReferencesApi {
   const read = async <T>(name: string, body: Record<string, unknown>): Promise<CallResult<T>> => {
