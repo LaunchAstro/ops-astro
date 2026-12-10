@@ -8,16 +8,18 @@
 // **Which cookie renews.** The cookie's token must be the row's current one or
 // the one before it. The current one rotates when it has under
 // `ROTATE_WITHIN_SECONDS` left; the one before gets the current token back
-// (an answer lost, a second tab, a late answer), unless a step-up's trade
-// replaced it: then it rotates at the provider, as a late answer may have put
-// it back in the browser, is never handed the step-up's token, and, if that
-// answer is lost too, asks again for the token it renewed to until that one
-// renews. Any other token of the session is refused and ends nothing: ending
-// on it would sign out the person at work as well as whoever holds the copy.
-// The browser keeps one cookie for every tab, so such a token is a copy kept
-// and replayed: the refusal raises the `renewal-cookie-replayed` security
-// alert, naming no one. A copied current cookie follows the session until it
-// ends, as any cookie session does.
+// (an answer lost, a second tab, a late answer). **No renewal raises a
+// cookie's assurance.** The token a step-up's trade replaced never renews
+// again, even when a late answer put it back in the browser; and when the
+// provider's new pair carries a newer second factor than the cookie's (a
+// step-up the page has not yet traded), the pair is kept for the session and
+// that cookie is handed nothing, then or after. Either way the cookie signs in
+// again; nothing ends. Any other token of the session is refused and ends
+// nothing: ending on it would sign out the person at work as well as whoever
+// holds the copy. The browser keeps one cookie for every tab, so such a token
+// is a copy kept and replayed: the refusal raises the
+// `renewal-cookie-replayed` security alert, naming no one. A copied current
+// cookie follows the session until it ends, as any cookie session does.
 //
 // **Endings win.** The renewal judges the login in the path's business as
 // the door does (access ended, no membership, actor inactive, share expired,
@@ -77,6 +79,7 @@ import {
   expired,
   inputAgo,
   expiryOf,
+  raisesAssurance,
   sameSession,
   unknownLogin,
   type RenewalOptions,
@@ -181,20 +184,17 @@ async function renewIn(
   }
   const digest = digestOf(token);
   const previous = digest === held.previousDigest;
-  const recovering = digest === held.recoveringDigest;
-  // A verified token of this session that is none of these: a copy kept two or more renewals.
-  if (digest !== held.currentDigest && !previous && !recovering) {
-    return { refused: expired(), replayed: true };
-  }
+  // A verified token of this session that is neither: a copy kept two or more renewals.
+  if (digest !== held.currentDigest && !previous) return { refused: expired(), replayed: true };
+  // The token a step-up's trade replaced, or one a newer second factor passed: never renewed.
+  if (previous && !held.handsOver) return { refused: expired() };
   const current = sealer.open(held.accessSealed, sessionId, 'access');
   if (current === undefined) return { refused: expired() };
   // Judged as the door judges it, recording nothing: the door records the session it serves.
   const standing = await standingOf(tx, presented, 'required');
   if (isCommandRefusal(standing)) return { refused: standing };
   if (ago !== undefined) await recordInput(tx, sessionId, ago);
-  // The token a step-up's trade replaced renews at the provider: it is never handed the step-up's.
-  if (previous && !held.handsOver) return { rotate: held };
-  if (previous || recovering) return await answer(tx, sealer, sessionId, current);
+  if (previous) return await answer(tx, sealer, sessionId, current);
   if (expiryOf(current) - (await databaseNow(tx)) > ROTATE_WITHIN_SECONDS) {
     return await answer(tx, sealer, sessionId);
   }
@@ -252,9 +252,7 @@ async function settleIn(
     if (isCommandRefusal(standing)) return { refused: standing };
     const digest = digestOf(token);
     if (digest === held.currentDigest) return await answer(tx, sealer, held.sessionId);
-    // A replaced token whose row moved meanwhile asks again (503): it is never handed the current one.
-    if (digest === held.previousDigest && !held.handsOver) return { rotate: held };
-    if (digest === held.previousDigest || digest === held.recoveringDigest) {
+    if (digest === held.previousDigest && held.handsOver) {
       const current = sealer.open(held.accessSealed, held.sessionId, 'access');
       return current === undefined
         ? { refused: expired() }
@@ -268,14 +266,10 @@ async function settleIn(
   }
   const after = await standingOf(tx, minted.fresh, 'required');
   if (isCommandRefusal(after)) return { refused: after };
-  const digest = digestOf(token);
-  await rotate(
-    tx,
-    held.sessionId,
-    minted.value,
-    sealer,
-    digest === held.currentDigest ? null : digest,
-  );
+  // A pair of a newer second factor than the cookie's is the session's, never this cookie's.
+  const raised = raisesAssurance(minted.fresh, presented);
+  await rotate(tx, held.sessionId, minted.value, sealer, !raised);
+  if (raised) return { refused: expired() };
   return await answer(tx, sealer, held.sessionId, minted.value.accessToken);
 }
 

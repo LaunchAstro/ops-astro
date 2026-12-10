@@ -26,6 +26,7 @@ import {
   type Database,
   type RenewalSealer,
   type TenantQuery,
+  NO_ASSURANCE,
   type VerifiedSubject,
 } from '../../../packages/core-records/src/index.ts';
 import {
@@ -79,6 +80,18 @@ export function sameSession(
     fresh.sessionId === presented.sessionId &&
     fresh.assurance?.signedInAt === presented.assurance?.signedInAt
   );
+}
+
+/**
+ * Whether a minted token carries more assurance than the presented one: the
+ * second factor where it had none, or a newer second-factor time. A renewal
+ * never hands such a token to the presented cookie.
+ */
+export function raisesAssurance(fresh: VerifiedSubject, presented: VerifiedSubject): boolean {
+  const was = presented.assurance ?? NO_ASSURANCE;
+  const now = fresh.assurance ?? NO_ASSURANCE;
+  if (now.level === 'aal2' && was.level !== 'aal2') return true;
+  return now.factorAt !== null && (was.factorAt === null || now.factorAt > was.factorAt);
 }
 
 /** A token's `exp`, of a token the server verified when it kept it; 0 when it has none. */

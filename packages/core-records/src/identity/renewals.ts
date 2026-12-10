@@ -31,10 +31,8 @@ export interface Renewal {
   readonly accessSealed: string;
   readonly currentDigest: string;
   readonly previousDigest: string | null;
-  /** The replaced token a step-up's trade left, once it renewed: it gets the current token back. */
-  readonly recoveringDigest: string | null;
   readonly pendingDigest: string | null;
-  /** The token before the current one is handed the current one; after a step-up's trade it rotates. */
+  /** The token before the current one is handed the current one; after a step-up's trade it never renews. */
   readonly handsOver: boolean;
   readonly adopted: boolean;
   /** When the idle limit ends the session, in whole seconds, by the database's clock. */
@@ -74,7 +72,6 @@ export async function holdRenewal(
     readonly access_sealed: string;
     readonly current_digest: string;
     readonly previous_digest: string | null;
-    readonly recovering_digest: string | null;
     readonly pending_digest: string | null;
     readonly hands_over: boolean;
     readonly adopted: boolean;
@@ -82,7 +79,7 @@ export async function holdRenewal(
     readonly idle: boolean;
   }>(
     `select session_id::text, subject_digest, refresh_sealed, access_sealed, current_digest,
-            previous_digest, recovering_digest, pending_digest, hands_over, adopted,
+            previous_digest, pending_digest, hands_over, adopted,
             floor(extract(epoch from active_at + make_interval(secs => $2)))::float8
               as idle_ends_at,
             active_at + make_interval(secs => $2) <= clock_timestamp() as idle
@@ -98,7 +95,6 @@ export async function holdRenewal(
         accessSealed: row.access_sealed,
         currentDigest: row.current_digest,
         previousDigest: row.previous_digest,
-        recoveringDigest: row.recovering_digest,
         pendingDigest: row.pending_digest,
         handsOver: row.hands_over,
         adopted: row.adopted,
@@ -150,9 +146,8 @@ export async function keepVerified(
 /**
  * The page's trade asked to renew (`adopt`): the bearer it traded becomes the
  * cookie's token. A kept session's bearer must be its current or pending one;
- * a pending one is never handed to the token it replaced, which renews at the
- * provider instead (a step-up's token goes only to the cookie that gave the
- * code). With no row, the no-code sign-in's own refresh token starts one. Answers the row adopted, or
+ * a pending one is never handed to the token it replaced, which never renews
+ * again (a step-up's token goes only to the cookie that gave the code). With no row, the no-code sign-in's own refresh token starts one. Answers the row adopted, or
  * nothing when there is nothing to renew with.
  */
 export async function adopt(
@@ -192,7 +187,6 @@ export async function adopt(
             previous_digest = case when current_digest = $3 then previous_digest
                                    else current_digest end,
             hands_over = current_digest = $3 and hands_over,
-            recovering_digest = case when current_digest = $3 then recovering_digest end,
             pending_digest = null,
             active_at = case when adopted then active_at else clock_timestamp() end
       where session_id = $1::uuid`,
@@ -203,29 +197,29 @@ export async function adopt(
 
 /**
  * A renewal's rotation: the provider's new tokens replace the current, which
- * becomes previous. `recovering` is the token the renewal was for when it is
- * not the current one (the token a step-up's trade replaced): a retry of it
- * gets the new token back. A step-up's pending token stays for the page's trade.
+ * becomes previous. `handsOver` false when the new token's second factor is
+ * newer than the cookie's: the pair is kept for the session, and the cookie
+ * that asked never renews again (no renewal raises a cookie's assurance). A
+ * step-up's pending token stays for the page's trade.
  */
 export async function rotate(
   tx: TenantQuery,
   sessionId: string,
   minted: { readonly accessToken: string; readonly refreshToken: string },
   sealer: RenewalSealer,
-  recovering: string | null,
+  handsOver: boolean,
 ): Promise<void> {
   await tx.query(
     `update ops.session_renewals
         set refresh_sealed = $2, previous_digest = current_digest,
-            access_sealed = $3, current_digest = $4, hands_over = true,
-            recovering_digest = $5
+            access_sealed = $3, current_digest = $4, hands_over = $5
       where session_id = $1::uuid`,
     [
       sessionId,
       sealer.seal(minted.refreshToken, sessionId, 'refresh'),
       sealer.seal(minted.accessToken, sessionId, 'access'),
       digestOf(minted.accessToken),
-      recovering,
+      handsOver,
     ],
   );
 }

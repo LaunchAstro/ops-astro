@@ -310,11 +310,14 @@ session header and the CSRF header, takes `{}` or `{ inputSecondsAgo }`
 answers `{ ok: true, expiresAt, idleEndsAt, capEndsAt }`. The cookie's token must be the
 session's current one or the one before it. The current one is renewed at the
 provider once it has under 15 minutes left, and the new token set as the
-cookie; the one before gets the current token back, or, when a step-up's
-traded token replaced it, a new token of its own from the provider (a late
-answer may have put it back in the browser), never the step-up's; if that
-answer is lost, the same token asks again and gets the token it renewed to,
-until that one renews. Any older token is
+cookie; the one before gets the current token back. No renewal raises a
+cookie's assurance: the token a step-up's trade replaced never renews again
+(`AUTH_SESSION_EXPIRED`, no provider call, nothing ended), even after a late
+answer put it back in the browser; and when the provider's new token carries
+a newer second factor than the cookie's (a step-up not yet traded), the
+session keeps it and that cookie is refused the same way, then and after, so
+no pre-step-up cookie ever holds a token that passes a money action's
+step-up check. Any older token is
 `AUTH_SESSION_EXPIRED` 401 and ends nothing, and raises the
 `renewal-cookie-replayed` security alert, which names no one: the browser
 keeps one cookie for every tab, so such a token is a kept copy. The renewal resolves the login as
