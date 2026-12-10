@@ -6,8 +6,9 @@
 // shared from its door to its commit, and every revoke or access end takes that lock exclusive
 // first. So a revoke or an access end sent while a submit waits on the client row queues behind
 // the submit: the submission is kept, and the person's next submit is refused. A revoke that
-// holds the access lock when a submit arrives makes the submit wait there, and once it commits
-// the submit is refused at its door with nothing written. A grant that lapses while a submit
+// holds the access lock when a submit arrives (it waits on the grant row a fixture holds) makes
+// the submit wait there, and once it commits the submit is refused at its door with nothing
+// written. A grant that lapses while a submit
 // waits on the client row is caught when the envelope asks again at commit: the submission,
 // its operation and its applied event all roll back. Every step is ordered by what the database
 // reports, never by a sleep. Every name and answer is made up.
@@ -15,8 +16,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
-import { lockAccess } from '../../packages/core-records/src/authority/access.ts';
-import { revokeGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { saveVoiceAnswer } from '../../packages/core-records/src/voice/answers-store.ts';
 import { VOICE_V5 } from '../../packages/core-records/src/voice/index.ts';
 import {
@@ -197,19 +196,23 @@ describe.skipIf(serverUrl === undefined)(
     it('a revoke holding the access lock makes a submit wait at its door, and once it commits the submit is refused with nothing written', async () => {
       const { clientId, cara, grantId } = await readyClient();
       const body = submitBody(clientId);
-      const revoking = await hold(db.appUrl, businessId, async (tx) => {
-        await lockAccess(tx);
-        expect(await revokeGrant(tx, grantId)).not.toBeNull();
+      const grantRow = await hold(db.appUrl, businessId, async (tx) => {
+        await tx.query('select 1 from public.grants where id = $1 for update', [grantId]);
       });
+      let revoking: Promise<CommandResult> | undefined;
       let submitting: Promise<CommandResult> | undefined;
       try {
+        revoking = send(ada, { command: 'access.revoke', operationId: randomUUID(), grantId });
+        // The revoke takes the access lock exclusive, then waits on the held grant row.
+        await waitingOn(db.admin, 'transactionid', 'from public.grants where business_id = $1');
         submitting = send(cara, body);
         await waitingOn(db.admin, 'advisory', 'pg_advisory_xact_lock_shared(');
       } finally {
-        await revoking.letGo();
+        await grantRow.letGo();
       }
-      const submitted = await submitting;
-      if (submitted === undefined) throw new Error('the submit never ran');
+      const [revoked, submitted] = await Promise.all([revoking, submitting]);
+      if (revoked === undefined || submitted === undefined) throw new Error('a racer never ran');
+      expect(codeOf(revoked)).toBe('applied');
       expect(codeOf(submitted)).toBe('SCOPE_NOT_GRANTED');
       expect(await kept(body.operationId)).toStrictEqual({
         submissions: 0,
