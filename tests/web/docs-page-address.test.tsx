@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { act } from 'react';
 import { follow, layout } from './frame-support.tsx';
 import { settle } from './mp-2-1-support.tsx';
 import { back, docsWorld, signIn } from './docs-address-world.tsx';
@@ -81,20 +82,53 @@ it.each(['absent', 'open', 'closed'] as const)(
   },
 );
 
-it('signing in as another person and going Back never reopens the previous person’s page', async () => {
+it.each(['absent', 'open', 'closed'] as const)(
+  'another person going Back never reopens the previous person’s page with a dock %s',
+  async (dock) => {
+    const world = await docsWorld('/docs/?page=one');
+    await world.view.click('[data-page-id="two"]');
+    await settle();
+    if (dock !== 'absent') {
+      await world.view.click('.dock__tab[data-panel="notes"]');
+      await settle();
+      await world.view.click('[aria-label="Docs dock"] [data-page-id="one"]');
+      if (dock === 'closed') await world.view.click('[aria-label="Close Docs"]');
+    }
+    await world.view.click('.who__trigger');
+    await world.view.click('.who__menu button[role="menuitem"]');
+    await signIn(world.view, 'bea@example.test');
+    const before = world.reads.length;
+    await back();
+    await back();
+    expect(window.location.pathname + window.location.search).toBe('/docs/');
+    expect(world.sessions.session?.email).toBe('bea@example.test');
+    expect(world.view.text()).toContain('Choose a page.');
+    expect(world.reads.slice(before)).toEqual([]);
+  },
+);
+
+it('the same person signing back in after expiry also opens the bare held address', async () => {
   const world = await docsWorld('/docs/?page=one');
-  await world.view.click('[data-page-id="two"]');
-  await settle();
-  await world.view.click('.who__trigger');
-  await world.view.click('.who__menu button[role="menuitem"]');
-  await signIn(world.view, 'bea@example.test');
+  await world.expire();
   const before = world.reads.length;
-  await back();
-  await back();
+  await signIn(world.view, 'ada@example.test');
   expect(window.location.pathname + window.location.search).toBe('/docs/');
-  expect(world.sessions.session?.email).toBe('bea@example.test');
-  expect(world.view.text()).toContain('Choose a page.');
   expect(world.reads.slice(before)).toEqual([]);
+});
+
+it('a fragment move on the same page keeps its page query', async () => {
+  const world = await docsWorld('/docs/?page=one');
+  await act(async () => {
+    const moved = new Promise((done) => {
+      window.addEventListener('hashchange', done, { once: true });
+    });
+    window.location.hash = '#welcome';
+    await moved;
+  });
+  await settle();
+  expect(window.location.search).toBe('?page=one');
+  expect(window.location.hash).toBe('#welcome');
+  expect(world.view.find('article')?.textContent).toContain('alpha one');
 });
 
 it('another person signing in after expiry opens the bare held Docs address', async () => {

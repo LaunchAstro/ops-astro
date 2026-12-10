@@ -179,7 +179,14 @@ export const SCREENS: {
     <MapsScreen client={context.client} grantKey={context.grantKey} rollup={tabRollupFloor()} />
   ),
   'agency:docs': (context) => (
-    <DocsScreen client={context.client} grantKey={context.grantKey} rollup={tabRollupFloor()} />
+    <DocsScreen
+      client={context.client}
+      grantKey={context.grantKey}
+      rollup={tabRollupFloor()}
+      address={context.address}
+      navigate={context.navigate}
+      inPanel={context.inPanel}
+    />
   ),
   'agency:map': (context) => (
     <MapScreen
