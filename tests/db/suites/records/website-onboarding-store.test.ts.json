@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A client's website onboarding answers: saved, submitted and read back by form on their own record, the brand voice answers unchanged; submit refused with the count while a required question is unmet, a link met by a valid link or its fallback; archived refused; a resend does nothing more."
+}

@@ -137,7 +137,7 @@ export async function listVoiceSubmissions(
             to_char(s.copied_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as copied_at,
             case when $3 then s.answers end as answers
        from public.questionnaire_submissions s
-      where s.business_id = $1 and s.client_id = $2::uuid
+      where s.business_id = $1 and s.client_id = $2::uuid and s.form = 'brand_voice'
       order by s.submitted_at desc, s.id desc`,
     [tx.businessId, clientId, withAnswers],
   );

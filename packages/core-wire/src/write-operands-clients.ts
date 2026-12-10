@@ -30,9 +30,16 @@ export const CLIENT_OPERANDS = {
   // system and its id (null clears it).
   'record.set_external_id': { recordId: 'any', sourceSystem: 'any', sourceId: 'any' },
   // #2715: one brand voice answer; the version, code and value are checked by the store.
-  'questionnaire.answer': { clientId: 'id', version: 'any', questionCode: 'any', value: 'any' },
+  // The form (brand voice unless `website_onboarding`) is checked by the handler.
+  'questionnaire.answer': {
+    clientId: 'id',
+    form: 'any?',
+    version: 'any',
+    questionCode: 'any',
+    value: 'any',
+  },
   // #2716: the client's answers submitted, as they stand.
-  'questionnaire.submit': { clientId: 'id' },
+  'questionnaire.submit': { clientId: 'id', form: 'any?' },
   // The client's answers moved to a later release, named by its version.
   'questionnaire.upgrade': { clientId: 'id', toVersion: 'any' },
   // One space of the voice app's export; its shape is checked by the handler, the rest by the store.

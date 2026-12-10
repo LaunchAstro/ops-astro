@@ -17,7 +17,9 @@
 // sends; one holding it elsewhere is answered NOT_FOUND for a client its grants do not reach,
 // a client of another business and an id naming nothing alike, so a refusal never tells
 // another client's existence. An agent reads it on the agent path only, inside a
-// delegation minted for that client's record (`agent-operations.ts`).
+// delegation minted for that client's record (`agent-operations.ts`). With `form` sent as
+// `website_onboarding` it reads the client's website onboarding questionnaire instead, under the
+// same key at the same scope (`questionnaire-website-read.ts`).
 
 import {
   checkAuthority,
@@ -46,10 +48,12 @@ import type {
 import { invalid } from '../commands/operands.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
+import { readWebsiteQuestionnaire } from './questionnaire-website-read.ts';
 
 export interface QuestionnaireReadOperands {
   readonly 'questionnaire.get': {
     readonly clientId: string;
+    readonly website: boolean;
     readonly snapshots: boolean;
     readonly history: boolean;
   };
@@ -60,6 +64,7 @@ export type { QuestionnaireGetResult };
 const CLIENT_FIX = 'Send clientId as a client’s id from client.list.';
 const SNAPSHOTS_FIX = 'Send snapshots as true for each submission’s answers, or leave it out.';
 const HISTORY_FIX = 'Send history as true for each answer’s earlier values, or leave it out.';
+const FORM_FIX = 'Send form as brand_voice or website_onboarding, or leave it out for brand_voice.';
 
 /** A caller holding `questionnaire:read` at no client and not business-wide: no id is looked at. */
 const NO_KEY_ANYWHERE = refuseCommand(
@@ -156,8 +161,10 @@ export const QUESTIONNAIRE_READS: {
 } = {
   'questionnaire.get': {
     identifiers: ['clientId'],
-    parse: ({ clientId, snapshots, history }) => {
+    parse: ({ clientId, form, snapshots, history }) => {
       if (!isUuid(clientId)) return { ok: false, refusal: invalid('clientId', CLIENT_FIX) };
+      if (form !== undefined && form !== 'brand_voice' && form !== 'website_onboarding')
+        return { ok: false, refusal: invalid('form', FORM_FIX) };
       if (snapshots !== undefined && typeof snapshots !== 'boolean')
         return { ok: false, refusal: invalid('snapshots', SNAPSHOTS_FIX) };
       if (history !== undefined && typeof history !== 'boolean')
@@ -166,6 +173,7 @@ export const QUESTIONNAIRE_READS: {
         ok: true,
         operands: {
           clientId: clientId.toLowerCase(),
+          website: form === 'website_onboarding',
           snapshots: snapshots === true,
           history: history === true,
         },
@@ -175,7 +183,7 @@ export const QUESTIONNAIRE_READS: {
     authority: 'holds-any-grant',
     outsiderNotFound: true,
     disclosed: (answer) => ('questionnaire' in answer ? answer.questionnaire.clientId : undefined),
-    async serve(tx, session, { clientId, snapshots, history }) {
+    async serve(tx, session, { clientId, website, snapshots, history }) {
       const subjects = subjectsOf(session);
       const key = { collection: 'questionnaire', action: 'read' } as const;
       const asked = await checkAuthority(tx, subjects, {
@@ -184,6 +192,8 @@ export const QUESTIONNAIRE_READS: {
       });
       // A client's own login reads no teammate's name in its answers' history, only its own.
       const namedOnly = session.roleKey === null ? session.actorId : undefined;
+      if (asked.ok && website)
+        return await readWebsiteQuestionnaire(tx, clientId, snapshots, history, namedOnly);
       if (asked.ok)
         return await readQuestionnaire(tx, true, clientId, snapshots, history, namedOnly);
       // Held somewhere else: this client is not theirs, answered as an id naming nothing.

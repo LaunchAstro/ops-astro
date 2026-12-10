@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A client login's website onboarding answer history names no teammate, as its brand voice history does"
+}

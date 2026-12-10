@@ -984,6 +984,18 @@ as `questionnaire.answer` would, and its unmapped voice app answers as one
 write mode `operation`, owned by `questionnaire.import` alone), installed with
 the first copy that has one.
 
+A client's website onboarding answers (migration
+`20261210035940_website_onboarding_record`) are kept the same way: a `records`
+row of the `agency` preset's `website_onboarding` type joined to the client's
+record by a `record_links` row of link type `website_onboarding`, one `field_defs`
+row per question code of the website release and `questionnaire_version`, each
+owned by `questionnaire.answer` (`installWebsiteType` for a business made after
+the migration). The same migration adds `questionnaire_submissions.form`,
+`brand_voice` or `website_onboarding` (`questionnaire_submissions_form_known`):
+every row before it, and every insert naming none, is a brand voice submission.
+A website submit writes a `website_onboarding` row under the same client row
+lock.
+
 ## Access endings (0056, C58)
 
 `access_endings` holds one row per login of a person whose access was ended

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "First-client gate in front of the website form: with the gate shut on a real-data installation a website answer and submit are GATE_SHUT naming the open item, writing nothing."
+}

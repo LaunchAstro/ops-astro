@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The agency preset's website_onboarding type: the migration installs it on every business that keeps clients and on no other, the same as installWebsiteType gives a business made after it; installs at once make one; an earlier submission reads as brand voice."
+}

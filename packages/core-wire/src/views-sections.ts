@@ -13,3 +13,4 @@ export type { DocsPageResult, DocsTreeResult } from './views-docs.ts';
 export type * from './time-reads.ts';
 // One client's record (#2642).
 export type * from './views-client-record.ts';
+export type * from './views-website.ts';
