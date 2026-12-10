@@ -8,8 +8,9 @@
 // this reaches, whatever links say: a card edit never renames a teammate or
 // retires an address a live login signs in with. A client's contact whose
 // every login here has ended is a contact again, to correct and invite; the
-// address an ended login signs in with stays held by its mapping, so their
-// next login goes out under another.
+// address an ended login signs in with stays held by its mapping until the
+// endings loop lets it go, so until then their next login goes out under
+// another.
 
 import type { TenantQuery } from '../tenancy/database.ts';
 

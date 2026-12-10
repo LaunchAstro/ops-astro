@@ -167,7 +167,11 @@ export {
   type SettleReport,
 } from './commands/access-end.ts';
 export { FACTOR_RESET_CLAIM_SECONDS, settleFactorResets } from './commands/factor-reset-settle.ts';
-export { releaseEndedAddresses } from './commands/ended-address-release.ts';
+export {
+  addressReleaseOwed,
+  releaseEndedAddresses,
+  type AddressReleaser,
+} from './commands/ended-address-release.ts';
 export {
   LOGIN_PROVISION_CLAIM_SECONDS,
   settleLoginProvisions,

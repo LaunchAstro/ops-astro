@@ -15,7 +15,8 @@
 //   contact of that client (never a member, no active acting identity, and
 //   no login here that has not ended, as the contacts list shows them) with
 //   an address on their card. A person whose earlier login was revoked is
-//   invited again this way, under an address no login holds. The
+//   invited again this way, under an address no login holds: their old one
+//   once the endings loop has let it go. The
 //   invitation is bound to the client and that address, lasts the team
 //   invitation's lifetime and goes out through the one invitation send.
 //   Refused: an archived client (`CLIENT_ARCHIVED`); a client with a live
@@ -29,7 +30,8 @@
 //   holds and every delegation they gave revoked, their acting identity off,
 //   and one access ending per login, which login resolution reads from that
 //   commit (`AUTH_ACCESS_ENDED`) and which owes the provider its sessions and
-//   login. The mapping stays, so the address stays held. A login already
+//   login. The mapping stays, so the address stays held, until the endings
+//   loop has let it go (`ended-address-release.ts`). A login already
 //   ended (the same person's earlier one) is not ended again.
 
 import {
