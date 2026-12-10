@@ -44,34 +44,56 @@ export type TransferRefusal = {
  * parts, signs each part's URL for one object, part and method, and reports what it completed.
  * The credential that signs stays with the store's side of this port, never in an answer.
  */
+export interface StoreReadBack {
+  readonly bucket: string;
+  readonly location: string;
+  readonly abortDays: number;
+}
+
 export interface ObjectTransfers {
   /** The size of every part but the last. */
   readonly partBytes: number;
-  open(key: string): Promise<{ readonly uploadId: string } | TransferRefusal>;
+  readBack(deadlineAt?: number): Promise<StoreReadBack | TransferRefusal>;
+  open(key: string, deadlineAt?: number): Promise<{ readonly uploadId: string } | TransferRefusal>;
   signPart(
     key: string,
     uploadId: string,
     partNumber: number,
     lifeSeconds: number,
+    deadlineAt?: number,
   ): Promise<SignedTransfer | TransferRefusal>;
-  listParts(key: string, uploadId: string): Promise<readonly StoredPart[] | TransferRefusal>;
+  listParts(
+    key: string,
+    uploadId: string,
+    deadlineAt?: number,
+  ): Promise<readonly StoredPart[] | TransferRefusal>;
   /** The parts joined in number order, and what the store holds: its size and digest. */
   complete(
     key: string,
     uploadId: string,
     partNumbers: readonly number[],
-  ): Promise<{ readonly byteCount: number; readonly digest: string } | TransferRefusal>;
-  abort(key: string, uploadId: string): Promise<boolean | TransferRefusal>;
+    deadlineAt?: number,
+  ): Promise<{ readonly byteCount: number; readonly digest: string | null } | TransferRefusal>;
+  abort(key: string, uploadId: string, deadlineAt?: number): Promise<boolean | TransferRefusal>;
   /** A completed object removed, as a refused completion leaves none. */
-  remove(key: string): Promise<boolean | TransferRefusal>;
+  remove(key: string, deadlineAt?: number): Promise<boolean | TransferRefusal>;
   /** A GET of one completed object signed for `lifeSeconds`: playback or delivery. */
-  signRead(key: string, lifeSeconds: number): Promise<SignedTransfer | TransferRefusal>;
+  signRead(
+    key: string,
+    lifeSeconds: number,
+    deadlineAt?: number,
+  ): Promise<SignedTransfer | TransferRefusal>;
   /**
    * At most `length` bytes of a completed object from `from`, through a GET signed for that
    * object; in production custody carries it to the bucket's listed destination under its
    * timeout and response limit. The answer is the store's word, checked by the caller.
    */
-  readRange(key: string, from: number, length: number): Promise<Uint8Array | TransferRefusal>;
+  readRange(
+    key: string,
+    from: number,
+    length: number,
+    deadlineAt?: number,
+  ): Promise<Uint8Array | TransferRefusal>;
 }
 
 export interface StorageProvider extends ObjectTransfers {
@@ -92,6 +114,7 @@ const unsupported = (): Promise<TransferRefusal> =>
 /** The bounded database provider: one row per object, scoped by the row's business. */
 export const DATABASE_STORAGE: StorageProvider = {
   partBytes: MOST_STORED_BYTES,
+  readBack: unsupported,
   open: unsupported,
   signPart: unsupported,
   listParts: unsupported,
