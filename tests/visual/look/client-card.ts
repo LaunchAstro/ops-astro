@@ -1,18 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The client card (DOCK.md section 3, CR-01 to CR-15; #2933), from the #988
-// captures: the mockup's Meridian Dental card opened from its board row, and
-// the app's Harbour Physio card opened from the Clients book, at 1480 and 390
-// in both themes. Each text holds its canonical style where the mockup drew
+// The client card (DOCK.md section 3, CR-01 to CR-15), from the pinned mockup:
+// the mockup's Meridian Dental card opened from its book row, and the app's
+// Harbour Physio card opened from the Clients book, at 1480 and 390 in both
+// themes. Each text holds its canonical style where the mockup drew
 // off the scale (R53). The Portal and Docs route cards are drawn disabled in
 // the app (R56), so the route probed is Tasks, which both draw live.
 
 import type { LookProbe, LookScreen } from './probe.ts';
 
 const MOCKUP = { path: '/clients/', open: 'tr[data-client="Meridian Dental"]' } as const;
+// Opening the record replaces the book, name button and all, and the opener
+// reads the control it clicked once more: the back row answers that read.
 const APP = {
   page: 'agency:clients',
-  open: '[aria-label="Open Harbour Physio\'s record"]',
+  open: '[aria-label="Open Harbour Physio\'s record"], .clcard__back',
 } as const;
 const P = '.dpanel[data-dock-panel="clients"]';
 
