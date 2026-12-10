@@ -11,6 +11,7 @@ import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-defini
 import { websiteQuestionShows } from '../../packages/core-records/src/voice/website-rules.ts';
 import type { VoiceAnswers } from '../../packages/core-records/src/voice/rules.ts';
 import { WebsiteQuestionCard } from '../../apps/web/src/screens/website-onboarding/question-card.tsx';
+import type { WebsiteOfferView } from '../../packages/core-wire/src/views-website.ts';
 import type { WebsiteOffer } from '../../apps/web/src/screens/website-onboarding/model.ts';
 import { mount } from '../surfaces/mount.tsx';
 
@@ -110,4 +111,31 @@ describe('website answer controls', () => {
     await page.type(field('w-facts-phone'), '07 5555 0102');
     expect(page.text()).not.toContain('Filled from your brand voice answer.');
   });
+});
+
+it('shows an unsplittable address as written without offering to fill a row', async () => {
+  const location = question('w-facts-locations');
+  const offer: WebsiteOfferView = {
+    code: location.code,
+    value: null,
+    text: 'somewhere out the back',
+    from: ['brand_voice'],
+  };
+  const changes: unknown[] = [];
+  const page = await mount(
+    <WebsiteQuestionCard
+      definition={WEBSITE_V1}
+      question={location}
+      answers={{}}
+      // @ts-expect-error -- regression: the parent API permits display-only offers before this adapter does
+      offer={offer}
+      disabled={false}
+      failure={undefined}
+      onRetry={() => {}}
+      onChange={(value) => changes.push(value)}
+    />,
+  );
+  expect(page.text()).toContain('somewhere out the back');
+  expect(page.all('[data-website-offer] button')).toHaveLength(0);
+  expect(changes).toEqual([]);
 });

@@ -65,7 +65,7 @@ function world() {
 describe('website answer saves', () => {
   it('a late failed save after sign-out never restores the erased website draft', async () => {
     const sessions = new SessionStore(sessionStorage);
-    sessions.set({ email: 'client@example.test', businessKey: 'alpha' });
+    sessions.set({ email: 'client@example.test', businessKey: 'alpha', portal: null });
     const w = world();
     await mount(<w.Form enabled />);
     let release!: () => void;
