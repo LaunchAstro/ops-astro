@@ -10,6 +10,32 @@ import { RichTextEditor } from '../../packages/ui/src/rich-text/RichTextEditor.t
 import { mount } from '../surfaces/mount.tsx';
 import { editorOf } from './editor-control.tsx';
 
+it('keeps a heading in its list item through formatting, save and reopen', async () => {
+  const mounted = await mount(
+    <RichTextEditor
+      value="- Item"
+      surface="description"
+      ariaLabel="Description"
+      onSave={() => Promise.resolve()}
+    />,
+  );
+  try {
+    await mounted.click('button[aria-label="Text style"]');
+    await mounted.click('[role="option"]:nth-child(3)');
+    const editor = editorOf(mounted);
+    const saved = serialiseEditorMarkdown(editor.state.doc, 'description');
+    expect(saved).toEqual({ ok: true, markdown: '- ## Item' });
+    expect(mounted.all('[contenteditable] li h3')).toHaveLength(1);
+    expect(mounted.all('[contenteditable] li > p')).toHaveLength(0);
+    if (!saved.ok) throw new Error(saved.reason);
+    expect(parseEditorMarkdown(editor.state.schema, saved.markdown).eq(editor.state.doc)).toBe(
+      true,
+    );
+  } finally {
+    await mounted.unmount();
+  }
+});
+
 it('preserves a typed trailing hash when saving and reopening a heading', async () => {
   const mounted = await mount(
     <RichTextEditor
