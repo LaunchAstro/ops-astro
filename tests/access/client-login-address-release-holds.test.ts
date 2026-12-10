@@ -17,18 +17,20 @@ import type { BusinessId } from '../../packages/core-records/src/index.ts';
 import {
   c,
   codeOf,
+  enrol,
   inviteLogin,
   invitedLogin,
   newClient,
   newContact,
   noDatabase,
   placed,
+  send,
   useClientLoginWorld,
   w,
   type Placed,
 } from './c39-c-world.ts';
 import { one } from './enrolment-accept-world.ts';
-import { acceptedAt } from './c39-c-reinvite-world.ts';
+import { linkIn } from './c39-t-world.ts';
 import {
   act,
   addressKey,
@@ -87,6 +89,9 @@ describe.skipIf(noDatabase)("the holds on an ended client login's address, raced
       w.db.app,
       at.business as BusinessId,
       provider().provider,
+      {
+        lockWaitMs: 20_000,
+      },
     );
     await until('row', 1, 'the release waits on the mapping row');
     expect(holderOf(at.address)).toEqual({ banned: false });
@@ -115,9 +120,12 @@ describe.skipIf(noDatabase)("the holds on an ended client login's address, raced
         'applied',
         'LOGIN_HELD_ELSEWHERE',
       ]);
-      const seated = await acceptedAt(winner);
+      // The winner's own pending invitation, sent and accepted.
+      const invitationId = String((answers[0] as { recordId?: unknown }).recordId);
+      expect(await send(invitationId, winner.business)).toMatchObject({ ok: true });
+      expect((await enrol(linkIn(w.provider.outbox.at(-1)?.body).token)).status).toBe(200);
       await pass();
-      const made = await provisionOf(seated.invitationId);
+      const made = await provisionOf(invitationId);
       expect(holderOf(alpha.address)).toEqual({ id: made.subject, banned: false });
       expect(
         codeOf(await inviteLogin(loser.business === w.bravo ? c.bravoAdmin : c.admin, loser)),

@@ -81,7 +81,9 @@ export async function releaseEndedAddresses(
   database: Database,
   businessId: BusinessId,
   provider: LoginProvider,
+  options: { readonly lockWaitMs?: number } = {},
 ): Promise<SettleReport> {
+  const lockWaitMs = options.lockWaitMs ?? ADDRESS_RELEASE_LOCK_WAIT_MS;
   const owed = await database.withBusiness(businessId, async (tx) => await owedHere(tx));
   let settled = 0;
   let faults = 0;
@@ -94,7 +96,7 @@ export async function releaseEndedAddresses(
     }
     try {
       // eslint-disable-next-line no-await-in-loop -- its update, before the next is asked
-      if (await switchedOff(database, businessId, row.login_id)) settled += 1;
+      if (await switchedOff(database, businessId, row.login_id, lockWaitMs)) settled += 1;
     } catch (cause) {
       // The mapping's row not taken in time rolls back: still owed, a fault.
       if ((cause as { readonly code?: unknown }).code !== '55P03') throw cause;
@@ -119,11 +121,10 @@ async function switchedOff(
   database: Database,
   businessId: BusinessId,
   loginId: string,
+  lockWaitMs: number,
 ): Promise<boolean> {
   return await database.withBusiness(businessId, async (tx) => {
-    await tx.query(`select set_config('lock_timeout', $1, true)`, [
-      `${String(ADDRESS_RELEASE_LOCK_WAIT_MS)}ms`,
-    ]);
+    await tx.query(`select set_config('lock_timeout', $1, true)`, [`${String(lockWaitMs)}ms`]);
     const off = await tx.query<{ id: string }>(
       `update public.person_logins m set active = false, deactivated_at = clock_timestamp()
          from public.logins l
