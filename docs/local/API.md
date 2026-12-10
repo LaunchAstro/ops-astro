@@ -5059,7 +5059,8 @@ Reference writes require `questionnaire:write` at the client. The uploader alone
 resume, complete or annotate their reference, even when another person can write at
 the same client. Agents cannot call these commands. All four are `client-data` and
 pass the first-client gate. An archived client refuses writes with `CLIENT_ARCHIVED`.
-The client-login write allowlist is a separate change in #2742.
+An enrolled client login can use all four writes under its own client's
+`questionnaire:write` grant; this does not grant access to another client's files.
 
 - `reference.upload_start { operationId, clientId, originalName, type, byteCount, digest }`
   admits PDF, JPEG, PNG, WebP, UTF-8 plain text, Markdown, Word and PowerPoint, at most
