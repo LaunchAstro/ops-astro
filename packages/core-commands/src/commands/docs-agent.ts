@@ -36,6 +36,7 @@
 
 import {
   clientFolderTree,
+  clientFoldersIn,
   delegatingSubjects,
   coveredAt,
   isUuid,
@@ -207,9 +208,10 @@ const outsideClientFolders =
   };
 
 /** The business's tree, every client's folder and what is under it left out. */
-const TREE_READ = readRow(async (tx) =>
-  applied(null, null, { ...treeWithout(await readDocsTree(tx), await clientFolderTree(tx)) }),
-);
+const TREE_READ = readRow(async (tx) => {
+  const tree = await readDocsTree(tx);
+  return applied(null, null, { ...treeWithout(tree, clientFoldersIn(tree)) });
+});
 
 /** One page, the NOT_FOUND a made-up page gets when it is missing or under a client's folder. */
 const PAGE_READ = readRow(async (tx, request) => {
