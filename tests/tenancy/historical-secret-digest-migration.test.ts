@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { afterEach, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { readMigrations } from '../../packages/core-records/src/tenancy/migrate.ts';
 import { migrateSecretDigests } from '../../scripts/ops/secret-digest-migration.ts';
 import { storedDigestMatches } from '../../packages/core-commands/src/commands/payload.ts';
 import {
@@ -94,3 +95,22 @@ async function assertOnlyDigestsChanged(db: World['db'], before: readonly unknow
     expect(newDigest === oldDigest).toBe(!eligible);
   }
 }
+
+test('applies the real format migration as a non-superuser table owner', async () => {
+  const { db, owner } = await setup();
+  await db.admin.execute('alter table public.operations drop constraint operations_digest_shape');
+  await db.admin.execute(
+    "alter table public.operations add constraint operations_digest_shape check (payload_digest ~ '^[0-9a-f]{64}$')",
+  );
+  const migration = readMigrations('migrations').find((m) =>
+    m.version.endsWith('_historical_secret_operation_digests'),
+  );
+  if (!migration) throw new Error('format migration missing');
+  await owner.transaction(async (execute) => {
+    for (const statement of migration.statements) {
+      // eslint-disable-next-line no-await-in-loop -- migration statements apply in order
+      await execute(statement);
+    }
+  });
+  expect((await migrateSecretDigests(owner, keys, CUTOFF)).rewritten).toBe(4);
+});
