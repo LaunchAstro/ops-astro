@@ -136,9 +136,11 @@ export const selectedTab = (): string | undefined =>
     'chat'
   ];
 export const lines = (): string[] =>
-  [...document.querySelectorAll<HTMLElement>('[data-message-role]')].map(
-    (line) => `${line.dataset['messageRole'] ?? ''}: ${line.textContent.trim()}`,
-  );
+  [...document.querySelectorAll<HTMLElement>('[data-message-role]')].map((line) => {
+    const content = line.cloneNode(true) as HTMLElement;
+    content.querySelector('.visually-hidden')?.remove();
+    return `${line.dataset['messageRole'] ?? ''}: ${content.textContent.trim()}`;
+  });
 export const tabTitle = (key: string): string =>
   document.querySelector(`[role="tab"][data-chat="${key}"]`)?.textContent.trim() ?? '';
 export const pickedModel = (): string | undefined =>

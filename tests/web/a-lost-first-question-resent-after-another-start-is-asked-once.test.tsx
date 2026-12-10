@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// #897: a first question whose start committed but lost its answer, then a
+// a first question whose start committed but lost its answer, then a
 // different question that starts the tab, then the first question resent
 // unchanged. The resend replays the first start's identity, so the rows keep
 // one question, one reply and one provider send per question asked. Drives

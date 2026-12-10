@@ -115,7 +115,11 @@ async function read(stage: Stage, command: string, body: Record<string, unknown>
     stage.readsHeld -= 1;
     await waiting(stage.heldReads);
   }
-  if (command === 'conversation.models') return answer({ models: stage.shape.models() });
+  if (command === 'conversation.models')
+    return answer({
+      models: stage.shape.models(),
+      chosen: stage.server.get(String(body['conversationId']))?.model ?? null,
+    });
   if (command === 'conversation.list') return answer(listOf(stage));
   if (command === 'conversation.read') {
     const one = stage.server.get(String(body['conversationId']));

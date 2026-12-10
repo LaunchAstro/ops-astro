@@ -3,7 +3,7 @@
 //
 // A first question asked on a page loses its answer, and its tab gives the
 // page up. Resent unchanged, it replays with the page put back, and its
-// question counts as asked on that page (#1467's rule), so a refusal for the
+// question counts as asked on that page, so a refusal for the
 // page that the replay brings back takes back the page's note.
 
 import { afterEach, expect, it } from 'vitest';

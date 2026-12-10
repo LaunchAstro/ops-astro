@@ -3,9 +3,22 @@
 
 import { afterEach, expect, it, vi } from 'vitest';
 import { unmountAll } from '../surfaces/mp-7-11-drawer-fixtures.tsx';
-import { identities, lines, opened, standIn } from './resend-fixture.tsx';
+import { identities, lines, opened, pickedModel, standIn } from './resend-fixture.tsx';
 
 afterEach(unmountAll);
+
+it('a refused replay model correction shows the model kept by the original start', async () => {
+  const api = standIn({ 'conversation.start': ['drop'], 'conversation.set_model': ['refuse'] });
+  const drawer = await opened(api.client);
+  await drawer.model('model-a');
+  await drawer.ask('Question A');
+  await drawer.model('model-b');
+  await drawer.ask('Question A');
+  expect([...api.server.values()][0]?.model).toBe('model-a');
+  expect(pickedModel()).toBe('model-a');
+  await drawer.ask('A fresh question');
+  expect(identities(api.sent, 'conversation.message')).toHaveLength(1);
+});
 
 it('a lost replay model correction holds fresh questions until its model can be read', async () => {
   const api = standIn({ 'conversation.start': ['drop'] });

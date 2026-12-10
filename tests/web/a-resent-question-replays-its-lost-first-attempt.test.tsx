@@ -16,7 +16,7 @@ import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { settle } from '../surfaces/mount.tsx';
 import { unmountAll } from '../surfaces/mp-7-11-drawer-fixtures.tsx';
-import { drawer, identities, standIn } from './resend-fixture.tsx';
+import { drawer, identities, lines, standIn } from './resend-fixture.tsx';
 
 /** The asking tab's note when a replay answers in another tab (case 2a). */
 const APART = 'Already asked in a conversation of its own: its answer is in that tab.';
@@ -110,10 +110,6 @@ const tabs = (): HTMLElement[] => [
 ];
 const address = (): string | null | undefined =>
   document.querySelector('[data-assistant="address"]')?.getAttribute('href');
-const lines = (): string[] =>
-  [...document.querySelectorAll<HTMLElement>('[data-message-role]')].map(
-    (line) => `${line.dataset['messageRole'] ?? ''}: ${line.textContent ?? ''}`,
-  );
 
 it('a lost first question replayed after another question started the tab answers in a tab on its own conversation, and the asking tab stays on its own', async () => {
   const api = standIn({ 'conversation.start': ['drop'] });
