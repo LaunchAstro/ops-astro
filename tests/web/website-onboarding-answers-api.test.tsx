@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 /* oxlint-disable no-await-in-loop -- one screen interaction and save after another */
+/* oxlint-disable max-lines-per-function -- each case walks its complete screen scenario */
 //
 // A made-up client's website answers travel through the real application and a throwaway
 // database. Reloading reads the link, fallback, two opening days, split shift and style back.
@@ -10,10 +11,11 @@ import { WebsiteForm } from '../../apps/web/src/screens/website-onboarding/Websi
 import type { WebsiteData } from '../../apps/web/src/screens/website-onboarding/model.ts';
 import type { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-definition.ts';
+import { VOICE_V5 } from '../../packages/core-records/src/voice/definition.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { useClientsWorld } from '../authority/c32-clients-world.ts';
 import { freshClient } from '../records/client-record-world.ts';
-import { clientPerson } from '../records/brand-voice-world.ts';
+import { answer, clientPerson, said } from '../records/brand-voice-world.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { card, pick, press, until, voiceClient, wire } from './brand-voice-screen-world.tsx';
 import { field } from './brand-voice-controls-world.ts';
@@ -58,6 +60,30 @@ async function section(at: Mounted, source: string): Promise<void> {
 }
 
 describe.skipIf(serverUrl === undefined)('website answers on the real API', () => {
+  it('offers this client’s brand voice answer explicitly and removes provenance after their edit', async () => {
+    const owner = await freshClient('Harbour Lane Prefill');
+    const person = await clientPerson(owner.id);
+    const source = VOICE_V5.questions.find((item) => item.sourceId === 'profile-service-area')!;
+    expect(
+      (await answer(owner.id, source.code, said('Northern suburbs'), { token: person.token })).code,
+    ).toBe('ok');
+    const client = voiceClient(person.token, wire());
+    const target = q('w-search-areas');
+    const data = await read(client, owner.id);
+    expect(data.offers[target.code]?.from).toContain('brand_voice');
+    page = await open(client, owner.id);
+    await section(page, target.sourceId);
+    await page.click(`[data-website-question="${target.code}"] [data-website-offer] button`);
+    const box = `${card(target.code)} :is(input,textarea)`;
+    expect((page.find(box) as HTMLInputElement).value).toBe('Northern suburbs');
+    expect(page.text()).toContain('Filled from your brand voice answer.');
+    await page.type(box, 'Northern and western suburbs');
+    expect(page.text()).not.toContain('Filled from your brand voice answer.');
+    await page.click('[data-website-back] button');
+    expect((await read(client, owner.id)).answers[target.code]?.main).toBe(
+      'Northern and western suburbs',
+    );
+  });
   it('saves a link, fallback, individual opening days, split shifts and style, then reloads', async () => {
     const owner = await freshClient('Harbour Lane Website');
     const person = await clientPerson(owner.id);
