@@ -6,78 +6,42 @@
 // verify on a session nobody kept keeps nothing, unless it is the code step
 // that asked to renew. A renewal meanwhile keeps the pending token; the token
 // the trade replaced renews at the provider, even after a late answer put it
-// back in the browser, and is never handed the step-up's. No answer that
-// leaves carries a refresh token: the account verify's answer is shaped without it.
+// back in the browser, and is never handed the step-up's; when the answer to
+// that renewal is lost, the same token asks again and gets its new token. No
+// answer that leaves carries a refresh token: the account verify's answer is
+// shaped without it.
 
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { keepingRefresh } from '../../apps/api/auth/renewal-custody.ts';
-import type { FactorProvider } from '../../packages/core-commands/src/index.ts';
-import { digestOf, type VerifiedSubject } from '../../packages/core-records/src/index.ts';
+import { digestOf } from '../../packages/core-records/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { signBearer } from '../support/sign-in.ts';
 import { ended, rowOf } from './renewal-rows.ts';
+import { presentedOf, stepUp, upgrading } from './renewal-step-up.ts';
 import {
   adopted,
   asked,
   claimsFor,
-  issueRefresh,
   member,
   mintFor,
   now,
   read,
   servedTo,
+  signals,
   renew,
   renewal,
   renewedToken,
   trade,
-  type Session,
   useRenewalWorld,
   world,
 } from './renewal-world.ts';
 
 useRenewalWorld('renewald');
 
-const refused = async () =>
-  await Promise.resolve({ ok: false as const, fault: 'refused' as const });
-
-/** The provider's verify as GoTrue answers it: the presented claims at aal2, and a new refresh token. */
-function upgrading(): FactorProvider & { readonly issued: string[] } {
-  const issued: string[] = [];
-  return {
-    issued,
-    verifiedFactors: async () => await Promise.resolve({ ok: true, value: ['factor-one'] }),
-    enrol: refused,
-    remove: refused,
-    signOut: refused,
-    verify: async (accessToken) => {
-      const claims = JSON.parse(
-        Buffer.from(accessToken.split('.')[1] ?? '', 'base64url').toString('utf8'),
-      ) as Record<string, unknown>;
-      const up = {
-        ...claims,
-        iat: now(),
-        exp: now() + 3600,
-        aal: 'aal2',
-        amr: [...((claims['amr'] as unknown[]) ?? []), { method: 'totp', timestamp: now() }],
-      };
-      const refreshToken = issueRefresh(up);
-      issued.push(refreshToken);
-      return {
-        ok: true,
-        value: { accessToken: await signBearer(up), refreshToken, expiresIn: 3600 },
-      };
-    },
-  };
-}
-
-const presentedOf = (subject: string, sessionId: string, signedInAt: number): VerifiedSubject =>
-  ({
-    provider: 'supabase',
-    subject,
-    sessionId,
-    assurance: { level: 'aal1', signedInAt },
-  }) as VerifiedSubject;
+/** How many replayed-cookie signals the API raised since they were last cleared. */
+const replays = (): number =>
+  signals.filter((signal) => signal.kind === 'renewal-cookie-replayed').length;
 
 it.skipIf(serverUrl === undefined)(
   'a step-up on a kept session keeps the new refresh token, and its token is pending until the page trades it',
@@ -167,20 +131,6 @@ it.skipIf(serverUrl === undefined)(
   },
 );
 
-/** A step-up on a kept session through the provider's verify: its new access token. */
-async function stepUp(session: Session): Promise<string> {
-  const signedInAt = Number((session.claims['amr'] as { timestamp: number }[])[0]?.timestamp);
-  const kept = keepingRefresh(upgrading(), {
-    database: world.db.app,
-    businessId: world.alpha,
-    presented: presentedOf(session.subject, session.sessionId, signedInAt),
-    renewal,
-    startsRenewal: false,
-  });
-  const verified = await kept.verify(session.token, 'factor-one', '123456');
-  return verified.ok ? verified.value.accessToken : '';
-}
-
 it.skipIf(serverUrl === undefined)(
   'a renewal between a step-up and its trade keeps the step-up token for the trade',
   async () => {
@@ -236,6 +186,57 @@ it.skipIf(serverUrl === undefined)(
     expect(next).not.toBe('');
     expect(next).not.toBe(stepped);
     expect(await servedTo(next)).toBe('ok');
+    expect(await ended(session.sessionId)).toBe(false);
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
+  'a replaced token whose renewal answer was lost asks again and gets that renewal’s token, never the step-up’s',
+  async () => {
+    const session = await adopted();
+    mintFor(-30);
+    const replaced = renewedToken(await renew(session.token)) ?? '';
+    const stepped = await stepUp(session);
+    expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
+    mintFor(600);
+    const lost = renewedToken(await renew(replaced)) ?? '';
+    expect(lost).not.toBe('');
+    const calls = asked.length;
+
+    // The answer never reached the browser: its cookie still holds the replaced token.
+    const again = await renew(replaced);
+    expect(again.status, again.text).toBe(200);
+    expect(renewedToken(again)).toBe(lost);
+    expect(again.text).not.toContain(stepped);
+    expect(asked).toHaveLength(calls);
+    expect(replays()).toBe(0);
+    expect(await servedTo(lost)).toBe('ok');
+
+    // The step-up's trade answer landing late is handed the same token.
+    expect(renewedToken(await renew(stepped))).toBe(lost);
+    expect(replays()).toBe(0);
+    expect(await ended(session.sessionId)).toBe(false);
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
+  'once the recovered token renews, the token it recovered for is an old copy',
+  async () => {
+    const session = await adopted();
+    mintFor(-30);
+    const replaced = renewedToken(await renew(session.token)) ?? '';
+    const stepped = await stepUp(session);
+    expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
+    // Ten minutes left: the recovered token rotates at its own next renewal.
+    mintFor(600);
+    const recovered = renewedToken(await renew(replaced)) ?? '';
+    expect(renewedToken(await renew(recovered))).not.toBe(recovered);
+
+    signals.length = 0;
+    expect((await renew(replaced)).code).toBe('AUTH_SESSION_EXPIRED');
+    expect(replays()).toBe(1);
+    expect((await renew(session.token)).code).toBe('AUTH_SESSION_EXPIRED');
+    expect(replays()).toBe(2);
     expect(await ended(session.sessionId)).toBe(false);
   },
 );
