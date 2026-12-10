@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Validates declared type and size before storage, removes mismatched bytes, and permits ready status only after a consuming scan passes. Notes persist independently and archived clients refuse writes."
+}

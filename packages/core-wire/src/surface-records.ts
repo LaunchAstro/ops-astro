@@ -6,6 +6,7 @@
 
 import type { CommandDeclaration } from './surface-declaration.ts';
 import { declare, read } from './surface-builders.ts';
+import { REFERENCE_SURFACE } from './surface-references.ts';
 import { QUESTIONNAIRE_SURFACE } from './surface-questionnaire.ts';
 import { CLIENT_LOGIN_SURFACE } from './surface-client-login.ts';
 
@@ -74,6 +75,7 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   read('record.get', 'session', { authority: [] }),
   // #2715: a client's brand voice answers, asked at that client.
   ...QUESTIONNAIRE_SURFACE,
+  ...REFERENCE_SURFACE,
   // A client's login to its questionnaire, under `access:share` at that client.
   ...CLIENT_LOGIN_SURFACE,
   // #2703: the business's services by name, the list a client's card picks
