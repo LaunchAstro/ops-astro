@@ -174,15 +174,18 @@ test('a real local push with a public history timeout publishes no ref or receip
     'scripts/gate/public-history-git.mjs',
     'scripts/gate/public-branch.mjs',
   ]) {
-    if (existsSync(join(source, file)))
-      f.commit(file, readFileSync(join(source, file), 'utf8'), 'candidate reader');
+    const candidate = readFileSync(join(source, file), 'utf8');
+    const published = join(f.repo, file);
+    if (!existsSync(published) || readFileSync(published, 'utf8') !== candidate)
+      f.commit(file, candidate, 'candidate reader');
   }
   f.commit('fresh.txt', 'clean\n', 'fresh');
   installHook(f.repo);
-  const { env } = fault(t, f.scratch, 'blocked');
+  const { env, pidFile } = fault(t, f.scratch, 'blocked');
   const result = f.push('origin', 'feature', { env });
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /history Git rev-parse timed out/u);
+  assert.ok(existsSync(pidFile), 'the blocked public-reader operation must have started');
   assert.equal(f.published('origin', 'feature'), '');
   for (const name of ['gate-passed', 'gate-public-passed']) {
     const receipt = join(f.repo, '.git', name);
