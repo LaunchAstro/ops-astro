@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a sign-in the page asked to renew: a browser-session cookie the door serves past the 12 hours while the person gives input, refused after 8 idle hours, its refresh token kept on the server; a session nobody adopted keeps the 12 hours under any cookie name"
+}
