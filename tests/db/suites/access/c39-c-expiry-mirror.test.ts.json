@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C expiry: two client-login invites whose expiry sets are each other's lapsed invitations both apply with no deadlock, and each lapsed invitation is expired once with one audit event"
+}
