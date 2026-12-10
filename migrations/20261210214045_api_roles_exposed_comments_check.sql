@@ -27,7 +27,6 @@ begin
   if api is not null then
     for declaration in
       select current_setting('pgrst.db_schemas',true)
-      union select caller_path
       union select boot_val from pg_show_all_settings() where name='search_path'
       union select substring(v from position('=' in v)+1)
         from pg_db_role_setting s cross join lateral unnest(s.setconfig) v
@@ -91,7 +90,7 @@ begin
     select identity.type into hit
       from pg_description d
       cross join lateral pg_identify_object(d.classoid,d.objoid,d.objsubid) identity
-     where (identity.schema=any(exposed) or (d.classoid='pg_namespace'::regclass
+     where ((parse_ident(identity.schema,true))[1]=any(exposed) or (d.classoid='pg_namespace'::regclass
               and exists(select 1 from pg_namespace n where n.oid=d.objoid and n.nspname=any(exposed))))
        and not exists(select 1 from reviewed r where r.classid=d.classoid and r.objid=d.objoid
                        and r.subid=d.objsubid and r.description=d.description)
