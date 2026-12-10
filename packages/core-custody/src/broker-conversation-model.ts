@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { conversationModelsOf } from '../../core-connectors/src/conversation-models.ts';
+import { conversationModelsOf } from '../../core-connectors/src/index.ts';
 import { MALFORMED } from './broker-fault.ts';
 import type { Settlement } from './broker-settle.ts';
 
