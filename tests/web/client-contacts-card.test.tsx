@@ -1,15 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
-//
-// #2644: a client record's contacts list and person card (CS-7.10, CS-7.11,
-// CS-7.12; CR-23, CR-24). The list shows each contact's card, the main contact
-// first and marked; email and phone open the mail or phone app. Add contact
-// sends `record.create` of a person with the lines filled in. Edit opens every
-// line's box; Done sends only the lines that changed as one `record.update`
-// against the revision the card was read at, and Cancel sends nothing. Make
-// main and Remove send their commands. An attempt whose answer was lost keeps
-// its operation id, so pressing again replays rather than writing twice. An
-// archived client's contacts read and offer no control.
+// Contacts open from chips into one card. Its writes retain the existing
+// command bodies, revisions and retry identifiers.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CallResult } from '../../apps/web/src/operations/client.ts';
@@ -135,6 +127,25 @@ async function refusalInServerWords(): Promise<void> {
   expect(pick(view, `#contact-${LEE}-email`)).not.toBeNull();
 }
 
+async function staleEditKeepsDraft(): Promise<void> {
+  const { send, sent } = server([
+    {
+      refused: true,
+      code: 'REVISION_STALE',
+      names: ['email'],
+      fixes: ['Someone else saved first. Read the record again before saving.'],
+    } as unknown as CallResult<unknown>,
+  ]);
+  const view = await show(send);
+  await view.click(`[data-contact-chip="${RUTH}"]`);
+  await view.click('[data-contact-edit]');
+  await view.type(`#contact-${RUTH}-email`, 'new@example.test');
+  await view.click('[data-contact-done]');
+  expect(view.text()).toContain('Someone else saved first');
+  expect((pick(view, `#contact-${RUTH}-email`) as HTMLInputElement).value).toBe('new@example.test');
+  expect(sent[0]?.expectedRevision).toBe(3);
+}
+
 async function archivedReadsOnly(): Promise<void> {
   const view = await show(server().send, { archived: true });
   expect(view.all('[data-contact-chip]')).toHaveLength(2);
@@ -162,5 +173,6 @@ describe('a client record: contacts list and person card', () => {
   it('Cancel sends nothing and puts the card back', cancelSendsNothing);
   it('Make main and Remove send their commands, each its own operation', mainAndRemove);
   it('a refusal shows in the server words and keeps the boxes open', refusalInServerWords);
+  it('a stale edit keeps its draft and quotes the refusal', staleEditKeepsDraft);
   it("an archived client's contacts read and offer no control", archivedReadsOnly);
 });

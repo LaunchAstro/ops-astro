@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// #2644: a contact write that waits for its answer. A create whose answer was
+// A contact write that waits for its answer. A create whose answer was
 // lost keeps its operation id even when another contact command runs before
 // it is sent again, so the retry replays and never adds the person twice.
 // While Done or Save waits, the boxes take no typing, so the answer that
@@ -55,6 +55,9 @@ async function boxesHoldWhileSending(): Promise<void> {
   const editing = boxesLocked(view, RUTH);
   expect(editing.length).toBeGreaterThan(0);
   expect(editing.every(Boolean)).toBe(true);
+  expect(
+    view.all('[data-contact-chip]').every((chip) => (chip as HTMLButtonElement).disabled),
+  ).toBe(true);
   held.answer();
   await view.click('[data-contact-add]');
   await view.type('#contact-new-name', 'Mo Diaz');

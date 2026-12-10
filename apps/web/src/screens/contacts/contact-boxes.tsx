@@ -15,9 +15,9 @@ export interface CardLine {
 /** The lines every card carries, before the person type's own. */
 export const FIXED_LINES: readonly CardLine[] = [
   { key: 'name', label: 'Name' },
+  { key: 'role', label: 'Role' },
   { key: 'email', label: 'Email' },
   { key: 'phone', label: 'Phone' },
-  { key: 'role', label: 'Role' },
 ];
 
 const INPUT_TYPE: Readonly<Record<string, string>> = { email: 'email', phone: 'tel', photo: 'url' };
@@ -50,6 +50,7 @@ export function ContactBoxes(props: {
                 className="tf"
                 id={id}
                 type={INPUT_TYPE[line.key] ?? 'text'}
+                placeholder={line.label}
                 value={props.draft[line.key] ?? ''}
                 disabled={props.locked}
                 onChange={(event) => {

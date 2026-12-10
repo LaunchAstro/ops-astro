@@ -10,6 +10,7 @@ import { ACCESS } from './access.ts';
 import { AGENT_PANE } from './agent-pane.ts';
 import { BOARD } from './board.ts';
 import { CONVERSATION } from './conversation.ts';
+import { CLIENT_CONTACTS } from './client-contacts.ts';
 import { CLIENTS } from './clients.ts';
 import { CLIENT_CARD } from './client-card.ts';
 import { CONNECTIONS_COSTING } from './connections-costing.ts';
@@ -47,6 +48,7 @@ export const LOOK_SCREENS: readonly LookScreen[] = [
   TELEMETRY,
   CLIENTS,
   CLIENT_CARD,
+  CLIENT_CONTACTS,
   DOCK,
   TODOS,
   TASK_PANEL,
