@@ -60,6 +60,25 @@ const REFUSED_TABLES = [
   ],
 ];
 
+const PRESERVED_TABLES = [
+  ['the clean migrated catalogue', 'select 1'],
+  ['a non-superuser migrator', 'set local role R'],
+  ['an unreachable outside table', TABLE],
+  [
+    'a dropped formerly granted column',
+    `${TABLE}; alter table R_s.objects add column removed int; grant select (removed) on R_s.objects to anon; alter table R_s.objects drop column removed`,
+  ],
+  [
+    'an API-readable relation with row security enabled',
+    `${TABLE}; alter table R_s.objects enable row level security;
+       grant select on R_s.objects to anon, authenticated, service_role`,
+  ],
+  [
+    'a parent-only grant with row security enabled on the parent',
+    `${PARTITION}; grant select on R_s.messages to anon`,
+  ],
+];
+
 async function runCheck(db: EmptyDatabase, plant: string, check = readFileSync(CHECK, 'utf8')) {
   const role = `platform_rls_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
   await db.admin.transaction(async (execute) => {
@@ -87,24 +106,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await expect(runCheck(db, plant)).rejects.toThrow('an API role may reach public through');
     });
 
-    it.each([
-      ['the clean migrated catalogue', 'select 1'],
-      ['a non-superuser migrator', 'set local role R'],
-      ['an unreachable outside table', TABLE],
-      [
-        'a dropped formerly granted column',
-        `${TABLE}; alter table R_s.objects add column removed int; grant select (removed) on R_s.objects to anon; alter table R_s.objects drop column removed`,
-      ],
-      [
-        'an API-readable relation with row security enabled',
-        `${TABLE}; alter table R_s.objects enable row level security;
-       grant select on R_s.objects to anon, authenticated, service_role`,
-      ],
-      [
-        'a parent-only grant with row security enabled on the parent',
-        `${PARTITION}; grant select on R_s.messages to anon`,
-      ],
-    ])('preserves %s', async (_, plant) => {
+    it.each(PRESERVED_TABLES)('preserves %s', async (_, plant) => {
       await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
     });
 
