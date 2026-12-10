@@ -11,10 +11,17 @@
 
 import { randomUUID } from 'node:crypto';
 import { expect, it as vitestIt } from 'vitest';
-import { resolveDelegation } from '../../packages/core-records/src/authority/delegations.ts';
+import {
+  resolveDelegation,
+  mintDelegation,
+} from '../../packages/core-records/src/authority/delegations.ts';
+import { resolveAgentLogin } from '../../packages/core-records/src/identity/agent-login.ts';
+import { COMMAND_SURFACE } from '../../packages/core-wire/src/index.ts';
+import { serveDelegated } from '../../packages/core-commands/src/commands/agent-last-check.ts';
+import { isRefused } from '../../packages/core-commands/src/commands/outcome.ts';
 import { REPLAY_COMPOSE } from '../../packages/core-connectors/src/index.ts';
 import { sweepLostWorkers } from '../../packages/core-runtime/src/index.ts';
-import { readAsHelper, callCode, updateRaw } from '../runtime/aw-11-child-world.ts';
+import { child, readAsHelper, callCode, updateRaw } from '../runtime/aw-11-child-world.ts';
 import { handBack } from '../runtime/aw-11-child-work-world.ts';
 import {
   approve,
@@ -154,6 +161,9 @@ it('AW-11 replacement parent delegates a new child: the old helper is never resu
   const renewed: Work = { ...work, picked: again };
   const fresh = await handOver(w.s, replacement, renewed, w.helper);
   expect(fresh.childId).not.toBe(old.childId);
+  expect(codeOf(await callOn(w.s, renewed, w.helper.presented, old.childCredential))).toBe(
+    'DELEGATION_NOT_LIVE',
+  );
 
   // The old credential stays refused; the new one reads the task.
   expect(callCode(await readAsHelper(w.s, w.helper, old.childCredential, taskId))).toBe(
@@ -167,6 +177,75 @@ it('AW-11 replacement parent delegates a new child: the old helper is never resu
     { childDelegationId: old.childId, state: 'dropped', fault: 'DELEGATION_EXPIRED' },
     { childDelegationId: fresh.childId, state: 'working', fault: null },
   ]);
+});
+
+it('a live helper of another parent on the same task cannot spend on the lease', async () => {
+  const x = await handedWork(w.s, w.helper);
+  const parent = await w.s.db.app.withBusiness(
+    w.s.business,
+    async (tx) =>
+      await mintDelegation(tx, {
+        ...x.parent,
+        purpose: `other_${randomUUID().slice(0, 8)}`,
+      }),
+  );
+  if (!parent.ok) throw new Error(parent.refusal.code);
+  const other = await child(w.s, parent.value.delegation, w.helper, { actions: ['read', 'write'] });
+  expect(codeOf(await callOn(w.s, x.work, w.helper.presented, other.credential))).toBe(
+    'LEASE_NOT_OWNED',
+  );
+  expect(codeOf(await callOn(w.s, x.work, w.helper.presented, x.childCredential))).toBe('applied');
+});
+
+it('the final helper lease check admits its parent and withholds unrelated lease facts', async () => {
+  const x = await handedWork(w.s, w.helper);
+  const other = await handedWork(w.s, w.helper);
+  const foreign = await handedWork(w.bravo, w.bravoHelper);
+  const declaration = COMMAND_SURFACE.find((row) => row.name === 'model.call');
+  if (declaration === undefined) throw new Error('model.call is missing');
+  const judge = async (leaseId: string) =>
+    await w.s.db.app.withBusiness(w.s.business, async (tx) => {
+      const session = await resolveAgentLogin(tx, w.helper.presented);
+      if ('code' in session) throw new Error(session.code);
+      const delegation = await resolveDelegation(tx, session.actorId, x.childCredential);
+      if (!delegation.ok) throw new Error(delegation.refusal.code);
+      const served = await serveDelegated(() =>
+        Promise.resolve({
+          recordId: null,
+          revision: null,
+          detail: {},
+        }),
+      )(
+        tx,
+        {
+          session,
+          declaration,
+          credential: x.childCredential,
+          request: {
+            command: 'model.call',
+            operationId: randomUUID(),
+            leaseId,
+            fence: Number(x.work.picked['fence']),
+          },
+        },
+        {},
+        delegation.value,
+        x.work.taskId,
+      );
+      if (isRefused(served)) throw new Error(served.refusal.code);
+      return await served.lastCheck();
+    });
+  expect(await judge(String(x.work.picked['leaseId']))).toBeUndefined();
+  const answers = await Promise.all(
+    [
+      String(other.work.picked['leaseId']),
+      String(foreign.work.picked['leaseId']),
+      randomUUID(),
+    ].map((id) => judge(id)),
+  );
+  expect(answers[0]).toMatchObject({ code: 'LEASE_NOT_OWNED' });
+  expect(answers[1]).toStrictEqual(answers[0]);
+  expect(answers[2]).toStrictEqual(answers[0]);
 });
 
 async function resolved(credential: string) {
