@@ -407,7 +407,7 @@ const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/u;
  * with it. It gets the all-zero digest instead, which the
  * column's shape admits and no SHA-256 of a payload will realistically be.
  */
-function failedDigest(owner: DigestOwner, request: UncheckedRequest): string {
+export function failedDigest(owner: DigestOwner, request: UncheckedRequest): string {
   try {
     return requestDigest(owner, request, delegationCredentialKeys()).digest;
   } catch {
