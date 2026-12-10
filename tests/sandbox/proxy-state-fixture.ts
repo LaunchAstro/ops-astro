@@ -123,7 +123,7 @@ export type World = {
   waitCode: number;
   /** Daemon calls (`list`, `info` or a forwarded kind) that throw, as a reset socket does. */
   readonly throws: Set<string>;
-  /** Holds the next forwarded operation of each kind, store `write` or `pins` read, until released. */
+  /** Holds the next forwarded operation of each kind, store `write`, `pins` read or applied start reply, until released. */
   readonly holds: Map<string, Promise<void>>;
 };
 
@@ -148,6 +148,17 @@ export function world(stored: Uint8Array | null = seeded()): World {
 
 function removeAnswer(w: World, id: string): Reply {
   return reply(w.held.delete(id) ? 204 : 404);
+}
+
+/** Apply a start before holding or losing its response, as a real daemon does. */
+async function startAnswer(w: World, id: string): Promise<Reply> {
+  if (!w.held.has(id)) return reply(404);
+  w.calls.push(`started:${id}`);
+  const applied = w.holds.get('start-applied');
+  w.holds.delete('start-applied');
+  await applied;
+  if (w.throws.has('start-reply')) throw new Error('reply lost after start');
+  return reply(204);
 }
 
 /** The daemon double: it answers from `w` and logs each call. */
@@ -189,7 +200,8 @@ function daemon(w: World): ProxyPorts['daemon'] {
         return reply(201, { Id: w.badCreate ? id.slice(1) : id, Warnings: [] });
       }
       if (step.kind === 'delete') return removeAnswer(w, step.id);
-      if (step.kind === 'kill' || step.kind === 'start') return reply(204);
+      if (step.kind === 'start') return await startAnswer(w, step.id);
+      if (step.kind === 'kill') return reply(204);
       if (step.kind === 'wait') return reply(200, { StatusCode: w.waitCode });
       return reply(200, {});
     },
