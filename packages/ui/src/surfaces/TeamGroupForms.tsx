@@ -16,11 +16,14 @@ export function StartGroup(props: {
   readonly teammates: readonly Teammate[];
   readonly onGroup: Act;
   readonly onClose: () => void;
+  readonly closeOnSubmit?: boolean;
+  readonly submitLabel?: string;
+  readonly busy?: boolean | undefined;
 }): ReactElement {
   const [name, setName] = useState('');
   const [chosen, setChosen] = useState<readonly string[]>([]);
   const said = name.trim();
-  const ready = said !== '' && chosen.length >= 2;
+  const ready = said !== '' && chosen.length >= 2 && props.busy !== true;
   const toggle = (id: string): void => {
     setChosen((was) => (was.includes(id) ? was.filter((c) => c !== id) : [...was, id]));
   };
@@ -31,7 +34,7 @@ export function StartGroup(props: {
         event.preventDefault();
         if (!ready) return;
         props.onGroup({ do: 'start', name: said, members: chosen });
-        props.onClose();
+        if (props.closeOnSubmit !== false) props.onClose();
       }}
     >
       <NameField value={name} onChange={setName} />
@@ -50,7 +53,11 @@ export function StartGroup(props: {
           </label>
         ))}
       </fieldset>
-      <FormButtons label="Start" disabled={!ready} onCancel={props.onClose} />
+      <FormButtons
+        label={props.submitLabel ?? 'Start'}
+        disabled={!ready}
+        onCancel={props.onClose}
+      />
     </form>
   );
 }

@@ -6,13 +6,13 @@
 
 import { useFrameKeys } from './data/held-keys.ts';
 import { useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { Shell } from '@launchastro/ui';
+import { ChatShell as Shell } from './screens/team/chat-shell.tsx';
 import { FaceProvider } from './face.tsx';
 import { SearchPalette, useSearch, useSearchKey } from './search.tsx';
 import { pathTo } from './routes.ts';
 import { ClientFrame, clientHomeOf, frameOf } from './client-frame.tsx';
 import { drawContent, frameCustody } from './app-content.tsx';
-import { buildStamp, useCanonicalAddress, useOfflineSince, usePersonName } from './app-state.ts';
+import { useCanonicalAddress, useOfflineSince, usePersonName } from './app-state.ts';
 import { SignedInName } from './app-state.ts';
 import { FrameStrip } from './strip.tsx';
 import { HeldAddressNotice } from './held-address.tsx';
@@ -238,9 +238,9 @@ export function App(props: AppProps): ReactElement {
             <PagePresenceProvider owner={grantKey}>
               <Shell
                 face={face}
-                build={buildStamp()}
+                reader={session === null ? null : screen}
                 rail={rail}
-                here={bare}
+                here={here}
                 strip={
                   <FrameStrip
                     face={face}

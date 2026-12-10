@@ -150,9 +150,9 @@ it('MP-1-2 icons from an open-licence set drawn to match', () => {
     `${root}tests/surfaces/fixtures/mp-1-2-mockup-glyphs.json`,
   );
   expect(mockup.glyphs.length).toBeGreaterThan(60);
-  // Every reference glyph has a replacement, plus the timer and rich text controls.
+  // Every reference glyph has a replacement, plus timer, chat and rich text controls.
   expect([...GLYPH_NAMES].toSorted()).toEqual(
-    [...mockup.glyphs, 'stop', 'list', 'list-ordered', 'quote'].toSorted(),
+    [...mockup.glyphs, 'stop', 'task', 'list', 'list-ordered', 'quote'].toSorted(),
   );
   for (const name of GLYPH_NAMES) {
     const html = renderToStaticMarkup(<Icon name={name} />);

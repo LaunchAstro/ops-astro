@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { IconButton } from '../kit/controls.tsx';
+import { Icon } from '../primitives/Icon.tsx';
+import { Spill } from '../primitives/Status.tsx';
+import type { DrawnState } from '../state/project.ts';
+import type { TeamMessage, Teammate } from '../state/team.ts';
+
+export interface ChatTask {
+  readonly key: string;
+  readonly title: string;
+  readonly state: DrawnState;
+}
+
+export function TaskChip(props: {
+  readonly task: ChatTask;
+  readonly onOpen: (key: string) => void;
+}): ReactElement {
+  return (
+    <button
+      type="button"
+      className="chip tchip"
+      aria-label={`Open ${props.task.key}: ${props.task.title}, ${props.task.state.word}`}
+      onClick={() => props.onOpen(props.task.key)}
+    >
+      <span className="tchip__key">{props.task.key}</span>
+      <span className="tchip__t">{props.task.title}</span>
+      <Spill state={props.task.state} />
+    </button>
+  );
+}
+
+export function ChatAvatar(props: { readonly name: string }): ReactElement {
+  return (
+    <span className="av av--person" aria-hidden="true">
+      {props.name
+        .split(/\s+/u)
+        .slice(0, 2)
+        .map((part) => part[0])
+        .join('')}
+    </span>
+  );
+}
+
+const clock = new Intl.DateTimeFormat('en-AU', { hour: 'numeric', minute: '2-digit' });
+const date = new Intl.DateTimeFormat('en-AU', { day: 'numeric', month: 'long', year: 'numeric' });
+const dayKey = (at: string): string => new Date(at).toDateString();
+const dayLabel = (at: string): string => {
+  const today = new Date();
+  if (dayKey(at) === today.toDateString()) return 'Today';
+  today.setDate(today.getDate() - 1);
+  return dayKey(at) === today.toDateString() ? 'Yesterday' : date.format(new Date(at));
+};
+
+export function DayDivider(props: {
+  readonly children: string;
+  readonly unread?: boolean;
+}): ReactElement {
+  return (
+    <div
+      className={`day${props.unread === true ? ' day--new' : ''}`}
+      role="separator"
+      aria-label={props.children}
+    >
+      {props.children}
+    </div>
+  );
+}
+
+function MessageWords(props: {
+  readonly body: string;
+  readonly people: readonly Teammate[];
+  readonly me: string;
+  readonly tasks: ReadonlyMap<string, ChatTask>;
+  readonly onOpenTask: (key: string) => void;
+}): ReactElement {
+  const escaped = props.people
+    .map((person) => person.name.replaceAll(/[.*+?^${}()|[\]\\]/gu, '\\$&'))
+    .toSorted((a, b) => b.length - a.length);
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}_])(?:#[A-Z][A-Z0-9]*-\\d+(?![\\p{L}\\p{N}_])${escaped.length === 0 ? '' : `|@(?:${escaped.join('|')})(?![\\p{L}\\p{N}_])`})`,
+    'gu',
+  );
+  const words: ReactNode[] = [];
+  let from = 0;
+  for (const match of props.body.matchAll(pattern)) {
+    words.push(props.body.slice(from, match.index));
+    const token = match[0];
+    const task = token.startsWith('#') ? props.tasks.get(token.slice(1)) : undefined;
+    const person = token.startsWith('@')
+      ? props.people.find((one) => `@${one.name}` === token)
+      : undefined;
+    if (task === undefined) {
+      words.push(
+        person === undefined ? (
+          token
+        ) : (
+          <span
+            key={match.index}
+            className={`mention${person.personId === props.me ? ' mention--me' : ''}`}
+          >
+            {token}
+          </span>
+        ),
+      );
+    } else words.push(<TaskChip key={match.index} task={task} onOpen={props.onOpenTask} />);
+    from = match.index + token.length;
+  }
+  words.push(props.body.slice(from));
+  return <p className="msg__text">{words}</p>;
+}
+
+interface ChatMessagesProps {
+  readonly conversationId: string;
+  readonly name: string;
+  readonly messages: readonly TeamMessage[];
+  readonly lastRead: string | null;
+  readonly me: string;
+  readonly people: readonly Teammate[];
+  readonly tasks: ReadonlyMap<string, ChatTask>;
+  readonly target: string | null;
+  readonly onOpenTask: (key: string) => void;
+  readonly onCopy: (messageId: string) => void;
+}
+
+function MessageActions({
+  message,
+  props,
+}: {
+  readonly message: TeamMessage;
+  readonly props: ChatMessagesProps;
+}): ReactElement {
+  return (
+    <div className="msg__bar" aria-label="Message actions">
+      <IconButton icon="link" label="Copy link" onClick={() => props.onCopy(message.id)} />
+      <button
+        type="button"
+        className="ibtn"
+        aria-label="Make a task"
+        title="Make a task"
+        data-new-task
+        data-new-task-title={message.body.slice(0, 70)}
+        data-new-task-label={`Chat: ${props.name}`}
+      >
+        <Icon name="task" />
+      </button>
+    </div>
+  );
+}
+
+function Message({
+  message,
+  continuation,
+  props,
+}: {
+  readonly message: TeamMessage;
+  readonly continuation: boolean;
+  readonly props: ChatMessagesProps;
+}): ReactElement {
+  return (
+    <article
+      id={message.id}
+      data-message={message.id}
+      className={`msg${continuation ? ' msg--cont' : ''}${props.target === message.id ? ' flash-target' : ''}`}
+    >
+      {continuation ? (
+        <span className="msg__gutter">
+          <time dateTime={message.at}>{clock.format(new Date(message.at))}</time>
+        </span>
+      ) : (
+        <ChatAvatar name={message.author} />
+      )}
+      <div>
+        {continuation ? null : (
+          <div className="msg__head">
+            <b>{message.author}</b>
+            <time dateTime={message.at}>{clock.format(new Date(message.at))}</time>
+          </div>
+        )}
+        <MessageWords {...props} body={message.body} />
+      </div>
+      <MessageActions props={props} message={message} />
+    </article>
+  );
+}
+
+export function ChatMessages(props: ChatMessagesProps): ReactElement {
+  const firstUnread = props.messages.findIndex(
+    (message) =>
+      message.authorId !== props.me &&
+      (props.lastRead === null || Date.parse(message.at) > Date.parse(props.lastRead)),
+  );
+  return (
+    <>
+      {props.messages.map((message, index) => {
+        const previous = props.messages[index - 1];
+        const newDay = previous === undefined || dayKey(previous.at) !== dayKey(message.at);
+        const continuation =
+          !newDay &&
+          index !== firstUnread &&
+          previous?.authorId === message.authorId &&
+          Date.parse(message.at) - Date.parse(previous.at) <= 300_000;
+        return (
+          <Fragment key={message.id}>
+            {newDay ? <DayDivider>{dayLabel(message.at)}</DayDivider> : null}
+            {index === firstUnread ? <DayDivider unread>New</DayDivider> : null}
+            <Message props={props} message={message} continuation={continuation} />
+          </Fragment>
+        );
+      })}
+    </>
+  );
+}
