@@ -94,7 +94,10 @@ it('a budget stop whose reply is lost after commit records its outcome once', as
   const proxy = await cutProxy(s.db.appUrl, 'after-commit');
   const cut = connect(proxy.url, { source: 'sol1623 lost reply' });
   try {
-    await modelCall(work, door(cut), body).catch(() => null);
+    // Hono logs this deliberate cut and turns it into a handled HTTP500.
+    // It must not escape as an unhandled rejection or a different response.
+    const interrupted = await modelCall(work, door(cut), body);
+    expect(interrupted.status, 'setup: the lost commit reply reaches the error boundary').toBe(500);
     expect(proxy.cut(), 'setup: the reserve reply was lost').toBe(true);
   } finally {
     // Let the driver's pending work finish before removing its transport.
