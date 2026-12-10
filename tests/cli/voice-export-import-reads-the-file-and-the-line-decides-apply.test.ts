@@ -6,8 +6,9 @@
 // from an earlier run cannot turn a dry run into a copy or replay an old one. A file that
 // cannot be read, parsed or recognised is refused before anything is sent, in words that quote
 // none of it. Each server answer lands in the receipt: a refusal skips its space with exit 1, a
-// failure with exit 4, no answer with exit 3, and the other spaces still go. `--file` and
-// `--apply` belong to `questionnaire.import` alone. Every name and answer is made up.
+// failure with exit 4, no answer with exit 3, and the other spaces still go. A space an earlier
+// run copied is listed as copied earlier, not skipped, and leaves the exit as it was. `--file`
+// and `--apply` belong to `questionnaire.import` alone. Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -116,6 +117,51 @@ describe('the command line import of a voice app export', () => {
     expect(receipt.totals).toMatchObject({ spaces: 4, copied: 1, skipped: 3 });
     expect(exit).toBe(4);
     expect(JSON.stringify(receipt)).not.toContain(CANARY);
+  });
+
+  it('a space an earlier run copied is listed as copied earlier, never as skipped, and leaves the exit at 0', async () => {
+    const answers: CliAnswer[] = [
+      {
+        status: 409,
+        body: { refused: true, code: 'VOICE_ALREADY_COPIED', fixes: ['Copied earlier.'] },
+      },
+      {
+        status: 409,
+        body: { refused: true, code: 'VOICE_ALREADY_ANSWERED', fixes: ['Answered here.'] },
+      },
+      ok({ clientId: 'c', spaceCode: 'space-cli' }),
+    ];
+    let at = 0;
+    const run = async () => await Promise.resolve(answers[at++] as CliAnswer);
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    const path = written('earlier.json', exportOf(ids.map((id) => spaceOf(id))));
+    const { exit, receipt } = await importVoiceExport(run, path, true);
+    expect(receipt.copiedEarlier).toEqual([{ clientId: ids[0], spaceCode: 'space-cli' }]);
+    expect(receipt.skipped.map((one) => [one.clientId, one.code])).toEqual([
+      [ids[1], 'VOICE_ALREADY_ANSWERED'],
+    ]);
+    expect(receipt.totals).toEqual({
+      spaces: 3,
+      copied: 1,
+      answers: 1,
+      unmapped: 0,
+      submissions: 0,
+      skipped: 1,
+      copiedEarlier: 1,
+    });
+    expect(exit).toBe(1);
+
+    at = 0;
+    answers.splice(1, 1);
+    const alone = await importVoiceExport(
+      run,
+      written(
+        'earlier-only.json',
+        exportOf([spaceOf(ids[0] as string), spaceOf(ids[2] as string)]),
+      ),
+      true,
+    );
+    expect([alone.exit, alone.receipt.skipped]).toEqual([0, []]);
   });
 
   it.each([

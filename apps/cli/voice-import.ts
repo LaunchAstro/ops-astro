@@ -6,8 +6,11 @@
 // operation id and in its own transaction, so a refused space leaves the rest to copy. Only the
 // format's own fields of a space are sent; any other field of the file stays behind. Without
 // `--apply` every space is a dry run, which the server checks and writes no client data for. The
-// receipt adds up the server's answers: what was copied, what had no question in Ops Astro and
-// what was skipped and why. Every rule is the server's; this file only reads and counts.
+// receipt adds up the server's answers: what was copied, what had no question in Ops Astro,
+// what an earlier run had already copied, and what was skipped and why. A space an earlier run
+// copied is not skipped: a file sent again after an answer was lost on the way back lists it as
+// copied earlier, and it leaves the exit as it was. Every rule is the server's; this file only
+// reads and counts.
 //
 // No answer, question or note from the file is ever printed: the receipt carries ids, codes
 // and counts, and a file that cannot be read or parsed is named by its fault alone (a JSON
@@ -41,11 +44,18 @@ export interface SkippedSpace {
   readonly why: readonly string[];
 }
 
+/** A space whose client an earlier run already copied: nothing is copied twice. */
+export interface CopiedEarlierSpace {
+  readonly clientId: string | null;
+  readonly spaceCode: string | null;
+}
+
 export interface VoiceImportReceipt {
   /** False for a dry run: `copied` then lists what an apply would copy, and nothing is written. */
   readonly applied: boolean;
   readonly copied: readonly CopiedSpace[];
   readonly skipped: readonly SkippedSpace[];
+  readonly copiedEarlier: readonly CopiedEarlierSpace[];
   readonly totals: {
     readonly spaces: number;
     readonly copied: number;
@@ -53,6 +63,7 @@ export interface VoiceImportReceipt {
     readonly unmapped: number;
     readonly submissions: number;
     readonly skipped: number;
+    readonly copiedEarlier: number;
   };
 }
 
@@ -101,14 +112,16 @@ export function readVoiceExport(path: string): readonly unknown[] {
 const count = (value: unknown): number =>
   typeof value === 'number' && Number.isInteger(value) ? value : 0;
 
-/** One space sent once: what it copied, or why it was skipped and the exit that says so. */
-async function sendSpace(
-  run: Run,
-  one: unknown,
-  apply: boolean,
-): Promise<
-  { readonly copied: CopiedSpace } | { readonly skipped: SkippedSpace; readonly exit: number }
-> {
+/** The server's refusal for a client an earlier copy already brought across. */
+const COPIED_EARLIER = 'VOICE_ALREADY_COPIED';
+
+type Sent =
+  | { readonly copied: CopiedSpace }
+  | { readonly copiedEarlier: CopiedEarlierSpace }
+  | { readonly skipped: SkippedSpace; readonly exit: number };
+
+/** One space sent once: what it copied, that an earlier run had, or why it was skipped. */
+async function sendSpace(run: Run, one: unknown, apply: boolean): Promise<Sent> {
   const body = (typeof one === 'object' && one !== null ? one : {}) as Record<string, unknown>;
   const named = {
     clientId: shaped(body['clientId'], UUID),
@@ -142,6 +155,7 @@ async function sendSpace(
     };
   }
   const refused = said['refused'] === true && typeof said['code'] === 'string';
+  if (refused && said['code'] === COPIED_EARLIER) return { copiedEarlier: named };
   const fixes = Array.isArray(said['fixes']) ? said['fixes'].map(String) : [];
   return {
     skipped: {
@@ -162,11 +176,13 @@ export async function importVoiceExport(
   const spaces = readVoiceExport(path);
   const copied: CopiedSpace[] = [];
   const skipped: SkippedSpace[] = [];
+  const copiedEarlier: CopiedEarlierSpace[] = [];
   let worst = 0;
   for (const one of spaces) {
     // oxlint-disable-next-line no-await-in-loop -- one space, one transaction, in file order
     const sent = await sendSpace(run, one, apply);
     if ('copied' in sent) copied.push(sent.copied);
+    else if ('copiedEarlier' in sent) copiedEarlier.push(sent.copiedEarlier);
     else {
       skipped.push(sent.skipped);
       worst = Math.max(worst, sent.exit);
@@ -181,6 +197,7 @@ export async function importVoiceExport(
     unmapped: sum((space) => space.unmapped),
     submissions: sum((space) => (space.submission ? 1 : 0)),
     skipped: skipped.length,
+    copiedEarlier: copiedEarlier.length,
   };
-  return { exit: worst, receipt: { applied: apply, copied, skipped, totals } };
+  return { exit: worst, receipt: { applied: apply, copied, skipped, copiedEarlier, totals } };
 }

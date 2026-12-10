@@ -123,7 +123,16 @@ export function answersIn(record: VoiceRecord | undefined): VoiceAnswers {
   return answers;
 }
 
-/** A new brand voice record of a release for the client and its link, made under the client's lock. */
+/**
+ * A new brand voice record of a release for the client and its link, made under the client's lock.
+ *
+ * No index or constraint holds one brand voice record per client, or per client and release: a
+ * client rightly keeps one live link per release it answered on, so a unique live link per client
+ * would refuse every upgrade, and the release is in the record's data, out of the link's reach.
+ * What keeps one record per release is the client row's lock: every writer that calls this (the
+ * first answer, the upgrade and the voice app copy) locks the client row `for update` and reads
+ * the client's records after the lock wait, before it makes one. A new writer must do the same.
+ */
 export async function makeVoiceRecord(
   tx: TenantQuery,
   clientId: string,

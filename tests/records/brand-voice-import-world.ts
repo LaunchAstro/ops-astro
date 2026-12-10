@@ -133,6 +133,27 @@ export const importFile = async (
 ): Promise<{ readonly exit: number; readonly receipt: VoiceImportReceipt }> =>
   await importVoiceExport(cliAs(token, key).run, path, apply);
 
+/**
+ * The shipped command line's file import, as Ada, with the server's answer to the space of
+ * client `lostFor` lost after the server committed it: the command line hears no answer.
+ */
+export const importFileLosing = async (
+  path: string,
+  apply: boolean,
+  lostFor: string,
+): Promise<{ readonly exit: number; readonly receipt: VoiceImportReceipt }> => {
+  const { run } = cliAs(harness.world.ada.token, 'alpha');
+  return await importVoiceExport(
+    async (verb, payload) => {
+      const answered = await run(verb, payload);
+      if (payload['clientId'] === lostFor) throw new Error('the answer was lost on the way back');
+      return answered;
+    },
+    path,
+    apply,
+  );
+};
+
 /** Bea, bravo's owner, given the questionnaire keys business-wide, as an owner holds them. */
 export async function bravoOwnerCopies(): Promise<void> {
   await harness.world.db.app.withBusiness(harness.world.bravo, async (tx) => {

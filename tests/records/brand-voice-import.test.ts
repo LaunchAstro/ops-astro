@@ -8,8 +8,8 @@
 // as copied from the voice app. The receipt counts what was copied, what had no question and
 // what was skipped and why. A client of another business, an id naming nothing, an archived
 // client and a client that already has answers are each refused by name, and the rest still
-// copies. Only a person holding `questionnaire:manage` business-wide imports; a teammate
-// without it, a client person and an agent never do. Every name and answer is made up.
+// copies (a client an earlier run copied: `brand-voice-import-again`). Only a person holding `questionnaire:manage` business-wide imports; a teammate without it, a
+// client person and an agent never do. Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -86,6 +86,7 @@ describe.skipIf(serverUrl === undefined)("copying the voice app's answers onto c
       unmapped: 2,
       submissions: 2,
       skipped: 0,
+      copiedEarlier: 0,
     });
     expect(copied.receipt.copied.map((each) => [each.clientId, each.spaceCode])).toEqual(
       spaces.map((each) => [each.clientId, each.spaceCode]),
@@ -158,25 +159,6 @@ describe.skipIf(serverUrl === undefined)("copying the voice app's answers onto c
       // oxlint-disable-next-line no-await-in-loop -- one client after another
       expect((await answersOf(each.clientId))['answers']).toEqual({});
     }
-  });
-
-  it('a second --apply copies nothing and says each client already has answers', async () => {
-    const [one, two] = await Promise.all(
-      ['Import Twice One', 'Import Twice Two'].map(async (name) => await freshClient(name)),
-    );
-    const path = exportFile([space(String(one?.id), 'Twice'), space(String(two?.id), 'Twice')]);
-    expect((await importFile(path, true)).exit).toBe(0);
-    const before = await importStored();
-
-    const again = await importFile(path, true);
-    expect(await importStored()).toEqual(before);
-    expect(again.exit).toBe(1);
-    expect(again.receipt.copied).toEqual([]);
-    expect(again.receipt.skipped.map((each) => [each.clientId, each.code])).toEqual([
-      [one?.id, 'VOICE_ALREADY_ANSWERED'],
-      [two?.id, 'VOICE_ALREADY_ANSWERED'],
-    ]);
-    expect(again.receipt.skipped[0]?.why.join(' ')).toMatch(/already has brand voice answers/u);
   });
 
   it('a client that answered in Ops Astro first is never overwritten: its space is refused and its answer stays', async () => {

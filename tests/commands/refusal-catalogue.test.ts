@@ -262,6 +262,8 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['VOICE_UPGRADE_REFUSED', 409, 'caller'],
   // A voice app copy onto a client who already has brand voice answers here.
   ['VOICE_ALREADY_ANSWERED', 409, 'caller'],
+  // A voice app copy onto a client an earlier copy already brought across.
+  ['VOICE_ALREADY_COPIED', 409, 'caller'],
   ['CONTACT_NOT_OF_THIS_CLIENT', 404, 'caller'],
   // #2646: a service named on a client is one of this business's; a service name is taken once.
   ['SERVICE_NOT_FOUND', 404, 'caller'],
