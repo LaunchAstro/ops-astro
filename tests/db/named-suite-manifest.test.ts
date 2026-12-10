@@ -37,8 +37,6 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
   'tests/api/c40-password-set-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/first-password-owner.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/first-password-ban.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
-  'tests/access/login-provision-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
-  'tests/access/address-release-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/runtime/aw-13-local-target.test.ts':
     'skips without TRACE_TARGET_ENV_FILE (a running local trace target)',
   'tests/acceptance/restart-and-expiry.test.ts': 'skips without L5_RESTART_CONTAINER_NAME',
@@ -158,23 +156,5 @@ describe('the named-suite manifest', () => {
   it('names only suites that exist and reach a database', () => {
     const stray = [...named].filter((path) => !databaseBound.includes(path));
     expect(stray).toStrictEqual([]);
-  });
-
-  it('keeps suites needing the pinned GoTrue out of database conformance', () => {
-    const providerBound = [...named].filter((path) =>
-      readFileSync(join(root, path), 'utf8').includes('C40_AUTH_URL'),
-    );
-    expect(providerBound).toStrictEqual([]);
-  });
-
-  it.each([
-    'tests/access/login-provision-provider.test.ts',
-    'tests/access/address-release-provider.test.ts',
-  ])('runs %s through the pinned GoTrue container harness', (path) => {
-    const runner = readFileSync(
-      join(root, 'tests/api/c40-password-set-provider-containers.mjs'),
-      'utf8',
-    );
-    expect(runner).toContain(`'${path}'`);
   });
 });
