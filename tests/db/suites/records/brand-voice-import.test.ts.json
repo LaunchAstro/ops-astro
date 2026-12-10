@@ -1,5 +1,5 @@
 {
   "kind": "invariant",
   "isolation": false,
-  "why": "Copying the voice app's answers: three made-up spaces copy with their answers, unmapped answers and a submission marked copied from the voice app, and the receipt counts match the file; the file's digest is unchanged; a dry run writes nothing; a second apply copies nothing; another business's client, an unknown id, an archived client and a client already answered are refused by name while the rest copies; a teammate without the key, a client person and an agent are refused."
+  "why": "Copying the voice app's answers: three made-up spaces copy with their answers, unmapped answers and a submission marked copied from the voice app, and the receipt counts match the file; the file's digest is unchanged; a dry run writes nothing; another business's client, an unknown id, an archived client and a client already answered are refused by name while the rest copies; a teammate without the key, a client person and an agent are refused."
 }
