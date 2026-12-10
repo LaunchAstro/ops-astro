@@ -69,8 +69,12 @@ it('ticks individual days and offers more than one shift only for those days', a
   )!;
   await page.click(`[data-website-section="${section.id}"] button`);
   const days = q('w-facts-days');
-  await page.click(`[data-option="${days.options.find((o) => o.text === 'Monday')!.code}"] input`);
-  await page.click(`[data-option="${days.options.find((o) => o.text === 'Tuesday')!.code}"] input`);
+  await page.click(
+    `[data-option="${days.options.find((o) => o.text === 'Monday')!.code}"] button[role="checkbox"]`,
+  );
+  await page.click(
+    `[data-option="${days.options.find((o) => o.text === 'Tuesday')!.code}"] button[role="checkbox"]`,
+  );
   expect(page.find(`[data-question="${q('w-facts-hours-mon').code}"]`)).not.toBeNull();
   expect(page.find(`[data-question="${q('w-facts-hours-tue').code}"]`)).not.toBeNull();
   expect(page.find(`[data-question="${q('w-facts-hours-wed').code}"]`)).toBeNull();
