@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { describe, expect, it } from 'vitest';
+import { DOCS_BODY_LIMIT } from '../../packages/core-records/src/docs/text.ts';
 import { RICH_TEXT_FORMAT } from '../../packages/core-wire/src/rich-text/format.ts';
 import { parseRichText } from '../../packages/core-wire/src/rich-text/parse.ts';
 import { canonicaliseRichText } from '../../packages/core-wire/src/rich-text/canonical.ts';
@@ -92,6 +93,8 @@ describe('Astro Markdown v1 wire contract', () => {
       '<javascript:alert(1)>',
       '[x](java&#x73;cript:alert(1))',
       '[x](%256Aavascript:evil)',
+      '[x][1]\n\n[1]: java&#x73;cript:alert(1)',
+      '[x][1]\n\n[1]: %6Aavascript:alert(1)',
     ]) {
       expect(canonicaliseRichText(source, 'description').ok, source).toBe(false);
     }
@@ -118,6 +121,27 @@ describe('Astro Markdown v1 wire contract', () => {
       `https://example.com/${'a'.repeat(2048)}`,
     ])
       expect(allowedHref(href)).toBe(false);
+  });
+
+  it('canonicalises valid autolinks and reference links into the inline link grammar', () => {
+    expect(canonical('<https://example.com>')).toBe('[https://example.com](https://example.com)');
+    expect(canonical('<person@example.com>')).toBe(
+      '[person@example.com](mailto:person@example.com)',
+    );
+    expect(canonical('[words][1]\n\n[1]: https://example.com')).toBe(
+      '[words](https://example.com)',
+    );
+  });
+
+  it('refuses text the Docs writer cannot store and checks the escaped output limit', () => {
+    for (const source of ['a\u0000b', '\ud800', '\udfff']) {
+      expect(canonicaliseRichText(source, 'description').ok).toBe(false);
+      expect(canonicaliseRichText(source, 'docs_page').ok).toBe(false);
+    }
+    expect(canonicaliseRichText('['.repeat(25_001), 'description').ok).toBe(false);
+    expect(canonicaliseRichText('a'.repeat(DOCS_BODY_LIMIT), 'docs_page').ok).toBe(true);
+    expect(canonicaliseRichText('a'.repeat(DOCS_BODY_LIMIT + 1), 'docs_page').ok).toBe(false);
+    expect(canonical('A paired 💡 is valid')).toBe('A paired 💡 is valid');
   });
 
   it('enforces surface size, link count, nesting and preparse input limits', () => {
@@ -177,6 +201,8 @@ describe('Astro Markdown v1 wire contract', () => {
       '\\*literal\\*',
       '&amp;',
       '💡',
+      'a++under++z',
+      '\\[literal\\] + symbol',
     ];
     for (let i = 0; i < 180; i += 1) {
       const a = atoms[i % atoms.length];
