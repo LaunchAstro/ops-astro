@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+/* oxlint-disable no-array-callback-reference -- Mounted.find takes a selector string, not an array callback */
 //
 // Website links are checked while typing, fallbacks follow validity, opening days reveal their
 // own hours, and style examples carry the released option labels. The shared cards hold edits.
@@ -43,7 +44,7 @@ function Cards(props: {
               : {})}
             disabled={props.disabled === true}
             failure={undefined}
-            onRetry={() => undefined}
+            onRetry={() => {}}
             onChange={(answer) => setAnswers((now) => ({ ...now, [question.code]: answer }))}
           />
         ))}
