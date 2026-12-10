@@ -18,10 +18,10 @@ export async function expectFixtureCluster(fixture: AdminConnection): Promise<vo
     );
     expect(configured?.id).toMatch(/^\d+$/u);
     expect(actual?.id).toMatch(/^\d+$/u);
-    if (process.env['SUITE_PART'] !== undefined) {
-      expect(actual?.id).toBe(configured?.id);
-    } else {
+    if (process.env['SUITE_PART'] === undefined) {
       expect(actual?.id).not.toBe(configured?.id);
+    } else {
+      expect(actual?.id).toBe(configured?.id);
     }
   } finally {
     await parent.close();
