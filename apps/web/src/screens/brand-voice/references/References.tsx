@@ -68,7 +68,7 @@ function ReferenceCard(
   }, []);
   // The keyed card retires its outstanding button answers on departure.
   const action = async (kind: 'download' | 'finish' | 'remove'): Promise<void> => {
-    if (busy !== null) return;
+    if (busy !== null || !owned()) return;
     setBusy(kind);
     setFailure(null);
     try {

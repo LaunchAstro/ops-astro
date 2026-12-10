@@ -65,6 +65,7 @@ export function UploadPanel(props: {
         attempt: attempt.current,
         fetch: globalThis.fetch,
         signal: controller.current.signal,
+        isCurrent: owned,
         onProgress: (bytes) => {
           if (owned()) setSent(bytes);
         },
