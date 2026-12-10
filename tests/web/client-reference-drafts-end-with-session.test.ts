@@ -14,9 +14,9 @@ it('removes the reference note drafts of each departing business and at sign-out
     },
   };
   const sessions = new SessionStore(storage);
-  sessions.set({ businessKey: 'alpha', email: 'made-up@example.test' });
+  sessions.set({ businessKey: 'alpha', email: 'made-up@example.test', portal: null });
   storage.setItem('ops-astro.reference-drafts.alpha', JSON.stringify({ draft: 'Made-up note' }));
-  sessions.set({ businessKey: 'bravo', email: 'made-up@example.test' });
+  sessions.set({ businessKey: 'bravo', email: 'made-up@example.test', portal: null });
   expect(storage.getItem('ops-astro.reference-drafts.alpha')).toBeNull();
   storage.setItem('ops-astro.reference-drafts.bravo', JSON.stringify({ draft: 'Another note' }));
   sessions.clear();
