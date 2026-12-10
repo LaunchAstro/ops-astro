@@ -6,12 +6,15 @@
 // provider answers, and the token the provider minted meanwhile is refused at
 // the door. An ending that committed first refuses the renewal before the
 // provider is asked. Two tabs renewing the same session at once rotate it
-// once and both get the one new token. Steps are ordered by what the provider
+// once and both get the one new token. A renewable cookie given back after
+// its token expired (the door refused the sign-out) still ends the session, so
+// no copy of it renews. Steps are ordered by what the provider
 // stand-in and the database report, never by a sleep.
 
 import { setTimeout as delay } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { RENEW_PATH } from '../../apps/api/auth/renewal.ts';
+import { SESSION_PATH } from '../../packages/core-wire/src/index.ts';
 import type { FactorSession, ProviderAnswer } from '../../packages/core-commands/src/index.ts';
 import {
   openResetWindow,
@@ -28,6 +31,7 @@ import {
   cookieHeaders,
   ended,
   memberOf,
+  now,
   provideWith,
   read,
   servedTo,
@@ -231,5 +235,22 @@ it.skipIf(serverUrl === undefined)(
   'the renewal path is on the person prefix, where the cookie is sent',
   () => {
     expect(personPath('alpha', RENEW_PATH)).toBe('/api/b/alpha/account/sessions/renew');
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
+  'a renewable cookie given back after its token expired ends the session, and no copy renews',
+  async () => {
+    const session = await adopted({ exp: now() - 60 });
+    expect((await read(session.token)).code).toBe('AUTH_SESSION_EXPIRED');
+
+    const given = await send(`${SESSION_PATH}/end`, cookieHeaders(session.token));
+    expect(given.status, given.text).toBe(200);
+    expect(await ended(session.sessionId)).toBe(true);
+    expect(await rowOf(session.sessionId)).toBeUndefined();
+
+    const copy = await renew(session.token, { inputSecondsAgo: 0 });
+    expect(copy.code).toBe('AUTH_SESSION_EXPIRED');
+    expect(asked).toHaveLength(0);
   },
 );

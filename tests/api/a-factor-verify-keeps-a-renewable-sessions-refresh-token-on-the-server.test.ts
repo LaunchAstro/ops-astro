@@ -16,14 +16,19 @@ import { serverUrl } from '../acceptance/world.ts';
 import { signBearer } from '../support/sign-in.ts';
 import {
   adopted,
+  asked,
   claimsFor,
+  ended,
   issueRefresh,
   member,
   now,
   servedTo,
+  renew,
   renewal,
+  renewedToken,
   rowOf,
   trade,
+  type Session,
   useRenewalWorld,
   world,
 } from './renewal-world.ts';
@@ -156,5 +161,72 @@ it.skipIf(serverUrl === undefined)(
     expect(traded.body['renewable']).toBe(true);
     expect(traded.text).not.toContain(provider.issued[0] ?? 'none');
     expect(await rowOf(sessionId)).toMatchObject({ adopted: true });
+  },
+);
+
+/** A step-up on a kept session through the provider's verify: its new access token. */
+async function stepUp(session: Session): Promise<string> {
+  const signedInAt = Number((session.claims['amr'] as { timestamp: number }[])[0]?.timestamp);
+  const kept = keepingRefresh(upgrading(), {
+    database: world.db.app,
+    businessId: world.alpha,
+    presented: presentedOf(session.subject, session.sessionId, signedInAt),
+    renewal,
+    startsRenewal: false,
+  });
+  const verified = await kept.verify(session.token, 'factor-one', '123456');
+  return verified.ok ? verified.value.accessToken : '';
+}
+
+it.skipIf(serverUrl === undefined)(
+  'a renewal between a step-up and its trade keeps the step-up token for the trade',
+  async () => {
+    const session = await adopted();
+    const stepped = await stepUp(session);
+    const rotated = renewedToken(await renew(session.token)) ?? '';
+    expect(rotated).not.toBe('');
+    expect(asked).toHaveLength(1);
+
+    const traded = await trade(stepped, { renewable: true, businessKey: 'alpha' });
+    expect(traded.status, traded.text).toBe(200);
+    expect(traded.body['renewable']).toBe(true);
+    expect(await servedTo(stepped)).toBe('ok');
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
+  'a renewal still carrying the token a step-up replaced is answered with no cookie and ends nothing',
+  async () => {
+    const session = await adopted();
+    const stepped = await stepUp(session);
+    expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
+
+    const late = await renew(session.token);
+    expect(late.status, late.text).toBe(200);
+    expect(late.setCookies).toEqual([]);
+    expect(late.text).not.toContain(stepped);
+    expect(await ended(session.sessionId)).toBe(false);
+    expect(await servedTo(stepped)).toBe('ok');
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
+  'a renewing session past 12 hours from its first sign-in trades its step-up token',
+  async () => {
+    const signedInAt = now() - 12 * 60 * 60 - 120;
+    const session = await adopted({ signedInAt });
+    const stepped = await stepUp(session);
+    const traded = await trade(stepped, { renewable: true, businessKey: 'alpha' });
+    expect(traded.status, traded.text).toBe(200);
+    expect(traded.body['renewable']).toBe(true);
+    expect(await servedTo(stepped)).toBe('ok');
+
+    // A session nobody renews keeps the 12 hours, asked to renew or not.
+    const subject = await member();
+    const old = await signBearer({ ...claimsFor(subject, { signedInAt }) });
+    expect((await trade(old, { renewable: true, businessKey: 'alpha' })).code).toBe(
+      'AUTH_SESSION_EXPIRED',
+    );
+    expect((await trade(old)).code).toBe('AUTH_SESSION_EXPIRED');
   },
 );
