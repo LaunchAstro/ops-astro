@@ -140,8 +140,8 @@ refuses with `rebuild the local database`. Extra local sign-ins created by
 `SCAN_LOGIN_PLACE=local` also make the next seed refuse. Run those tools on a
 disposable stack. Rebuild only a local database whose contents may be discarded,
 then follow the full start order above. Restarting `db:up` or confirming again
-keeps the existing database and does not clear the refusal. Sign-ins predating
-the provenance guard are not retroactively vouched for.
+keeps the existing database and does not clear the refusal. The guard does not inspect sign-ins written before it was installed. Use a
+fresh local database for provenance checks.
 
 Before the API starts, name the deployment's businesses for restart
 recovery in `.local/recovery.env`. The file is gitignored, and
