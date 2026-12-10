@@ -57,7 +57,16 @@ async function open(client: OperationsClient, clientId: string): Promise<Mounted
 }
 async function section(at: Mounted, source: string): Promise<void> {
   const group = WEBSITE_V1.sections.find((item) => item.questionCodes.includes(q(source).code))!;
-  await at.click(`[data-website-section="${group.id}"] button`);
+  const button = `[data-website-section="${group.id}"] button`;
+  await until(
+    'all website sections are drawn after the saves finish',
+    () => at.find(button) !== null,
+  );
+  await at.click(button);
+  await until(
+    'the selected website section is open',
+    () => at.find(`[data-website-open-section="${group.id}"]`) !== null,
+  );
 }
 
 describe.skipIf(serverUrl === undefined)('website answers on the real API', () => {
@@ -81,8 +90,11 @@ describe.skipIf(serverUrl === undefined)('website answers on the real API', () =
     await page.type(box, 'Northern and western suburbs');
     expect(page.text()).not.toContain('Filled from your brand voice answer.');
     await page.click('[data-website-back] button');
-    expect((await read(client, owner.id)).answers[target.code]?.main).toBe(
-      'Northern and western suburbs',
+    await until(
+      'the changed prefill saves',
+      async () =>
+        (await read(client, owner.id)).answers[target.code]?.main ===
+        'Northern and western suburbs',
     );
   });
   it('saves a link, fallback, individual opening days, split shifts and style, then reloads', async () => {
