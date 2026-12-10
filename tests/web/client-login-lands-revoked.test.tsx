@@ -8,7 +8,8 @@
 // sign-in page says the session ended with the server's code; the save was
 // refused, not kept. A client whose standing goes with no access ending (its
 // two keys revoked one by one) is answered as a login with no standing, and
-// that too ends the session, as its business was the server's from sign-in.
+// that too ends the session, even in a tab reloaded since, whose first read is
+// the refused one, as its business was the server's from sign-in.
 // Over the real API; every name and address is made up.
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -90,13 +91,14 @@ describe.skipIf(serverUrl === undefined)("a client's login revoked while its pag
     ).toBe(true);
   });
 
-  it('ends the session when its keys are revoked with no access ending, at its next read', async () => {
+  it('ends the session when its keys are revoked with no access ending, at its next read after a reload', async () => {
     const cal = person();
     const at = await seatedAt('alpha', await clientOf('alpha', 'Copper Kettle'), cal);
-    opened = await openApp(browser([cal]));
+    const using = browser([cal]);
+    opened = await openApp(using);
     await signedInAs(opened, cal);
-    const page = opened;
-    await until(() => page.view.find('[data-voice-mode="answer"]') !== null, 'it is open');
+    const first = opened;
+    await until(() => first.view.find('[data-voice-mode="answer"]') !== null, 'it is open');
 
     await world.db.app.withBusiness(at.business, async (tx) => {
       await tx.query(
@@ -108,8 +110,10 @@ describe.skipIf(serverUrl === undefined)("a client's login revoked while its pag
         [at.personId],
       );
     });
-    await page.go('/portal/');
-    await page.go(`/portal/${at.clientId}/brand-voice/`);
+    // Reloaded, the tab's client has heard nothing yet: its first read is the one refused.
+    await first.view.unmount();
+    opened = await openApp(using, `/portal/${at.clientId}/brand-voice/`);
+    const page = opened;
     await until(() => page.sessions.session === null, 'the session ends');
     await until(() => page.view.find('[data-reason="session-ended"]') !== null, 'ended state');
     expect(page.view.find('[data-reason="session-ended"]')?.textContent).toContain(
