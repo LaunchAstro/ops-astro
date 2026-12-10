@@ -4,19 +4,18 @@
 // session kept for renewal the server keeps the new one, and the verify's new
 // access token waits as pending until the page trades it for the cookie; a
 // verify on a session nobody kept keeps nothing, unless it is the code step
-// that asked to renew. A renewal meanwhile keeps the pending token; the token
-// the trade replaced renews at the provider, even after a late answer put it
-// back in the browser, and is never handed the step-up's; when the answer to
-// that renewal is lost, the same token asks again and gets its new token, as
-// does a second tab asking at once. No answer that leaves carries a refresh
-// token: the account verify's answer is shaped without it.
+// that asked to renew. No renewal raises a cookie's assurance: a renewal
+// between the step-up and its trade hands that cookie nothing (the provider's
+// pair is kept for the session), and the token the trade replaced never renews
+// again, even after a late answer put it back in the browser. No answer that
+// leaves carries a refresh token: the account verify's answer is shaped
+// without it.
 
 import { randomUUID } from 'node:crypto';
-import { expect, it, vi } from 'vitest';
+import { expect, it } from 'vitest';
 import { keepingRefresh } from '../../apps/api/auth/renewal-custody.ts';
 import { digestOf } from '../../packages/core-records/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
-import { gate } from '../support/lock-waits.ts';
 import { signBearer } from '../support/sign-in.ts';
 import { ended, rowOf } from './renewal-rows.ts';
 import { presentedOf, stepUp, upgrading } from './renewal-step-up.ts';
@@ -27,16 +26,12 @@ import {
   member,
   mintFor,
   now,
-  provideWith,
-  read,
   servedTo,
   signals,
   renew,
   renewal,
   renewedToken,
-  rotateAtProvider,
   trade,
-  type Session,
   useRenewalWorld,
   world,
 } from './renewal-world.ts';
@@ -136,13 +131,19 @@ it.skipIf(serverUrl === undefined)(
 );
 
 it.skipIf(serverUrl === undefined)(
-  'a renewal between a step-up and its trade keeps the step-up token for the trade',
+  'a renewal between a step-up and its trade hands the cookie no token of the step-up, and the trade still adopts it',
   async () => {
     const session = await adopted();
     const stepped = await stepUp(session);
-    const rotated = renewedToken(await renew(session.token)) ?? '';
-    expect(rotated).not.toBe('');
+    const early = await renew(session.token);
+    expect(early.code, early.text).toBe('AUTH_SESSION_EXPIRED');
+    expect(renewedToken(early)).toBeUndefined();
+    // The provider was asked once and its pair kept, so the session's refresh chain goes on.
     expect(asked).toHaveLength(1);
+    expect((await renew(session.token)).code).toBe('AUTH_SESSION_EXPIRED');
+    expect(asked).toHaveLength(1);
+    expect(replays()).toBe(0);
+    expect(await ended(session.sessionId)).toBe(false);
 
     const traded = await trade(stepped, { renewable: true, businessKey: 'alpha' });
     expect(traded.status, traded.text).toBe(200);
@@ -152,121 +153,45 @@ it.skipIf(serverUrl === undefined)(
 );
 
 it.skipIf(serverUrl === undefined)(
-  'the token a step-up’s trade replaced renews at the provider, and is never handed the step-up token',
+  'the token a step-up’s trade replaced never renews again, asks nothing of the provider and ends nothing',
   async () => {
     const session = await adopted();
     const stepped = await stepUp(session);
     expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
 
     const late = await renew(session.token);
-    expect(late.status, late.text).toBe(200);
-    const own = renewedToken(late) ?? '';
-    expect(own).not.toBe('');
-    expect(own).not.toBe(stepped);
+    expect(late.code, late.text).toBe('AUTH_SESSION_EXPIRED');
+    expect(renewedToken(late)).toBeUndefined();
     expect(late.text).not.toContain(stepped);
-    expect(asked).toHaveLength(1);
+    expect(asked).toEqual([]);
+    expect(replays()).toBe(0);
     expect(await ended(session.sessionId)).toBe(false);
-    expect(await servedTo(own)).toBe('ok');
-  },
-);
-
-/**
- * A session renewed once, its answer held back until its token, the replaced
- * one, had run out; then stepped up and the step-up's token traded. Tokens
- * minted from here have ten minutes left, so they rotate at their next renewal.
- */
-async function replacedAfterStepUp(): Promise<{
-  readonly session: Session;
-  readonly replaced: string;
-  readonly stepped: string;
-}> {
-  const session = await adopted();
-  mintFor(-30);
-  const replaced = renewedToken(await renew(session.token)) ?? '';
-  expect(replaced).not.toBe('');
-  const stepped = await stepUp(session);
-  expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
-  mintFor(600);
-  return { session, replaced, stepped };
-}
-
-it.skipIf(serverUrl === undefined)(
-  'a late renewal answer that puts the replaced token back after the step-up’s trade still renews once it expires',
-  async () => {
-    const { session, replaced, stepped } = await replacedAfterStepUp();
-    // The browser's cookie now holds the replaced token again, expired.
-    expect((await read(replaced)).code).toBe('AUTH_SESSION_EXPIRED');
-    const recovered = await renew(replaced, { inputSecondsAgo: 0 });
-    expect(recovered.status, recovered.text).toBe(200);
-    const next = renewedToken(recovered) ?? '';
-    expect(next).not.toBe('');
-    expect(next).not.toBe(stepped);
-    expect(await servedTo(next)).toBe('ok');
-    expect(await ended(session.sessionId)).toBe(false);
+    expect(await servedTo(stepped)).toBe('ok');
+    expect((await renew(stepped)).status).toBe(200);
   },
 );
 
 it.skipIf(serverUrl === undefined)(
-  'a replaced token whose renewal answer was lost asks again and gets that renewal’s token, never the step-up’s',
+  'a late renewal answer that puts the replaced token back after the step-up’s trade is refused, not renewed past the step-up',
   async () => {
-    const { session, replaced, stepped } = await replacedAfterStepUp();
-    const lost = renewedToken(await renew(replaced)) ?? '';
-    expect(lost).not.toBe('');
+    const session = await adopted();
+    // The renewal's answer is held back: its token has run out by the time it lands.
+    mintFor(-30);
+    const replaced = renewedToken(await renew(session.token)) ?? '';
+    expect(replaced).not.toBe('');
+    const stepped = await stepUp(session);
+    expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
+    mintFor(600);
     const calls = asked.length;
 
-    // The answer never reached the browser: its cookie still holds the replaced token.
-    const again = await renew(replaced);
-    expect(again.status, again.text).toBe(200);
-    expect(renewedToken(again)).toBe(lost);
-    expect(again.text).not.toContain(stepped);
+    // The browser's cookie now holds the replaced token again, expired.
+    const late = await renew(replaced, { inputSecondsAgo: 0 });
+    expect(late.code, late.text).toBe('AUTH_SESSION_EXPIRED');
+    expect(renewedToken(late)).toBeUndefined();
     expect(asked).toHaveLength(calls);
     expect(replays()).toBe(0);
-    expect(await servedTo(lost)).toBe('ok');
-
-    // The step-up's trade answer landing late is handed the same token.
-    expect(renewedToken(await renew(stepped))).toBe(lost);
-    expect(replays()).toBe(0);
     expect(await ended(session.sessionId)).toBe(false);
-  },
-);
-
-it.skipIf(serverUrl === undefined)(
-  'two tabs renewing the replaced token at once both get its one new token, and no alert',
-  async () => {
-    const { replaced, stepped } = await replacedAfterStepUp();
-    const held = gate();
-    provideWith(async (refreshToken) => {
-      await held.promise;
-      return await rotateAtProvider(refreshToken);
-    });
-    const calls = asked.length;
-    const both = Promise.all([renew(replaced), renew(replaced)]);
-    await vi.waitFor(() => expect(asked).toHaveLength(calls + 2));
-    held.release();
-    const answers = await both;
-
-    expect(answers.map((answered) => answered.status)).toEqual([200, 200]);
-    const tokens = answers.map((answered) => renewedToken(answered));
-    expect(tokens[1]).toBe(tokens[0]);
-    expect(tokens[0]).not.toBe(stepped);
-    expect(replays()).toBe(0);
-    expect(await servedTo(tokens[0] ?? '')).toBe('ok');
-  },
-);
-
-it.skipIf(serverUrl === undefined)(
-  'once the recovered token renews, the token it recovered for is an old copy',
-  async () => {
-    const { session, replaced } = await replacedAfterStepUp();
-    const recovered = renewedToken(await renew(replaced)) ?? '';
-    expect(renewedToken(await renew(recovered))).not.toBe(recovered);
-
-    signals.length = 0;
-    expect((await renew(replaced)).code).toBe('AUTH_SESSION_EXPIRED');
-    expect(replays()).toBe(1);
-    expect((await renew(session.token)).code).toBe('AUTH_SESSION_EXPIRED');
-    expect(replays()).toBe(2);
-    expect(await ended(session.sessionId)).toBe(false);
+    expect(await servedTo(stepped)).toBe('ok');
   },
 );
 
