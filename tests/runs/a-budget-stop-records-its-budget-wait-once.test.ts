@@ -14,7 +14,6 @@
 // nothing records an outcome.
 
 import { randomUUID } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
 import { expect, it as vitestIt } from 'vitest';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import { cutProxy, liveWork, scalar, type Work } from '../runtime/schedules-harness.ts';
@@ -98,10 +97,12 @@ it('a budget stop whose reply is lost after commit records its outcome once', as
     await modelCall(work, door(cut), body).catch(() => null);
     expect(proxy.cut(), 'setup: the reserve reply was lost').toBe(true);
   } finally {
-    // A pool whose one connection was cut may never finish ending; it is let
-    // go of after a second rather than awaited for ever.
-    await Promise.race([cut.close().catch(() => null), delay(1_000)]);
-    await proxy.close();
+    // Let the driver's pending work finish before removing its transport.
+    try {
+      await cut.close();
+    } finally {
+      await proxy.close();
+    }
   }
   expect(await asksOf(work), 'setup: the stop committed before its reply was lost').toBe(1);
 

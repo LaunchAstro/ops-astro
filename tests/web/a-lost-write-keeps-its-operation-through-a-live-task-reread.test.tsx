@@ -163,13 +163,15 @@ it.skipIf(serverUrl === undefined).each([
       await vi.waitFor(() => expect(reads).toBeGreaterThan(beforeCleanupRead));
     } finally {
       finishRead?.();
-      await page.unmount();
-      unmounted?.();
       try {
-        expect(pending.size, 'no database-backed fetch remains after unmount cleanup').toBe(0);
+        await page.unmount();
       } finally {
+        unmounted?.();
+        // The fake transport cannot cancel a database query on abort.
+        // Finish every answer before the suite drops its shared database.
         await Promise.allSettled(pending);
       }
+      expect(pending.size, 'no database-backed fetch remains after unmount cleanup').toBe(0);
     }
   },
   30_000,
