@@ -131,7 +131,10 @@ export async function registerAttempt(
  * Two unique claims, and one rollback. `record_unique_values_claim_idx` is a
  * counted `key` two creates picked at once. `operations_identity_key` is two
  * callers presenting one identity at once, the backstop behind `enter`'s
- * door. `record_external_ids_source_key` is one Xero contact set on two
+ * door. `questionnaire_submissions_operation_key` is the same identity met one
+ * insert earlier, at a brand voice submission: the retry finds the first
+ * caller's register row and replays it, as it would at the register.
+ * `record_external_ids_source_key` is one Xero contact set on two
  * clients at once: the retry meets the holder and is refused in plain words
  * (#2643). A deadlock victim (40P01) was
  * rolled back whole by the server, so it has written nothing and the retry
@@ -149,6 +152,7 @@ export async function registerAttempt(
 const RETRYABLE_CONSTRAINTS: ReadonlySet<string> = new Set([
   'record_unique_values_claim_idx',
   'operations_identity_key',
+  'questionnaire_submissions_operation_key',
   'record_external_ids_source_key',
 ]);
 
