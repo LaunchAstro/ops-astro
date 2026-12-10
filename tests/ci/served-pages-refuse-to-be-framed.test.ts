@@ -10,7 +10,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createServer, preview } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { release } from '../../scripts/ops/release.ts';
@@ -74,8 +74,25 @@ describe('served pages refuse to be framed by another site', () => {
     const { routes } = JSON.parse(readFileSync(join(out, 'config.json'), 'utf8')) as {
       routes: Route[];
     };
+    const entry = (await import(
+      pathToFileURL(join(out, 'functions/page.func/index.mjs')).href
+    )) as {
+      pageHandler: (
+        html: string,
+        settings: Record<string, string>,
+      ) => (request: Request) => Response;
+    };
+    const handle = entry.pageHandler(
+      readFileSync(join(out, 'functions/page.func/index.html'), 'utf8'),
+      {
+        GOTRUE_URL: 'https://signin.example.test/auth/v1',
+      },
+    );
     for (const page of [...PAGES, '/index.html']) {
-      expect(framing(routedHeaders(routes, page)), page).toEqual(REFUSED);
+      expect(routedHeaders(routes, page).has('content-security-policy')).toBe(false);
+      const answer = handle(new Request(`https://ops.example.test${page}`));
+      expect(answer.headers.get('content-security-policy')).toContain(REFUSED.policy);
+      expect(answer.headers.get('x-frame-options')).toBe(REFUSED.frameOptions);
     }
   }, 120_000);
 
