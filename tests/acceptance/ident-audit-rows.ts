@@ -106,17 +106,23 @@ export interface AuditExpectation {
 }
 
 /**
- * The applied commands that also write one event per record they create or carry
+ * The applied commands that also write one event per record they create, carry or affect
  * (`Applied.carried`): `onboarding.start` names the client, then each step task
- * it lays out; `review.carry_pins` names the revision, then each comment it carried (#2075).
+ * it lays out; `review.carry_pins` names the revision, then each comment it carried (#2075);
+ * client tag management names the tag, then each client carrying it (#3065).
  */
-const CARRIES_CREATIONS: ReadonlySet<string> = new Set(['onboarding.start', 'review.carry_pins']);
+const CARRIES_RECORDS: ReadonlySet<string> = new Set([
+  'onboarding.start',
+  'review.carry_pins',
+  'client_tag.rename',
+  'client_tag.delete',
+]);
 
 /**
  * Exactly one row for this attempt, in the caller's own business and nowhere
  * else, naming who, what, which operation and how it ended, and carrying the
- * request only as a digest. A command in `CARRIES_CREATIONS` that applied has
- * that row first, then one more for each record it created, each a distinct
+ * request only as a digest. A command in `CARRIES_RECORDS` that applied has
+ * that row first, then one more for each record it carries, each a distinct
  * record and alike in everything but its subject.
  */
 export function expectAudited(
@@ -128,18 +134,18 @@ export function expectAudited(
   expect(elsewhere, `${label}: audit outside the caller's business`).toStrictEqual([]);
   const own = rows.filter((row) => row.command === expected.command);
   const row = own[0] as AuditRow;
-  const created = own.slice(1);
-  if (expected.outcome === 'applied' && CARRIES_CREATIONS.has(expected.command)) {
-    expect(created.length, `${label}: creation rows for ${expected.command}`).toBeGreaterThan(0);
+  const carried = own.slice(1);
+  if (expected.outcome === 'applied' && CARRIES_RECORDS.has(expected.command)) {
+    expect(carried.length, `${label}: carried rows for ${expected.command}`).toBeGreaterThan(0);
     const subjects = own.map((one) => one.subject_record_id);
     expect(subjects, `${label}: one row per record`).toStrictEqual([...new Set(subjects)]);
   } else {
     expect(own, `${label}: audit rows for ${expected.command}`).toHaveLength(1);
   }
-  for (const one of created) {
+  for (const one of carried) {
     expect(
       { ...one, seq: null, subject_record_id: null },
-      `${label}: creation row alike but for its subject`,
+      `${label}: carried row alike but for its subject`,
     ).toStrictEqual({ ...row, seq: null, subject_record_id: null });
   }
   expect(
