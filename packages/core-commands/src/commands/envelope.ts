@@ -67,12 +67,7 @@ import {
   type CommandResult,
   type RegisteredAttempt,
 } from './register-store.ts';
-import {
-  UNKEPT_ATTEMPTS,
-  requestDigest,
-  storedDigestMatches,
-  type DigestOwner,
-} from './payload.ts';
+import { keptAttempt, requestDigest, storedDigestMatches, type DigestOwner } from './payload.ts';
 import {
   hasIdentity,
   type CommandRequest,
@@ -900,7 +895,7 @@ export async function settle(
     refusalCode: refusal.code,
     subjectRecordId: null,
     payloadDigest: digest,
-    attempted: UNKEPT_ATTEMPTS.has(request.command) ? null : (attempted ?? null),
+    attempted: keptAttempt(request.command, attempted),
   });
   return visible;
 }
