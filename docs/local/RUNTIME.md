@@ -2079,10 +2079,16 @@ and codes, never a sentence, to a trace target an operator reads.
   Target error messages are never stored or returned. Every event in that
   body becomes terminal because the target identifies no rejected event ids.
   Its receipts commit before another body is sent, including the next half
-  after a 413. Each actual send renews the lease. A later failure keeps the
+  after a 413. Each actual send renews the lease and refreshes terminal receipts,
+  including receipts a former holder committed after this export read its batch.
+  An entirely terminal body sends nothing and counts no new attempted spans.
+  The attempted count includes each event once even when a 413 splits its body.
+  A later failure keeps the
   cursor before unsent events while the committed receipts prevent retries.
   The remote acknowledgement and receipt commit are separate: a crash between
-  them can still repeat a body. This is not exactly-once delivery.
+  them can still repeat a body. A receipt committed after the final refresh
+  cannot fence a transport call already about to start either. This is not
+  exactly-once delivery.
 - `trace_export_cursors`: one row per business, the last processed event by
   its writing transaction's id and its own, `(tx, id)` (`run_events.tx`,
   `xid8`, 0090). The read takes only events below its snapshot's horizon
