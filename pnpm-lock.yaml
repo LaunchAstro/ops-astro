@@ -185,6 +185,9 @@ importers:
       '@vitejs/plugin-react':
         specifier: 6.1.1
         version: 6.1.1(vite@8.3.4(@types/node@24.13.3)(jiti@2.6.1)(yaml@2.9.0))
+      css-tree:
+        specifier: 3.2.1
+        version: 3.2.1
       dependency-cruiser:
         specifier: 18.4.0
         version: 18.4.0
