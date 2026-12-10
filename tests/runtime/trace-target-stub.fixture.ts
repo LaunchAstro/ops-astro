@@ -17,6 +17,7 @@ const LOCAL = resolve(import.meta.dirname, '../../scripts/local');
 type Settings = Readonly<Record<string, string | undefined>>;
 
 export interface TraceTarget {
+  readonly settingsFile: string;
   /** Runs `node trace-target.ts <args>` in the copy with `env` added. */
   readonly run: (args: readonly string[], env?: Readonly<Record<string, string>>) => void;
   /** The environment the last `compose up` was given. */
@@ -48,6 +49,7 @@ export function traceTarget(): TraceTarget {
   );
   chmodSync(join(bin, 'docker'), 0o755);
   return {
+    settingsFile: join(root, '.local', 'trace-target.env'),
     run: (args, env = {}) => {
       execFileSync(process.execPath, [join(root, 'scripts', 'local', 'trace-target.ts'), ...args], {
         env: { ...process.env, ...env, PATH: `${bin}:${process.env['PATH'] ?? ''}` },
