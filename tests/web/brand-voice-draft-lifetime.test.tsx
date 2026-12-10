@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+/* oxlint-disable require-await, max-lines-per-function -- act flushes asynchronous hook work; cases read as sequences */
 
 import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -134,5 +135,55 @@ describe('questionnaire draft lifetime', () => {
     });
     expect(on.sent).toHaveLength(0);
     await on.page.unmount();
+  });
+
+  it('a quota failure after a stored answer retries the newest in-memory answer', async () => {
+    const on = await editor(sessionStorage);
+    await act(async () => {
+      on.saves().edit('name', value('Stored'));
+      await on.saves().flush();
+    });
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('Quota');
+    });
+    await act(async () => {
+      on.saves().edit('name', value('Newest'));
+      await on.saves().flush();
+    });
+    expect(on.page.text()).toContain('remains on this page');
+    on.succeed();
+    await act(async () => {
+      on.saves().retry('name');
+    });
+    expect(on.sent[2]).toMatchObject({ value: value('Newest') });
+    expect(on.page.text()).toBe('');
+    await on.page.unmount();
+  });
+
+  it.each(['replace person', 'failed removal'] as const)(
+    'stored answers stay with their generation after %s',
+    (kind) => {
+      const sessions = new SessionStore(sessionStorage);
+      sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
+      draftStore(sessionStorage, 'alpha').put('client-a', 'name', value('Private draft'));
+      if (kind === 'failed removal') {
+        vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
+          throw new Error('Blocked');
+        });
+        sessions.clear();
+      }
+      sessions.set({ businessKey: 'alpha', email: 'second@example.test' });
+      expect(draftStore(sessionStorage, 'alpha').of('client-a')).toEqual({});
+    },
+  );
+
+  it('same-session reload keeps its own answers separated by business and client', () => {
+    const sessions = new SessionStore(sessionStorage);
+    sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
+    draftStore(sessionStorage, 'alpha').put('client-a', 'name', value('Kept'));
+    expect(new SessionStore(sessionStorage).session?.email).toBe('first@example.test');
+    expect(draftStore(sessionStorage, 'alpha').of('client-a')).toEqual({ name: value('Kept') });
+    expect(draftStore(sessionStorage, 'alpha').of('client-b')).toEqual({});
+    expect(draftStore(sessionStorage, 'bravo').of('client-a')).toEqual({});
   });
 });
