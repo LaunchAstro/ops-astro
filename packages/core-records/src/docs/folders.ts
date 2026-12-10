@@ -9,6 +9,10 @@
 // One name per parent, whatever its case, is the unique index's rule: the update runs in a
 // savepoint, and that index's refusal is `taken`, so a rename racing a create of the same name
 // ends in one folder and a refusal, never a fault.
+//
+// A client's folder (#2930) is named by its client and sits at the top of the tree, so it is
+// neither renamed nor moved: each is `client-folder`, read under the same row lock. Folders and
+// pages inside it move and rename as any other.
 
 import type { TenantQuery, TransactionQuery } from '../tenancy/transaction.ts';
 import { isUuid } from '../tenancy/ids.ts';
@@ -16,6 +20,7 @@ import { writeStands, type DocsWriter } from './store.ts';
 
 type Lost = { readonly kind: 'not-granted' };
 type Written = { readonly kind: 'done' } | { readonly kind: 'taken' };
+type ClientsOwn = { readonly kind: 'client-folder' };
 
 const ONE_NAME = 'docs_folders_one_name';
 const RENAME = 'update public.docs_folders set name = $3 where business_id = $1 and id = $2';
@@ -51,15 +56,17 @@ export async function renameDocsFolder(
   tx: TenantQuery,
   writer: DocsWriter,
   input: { readonly folderId: string; readonly name: string },
-): Promise<Written | { readonly kind: 'no-folder' } | Lost> {
+): Promise<Written | { readonly kind: 'no-folder' } | ClientsOwn | Lost> {
   if (!isUuid(input.folderId)) return { kind: 'no-folder' };
   const id = input.folderId.toLowerCase();
-  const rows = await tx.query<{ readonly id: string }>(
-    'select id from public.docs_folders where business_id = $1 and id = $2 for update',
+  const rows = await tx.query<{ readonly id: string; readonly client_id: string | null }>(
+    'select id, client_id from public.docs_folders where business_id = $1 and id = $2 for update',
     [tx.businessId, id],
   );
-  if (rows.length === 0) return { kind: 'no-folder' };
+  const [row] = rows;
+  if (row === undefined) return { kind: 'no-folder' };
   if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
+  if (row.client_id !== null) return { kind: 'client-folder' };
   return await written(tx, RENAME, [id, input.name]);
 }
 
@@ -83,6 +90,7 @@ export async function moveDocsFolder(
   | { readonly kind: 'no-folder' }
   | { readonly kind: 'no-parent' }
   | { readonly kind: 'cycle' }
+  | ClientsOwn
   | Lost
 > {
   if (!isUuid(input.folderId)) return { kind: 'no-folder' };
@@ -90,14 +98,20 @@ export async function moveDocsFolder(
   const id = input.folderId.toLowerCase();
   const parentId = input.parentId?.toLowerCase() ?? null;
   // The tree lock: every folder of the business, in one order, read only once it is held.
-  const rows = await tx.query<{ readonly id: string; readonly parent_id: string | null }>(
-    'select id, parent_id from public.docs_folders where business_id = $1 order by id for update',
+  const rows = await tx.query<{
+    readonly id: string;
+    readonly parent_id: string | null;
+    readonly client_id: string | null;
+  }>(
+    `select id, parent_id, client_id from public.docs_folders
+      where business_id = $1 order by id for update`,
     [tx.businessId],
   );
   const parents = new Map(rows.map((row) => [row.id, row.parent_id]));
   if (!parents.has(id)) return { kind: 'no-folder' };
   if (parentId !== null && !parents.has(parentId)) return { kind: 'no-parent' };
   if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
+  if (rows.some((row) => row.id === id && row.client_id !== null)) return { kind: 'client-folder' };
   if (parentId !== null && under(parents, id, parentId)) return { kind: 'cycle' };
   return await written(tx, MOVE, [id, parentId]);
 }

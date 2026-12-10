@@ -14,6 +14,11 @@
 // (`docs-agent.ts`, #2519): the writer is the agent's actor with its delegating person's grants,
 // and its rows name that task and delegation; an agent's move is asked the same way. A person
 // names no task: a `taskId` on the person path is refused, never dropped.
+//
+// A `clientId` (#2930) opens that client's own folder: made the first time, the same folder
+// every time after, its `detail` saying which. It takes the client's name at the top of the tree,
+// so a `name` or `parentId` beside it is refused, never dropped; a client not of this business is
+// `NOT_FOUND` on `clientId`. Only a person opens one: an agent naming a client is refused.
 
 import {
   createDocsFolder,
@@ -24,6 +29,7 @@ import {
   docsBodyOf,
   docsNameOf,
   docsTitleOf,
+  openClientDocsFolder,
   subjectsOf,
   updateDocsPage,
 } from '../../../core-records/src/index.ts';
@@ -71,10 +77,44 @@ const PERSON_NAMES_NO_TASK = refused(
   ),
 );
 
-export const fileDocsFolder: Handler<'docs.create_folder'> = async (tx, context, request) =>
-  request.taskId === undefined
+export const fileDocsFolder: Handler<'docs.create_folder'> = async (tx, context, request) => {
+  if (request.taskId !== undefined) return PERSON_NAMES_NO_TASK;
+  return request.clientId === undefined
     ? await fileDocsFolderAs(tx, writerOf(context), request)
-    : PERSON_NAMES_NO_TASK;
+    : await openClientFolder(tx, writerOf(context), request);
+};
+
+/** A client's folder is named by the client and sits at the top: nothing else is sent with it. */
+const CLIENT_FOLDER_ALONE = (field: 'name' | 'parentId'): HandlerOutcome =>
+  refused(
+    refuseCommand(
+      'COMMAND_BODY_INVALID',
+      [field],
+      [`Leave out ${field}: a client's folder takes the client's name, at the top of Docs.`],
+    ),
+  );
+
+async function openClientFolder(
+  tx: TenantQuery,
+  writer: DocsWriter,
+  request: Sent<'docs.create_folder'>,
+): Promise<HandlerOutcome> {
+  if (request.name !== undefined) return CLIENT_FOLDER_ALONE('name');
+  if (request.parentId !== undefined) return CLIENT_FOLDER_ALONE('parentId');
+  const opened = await openClientDocsFolder(tx, writer, { clientId: String(request.clientId) });
+  if (opened.kind === 'no-client') return notFound('clientId', 'client');
+  if (opened.kind === 'not-granted') return NOT_GRANTED;
+  return applied(null, null, { folderId: opened.folderId, created: opened.created });
+}
+
+/** An agent files into Docs; a client's own folder is opened by a person. */
+const AGENT_NAMES_NO_CLIENT = refused(
+  refuseCommand(
+    'COMMAND_BODY_INVALID',
+    ['clientId'],
+    ["Leave out clientId: a person opens a client's folder; an agent files into folders."],
+  ),
+);
 
 export const fileDocsPage: Handler<'docs.create_page'> = async (tx, context, request) =>
   request.taskId === undefined
@@ -95,6 +135,7 @@ export async function fileDocsFolderAs(
   writer: DocsWriter,
   request: Sent<'docs.create_folder'>,
 ): Promise<HandlerOutcome> {
+  if (request.clientId !== undefined) return AGENT_NAMES_NO_CLIENT;
   const name = docsNameOf(request.name);
   if (name === undefined) return invalid('name', NAME_FIX);
   const made = await createDocsFolder(tx, writer, {
