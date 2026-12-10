@@ -71,6 +71,14 @@ const VOICE: VoiceAnswers = {
 const offersOf = (voice: VoiceAnswers, website: VoiceAnswers = {}, submitted: VoiceAnswers = {}) =>
   websiteOffers(WEBSITE_V1, VOICE_V5, voice, website, submitted);
 
+// The locations offer read from each other part an address source can name.
+const routed = (instrument: 'voice' | 'website', sourceId: string, part: string | null) => ({
+  ...WEBSITE_V1,
+  prefill: WEBSITE_V1.prefill.map((entry) =>
+    entry.to === 'w-facts-locations' ? { ...entry, from: [{ instrument, sourceId, part }] } : entry,
+  ),
+});
+
 describe("the website form's prefill offers", () => {
   it("offers each mapped question its value from the client's brand voice answers, transformed as the voice app does", () => {
     const offers = offersOf(VOICE);
@@ -159,6 +167,49 @@ describe("the website form's prefill offers", () => {
         expect(offers[LOCATIONS]?.value, JSON.stringify(main).slice(0, 20)).toBeNull();
         expect(offers[LOCATIONS]?.text).toBe(`as written: "${address}"`);
       }
+  });
+
+  it('measures an address as saved whatever part it is read from: a follow-up, a page line, a row of fields', () => {
+    const address = '12 Example Lane, Elm Creek QLD 4999';
+    const pad = ' '.repeat(410);
+    const shapes = [
+      {
+        definition: routed('voice', 'profile-abn-v3', 'followup'),
+        voice: (padded: string) => ({ [voiceCode('profile-abn-v3')]: said('Yes', padded) }),
+        website: {},
+      },
+      {
+        definition: routed('voice', 'voice-2-3', 'followup'),
+        voice: (padded: string) => ({
+          [voiceCode('voice-2-3')]: said('Yes', `Page URL: ${padded}\nWords to change:\nall of it`),
+        }),
+        website: {},
+      },
+    ];
+    for (const padded of [`${pad}${address}`, `${address}${pad}`]) {
+      for (const shape of shapes) {
+        const offers = websiteOffers(
+          shape.definition,
+          VOICE_V5,
+          shape.voice(padded),
+          shape.website,
+          {},
+        );
+        expect(offers[LOCATIONS]?.value).toBeNull();
+        expect(offers[LOCATIONS]?.text).toBe(`as written: "${address}"`);
+      }
+      const fields = websiteOffers(
+        routed('website', 'w-signoff-people', null),
+        VOICE_V5,
+        {},
+        {
+          [SIGNOFF]: said([`Name: ${padded}\nRole (approver or day to day): \nEmail: \nMobile: `]),
+        },
+        {},
+      );
+      expect(fields[LOCATIONS]?.value).toBeNull();
+      expect(fields[LOCATIONS]?.text).toBe(`as written: "${address}"`);
+    }
   });
 
   it('offers only values questionnaire.answer takes for that question as they stand', () => {
