@@ -32,6 +32,7 @@ export function secretDigestCutoff(value: string | undefined, now: number = Date
 async function requireStorage(execute: Execute): Promise<void> {
   const [table] = await execute<{ readonly safe: boolean }>(`select
     c.relkind = 'r' and not c.relhasrules and not c.relispartition and not c.relhassubclass
+    and not exists (select 1 from pg_inherits i where i.inhrelid = c.oid or i.inhparent = c.oid)
     and c.relowner = (select oid from pg_roles where rolname = current_user)
     and c.relrowsecurity and c.relforcerowsecurity as safe
     from pg_class c where c.oid = 'public.operations'::regclass`);
