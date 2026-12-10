@@ -29,7 +29,7 @@ export interface WebsiteQuestionCardProps extends Omit<
 // oxlint-disable-next-line max-lines-per-function -- the shared card plus its offer and immediate link feedback
 export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactElement {
   const { question, answers } = props;
-  const [filled, setFilled] = useState(false);
+  const [filledFrom, setFilledFrom] = useState<WebsiteOffer['from'] | null>(null);
   const offer = props.offer;
   const offered =
     offer !== undefined && offer.code === question.code && !websiteAnswered(answers[question.code]);
@@ -49,7 +49,7 @@ export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactEleme
               disabled={props.disabled}
               onClick={() => {
                 if (props.disabled) return;
-                setFilled(true);
+                setFilledFrom(offer.from);
                 props.onChange(offer.value);
               }}
             >
@@ -58,15 +58,19 @@ export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactEleme
           ) : null}
         </div>
       ) : null}
-      {filled ? (
+      {filledFrom !== null ? (
         <p className="field__hint">
-          Filled from your {offer?.from.includes('brand_voice') ? 'brand voice' : 'website'} answer.
+          Filled from your{' '}
+          {filledFrom
+            .map((source) => (source === 'brand_voice' ? 'brand voice' : 'website'))
+            .join(' and ')}{' '}
+          {filledFrom.length === 1 ? 'answer' : 'answers'}.
         </p>
       ) : null}
       <QuestionCard
         {...props}
         onChange={(answer) => {
-          setFilled(false);
+          setFilledFrom(null);
           props.onChange(answer);
         }}
       />
