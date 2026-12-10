@@ -28,15 +28,24 @@ afterEach(unmountAll);
 
 async function listsCards(): Promise<void> {
   const view = await show(server().send);
-  const rows = view.all('[data-contact]').map((row) => (row as HTMLElement).dataset['contact']);
-  expect(rows).toEqual([RUTH, LEE]);
-  expect(pick(view, `${rowOf(RUTH)} [data-main]`)?.textContent).toContain('Main contact');
-  expect(pick(view, `${rowOf(LEE)} [data-main]`)).toBeNull();
+  expect(view.all('[data-contact]')).toHaveLength(0);
+  expect(view.all('[data-contact-chip]').map((chip) => chip.textContent)).toEqual([
+    '★ Ruth Park',
+    'Lee Wong',
+  ]);
+  await view.click(`[data-contact-chip="${RUTH}"]`);
+  expect(pick(view, `${rowOf(RUTH)} [data-main]`)?.textContent).toContain('main contact');
   expect(pick(view, `${rowOf(RUTH)} a[href="mailto:ruth@example.test"]`)).not.toBeNull();
   expect(pick(view, `${rowOf(RUTH)} a[href="tel:0747711234"]`)).not.toBeNull();
   expect(pick(view, rowOf(RUTH))?.textContent).toContain('Office manager');
   expect(pick(view, rowOf(RUTH))?.textContent).toContain('Accounts');
   expect(pick(view, rowOf(RUTH))?.textContent).toContain('How to reach them');
+  await view.click(`[data-contact-chip="${LEE}"]`);
+  expect(view.all('[data-contact]')).toHaveLength(1);
+  expect(pick(view, rowOf(RUTH))).toBeNull();
+  expect(pick(view, rowOf(LEE))?.textContent).toContain('Lee Wong');
+  await view.click(`[data-contact-chip="${LEE}"]`);
+  expect(view.all('[data-contact]')).toHaveLength(0);
 }
 
 async function addsContact(): Promise<void> {
@@ -64,6 +73,7 @@ async function editsInPlace(): Promise<void> {
   let changed = 0;
   const { sent, send } = server();
   const view = await show(send, { changed: () => (changed += 1) });
+  await view.click(`[data-contact-chip="${RUTH}"]`);
   await view.click(`${rowOf(RUTH)} [data-contact-edit]`);
   await view.type(`#contact-${RUTH}-email`, 'ruth.new@example.test');
   await view.type(`#contact-${RUTH}-job_title`, '');
@@ -84,6 +94,7 @@ async function editsInPlace(): Promise<void> {
 async function cancelSendsNothing(): Promise<void> {
   const { sent, send } = server();
   const view = await show(send);
+  await view.click(`[data-contact-chip="${LEE}"]`);
   await view.click(`${rowOf(LEE)} [data-contact-edit]`);
   await view.type(`#contact-${LEE}-name`, 'Somebody else');
   await view.click(`${rowOf(LEE)} [data-contact-cancel]`);
@@ -96,7 +107,9 @@ async function mainAndRemove(): Promise<void> {
   const { sent, send } = server();
   const view = await show(send);
   expect(pick(view, `${rowOf(RUTH)} [data-contact-make-main]`)).toBeNull();
+  await view.click(`[data-contact-chip="${LEE}"]`);
   await view.click(`${rowOf(LEE)} [data-contact-make-main]`);
+  await view.click(`[data-contact-chip="${RUTH}"]`);
   await view.click(`${rowOf(RUTH)} [data-contact-remove]`);
   expect(sent.map((each) => [each.name, each.body])).toEqual([
     ['record.set_main_contact', { recordId: CLIENT, contactRecordId: LEE }],
@@ -114,6 +127,7 @@ async function refusalInServerWords(): Promise<void> {
   };
   const { send } = server([refusal as unknown as CallResult<unknown>]);
   const view = await show(send);
+  await view.click(`[data-contact-chip="${LEE}"]`);
   await view.click(`${rowOf(LEE)} [data-contact-edit]`);
   await view.type(`#contact-${LEE}-email`, 'not an address');
   await view.click(`${rowOf(LEE)} [data-contact-done]`);
@@ -123,7 +137,8 @@ async function refusalInServerWords(): Promise<void> {
 
 async function archivedReadsOnly(): Promise<void> {
   const view = await show(server().send, { archived: true });
-  expect(view.all('[data-contact]')).toHaveLength(2);
+  expect(view.all('[data-contact-chip]')).toHaveLength(2);
+  await view.click(`[data-contact-chip="${RUTH}"]`);
   for (const control of [
     '[data-contact-add]',
     '[data-contact-edit]',
@@ -135,7 +150,7 @@ async function archivedReadsOnly(): Promise<void> {
 }
 
 describe('a client record: contacts list and person card', () => {
-  it('lists each contact, the main one first and marked, with mail and phone links', listsCards);
+  it('opens one chip at a time, with the main mark, role and mail and phone links', listsCards);
   it(
     'Add contact sends record.create of a person; a lost answer keeps its operation id',
     addsContact,
