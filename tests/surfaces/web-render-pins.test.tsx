@@ -165,6 +165,24 @@ describe('the board, pinned whole', () => {
       </TaskTimerProvider>,
     );
     await tick();
+    const chips = page.all('.cbd__preset--cat');
+    expect(
+      chips.map((chip) => [
+        chip.getAttribute('aria-label'),
+        chip.querySelector<HTMLElement>('[data-icon]')?.dataset['icon'],
+      ]),
+    ).toStrictEqual([
+      ['Admin', 'folder'],
+      ['Branding', 'palette'],
+      ['Content', 'document'],
+      ['Dev & Integrations', 'code-simple'],
+      ['Paid Ads', 'megaphone'],
+      ['Reporting', 'stats'],
+      ['SEO', 'search'],
+      ['Videography', 'video-camera-alt'],
+      ['Website Edits', 'browser'],
+    ]);
+    expect(chips.every((chip) => chip.getAttribute('aria-pressed') === 'false')).toBe(true);
     expect(page.host.innerHTML).toMatchSnapshot();
     await page.unmount();
   });
