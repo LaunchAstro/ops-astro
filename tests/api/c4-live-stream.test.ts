@@ -144,12 +144,12 @@ async function streamScope(): Promise<void> {
   expect(crossed.refusal).toMatchObject({ refused: true, code: 'AUTH_NO_MEMBERSHIP' });
 
   // A session that expires closes every topic, then the stream.
-  const brief = await open(
-    [topic(mine), topic(await createTask(s, 'c4s-brief'))],
-    s.decider,
-    await tokenFor(s.decider.presented.subject, { expiresIn: 1 }),
-  );
-  expect(brief.status).toBe(200);
+  const expiringTopics = [topic(mine), topic(await createTask(s, 'c4s-brief'))];
+  const short = await tokenFor(s.decider.presented.subject, { expiresIn: 1 });
+  // A loaded runner can take longer than the token's lifetime before admission.
+  await sleep(1_100);
+  const brief = await open(expiringTopics, s.decider, short);
+  expect(brief.status, 'a live bearer joins however slow the runner').toBe(200);
   await within(4_000, () => brief.ended, 'the expired session closed');
   expect(brief.heard.filter((h) => h.event === 'closed')).toHaveLength(2);
   expect(brief.heard.at(-1)?.event).toBe('closed');
