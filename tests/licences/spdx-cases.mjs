@@ -66,9 +66,17 @@ test('only the unchanged applied audit migration is exempt from a source header'
     assert.ok(run.stderr.includes(migration), run.stderr);
 
     writeFileSync(source, bytes);
-    writeFileSync(join(root, 'migrations/20261114140701_other.sql'), bytes);
-    assert.equal(check().status, 1, 'the same bytes at a different path need a header');
-    rmSync(join(root, 'migrations/20261114140701_other.sql'));
+    mkdirSync(join(root, 'archive'));
+    for (const other of [
+      'migrations/20261114140701_other.sql',
+      'archive/20261114140700_audit_served_at.sql',
+    ]) {
+      writeFileSync(join(root, other), bytes);
+      run = check();
+      assert.equal(run.status, 1, 'the same bytes at a different path need a header');
+      assert.ok(run.stderr.includes(other), run.stderr);
+      rmSync(join(root, other));
+    }
 
     writeFileSync(source, 'select 1;\n');
     assert.equal(check().status, 1, 'replacement SQL at the exempt path needs a header');
