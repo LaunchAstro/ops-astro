@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { agentPath, bearer, call, serverUrl } from '../acceptance/world.ts';
+import {
+  as,
+  harness,
+  outcome,
+  tia,
+  tiaToken,
+  useClientsWorld,
+} from '../authority/c32-clients-world.ts';
+import { freshClient } from './client-record-world.ts';
+import { clientPerson } from './brand-voice-world.ts';
+import { grantTo } from '../commands/fixture.ts';
+
+useClientsWorld();
+
+describe.skipIf(serverUrl === undefined)('voice-handoff isolation', () => {
+  it('an operator is told by name that the client has not submitted', async () => {
+    const client = await freshClient('Handoff Unsubmitted');
+    expect(outcome(await as('/questionnaire/handoff', { clientId: client.id }))).toEqual({
+      status: 409,
+      code: 'VOICE_NOT_SUBMITTED',
+    });
+  });
+
+  it('a client login and a teammate without manage receive no client content', async () => {
+    const client = await freshClient('Handoff Private');
+    const person = await clientPerson(client.id);
+    for (const token of [person.token, harness.world.mia.token]) {
+      // oxlint-disable-next-line no-await-in-loop -- exercise each caller against the same client
+      const answer = await as('/questionnaire/handoff', { clientId: client.id }, token);
+      expect(answer.status).toBe(403);
+      expect(answer.text).not.toContain(client.id);
+      expect(answer.body).not.toHaveProperty('handoff');
+    }
+  });
+
+  it('a manage grant at one client discloses no other client or business', async () => {
+    const own = await freshClient('Handoff Own');
+    const sibling = await freshClient('Handoff Sibling');
+    const foreign = await freshClient('Handoff Foreign', harness.world.bea.token, 'bravo');
+    await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {
+      await grantTo(tx, tia, 'manage', { kind: 'party', id: own.id }, false, 'questionnaire');
+    });
+    expect(outcome(await as('/questionnaire/handoff', { clientId: own.id }, tiaToken))).toEqual({
+      status: 409,
+      code: 'VOICE_NOT_SUBMITTED',
+    });
+    for (const clientId of [sibling.id, foreign.id, randomUUID()]) {
+      // oxlint-disable-next-line no-await-in-loop -- each crossing must have its own refusal
+      const answer = await as('/questionnaire/handoff', { clientId }, tiaToken);
+      expect(outcome(answer)).toEqual({ status: 404, code: 'NOT_FOUND' });
+      expect(answer.text).not.toContain(clientId);
+      expect(answer.body).not.toHaveProperty('handoff');
+    }
+  });
+
+  it('an agent cannot invoke the operator handoff', async () => {
+    const client = await freshClient('Handoff Agent');
+    const answer = await call(
+      harness.world.api,
+      agentPath('alpha', '/questionnaire/handoff'),
+      { operationId: randomUUID(), clientId: client.id },
+      bearer(harness.world.agent.token),
+    );
+    expect(outcome(answer)).toEqual({ status: 403, code: 'DELEGATION_EXCLUDES_OPERATION' });
+    expect(answer.body).not.toHaveProperty('handoff');
+  });
+});
