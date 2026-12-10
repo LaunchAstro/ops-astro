@@ -4,7 +4,7 @@
 // field of a client record, its old and new value, and the one function that
 // installs the client type. With it, each submission of a client's brand voice
 // questionnaire and its answer snapshot (20261209002000), and a record type's
-// choice options and shape history (20261210023540). Gathered with the other parts in
+// choice options and shape history (20261210042244). Gathered with the other parts in
 // `restricted-calls-mandates.ts` and spread into the main lists; the seeds are
 // spread into each suite's own. Apart from them to keep each under the line
 // limit.
@@ -18,9 +18,9 @@ export const CLIENT_RECORD_GROUPS: readonly (readonly [string, string])[] = [
   ['si', 'questionnaire_submissions'],
   // A consent receipt copied from the voice app is never changed or removed (20261210051710).
   ['si', 'client_voice_consents'],
-  // A choice option is retired, never deleted (20261210023540).
+  // A choice option is retired, never deleted (20261210042244).
   ['siu', 'field_choices'],
-  // The shape history is written once and never changed or removed (20261210023540).
+  // The shape history is written once and never changed or removed (20261210042244).
   ['si', 'shape_changes'],
 ];
 

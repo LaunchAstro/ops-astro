@@ -10,7 +10,7 @@
 // The preset describes the fields it ships. A field it does not describe (a
 // business's own, or the conformance fixture's, RC-21) is still drawn and
 // checked, by its definition's value type alone, so a new field needs no code
-// change. Since migration 20261210023540 each definition also carries its kind,
+// change. Since migration 20261210042244 each definition also carries its kind,
 // place and tracked mark, written from this list; the client record still
 // draws from this list until it reads them from the definition.
 
