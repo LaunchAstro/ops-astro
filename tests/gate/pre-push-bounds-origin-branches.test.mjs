@@ -1,9 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
+import { publicHistory } from '../../scripts/public-content-check.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
-import { firstPushFixture, installHook, scanned, tokenShaped, githubShaped } from './first-push-fixture.mjs';
+import {
+  firstPushFixture,
+  installHook,
+  scanned,
+  tokenShaped,
+  githubShaped,
+} from './first-push-fixture.mjs';
 
 const branch = (t) => {
   const f = firstPushFixture(t, { hooked: false });
@@ -76,4 +83,19 @@ test('a damaged obsolete receipt cannot widen a bounded branch scan', (t) => {
   assert.equal(result.status, 0, result.output);
   assert.deepEqual(scanned(result.output), [`${f.base}..${tip}`]);
   assert.match(result.output, /public-content: 1 commit\(s\)/u);
+});
+
+test('public branch selection keeps the pinned baseline when another worktree fetches main', (t) => {
+  const f = branch(t);
+  const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
+  f.git('update-ref', 'refs/remotes/origin/main', tip);
+  const result = publicHistory(f.repo, tip, { baseline: f.base });
+  assert.equal(result.commits, 1);
+  assert.equal(result.blobPaths, 1);
+});
+
+test('public branch selection refuses an unreadable pinned baseline', (t) => {
+  const f = branch(t);
+  const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
+  assert.throws(() => publicHistory(f.repo, tip, { baseline: 'f'.repeat(40) }));
 });

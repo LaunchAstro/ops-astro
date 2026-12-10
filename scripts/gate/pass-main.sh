@@ -45,4 +45,4 @@ zero=0000000000000000000000000000000000000000
 refs=$(mktemp)
 trap 'rm -f "$refs"' EXIT
 printf 'refs/heads/%s %s refs/heads/%s %s\n' "$branch" "$tip" "$branch" "$zero" > "$refs"
-git hook run --to-stdin="$refs" pre-push -- "$remote" "$url"
+git hook run --to-stdin="$refs" pre-push -- maintenance "$url"
