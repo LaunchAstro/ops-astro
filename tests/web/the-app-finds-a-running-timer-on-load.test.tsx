@@ -32,6 +32,10 @@ function server(write: boolean, running = true) {
     if (request.path === '/task/read')
       return Promise.resolve(json({ refused: true, code: 'NOT_FOUND', names: [], fixes: [] }, 404));
     if (request.path === '/time/stop') {
+      if (!state.write)
+        return Promise.resolve(
+          json({ refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: [] }, 403),
+        );
       state.running = false;
       return Promise.resolve(
         json({ recordId: null, revision: null, detail: { entryId: ENTRY, minutes: 1 } }),
@@ -95,4 +99,27 @@ it('an idle timer is checked once across ordinary rerenders', async () => {
   await tick();
   expect(app.sent.filter((one) => one.path === '/time/running')).toHaveLength(1);
   expect(app.view.find('.appbar__timer')?.textContent).toContain('Start timer');
+});
+
+it('a Stop refused after a live grant loss stays unavailable after dismissing the refusal', async () => {
+  const api = server(true);
+  const app = await draftApp({ reply: api.reply });
+  await tick();
+  api.state.write = false;
+  await app.view.click('.appbar__timer');
+  await tick();
+  expect(app.view.find('.appbar__timer')).toBeNull();
+  expect(app.view.find('[data-task-timer-strip]')?.textContent).toContain(
+    'You no longer have permission to stop this timer.',
+  );
+  const dismiss = app.view.all('button').find((button) => button.textContent === 'Dismiss refusal');
+  expect(dismiss).not.toBeUndefined();
+  await app.view.click('[data-task-timer-notice] button:last-child');
+  expect(app.view.find('.appbar__timer')).toBeNull();
+  expect(app.view.find('[data-task-timer-elapsed]')).not.toBeNull();
+  expect(app.sent.filter((one) => one.path === '/time/stop')).toHaveLength(1);
+  api.state.write = true;
+  await app.rebindTransport();
+  await tick();
+  expect(app.view.find('.appbar__timer')?.textContent).toContain('Stop');
 });
