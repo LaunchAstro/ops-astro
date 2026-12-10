@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C re-invite: a revoked client login stays refused at every door once its person holds another login, grants, an acting identity or a membership, while the provider's ending fails or is held, and raced against the card correction and the second accept"
+}

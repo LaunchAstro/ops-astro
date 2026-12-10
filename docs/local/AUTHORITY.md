@@ -950,8 +950,11 @@ The person stands as an external party (R4) on the read grant. Revoking ends
 every grant the person holds and every delegation they gave, turns off their
 acting identity and writes one access ending per login, as `access.end` does;
 it takes the access lock exclusively and asks the caller's key again after its
-last wait. A person who has held a client login is no longer a contact the
-invite reaches, so a later login for that client goes to another contact. A client's services
+last wait. An ended login stays refused (`AUTH_ACCESS_ENDED`) whatever its
+person holds later: login resolution reads the login's own ending first. Once
+every login a person has here has ended, they are the client's contact again,
+listed, corrected and invited; the address an ended login signs in with stays
+held, so their new login goes out under another address on their card. A client's services
 (#2646: `record.link` and `record.unlink` naming the service in
 `serviceRecordId`) are asked at the client the same way, and then the service
 must be one of this business's or the write is `SERVICE_NOT_FOUND`; making a

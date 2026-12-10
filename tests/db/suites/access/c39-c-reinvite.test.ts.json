@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C re-invite: a person whose client login was revoked is a contact again and is given a login under another address; the ended login's address stays held here and elsewhere, and a second revoke ends only the second login"
+}

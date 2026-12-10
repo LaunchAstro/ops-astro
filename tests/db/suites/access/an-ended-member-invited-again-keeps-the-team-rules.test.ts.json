@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C58 team: a member ended by access.end keeps their old login refused, their address taken, and a re-invite under another address makes a new person whose login stands"
+}

@@ -12,8 +12,10 @@
 // invitation's row. Everything is judged after the last of them, on the clock.
 //
 // - `client_login.invite { clientId, contactRecordId }`: the person must be a live
-//   contact of that client (no login, membership or acting identity of their
-//   own, as the contacts list shows them) with an address on their card. The
+//   contact of that client (never a member, no active acting identity, and
+//   no login here that has not ended, as the contacts list shows them) with
+//   an address on their card. A person whose earlier login was revoked is
+//   invited again this way, under an address no login holds. The
 //   invitation is bound to the client and that address, lasts the team
 //   invitation's lifetime and goes out through the one invitation send.
 //   Refused: an archived client (`CLIENT_ARCHIVED`); a client with a live
@@ -27,7 +29,8 @@
 //   holds and every delegation they gave revoked, their acting identity off,
 //   and one access ending per login, which login resolution reads from that
 //   commit (`AUTH_ACCESS_ENDED`) and which owes the provider its sessions and
-//   login. The mapping stays, so the address stays held.
+//   login. The mapping stays, so the address stays held. A login already
+//   ended (the same person's earlier one) is not ended again.
 
 import {
   checkAuthority,
@@ -64,7 +67,7 @@ const HELD = refuseCommand(
   'LOGIN_HELD_ELSEWHERE',
   ['contactRecordId'],
   [
-    'This address already has an Ops Astro login or invitation. Give the login to a contact with a different address.',
+    'This address already has an Ops Astro login or invitation. Put another address on this contact’s card, or give the login to another contact.',
   ],
 );
 const TAKEN = refuseCommand(
@@ -206,6 +209,8 @@ async function endLogin(
      select pl.business_id, pl.person_id, pl.login_id, $3::uuid
        from public.person_logins pl
       where pl.business_id = $1 and pl.person_id = $2::uuid and pl.active
+        and not exists (select 1 from public.access_endings e
+                         where e.business_id = pl.business_id and e.login_id = pl.login_id)
      returning id`,
     [tx.businessId, personId, context.session.actorId],
   );

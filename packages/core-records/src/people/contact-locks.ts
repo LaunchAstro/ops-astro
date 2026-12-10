@@ -3,19 +3,31 @@
 // One contact of one client, found and locked: the live `contact` link from
 // the client's record to the person's record, and the person's record. Taken
 // after the client's row lock, so the order is always client, link, person.
-// A person on the team (a membership, a login or an actor) is never a contact
+// A person on the team (a membership, ever) or with a way in (a login mapped
+// here that has not ended, or an active acting identity) is never a contact
 // this reaches, whatever links say: a card edit never renames a teammate or
-// retires an address they sign in with.
+// retires an address a live login signs in with. A client's contact whose
+// every login here has ended is a contact again, to correct and invite; the
+// address an ended login signs in with stays held by its mapping, so their
+// next login goes out under another.
 
 import type { TenantQuery } from '../tenancy/database.ts';
 
-/** True of a `people` row aliased `p` with no membership, login or actor in this business. */
+/**
+ * True of a `people` row aliased `p` that never held a membership here, has
+ * no active acting identity here, and has no login mapped here whose access
+ * was not ended. Mappings are read whatever their `active`, so a login is
+ * passed over only for its ending, which is never removed.
+ */
 export const NOT_A_MEMBER = `not exists (select 1 from public.memberships m
                                 where m.business_id = p.business_id and m.person_id = p.id)
        and not exists (select 1 from public.person_logins pl
-                        where pl.business_id = p.business_id and pl.person_id = p.id)
+                        where pl.business_id = p.business_id and pl.person_id = p.id
+                          and not exists (select 1 from public.access_endings e
+                                           where e.business_id = pl.business_id
+                                             and e.login_id = pl.login_id))
        and not exists (select 1 from public.actors a
-                        where a.business_id = p.business_id and a.person_id = p.id)`;
+                        where a.business_id = p.business_id and a.person_id = p.id and a.active)`;
 
 export interface LockedContact {
   readonly linkId: string;
@@ -30,10 +42,12 @@ export interface LockedContact {
  * The team check again, once the locks are held. The locking statement read
  * memberships, logins and actors from its snapshot before it waited; under
  * read committed this next statement reads them as committed now, so a
- * person who joined the team while the write waited is not reached. From
- * here on none can join: memberships, person_logins and actors each name the
- * person by foreign key, so adding one takes a key-share lock on the `people`
- * row, which waits on the update lock this write holds until it ends.
+ * person who joined the team, or was given a login, while the write waited
+ * is not reached. From here on none can: memberships, person_logins and
+ * actors each name the person by foreign key, so adding one takes a
+ * key-share lock on the `people` row, which waits on the update lock this
+ * write holds until it ends. An ending only takes a person's way in away, so
+ * one committed meanwhile can widen what this reaches, never narrow it.
  */
 export async function stillOutsideTheTeam(tx: TenantQuery, personId: string): Promise<boolean> {
   const [row] = await tx.query<{ readonly outside: boolean }>(
