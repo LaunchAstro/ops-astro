@@ -12,8 +12,8 @@
 // payload that names a fact the server owns; a read payload carrying the same
 // key was silently ignored, which is the weaker of the two answers the ledger
 // rules out. The cases below require the refusal, require the offending keys
-// to be named, and require the attempted *values* to be in the audit row and
-// absent from the response.
+// to be named, and require the audit row to keep only their names. Attempted
+// values are absent from both the audit row and the response.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -227,7 +227,7 @@ describe.skipIf(serverUrl === undefined)('the reads this lane adds', () => {
       }
     });
 
-    it('puts the attempted values in the audit row and nowhere else', async () => {
+    it('keeps attempted field names in the audit row without their values', async () => {
       const spoofed = randomUUID();
       const result = await read({
         read: 'task.board',
@@ -240,7 +240,8 @@ describe.skipIf(serverUrl === undefined)('the reads this lane adds', () => {
       const refused = events.filter((event) => event.outcome === 'refused');
       expect(refused).toHaveLength(1);
       expect(refused[0]?.refusal_code).toBe('FIELD_NOT_WRITABLE');
-      expect(refused[0]?.attempted).toStrictEqual({ actor_id: spoofed });
+      expect(refused[0]?.attempted).toStrictEqual({ keys: ['actor_id'] });
+      expect(JSON.stringify(refused)).not.toContain(spoofed);
       expect(refused[0]?.subject_record_id).toBeNull();
     });
 

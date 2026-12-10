@@ -27,7 +27,7 @@
 // field: it must be refused with the typed code naming the field, must not echo
 // the value, must leave every other public table exactly as it was, and must
 // add exactly one row to each log a refusal writes (`REFUSAL_LOGS`), the audit
-// row holding the attempt, by name alone for a client-data command. Then that
+// row holding the attempt, by name alone for reads, client-data and invitation commands. Then that
 // same second request without the
 // field must succeed, which is what shows the refusal was about the field and
 // nothing else. It goes under a new operation identity, because the refused
