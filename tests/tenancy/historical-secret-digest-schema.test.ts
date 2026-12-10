@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';
 import {
   createFreshDatabase,
   databaseUrlFromEnvironment,
   type FreshDatabase,
 } from '../support/fresh-database.ts';
+
+const test = it.skipIf(databaseUrlFromEnvironment() === undefined);
 
 const tagged = `secret-digest-v1:${'a'.repeat(64)}`;
 
@@ -28,60 +30,50 @@ const insert = (table: 'operations' | 'audit_events', command: string, digest: s
         ),
   );
 
-describe.skipIf(databaseUrlFromEnvironment() === undefined)(
-  'stored historical secret fingerprint shapes',
-  () => {
-    beforeAll(async () => {
-      db = await createFreshDatabase({ part: 'secretdigestshape' });
-      business = await insertBusiness(db.app, 'digest-shape');
-      actor = await db.app.withBusiness(business, async (tx) =>
-        insertActor(tx, await insertPerson(tx, 'Auditor')),
-      );
-    });
-    afterAll(async () => {
-      await db?.drop();
-    });
+beforeAll(async () => {
+  if (databaseUrlFromEnvironment() === undefined) return;
+  db = await createFreshDatabase({ part: 'secretdigestshape' });
+  business = await insertBusiness(db.app, 'digest-shape');
+  actor = await db.app.withBusiness(business, async (tx) =>
+    insertActor(tx, await insertPerson(tx, 'Auditor')),
+  );
+});
+afterAll(async () => {
+  await db?.drop();
+});
 
-    it.each(['operations'] as const)(
-      'allows a migrated secret fingerprint in %s',
-      async (table) => {
-        await expect(insert(table, 'secret.set', tagged)).resolves.toBeDefined();
-      },
-    );
+test.each(['operations'] as const)('allows a migrated secret fingerprint in %s', async (table) => {
+  await expect(insert(table, 'secret.set', tagged)).resolves.toBeDefined();
+});
 
-    it.each(['operations'] as const)(
-      'refuses a migrated fingerprint for another command in %s',
-      async (table) => {
-        await expect(insert(table, 'task.create', tagged)).rejects.toThrow(/digest_shape/u);
-      },
-    );
+test.each(['operations'] as const)(
+  'refuses a migrated fingerprint for another command in %s',
+  async (table) => {
+    await expect(insert(table, 'task.create', tagged)).rejects.toThrow(/digest_shape/u);
+  },
+);
 
-    it.each(['operations'] as const)(
-      'refuses unknown versions and malformed fingerprints in %s',
-      async (table) => {
-        await Promise.all(
-          [
-            tagged.replace('v1:', 'v2:'),
-            `${tagged}a`,
-            'secret-digest-v1:',
-            tagged.toUpperCase(),
-          ].map(async (digest) => {
-            await expect(insert(table, 'secret.set', digest)).rejects.toThrow(/digest_shape/u);
-          }),
-        );
-      },
+test.each(['operations'] as const)(
+  'refuses unknown versions and malformed fingerprints in %s',
+  async (table) => {
+    await Promise.all(
+      [tagged.replace('v1:', 'v2:'), `${tagged}a`, 'secret-digest-v1:', tagged.toUpperCase()].map(
+        async (digest) => {
+          await expect(insert(table, 'secret.set', digest)).rejects.toThrow(/digest_shape/u);
+        },
+      ),
     );
+  },
+);
 
-    it.each(['operations'] as const)(
-      'still stores ordinary hashes and denies app updates in %s',
-      async (table) => {
-        await insert(table, 'secret.set', 'b'.repeat(64));
-        await expect(
-          db.app.withBusiness(business, (tx) =>
-            tx.query(`update ${table} set payload_digest=$1`, ['c'.repeat(64)]),
-          ),
-        ).rejects.toThrow(/permission denied/u);
-      },
-    );
+test.each(['operations'] as const)(
+  'still stores ordinary hashes and denies app updates in %s',
+  async (table) => {
+    await insert(table, 'secret.set', 'b'.repeat(64));
+    await expect(
+      db.app.withBusiness(business, (tx) =>
+        tx.query(`update ${table} set payload_digest=$1`, ['c'.repeat(64)]),
+      ),
+    ).rejects.toThrow(/permission denied/u);
   },
 );

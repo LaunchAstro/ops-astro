@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import type { CredentialKeysDecision } from '../../packages/core-records/src/authority/credential-keys.ts';
+import { wrapHistoricalSecretDigest } from '../../packages/core-records/src/authority/historical-secret-digest.ts';
+import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
+
+type Execute = AdminConnection['execute'];
+interface StoredDigest {
+  readonly id: string;
+  readonly business_id: string;
+  readonly actor_id: string;
+  readonly payload_digest: string;
+}
+export interface SecretDigestReceipt {
+  readonly cutoff: string;
+  readonly businesses: readonly { readonly businessId: string; readonly rewritten: number }[];
+  readonly rewritten: number;
+}
+
+/** The caller must establish the deployment boundary; no guessed or moving default. */
+export function secretDigestCutoff(value: string | undefined, now: number = Date.now()): string {
+  if (value === undefined || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/u.test(value)) {
+    throw new Error('SECRET_DIGEST_CUTOFF_REQUIRED');
+  }
+  const instant = Date.parse(value);
+  if (!Number.isFinite(instant) || new Date(instant).toISOString() !== value || instant >= now) {
+    throw new Error('SECRET_DIGEST_CUTOFF_INVALID');
+  }
+  return value;
+}
+
+/** Fail before reading fingerprints if an unreviewed mechanism can copy or change them. */
+async function requireStorage(execute: Execute): Promise<void> {
+  const [table] = await execute<{ readonly safe: boolean }>(`select
+    c.relkind = 'r' and c.relowner = (select oid from pg_roles where rolname = current_user)
+    and c.relrowsecurity and c.relforcerowsecurity as safe
+    from pg_class c where c.oid = 'public.operations'::regclass`);
+  const [triggers] = await execute<{ readonly safe: boolean }>(`select count(*) = 1 and bool_and(
+    tgname = 'operations_append_only' and tgenabled = 'O' and tgtype = 27
+    and tgfoid = 'public.refuse_append_only()'::regprocedure
+    and tgqual is null and tgnargs = 0) as safe
+    from pg_trigger where tgrelid = 'public.operations'::regclass and not tgisinternal`);
+  const [copies] = await execute<{ readonly unsafe: boolean }>(`select
+    exists (select 1 from pg_publication_tables where schemaname = 'public' and tablename = 'operations')
+    or exists (select 1 from pg_event_trigger where evtenabled <> 'D') as unsafe`);
+  if (table?.safe !== true || triggers?.safe !== true || copies?.unsafe !== false) {
+    throw new Error('SECRET_DIGEST_STORAGE_UNEXPECTED');
+  }
+}
+
+const ELIGIBLE = `command = 'secret.set' and created_at <= $1::timestamptz
+  and payload_digest ~ '^[0-9a-f]{64}$' and payload_digest <> repeat('0', 64)`;
+
+async function rewrite(
+  execute: Execute,
+  cutoff: string,
+  keys: Extract<CredentialKeysDecision, { readonly ok: true }>,
+): Promise<SecretDigestReceipt> {
+  const rows = await execute<StoredDigest>(
+    `select id, business_id, actor_id, payload_digest
+    from public.operations where ${ELIGIBLE} order by id`,
+    [cutoff],
+  );
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    const digest = wrapHistoricalSecretDigest(
+      { businessId: row.business_id, actorId: row.actor_id },
+      row.payload_digest,
+      keys.keys,
+    );
+    // Only the new keyed value is sent. An old fingerprint must never reach an error parameter.
+    // eslint-disable-next-line no-await-in-loop -- one locked row update is checked before the next
+    const changed = await execute<{ readonly valid: boolean }>(
+      `update public.operations
+      set payload_digest = $2 where id = $1
+      returning command = 'secret.set' and created_at <= $3::timestamptz
+        and business_id = $4::uuid and actor_id = $5::uuid as valid`,
+      [row.id, digest, cutoff, row.business_id, row.actor_id],
+    );
+    if (changed.length !== 1 || changed[0]?.valid !== true)
+      throw new Error('SECRET_DIGEST_ROW_CHANGED');
+    counts.set(row.business_id, (counts.get(row.business_id) ?? 0) + 1);
+  }
+  const [remaining] = await execute<{ readonly count: string }>(
+    `select count(*)::text as count
+    from public.operations where ${ELIGIBLE}`,
+    [cutoff],
+  );
+  if (remaining?.count !== '0') throw new Error('SECRET_DIGEST_ROWS_REMAIN');
+  return {
+    cutoff,
+    rewritten: rows.length,
+    businesses: [...counts].map(([businessId, rewritten]) => ({ businessId, rewritten })),
+  };
+}
+
+/** Offline owner-only maintenance. Transactional DDL restores both guards on failure too. */
+export async function migrateSecretDigests(
+  admin: AdminConnection,
+  keys: CredentialKeysDecision,
+  givenCutoff: string | undefined,
+): Promise<SecretDigestReceipt> {
+  const cutoff = secretDigestCutoff(givenCutoff);
+  if (!keys.ok) throw new Error('SECRET_DIGEST_KEYS_REQUIRED');
+  try {
+    return await admin.transaction(
+      async (execute) => {
+        await execute('set local log_parameter_max_length_on_error = 0');
+        await execute("set local lock_timeout = '5s'");
+        await execute('lock table public.operations in access exclusive mode');
+        await requireStorage(execute);
+        await execute('alter table public.operations no force row level security');
+        await execute('set local row_security = off');
+        await execute('alter table public.operations disable trigger operations_append_only');
+        const receipt = await rewrite(execute, cutoff, keys);
+        await execute('alter table public.operations enable trigger operations_append_only');
+        await execute('alter table public.operations force row level security');
+        await requireStorage(execute);
+        return receipt;
+      },
+      { oneCommandEach: true },
+    );
+  } catch {
+    // Driver errors include SQL parameters. Neither values nor fingerprints belong in output.
+    throw new Error('SECRET_DIGEST_MIGRATION_REFUSED');
+  }
+}
