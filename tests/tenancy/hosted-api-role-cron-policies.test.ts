@@ -37,6 +37,50 @@ const CRON = `
   create policy cron_job_run_details_policy on cron.job_run_details using (username = current_user);
 `;
 
+const REFUSED_CHANGES = [
+  ['a widened condition', 'alter policy cron_job_policy on cron.job using (true)'],
+  ['a changed WITH CHECK', 'alter policy cron_job_policy on cron.job with check (true)'],
+  ['a different role', 'alter policy cron_job_policy on cron.job to authenticated'],
+  ['an extra role', 'alter policy cron_job_policy on cron.job to anon, authenticated'],
+  ['a different name', 'alter policy cron_job_policy on cron.job rename to another_policy'],
+  [
+    'a different command',
+    `drop policy cron_job_policy on cron.job;
+     create policy cron_job_policy on cron.job for select using (username = current_user)`,
+  ],
+  ['disabled row security', 'alter table cron.job disable row level security'],
+  [
+    'disabled row security after the policy was removed',
+    'drop policy cron_job_policy on cron.job; alter table cron.job disable row level security',
+  ],
+  [
+    'a username column with a different type',
+    `drop policy cron_job_policy on cron.job;
+     alter table cron.job alter column username type name;
+     create policy cron_job_policy on cron.job using (username = current_user)`,
+  ],
+  ['a non-extension table', 'alter extension pg_cron drop table cron.job'],
+  ['a non-extension schema', 'alter extension pg_cron drop schema cron'],
+  ['another extension', "update pg_extension set extname = 'other_cron' where extname = 'pg_cron'"],
+  ['another relation name', 'alter table cron.job rename to copied_job'],
+  ['another schema name', 'alter schema cron rename to copied_cron'],
+  ['a repository-owned table', 'alter table cron.job owner to current_user'],
+  ['a repository-owned schema', 'alter schema cron owner to current_user'],
+  [
+    'a repository-owned extension',
+    "update pg_extension set extowner = current_user::regrole where extname = 'pg_cron'",
+  ],
+  ['a platform-named role without platform authority', 'alter role supabase_admin nosuperuser'],
+  [
+    'an additional permissive policy',
+    'create policy another_policy on cron.job_run_details using (true)',
+  ],
+  [
+    'a widened run-details condition',
+    'alter policy cron_job_run_details_policy on cron.job_run_details using (true)',
+  ],
+] as const;
+
 describe.skipIf(databaseUrlFromEnvironment() === undefined)('API-role cron policy pins', () => {
   let db: EmptyDatabase;
 
@@ -69,52 +113,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('API-role cron polic
     ).rejects.toThrow(/^the check passed$/u);
   });
 
-  it.each([
-    ['a widened condition', 'alter policy cron_job_policy on cron.job using (true)'],
-    ['a changed WITH CHECK', 'alter policy cron_job_policy on cron.job with check (true)'],
-    ['a different role', 'alter policy cron_job_policy on cron.job to authenticated'],
-    ['an extra role', 'alter policy cron_job_policy on cron.job to anon, authenticated'],
-    ['a different name', 'alter policy cron_job_policy on cron.job rename to another_policy'],
-    [
-      'a different command',
-      `drop policy cron_job_policy on cron.job;
-       create policy cron_job_policy on cron.job for select using (username = current_user)`,
-    ],
-    ['disabled row security', 'alter table cron.job disable row level security'],
-    [
-      'disabled row security after the policy was removed',
-      'drop policy cron_job_policy on cron.job; alter table cron.job disable row level security',
-    ],
-    [
-      'a username column with a different type',
-      `drop policy cron_job_policy on cron.job;
-       alter table cron.job alter column username type name;
-       create policy cron_job_policy on cron.job using (username = current_user)`,
-    ],
-    ['a non-extension table', 'alter extension pg_cron drop table cron.job'],
-    ['a non-extension schema', 'alter extension pg_cron drop schema cron'],
-    [
-      'another extension',
-      "update pg_extension set extname = 'other_cron' where extname = 'pg_cron'",
-    ],
-    ['another relation name', 'alter table cron.job rename to copied_job'],
-    ['another schema name', 'alter schema cron rename to copied_cron'],
-    ['a repository-owned table', 'alter table cron.job owner to current_user'],
-    ['a repository-owned schema', 'alter schema cron owner to current_user'],
-    [
-      'a repository-owned extension',
-      "update pg_extension set extowner = current_user::regrole where extname = 'pg_cron'",
-    ],
-    ['a platform-named role without platform authority', 'alter role supabase_admin nosuperuser'],
-    [
-      'an additional permissive policy',
-      'create policy another_policy on cron.job_run_details using (true)',
-    ],
-    [
-      'a widened run-details condition',
-      'alter policy cron_job_run_details_policy on cron.job_run_details using (true)',
-    ],
-  ])('refuses %s', async (_, plant) => {
+  it.each(REFUSED_CHANGES)('refuses %s', async (_, plant) => {
     await expect(run(plant)).rejects.toThrow(REFUSAL);
   });
 
