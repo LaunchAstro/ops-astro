@@ -29,6 +29,9 @@ const ring = (id: string) => ({
 });
 const firstKey = ring('first');
 const nextKey = ring('next');
+// A transport starts outside the direct-call fixture's key scope.
+const send = (...args: Parameters<typeof post>) =>
+  withCredentialKeys({ ok: false, problem: 'transport has no keys' }, () => post(...args));
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'private audit digests over the API',
@@ -54,7 +57,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         operationId,
         actorId: 'ada@alpha.local',
       } as const;
-      const response = await post(
+      const response = await send(
         api,
         `/api/b/${BUSINESS_KEY}${pathOf('client_login.invite')}`,
         invite,
@@ -64,8 +67,16 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       const written = (await audit()).find((row) => row.operation_id === operationId);
       expect(written?.payload_digest).toMatch(/^[0-9a-f]{64}$/u);
       expect(written?.payload_digest).not.toBe(payloadDigest(comparablePayload(invite)));
+      expect(written?.payload_digest).toBe(
+        firstKey.keys.auditMac(
+          fixture.business,
+          fixture.member.actorId,
+          invite.command,
+          payloadDigest(comparablePayload(invite)),
+        ),
+      );
       const read = { actorId: 'ada@alpha.local' };
-      const answer = await post(api, `/api/b/${BUSINESS_KEY}${pathOf('task.read')}`, read, headers);
+      const answer = await send(api, `/api/b/${BUSINESS_KEY}${pathOf('task.read')}`, read, headers);
       expect(answer.body['code']).toBe('FIELD_NOT_WRITABLE');
       const readEvent = (await audit()).at(-1);
       expect(readEvent?.command).toBe('task.read');
@@ -77,12 +88,12 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       const rotated = fixture.compose({ delegation: nextKey });
       const request = { operationId: randomUUID(), fields: { title: 'Made-up private title' } };
       const path = `/api/b/${BUSINESS_KEY}${pathOf('task.create')}`;
-      const first = await post(api, path, request, headers);
+      const first = await send(api, path, request, headers);
       expect(first.status).toBe(200);
-      const replay = await post(rotated, path, request, headers);
+      const replay = await send(rotated, path, request, headers);
       expect(replay.status).toBe(200);
       expect(replay.body['recordId']).toBe(first.body['recordId']);
-      const changed = await post(
+      const changed = await send(
         rotated,
         path,
         { ...request, fields: { title: 'Different made-up title' } },
