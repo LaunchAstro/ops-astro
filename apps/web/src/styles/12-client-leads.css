@@ -55,6 +55,9 @@
 .leads__facet[aria-pressed='true'] {
   border-color: var(--accent);
 }
+.leads__facet:disabled {
+  cursor: default;
+}
 .leads__clear:disabled {
   opacity: 0.32;
 }

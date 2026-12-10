@@ -7,13 +7,11 @@ import { NewLead } from './NewLead.tsx';
 export interface LeadFacets {
   readonly query: string;
   readonly week: boolean;
-  readonly stage: boolean;
   readonly sitting: boolean;
 }
 export const EMPTY_LEAD_FACETS: LeadFacets = {
   query: '',
   week: false,
-  stage: false,
   sitting: false,
 };
 const facets = [
@@ -26,11 +24,54 @@ export function leadReading(value: LeadFacets): string {
   return [
     value.query.trim() === '' ? null : `“${value.query.trim()}”`,
     value.week ? 'in the last week' : null,
-    value.stage ? 'stage Lead' : null,
     value.sitting ? 'sitting 14+ days' : null,
   ]
     .filter(Boolean)
     .join(' · ');
+}
+
+function LeadStage(): ReactElement {
+  return (
+    <button
+      className="leads__facet"
+      type="button"
+      data-lead-facet="stage"
+      aria-pressed="true"
+      disabled
+      title="All rows here have lifecycle Lead"
+    >
+      Lead
+    </button>
+  );
+}
+
+function LeadFacetButtons(props: {
+  readonly value: LeadFacets;
+  readonly change: (value: LeadFacets) => void;
+}): ReactElement {
+  const { value, change } = props;
+  return (
+    <>
+      {facets.map(([key, label]) =>
+        key === 'stage' ? (
+          <LeadStage key={key} />
+        ) : (
+          <button
+            key={key}
+            className="leads__facet"
+            type="button"
+            data-lead-facet={key}
+            aria-pressed={value[key]}
+            onClick={() => {
+              change({ ...value, [key]: !value[key] });
+            }}
+          >
+            {label}
+          </button>
+        ),
+      )}
+    </>
+  );
 }
 
 export function LeadFilters(props: {
@@ -61,20 +102,7 @@ export function LeadFilters(props: {
       >
         Clear all
       </button>
-      {facets.map(([key, label]) => (
-        <button
-          key={key}
-          className="leads__facet"
-          type="button"
-          data-lead-facet={key}
-          aria-pressed={value[key]}
-          onClick={() => {
-            change({ ...value, [key]: !value[key] });
-          }}
-        >
-          {label}
-        </button>
-      ))}
+      <LeadFacetButtons value={value} change={change} />
       <div className="leads__action">
         <NewLead client={props.client} onCreated={props.onCreated} />
       </div>
