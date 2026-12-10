@@ -35,13 +35,14 @@
 // honours that client's privacy.
 
 import {
-  clientFolderTree,
+  clientFolderView,
   clientFoldersIn,
   delegatingSubjects,
   coveredAt,
+  holdDocsPage,
   isUuid,
-  readDocsPage,
   readDocsTree,
+  readPageOutsideClientFolders,
   readStands,
   treeWithout,
 } from '../../../core-records/src/index.ts';
@@ -178,37 +179,46 @@ const readRow = (read: (tx: TenantQuery, request: AgentRequest) => Promise<Handl
     'serveAgain',
   );
 
-/** The field of a write that names a folder under a client's, or undefined for none. */
+/**
+ * The field of a write that names a folder under a client's, or undefined for none: the folders
+ * and the page's folder read in one statement, and `left`, the folder the page sat in when it was
+ * held, judged too, so a write never takes a page out of a client's folder.
+ */
 async function namesClientFolder(
   tx: TenantQuery,
   request: AgentRequest,
+  left: string | undefined,
 ): Promise<{ readonly field: string; readonly what: string } | undefined> {
-  const held = await clientFolderTree(tx);
+  const pageId = request['pageId'];
+  const { held, pageFolderId } = await clientFolderView(
+    tx,
+    typeof pageId === 'string' ? pageId : undefined,
+  );
   for (const field of ['parentId', 'folderId'] as const) {
     const named = request[field];
     if (typeof named === 'string' && held.has(named.toLowerCase()))
       return { field, what: 'folder' };
   }
-  const pageId = request['pageId'];
-  if (typeof pageId !== 'string') return undefined;
-  const page = await readDocsPage(tx, pageId);
-  return page !== undefined && held.has(page.folderId)
+  return [left, pageFolderId].some((folder) => folder !== undefined && held.has(folder))
     ? { field: 'pageId', what: 'page' }
     : undefined;
 }
 
 /**
  * A write that never reaches into a client's folder: one naming it is the fabricated id's answer.
- * Asked again once the store holds the write's rows, whatever it answered: a person's move into a
- * client's folder that committed meanwhile turns the answer, and the write rolls back with it.
+ * The page it names is held first, so no person moves it while the write is judged. Asked again
+ * once the store holds the write's rows, whatever it answered: a person's move of a folder into a
+ * client's that committed meanwhile turns the answer, and the write rolls back with it.
  */
 const outsideClientFolders =
   (write: Write): Write =>
   async (tx, writer, request) => {
-    const before = await namesClientFolder(tx, request);
+    const pageId = request['pageId'];
+    const left = await holdDocsPage(tx, typeof pageId === 'string' ? pageId : undefined);
+    const before = await namesClientFolder(tx, request, left);
     if (before !== undefined) return notFound(before.field, before.what);
     const outcome = await write(tx, writer, request);
-    const after = await namesClientFolder(tx, request);
+    const after = await namesClientFolder(tx, request, left);
     return after === undefined ? outcome : notFound(after.field, after.what);
   };
 
@@ -221,10 +231,9 @@ const TREE_READ = readRow(async (tx) => {
 /** One page, the NOT_FOUND a made-up page gets when it is missing or under a client's folder. */
 const PAGE_READ = readRow(async (tx, request) => {
   const pageId = request['pageId'];
-  const document = typeof pageId === 'string' ? await readDocsPage(tx, pageId) : undefined;
-  return document === undefined || (await clientFolderTree(tx)).has(document.folderId)
-    ? refused(refuseNotFound())
-    : applied(null, null, { document });
+  const document =
+    typeof pageId === 'string' ? await readPageOutsideClientFolders(tx, pageId) : undefined;
+  return document === undefined ? refused(refuseNotFound()) : applied(null, null, { document });
 });
 
 export const docsAgentRows = <T>(

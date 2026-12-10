@@ -14,15 +14,23 @@
 // folder sits at the top of the tree; its stored name is the client's, cut to a folder name's
 // shape, and the tree reads the client's own name in its place (`readDocsTree`).
 //
-// An agent reaches none of it yet: `clientFolderTree` names every client's folder and every folder
-// under one, which the agent's Docs reads and writes leave out (`docs-agent.ts`), so a client's
-// material filed there never reaches an agent before its reach honours that client's privacy.
+// An agent reaches none of it yet: `held` names every client's folder and every folder under one,
+// which the agent's Docs reads and writes leave out (`docs-agent.ts`), so a client's material filed
+// there never reaches an agent before its reach honours that client's privacy. Each agent read
+// judges a page and the folders in one statement, one snapshot, so a folder a person moves
+// meanwhile is judged where that read found it.
 
 import { randomUUID } from 'node:crypto';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { isUuid } from '../tenancy/ids.ts';
 import { DOCS_NAME_LIMIT } from './text.ts';
-import { writeStands, type DocsFolderRow, type DocsPageEntry, type DocsWriter } from './store.ts';
+import {
+  writeStands,
+  type DocsFolderRow,
+  type DocsPageEntry,
+  type DocsPageRow,
+  type DocsWriter,
+} from './store.ts';
 
 /** The client's folder, or none yet. */
 async function folderOf(tx: TenantQuery, clientId: string): Promise<string | undefined> {
@@ -70,23 +78,68 @@ export async function openClientDocsFolder(
   return { kind: 'opened', folderId, created: false };
 }
 
-/**
- * Every folder that is a client's own or sits anywhere under one, read by the session's business:
- * what an agent's Docs reads and writes leave out until an agent's reach into a client's folder
- * honours that client's privacy.
- */
-export async function clientFolderTree(tx: TenantQuery): Promise<ReadonlySet<string>> {
-  const rows = await tx.query<{ readonly id: string }>(
-    `with recursive held as (
+/** Every folder that is a client's own or sits anywhere under one: a statement's opening. */
+const HELD = `with recursive held as (
        select id from public.docs_folders where business_id = $1 and client_id is not null
        union
        select f.id from public.docs_folders f join held h on f.parent_id = h.id
         where f.business_id = $1
-     )
-     select id::text as "id" from held`,
-    [tx.businessId],
+     )`;
+
+/**
+ * The folders that are a client's own or sit under one, and the folder `pageId` sits in, read in
+ * one statement: what an agent's Docs writes leave out, judged on one snapshot.
+ */
+export async function clientFolderView(
+  tx: TenantQuery,
+  pageId: string | undefined,
+): Promise<{ readonly held: ReadonlySet<string>; readonly pageFolderId: string | undefined }> {
+  const page = pageId !== undefined && isUuid(pageId) ? pageId.toLowerCase() : null;
+  const [row] = await tx.query<{
+    readonly held: readonly string[];
+    readonly pageFolderId: string | null;
+  }>(
+    `${HELD}
+     select coalesce((select json_agg(id::text) from held), '[]'::json) as held,
+            (select folder_id::text from public.docs_pages
+              where business_id = $1 and id = $2::uuid) as "pageFolderId"`,
+    [tx.businessId, page],
   );
-  return new Set(rows.map((row) => row.id));
+  return { held: new Set(row?.held ?? []), pageFolderId: row?.pageFolderId ?? undefined };
+}
+
+/** The page a write names, held `for update` so no person moves it while the write is judged. */
+export async function holdDocsPage(
+  tx: TenantQuery,
+  pageId: string | undefined,
+): Promise<string | undefined> {
+  if (pageId === undefined || !isUuid(pageId)) return undefined;
+  const [row] = await tx.query<{ readonly folderId: string }>(
+    `select folder_id::text as "folderId" from public.docs_pages
+      where business_id = $1 and id = $2 for update`,
+    [tx.businessId, pageId.toLowerCase()],
+  );
+  return row?.folderId;
+}
+
+/** One page outside every client's folder, judged with the folders in one statement, or none. */
+export async function readPageOutsideClientFolders(
+  tx: TenantQuery,
+  pageId: string,
+): Promise<DocsPageRow | undefined> {
+  if (!isUuid(pageId)) return undefined;
+  const [row] = await tx.query<Omit<DocsPageRow, 'updatedAt'> & { readonly updatedAt: Date }>(
+    `${HELD}
+     select p.id::text as "id", p.folder_id::text as "folderId", p.title, p.body, p.version,
+            p.updated_at as "updatedAt"
+       from public.docs_pages p
+      where p.business_id = $1 and p.id = $2
+        and not exists (select 1 from held h where h.id = p.folder_id)`,
+    [tx.businessId, pageId.toLowerCase()],
+  );
+  if (row === undefined) return undefined;
+  const { id, folderId, title, body, version, updatedAt } = row;
+  return { id, folderId, title, body, version, updatedAt: new Date(updatedAt).toISOString() };
 }
 
 /**
