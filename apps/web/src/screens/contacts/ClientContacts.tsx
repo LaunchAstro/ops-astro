@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// Contact chips and one open card, with the existing contact commands.
+// An unanswered write keeps its operation id through useContactWrite.
 import { useState, type ReactElement } from 'react';
 import '../../styles/client-contacts.css';
 import { ContactBoxes, filledLines, type Draft } from './contact-boxes.tsx';

@@ -14,6 +14,7 @@ function Chip(props: {
       className="contact-chip"
       type="button"
       data-contact-chip={card.personId}
+      aria-label={card.isMain ? `${card.name}, main contact` : card.name}
       aria-pressed={props.selected}
       disabled={props.busy}
       onClick={() => {
@@ -21,7 +22,7 @@ function Chip(props: {
       }}
     >
       {card.isMain ? (
-        <span className="contact-chip__star" aria-label="Main contact">
+        <span className="contact-chip__star" aria-hidden="true">
           ★{' '}
         </span>
       ) : null}
