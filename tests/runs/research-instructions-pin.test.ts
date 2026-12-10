@@ -38,3 +38,36 @@ it('the research digest commits to all three length-framed byte sequences', () =
     }),
   );
 });
+
+it('changing any instruction byte refuses the reviewed release pin', async () => {
+  const { checkResearchInstructions, RESEARCH_INSTRUCTION_PIN } =
+    await import('../../packages/core-agent/src/research-instructions.ts');
+  expect(checkResearchInstructions(parts, RESEARCH_INSTRUCTION_PIN).ok).toBe(true);
+  for (const key of ['upstream', 'prompt', 'tools'] as const) {
+    expect(
+      checkResearchInstructions(
+        { ...parts, [key]: Buffer.concat([parts[key], Buffer.from('\n')]) },
+        RESEARCH_INSTRUCTION_PIN,
+      ),
+    ).toEqual({ ok: false, code: 'RESEARCH_PIN_MISMATCH' });
+  }
+});
+it('an extra tool refuses even if a different release pins its bytes', async () => {
+  const { checkResearchInstructions } =
+    await import('../../packages/core-agent/src/research-instructions.ts');
+  const extra = { ...parts, tools: Buffer.from('["search","read","post_summary","shell"]') };
+  expect(checkResearchInstructions(extra, researchDigest(extra))).toEqual({
+    ok: false,
+    code: 'RESEARCH_TOOLS_INVALID',
+  });
+});
+it('the fixed loader returns the reviewed tools and instruction digest', async () => {
+  const { loadResearchInstructions, RESEARCH_INSTRUCTION_PIN } =
+    await import('../../packages/core-agent/src/research-instructions.ts');
+  expect(loadResearchInstructions()).toMatchObject({
+    ok: true,
+    instructions: { digest: RESEARCH_INSTRUCTION_PIN, tools: ['search', 'read', 'post_summary'] },
+  });
+  const lock = JSON.parse(readFileSync(new URL('../../skills-lock.json', import.meta.url), 'utf8'));
+  expect(RESEARCH_INSTRUCTION_PIN).not.toBe(`sha256:${String(lock.skills.research.computedHash)}`);
+});

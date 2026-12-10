@@ -15,3 +15,12 @@ export { OpsAstroChatModel } from './model.ts';
 export type { BrokerPort, Turn, TurnAnswer } from './model.ts';
 export { attemptState, RunEnd } from './turn.ts';
 export type { AttemptState, ToolRead } from './turn.ts';
+export { researchDigest, type ResearchParts } from './research-pin.ts';
+export {
+  checkResearchInstructions,
+  loadResearchInstructions,
+  RESEARCH_INSTRUCTION_PIN,
+  RESEARCH_TOOL_NAMES,
+  type ResearchInstructions,
+  type ResearchInstructionResult,
+} from './research-instructions.ts';
