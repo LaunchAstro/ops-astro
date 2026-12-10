@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Run the real bundle-building suites beside CQ-11 in a private checkout.
-// A reader keeps the shared bundle open throughout their builds and cleanup.
+// A reader checks the shared bundle throughout their builds and cleanup.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve as resolvePath } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { readStamp } from '../../apps/web/build-stamp.ts';
 
 const root = resolvePath(import.meta.dirname, '../..');
 const scratch = mkdtempSync(join(tmpdir(), 'bundle-readers-'));
@@ -108,6 +109,14 @@ it.each(['', 'another-build'])(
   },
   420_000,
 );
+
+it('bundle suites preserve the exact checked build while preparing private copies', async () => {
+  const stamp = readStamp(dist);
+  if (stamp === undefined) throw new Error('the shared test build has no stamp');
+  const before = snapshot();
+  await runSuites(stamp);
+  expect(snapshot(), 'a suite rewrote the matching checked bundle').toEqual(before);
+}, 420_000);
 
 it.each(readers)(
   '%s passes alone without a shared build',

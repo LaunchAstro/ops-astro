@@ -12,7 +12,6 @@
 // copy the bundle in workers beside this one, and rebuilding would empty the
 // directory under them. Otherwise it builds into its own temporary folder.
 
-import { spawnSync } from 'node:child_process';
 import {
   appendFileSync,
   cpSync,
@@ -28,13 +27,11 @@ import { dirname, join, resolve } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { STAMP_FILE } from '../../apps/web/build-stamp.ts';
 import { fixtureSelectors, scanBundle } from './fixture-bundle.ts';
-import { BUILT_VARIABLE, missingFromBundle, needsBuild } from './web-bundle-build.ts';
+import { missingFromBundle, needsBuild, prepareWebBundle } from './web-bundle-build.ts';
 
 const ROOT = resolve(import.meta.dirname, '../..');
 const scratch = mkdtempSync(join(tmpdir(), 'no-fallback-'));
-const shared = join(ROOT, 'apps/web/dist');
-const checked = !needsBuild(shared, process.env[BUILT_VARIABLE]);
-const DIST = checked ? shared : join(scratch, 'dist');
+const DIST = join(scratch, 'dist');
 
 /** A copy of the built bundle to plant in; the real one is never edited. */
 function copyOfBundle(name: string): string {
@@ -48,15 +45,7 @@ afterAll(() => {
 });
 
 describe('no_fallback_in_bundle', () => {
-  beforeAll(() => {
-    if (checked) return;
-    const built = spawnSync(
-      'corepack',
-      ['pnpm', '--filter', '@launchastro/web', 'run', 'build', '--outDir', DIST, '--emptyOutDir'],
-      { cwd: ROOT, encoding: 'utf8', timeout: 180_000 },
-    );
-    expect(built.status, `${built.stdout}${built.stderr}`).toBe(0);
-  }, 180_000);
+  beforeAll(() => prepareWebBundle(DIST), 180_000);
 
   it('the shipped bundle carries no fixture selector and no module from tests/', () => {
     expect(missingFromBundle(DIST)).toStrictEqual([]);
