@@ -102,10 +102,7 @@ test('refuses foreign and fabricated client and reference ids byte for byte, wit
       body(name === 'upload_start' ? foreignClient : foreign),
     );
     // oxlint-disable-next-line no-await-in-loop -- compare each refusal with the unchanged store before the next command
-    const invented = await as(`/reference/${name}`, {
-      operationId: randomUUID(),
-      referenceId: randomUUID(),
-    });
+    const invented = await as(`/reference/${name}`, body(randomUUID()));
     expect(real.code).toBe('NOT_FOUND');
     expect(real.status).toBe(invented.status);
     expect(real.text).toBe(invented.text);
