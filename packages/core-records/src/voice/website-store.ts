@@ -113,7 +113,7 @@ function heldAnswers(record: WebsiteRecord | undefined): VoiceAnswers {
 }
 
 /** A new website record of a release for the client and its link, made under the client's lock. */
-async function makeWebsiteRecord(
+export async function makeWebsiteRecord(
   tx: TenantQuery,
   clientId: string,
   definition: WebsiteDefinition,

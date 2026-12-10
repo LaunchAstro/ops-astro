@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // One call of the voice app export's import sent and read (`voice-import.ts` sends each space
-// through it), and a space's other sections: its standalone Scaling Roadmap answers and its
+// through it), and a space's other sections: its standalone Scaling Roadmap answers, website form and
 // consent receipts (docs/local/API.md, "The space's other sections"). They go in a second
 // `questionnaire.import` for the same client, after its brand voice answers, carrying only the
 // sections' own fields: only when those answers were copied, copied earlier, given in Ops Astro
@@ -72,9 +72,9 @@ export async function sendOnce(
   };
 }
 
-/** True when the space carries a roadmap or consent receipts. */
+/** True when the space carries a website form, roadmap or consent receipts. */
 export const hasSections = (body: Readonly<Record<string, unknown>>): boolean =>
-  body['roadmap'] !== undefined || body['consents'] !== undefined;
+  body['website'] !== undefined || body['roadmap'] !== undefined || body['consents'] !== undefined;
 
 const filled = (value: unknown): boolean => typeof value === 'string' && value.trim().length > 0;
 
@@ -104,12 +104,20 @@ export function hasBrandVoice(body: Readonly<Record<string, unknown>>): boolean 
   return someAnswers || (Array.isArray(unmapped) && unmapped.length > 0);
 }
 
-/** One client's sections: roadmap answers copied or kept, consent receipts copied or held. */
+/** Counts and a fixed reason for this client's website section. */
+export interface CopiedWebsite {
+  readonly answers: number;
+  readonly submission: boolean;
+  readonly reason: 'copied' | 'already_copied' | 'already_answered';
+}
+
+/** One client's sections, containing no copied answer text. */
 export interface CopiedSections {
   readonly clientId: string;
   readonly spaceCode: string;
   readonly roadmap: { readonly copied: number; readonly kept: number };
   readonly consents: { readonly copied: number; readonly already: number };
+  readonly website?: CopiedWebsite;
 }
 
 export interface SectionsReceipt {
@@ -121,6 +129,8 @@ export interface SectionsReceipt {
     readonly roadmapKept: number;
     readonly consentsCopied: number;
     readonly consentsAlready: number;
+    readonly websiteAnswers?: number;
+    readonly websiteSubmissions?: number;
     readonly skipped: number;
   };
 }
@@ -130,9 +140,11 @@ export class SectionsTally {
   readonly #copied: CopiedSections[] = [];
   readonly #skipped: SkippedSpace[] = [];
   #spaces = 0;
+  #websites = 0;
 
-  count(): void {
+  count(website = false): void {
     this.#spaces += 1;
+    if (website) this.#websites += 1;
   }
 
   copied(one: CopiedSections): void {
@@ -155,6 +167,12 @@ export class SectionsTally {
         roadmapKept: add((each) => each.roadmap.kept),
         consentsCopied: add((each) => each.consents.copied),
         consentsAlready: add((each) => each.consents.already),
+        ...(this.#websites === 0
+          ? {}
+          : {
+              websiteAnswers: add((each) => each.website?.answers ?? 0),
+              websiteSubmissions: add((each) => (each.website?.submission === true ? 1 : 0)),
+            }),
         skipped: this.#skipped.length,
       },
     };
@@ -162,7 +180,7 @@ export class SectionsTally {
 }
 
 /** The fields of a space's sections call, as the format names them. */
-const SECTION_FIELDS = ['clientId', 'spaceCode', 'roadmap', 'consents'] as const;
+const SECTION_FIELDS = ['clientId', 'spaceCode', 'roadmap', 'consents', 'website'] as const;
 
 const pair = <A extends string, B extends string>(
   value: unknown,
@@ -174,6 +192,15 @@ const pair = <A extends string, B extends string>(
   >;
   return { [a]: count(held[a]), [b]: count(held[b]) } as Record<A | B, number>;
 };
+
+/** Read only the website counts and the server's fixed reason. */
+function websiteCounts(value: unknown): CopiedWebsite | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const { answers, submission, reason } = value as Record<string, unknown>;
+  if (reason !== 'copied' && reason !== 'already_copied' && reason !== 'already_answered')
+    return undefined;
+  return { answers: count(answers), submission: submission === true, reason };
+}
 
 /**
  * What a space's brand voice answers did for its sections: copied (or, on a dry run, would
@@ -194,7 +221,7 @@ export async function sendSections(
   tally: SectionsTally,
 ): Promise<number> {
   if (!hasSections(body)) return 0;
-  tally.count();
+  tally.count(body['website'] !== undefined);
   const named = namedOf(body);
   if (brandVoice === 'stop') {
     tally.skipped({
@@ -214,11 +241,13 @@ export async function sendSections(
     return sent.exit;
   }
   const { detail } = sent;
+  const website = websiteCounts(detail['website']);
   tally.copied({
     clientId: String(detail['clientId']),
     spaceCode: String(detail['spaceCode']),
     roadmap: pair(detail['roadmap'], ['copied', 'kept']),
     consents: pair(detail['consents'], ['copied', 'already']),
+    ...(website === undefined ? {} : { website }),
   });
   return 0;
 }

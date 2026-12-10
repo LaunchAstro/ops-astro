@@ -4276,7 +4276,7 @@ submission, referenceCount }`: counts, never an answer.
   2, named by its fault alone. Running it on production is a switch-on step on
   Nathan's go, after the first-client gate.
 
-#### The space's other sections: the Scaling Roadmap and consent receipts
+#### The space's other sections: website, Scaling Roadmap and consent receipts
 
 A space may also carry the client's standalone Scaling Roadmap answers and the
 consent receipts the client's voice account recorded:
@@ -4361,6 +4361,59 @@ consents: { copied, already } }`: counts, never an answer or a receipt's
   `spaces`, `roadmapCopied`, `roadmapKept`, `consentsCopied`,
   `consentsAlready` and `skipped`. A skipped sections call counts toward the
   exit as a skipped space does.
+
+#### Website answers in the same sections call
+
+A space may also carry `website`. The CLI sends it with the space's other
+sections, after its brand voice answers and under the same continuation rule.
+A refused brand voice copy leaves the website section waiting with
+`BRAND_VOICE_NOT_COPIED`. The export format remains `ops-astro-voice-export-1`.
+
+```json
+{
+  "website": {
+    "version": "website-2026-11-30-v1",
+    "answers": { "q_website_code": { "main": "Draft answer", "followup": "", "note": "" } },
+    "submission": {
+      "submittedAt": "2026-12-01T03:04:05.000Z",
+      "answers": { "q_website_code": { "main": "Submitted answer", "followup": "", "note": "" } }
+    }
+  }
+}
+```
+
+Replace `q_website_code` with a question code from that released website
+form. `submission` is null when the source was never submitted. Its answer
+snapshot is separate from the current draft, so later edits do not rewrite
+what the client submitted. Either map may be empty, but both cannot be empty.
+Unknown keys, unrecognised versions, malformed answers and future or invalid
+submission dates are refused by field name. Every answer is checked against
+its complete map, independent of key order. These checks apply before any
+section writes, so a refused website section takes back the whole sections
+call. The copied snapshot need not meet today's submit readiness; a client's
+later normal submission still must.
+
+The client row stays locked through the copy. An existing website record is
+left untouched, even if the client cleared its answers. The counts-only
+applied detail adds `website: { answers, submission, reason }`, where `answers`
+is the number of draft answers copied and `submission` says whether the latest
+snapshot copied. `reason` is `copied`, `already_copied` or `already_answered`.
+An existing website does not stop fresh roadmap answers or consent receipts.
+A second apply copies nothing from the website and explains why, including a
+source with an empty draft and only a submitted snapshot.
+
+The CLI adds the same website detail per client and `websiteAnswers` and
+`websiteSubmissions` to its section totals when the file carries website data.
+A dry run gives the same planned counts and writes no client data. Every
+applied copy leaves the source file unchanged. Running this on production
+remains a separate operator switch-on step after the first-client gate.
+
+`questionnaire.get` with `form: "website_onboarding"` and `snapshots: true`
+reads the copied draft and the separate snapshot through the existing client
+permission. Its submission has `copiedFrom: "voice_app"`, `copiedAt` and the
+original `submittedAt`; a normal submission has null copy provenance. Website
+and brand voice submission lists remain separate. There is no new export
+command or permission.
 
 ### A client's login (C39-C)
 

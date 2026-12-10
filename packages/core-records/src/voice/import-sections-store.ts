@@ -1,27 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The voice app's other sections for one client copied onto it (`questionnaire.import` sent
-// with `roadmap` or `consents`): the standalone Scaling Roadmap's answers into the brand voice
-// questionnaire's Scaling Roadmap section, and the client's consent receipts kept read only as
-// history. The client row is locked first, `for update`, the lock every answer, submit, archive
-// and brand voice copy takes, so a copy and a client's own answer never cross. A client of
-// another business or an id naming nothing is NOT_FOUND, an archived client is refused.
-//
-// A roadmap answer is matched to its question by the question's source id, which the roadmap
-// and the questionnaire's Scaling Roadmap section share, and is copied only where the client
-// has no answer to that question: one the client has is kept, never overwritten, so a second
-// run copies nothing. Each answer is checked as the client's own would be; one refused answer
-// refuses the whole call and nothing is written. A source id naming no roadmap question is
-// refused naming `roadmap`, never the id, which is the file's text.
-//
-// A consent receipt is keyed by its revision in the voice app: one already copied for this
-// client is left as it is. Receipts are history only. Nothing here reads or writes the client's
-// AI permission, so a voice app "yes" to outside AI never switches model use on in Ops Astro.
-//
-// A dry run stops after the checks and the counts and writes nothing. Nothing here reads or
-// writes the voice app or the export it came from.
+// Copy a client's roadmap answers, consent receipts and website section under the client-row
+// lock shared by answer, submit and archive. Validate every section before any write.
+// Roadmap answers fill only unanswered questions; consent revisions copy once and remain
+// history, never AI permission. Website drafts and snapshots use website-import.ts.
+// Dry runs return counts without product writes. Source data and the export stay untouched.
 
 import { refuseCommand, type CommandRefusal } from '../register.ts';
+import {
+  prepareWebsiteImport,
+  writeWebsiteImport,
+  type WebsiteImportCounts,
+} from './website-import.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { writeRecordData } from '../records/data-write.ts';
 import { checkVoiceAnswer } from './check.ts';
@@ -34,6 +24,7 @@ import {
   keepChange,
   makeVoiceRecord,
   voiceRecordOf,
+  type VoiceRecord,
 } from './voice-records.ts';
 
 type Refused = { readonly ok: false; readonly refusal: CommandRefusal };
@@ -100,6 +91,7 @@ export interface VoiceSectionsImport {
   /** The roadmap's answers keyed by question source id; undefined when the call has none. */
   readonly roadmap: Readonly<Record<string, unknown>> | undefined;
   readonly consents: readonly VoiceConsentReceipt[];
+  readonly website?: unknown;
   /**
    * A dry run's question codes that the same space's brand voice answers fill, which the apply
    * writes first: counted as the client's answers, so the dry run counts what the apply does.
@@ -120,6 +112,7 @@ export type VoiceSectionsImported =
       readonly roadmap: { readonly copied: number; readonly kept: number };
       /** Consent receipts copied, and those an earlier copy already holds. */
       readonly consents: { readonly copied: number; readonly already: number };
+      readonly website?: WebsiteImportCounts;
     }
   | Refused;
 
@@ -211,6 +204,26 @@ async function insertReceipts(
   return inserted.length;
 }
 
+/** Write the checked roadmap answers and their field history in this transaction. */
+async function writeRoadmap(
+  tx: TenantQuery,
+  copy: VoiceSectionsImport,
+  held: VoiceRecord | undefined,
+  definition: VoiceDefinition,
+  write: Readonly<Record<string, VoiceAnswer>>,
+): Promise<{ readonly recordId: string; readonly revision: number }> {
+  const record = held ?? (await makeVoiceRecord(tx, copy.clientId, definition));
+  const written = await writeRecordData(tx, record.recordId, 'data = data || $3::text::jsonb', [
+    JSON.stringify(write),
+  ]);
+  if (written === undefined) throw new Error('importVoiceSections: the record was not written');
+  for (const code of written.changed) {
+    // oxlint-disable-next-line no-await-in-loop -- one change row per answer, in one transaction
+    await keepChange(tx, record, code, write[code], written.revision, copy);
+  }
+  return { recordId: record.recordId, revision: written.revision };
+}
+
 /** One client's roadmap answers and consent receipts copied, or checked only without `apply`. */
 export async function importVoiceSections(
   tx: TenantQuery,
@@ -230,33 +243,32 @@ export async function importVoiceSections(
     if (!planned.ok) return planned;
     ({ write, kept } = planned);
   }
+  const website = await prepareWebsiteImport(tx, copy.clientId, copy.website);
+  if (!website.ok) return website;
   const holding = await copiedRevisions(tx, copy.clientId);
   const fresh = copy.consents.filter((receipt) => !holding.has(receipt.revision));
   const codes = Object.keys(write);
   const counts = {
     roadmap: { copied: codes.length, kept },
     consents: { copied: fresh.length, already: copy.consents.length - fresh.length },
+    ...(website.plan === null ? {} : { website: website.plan.counts }),
   };
   if (!copy.apply) return { ok: true, recordId: null, revision: null, ...counts };
 
+  const websiteRecord =
+    website.plan === null
+      ? { recordId: null, revision: null }
+      : await writeWebsiteImport(tx, website.plan, copy);
   const copiedReceipts = await insertReceipts(tx, copy, fresh);
   const consents = {
     copied: copiedReceipts,
     already: copy.consents.length - copiedReceipts,
   };
   if (codes.length === 0 || definition === undefined) {
-    return { ok: true, recordId: null, revision: null, ...counts, consents };
+    return { ok: true, ...websiteRecord, ...counts, consents };
   }
-  const record = held ?? (await makeVoiceRecord(tx, copy.clientId, definition));
-  const written = await writeRecordData(tx, record.recordId, 'data = data || $3::text::jsonb', [
-    JSON.stringify(write),
-  ]);
-  if (written === undefined) throw new Error('importVoiceSections: the record was not written');
-  for (const code of written.changed) {
-    // oxlint-disable-next-line no-await-in-loop -- one change row per answer, in one transaction
-    await keepChange(tx, record, code, write[code], written.revision, copy);
-  }
-  return { ok: true, recordId: record.recordId, revision: written.revision, ...counts, consents };
+  const copiedRoadmap = await writeRoadmap(tx, copy, held, definition, write);
+  return { ok: true, ...copiedRoadmap, ...counts, consents };
 }
 
 /** The client's copied consent receipts, latest revision first; empty for none. */

@@ -23,6 +23,24 @@ const OK = { status: 200, code: 'ok' };
 const body = (clientId: string) => ({ clientId, spaceCode: 'race', website: websiteSection() });
 
 describe.skipIf(serverUrl === undefined)('website imports under concurrent writes', () => {
+  it('first imports in two businesses install and read only their own website records', async () => {
+    await bravoOwnerCopies();
+    const one = await freshClient('Website Alpha Installation');
+    const two = await freshClient('Website Bravo Installation', harness.world.bea.token, 'bravo');
+    const copied = await Promise.all([
+      importSpace(body(one.id), { apply: true }),
+      importSpace(body(two.id), { apply: true, token: harness.world.bea.token, key: 'bravo' }),
+    ]);
+    expect(copied.map((result) => outcome(result))).toEqual([OK, OK]);
+    expect(await websiteCounts(one.id)).toEqual({ records: 1, submissions: 1 });
+    expect(await websiteCounts(two.id)).toEqual({ records: 1, submissions: 1 });
+    const types = await harness.world.db.admin.execute<{ n: number }>(
+      "select count(*)::int as n from public.record_types where key = 'website_onboarding' and business_id = any($1::uuid[]) group by business_id",
+      [[harness.world.alpha, harness.world.bravo]],
+    );
+    expect(types.map((row) => row.n)).toEqual([1, 1]);
+  });
+
   it('a first client answer held open makes the import wait and its committed answer is never overwritten', async () => {
     const client = await freshClient('Website First Answer Race');
     const value = said('Made-up first answer');
@@ -67,23 +85,5 @@ describe.skipIf(serverUrl === undefined)('website imports under concurrent write
     );
     expect(answers.toSorted()).toEqual([0, 1]);
     expect(await websiteCounts(client.id)).toEqual({ records: 1, submissions: 1 });
-  });
-
-  it('first imports in two businesses install and read only their own website records', async () => {
-    await bravoOwnerCopies();
-    const one = await freshClient('Website Alpha Installation');
-    const two = await freshClient('Website Bravo Installation', harness.world.bea.token, 'bravo');
-    const copied = await Promise.all([
-      importSpace(body(one.id), { apply: true }),
-      importSpace(body(two.id), { apply: true, token: harness.world.bea.token, key: 'bravo' }),
-    ]);
-    expect(copied.map((result) => outcome(result))).toEqual([OK, OK]);
-    expect(await websiteCounts(one.id)).toEqual({ records: 1, submissions: 1 });
-    expect(await websiteCounts(two.id)).toEqual({ records: 1, submissions: 1 });
-    const types = await harness.world.db.admin.execute<{ n: number }>(
-      "select count(*)::int as n from public.record_types where key = 'website_onboarding' and business_id = any($1::uuid[]) group by business_id",
-      [[harness.world.alpha, harness.world.bravo]],
-    );
-    expect(types.map((row) => row.n)).toEqual([1, 1]);
   });
 });

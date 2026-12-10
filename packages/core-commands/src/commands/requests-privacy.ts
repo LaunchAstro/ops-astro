@@ -124,6 +124,7 @@ export type PrivacyRequest<E> =
       readonly submittedAt: unknown;
       readonly referenceCount: unknown;
       readonly apply?: unknown;
+      readonly website?: unknown;
       readonly roadmap?: unknown;
       readonly consents?: unknown;
       readonly brandVoiceCodes?: unknown;
