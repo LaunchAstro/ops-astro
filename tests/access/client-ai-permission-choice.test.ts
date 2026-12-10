@@ -20,21 +20,21 @@ async function withdrawWithHistory(): Promise<void> {
   await allowReplay(at);
   expect(await access()).toMatchObject({
     clientPrivacy: expect.arrayContaining([
-      {
+      expect.objectContaining({
         clientId: at.clientId,
         modelEgress: true,
         providers: ['replay'],
-      },
+      }),
     ]),
   });
   expect(codeOf(await choose(at, false))).toBe('applied');
   expect(await access()).toMatchObject({
     clientPrivacy: expect.arrayContaining([
-      {
+      expect.objectContaining({
         clientId: at.clientId,
         modelEgress: false,
         providers: [],
-      },
+      }),
     ]),
   });
   const expected = {

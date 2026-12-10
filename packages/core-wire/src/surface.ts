@@ -466,7 +466,8 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     authorisedOn: 'target',
     untargetedIdentifiers: ['clientId'],
   }),
-  read('client.ai_permission', 'questionnaire'),
+  // Staff follow client reach; the client's own login also needs questionnaire:read.
+  read('client.ai_permission', 'questionnaire', { authority: [] }),
 
   // Custody (C31). `custody:manage` for all three, never an agent (the key
   // catalogue: owner and administrators). The list is asked per row by the
