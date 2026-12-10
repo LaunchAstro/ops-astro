@@ -128,6 +128,22 @@ describe('C80 dns rebinding', () => {
     '::ffff:7f00:1',
     '64:ff9b::a9fe:a9fe',
     '2002:7f00:1::',
+    '100:0:0:1::',
+    '100:0:0:1::1',
+    '100:0:0:1:ffff:ffff:ffff:ffff',
+    '0100:0000:0000:0001:0000:0000:0000:0001',
+    '3fff::',
+    '3fff::1',
+    '3fff:fff:ffff:ffff:ffff:ffff:ffff:ffff',
+    '3FFF:0FFF:FFFF:FFFF:FFFF:FFFF:FFFF:FFFF',
+    '5f00::',
+    '5f00::1',
+    '5f00:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
+    '5F00:0000:0000:0000:0000:0000:0000:0001',
+    '1fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
+    '4000::',
+    '4000::1',
+    '8000::1',
   ])('denies %s', (address) => {
     expect(isDeniedAddress(address)).toBe(true);
   });
@@ -136,6 +152,30 @@ describe('C80 dns rebinding', () => {
     expect(isDeniedAddress(PUBLIC_V4)).toBe(false);
     expect(isDeniedAddress('2606:2800:21f:cb07:6820:80da:af6b:8b2c')).toBe(false);
   });
+
+  it.each([
+    '2000::',
+    '3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
+    '3fff:1000::',
+    '3fff:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
+  ])('keeps global unicast outside the denied prefixes available: %s', (address) => {
+    expect(isDeniedAddress(address)).toBe(false);
+  });
+
+  it.each(['100:0:0:1::1', '3fff::1', '5f00::1'])(
+    'refuses capture before connecting to non-global IPv6 %s',
+    async (address) => {
+      const transport = transportOf(() => html('<p>ok</p>'));
+      const result = await fencedFetch(ABOUT, {
+        pool: POOL,
+        resolve: resolverOf([address]),
+        transport,
+        kind: 'document',
+      });
+      expect(result).toMatchObject({ ok: false, code: 'CAPTURE_ADDRESS_DENIED' });
+      expect(transport.seen).toHaveLength(0);
+    },
+  );
 
   it('connects to the address it checked, and never asks DNS again for that hop', async () => {
     const resolve = resolverOf([PUBLIC_V4], ['127.0.0.1']);
