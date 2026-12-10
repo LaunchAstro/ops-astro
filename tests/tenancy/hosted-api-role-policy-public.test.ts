@@ -75,6 +75,23 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
 
     it.each([
       [
+        'an INSERT-only view whose WITH CHECK calls an invoker routine',
+        `${PLANT}; alter policy read_secret on R_s.carrier using (true);
+         create function R_s.hidden_read() returns boolean language sql
+           as 'select visible from public.R_secret limit 1';
+         create policy write_secret on R_s.carrier for insert to public
+           with check (R_s.hidden_read());
+         grant insert on R_s.carrier to R_view; grant insert on R_s.exposed to anon`,
+      ],
+      [
+        'a policy operator backed by an invoker routine',
+        `${PLANT}; create function R_s.hidden_compare(integer, integer) returns boolean language sql
+           as 'select visible from public.R_secret limit 1';
+         create operator R_s.=== (function = R_s.hidden_compare, leftarg = integer, rightarg = integer);
+         alter policy read_secret on R_s.carrier using (id operator(R_s.===) 1);
+         grant select on R_s.exposed to anon`,
+      ],
+      [
         'a policy calling an invoker routine under the view owner',
         `${PLANT}; create function R_s.hidden_read() returns boolean language sql
            as 'select visible from public.R_secret limit 1';
