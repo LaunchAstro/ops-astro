@@ -11,7 +11,7 @@
 // here, in the module both sides depend on, and the dispatch stays where the
 // exported surface check reads it from.
 
-import { commandMediaStore } from '../../../core-records/src/review/media-budget.ts';
+import { commandMediaStore } from '../../../core-records/src/index.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Carrier } from '../../../core-custody/src/index.ts';
 import {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { MediaStoreExpired } from '../../../core-records/src/review/media-budget.ts';
+import { MediaStoreExpired } from '../../../core-records/src/index.ts';
 import type { Handler } from './handler-types.ts';
-import type { MediaCommandName } from '../../../core-wire/src/surface-media-names.ts';
+import type { MediaCommandName } from '../../../core-wire/src/index.ts';
 import { refused } from './outcome.ts';
 import { REFUSALS } from './media-refusals.ts';
 

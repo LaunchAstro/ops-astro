@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { CustodyConfig } from '../../packages/core-custody/src/custody.ts';
-import { parseDestinations } from '../../packages/core-custody/src/egress.ts';
-import { custodyObjectStore } from '../../packages/core-custody/src/media-custody.ts';
-import { startMediaCustody } from '../../packages/core-custody/src/media-process.ts';
-import type { ObjectTransfers } from '../../packages/core-records/src/review/storage.ts';
+import {
+  parseDestinations,
+  custodyObjectStore,
+  startMediaCustody,
+  type CustodyConfig,
+} from '../../packages/core-custody/src/index.ts';
+import type { ObjectTransfers } from '../../packages/core-records/src/index.ts';
 
 export type MediaReadBack = ObjectTransfers['readBack'];
 export type MediaStoreSettings =
