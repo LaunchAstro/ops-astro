@@ -107,6 +107,20 @@ describe('the client card on the Clients panel', () => {
     expect(contacts?.compareDocumentPosition(kinds as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
+  it('the client’s tags sit under the facts, above the contacts', async () => {
+    const tags = [{ recordId: '7a3c1f0e-0000-4000-8000-0000000000a1', name: 'Dental' }];
+    const page = await openCard(
+      standIn({ record: () => recordAt(3, { ...MERIDIAN, tags }) }),
+      live,
+    );
+    const facts = page.find('[data-client-facts]');
+    const row = page.find('[data-client-tags]');
+    const contacts = page.find('[data-client-contacts]');
+    expect(textOf(page, '[data-client-tags] .chip--tag')).toContain('Dental');
+    expect(facts?.compareDocumentPosition(row as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(row?.compareDocumentPosition(contacts as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('More details shows the remaining facts; the Xero id shows only to billing:manage', async () => {
     const values = { ...MERIDIAN, xero: true, referral_partner: 'Northside GP' };
     const plain = await openCard(standIn({ record: () => recordAt(3, values) }), live);

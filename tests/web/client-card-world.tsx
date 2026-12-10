@@ -59,6 +59,7 @@ export function recordAt(revision: number, values: Readonly<Record<string, unkno
     },
     contacts: [],
     services: (values['services'] as { recordId: string; name: string }[] | undefined) ?? [],
+    tags: (values['tags'] as { recordId: string; name: string }[] | undefined) ?? [],
     brandVoiceRecordId: null,
   };
 }
