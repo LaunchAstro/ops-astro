@@ -242,9 +242,13 @@ function beforeRowRefusal(qualified: string, at: string | undefined, copy: boole
  * version on a live lineage. A step re-sent with a record stored is refused
  * by 20261003001115's own-task check before the tenancy check, so the copy is
  * a step with no record; the key is read from the JSON, so a prefix before
- * that migration, without the column, runs the same text.
+ * that migration, without the column, runs the same text. A client re-sent
+ * fires the trigger that makes its client record (20261208100000), so the
+ * copy is a client with no record stored, which every prefix's seed client is.
  */
 const OWN_ROW_FILTERS: Readonly<Record<string, string>> = {
+  'public.clients': `and not exists (select 1 from public.records r
+                                     where r.business_id = t.business_id and r.id = t.id)`,
   'public.proposal_versions': `and exists (select 1 from public.proposal_lineages l
                                    where l.business_id = t.business_id and l.id = t.lineage_id
                                      and l.state = 'live')`,
