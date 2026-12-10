@@ -263,11 +263,11 @@ begin
             from pg_constraint k join pg_class c on c.oid = k.conrelid
            where k.contype = 'f' and k.confrelid = w.rel
              and (k.confdeltype in ('c', 'n', 'd') or k.confupdtype in ('c', 'n', 'd'))) s),
-    -- A view changes the identity used to read its base relations unless it
+    -- A view changes the identity used to access its base relations unless it
     -- is security_invoker. Keep that identity through nested views, policy
     -- subqueries and inheritance. Policy invoker functions can hide reads in
     -- string bodies, so executing one counts as running with that identity.
-    reads(role, rel, runas) as (
+    accesses(role, rel, runas) as (
       select r.oid, c.oid, r.oid
         from pg_class c
         cross join lateral (
@@ -278,14 +278,15 @@ begin
         cross join lateral aclexplode(l.acl) a
         join pg_roles r on not r.rolsuper
           and (a.grantee = 0 or pg_has_role(r.oid, a.grantee, 'member'))
-       where c.relkind in ('r', 'p', 'v', 'm', 'f') and a.privilege_type = 'SELECT'
+       where c.relkind in ('r', 'p', 'v', 'm', 'f')
+         and a.privilege_type in ('SELECT', 'INSERT', 'UPDATE', 'DELETE')
          and c.relnamespace not in ('pg_catalog'::regnamespace, 'information_schema'::regnamespace)
       union
       select x.role, d.rel,
              case when c.relkind = 'v'
                         and not coalesce('security_invoker=true' = any (c.reloptions), false)
                   then c.relowner else x.runas end
-        from reads x join pg_class c on c.oid = x.rel
+        from accesses x join pg_class c on c.oid = x.rel
         cross join lateral (
           select d.refobjid as rel
             from pg_rewrite w join pg_depend d
@@ -359,12 +360,13 @@ begin
                            union all select p.typsubscript from pg_type p))
       union
       select x.role, null::oid, x.runas, x.rel::regclass::text, 'policy'
-        from reads x join pg_roles o on o.oid = x.runas
+        from accesses x join pg_roles o on o.oid = x.runas
        where not (o.rolsuper and not o.oid = any (mig))
          and exists (
            select 1 from pg_policy p join pg_depend d
              on d.classid = 'pg_policy'::regclass and d.objid = p.oid
-            where p.polrelid = x.rel and d.refclassid = 'pg_proc'::regclass)
+            where p.polrelid = x.rel
+              and d.refclassid in ('pg_proc'::regclass, 'pg_operator'::regclass, 'pg_type'::regclass))
       union
       select w.role, null::oid, w.runas, w.rel::regclass::text, 'cascade'
         from writes w join pg_roles o on o.oid = w.runas
@@ -449,7 +451,7 @@ begin
                 then format('%s may run %s, which runs as %s', r.rolname, runs.fn::regprocedure,
                             pg_get_userbyid(runs.owner))
                 when 'policy'
-                then format('%s reads %s with policy routines running as %s', r.rolname,
+                then format('%s accesses %s with policy routines running as %s', r.rolname,
                             runs.via, pg_get_userbyid(runs.owner))
                 when 'cascade'
                 then format('%s writes %s by a cascade, as %s', r.rolname, runs.via,

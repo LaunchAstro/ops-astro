@@ -110,6 +110,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('API-role routine gr
 
   it.each([
     ['the clean migrated catalogue', 'select 1'],
+    ['a non-superuser migrator', 'set local role R'],
     ['ordinary built-in public execution', 'select pg_catalog.now()'],
     [
       'a server-file grant with no callable definer or API membership',
