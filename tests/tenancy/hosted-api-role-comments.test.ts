@@ -24,6 +24,22 @@ const REFUSED_COMMENTS = [
     'a function comment',
     `create function public.R_note() returns int language sql as 'select 1'; comment on function public.R_note() is 'short-canary'`,
   ],
+  [
+    'a trigger comment',
+    `${TABLE}; create function public.R_trigger() returns trigger language plpgsql as 'begin return new; end';
+      create trigger R_trigger before insert on public.R_note for each row execute function public.R_trigger();
+      comment on trigger R_trigger on public.R_note is 'short-canary'`,
+  ],
+  [
+    'a policy comment',
+    `${TABLE}; create policy R_policy on public.R_note using (true);
+      comment on policy R_policy on public.R_note is 'short-canary'`,
+  ],
+  [
+    'a rule comment',
+    `${TABLE}; create rule R_rule as on insert to public.R_note do instead nothing;
+      comment on rule R_rule on public.R_note is 'short-canary'`,
+  ],
   ['a schema comment', `comment on schema public is 'short-canary'`],
   ['a changed approved view comment', `comment on view public.live_record_links is 'changed'`],
   [
