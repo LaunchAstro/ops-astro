@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A real questionnaire.get read holds its answers reply while another connection completes the answers and submits. The late submission is absent beside older progress, then appears with ready progress on the next read."
+}
