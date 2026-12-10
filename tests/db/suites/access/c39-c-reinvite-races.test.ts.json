@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C re-invite raced: a card edit or unlink against the same person's second accept in both orders, the second login's revoke against its accept in both orders, and the first login's late or lost provisioning answer after the second login was made, each on separate connections with the wait observed"
+}

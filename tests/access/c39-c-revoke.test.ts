@@ -117,12 +117,12 @@ describe.skipIf(noDatabase)("a client's login revoked", () => {
     ).toStrictEqual({ state: 'pending', revision: 1 });
   });
 
-  it('never gives the same person a second login: a later login goes to another contact', async () => {
+  it('never gives the same person a login again under the address their ended login holds', async () => {
     const at = await placed();
     const { token } = await invitedLogin(at);
     expect((await enrol(token)).status).toBe(200);
     expect(codeOf(await revoke(at.clientId))).toBe('applied');
-    expect(codeOf(await inviteLogin(c.admin, at))).toBe('NOT_FOUND');
+    expect(codeOf(await inviteLogin(c.admin, at))).toBe('LOGIN_HELD_ELSEWHERE');
     expect(
       await one('select count(*)::int as n from invitations where person_id = $1', [at.personId]),
     ).toStrictEqual({ n: 1 });
