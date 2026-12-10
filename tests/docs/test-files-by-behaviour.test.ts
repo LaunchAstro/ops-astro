@@ -19,7 +19,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync, Visitor, type ESTree } from 'vite';
+import { parseSync, Visitor } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { gitHistory } from '../support/git-history.ts';
 
@@ -105,7 +105,7 @@ function literalText(node: unknown): string | undefined {
  * the parsed calls: a string that only holds `it('...` is not a call.
  */
 function titles(file: string, text: string): { readonly line: number; readonly title: string }[] {
-  const program = parse(file, text) as unknown as Node;
+  const program = parse(file, text).program as unknown as Node;
   // `it`, `test`, `describe` and `suite`, under whatever name the file
   // imported them from vitest.
   const titled = new Set(UNIMPORTED);
@@ -161,12 +161,12 @@ const MODIFIERS: ReadonlySet<string> = new Set([
   'todo',
 ]);
 
-/** The parsed program; a file that does not parse fails the check rather than passing it. */
-function parse(file: string, text: string, parser = parseSync): ESTree.Program {
+/** A file that does not parse fails the check rather than passing it. */
+function parse(file: string, text: string, parser = parseSync): ReturnType<typeof parseSync> {
   const lang = file.endsWith('.tsx') ? 'tsx' : /\.[cm]?js$/u.test(file) ? 'js' : 'ts';
   const parsed = parser(file, text, { lang });
   if (parsed.errors.length > 0) throw new Error(`${file} does not parse`);
-  return parsed.program;
+  return parsed;
 }
 
 const testFiles = (): string[] =>
@@ -307,8 +307,7 @@ function importsOf(
   parser = parseSync,
 ): string[] {
   const found: string[] = [];
-  const add = (source: unknown): void => {
-    const spec = literalText(source);
+  const add = (spec: string | undefined): void => {
     if (spec === undefined) return;
     if (spec.startsWith('./') || spec.startsWith('../')) {
       found.push(normalize(join(dirname(file), spec)));
@@ -316,15 +315,22 @@ function importsOf(
       found.push(packages.get(spec) ?? spec);
     }
   };
-  // Follow syntax children, without enumerating every node's scalar and
-  // location fields across the whole tree. TypeScript module bodies and
-  // nested dynamic imports still participate.
+  const parsed = parse(file, text, parser);
+  const module = parsed.module;
+  // Most files need only the native import index, without materialising a
+  // whole syntax tree. The index omits empty re-exports and imports inside
+  // TypeScript modules. Any possible occurrence takes the full walk, as do
+  // dynamic imports whose string expression needs to be read.
+  if (module.dynamicImports.length === 0 && !/\b(?:export|module|namespace)\b/u.test(text)) {
+    for (const { moduleRequest } of module.staticImports) add(moduleRequest.value);
+    return found;
+  }
   new Visitor({
-    ImportDeclaration: (node) => add(node.source),
-    ExportAllDeclaration: (node) => add(node.source),
-    ExportNamedDeclaration: (node) => add(node.source),
-    ImportExpression: (node) => add(node.source),
-  }).visit(parse(file, text, parser));
+    ImportDeclaration: (node) => add(literalText(node.source)),
+    ExportAllDeclaration: (node) => add(literalText(node.source)),
+    ExportNamedDeclaration: (node) => add(literalText(node.source)),
+    ImportExpression: (node) => add(literalText(node.source)),
+  }).visit(parsed.program);
   return found;
 }
 
@@ -439,6 +445,7 @@ describe('product source holds what the product uses', () => {
       "export { a, b } from './exports.ts';",
       "import type { A } from './types.ts';",
       "declare module 'outer' { import { c } from './inner.ts'; }",
+      "namespace outer { import type { D } from './namespace.ts'; }",
       "const load = () => import('./' + 'lazy.ts');",
       'const template = () => import(`./template.ts`);',
       "export {} from './empty.ts';",
@@ -447,6 +454,7 @@ describe('product source holds what the product uses', () => {
       'apps/a/exports.ts',
       'apps/a/types.ts',
       'apps/a/inner.ts',
+      'apps/a/namespace.ts',
       'apps/a/lazy.ts',
       'apps/a/template.ts',
       'apps/a/empty.ts',
