@@ -46,3 +46,38 @@ export function gapOf(answer: Delivered): GapCode | null {
     return 'target_malformed_reply';
   }
 }
+
+/** Terminal acknowledgements belong to export, never retention's delete protocol. */
+export type TerminalCode = 'target_partial_rejection' | 'target_partial_warning';
+export type ExportGapCode = GapCode | TerminalCode;
+
+/** OTLP JSON uses camelCase only and ignores unknown fields, including snake_case aliases. */
+export function exportGapOf(answer: Delivered): ExportGapCode | null {
+  const gap = gapOf(answer);
+  if (gap !== null || !answer.ok) return gap;
+  const parsed = JSON.parse(answer.body) as Record<string, unknown>;
+  const partial = parsed['partialSuccess'];
+  if (partial === undefined || partial === null) return null;
+  if (typeof partial !== 'object' || Array.isArray(partial)) return 'target_malformed_reply';
+  const fields = partial as Record<string, unknown>;
+  const message = fields['errorMessage'];
+  if (message !== undefined && message !== null && typeof message !== 'string')
+    return 'target_malformed_reply';
+  const rejected = rejectionCount(fields['rejectedSpans']);
+  if (rejected === null) return 'target_malformed_reply';
+  return rejected > 0n ? 'target_partial_rejection' : 'target_partial_warning';
+}
+
+/** Int64 decimal strings avoid rounding; numeric counts must already be exact. */
+function rejectionCount(value: unknown): bigint | null {
+  if (value === undefined || value === null) return 0n;
+  if (typeof value === 'number')
+    return Number.isSafeInteger(value) && value >= 0 ? BigInt(value) : null;
+  if (typeof value !== 'string' || !/^(0|[1-9][0-9]{0,18})$/u.test(value)) return null;
+  const count = BigInt(value);
+  return count <= 9223372036854775807n ? count : null;
+}
+
+export function isTerminal(code: ExportGapCode | null): code is TerminalCode {
+  return code === 'target_partial_rejection' || code === 'target_partial_warning';
+}

@@ -21,7 +21,15 @@
 
 import { randomUUID } from 'node:crypto';
 import type { TenantQuery } from '../../core-records/src/index.ts';
-import { gapOf, type Deliver, type GapCode } from './trace-delivery.ts';
+import {
+  exportGapOf,
+  isTerminal,
+  type Deliver,
+  type GapCode,
+  type ExportGapCode,
+  type TerminalCode,
+} from './trace-delivery.ts';
+import { recordTerminal, TERMINAL_RECEIPT } from './trace-receipts.ts';
 import { letGo, release, renew, take, type Cursor } from './trace-lease.ts';
 import { owedSince } from './trace-owed.ts';
 import { derivedId, otlp, traceSpan } from './trace-span.ts';
@@ -40,7 +48,7 @@ export type ExportOutcome =
   | { readonly kind: 'idle' }
   | { readonly kind: 'held' }
   | { readonly kind: 'delivered'; readonly spans: number }
-  | { readonly kind: 'gap'; readonly code: GapCode; readonly spans: number };
+  | { readonly kind: 'gap'; readonly code: ExportGapCode; readonly spans: number };
 
 /** The most events one export reads, and the most owed events one body sends again. */
 export const TRACE_BATCH = 100;
@@ -49,7 +57,7 @@ export const TRACE_BATCH = 100;
 export const TRACE_WINDOW_DAYS = 30;
 
 type ExportRow = Row & MeasurementRow;
-type Pending = ExportRow & { readonly past: boolean };
+type Pending = ExportRow & { readonly past: boolean; readonly terminal: boolean };
 const EXPORT_CELLS = `${EVENT_CELLS}, ${MEASUREMENT_COLUMNS}`;
 
 /** The database side the exporter needs: one business's tenant transactions. */
@@ -66,7 +74,8 @@ export interface TraceDatabase {
  * has lost it stops, `held`. The events owed again
  * (`owedSince`) go first, in bodies of at most `TRACE_BATCH` in the cursor's
  * order, the batch's own events with the last; one refused body stops the
- * rest, and the next export sends them all again.
+ * rest. Terminal partial acknowledgements are receipted before another body;
+ * the next export sends only events without terminal receipts.
  *
  * The read takes only events whose writing transaction is below its
  * snapshot's horizon, in transaction order (0090): every transaction below
@@ -81,38 +90,37 @@ export async function exportOnce(
   deliver: Deliver,
 ): Promise<ExportOutcome> {
   const holder = randomUUID();
-  const read = await database.withBusiness(businessId, async (tx) => {
-    const cursor = await take(tx, holder);
-    if (cursor === null) return null;
-    const rows = await pending(tx, cursor);
-    if (rows.length === 0) await release(tx, holder);
-    for (const runId of new Set(rows.filter((row) => !row.past).map((row) => row.runId))) {
-      // eslint-disable-next-line no-await-in-loop -- one registration per run, in order
-      await registerTraceCopy(tx, runId);
-    }
-    const owed = await owedSince<ExportRow>(tx, EXPORT_CELLS, rows, cursor, TRACE_WINDOW_DAYS);
-    const fresh = rows.filter((row) => !row.past);
-    return { from: cursor, batch: rows, sent: bodiesOf(owed, fresh) };
-  });
+  const read = await database.withBusiness(businessId, async (tx) => await readBatch(tx, holder));
   if (read === null) return { kind: 'held' };
   const { from, batch, sent } = read;
   const last = batch.at(-1);
   if (last === undefined) return { kind: 'idle' };
-  const renewed = async (at: string | null): Promise<string | null> =>
-    await database.withBusiness(businessId, async (tx) => await renew(tx, holder, at));
   let { version } = from;
   let code: GapCode | null = null;
+  let terminal: TerminalCode | null = null;
   let spans = 0;
-  for (const body of sent) {
-    // eslint-disable-next-line no-await-in-loop -- the lease before each body
-    version = await renewed(version);
-    if (version === null) return { kind: 'held' };
-    spans += body.length;
-    // eslint-disable-next-line no-await-in-loop -- one body after another, in the cursor's order
-    code = await send(
-      deliver,
-      body.map((row) => spanOf(key, businessId, row)),
+  const before = async (): Promise<boolean> => {
+    version = await database.withBusiness(
+      businessId,
+      async (tx) => await renew(tx, holder, version),
     );
+    return version !== null;
+  };
+  const received = async (ack: TerminalCode, rows: readonly ExportRow[]): Promise<void> => {
+    await database.withBusiness(businessId, async (tx) => await recordTerminal(tx, ack, rows));
+    if (terminal !== 'target_partial_rejection') terminal = ack;
+  };
+  for (const body of sent) {
+    spans += body.length;
+    // eslint-disable-next-line no-await-in-loop -- each body's receipts commit before any later send
+    const result = await send(
+      body,
+      (rows) => deliver(otlp(rows.map((row) => spanOf(key, businessId, row)))),
+      before,
+      received,
+    );
+    if (result === 'held') return { kind: 'held' };
+    code = result;
     if (code !== null) break;
   }
   await database.withBusiness(businessId, async (tx) => {
@@ -120,7 +128,30 @@ export async function exportOnce(
     else await recordGap(tx, code, from, batch.length);
     await letGo(tx, holder, code);
   });
-  return code === null ? { kind: 'delivered', spans } : { kind: 'gap', code, spans };
+  const outcome = code ?? terminal;
+  return outcome === null ? { kind: 'delivered', spans } : { kind: 'gap', code: outcome, spans };
+}
+
+/** Take a consistent cursor batch, registering only runs with events still eligible to send. */
+async function readBatch(
+  tx: TenantQuery,
+  holder: string,
+): Promise<{
+  readonly from: Cursor;
+  readonly batch: readonly Pending[];
+  readonly sent: readonly (readonly ExportRow[])[];
+} | null> {
+  const cursor = await take(tx, holder);
+  if (cursor === null) return null;
+  const rows = await pending(tx, cursor);
+  if (rows.length === 0) await release(tx, holder);
+  const fresh = rows.filter((row) => !row.past && !row.terminal);
+  for (const runId of new Set(fresh.map((row) => row.runId))) {
+    // eslint-disable-next-line no-await-in-loop -- one registration per run, in order
+    await registerTraceCopy(tx, runId);
+  }
+  const owed = await owedSince<ExportRow>(tx, EXPORT_CELLS, fresh, cursor, TRACE_WINDOW_DAYS);
+  return { from: cursor, batch: rows, sent: bodiesOf(owed, fresh) };
 }
 
 /**
@@ -130,13 +161,22 @@ export async function exportOnce(
  * earliest span still leaves first.
  */
 async function send(
-  deliver: Deliver,
-  spans: readonly MeasuredTraceSpan[],
-): Promise<GapCode | null> {
-  const code = gapOf(await deliver(otlp(spans)));
-  if (code !== 'target_oversized_body' || spans.length <= TRACE_BATCH) return code;
-  const half = Math.ceil(spans.length / 2);
-  return (await send(deliver, spans.slice(0, half))) ?? (await send(deliver, spans.slice(half)));
+  rows: readonly ExportRow[],
+  deliver: (rows: readonly ExportRow[]) => ReturnType<Deliver>,
+  before: () => Promise<boolean>,
+  received: (code: TerminalCode, rows: readonly ExportRow[]) => Promise<void>,
+): Promise<GapCode | 'held' | null> {
+  if (!(await before())) return 'held';
+  const code = exportGapOf(await deliver(rows));
+  if (isTerminal(code)) {
+    await received(code, rows);
+    return null;
+  }
+  if (code !== 'target_oversized_body' || rows.length <= TRACE_BATCH) return code;
+  const half = Math.ceil(rows.length / 2);
+  const first = await send(rows.slice(0, half), deliver, before, received);
+  if (first !== null) return first;
+  return await send(rows.slice(half), deliver, before, received);
 }
 
 /** The owed events in bodies of `TRACE_BATCH`, the batch's own (up to `TRACE_BATCH` more) with the last; none when both are empty. */
@@ -155,13 +195,15 @@ function bodiesOf(
 /**
  * The batch after `from`, the cursor this export read: its gap, if it has one,
  * names the same. An event `past` the window is passed by the cursor, never
- * sent: retention would owe it a delete at once, and a confirmation covers only
+ * sent. Terminal receipted events also pass without another send or copy registration.
+ * Retention would owe an old event a delete at once, and a confirmation covers only
  * such events, so a step back that re-reads them brings no trace back.
  */
 async function pending(tx: TenantQuery, from: Cursor): Promise<readonly Pending[]> {
   return await tx.query<Pending>(
     `select ${EXPORT_CELLS},
-            ev.created_at < now() - make_interval(days => $5) as past
+            ev.created_at < now() - make_interval(days => $5) as past,
+            ${TERMINAL_RECEIPT} as terminal
        from public.run_events ev
       where ev.business_id = $1
         and ev.tx < pg_snapshot_xmin(pg_current_snapshot())

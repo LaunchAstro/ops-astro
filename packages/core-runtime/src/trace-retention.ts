@@ -37,6 +37,8 @@
 // The raw event copy is not this pass's: the bucket's lifecycle rule is its
 // whole deletion path (the pinned profile's `minio` command).
 
+import { TERMINAL_RECEIPT } from './trace-receipts.ts';
+
 import { randomUUID } from 'node:crypto';
 import type { TenantQuery } from '../../core-records/src/index.ts';
 import { gapOf, type GapCode } from './trace-delivery.ts';
@@ -259,6 +261,7 @@ async function sendAgain(
        select ev.run_id, ev.tx, ev.id from public.run_events ev
         where ev.business_id = $1 and ev.run_id = any($2::uuid[])
           and (ev.tx, ev.id) > ($3::xid8, $4::uuid)
+          and not ${TERMINAL_RECEIPT}
      ), back as (
        select p.tx, p.id from public.run_events p
         where p.business_id = $1
