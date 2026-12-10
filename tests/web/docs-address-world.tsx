@@ -18,8 +18,14 @@ export async function docsWorld(address = '/docs/', signedIn = true) {
   const sessions = new SessionStore(window.sessionStorage);
   if (signedIn) sessions.set({ businessKey: 'alpha', email: 'ada@example.test' });
   const reads: PageRead[] = [];
+  let expired = false;
   const own: typeof globalThis.fetch = async (input, init) => {
     const at = String(input);
+    if (expired && at.endsWith('/docs/tree'))
+      return Response.json(
+        { refused: true, code: 'AUTH_SESSION_EXPIRED', names: [], fixes: [] },
+        { status: 401 },
+      );
     if (at.startsWith('http://identity.invalid/token'))
       return Response.json({ access_token: 'made-up-provider-token' });
     if (at === '/api/session') return Response.json({ session: sessionIdFor('docs-reader') });
@@ -83,6 +89,14 @@ export async function docsWorld(address = '/docs/', signedIn = true) {
     },
     sessions,
     reads,
+    expire: async () => {
+      expired = true;
+      await act(async () => {
+        window.dispatchEvent(new Event('online'));
+      });
+      await settle();
+      expired = false;
+    },
     reload: async () => {
       await view.unmount();
       view = await mount(draw());

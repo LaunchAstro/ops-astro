@@ -62,6 +62,7 @@ it.each(['absent', 'open', 'closed'] as const)(
     if (dock !== 'absent') {
       await world.view.click('.dock__tab[data-panel="notes"]');
       await settle();
+      await world.view.click('[aria-label="Docs dock"] [data-page-id="one"]');
       if (dock === 'closed') await world.view.click('[aria-label="Close Docs"]');
     }
     await follow(world.view, '.rail__item[href="/projects/"]');
@@ -94,4 +95,59 @@ it('signing in as another person and going Back never reopens the previous perso
   expect(world.sessions.session?.email).toBe('bea@example.test');
   expect(world.view.text()).toContain('Choose a page.');
   expect(world.reads.slice(before)).toEqual([]);
+});
+
+it('another person signing in after expiry opens the bare held Docs address', async () => {
+  const world = await docsWorld('/docs/?page=one');
+  await world.expire();
+  expect(world.view.find('#signin-email')).not.toBeNull();
+  const before = world.reads.length;
+  await signIn(world.view, 'bea@example.test');
+  expect(world.sessions.session?.email).toBe('bea@example.test');
+  expect(window.location.pathname + window.location.search).toBe('/docs/');
+  expect(world.reads.slice(before)).toEqual([]);
+});
+
+it('Back into an untagged history entry clears its page query', async () => {
+  const world = await docsWorld('/docs/');
+  window.history.replaceState({ at: 0 }, '', '/docs/?page=one');
+  await follow(world.view, '.rail__item[href="/projects/"]');
+  const before = world.reads.length;
+  await back();
+  expect(window.location.search).toBe('');
+  expect(world.reads.slice(before)).toEqual([]);
+});
+
+it('reload on a history entry tagged for a previous owner clears its page query', async () => {
+  const world = await docsWorld('/docs/?page=one');
+  const before = world.reads.length;
+  world.sessions.set({ businessKey: 'bravo', email: 'ada@example.test' });
+  await world.reload();
+  expect(window.location.search).toBe('');
+  expect(world.reads.slice(before)).toEqual([]);
+});
+
+it('a same-owner step-up keeps the linked page on reload', async () => {
+  const world = await docsWorld('/docs/?page=one');
+  world.sessions.set({ businessKey: 'alpha', email: 'ada@example.test', sessionId: 'new-session' });
+  await world.reload();
+  expect(window.location.search).toBe('?page=one');
+  expect(world.view.find('article')?.textContent).toContain('alpha one');
+});
+
+it('choosing and reloading a page preserves the client query beside it', async () => {
+  const world = await docsWorld('/docs/?client=client-one&page=one');
+  await world.view.click('[data-page-id="two"]');
+  await settle();
+  expect(new URLSearchParams(window.location.search).get('client')).toBe('client-one');
+  expect(new URLSearchParams(window.location.search).get('page')).toBe('two');
+  await world.reload();
+  expect(world.view.find('article')?.textContent).toContain('alpha two');
+});
+
+it('the shared owner rule clears a Clients query on reload under another business', async () => {
+  const world = await docsWorld('/clients/?client=client-one');
+  world.sessions.set({ businessKey: 'bravo', email: 'ada@example.test' });
+  await world.reload();
+  expect(window.location.pathname + window.location.search).toBe('/clients/');
 });
