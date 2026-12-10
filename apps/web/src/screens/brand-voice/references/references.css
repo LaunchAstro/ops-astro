@@ -3,6 +3,12 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+.reference-files > h1 {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-title-tracking);
+  text-transform: var(--type-title-case);
+}
 .reference-files dd {
   white-space: pre-wrap;
 }
