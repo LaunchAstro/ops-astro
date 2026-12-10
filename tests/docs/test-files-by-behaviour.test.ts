@@ -439,7 +439,9 @@ describe('product source holds what the product uses', () => {
       'packages/ui/src/index.ts',
     ]);
   });
+});
 
+describe('product source holds what the product uses', () => {
   it('counts re-exports, type imports and nested dynamic imports in source order', () => {
     const source = [
       "export { a, b } from './exports.ts';",
