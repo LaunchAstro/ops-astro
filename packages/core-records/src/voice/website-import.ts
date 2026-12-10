@@ -74,7 +74,7 @@ function checkAnswers(
   return { ok: true, answers };
 }
 
-/** A calendar date and time accepted by Postgres, kept in UTC. */
+/** A real, non-future instant; retain its fractional precision for Postgres. */
 function instant(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
   const match =
@@ -86,7 +86,7 @@ function instant(value: unknown): string | undefined {
   const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
   if (year < 100 || month < 1 || month > 12 || day < 1 || day > lastDay) return undefined;
   const at = Date.parse(value);
-  return Number.isFinite(at) && at <= Date.now() ? new Date(at).toISOString() : undefined;
+  return Number.isFinite(at) && at <= Date.now() ? value : undefined;
 }
 
 function snapshot(
