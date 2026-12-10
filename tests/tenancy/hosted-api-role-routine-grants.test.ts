@@ -10,6 +10,8 @@ const CHECK = new URL(
   '../../migrations/20261209000000_api_roles_written_reach_check.sql',
   import.meta.url,
 );
+const EXTENSION = `create role R_platform nologin superuser;
+  set local role R_platform; create extension dblink with schema R_s; reset role`;
 const DEFINER = `create schema R_s; grant usage on schema R_s to public;
   create function R_s.f() returns int language sql security definer as 'select 1';
   alter function R_s.f() owner to R`;
@@ -71,19 +73,19 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('API-role routine gr
     ],
     [
       'an extension connection routine granted to an API role',
-      `create schema R_s; create extension dblink with schema R_s;
+      `create schema R_s; ${EXTENSION};
        grant usage on schema R_s to anon;
        grant execute on function R_s.dblink_connect_u(text) to anon`,
     ],
     [
       'an extension connection routine granted through membership',
-      `create schema R_s; create extension dblink with schema R_s;
+      `create schema R_s; ${EXTENSION};
        grant execute on function R_s.dblink_connect_u(text, text) to R;
        grant R to authenticated with inherit false, set true`,
     ],
     [
       'an extension connection routine granted to a callable definer owner',
-      `${DEFINER}; create extension dblink with schema R_s;
+      `${DEFINER}; ${EXTENSION};
        grant execute on function R_s.dblink_connect_u(text) to R`,
     ],
     [
@@ -107,10 +109,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('API-role routine gr
          as 'pg_read_binary_file_all';
        revoke all on function pg_catalog.R_read(text) from public`,
     ],
-    [
-      'an installed extension without an unsafe grant',
-      'create schema R_s; create extension dblink with schema R_s',
-    ],
+    ['an installed extension without an unsafe grant', `create schema R_s; ${EXTENSION}`],
   ])('preserves %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
   });
