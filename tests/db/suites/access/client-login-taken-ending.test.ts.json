@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A client login the provider refused as taken, its mapping already off, is ended by the revoke like any other, so its person is a contact again and can be given a login at another address; a taken answer after the revoke leaves the revoke's one ending"
+}
