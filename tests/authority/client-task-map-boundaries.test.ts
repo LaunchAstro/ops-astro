@@ -102,6 +102,8 @@ it.each(['map.view', 'map.frontier'] as const)(
     expect(isCommandRefusal(answer)).toBe(false);
     expect(JSON.stringify(answer)).toContain(own);
     expect(JSON.stringify(answer)).not.toContain(ticket);
+    if (read === 'map.view')
+      expect(answer).toMatchObject({ map: { outOfScope: [{ ticketId: null }] } });
     const exact = await enrol(w.db.app, w.alpha, 'exact map reader');
     await w.db.app.withBusiness(
       w.alpha,
@@ -110,6 +112,8 @@ it.each(['map.view', 'map.frontier'] as const)(
     const control = await executeRead(w.db.app, w.alpha, exact.presented, { read, recordId: map });
     expect(isCommandRefusal(control)).toBe(false);
     expect(JSON.stringify(control)).toContain(ticket);
+    if (read === 'map.view')
+      expect(control).toMatchObject({ map: { outOfScope: [{ ticketId: ticket }] } });
   },
 );
 
@@ -140,6 +144,7 @@ async function plantMapReadModels(map: string, ticket: string, own: string): Pro
      on conflict (business_id, map_id, ticket_id) do update set position = excluded.position`,
     [w.alpha, map, ticket, own],
   );
+  await w.db.admin.execute('update map_summaries set version = 1 where map_id = $1', [map]);
 }
 
 it('a client-readable task withholds an off-client blocker reached only through its map', async () => {

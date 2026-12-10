@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The map view (WF-1): a map task's sections, its tickets, Decisions so far
-// and its versions. Decisions so far is rendered here from the map's resolved
-// tickets in closing order, never stored on the map, so a decision lives once,
-// on its ticket (W2).
+// Map sections, tickets and versions (WF-1). Decisions so far comes from
+// resolved tickets in closing order, never a second copy on the map (W2).
 
 import {
   clientsReached,
@@ -124,6 +122,7 @@ async function readMapTickets(
   tx: TenantQuery,
   taskTypeId: string,
   mapId: string,
+  subjects: readonly Subject[],
 ): Promise<readonly TicketRow[]> {
   return await tx.query<TicketRow>(
     `select c.id, c.txt_1 as key, c.txt_4 as title, coalesce(c.data ->> 'type', 'task') as type,
@@ -139,15 +138,16 @@ async function readMapTickets(
                        where l.business_id = c.business_id and l.to_record_id = c.id
                          and l.link_type = 'blocks' and o.record_type_id = c.record_type_id
                          and o.uuid_4 = c.uuid_4 and o.deleted_at is null
-                         and coalesce(o.data ->> 'type', 'task') <> 'map'), '{}') as blocked_by
+                         and coalesce(o.data ->> 'type', 'task') <> 'map'
+                         and ${readableTaskCondition('o', 4)}), '{}') as blocked_by
        from public.records c
        left join public.records s on s.business_id = c.business_id and s.id = c.uuid_1
       where c.business_id = $1 and c.uuid_4 = $2 and c.record_type_id = $3
-        and c.deleted_at is null
+        and c.deleted_at is null and ${readableTaskCondition('c', 4)}
         -- A map filed under this one is a map of its own, outside this map's grant.
         and coalesce(c.data ->> 'type', 'task') <> 'map'
       order by c.num_2 nulls last, c.created_at, c.id`,
-    [tx.businessId, mapId, taskTypeId],
+    [tx.businessId, mapId, taskTypeId, ...readableTaskParams(subjects)],
   );
 }
 
@@ -199,21 +199,20 @@ export async function readMapView(
     [tx.businessId, mapId],
   );
   if (held.length === 0 || !(await stillReaches(tx, mapId, subjects))) return undefined;
-  // The components and versions as of the version read with the map, so a
-  // revision committed since is not mixed into this one. A linked ticket's id
-  // shows only while it is still a live non-map ticket of this map.
+  // Components and versions match the map version; ticket links must be live and readable.
   const components = await tx.query<ComponentRow>(
     `select c.id, c.kind, c.body, t.id as ticket_id
        from public.map_components c
        left join public.records t on t.business_id = c.business_id and t.id = c.ticket_id
         and t.uuid_4 = c.map_id and t.record_type_id = $4 and t.deleted_at is null
         and coalesce(t.data ->> 'type', 'task') <> 'map'
+        and ${readableTaskCondition('t', 5)}
       where c.business_id = $1 and c.map_id = $2 and c.created_version <= $3
         and (c.retired_version is null or c.retired_version > $3)
       order by c.kind, c.position`,
-    [tx.businessId, mapId, map.version ?? 0, taskTypeId],
+    [tx.businessId, mapId, map.version ?? 0, taskTypeId, ...readableTaskParams(subjects)],
   );
-  const tickets = await readMapTickets(tx, taskTypeId, mapId);
+  const tickets = await readMapTickets(tx, taskTypeId, mapId, subjects);
   const versions = await tx.query<VersionRow>(
     `select version, changed, actor_id, created_at from public.map_versions
       where business_id = $1 and map_id = $2 and version <= $3 order by version`,
@@ -233,6 +232,7 @@ export async function readMapFrontier(
   tx: TenantQuery,
   taskTypeId: string,
   mapId: string,
+  subjects: readonly Subject[],
 ): Promise<MapFrontierResult | undefined> {
   const frontier = await tx.query<{
     readonly id: string;
@@ -246,10 +246,13 @@ export async function readMapFrontier(
        left join public.map_frontier f on f.business_id = m.business_id and f.map_id = m.id
        left join public.records t on t.business_id = f.business_id and t.id = f.ticket_id
         and coalesce(t.data ->> 'type', 'task') <> 'map'
+        and t.uuid_4 = m.id and t.record_type_id = m.record_type_id and t.deleted_at is null
+        and ${readableTaskCondition('t', 4)}
       where m.business_id = $1 and m.id = $2 and m.record_type_id = $3
         and m.deleted_at is null and m.data ->> 'type' = 'map'
+        and ${readableTaskCondition('m', 4)}
       order by f.position`,
-    [tx.businessId, mapId, taskTypeId],
+    [tx.businessId, mapId, taskTypeId, ...readableTaskParams(subjects)],
   );
   if (frontier.length === 0) return undefined;
   const fog = await tx.query<{ readonly id: string; readonly body: string }>(
