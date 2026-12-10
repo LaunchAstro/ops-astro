@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "two connections creating the made-up guard event trigger before the first commits both finish with one enabled trigger"
+}
