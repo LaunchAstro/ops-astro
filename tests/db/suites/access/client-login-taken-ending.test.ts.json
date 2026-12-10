@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A client login the provider refused as taken is ended by the revoke like any other, first login or second: its person is a contact again, its bearer stays refused while the next login stands, and the endings loop settles it through the real adapter, banning our own user and never the address's holder"
+}

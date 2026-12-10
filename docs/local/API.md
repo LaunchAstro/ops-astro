@@ -4281,7 +4281,8 @@ invitationId, clientId, state: 'pending' }`. Refused: a client of another
   `NOT_FOUND` 404; nothing pending is `TRANSITION_NOT_PERMITTED`.
 - `client_login.revoke` takes `{ operationId, clientId }`: a pending
   invitation is revoked and its link dies; an accepted one's login ends as
-  `access.end` ends a person's access, answering `{ invitationId, clientId,
+  `access.end` ends a person's access (a login the provider refused as taken
+  is ended too, so its person is a contact again), answering `{ invitationId, clientId,
 state: 'ended', endingIds, grantsRevoked }`; the person's next request is
   `AUTH_ACCESS_ENDED`. Never held by the gate; an archived client's login can be
   ended.
