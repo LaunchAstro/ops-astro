@@ -97,6 +97,18 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('API-role routine gr
   });
 
   it.each([
+    'pg_read_server_files',
+    'pg_write_server_files',
+    'pg_execute_server_program',
+    'pg_read_all_data',
+    'pg_write_all_data',
+  ])('refuses a callable definer owner in %s', async (capability) => {
+    await expect(runCheck(db, `${DEFINER}; grant ${capability} to R`)).rejects.toThrow(
+      'an API role may reach public through a security definer routine',
+    );
+  });
+
+  it.each([
     ['the clean migrated catalogue', 'select 1'],
     ['ordinary built-in public execution', 'select pg_catalog.now()'],
     [
