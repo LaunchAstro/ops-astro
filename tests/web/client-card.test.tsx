@@ -98,13 +98,13 @@ describe('the client card on the Clients panel', () => {
     ).toEqual([]);
   });
 
-  it('the activity kind bar sits under the facts and above the contacts, as the mockup draws it', async () => {
+  it('the activity kind bar sits below the facts and the contacts', async () => {
     const page = await openCard(standIn({ record: () => recordAt(3, MERIDIAN) }), live);
     const facts = page.find('[data-client-facts]');
     const kinds = page.find('[data-activity-kinds]');
     const contacts = page.find('[data-client-contacts]');
-    expect(facts?.compareDocumentPosition(kinds as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(kinds?.compareDocumentPosition(contacts as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(facts?.compareDocumentPosition(contacts as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(contacts?.compareDocumentPosition(kinds as Node)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('More details shows the remaining facts; the Xero id shows only to billing:manage', async () => {

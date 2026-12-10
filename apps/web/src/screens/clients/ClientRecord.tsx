@@ -13,10 +13,10 @@
 // meanwhile is refused as stale and nothing is written; Cancel reads the
 // record again and shows theirs.
 //
-// Under the facts, the activity kinds, drawn and not pressable until the
-// activity log comes (R56), as the mockup draws them above the people; then
-// its contacts (`contacts/ClientContacts.tsx`), as `record.get` lists them,
-// and its services (`services/ClientServices.tsx`), with the business's services from
+// Under the facts, its contacts (`contacts/ClientContacts.tsx`), as
+// `record.get` lists them; below them the activity kinds, drawn and not
+// pressable until the activity log comes (R56); and its services
+// (`services/ClientServices.tsx`), with the business's services from
 // `service.list` to pick from. Their writes go through this view's operations
 // client, and an applied one reads the record (and the services) again.
 // Below them, the client's brand voice, read only (`brand-voice-section.tsx`),
@@ -155,7 +155,7 @@ function Facts(props: BodyProps): ReactElement {
   );
 }
 
-/** The card, the activity kinds, its contacts, login, services and brand voice. */
+/** The card, its contacts, the activity kinds, login, services and brand voice. */
 function RecordBody(props: BodyProps): ReactElement {
   const { record, client } = props;
   return (
@@ -165,7 +165,6 @@ function RecordBody(props: BodyProps): ReactElement {
       ) : null}
       {/* A new revision starts the boxes afresh from what was saved. */}
       <Facts key={`${String(record.revision)} ${String(props.editing)}`} {...props} />
-      <ActivityKinds />
       <ClientContacts
         clientId={record.recordId}
         contacts={props.contacts}
@@ -174,6 +173,7 @@ function RecordBody(props: BodyProps): ReactElement {
         newOperationId={() => client.newOperationId()}
         onChanged={props.onReload}
       />
+      <ActivityKinds />
       <ClientLogin
         client={client}
         grantKey={props.grantKey}
