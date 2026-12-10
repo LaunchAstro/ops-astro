@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "On a migrated hosted-shaped database, catalogue and extension grants cannot give API roles server-file or superuser connection access directly or through definer owners; clean built-ins and unrelated private grants remain usable."
+}
