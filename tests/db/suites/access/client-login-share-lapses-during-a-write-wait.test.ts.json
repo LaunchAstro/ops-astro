@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "a client login's read share that lapses while its submit waits on the client row is refused at the envelope's last ask of standing, judged at that statement's time, and the submit keeps no submission, operation or applied event; a share that outlasts the commit lets the same schedule apply"
+}
