@@ -46,8 +46,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('the on_behalf_of ba
   // A field's origin never changes once written (field_defs_immutable), so a
   // row of another origin is planted whole: read, deleted and inserted again.
   const plantWithOrigin = async (origin: 'core' | 'preset'): Promise<void> => {
-    const [planted] = await db.admin.execute<{ row: string }>(
-      `select to_jsonb(f)::text as row from public.field_defs f
+    const [planted] = await db.admin.execute<{ row: Record<string, unknown> }>(
+      `select to_jsonb(f) as row from public.field_defs f
         where record_type_id = $1 and key = 'on_behalf_of'`,
       [commentTypeId],
     );
@@ -59,6 +59,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('the on_behalf_of ba
       `insert into public.field_defs
        select * from jsonb_populate_record(null::public.field_defs,
                                            $1::jsonb || jsonb_build_object('origin', $2::text))`,
+      // The driver encodes a jsonb parameter itself: the row goes as it came.
       [planted?.row, origin],
     );
   };
