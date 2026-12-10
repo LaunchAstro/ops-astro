@@ -4,7 +4,8 @@
 // Forced schedules between letting an ended client login's address go and the
 // invitations that read the address's hold. A re-invite never waits on the
 // release: until the release's own transaction commits the mapping off it is
-// refused, and after it is applied. Once let go, the address is one
+// refused, and after it is applied. An ending reopened while the release waits
+// for the mapping's row is seen once the row is taken. Once let go, the address is one
 // business's to give again: two businesses inviting it at once take the
 // address's lock in turn, the first is pending and the second refused, in
 // either order, and the business that did not win stays refused while the
@@ -97,6 +98,35 @@ describe.skipIf(noDatabase)("the holds on an ended client login's address, raced
       await held.release();
       expect(await within(releasing, 'the release')).toMatchObject({ settled: 1, faults: 0 });
     });
+    expect(await mappingOf(first.login_id)).toEqual({ active: false });
+    expect(codeOf(await inviteLogin(c.admin, at))).toBe('applied');
+  });
+
+  it('an ending reopened while the release waits on the mapping row keeps the mapping until a later pass', async () => {
+    const at = await placed();
+    const first = await endedAndSettled(at);
+    const held = await holding(
+      at.business,
+      'select 1 from person_logins where business_id = $1 and login_id = $2 for update',
+      [at.business, first.login_id],
+    );
+    await twoConnections(async (own) => {
+      const releasing = releaseEndedAddresses(own, at.business as BusinessId, provider().provider, {
+        lockWaitMs: 20_000,
+      });
+      await until('row', 1, 'the release waits on the mapping row');
+      // As a late made answer reopens it, committed while the release waits.
+      await w.db.admin.execute(
+        `update access_endings set sessions_ended_at = null, login_deactivated_at = null
+          where login_id = $1`,
+        [first.login_id],
+      );
+      await held.release();
+      expect(await within(releasing, 'the release')).toMatchObject({ settled: 0, faults: 0 });
+    });
+    expect(await mappingOf(first.login_id)).toEqual({ active: true });
+    expect(codeOf(await inviteLogin(c.admin, at))).toBe('LOGIN_HELD_ELSEWHERE');
+    await pass();
     expect(await mappingOf(first.login_id)).toEqual({ active: false });
     expect(codeOf(await inviteLogin(c.admin, at))).toBe('applied');
   });
