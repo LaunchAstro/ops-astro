@@ -136,7 +136,9 @@ export function App(props: AppProps): ReactElement {
   };
 
   // The money step-up and signing in again (C59): `use-step-ups.ts`.
-  const { stepUp, signInAgain } = useStepUps(props, session, sessionRef, setSession, client);
+  const route = { apiOrigin: props.apiOrigin, fetch: props.fetch };
+  const kept = { session, sessionRef, setSession };
+  const { stepUp, signInAgain } = useStepUps(props, kept, client, route);
   // A renewable sign-in is renewed while used, warned before its idle end, and ended by the server.
   const idleWarning = useRenewal(session, props, (from, refusal) => {
     endedRef.current(from, refusal);

@@ -128,7 +128,7 @@ export const NOT_SIGNED_IN = 'Invalid login credentials';
 
 /** The cookie trade, typed: a usable cookie id, a refusal, or no usable answer. */
 export type Trade =
-  | { readonly answer: 'issued'; readonly sessionId: string; readonly renewable: boolean }
+  | { readonly answer: 'issued'; readonly sessionId: string; readonly renewable?: true }
   | { readonly answer: 'refused' | 'unavailable' };
 
 /** A session id as the API makes one (`sessionIdOf`). */
@@ -173,7 +173,7 @@ async function tradeTyped(route: ApiRoute, token: string, renew?: RenewAsk): Pro
     renewable?: unknown;
   };
   return typeof sessionId === 'string' && SESSION_ID.test(sessionId)
-    ? { answer: 'issued', sessionId, renewable: renewable === true }
+    ? { answer: 'issued', sessionId, ...(renewable === true ? { renewable } : {}) }
     : { answer: 'unavailable' };
 }
 

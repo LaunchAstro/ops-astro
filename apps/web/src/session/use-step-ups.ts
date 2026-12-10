@@ -10,6 +10,7 @@
 
 import type { MutableRefObject } from 'react';
 import type { OperationsClient } from '../operations/client.ts';
+import type { ApiRoute } from './sign-in.ts';
 import type { AppProps } from '../app-props.ts';
 import { signInAgainSession } from './sign-in-again.ts';
 import { stepUpSession, type StepUpResult } from './step-up.ts';
@@ -17,12 +18,16 @@ import { sessionGeneration, type Session } from './token.ts';
 
 export function useStepUps(
   props: AppProps,
-  session: Session | null,
-  sessionRef: MutableRefObject<Session | null>,
-  setSession: (next: Session) => void,
+  held: {
+    readonly session: Session | null;
+    readonly sessionRef: MutableRefObject<Session | null>;
+    readonly setSession: (next: Session) => void;
+  },
   client: OperationsClient,
+  /** App's route to the API: this module holds no network primitive of its own. */
+  route: ApiRoute,
 ) {
-  const route = { apiOrigin: props.apiOrigin, fetch: props.fetch };
+  const { session, sessionRef, setSession } = held;
   const heldFrom = (from: Session) => {
     const generation = sessionGeneration();
     const { renewable, ...rest } = from;
