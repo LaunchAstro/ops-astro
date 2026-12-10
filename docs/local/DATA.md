@@ -1009,6 +1009,21 @@ every row before it, and every insert naming none, is a brand voice submission.
 A website submit writes a `website_onboarding` row under the same client row
 lock.
 
+A client's consent receipts copied from the voice app (migration
+`20261210051710_client_voice_consents`) are one `client_voice_consents` row
+per voice receipt and client, keyed by its revision in the voice app
+(`client_voice_consents_receipt_key`), so copying it again writes nothing:
+the notice version, the terms agreed and privacy acknowledged, the AI choice
+made there (`allow_external_ai`), when it was accepted and recorded there, the
+privacy notice's and terms' versions, sources and digests, and who copied it,
+under which operation and when. The voice account's own id is not copied. The
+rows are history only: nothing reads `allow_external_ai` as the client's model
+use, which stays `clients.model_egress`. The application role holds `select`
+and `insert` only; the key to the client cascades, so erasing a client takes
+its receipts. The standalone Scaling Roadmap's answers are not a table of
+their own: `questionnaire.import` writes them as the client's answers to the
+brand voice questionnaire's Scaling Roadmap section.
+
 ## Access endings (0056, C58)
 
 `access_endings` holds one row per login of a person whose access was ended

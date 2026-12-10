@@ -148,6 +148,11 @@ export interface QuestionnaireGetResult {
     readonly earlier: readonly VoiceEarlierView[];
     /** Voice app answers copied with no question here: read only, empty for none. */
     readonly unmapped: readonly VoiceUnmappedView[];
+    /**
+     * The client's consent receipts copied from the voice app, latest revision first: history
+     * only, never the client's AI permission here. Empty for none.
+     */
+    readonly consentHistory: readonly VoiceConsentView[];
   };
 }
 
@@ -170,6 +175,27 @@ export interface VoiceSubmissionView {
   readonly copiedAt: string | null;
   /** The answers as they stood at the submit, only when the read sends `snapshots: true`. */
   readonly answers?: Readonly<Record<string, VoiceAnswerView>>;
+}
+
+/** A consent receipt the client's voice account recorded, copied read only. */
+export interface VoiceConsentView {
+  /** The receipt's revision in the voice app. */
+  readonly revision: number;
+  readonly noticeVersion: string;
+  readonly termsAgreed: boolean;
+  readonly privacyAcknowledged: boolean;
+  /** The AI choice made in the voice app. */
+  readonly allowExternalAi: boolean;
+  readonly acceptedAt: string;
+  readonly recordedAt: string;
+  readonly privacyVersion: string;
+  readonly privacySourceUrl: string;
+  readonly privacySourceSha256: string;
+  readonly termsSourceUrl: string;
+  readonly termsPolicyId: string;
+  readonly termsSnapshotSha256: string;
+  readonly copiedFrom: 'voice_app';
+  readonly copiedAt: string;
 }
 
 /** A voice app answer copied with no question here: its old code, its question and the answer. */

@@ -6,8 +6,9 @@
 // another business or an id naming nothing is NOT_FOUND, an archived client is refused, and a
 // client that already has a brand voice record is refused, so a copy never overwrites and a
 // second run copies nothing. The refusal says which: copied by an earlier run, when any field of
-// the client's records was written under an operation of this command by the same actor
-// (`copiedEarlier`), or answered here. So a run sent again after an answer was lost on the way
+// the client's records was written under an operation of this command that copied brand voice
+// answers, by the same actor (`copiedEarlier`), or answered here. A roadmap copied by the
+// command's sections call before any brand voice answers counts as answered here. So a run sent again after an answer was lost on the way
 // back tells its operator the space is already across. Every answer is checked
 // against the current questionnaire with the space's other answers, as an answer is when the
 // client gives it; one refused answer refuses the whole space and writes nothing. A key naming
@@ -163,11 +164,13 @@ async function keepChanges(
 }
 
 /**
- * Whether an earlier `questionnaire.import` wrote any field of these records: a field change
- * kept under an operation registered for this command, by the actor who made the change. The
- * operation register is keyed per business and actor, so another person's operation under the
- * same id never counts. An import always writes at least one field, so every applied copy leaves
- * this mark, with or without a submission or unmapped answers.
+ * Whether an earlier `questionnaire.import` copied brand voice answers onto these records: a
+ * field change kept under an operation registered for this command, by the actor who made the
+ * change, whose kept result counts copied answers. The operation register is keyed per business
+ * and actor, so another person's operation under the same id never counts. A brand voice copy
+ * always writes at least one field, so every applied copy leaves this mark, with or without a
+ * submission or unmapped answers; a sections call's result counts no answers, so a roadmap it
+ * copied never does.
  */
 async function copiedEarlier(tx: TenantQuery, recordIds: readonly string[]): Promise<boolean> {
   const [row] = await tx.query<{ readonly copied: boolean }>(
@@ -178,6 +181,7 @@ async function copiedEarlier(tx: TenantQuery, recordIds: readonly string[]): Pro
            on o.business_id = c.business_id and o.actor_id = c.actor_id
           and o.operation_id = c.operation_id
         where c.business_id = $1 and c.record_id = any($2::uuid[]) and o.command = $3
+          and o.result -> 'detail' -> 'answers' is not null
      ) as copied`,
     [tx.businessId, recordIds, VOICE_IMPORT_OPERATION],
   );
@@ -233,3 +237,5 @@ export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Prom
   }
   return { ok: true, recordId: record.recordId, revision: written.revision, ...counts };
 }
+
+export * from './import-sections-store.ts';

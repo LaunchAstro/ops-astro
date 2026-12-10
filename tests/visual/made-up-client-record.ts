@@ -102,6 +102,7 @@ const HARBOUR_VOICE: QuestionnaireGetResult = {
     ],
     earlier: [],
     unmapped: [],
+    consentHistory: [],
     history: {
       q_9b3091711feb: [
         { from: null, to: said('Harbour Physio'), by: 'Mia Park', byKind: 'person', at: AT },
