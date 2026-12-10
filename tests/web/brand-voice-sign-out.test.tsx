@@ -8,6 +8,7 @@ import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { SESSION_HEADER, SESSION_PATH } from '../../packages/core-wire/src/index.ts';
 import { CLIENT_READS } from '../visual/made-up-client-record.ts';
+import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
 import { mount, settle } from '../surfaces/mount.tsx';
 
 const CLIENT = CLIENT_READS['questionnaire.get'].questionnaire.clientId;
@@ -20,8 +21,18 @@ async function open() {
   sessions.set({ businessKey: 'alpha', email: 'first@example.test', sessionId: 'old-session' });
   const sent: { path: string; session: string | null; localSession: boolean }[] = [];
   let finish: (() => void) | undefined;
-  const fetch: typeof globalThis.fetch = async (input, init) => {
+  let cookie = 'old-session';
+  const own: typeof globalThis.fetch = async (input, init) => {
     const path = String(input);
+    if (path.endsWith('/token?grant_type=password'))
+      return json({ access_token: 'ops-astro-test-only-new-session' });
+    if (path === SESSION_PATH) {
+      cookie = sessionIdFor('new-session');
+      return json({ ok: true, session: cookie });
+    }
+    if (path === `${SESSION_PATH}/end` && new Headers(init?.headers).get(SESSION_HEADER) === cookie)
+      cookie = '';
+
     if (path.endsWith('/questionnaire/get')) return json(CLIENT_READS['questionnaire.get']);
     if (path.endsWith('/session/capabilities'))
       return json({ grants: [{ collection: 'questionnaire', action: 'write' }] });
@@ -43,6 +54,7 @@ async function open() {
     }
     return json({ ok: true });
   };
+  const { fetch } = signInStandIn(own, { 'second@example.test': 'alpha' });
   function Page() {
     const [path, navigate] = useState(`/portal/${CLIENT}/brand-voice/`);
     return (
@@ -62,7 +74,7 @@ async function open() {
   await settle();
   await page.click(SECTION);
   await page.click('.who__trigger');
-  return { page, sessions, sent, finish: () => finish?.() };
+  return { page, sessions, sent, finish: () => finish?.(), cookie: () => cookie };
 }
 
 afterEach(() => {
@@ -139,5 +151,26 @@ it('revocation followed by a click before the next render cannot take pending wr
     button.click();
   });
   expect(on.sent.some((call) => call.path.endsWith('/questionnaire/answer'))).toBe(false);
+  await on.page.unmount();
+});
+
+it('a new login during the drain keeps its own cookie and session after the old save answers', async () => {
+  vi.useFakeTimers();
+  const on = await open();
+  await on.page.type(BOX, 'Old answer');
+  await on.page.click('.who__menu button[role="menuitem"]');
+  expect(on.sent.map((call) => call.path)).toEqual(['/api/b/alpha/questionnaire/answer']);
+  await on.page.type('#signin-email', 'second@example.test');
+  await on.page.type('#signin-password', 'password');
+  await on.page.click('form.signin__form button[type="submit"]');
+  await settle();
+  expect(on.sessions.session?.email).toBe('second@example.test');
+  expect(on.cookie()).toBe(sessionIdFor('new-session'));
+  await act(async () => {
+    on.finish();
+  });
+  expect(on.sessions.session?.email).toBe('second@example.test');
+  expect(on.cookie()).toBe(sessionIdFor('new-session'));
+  expect(on.sent.every((call) => call.session === 'old-session')).toBe(true);
   await on.page.unmount();
 });
