@@ -561,14 +561,6 @@ describe.skipIf(serverUrl === undefined)(
 // #2689, the director's watch on #2679: a set racing a privacy erasure of the same client record
 // (PRIVACY-RUNBOOK, Erasure, step 2) is never a raw 23503, in either order.
 
-/** The runbook's record erasure as written: the application's connection, the record locked first. */
-const ERASE_RECORD = [
-  'select 1 from public.records where business_id = $1 and id = $2 for update',
-  'delete from public.record_unique_values where business_id = $1 and record_id = $2',
-  'delete from public.record_links where business_id = $1 and (from_record_id = $2 or to_record_id = $2)',
-  'delete from public.records where business_id = $1 and id = $2',
-];
-
 interface Erasure {
   /** The erasure's backend, once its transaction has begun. */
   readonly pid: Promise<number>;
@@ -580,6 +572,7 @@ interface Erasure {
   readonly outcome: Promise<string>;
 }
 
+/** The runbook's record erasure as written: the application's connection, the record locked first. */
 function erase(db: Database, recordId: string): Erasure {
   const began = latch<number>();
   const parked = latch();
@@ -588,10 +581,19 @@ function erase(db: Database, recordId: string): Erasure {
     .withBusiness(harness.world.alpha, async (tx) => {
       const [me] = await tx.query<{ readonly pid: number }>('select pg_backend_pid() as pid');
       began.open(Number(me?.pid));
-      for (const sql of ERASE_RECORD) {
-        // oxlint-disable-next-line no-await-in-loop -- the runbook's steps, in order
-        await tx.query(sql, [tx.businessId, recordId]);
-      }
+      await tx.query('select 1 from public.records where business_id = $1 and id = $2 for update', [
+        tx.businessId,
+        recordId,
+      ]);
+      await tx.query(
+        'delete from public.record_unique_values where business_id = $1 and record_id = $2',
+        [tx.businessId, recordId],
+      );
+      await tx.query('select public.delete_record_links($1::uuid[])', [[recordId]]);
+      await tx.query('delete from public.records where business_id = $1 and id = $2', [
+        tx.businessId,
+        recordId,
+      ]);
       parked.open();
       await go.promise;
     })
