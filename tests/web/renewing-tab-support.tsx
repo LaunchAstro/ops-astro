@@ -3,9 +3,11 @@
 // A stand-in API that renews a sign-in as the server does: the trade that
 // asks to renew answers a renewable session with its token's end and its
 // idle end, and the renewal records the input the page reports, ends the
-// session once 8 hours pass with none, and answers the new ends. Everything
-// else goes to the session-end harness's stand-in, whose business calls are
-// refused once the session has ended. Times are the page's clock (faked by
+// session once 8 hours pass with none, and answers the new ends. A business
+// call made with a token past its end is refused `AUTH_SESSION_EXPIRED`, as
+// the door refuses it, and the session goes on. Everything else goes to the
+// session-end harness's stand-in, whose business calls are refused once the
+// session has ended. Times are the page's clock (faked by
 // the cases), in whole seconds as the API answers them.
 
 import { act } from 'react';
@@ -37,6 +39,8 @@ type Options = { readonly renews?: boolean; readonly code?: boolean };
 type Inner = ReturnType<typeof server>;
 interface State {
   activeAt: number;
+  /** When the token the tab holds runs out. */
+  tokenEndsAt: number;
   ended: boolean;
   down: boolean;
   coded: boolean;
@@ -44,10 +48,11 @@ interface State {
 
 const expired = (): Response =>
   json({ refused: true, code: 'AUTH_SESSION_EXPIRED', names: [], fixes: [] }, 401);
-const endsOf = (state: State) => ({
-  expiresAt: seconds() + TOKEN_SECONDS,
-  idleEndsAt: state.activeAt + IDLE_SECONDS,
-});
+/** A new token handed to the tab: its end and the idle end. */
+function endsOf(state: State) {
+  state.tokenEndsAt = seconds() + TOKEN_SECONDS;
+  return { expiresAt: state.tokenEndsAt, idleEndsAt: state.activeAt + IDLE_SECONDS };
+}
 
 /** The renewal as the server judges it: ended once idle, the input recorded, the new ends. */
 function renewal(state: State, inner: Inner, body: Record<string, unknown>): Response {
@@ -94,7 +99,13 @@ async function signingIn(
 export function renewingServer(options: Options = {}) {
   const inner = server();
   const sent: Sent[] = [];
-  const state: State = { activeAt: seconds(), ended: false, down: false, coded: false };
+  const state: State = {
+    activeAt: seconds(),
+    tokenEndsAt: seconds() + TOKEN_SECONDS,
+    ended: false,
+    down: false,
+    coded: false,
+  };
   const answer = async (to: string, init: RequestInit | undefined): Promise<Response> => {
     const raw = typeof init?.body === 'string' ? init.body : '{}';
     const body = JSON.parse(raw === '' ? '{}' : raw) as Record<string, unknown>;
@@ -104,6 +115,9 @@ export function renewingServer(options: Options = {}) {
     if (to.endsWith('/account/sessions/renew/end')) return json({ ok: true });
     if (to.endsWith('/account/sessions/sign-out')) return json({ ok: true });
     if (to.endsWith('/account/sessions/renew')) return renewal(state, inner, body);
+    if (to.startsWith('/api/b/') && !state.ended && seconds() >= state.tokenEndsAt) {
+      return expired();
+    }
     return await inner.fetch(to, init);
   };
   const fetch: typeof globalThis.fetch = (url, init) => answer(String(url), init);
