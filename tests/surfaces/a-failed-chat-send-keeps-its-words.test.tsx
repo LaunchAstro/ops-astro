@@ -79,6 +79,12 @@ const composer = (m: Mounted): string =>
   (m.find('.tmc__conv .composer input') as HTMLInputElement | null)?.value ?? '';
 const unsent = (m: Mounted): string[] =>
   m.all('.tmc__conv .tmc__unsent [data-unsent-words]').map((el) => el.textContent ?? '');
+// A send waits as "Sending…", with no Edit, Resend or Discard, until its answer
+// lands, so a case that goes on to use one of those waits for the answered state.
+const inState = (m: Mounted, state: 'refused' | 'unanswered'): string[] =>
+  m
+    .all(`.tmc__conv .tmc__unsent [data-unsent="${state}"] [data-unsent-words]`)
+    .map((el) => el.textContent ?? '');
 const transcript = (m: Mounted): string[] =>
   m.all('.tmc__conv .msg__text').map((el) => el.textContent ?? '');
 const operationsSent = (api: ReturnType<typeof server>): unknown[] =>
@@ -95,7 +101,10 @@ describe('a failed chat send keeps the person’s words', () => {
       fixes: ['Write the message before sending it.'],
     };
     await sendWords(m, CANARY);
-    await until('the refusal drawn', () => m.find('[role="alert"]') !== null);
+    await until(
+      'the refusal drawn',
+      () => m.find('[role="alert"]') !== null && inState(m, 'refused').length === 1,
+    );
     expect(unsent(m)).toEqual([CANARY]);
     expect(composer(m)).toBe('');
     expect(transcript(m)).not.toContain(CANARY);
@@ -106,7 +115,10 @@ describe('a failed chat send keeps the person’s words', () => {
     const { api, m } = await team();
     api.state.unanswered = 'before';
     await sendWords(m, CANARY);
-    await until('the failure drawn', () => m.find('[role="alert"]') !== null);
+    await until(
+      'the failure drawn',
+      () => m.find('[role="alert"]') !== null && inState(m, 'unanswered').length === 1,
+    );
     expect(unsent(m)).toEqual([CANARY]);
     expect(composer(m)).toBe(CANARY);
     expect(transcript(m)).not.toContain(CANARY);
@@ -119,7 +131,7 @@ describe('a failed chat send keeps the person’s words', () => {
     const { api, m } = await team();
     api.state.unanswered = 'after';
     await sendWords(m, CANARY);
-    await until('the lost answer drawn', () => unsent(m).length === 1);
+    await until('the lost answer drawn', () => inState(m, 'unanswered').length === 1);
     api.state.unanswered = null;
     await m.click('.tmc__unsent [data-unsent-resend]');
     await until('the resend taken', () => unsent(m).length === 0);
@@ -133,7 +145,7 @@ describe('a failed chat send keeps the person’s words', () => {
     const { api, m } = await team();
     api.state.refuse = { refused: true, code: 'FIELD_VALUE_INVALID', names: ['body'], fixes: [] };
     await sendWords(m, CANARY);
-    await until('the refusal kept', () => unsent(m).length === 1);
+    await until('the refusal kept', () => inState(m, 'refused').length === 1);
     await m.click('.tmc__unsent [data-unsent-edit]');
     expect(composer(m)).toBe(CANARY);
     expect(unsent(m)).toEqual([]);
@@ -148,7 +160,7 @@ describe('a failed chat send keeps the person’s words', () => {
     const { api, m } = await team();
     api.state.refuse = { refused: true, code: 'FIELD_VALUE_INVALID', names: ['body'], fixes: [] };
     await sendWords(m, CANARY);
-    await until('the refusal kept', () => unsent(m).length === 1);
+    await until('the refusal kept', () => inState(m, 'refused').length === 1);
     await m.click('.tmc__unsent [data-unsent-edit]');
     await m.type('.tmc__conv .composer input', '');
     await until('back in the list', () => unsent(m).length === 1);
@@ -160,7 +172,7 @@ describe('a failed chat send keeps the person’s words', () => {
     const { api, m } = await team();
     api.state.refuse = { refused: true, code: 'FIELD_VALUE_INVALID', names: ['body'], fixes: [] };
     await sendWords(m, CANARY);
-    await until('the refusal kept', () => unsent(m).length === 1);
+    await until('the refusal kept', () => inState(m, 'refused').length === 1);
     await m.type('.tmc__conv .composer input', 'newer words');
     expect((m.find('.tmc__unsent [data-unsent-edit]') as HTMLButtonElement | null)?.disabled).toBe(
       true,
@@ -174,7 +186,7 @@ describe('a failed chat send keeps the person’s words', () => {
     api.state.unanswered = 'before';
     await sendWords(m, 'first words');
     await sendWords(m, 'second words');
-    await until('both kept', () => unsent(m).length === 2);
+    await until('both kept', () => inState(m, 'unanswered').length === 2);
     expect(unsent(m)).toEqual(['first words', 'second words']);
   });
 
@@ -183,7 +195,7 @@ describe('a failed chat send keeps the person’s words', () => {
     await m.click(`[data-group="${GROUP}"]`);
     api.state.refuse = { refused: true, code: 'FIELD_VALUE_INVALID', names: ['body'], fixes: [] };
     await sendWords(m, CANARY);
-    await until('the refusal kept', () => unsent(m).length === 1);
+    await until('the refusal kept', () => inState(m, 'refused').length === 1);
     await m.click('[data-person="p-bo"] .tmc__face');
     expect(unsent(m)).toEqual([]);
     await m.click(`[data-group="${GROUP}"]`);
@@ -194,7 +206,7 @@ describe('a failed chat send keeps the person’s words', () => {
     const { api, m } = await team();
     api.state.unanswered = 'before';
     await sendWords(m, CANARY);
-    await until('kept', () => unsent(m).length === 1);
+    await until('kept', () => inState(m, 'unanswered').length === 1);
     await m.click('.tmc__unsent [data-unsent-discard]');
     expect(unsent(m)).toEqual([]);
   });
@@ -204,7 +216,7 @@ describe('a failed chat send keeps the person’s words', () => {
     const first = await team(server(), storage);
     first.api.state.unanswered = 'after';
     await sendWords(first.m, CANARY);
-    await until('kept', () => unsent(first.m).length === 1);
+    await until('kept', () => inState(first.m, 'unanswered').length === 1);
     await view?.unmount();
     const again = await team(server(), storage);
     expect(unsent(again.m)).toEqual([CANARY]);
@@ -218,7 +230,7 @@ describe('a failed chat send keeps the person’s words', () => {
     const first = await team(server(), storage);
     first.api.state.unanswered = 'before';
     await sendWords(first.m, CANARY);
-    await until('kept', () => unsent(first.m).length === 1);
+    await until('kept', () => inState(first.m, 'unanswered').length === 1);
     await view?.unmount();
     const other = await team(server(), storage, 'bravo:bea@example.test:1');
     expect(unsent(other.m)).toEqual([]);
