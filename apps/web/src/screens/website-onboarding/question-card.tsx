@@ -25,7 +25,10 @@ export interface WebsiteQuestionCardProps extends Omit<
   readonly question: WebsiteQuestion;
   readonly offer?: WebsiteOffer;
   readonly filledFrom?: WebsiteOffer['from'];
-  readonly onChange: (answer: WebsiteOffer['value'], from?: WebsiteOffer['from']) => void;
+  readonly onChange: (
+    answer: NonNullable<WebsiteOffer['value']>,
+    from?: WebsiteOffer['from'],
+  ) => void;
 }
 
 // oxlint-disable-next-line max-lines-per-function -- the shared card plus its offer and immediate link feedback
@@ -46,11 +49,11 @@ export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactEleme
       {offered ? (
         <div className="stack" data-website-offer>
           <p>{offer.text}</p>
-          {websiteAnswered(offer.value) ? (
+          {offer.value !== null && websiteAnswered(offer.value) ? (
             <Button
               disabled={props.disabled}
               onClick={() => {
-                if (props.disabled) return;
+                if (props.disabled || offer.value === null) return;
                 props.onChange(offer.value, offer.from);
               }}
             >

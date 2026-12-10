@@ -9,7 +9,6 @@ import { useHeldKeys } from '../../data/held-keys.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
-import type { WebsiteOffer } from './model.ts';
 import { WebsiteForm } from './WebsiteForm.tsx';
 
 export interface WebsiteScreenProps {
@@ -18,15 +17,12 @@ export interface WebsiteScreenProps {
   readonly clientId: string;
   readonly storage: Storage | null;
 }
-type WebsiteRead = WebsiteQuestionnaireGetResult & {
-  readonly questionnaire: { readonly offers?: Readonly<Record<string, WebsiteOffer>> };
-};
 function WebsiteReadScreen(props: WebsiteScreenProps): ReactElement {
   const keys = useHeldKeys(props.client, true);
-  const { state, reload } = useRead<WebsiteRead>({
+  const { state, reload } = useRead<WebsiteQuestionnaireGetResult>({
     grantKey: props.grantKey,
     run: () =>
-      props.client.read<WebsiteRead>('questionnaire.get', {
+      props.client.read<WebsiteQuestionnaireGetResult>('questionnaire.get', {
         clientId: props.clientId,
         form: 'website_onboarding',
       }),
@@ -37,7 +33,7 @@ function WebsiteReadScreen(props: WebsiteScreenProps): ReactElement {
       {(value) => (
         <WebsiteForm
           {...props}
-          questionnaire={{ ...value.questionnaire, offers: value.questionnaire.offers ?? {} }}
+          questionnaire={value.questionnaire}
           writes={keys === null ? null : keys.has('questionnaire:write')}
           reload={reload}
         />
