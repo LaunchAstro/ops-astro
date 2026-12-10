@@ -10,9 +10,13 @@ import { grantKeyOf } from '../../apps/web/src/session/token.ts';
 
 describe("the app's grant key", () => {
   it('differs for two people in one business, and for one person in two businesses', () => {
-    const ada = grantKeyOf({ businessKey: 'alpha', email: 'ada@example.test' });
-    const ben = grantKeyOf({ businessKey: 'alpha', email: 'ben@example.test' });
-    const adaElsewhere = grantKeyOf({ businessKey: 'bravo', email: 'ada@example.test' });
+    const ada = grantKeyOf({ portal: null, businessKey: 'alpha', email: 'ada@example.test' });
+    const ben = grantKeyOf({ portal: null, businessKey: 'alpha', email: 'ben@example.test' });
+    const adaElsewhere = grantKeyOf({
+      portal: null,
+      businessKey: 'bravo',
+      email: 'ada@example.test',
+    });
     expect(ada).not.toBe(ben);
     expect(ada).not.toBe(adaElsewhere);
   });

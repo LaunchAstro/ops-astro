@@ -13,8 +13,8 @@ import { SessionStore, grantKeyOf, type Session } from '../../apps/web/src/sessi
 import { mount } from '../surfaces/mount.tsx';
 import { fourEyesWorld, tick } from '../surfaces/settings-four-eyes-world.tsx';
 
-const ALPHA: Session = { businessKey: 'alpha', email: 'ada@example.test' };
-const BRAVO: Session = { businessKey: 'bravo', email: 'ada@example.test' };
+const ALPHA: Session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
+const BRAVO: Session = { portal: null, businessKey: 'bravo', email: 'ada@example.test' };
 
 it("Alpha's could-not-be-read-again hold is not said in Bravo", async () => {
   window.sessionStorage.clear();

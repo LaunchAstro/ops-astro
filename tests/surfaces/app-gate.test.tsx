@@ -23,7 +23,7 @@ function storage(seed: Record<string, string> = {}): StorageLike {
   };
 }
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 
 // Held open, so an authenticated screen stays on `loading`.
 const fetch = (() =>

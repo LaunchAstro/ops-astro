@@ -42,6 +42,7 @@ await context.addInitScript(() => {
   sessionStorage.setItem(
     'ops-astro.session',
     JSON.stringify({
+      portal: null,
       businessKey: 'alpha',
       email: 'a@example.invalid',
       sessionId: 'synthetic-visual-parity',

@@ -17,8 +17,8 @@ import type { StepUpResult } from '../../apps/web/src/session/step-up.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { tick } from '../surfaces/settings-four-eyes-world.tsx';
 
-const ALPHA: Session = { businessKey: 'alpha', email: 'ada@example.test' };
-const BRAVO: Session = { businessKey: 'bravo', email: 'ada@example.test' };
+const ALPHA: Session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
+const BRAVO: Session = { portal: null, businessKey: 'bravo', email: 'ada@example.test' };
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -159,7 +159,7 @@ it("Alpha's late scope refusal neither speaks in Bravo nor closes Bravo's cap co
 it("Ada's cap step-up passing after the tab moved to Ben sends nothing through Ben's sign-in", async () => {
   window.sessionStorage.clear();
   const sessions = new SessionStore(window.sessionStorage);
-  const BEN: Session = { businessKey: 'alpha', email: 'ben@example.test' };
+  const BEN: Session = { portal: null, businessKey: 'alpha', email: 'ben@example.test' };
   const ada = business('alpha');
   const ben = business('alpha');
   const check: { pass: ((result: StepUpResult) => void) | null } = { pass: null };

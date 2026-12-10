@@ -13,7 +13,7 @@ import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore, tabStorage, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount } from './mount.tsx';
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 
 function memory(): StorageLike {
   const held = new Map([['ops-astro.session', JSON.stringify(SESSION)]]);

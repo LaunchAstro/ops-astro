@@ -14,6 +14,7 @@ afterEach(async () => {
 
 const seed = {
   'ops-astro.session': JSON.stringify({
+    portal: null,
     businessKey: 'alpha',
     email: 'ada@alpha.local',
     sessionId: 'sid-old',

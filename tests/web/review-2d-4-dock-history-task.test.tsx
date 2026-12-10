@@ -20,7 +20,7 @@ import { json, mount, unmountAll } from './perspective-support.tsx';
 afterEach(unmountAll);
 
 const KEY = 'Proj-Verity-Pacing';
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const DOOR = '#perspective-panel-team [data-panel-door="log"]';
 
 function storage(seed: Record<string, string>): StorageLike {

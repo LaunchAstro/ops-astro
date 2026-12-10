@@ -163,7 +163,7 @@ function sessionCookieCases2() {
 
     const storage = memoryStorage();
     const store = new SessionStore(storage);
-    store.set({ businessKey: 'alpha', email: 'mia@example.test' });
+    store.set({ portal: null, businessKey: 'alpha', email: 'mia@example.test' });
     expect(JSON.stringify(store.session)).not.toContain(token);
     expect(storage.all()).not.toContain(token);
     expect(storage.all()).not.toMatch(/token/iu);

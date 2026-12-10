@@ -32,8 +32,8 @@ const tick = async (): Promise<void> => {
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-const ALPHA: Session = { businessKey: 'alpha', email: 'ada@example.test' };
-const BRAVO: Session = { businessKey: 'bravo', email: 'ada@example.test' };
+const ALPHA: Session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
+const BRAVO: Session = { portal: null, businessKey: 'bravo', email: 'ada@example.test' };
 
 interface Business {
   readonly fetch: typeof globalThis.fetch;

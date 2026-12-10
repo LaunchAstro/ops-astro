@@ -12,7 +12,12 @@ import { json, settle, storage } from './mp-2-1-support.tsx';
 it('the browser entry StrictMode completes a good first code and drops the secret', async () => {
   const store = storage();
   const sessions = new SessionStore(store.like);
-  sessions.set({ businessKey: 'alpha', email: 'mia@alpha.local', sessionId: 'sid-old' });
+  sessions.set({
+    portal: null,
+    businessKey: 'alpha',
+    email: 'mia@alpha.local',
+    sessionId: 'sid-old',
+  });
   const sent: string[] = [];
   const fetcher: typeof fetch = async (input) => {
     const url = String(input);

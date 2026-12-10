@@ -86,7 +86,7 @@ function business(key: string) {
 
 type World = ReturnType<typeof business>;
 
-const ALPHA: Session = { businessKey: 'alpha', email: 'ada@example.test' };
+const ALPHA: Session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
 
 let sessions: SessionStore;
 let mounted: Mounted | undefined;

@@ -34,7 +34,7 @@ import {
 const SHEET = ['3-shell.css', '3-dock.css']
   .map((sheet) => readFileSync(`packages/ui/src/styles/${sheet}`, 'utf8'))
   .join('\n');
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const REGISTRY: PanelRegistry = {
   todos: { label: 'Projects', ariaLabel: 'Projects', route: 'agency:projects-board' },
   settings: { label: 'Settings', ariaLabel: 'Business settings', route: 'agency:settings' },

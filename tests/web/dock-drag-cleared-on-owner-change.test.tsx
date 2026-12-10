@@ -10,6 +10,7 @@ import { layoutKey, type Session, type StorageLike } from '../../apps/web/src/se
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 
 const MIA: Session = {
+  portal: null,
   businessKey: 'alpha',
   email: 'mia@alpha.local',
   sessionId: 'mia-session',

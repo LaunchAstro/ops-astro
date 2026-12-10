@@ -44,8 +44,8 @@ const tick = async (): Promise<void> => {
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-const ADA: Session = { businessKey: 'alpha', email: 'ada@alpha.local' };
-const MIA: Session = { businessKey: 'alpha', email: 'mia@alpha.local' };
+const ADA: Session = { portal: null, businessKey: 'alpha', email: 'ada@alpha.local' };
+const MIA: Session = { portal: null, businessKey: 'alpha', email: 'mia@alpha.local' };
 
 /** What `settings.read` answers this session: the rows, a refusal, or no such read. */
 type ReadAnswer = 'rows' | 'denied' | 'unavailable';

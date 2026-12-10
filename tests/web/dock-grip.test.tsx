@@ -150,7 +150,7 @@ const open = async (page: Mounted, id: string, shiftKey = false): Promise<void> 
 const shellWidth = (page: Mounted): string =>
   (page.find('.shell') as HTMLElement).style.getPropertyValue('--dock-w');
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const REGISTRY: PanelRegistry = {
   ai: {
     label: 'Client intelligence',

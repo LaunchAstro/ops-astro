@@ -61,6 +61,7 @@ afterAll(async () => {
 /** Noah's session held, or none. */
 function sessionsFor(signedIn: boolean): SessionStore {
   const session = {
+    portal: null,
     token: harness.world.noah.token,
     businessKey: 'alpha',
     email: 'noah@alpha.local',

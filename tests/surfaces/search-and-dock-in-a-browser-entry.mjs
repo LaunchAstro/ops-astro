@@ -44,7 +44,7 @@ window.paintApp = () => {
   sessionStorage.clear();
   sessionStorage.setItem(
     'ops-astro.session',
-    JSON.stringify({ token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' }),
+    JSON.stringify({ portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' }),
   );
   root.render(
     h(App, {

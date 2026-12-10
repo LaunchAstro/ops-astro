@@ -89,7 +89,12 @@ function store(stored: Record<string, unknown>) {
 it('the layout keeps a released rail width over a read that left before it', async () => {
   const at = store({ 'rail.width': 200 });
   let save: ((key: 'rail.width', value: number) => void) | null = null;
-  const session = { businessKey: 'alpha', email: 'ada@example.test', sessionId: 's-ada' };
+  const session = {
+    portal: null,
+    businessKey: 'alpha',
+    email: 'ada@example.test',
+    sessionId: 's-ada',
+  };
   function Probe(): ReactElement {
     const layout = useLayoutStore(at.client, session, null);
     save = layout.save;

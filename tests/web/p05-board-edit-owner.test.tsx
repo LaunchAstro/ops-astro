@@ -51,6 +51,7 @@ it.each(['business', 'person', 'signout'] as const)(
     if (kind === 'signout') first.sessions.clear();
     else
       first.sessions.set({
+        portal: null,
         businessKey: kind === 'business' ? 'beta' : 'alpha',
         email: kind === 'person' ? 'other@example.test' : 'draft-entry@example.test',
       });
@@ -93,8 +94,8 @@ it('failed removal on A-to-B-to-A cannot rehydrate old custody when session endi
   first.storage.removeItem = () => {
     throw new Error('Removal refused');
   };
-  first.sessions.set({ businessKey: 'beta', email: 'draft-entry@example.test' });
-  first.sessions.set({ businessKey: 'alpha', email: 'draft-entry@example.test' });
+  first.sessions.set({ portal: null, businessKey: 'beta', email: 'draft-entry@example.test' });
+  first.sessions.set({ portal: null, businessKey: 'alpha', email: 'draft-entry@example.test' });
   const tab = copied(first.storage);
   await first.view.unmount();
   const returned = await open(world, tab);

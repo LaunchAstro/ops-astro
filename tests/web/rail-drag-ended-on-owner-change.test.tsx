@@ -20,7 +20,12 @@ import { Shell } from '../../packages/ui/src/surfaces/Shell.tsx';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { press } from './frame-support.tsx';
 
-const MIA: Session = { businessKey: 'alpha', email: 'mia@alpha.local', sessionId: 'mia-session' };
+const MIA: Session = {
+  portal: null,
+  businessKey: 'alpha',
+  email: 'mia@alpha.local',
+  sessionId: 'mia-session',
+};
 const BRAVO: Session = { ...MIA, businessKey: 'bravo' };
 // Noah has no rail kept in Alpha, so his is drawn at the default, 224.
 const NOAH: Session = { ...MIA, email: 'noah@alpha.local', sessionId: 'noah-session' };

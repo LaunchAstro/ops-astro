@@ -95,7 +95,7 @@ it('actual App does not draw or replay another person’s durable reply', async 
   await first.view.unmount();
   storage.setItem(
     'ops-astro.session',
-    JSON.stringify({ businessKey: 'alpha', email: 'other-person@example.test' }),
+    JSON.stringify({ portal: null, businessKey: 'alpha', email: 'other-person@example.test' }),
   );
   const other = await draftApp({
     storage,

@@ -84,7 +84,12 @@ function api(own: Own = () => null) {
 }
 
 const SIGNED_IN = {
-  'ops-astro.session': JSON.stringify({ businessKey: 'alpha', email: EMAIL, sessionId: 'sid-old' }),
+  'ops-astro.session': JSON.stringify({
+    portal: null,
+    businessKey: 'alpha',
+    email: EMAIL,
+    sessionId: 'sid-old',
+  }),
 };
 
 const live: Mounted[] = [];

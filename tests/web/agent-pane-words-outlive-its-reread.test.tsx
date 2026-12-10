@@ -160,7 +160,12 @@ afterEach(async () => {
 
 /** The task page as Mia, with a way to go to another address. */
 async function onTheTask(server: ReturnType<typeof api>) {
-  const seed = { businessKey: 'alpha', email: 'mia@alpha.local', sessionId: 'sid-36' };
+  const seed = {
+    portal: null,
+    businessKey: 'alpha',
+    email: 'mia@alpha.local',
+    sessionId: 'sid-36',
+  };
   const sessions = new SessionStore(storage({ 'ops-astro.session': JSON.stringify(seed) }).like);
   let go: ((path: string) => void) | null = null;
   function Harness(): ReactElement {

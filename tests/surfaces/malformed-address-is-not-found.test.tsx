@@ -17,7 +17,7 @@ import { mount } from './mount.tsx';
 // A lone `%`, a cut-off escape, and an escape that is not UTF-8.
 const BROKEN = ['%', '%E0%A4%A', '%FF'] as const;
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 
 const storage = (signedIn: boolean): StorageLike => ({
   getItem: (key) => (signedIn && key === 'ops-astro.session' ? JSON.stringify(SESSION) : null),

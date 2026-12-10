@@ -91,7 +91,12 @@ async function offer(subject: string, heldIn: string, signedInTo: string, held?:
   }) as typeof globalThis.fetch;
   return await heldAddressOffer({
     held: { address: '/task/TSK-1', businessKey: heldIn, code: 'AUTH_SESSION_EXPIRED' },
-    next: { sessionId: sessionIdOf(token), businessKey: signedInTo, email: 'x@example.test' },
+    next: {
+      sessionId: sessionIdOf(token),
+      portal: null,
+      businessKey: signedInTo,
+      email: 'x@example.test',
+    },
     apiOrigin: '',
     fetch,
   });

@@ -87,7 +87,7 @@ it('another fresh owner cannot draw or retry the earlier owner assignment', asyn
   await first.view.unmount();
   storage.setItem(
     'ops-astro.session',
-    JSON.stringify({ businessKey: 'alpha', email: 'different-owner@example.test' }),
+    JSON.stringify({ portal: null, businessKey: 'alpha', email: 'different-owner@example.test' }),
   );
   const next = await assignmentApp(world, storage);
   expect(world.writes).toHaveLength(1);
@@ -112,7 +112,7 @@ it('another fresh business has no old assignment recovery or automatic dispatch'
   await first.view.unmount();
   storage.setItem(
     'ops-astro.session',
-    JSON.stringify({ businessKey: 'beta', email: 'draft-entry@example.test' }),
+    JSON.stringify({ portal: null, businessKey: 'beta', email: 'draft-entry@example.test' }),
   );
   const next = await assignmentApp(world, storage);
   expect(world.writes).toHaveLength(1);
