@@ -9,6 +9,7 @@
 
 import { randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll } from 'vitest';
+import type { SecuritySignal } from '../../apps/api/alerts/detect.ts';
 import { createApi } from '../../apps/api/app.ts';
 import type { RenewalOptions } from '../../apps/api/auth/renewal-custody.ts';
 import { RENEW_PATH } from '../../apps/api/auth/renewal.ts';
@@ -51,6 +52,9 @@ export {
 
 export let world: World;
 export let api: ReturnType<typeof createApi>;
+
+/** The security signals the API under test observed in this case. */
+export const signals: SecuritySignal[] = [];
 
 /** The renewal the API is built with: the real renewal verifier, the stand-in refresh grant. */
 export let renewal: RenewalOptions;
@@ -191,8 +195,12 @@ const ADMISSION_REFUSALS: ReadonlySet<string> = new Set([
  * Whether the door admits the tab's cookie: `ok`, or the admission refusal's
  * code. A read the grants then refuse (these members hold none) was admitted.
  */
-export const servedTo = async (token: string): Promise<string> => {
-  const { code } = await read(token);
+export const servedTo = async (token: string): Promise<string> => await servedIn('alpha', token);
+
+/** Whether the door in `businessKey` admits the tab's cookie (`servedTo`). */
+export const servedIn = async (businessKey: string, token: string): Promise<string> => {
+  const path = personPath(businessKey, '/session/capabilities');
+  const { code } = await send(path, cookieHeaders(token), {});
   return ADMISSION_REFUSALS.has(code) ? code : 'ok';
 };
 
@@ -227,6 +235,7 @@ export function build(): ReturnType<typeof createApi> {
     executeAgentCommand,
     factors,
     renewal,
+    observe: (signal) => signals.push(signal),
   });
 }
 
@@ -250,6 +259,7 @@ export function useRenewalWorld(name: string): void {
   }, 60_000);
   afterEach(() => {
     resetProvider();
+    signals.length = 0;
   });
   afterAll(async () => {
     if (serverUrl === undefined) return;

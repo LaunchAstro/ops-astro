@@ -3,7 +3,7 @@
 // Which cookie a renewal renews, and what the provider's answer does. The
 // current token rotates once; the token before it gets the current one back
 // with no second rotation (a lost answer, a second tab); any older token is
-// refused and ends nothing. A session kept
+// refused, ends nothing and raises the replayed-cookie alert. A session kept
 // under another key than the server's is refused and ends nothing. The provider refusing the kept refresh token ends
 // the session at once; the provider not answering changes nothing; a token
 // minted for another session is never kept. A renewal carries the provider's
@@ -28,10 +28,16 @@ import {
   renew,
   renewedToken,
   rotateAtProvider,
+  signals,
   useRenewalWorld,
 } from './renewal-world.ts';
 
 useRenewalWorld('renewalb');
+
+/** How many replayed-cookie signals the API raised in this case: each the kind alone, naming no one. */
+const REPLAYED = JSON.stringify({ kind: 'renewal-cookie-replayed' });
+const replays = (): number =>
+  signals.filter((signal) => JSON.stringify(signal) === REPLAYED).length;
 
 /** The claims a token carries, read back. */
 const claimsOf = (token: string): Record<string, unknown> =>
@@ -58,11 +64,12 @@ it.skipIf(serverUrl === undefined)(
     expect(fromCurrent.status).toBe(200);
     expect(fromCurrent.setCookies).toEqual([]);
     expect(asked).toHaveLength(1);
+    expect(replays()).toBe(0);
   },
 );
 
 it.skipIf(serverUrl === undefined)(
-  'a token older than the one before is refused and ends nothing',
+  'a token older than the one before is refused, ends nothing and raises the replayed-cookie alert once',
   async () => {
     mintFor(600);
     const session = await adopted();
@@ -71,10 +78,12 @@ it.skipIf(serverUrl === undefined)(
     expect(asked).toHaveLength(2);
     expect(third).not.toBe(second);
 
+    expect(replays()).toBe(0);
     const old = await renew(session.token);
     expect(old.code).toBe('AUTH_SESSION_EXPIRED');
     expect(old.setCookies).toEqual([]);
     expect(asked).toHaveLength(2);
+    expect(replays()).toBe(1);
     expect(await ended(session.sessionId)).toBe(false);
     expect(await servedTo(third)).toBe('ok');
     expect((await renew(second)).status).toBe(200);
