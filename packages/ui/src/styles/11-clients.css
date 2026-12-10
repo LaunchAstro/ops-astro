@@ -356,7 +356,7 @@ button.clbook__door {
   min-width: 0;
   padding: 0.22rem var(--s-2);
   border: 1px solid var(--border);
-  background: var(--paper);
+  background: var(--surface);
   color: var(--text-2);
   font: var(--type-caption);
   letter-spacing: var(--type-caption-tracking);
