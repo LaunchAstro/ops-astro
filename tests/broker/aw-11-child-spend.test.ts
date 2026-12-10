@@ -13,6 +13,7 @@ import { reserveModelCall } from '../../packages/core-custody/src/index.ts';
 import { REPLAY_COMPOSE } from '../../packages/core-connectors/src/index.ts';
 import { asAgent, codeOf, rows } from '../runtime/schedules-harness.ts';
 import { updateRaw } from '../runtime/aw-11-child-world.ts';
+import { delegateBody } from '../runtime/aw-11-child-commands-world.ts';
 import { holdRow, instantOf, waiterOf, waitPast } from '../support/lock-wait-race.ts';
 import {
   callOn,
@@ -180,6 +181,42 @@ it('a helper cannot renew its parent lease', async () => {
     x.childCredential,
   );
   expect(codeOf(result)).toBe('LEASE_NOT_OWNED');
+  expect(await callsOn(w.s, x.work)).toStrictEqual([]);
+});
+
+it('a helper cannot end its parent run or delegate another helper', async () => {
+  const x = await childSpend(w.s, w.helper, 2_000);
+  const on = { ...w.s, agent: w.helper.presented };
+  expect(
+    codeOf(
+      await asAgent(
+        on,
+        {
+          command: 'run.end',
+          operationId: randomUUID(),
+          leaseId: x.work.picked['leaseId'],
+          fence: x.work.picked['fence'],
+          endCode: 'TOOL_REFUSED',
+        },
+        x.childCredential,
+      ),
+    ),
+  ).toBe('LEASE_NOT_OWNED');
+  expect(codeOf(await asAgent(on, delegateBody(x.work, w.helper), x.childCredential))).toBe(
+    'LEASE_NOT_OWNED',
+  );
+  expect(await callsOn(w.s, x.work)).toStrictEqual([]);
+});
+
+it('a helper model call refuses a different fence without holding spend', async () => {
+  const x = await childSpend(w.s, w.helper, 2_000);
+  const wrong = {
+    ...x.work,
+    picked: { ...x.work.picked, fence: Number(x.work.picked['fence']) + 1 },
+  };
+  expect(codeOf(await callOn(w.s, wrong, w.helper.presented, x.childCredential))).toBe(
+    'LEASE_NOT_OWNED',
+  );
   expect(await callsOn(w.s, x.work)).toStrictEqual([]);
 });
 
