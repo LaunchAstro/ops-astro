@@ -24,6 +24,7 @@ import {
 } from '../commands/prepare.ts';
 import { READ_IDENTIFIER_FIELDS } from '../commands/operands.ts';
 import { writeAuditEvent } from '../commands/audit.ts';
+import { keptReadAttempt } from '../commands/payload.ts';
 import type { ReadOperands, ReadRequest, ReadResult } from './requests.ts';
 import { READ_CATALOGUE, type ReadName, type ReadOf, type ReadRow } from './catalogue.ts';
 import { DecisionIntegrityError } from './verified-decisions.ts';
@@ -79,11 +80,8 @@ export async function runRead(
     refusalCode: refusal?.code ?? null,
     subjectRecordId: served.subjectRecordId,
     payloadDigest: payloadDigest(request),
-    // The values a spoof attempt carried, and only on the attempt that carried
-    // them. They are here and nowhere else: naming the keys tells the author
-    // what to remove, and echoing the values back would confirm to a prober
-    // that the server read what it sent (T1-N4).
-    attempted: served.attempted ?? null,
+    // Attempted fields are caller input. Keep their names without retaining private values.
+    attempted: keptReadAttempt(served.attempted),
     servedAt: served.servedAt ?? null,
   });
   return outcome;

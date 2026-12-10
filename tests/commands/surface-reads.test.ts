@@ -227,7 +227,7 @@ describe.skipIf(serverUrl === undefined)('the reads this lane adds', () => {
       }
     });
 
-    it('puts the attempted values in the audit row and nowhere else', async () => {
+    it('keeps attempted field names in the audit row without their values', async () => {
       const spoofed = randomUUID();
       const result = await read({
         read: 'task.board',
@@ -240,7 +240,8 @@ describe.skipIf(serverUrl === undefined)('the reads this lane adds', () => {
       const refused = events.filter((event) => event.outcome === 'refused');
       expect(refused).toHaveLength(1);
       expect(refused[0]?.refusal_code).toBe('FIELD_NOT_WRITABLE');
-      expect(refused[0]?.attempted).toStrictEqual({ actor_id: spoofed });
+      expect(refused[0]?.attempted).toStrictEqual({ keys: ['actor_id'] });
+      expect(JSON.stringify(refused)).not.toContain(spoofed);
       expect(refused[0]?.subject_record_id).toBeNull();
     });
 

@@ -1266,8 +1266,8 @@ authority.** A `reservationId` that is not a string is `COMMAND_BODY_INVALID`
 `person_id`, `created_at`, `updated_at`, `revision`, `source`, `author` and
 their camel-case spellings are all derived by the server, and the check is in
 `prepareCommand`, which every command goes through. The response never holds
-the attempted values. The audit event keeps them only for a command that is not
-`client-data`; a client-data command's event keeps the field names alone, as
+the attempted values. The audit event keeps them only for a `made-up-safe` command. Reads,
+client-data and invitation commands keep the field names alone, as
 `{ keys: [...] }`, since a value sent to it may be a client's own text.
 
 A text field value holding a NUL or an unpaired surrogate, and a json field
@@ -3242,8 +3242,8 @@ rather than a second copy, so `actor_id`, `business_id`, `revision`,
 exactly as they are on a write (D06). This used to be a silent drop with a `200`
 on top, which is the weaker answer the accepted ledger rules out. A client that
 believed it had set `actor_id` got a success and no correction, so the mistake
-lived in the client and the server looked fine. The attempted values go to
-the audit row's `attempted` column and never to the response.
+lived in the client and the server looked fine. The audit row's `attempted` column keeps only the sorted field names,
+never their values. No attempted value reaches the response either.
 
 **A read takes only its own identifier.** `task.read` takes `recordId`,
 `chat.messages` takes `conversationId`, `task.mentionable` takes `recordId`; `task.board` takes `board`, or `mode: "aggregate"`, with optional `person` and `client`; `task.todos` takes `person`, `client`, or both as an intersection;

@@ -2,9 +2,9 @@
 //
 // A refused attempt's audit row, for every command the catalogue holds, as `settle` hands it to
 // the database: every refusal, on the person and the agent surfaces alike, is settled there. A
-// client-data command's row keeps the names of the fields the attempt carried and none of their
+// client-data or invitation command's row keeps the names of the fields the attempt carried and none of their
 // values, since a value sent to one may be a client's own text and the audit chain outlives the
-// record. Any other command's row keeps names and values, for spoof forensics. A sealed body and
+// record. A made-up-safe command's row keeps names and values, for spoof forensics. A sealed body and
 // a voice app copy keep nothing. The transaction records the insert and stands in for nothing
 // else. Made-up ids and text only.
 

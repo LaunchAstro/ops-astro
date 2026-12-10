@@ -49,7 +49,9 @@ describe('a refused read keeps field names without caller values', () => {
       ]);
     },
   );
+});
 
+describe('a refused snapshot read keeps server facts and drops caller values', () => {
   it('also filters a previously served snapshot and retains its server-owned audit facts', async () => {
     const { tx, inserted } = recording();
     const subjectRecordId = randomUUID();
