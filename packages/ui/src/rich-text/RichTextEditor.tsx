@@ -45,6 +45,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     role: 'textbox',
     'aria-label': props.ariaLabel,
     'aria-multiline': 'true',
+    'aria-readonly': String(saving),
     class: 'drt__box md tt__prose',
     'aria-invalid': String(error !== undefined),
     'aria-describedby': error === undefined ? '' : `${id}-error`,
@@ -52,6 +53,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const editor = useEditor({
     extensions,
     content: initial.toJSON(),
+    editable: !saving,
     immediatelyRender: true,
     editorProps: {
       attributes,
@@ -125,7 +127,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     if (editor === null) return;
     // setOptions also works before EditorContent mounts during a lazy reveal.
     editor.setOptions({ editorProps: { ...editor.options.editorProps, attributes } });
-  }, [editor, error, id, props.ariaLabel]);
+  }, [editor, error, id, props.ariaLabel, saving]);
   actions.current.cancel = (): void => {
     epoch.current++;
     editor?.commands.setContent(baseline.current.doc.toJSON(), { emitUpdate: false });
@@ -144,6 +146,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     const sent = { markdown: checked.markdown, doc: editor.state.doc, epoch: epoch.current };
     pending.current = true;
     pendingDoc.current = sent.doc;
+    editor.setEditable(false, false);
     setSaving(true);
     setError(undefined);
     void (async () => {
@@ -159,7 +162,10 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       } finally {
         pending.current = false;
         pendingDoc.current = null;
-        if (mounted.current) setSaving(false);
+        if (mounted.current) {
+          editor.setEditable(true, false);
+          setSaving(false);
+        }
       }
     })();
   };
@@ -184,7 +190,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       }}
     >
       <span className="tf__k">{props.ariaLabel}</span>
-      {editor === null ? null : <Toolbar editor={editor} />}
+      {editor === null ? null : <Toolbar editor={editor} disabled={saving} />}
       <EditorContent editor={editor} />
       {error === undefined ? null : <FieldError controlId={id} say={error} />}
     </div>

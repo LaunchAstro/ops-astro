@@ -20,7 +20,13 @@ const format = (
 const glyph = (name: GlyphName): ReactElement => <Icon name={name} size="xs" />;
 
 // eslint-disable-next-line max-lines-per-function -- JSX controls share the toolbar selection and popover state.
-export function Toolbar({ editor }: { readonly editor: Editor }): ReactElement {
+export function Toolbar({
+  editor,
+  disabled = false,
+}: {
+  readonly editor: Editor;
+  readonly disabled?: boolean;
+}): ReactElement {
   const state = useEditorState({
     editor,
     selector: ({ editor: current }) => ({
@@ -61,6 +67,7 @@ export function Toolbar({ editor }: { readonly editor: Editor }): ReactElement {
   return (
     <div
       className="drt__bar"
+      inert={disabled}
       role="toolbar"
       aria-label="Formatting"
       onMouseDown={(event) => {
