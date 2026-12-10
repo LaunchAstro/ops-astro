@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="en-AU" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Hub task surface, revision 5: the revision 4 layout drawn in Ops Astro's current style with the task system's real fields.">
+  <title>Hub Task Surface / Revision 5</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@300;400;500&family=Funnel+Display:wght@400;500;600&family=Funnel+Sans:wght@300..800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Icons: Lucide outlines at stroke 1.75, the set Ops Astro draws (the board's and task page's `lucide` icons). -->
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4M22 5h-4"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="m3 17 2 2 4-4M3 7l2 2 4-4M13 6h8M13 12h8M13 18h8"/></symbol>
+    <symbol id="i-sun-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  </svg>
+
+  <!-- The mockup's own bar, drawn as Ops Astro's dark app bar. The view switch is meeting tooling, not part of the task page. -->
+  <header class="app-header">
+    <a class="wordmark" href="#top" aria-label="Hub task surface home">
+      <b>OPS ASTRO</b><small>TASK PAGE · REVISION 5 MOCKUP</small>
+    </a>
+    <nav class="view-switch" aria-label="Artifact views">
+      <button class="view-button is-active" data-view="prototype">Interactive task</button>
+      <button class="view-button" data-view="architecture">Architecture notes</button>
+      <button class="view-button" data-view="specification">UI specification</button>
+    </nav>
+    <div class="header-actions">
+      <button class="quiet-button" id="annotationToggle" aria-pressed="true">Notes on</button>
+      <button class="icon-button" id="themeToggle" aria-label="Toggle light and dark theme"><svg><use href="#i-sun-moon"/></svg></button>
+      <button class="icon-button" id="resetDemo" aria-label="Reset interactive demo"><svg><use href="#i-reset"/></svg></button>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="page is-visible" id="prototype" data-page="prototype">
+      <!-- The page's top bar, as the task page draws it: the task name, Refresh, the edit tools and the freshness badge. -->
+      <div class="topbar">
+        <h1 class="topbar__title">Rewrite the emergency page hero — the first line does no work</h1>
+        <div class="topbar__tools">
+          <button class="btn btn--sm" type="button" id="refreshButton">Refresh</button>
+          <button class="tool" type="button" aria-label="Open this task in the panel" title="Open this task in the panel"><svg><use href="#i-list"/></svg></button>
+          <button class="tool" type="button" aria-label="Edit this task" title="Edit this task"><svg><use href="#i-pencil"/></svg></button>
+          <span class="fresh"><i></i>Updated just now</span>
+        </div>
+      </div>
+
+      <aside class="meeting-note annotation">
+        <span class="annotation-number">01</span>
+        <p><b>One shared task.</b> Team and Agent are two sides of the same record, not two records. Everything above the switch is the task itself.</p>
+      </aside>
+
+      <article class="task-shell" aria-labelledby="task-title">
+        <header class="tpr">
+          <nav class="tpr__crumb" aria-label="Where this task sits">
+            <a class="door" href="#top">Tasks <svg><use href="#i-arrow"/></svg></a>
+            <span class="dot">·</span>
+            <span class="key">T-48</span>
+            <span class="spill" data-tone="warning" id="statusWord">Needs review</span>
+            <button class="copy" type="button" id="copyAddress" aria-label="Copy this task's address" title="Copy this task's address"><svg><use href="#i-link"/></svg></button>
+          </nav>
+          <h2 class="tpr__title" id="task-title">Rewrite the emergency page hero — the first line does no work</h2>
+          <p class="tpr__run" id="runLine">Meridian Dental · Attempt 1 · At human gate · 6 jobs · waiting on Nathan · Revision 7</p>
+
+          <!-- Rev4's "primary strip". The real strip is Whose move and Rank (both derived) beside the Ad hoc and Client access ticks. -->
+          <div class="mstrip" role="group" aria-label="Derived task facts and handling">
+            <span class="mstrip__c"><span class="mstrip__k">Whose move<span class="src">derived</span></span><output class="mstrip__v is-review" id="whoseMove"><svg><use href="#i-eye"/></svg>Review</output></span>
+            <span class="mstrip__c"><span class="mstrip__k">Rank<span class="src">derived</span></span><output class="mstrip__v mono">#4</output></span>
+            <span class="mstrip__c"><span class="mstrip__k">Ad hoc</span><span class="check" role="img" aria-label="Ad hoc: no"></span></span>
+            <span class="mstrip__c"><span class="mstrip__k">Client access</span><span class="check is-on" role="img" aria-label="Client access: yes"><svg><use href="#i-check"/></svg></span></span>
+          </div>
+          <p class="tpr__calc">impact 8 × confidence 7 × ease 6 × priority 1.25 × age 1.05 (1 week) = 441 · derived</p>
+
+          <!-- Rev4's "secondary strip". The real task's own fields, read-only on the page, edited in the task panel. -->
+          <div class="taskform">
+            <div class="tf__fields">
+            <dl class="tf__grid">
+              <div class="tf__row"><dt>Assignee</dt><dd><span class="av" aria-hidden="true">NM</span>Nathan</dd></div>
+              <div class="tf__row"><dt>Client</dt><dd>Meridian Dental</dd></div>
+              <div class="tf__row"><dt>Due date</dt><dd>2026-12-12</dd></div>
+              <div class="tf__row"><dt>Estimate</dt><dd>1h 30m</dd></div>
+              <div class="tf__row"><dt>Project</dt><dd>Website Projects</dd></div>
+              <div class="tf__row"><dt>Category</dt><dd>Content</dd></div>
+              <div class="tf__row"><dt>Stage</dt><dd>Enquiries</dd></div>
+              <div class="tf__row"><dt>Status</dt><dd id="statusField">Needs review</dd></div>
+              <div class="tf__row"><dt>Page link</dt><dd><a class="addr" href="#preview">meridiandental.com.au/emergency</a></dd></div>
+              <div class="tf__row"><dt>Handling</dt><dd><span class="chip chip--outline">Client access</span></dd></div>
+            </dl>
+            <div class="tags" aria-label="Tags">
+              <span class="chip chip--soft">Emergency page</span><span class="chip chip--soft">Hero copy</span><span class="chip chip--soft">Q4 enquiries</span>
+            </div>
+            </div>
+
+            <!-- T2: Time tracked sits beside the fields (Nathan, 10 Dec). In the live app it is a Team-side section. -->
+            <section class="tf__time" aria-label="Time tracked">
+              <div class="sect__head"><span class="k">Time tracked</span><span class="meta" id="timeTotal">1h 05m of 1h 30m</span></div>
+              <div class="bar"><i id="timeBar" style="width:72%"></i></div>
+              <div class="ttime">
+                <button class="btn btn--md btn--wide" type="button" id="timerButton"><svg><use href="#i-play"/></svg><span>Start timer</span></button>
+                <form id="logForm" class="ttime__log"><input class="input" id="logInput" placeholder="Log time, eg &quot;1h 30m&quot;" aria-label="Log time"><button class="btn btn--md" type="submit">Log</button></form>
+              </div>
+              <ul class="rows" id="timeRows">
+                <li><span class="av">PS</span><span class="date">9 Dec</span><span class="note">Compliance check on the same-day wording</span><span class="mins">25m</span></li>
+                <li><span class="av">NM</span><span class="date">9 Dec</span><span class="note">Read v1 with Priya</span><span class="mins">15m</span></li>
+                <li><span class="av">PS</span><span class="date">8 Dec</span><span class="note">Pulled the enquiry numbers for the brief</span><span class="mins">15m</span></li>
+                <li><span class="av">NM</span><span class="date">6 Dec</span><span class="note">Set up the task and wrote the brief</span><span class="mins">10m</span></li>
+              </ul>
+              <button class="textbtn" type="button" id="timeMore" aria-expanded="false">Show all 4 entries</button>
+            </section>
+          </div>
+
+          <!-- Rev4 put Description above the switch so both sides share it. The real page keeps it as the Team side's first section; it is the same field. -->
+          <section class="sect sect--lead">
+            <div class="sect__head"><span class="k">Description</span></div>
+            <p class="prose">The best-converting page opens on a sentence about the practice. Rewrite the first paragraph so it opens on the thing the reader came for — a broken tooth, a lost filling, pain that will not wait — and says when we can see them. Keep the same-day wording inside what Compliance &amp; claims allows.</p>
+          </section>
+
+          <!-- Removed from Rev4: "Done when" (no such task field; the Agent brief's "Definition of done" carries it) and "Blocked by / Unlocks" (tasks have no dependency links yet). Planned? Not in the build; raised with Nathan. -->
+        </header>
+
+        <div class="tabs" role="tablist" aria-label="Task views">
+          <button role="tab" aria-selected="true" aria-controls="teamPanel" id="teamTab" data-surface="team">Team <span class="cbadge" id="teamCount">3</span></button>
+          <button role="tab" aria-selected="false" aria-controls="agentPanel" id="agentTab" data-surface="agent">Agent <span class="cbadge" id="agentCount">1</span></button>
+        </div>
+
+        <section class="surface-panel is-visible" id="teamPanel" role="tabpanel" aria-labelledby="teamTab">
+          <div class="two-column">
+            <div class="col">
+              <section class="sect">
+                <div class="sect__head"><span class="k">Subtasks</span><span class="meta" id="progressText">3 of 6 done · 50%</span></div>
+                <div class="bar"><i id="progressBar" style="width:50%"></i></div>
+                <form class="add-subtask" id="subtaskForm">
+                  <svg><use href="#i-plus"/></svg>
+                  <input id="subtaskInput" aria-label="New subtask" placeholder="Add subtask…" autocomplete="off">
+                </form>
+                <ul class="steps" id="subtaskList">
+                  <li class="step is-done"><label><input type="checkbox" checked><span class="tick"><svg><use href="#i-check"/></svg></span><span class="step__title">Pull 14 days of emergency-page enquiries</span></label><span class="av av--agent" title="AI agent"><svg><use href="#i-sparkles"/></svg></span></li>
+                  <li class="step is-done"><label><input type="checkbox" checked><span class="tick"><svg><use href="#i-check"/></svg></span><span class="step__title">Draft the replacement opening</span></label><span class="av av--agent" title="AI agent"><svg><use href="#i-sparkles"/></svg></span></li>
+                  <li class="step is-done"><label><input type="checkbox" checked><span class="tick"><svg><use href="#i-check"/></svg></span><span class="step__title">Check the same-day claim with Compliance &amp; claims</span></label><span class="av" title="Priya Shah">PS</span></li>
+                  <li class="step step--gate" id="gateStep"><span class="gate-eye"><svg><use href="#i-eye"/></svg></span><span class="step__title">Approve the rewritten hero (v2)</span><span class="av" title="Nathan">NM</span><span class="gate-note" id="gateNote">Waiting on a gate · Agent tab</span></li>
+                  <li class="step"><label><input type="checkbox"><span class="tick"><svg><use href="#i-check"/></svg></span><span class="step__title">Publish the line to the emergency page</span></label><span class="av av--agent" title="AI agent"><svg><use href="#i-sparkles"/></svg></span></li>
+                  <li class="step"><label><input type="checkbox"><span class="tick"><svg><use href="#i-check"/></svg></span><span class="step__title">Check enquiries a fortnight after it goes live</span></label><span class="av" title="Nathan">NM</span></li>
+                </ul>
+                <p class="microcopy">A subtask is its own task. The run's internal jobs stay on the Agent side, and ticking a subtask never publishes anything.</p>
+              </section>
+
+            </div>
+
+            <div class="col">
+              <section class="sect discussion">
+                <div class="sect__head"><span class="k">Comments</span><span class="meta" id="commentCount">3 on this task</span></div>
+                <div class="cmtabs" role="tablist" aria-label="Conversation">
+                  <button class="cmtab is-active" data-comments="internal">Internal <span class="cbadge cbadge--plain">2</span></button>
+                  <button class="cmtab" data-comments="client">Client <span class="cbadge cbadge--plain">1</span></button>
+                  <button class="cmtab" data-comments="activity">All activity</button>
+                </div>
+                <div id="commentsStream" class="thread"></div>
+                <form class="composer" id="commentForm">
+                  <textarea class="input" id="commentInput" rows="2" placeholder="Add an internal note… @mention someone" aria-label="Write a comment"></textarea>
+                  <button class="btn btn--primary btn--sm" type="submit" id="sendButton">Send</button>
+                </form>
+              </section>
+            </div>
+          </div>
+
+          <section class="sect">
+            <div class="sect__head"><span class="k">History</span><span class="meta" id="historyLine">2 hours ago · AI agent · Proposed</span></div>
+            <ol class="trail" id="historyTrail">
+              <li><span class="meta">2 hours ago · AI agent</span><span>Proposed</span></li>
+              <li><span class="meta">2 hours ago · AI agent</span><span>Status changed</span></li>
+              <li><span class="meta">Yesterday · Priya Shah</span><span>Subtask completed</span></li>
+              <li><span class="meta">3 days ago · Nathan</span><span>Due date and client access changed</span></li>
+              <li><span class="meta">3 days ago · Nathan</span><span>Created</span></li>
+            </ol>
+          </section>
+        </section>
+
+        <section class="surface-panel" id="agentPanel" role="tabpanel" aria-labelledby="agentTab" hidden>
+          <!-- 1. Current run: the run hero, as the real Agent side opens. -->
+          <section class="hero" id="runHero">
+            <div class="hero__lead">
+              <span class="hero__state" id="runStateWord">At human gate</span>
+              <span class="hero__id">run-meridian-hero-1 · Attempt 1 · copy-executor</span>
+              <p class="hero__say" id="runSay">Version 2 is built, checked and waiting on Nathan.</p>
+              <dl class="hero__next">
+                <div><dt>Now</dt><dd id="currentJob">GATE-05 · Approve the rewritten hero</dd></div>
+                <div><dt>Why it waits</dt><dd id="blockedReason">Nathan's decision on v2</dd></div>
+                <div><dt>Next</dt><dd id="nextJob">JOB-06 · Publish the line to the emergency page</dd></div>
+              </dl>
+            </div>
+            <div class="hero__stats">
+              <div><b class="num" id="jobsDone">4<small> / 6</small></b><span>Jobs complete</span></div>
+              <div><b class="num">3</b><span>Checks recorded</span></div>
+              <div><b class="num">6m</b><span>To the gate</span></div>
+              <div><b class="num">AUD 0.42</b><span>Spent</span></div>
+            </div>
+          </section>
+
+          <div class="detail-row detail-row--flush">
+            <button class="accordion-button" aria-expanded="false" aria-controls="workflowGraph"><span><b>View 6-job workflow</b><small>copy.rewrite v2 · derived layout · not editable</small></span><svg><use href="#i-chevron"/></svg></button>
+            <!-- The connector style is not decided (ruling R63: the graph may be replaced by the chosen agent harness's own view). Drawn as the real narrow-width list: one node per job, with what it needs. -->
+            <div class="accordion-panel" id="workflowGraph" hidden>
+              <ol class="jobs">
+                <li class="job is-done"><span class="job__id">JOB-01</span><b>Read the live hero and 14 days of enquiries</b><span class="job__st">Done</span><small>copy-executor · 1 min · out: a check, no artefact</small></li>
+                <li class="job is-done"><span class="job__id">JOB-02</span><b>Draft the replacement opening</b><span class="job__st">Done</span><small>needs JOB-01 · out: hero opening paragraph v1</small></li>
+                <li class="job-group">
+                  <span class="job-group__k">In parallel · both need JOB-02</span>
+                  <div class="job is-done"><span class="job__id">JOB-03</span><b>Check the wording against the page copy inventory</b><span class="job__st">Done</span><small>copy-executor · 1 min</small></div>
+                  <div class="job is-done"><span class="job__id">JOB-04</span><b>Check the same-day claim against Compliance &amp; claims</b><span class="job__st">Done</span><small>copy-executor · 2 min · out: hero opening paragraph v2</small></div>
+                </li>
+                <li class="job is-current" id="gateJob"><span class="job__id">GATE-05</span><b>Approve the rewritten hero</b><span class="job__st">Waiting</span><small>needs JOB-03 + JOB-04 · owner Nathan · human</small></li>
+                <li class="job" id="publishJob"><span class="job__id">JOB-06</span><b>Publish the line to the emergency page</b><span class="job__st">Blocked</span><small>waits on GATE-05</small></li>
+              </ol>
+            </div>
+          </div>
+
+          <div class="agent-grid">
+            <!-- 2. Staged output and the human gate, bound to the exact version. -->
+            <section class="sect staged" id="preview">
+              <div class="sect__head"><span class="k">Staged output</span><span class="meta" id="publishState">Built · nothing published</span></div>
+              <div class="diff">
+                <span class="k">Emergency dental — hero, first paragraph</span>
+                <div class="diff__now"><span class="k">Now</span><p>Meridian Dental has been serving the Townsville community since 2009 with a full range of general and cosmetic dentistry.</p></div>
+                <div class="diff__new"><span class="k">Would become</span><p>Broken tooth, lost filling or pain that will not wait? We keep same-day emergency slots every weekday and we answer the phone until 7pm.</p></div>
+              </div>
+
+              <div class="gate" id="gateBox">
+                <div class="gate__head"><i class="gate__mark"></i><div><span class="k k--ink">Human approval gate</span><p id="gateSay">Approve the rewritten hero — waiting on Nathan.</p></div></div>
+                <dl class="gate__facts">
+                  <div><dt>Exact artefact</dt><dd>v2 <span class="hash">sha256:7c41e8f…05e4a2</span></dd></div>
+                  <div><dt>Approval unlocks</dt><dd>One copy change on the Meridian Dental emergency page</dd></div>
+                  <div><dt>Why it waits</dt><dd id="gateWhy">1 step cannot start until this is decided — Publish the line to the emergency page.</dd></div>
+                </dl>
+                <div class="gate__actions" id="gateActions">
+                  <button class="btn btn--sm" id="discussButton" type="button">Request changes</button>
+                  <button class="btn btn--primary btn--sm" id="approveButton" type="button">Approve exact v2</button>
+                </div>
+              </div>
+
+              <div class="evidence">
+                <div class="sect__head"><span class="k">Artefacts and evidence</span><span class="meta">3 of 3 checks recorded</span></div>
+                <div class="ver"><span class="k">v2 · current</span><span class="hash">sha256:7c41e8f…05e4a2 · supersedes v1</span>
+                  <ul><li>No duplicate headline anywhere in the copy inventory <span class="hash">JOB-03</span></li><li>Same-day wording states availability, not a clinical outcome <span class="hash">JOB-04</span></li></ul></div>
+                <div class="ver"><span class="k">v1</span><span class="hash">sha256:2f9c81e…b8015d</span>
+                  <ul><li>Opens on the reader's problem, not the practice <span class="hash">JOB-02</span></li></ul></div>
+              </div>
+            </section>
+
+            <!-- 3. Agent brief, in mono (the brief is the one place mono prose stays, ruling R60). Headings are the brief's own vocabulary. -->
+            <section class="sect brief">
+              <div class="sect__head"><span class="k">Agent brief</span><span class="meta">written by Nathan</span></div>
+              <dl class="brief-list">
+                <div><dt>Objective</dt><dd>Rewrite the first paragraph of the emergency page hero so it opens on the reader's problem and states when we can see them.</dd></div>
+                <div><dt>Definition of done</dt><dd>One paragraph staged, checked against the page copy inventory and Compliance &amp; claims, approved at the gate, then published.</dd></div>
+                <div><dt>Constraints</dt><dd>One page, one paragraph. No clinical claim, no superlative. No price without its conditions.</dd></div>
+                <div><dt>Escalation</dt><dd>Stop and ask if Compliance &amp; claims says no, or if the page has changed since the snapshot.</dd></div>
+              </dl>
+            </section>
+          </div>
+
+          <!-- 4 to 6. Folded detail: scope and context, skills, spend and the run's activity. -->
+          <section class="details-stack">
+            <div class="detail-row">
+              <button class="accordion-button" aria-expanded="false" aria-controls="contextPanel"><span><b>Granted scope and what the run was given</b><small>This task only · read and stage, cannot publish · 4 sources pinned at run start</small></span><svg><use href="#i-chevron"/></svg></button>
+              <div class="accordion-panel" id="contextPanel" hidden>
+                <div class="scope-chips"><span class="chip chip--outline">This task only</span><span class="chip chip--outline">read · comment · write</span></div>
+                <dl class="kv">
+                  <div><dt>Write access</dt><dd>None. This run can read and stage, and cannot publish.</dd></div>
+                  <div><dt>Grant</dt><dd>Delegation from Nathan. Never wider than Nathan's own live grants.</dd></div>
+                  <div><dt>Constraints</dt><dd>One page, one paragraph · No clinical claim, no superlative · No price without its conditions</dd></div>
+                </dl>
+                <div class="sect__head sub"><span class="k">What the run was given</span><span class="meta">context snapshot</span></div>
+                <ul class="xrows">
+                  <li><span class="k">Doc</span><a href="#top">Page copy inventory</a><small>Crawled 14 Jul · pinned at run start</small></li>
+                  <li><span class="k">Doc</span><a href="#top">Compliance &amp; claims</a><small>Status pending · read-only · pinned at run start</small></li>
+                  <li><span class="k">Data</span><span>Emergency page — 14 days of enquiries</span><small>Read-only</small></li>
+                  <li><span class="k">Task</span><span>Task brief, clearance and client scope</span><small>Captured 9 Dec · 8:05 am</small></li>
+                </ul>
+                <p class="microcopy">Pinned when the run began and not changed since, which is what makes the evidence checkable. <span class="hash">sha256:e30b95c…1f8c94</span></p>
+              </div>
+            </div>
+            <div class="detail-row">
+              <button class="accordion-button" aria-expanded="false" aria-controls="skillsPanel"><span><b>Skills</b><small>Page copy rewrite</small></span><svg><use href="#i-chevron"/></svg></button>
+              <div class="accordion-panel" id="skillsPanel" hidden><div class="scope-chips"><a class="chip chip--outline" href="#top">Page copy rewrite</a></div><p class="microcopy">The allowance below is composed from this skill.</p></div>
+            </div>
+            <div class="detail-row">
+              <button class="accordion-button" aria-expanded="false" aria-controls="runDetailsPanel"><span><b>Token tracked</b><small>AUD 0.42 of AUD 20.00 · 11k tokens · 1 run</small></span><svg><use href="#i-chevron"/></svg></button>
+              <div class="accordion-panel" id="runDetailsPanel" hidden>
+                <dl class="kv">
+                  <div><dt>Allowance</dt><dd>AUD 20.00 · approved on version 1</dd></div>
+                  <div><dt>Composed from</dt><dd>Page copy rewrite</dd></div>
+                  <div><dt>Spent</dt><dd>AUD 0.42 · 1 run · 9.8k in, 1.6k out</dd></div>
+                  <div><dt>Model</dt><dd class="mono">claude-haiku-4-5 · 9 Dec, 8:05 am · 6m</dd></div>
+                </dl>
+              </div>
+            </div>
+            <div class="detail-row">
+              <button class="accordion-button" aria-expanded="false" aria-controls="opsPanel"><span><b>Operational activity</b><small>Append-only evidence · 5 entries</small></span><svg><use href="#i-chevron"/></svg></button>
+              <div class="accordion-panel" id="opsPanel" hidden>
+                <ol class="trail" id="opsTrail">
+                  <li><span class="meta">GATE-05 · Waiting · 9 Dec 08:11 · Nathan</span><span>Approve the rewritten hero</span></li>
+                  <li><span class="meta">JOB-04 · Done · 9 Dec 08:09</span><span>Check the same-day claim against Compliance &amp; claims</span></li>
+                  <li><span class="meta">JOB-03 · Done · 9 Dec 08:08</span><span>Check the wording against the page copy inventory</span></li>
+                  <li><span class="meta">JOB-02 · Done · 9 Dec 08:06</span><span>Draft the replacement opening</span></li>
+                  <li><span class="meta">JOB-01 · Done · 9 Dec 08:05</span><span>Read the live hero and 14 days of enquiries</span></li>
+                </ol>
+              </div>
+            </div>
+            <!-- Removed from Rev4: the folded "Rank calculation". The real page prints the rank's working on one line under the fact strip, above. -->
+          </section>
+        </section>
+      </article>
+
+      <aside class="meeting-note meeting-note-bottom annotation">
+        <span class="annotation-number">02</span>
+        <p><b>The run stays calm.</b> The Agent side opens on what the run is doing and the one decision it needs. The job list, scope, spend and activity are folded until someone needs them.</p>
+      </aside>
+    </section>
+
+    <section class="page document-page" id="architecture" data-page="architecture">
+      <header class="document-hero">
+        <p class="eyebrow">System model</p>
+        <h1>The Hub is the shared record.<br>The graph is how work moves.</h1>
+        <p>A graph is not a new product surface. It is the execution model beneath a task: jobs connected by dependencies, agents assigned as executors, typed artefacts passed forward and gates controlling consequential actions.</p>
+      </header>
+
+      <section class="architecture-map">
+        <div class="map-root"><span>TASK</span><b>The human-facing commitment</b><small>One owner · one outcome · one shared record</small></div>
+        <div class="map-branches">
+          <div><span>SHARED CONTRACT</span><b>Description · Done when · Due · Rank</b><small>Stable across Team and Agent views</small></div>
+          <div><span>WORK</span><b>Subtasks · comments · activity</b><small>Human-visible coordination</small></div>
+          <div><span>AGENT RUNS</span><b>Jobs · state · context · artefacts</b><small>Internal execution and evidence</small></div>
+          <div><span>GATES</span><b>Approval · clearance · publish</b><small>Exact artefact version + next action</small></div>
+        </div>
+      </section>
+
+      <section class="document-section">
+        <div class="section-heading"><span>01</span><h2>Use distinct nouns</h2><p>These records are related, but they are not interchangeable.</p></div>
+        <div class="term-grid">
+          <article><span>TASK</span><h3>Commitment</h3><p>The thing a person is accountable for delivering.</p></article>
+          <article><span>SUBTASK</span><h3>Visible portion</h3><p>A human-useful step inside the task.</p></article>
+          <article><span>JOB</span><h3>Execution step</h3><p>An internal unit in an agent run, often parallel.</p></article>
+          <article><span>AGENT</span><h3>Executor</h3><p>The capability assigned to perform a job.</p></article>
+          <article><span>RUN</span><h3>Attempt</h3><p>One versioned execution of the graph.</p></article>
+          <article><span>ARTEFACT</span><h3>Typed output</h3><p>A durable result passed between jobs or to a gate.</p></article>
+          <article><span>GATE</span><h3>Decision</h3><p>A policy or human approval before work proceeds.</p></article>
+        </div>
+      </section>
+
+      <section class="document-section">
+        <div class="section-heading"><span>02</span><h2>Keep four state vocabularies</h2><p>One overloaded status field cannot explain where the business, task and agent each stand.</p></div>
+        <div class="vocabulary-table">
+          <div class="table-row table-head"><b>Layer</b><b>Question answered</b><b>Example values</b></div>
+          <div class="table-row"><b>Stage</b><span>Where is the work in the customer journey?</span><span>Awareness · Trust · Enquiries · Sales · Retention · Advocacy</span></div>
+          <div class="table-row"><b>Task status</b><span>What should the team do?</span><span>Needs review · Active · Waiting on client · On hold · Complete</span></div>
+          <div class="table-row"><b>Run state</b><span>What is the agent doing?</span><span>Planned · Claimed · At human gate · Handed back · Settled</span></div>
+          <div class="table-row"><b>Clearance</b><span>What may the agent change?</span><span>Granted scope (read · comment · write) and a spend allowance</span></div>
+        </div>
+      </section>
+
+      <section class="document-section principles">
+        <div class="section-heading"><span>03</span><h2>Operating rules</h2></div>
+        <ol>
+          <li><b>Only wait on real dependencies.</b><span>Independent jobs run in parallel and converge into a typed output.</span></li>
+          <li><b>State is versioned, not conversational.</b><span>Every job records its inputs, output, status, evidence and timestamp.</span></li>
+          <li><b>Approval binds to an exact artefact.</b><span>If the output changes, the approval is invalidated and requested again.</span></li>
+          <li><b>Client comments enter through triage.</b><span>Preserve the immutable source, then explicitly create a task or subtask.</span></li>
+          <li><b>Context is projected, not dumped.</b><span>Give each job the smallest relevant slice, with source references and permissions.</span></li>
+          <li><b>Staging is not publishing.</b><span>Completing a subtask or producing an artefact never implies a live external change.</span></li>
+        </ol>
+      </section>
+    </section>
+
+    <section class="page document-page" id="specification" data-page="specification">
+      <header class="document-hero spec-hero">
+        <p class="eyebrow">Agent handoff · design intent + behaviour</p>
+        <h1>UI change specification</h1>
+        <p>This is the implementation contract for the next mockup pass. Match the existing Hub visual language, use the interactive task as the reference composition, and preserve the record boundaries below.</p>
+        <div class="locked-legend"><span><i class="lock-dot"></i> Locked for mockup</span><span><i class="behaviour-dot"></i> Behaviour required</span><span><i class="data-dot"></i> Data contract required</span></div>
+      </header>
+
+      <section class="change-board">
+        <div class="change-column keep"><h2>Keep</h2><p>Retain and clarify</p>
+          <ul><li>Whose move and explainable rank</li><li>One ordered subtask list</li><li>Team, Client and All Activity comments</li><li>Staged output and approval</li><li>Clearance and skills</li><li>Full-width flexible tags</li><li>Ad hoc and client access</li><li>Global activity history</li></ul>
+        </div>
+        <div class="change-column add"><h2>Add</h2><p>New primary context</p>
+          <ul><li>Shared description and Done when</li><li>Task status distinct from stage</li><li>Current Run summary</li><li>Blocked by and Unlocks</li><li>Exact artefact version approval</li><li>Selected context snapshot</li><li>Client comment provenance</li><li>Expandable workflow graph</li></ul>
+        </div>
+        <div class="change-column move"><h2>Move / collapse</h2><p>Available, not dominant</p>
+          <ul><li>Token and model ledger</li><li>Rank calculation</li><li>Scope explanation</li><li>Skills and composition detail</li><li>Stage, Ad hoc and client access</li><li>Linked page metadata</li><li>Full run workflow</li></ul>
+        </div>
+        <div class="change-column remove"><h2>Remove</h2><p>Duplication and noise</p>
+          <ul><li>Duplicate Description / Agent brief</li><li>Duplicate Composed from</li><li>Duplicate token totals</li><li>Priority beside rank</li><li>Human-facing category column</li><li>Empty Page Link field</li><li>Always-open run ledger</li><li>Word-heavy run-state pills</li></ul>
+        </div>
+      </section>
+
+      <section class="document-section ui-spec-list">
+        <div class="section-heading"><span>01</span><h2>Surface-by-surface changes</h2><p>Build these in order. The numbered items correspond to the reference task view.</p></div>
+        <article class="spec-item"><span class="spec-number">1</span><div><h3>Shared task header <em>LOCKED</em></h3><p>Render task identity, the four primary operational fields, secondary metadata, tags, Description, Done when, Blocked by and Unlocks above the Team / Agent tabs. Both tabs must read the same task record.</p><code>task.title · task.status · task.owner_move · task.rank · task.done_when · task.relations</code></div></article>
+        <article class="spec-item"><span class="spec-number">2</span><div><h3>Primary strip <em>CHANGE</em></h3><p>Use <b>Whose move · Task status · Due · Rank</b>. Move Stage, Ad hoc, Client access and Linked page to a quieter second row. Priority is removed because it competes with rank.</p><code>Do not colour every field. Only the field requiring attention gets an accent.</code></div></article>
+        <article class="spec-item"><span class="spec-number">3</span><div><h3>Team view <em>LOCKED</em></h3><p>Keep one sequential subtask list with Team or Agent ownership and derive progress from completed live subtasks. Archived and superseded items remain in history. Do not mirror graph jobs into this list automatically.</p><code>subtask.task_id · subtask.owner_type · subtask.position · subtask.state</code></div></article>
+        <article class="spec-item"><span class="spec-number">4</span><div><h3>Comments and client intake <em>BEHAVIOUR</em></h3><p>Keep Team, Client and All Activity tabs. Client source messages are immutable. “Create change request” creates a visible subtask with a backlink to the original comment; it does not immediately start an agent.</p><code>source_comment_id must survive every derived task, subtask and run.</code></div></article>
+        <article class="spec-item"><span class="spec-number">5</span><div><h3>Agent view hierarchy <em>CHANGE</em></h3><p>Order the Agent view as Current Run, Staged Output, Agent Brief, then collapsed Context, Skills, Run Details and Rank Calculation. Remove the second Description. The token ledger never leads the surface.</p><code>At rest, show run state · current job · progress · blocker · next action.</code></div></article>
+        <article class="spec-item"><span class="spec-number">6</span><div><h3>Current Run <em>ADD</em></h3><p>Show one active run summary and an expandable dependency workflow. Sequential arrows mean real dependencies; siblings in a parallel stack may execute together. A retry creates a new attempt, not a silent overwrite.</p><code>run.id · run.state · run.current_job_id · run.blocked_reason · job.depends_on[]</code></div></article>
+        <article class="spec-item"><span class="spec-number">7</span><div><h3>Staged output and approval <em>LOCKED</em></h3><p>Display the exact version, short hash, preview, evidence and publish state. Approval must bind to that version and name the action it unlocks. Any artefact mutation invalidates prior approval.</p><code>approval.artefact_version_id · approval.decision · approval.actor · approval.timestamp</code></div></article>
+        <article class="spec-item"><span class="spec-number">8</span><div><h3>Context and permissions <em>ADD</em></h3><p>Expose a collapsed summary of client/project, selected comments, prior artefacts, skills, scope, clearance and snapshot time. Jobs receive selected context references, never the client dossier by default.</p><code>context_snapshot.refs[] · context_snapshot.created_at · run.clearance</code></div></article>
+      </section>
+
+      <section class="document-section acceptance">
+        <div class="section-heading"><span>02</span><h2>Mockup acceptance checklist</h2><p>The next agent should not call the pass complete until every item can be demonstrated.</p></div>
+        <div class="check-grid">
+          <label><input type="checkbox"><span>Team and Agent share one header and task identity.</span></label>
+          <label><input type="checkbox"><span>Primary state is understandable in under five seconds.</span></label>
+          <label><input type="checkbox"><span>Agent tab opens with Current Run, not token usage.</span></label>
+          <label><input type="checkbox"><span>Only real dependencies appear as graph arrows.</span></label>
+          <label><input type="checkbox"><span>Parallel jobs are visually grouped and readable.</span></label>
+          <label><input type="checkbox"><span>Approval names the exact artefact version.</span></label>
+          <label><input type="checkbox"><span>Client comment conversion preserves provenance.</span></label>
+          <label><input type="checkbox"><span>Subtasks never publish changes by themselves.</span></label>
+          <label><input type="checkbox"><span>Tokens, model attempts and rank formula are collapsed.</span></label>
+          <label><input type="checkbox"><span>Loading, empty, failed, blocked and superseded states exist.</span></label>
+          <label><input type="checkbox"><span>Keyboard focus and narrow-screen layouts are usable.</span></label>
+          <label><input type="checkbox"><span>Every UI control maps to an explicit record or event.</span></label>
+        </div>
+      </section>
+
+      <section class="handoff-callout">
+        <span>NEXT PASS</span>
+        <div><h2>Design all states before wiring production data.</h2><p>Preview populated, empty, loading, blocked, failed, completed, superseded and permission-denied states. Once those surfaces are approved, map the same components to the Hub records without changing their visual contract.</p></div>
+        <a href="AGENT-HANDOFF-PROMPT.md">Open agent handoff <svg><use href="#i-arrow"/></svg></a>
+      </section>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <footer><span>Mockup · revision 5 · Ops Astro style, 10 December 2026</span><span>Sample data · nothing is saved or sent</span></footer>
+  <script src="app.js"></script>
+</body>
+</html>

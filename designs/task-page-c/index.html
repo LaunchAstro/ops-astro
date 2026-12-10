@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en-AU" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ops Astro task page, concept C: the task as a document. Sample data, nothing is saved.">
+  <title>Task page · Concept C · Document page</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@300;400;500&family=Funnel+Display:wght@400;500;600&family=Funnel+Sans:wght@300..800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Icons: Lucide outlines at stroke 1.75, the set Ops Astro draws. -->
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4M22 5h-4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4l13 8-13 8V4z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><path d="M6 6h12v12H6z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><path d="M8 2v4M16 2v4M3 4h18v18H3zM3 10h18"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-theme" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  </svg>
+
+  <!-- Mockup strip: not part of the design, just where you are and how to get back. -->
+  <div class="mockbar">
+    <a class="mockbar__mark" href="../">OPS ASTRO</a>
+    <span class="mockbar__what">Concept C<span class="mockbar__sub"> · Document page · sample data, nothing is saved</span></span>
+    <span class="mockbar__sp"></span>
+    <a class="mockbar__link" href="../">All concepts</a>
+    <button class="mockbar__link" type="button" id="resetBtn">Reset</button>
+    <button class="mockbar__icon" type="button" id="themeBtn" aria-label="Switch between light and dark"><svg aria-hidden="true"><use href="#i-theme"/></svg></button>
+  </div>
+
+  <!-- The page's own bar: where you are, the timer, and the door to comments and history. -->
+  <header class="docbar">
+    <nav class="crumb" aria-label="Where this task lives">
+      <a class="crumb__back" href="../" aria-label="Back to tasks"><svg aria-hidden="true"><use href="#i-back"/></svg></a>
+      <span class="crumb__far">Tasks</span><span class="crumb__far crumb__sep">/</span>
+      <span class="crumb__far" id="crumbClient">Meridian Dental</span><span class="crumb__far crumb__sep">/</span>
+      <span class="crumb__id">T-48</span>
+    </nav>
+    <div class="docbar__tools">
+      <span class="saved" id="saved" aria-live="polite">Saved</span>
+      <div class="timer" id="timer">
+        <button class="timer__go" type="button" id="timerGo" aria-label="Start the timer"><svg aria-hidden="true"><use href="#i-play"/></svg></button>
+        <button class="timer__read" type="button" id="timerRead" aria-haspopup="dialog" aria-label="Time tracked, open the log"><span id="timerNow">1h 05m</span><span class="timer__of" id="timerOf"> / 1h 30m</span></button>
+      </div>
+      <button class="tool" type="button" id="openComments" aria-haspopup="dialog"><svg aria-hidden="true"><use href="#i-message"/></svg><span class="tool__label">Comments</span><b id="commentCount">3</b></button>
+      <button class="tool" type="button" id="openHistory" aria-haspopup="dialog" aria-label="History"><svg aria-hidden="true"><use href="#i-history"/></svg><span class="tool__label">History</span></button>
+    </div>
+  </header>
+
+  <main class="doc" id="doc">
+    <p class="eyebrow">Task · T-48</p>
+    <h1 class="title ed" id="title" contenteditable="true" spellcheck="false" data-single data-ph="Untitled task" aria-label="Task title">Rewrite the emergency page hero — the first line does no work</h1>
+
+    <!-- The one sentence that says where this task stands. It changes as you act. -->
+    <p class="now" id="now"></p>
+
+    <section class="propswrap" aria-label="Properties">
+      <div class="props" id="propsMain"></div>
+      <div class="props props--more" id="propsMore" hidden></div>
+      <button class="more" type="button" id="moreProps" aria-expanded="false" aria-controls="propsMore"><svg aria-hidden="true"><use href="#i-chevron"/></svg><span id="moreLabel">7 more properties</span></button>
+    </section>
+
+    <div class="body ed" id="description" contenteditable="true" spellcheck="false" data-ph="Write a description…" aria-label="Description">The best-converting page opens on a sentence about the practice. Rewrite the first paragraph so it opens on the thing the reader came for — a broken tooth, a lost filling, pain that will not wait — and says when we can see them. Keep the same-day wording inside what Compliance &amp; claims allows.</div>
+
+    <!-- Checklist: the subtasks. Each line carries who it belongs to. -->
+    <section class="block" id="checklist" aria-labelledby="h-checklist">
+      <header class="bh">
+        <h2 id="h-checklist">Checklist</h2>
+        <span class="bh__m" id="todoCount">3 of 6</span>
+      </header>
+      <div class="progress" aria-hidden="true"><i id="todoBar"></i></div>
+      <ul class="todos" id="todos"></ul>
+      <div class="todo todo--add">
+        <span class="todo__plus" aria-hidden="true"><svg><use href="#i-plus"/></svg></span>
+        <input type="text" id="todoAdd" placeholder="Add a step…" aria-label="Add a step to the checklist">
+      </div>
+    </section>
+
+    <!-- The brief: what the agent was told on top of the description. Written by a person. -->
+    <section class="block" id="brief" aria-labelledby="h-brief">
+      <header class="bh">
+        <span class="av gm" title="Written by Nathan Mulligan">NM</span>
+        <h2 id="h-brief">Brief</h2>
+        <span class="bh__m">what the agent works to</span>
+      </header>
+      <dl class="brief">
+        <dt>Done when</dt>
+        <dd class="ed" contenteditable="true" spellcheck="false" data-single data-log="Brief changed: done when" data-ph="When is this finished?">One paragraph staged, checked against the page copy inventory and Compliance &amp; claims, approved by Nathan, then published.</dd>
+        <dt>Keep to</dt>
+        <dd class="ed" contenteditable="true" spellcheck="false" data-single data-log="Brief changed: constraints" data-ph="Any limits?">One page, one paragraph. No clinical claim, no superlative. No price without its conditions.</dd>
+        <dt>Stop and ask if</dt>
+        <dd class="ed" contenteditable="true" spellcheck="false" data-single data-log="Brief changed: escalation" data-ph="When should the agent stop?">Compliance &amp; claims says no, or the page has changed since the agent read it.</dd>
+      </dl>
+    </section>
+
+    <!-- The deliverable, shown large: what is on the page now and what it would become. Written by the agent. -->
+    <section class="block" id="deliverable" aria-labelledby="h-deliverable">
+      <header class="bh">
+        <span class="av av--agent gm" title="Written by the AI agent"><svg aria-hidden="true"><use href="#i-sparkles"/></svg></span>
+        <h2 id="h-deliverable">The new opening line</h2>
+        <span class="bh__m" id="delivMeta">v2 · nothing published</span>
+      </header>
+      <p class="lede">Emergency dental page, first paragraph of the hero. Written by the AI agent today at 8:11 am and checked twice. <button class="inlink" type="button" id="clientNote">1 client comment</button></p>
+
+      <div class="compare" id="compare">
+        <div class="compare__cols">
+          <div class="cell cell--now">
+            <span class="cell__k" id="nowLabel">On the page now</span>
+            <p class="cell__t">Meridian Dental has been serving the Townsville community since 2009 with a full range of general and cosmetic dentistry.</p>
+          </div>
+          <div class="cell cell--new">
+            <span class="cell__k"><span id="newLabel">Would become · v2</span><span class="cell__edit">click the words to edit</span></span>
+            <p class="cell__t ed" id="proposal" contenteditable="true" spellcheck="false" data-single aria-label="Proposed wording">Broken tooth, lost filling or pain that will not wait? We keep same-day emergency slots every weekday and we answer the phone until 7pm.</p>
+          </div>
+        </div>
+        <div class="compare__foot" id="gate"></div>
+      </div>
+
+      <div class="tgs">
+        <details class="tg">
+          <summary><svg aria-hidden="true"><use href="#i-chevron"/></svg><span class="tg__t">How the agent got here</span><span class="tg__m" id="jobsMeta">4 of 6 steps done</span></summary>
+          <div class="tg__body">
+            <p class="fine">Run 1 took 6 minutes to reach your approval. Steps 3 and 4 ran side by side.</p>
+            <ol class="jobs" id="jobs"></ol>
+          </div>
+        </details>
+        <details class="tg">
+          <summary><svg aria-hidden="true"><use href="#i-chevron"/></svg><span class="tg__t">Checks and evidence</span><span class="tg__m" id="checksMeta">3 of 3 passed</span></summary>
+          <div class="tg__body">
+            <p class="fine" id="checksNote" hidden></p>
+            <ul class="checks">
+              <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>No duplicate headline anywhere in the copy inventory<small>v2 · step 3</small></span></li>
+              <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Same-day wording states availability, not a clinical outcome<small>v2 · step 4</small></span></li>
+              <li><svg aria-hidden="true"><use href="#i-check"/></svg><span>Opens on the reader's problem, not the practice<small>v1 · step 2</small></span></li>
+            </ul>
+            <p class="fine mono">v2 sha256:7c41e8f…05e4a2 · replaces v1 sha256:2f9c81e…b8015d</p>
+          </div>
+        </details>
+        <details class="tg">
+          <summary><svg aria-hidden="true"><use href="#i-chevron"/></svg><span class="tg__t">What the agent could see and do</span><span class="tg__m">read and draft, cannot publish</span></summary>
+          <div class="tg__body">
+            <dl class="facts">
+              <dt>Reach</dt><dd>This task only. It can read, comment and draft. It cannot publish without your approval.</dd>
+              <dt>Permission</dt><dd>Handed down from Nathan, never wider than Nathan's own access.</dd>
+              <dt>Skill</dt><dd>Page copy rewrite</dd>
+              <dt>Given to read</dt>
+              <dd>
+                <ul class="plain">
+                  <li>Page copy inventory <small>crawled 14 Jul</small></li>
+                  <li>Compliance &amp; claims <small>read-only</small></li>
+                  <li>Emergency page, 14 days of enquiries <small>read-only</small></li>
+                  <li>This task's brief and client scope <small>captured today, 8:05 am</small></li>
+                </ul>
+              </dd>
+            </dl>
+            <p class="fine">These were fixed when the run began and have not changed since.</p>
+          </div>
+        </details>
+        <details class="tg">
+          <summary><svg aria-hidden="true"><use href="#i-chevron"/></svg><span class="tg__t">Spend</span><span class="tg__m">AUD 0.42 of AUD 20.00</span></summary>
+          <div class="tg__body">
+            <dl class="facts">
+              <dt>Allowance</dt><dd>AUD 20.00, approved on version 1</dd>
+              <dt>Spent</dt><dd>AUD 0.42 across 1 run <small>9.8k tokens in, 1.6k out</small></dd>
+              <dt>Model</dt><dd>claude-haiku-4-5 <small>today, 8:05 am · 6 min</small></dd>
+            </dl>
+          </div>
+        </details>
+      </div>
+    </section>
+
+    <!-- Notes: free writing. Each paragraph carries who wrote it. -->
+    <section class="block" id="notes" aria-labelledby="h-notes">
+      <header class="bh">
+        <h2 id="h-notes">Notes</h2>
+        <span class="bh__m">anyone can write here</span>
+      </header>
+      <div class="notes" id="noteList"></div>
+      <button class="ghost" type="button" id="noteAdd"><svg aria-hidden="true"><use href="#i-plus"/></svg>Write a note…</button>
+    </section>
+
+    <footer class="docfoot">
+      <span class="docfoot__key"><span class="av">NM</span> written by a person</span>
+      <span class="docfoot__key"><span class="av av--agent"><svg aria-hidden="true"><use href="#i-sparkles"/></svg></span> written by an agent</span>
+      <span class="docfoot__sp"></span>
+      <span class="docfoot__made">Created by Nathan, 3 days ago · <button class="inlink" type="button" id="footHistory">see every change</button></span>
+    </footer>
+  </main>
+
+  <!-- Comments and history: a drawer that slides over the page. -->
+  <div class="scrim" id="scrim" hidden></div>
+  <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" inert>
+    <header class="drawer__head">
+      <h2 id="drawerTitle">Comments and history</h2>
+      <button class="tool tool--icon" type="button" id="drawerClose" aria-label="Close"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+    </header>
+    <div class="dtabs" role="tablist" aria-label="What to show">
+      <button class="dtab" type="button" role="tab" data-tab="internal">Internal <b id="nInternal">2</b></button>
+      <button class="dtab" type="button" role="tab" data-tab="client">Client <b id="nClient">1</b></button>
+      <button class="dtab" type="button" role="tab" data-tab="activity">All activity</button>
+      <button class="dtab" type="button" role="tab" data-tab="history">History</button>
+    </div>
+    <div class="stream" id="stream" tabindex="-1"></div>
+    <form class="composer" id="composer">
+      <textarea id="composerInput" rows="2" aria-label="Write a comment"></textarea>
+      <div class="composer__row">
+        <span class="composer__hint" id="composerHint"></span>
+        <button class="btn btn--primary" type="submit">Send</button>
+      </div>
+    </form>
+  </aside>
+
+  <div class="pop" id="pop" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
