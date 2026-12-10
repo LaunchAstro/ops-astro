@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A client removed by hand on the owner's connection, for an erasure request, takes its Docs folder (#2930): the folder, the folders under it, their pages and every saved version go in the same statement and every other Docs row stays; a client removed while a person opens its folder answers NOT_FOUND and leaves no folder."
+}
