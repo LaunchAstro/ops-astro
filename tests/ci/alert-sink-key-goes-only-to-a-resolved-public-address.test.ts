@@ -3,7 +3,8 @@
 // S0-2: the error sink's key and events leave only for a public address. The
 // sink's name is resolved once when an event is sent; if any address it
 // resolves to is private, loopback, link-local, the metadata service or an
-// IPv4 address inside IPv6, nothing is sent. Otherwise the event goes to the
+// IPv4 address inside IPv6, nothing is sent. IPv6 must be inside 2000::/3 and
+// outside the special-purpose denies. Otherwise the event goes to the
 // address that was checked, with no second lookup, and the name stays the TLS
 // name the certificate is checked against. A hostile spelling of a private
 // address is refused however it is written. The resolver and the connection
