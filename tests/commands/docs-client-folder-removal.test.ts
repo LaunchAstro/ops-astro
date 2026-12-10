@@ -14,7 +14,9 @@ import {
   connectAsAdmin,
   type AdminConnection,
 } from '../../packages/core-records/src/tenancy/database.ts';
+import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { grantTo } from './fixture.ts';
+import { heldAt } from './held-statement.ts';
 import { agentWorld, codeOf, type AgentWorld, type Decider } from './agent-fixture.ts';
 import { WHOLE } from './time-world.ts';
 import { idOf } from './docs-agent-support.ts';
@@ -181,3 +183,75 @@ it.skipIf(serverUrl === undefined)(
     expect(left).toEqual([]);
   },
 );
+
+/** A filing's own read of the folder it files into, before it writes. */
+const FOLDER_STATEMENT = 'select id from public.docs_folders where business_id';
+
+/** What a write answers, or the database error it threw. */
+const settled = async (run: () => Promise<unknown>): Promise<string> => {
+  try {
+    return codeOf((await run()) as never);
+  } catch (error) {
+    return `threw ${String((error as { readonly code?: string }).code ?? error)}`;
+  }
+};
+
+for (const [what, filing] of [
+  [
+    'a page',
+    (folderId: string) => ({
+      command: 'docs.create_page',
+      folderId,
+      title: 'Notes',
+      body: 'Draft',
+    }),
+  ],
+  [
+    'a folder',
+    (folderId: string) => ({ command: 'docs.create_folder', parentId: folderId, name: 'Drafts' }),
+  ],
+] as const) {
+  it.skipIf(serverUrl === undefined)(
+    `${what} filed into a client's folder while the owner removes the client is filed, then taken with it`,
+    async () => {
+      const clientId = await clientNamed('Kurrajong Dental');
+      const clientFolder = await folderOf({ clientId });
+      const observer = ownerConnection();
+      let removal: Promise<string> = Promise.resolve('never sent');
+      try {
+        const filed = await settled(
+          async () =>
+            await heldAt(
+              world.db.appUrl,
+              FOLDER_STATEMENT,
+              async (database) =>
+                await executeCommand(database, world.business, decider.presented, 'api', {
+                  ...filing(clientFolder),
+                  operationId: randomUUID(),
+                } as never),
+              async () => {
+                // The removal goes on its way: it ends, or it waits on the filing.
+                removal = remove(clientId).then(
+                  () => 'removed',
+                  (error: unknown) =>
+                    `threw ${String((error as { readonly code?: string }).code ?? error)}`,
+                );
+                await Promise.race([removal, untilOneWaits(observer)]);
+              },
+            ),
+        );
+        expect(filed).toBe('not-a-refusal');
+        expect(await removal).toBe('removed');
+      } finally {
+        await observer.close();
+      }
+      const left = await world.db.admin.execute(
+        `select id from public.docs_folders where business_id = $1 and (id = $2 or parent_id = $2)
+         union all
+         select id from public.docs_pages where business_id = $1 and folder_id = $2`,
+        [world.business, clientFolder],
+      );
+      expect(left).toEqual([]);
+    },
+  );
+}
