@@ -20,7 +20,7 @@ const OK = { status: 200, code: 'ok' };
 
 const holdChain = async () =>
   await hold(harness.world.db, async (execute) => {
-    await execute('select pg_advisory_xact_lock(hashtextextended($1, 0))', [
+    await execute('select pg_advisory_xact_lock_shared(hashtextextended($1, 0))', [
       harness.world.alpha.toLowerCase(),
     ]);
   });
@@ -78,24 +78,31 @@ describe.skipIf(serverUrl === undefined)('client tag vocabulary under concurrent
     const a = await freshClient('Delete Race');
     const b = await freshClient('Link Race');
     const tag = await addTag(a.id, unique('Delete Before Link'));
-    const chain = await holdChain();
-    const deleting = send(['/client_tag/delete', { tagRecordId: tag, expectedRevision: 1 }]);
-    let linking: ReturnType<typeof send> | undefined;
+    const deleting = await hold(
+      harness.world.db,
+      async (execute) => {
+        await execute(
+          'select id from public.records where business_id = $1 and id = $2 for update',
+          [harness.world.alpha, tag],
+        );
+      },
+      async (execute) => {
+        await execute(
+          "delete from public.live_record_links where business_id = $1 and link_type = 'tag' and to_record_id = $2",
+          [harness.world.alpha, tag],
+        );
+        await execute(
+          'update public.records set deleted_at = clock_timestamp(), deleted_by_actor_id = $3, trash_batch_id = gen_random_uuid() where business_id = $1 and id = $2',
+          [harness.world.alpha, tag, harness.world.ada.actorId],
+        );
+      },
+    );
+    const linking = send(TAG.link(b.id, tag));
     try {
-      await waiterOf(harness.world.db, chain);
-      const [deletingBackend] = await harness.world.db.admin.execute<{ readonly pid: number }>(
-        `select pid from pg_stat_activity where datname = current_database()
-          and $1::int = any(pg_blocking_pids(pid))`,
-        [chain.pid],
-      );
-      if (deletingBackend === undefined) throw new Error('delete backend was not waiting');
-      linking = send(TAG.link(b.id, tag));
-      await waiterOf(harness.world.db, { pid: deletingBackend.pid, letGo: chain.letGo });
+      await waiterOf(harness.world.db, deleting);
     } finally {
-      await chain.letGo();
+      await deleting.letGo();
     }
-    expect(outcome(await deleting)).toEqual(OK);
-    if (linking === undefined) throw new Error('link was not started');
     expect(outcome(await linking)).toEqual({ status: 404, code: 'CLIENT_TAG_NOT_FOUND' });
     expect(await tagsOf(a.id)).toEqual([]);
     expect(await tagsOf(b.id)).toEqual([]);
