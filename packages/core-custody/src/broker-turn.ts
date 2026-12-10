@@ -31,7 +31,6 @@ import type { FieldSource, ModelAnswer, ModelOperation } from '../../core-connec
 import { isUuid, TASK_SPINE, type TenantQuery } from '../../core-records/src/index.ts';
 import type { ToolCall, TurnPart } from '../../core-wire/src/index.ts';
 import type { Facts } from './broker-facts.ts';
-import { docsResult } from './broker-docs.ts';
 import { businessInternal, resolveFields } from './broker-sources.ts';
 import { nestsTooDeep } from './json-depth.ts';
 import { MALFORMED as ANSWER_MALFORMED } from './broker-fault.ts';
@@ -128,21 +127,8 @@ async function correctionMessage(
   return { message: { role: 'tool', toolCallId: part.toolCallId, text }, source };
 }
 
-async function boundOf(
-  tx: TenantQuery,
-  facts: Bindings,
-  part: Part,
-  calls: ReadonlyMap<string, ToolCall>,
-): Promise<Bound> {
+async function boundOf(tx: TenantQuery, facts: Bindings, part: Part): Promise<Bound> {
   switch (part.ref) {
-    case 'docs': {
-      const call = calls.get(part.toolCallId);
-      if (call === undefined || !call.name.startsWith('docs.')) return undefined;
-      const text = await docsResult(tx, facts.leaseId, facts.source.id, part.operationId, call);
-      return text === undefined
-        ? undefined
-        : { message: { role: 'tool', toolCallId: part.toolCallId, text }, source: 'outside' };
-    }
     case 'task':
       return taskMessage(facts, part);
     case 'correction':
@@ -168,13 +154,11 @@ export async function bindTurn(
 ): Promise<TurnField | undefined> {
   const messages: Message[] = [];
   let source: FieldSource = 'business_internal';
-  const calls = new Map<string, ToolCall>();
   for (const part of turn.parts) {
     // Each part is read under the same locks, in order.
     // eslint-disable-next-line no-await-in-loop
-    const bound = await boundOf(tx, facts, part, calls);
+    const bound = await boundOf(tx, facts, part);
     if (bound === undefined) return undefined;
-    if (part.ref === 'answer') for (const call of part.toolCalls) calls.set(call.id, call);
     messages.push(bound.message);
     if (bound.source !== 'business_internal') source = bound.source;
   }

@@ -56,8 +56,7 @@ export async function mintAgentDelegation(
  * The collections the agent's delegation reaches: the work's own, and `run`
  * where the delegating person holds `run:write` at the locked instant, so the
  * agent may revise its run's state (MP-6-2). The mint holds `run` to `write`;
- * Docs is included only with both business-wide read and write; the task
- * purpose and the existing actions stay the same.
+ * a person without it mints the task delegation it always was.
  */
 async function delegatedCollections(
   tx: TenantQuery,
@@ -70,27 +69,5 @@ async function delegatedCollections(
     { collection: 'run', action: 'write', scope: { kind: 'business', id: null } },
     lockedAt,
   );
-  const collections = runWrite.ok ? [request.collection, 'run'] : [request.collection];
-  const subjects = [{ kind: 'person' as const, id: request.authorisedByPersonId }];
-  const docsRead = await checkAuthorityAt(
-    tx,
-    subjects,
-    {
-      collection: 'docs',
-      action: 'read',
-      scope: { kind: 'business', id: null },
-    },
-    lockedAt,
-  );
-  const docsWrite = await checkAuthorityAt(
-    tx,
-    subjects,
-    {
-      collection: 'docs',
-      action: 'write',
-      scope: { kind: 'business', id: null },
-    },
-    lockedAt,
-  );
-  return docsRead.ok && docsWrite.ok ? [...collections, 'docs'] : collections;
+  return runWrite.ok ? [request.collection, 'run'] : [request.collection];
 }
