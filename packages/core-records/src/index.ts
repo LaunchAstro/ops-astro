@@ -63,6 +63,7 @@ export {
   type AccessGrant,
 } from './authority/access.ts';
 export * from './clients/clients.ts';
+export { clientBoard } from './clients/client-board.ts';
 export * from './clients/client-record.ts';
 export * from './clients/client-record-read.ts';
 export * from './clients/client-fields.ts';

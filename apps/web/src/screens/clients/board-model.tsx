@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactNode } from 'react';
 import type { ColumnSpec, Facet } from '@launchastro/ui';
-import type { ClientBoardRow } from '../../../../../packages/core-wire/src/views-client-board.ts';
+import type { ClientBoardRow } from '../../../../../packages/core-wire/src/index.ts';
 
 export const CLIENT_COLUMNS: readonly ColumnSpec<ClientBoardRow>[] = [
   { key: 'name', label: 'Client', share: 34, min: 180, labelWidth: 90, align: 'start' },
@@ -37,7 +37,8 @@ export const CLIENT_COLUMNS: readonly ColumnSpec<ClientBoardRow>[] = [
 ];
 
 const normal = (value: string): string => value.trim().toLowerCase();
-export const isLead = (row: ClientBoardRow): boolean => normal(row.lifecycle ?? '') === 'lead';
+export const isLead = (row: ClientBoardRow): boolean =>
+  (row.lifecycle ?? '').replaceAll(/\s/gu, '').toLowerCase() === 'lead';
 export const clientWords = (row: ClientBoardRow): string =>
   [row.name, row.mainContact, row.industry, row.type, ...row.tags, ...row.services]
     .filter(Boolean)

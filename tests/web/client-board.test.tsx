@@ -41,7 +41,7 @@ const clients: readonly ClientBoardRow[] = [
     clientId: '10000000-0000-4000-8000-000000000003',
     name: 'Example Lead',
     industry: null,
-    lifecycle: '  LEAD ',
+    lifecycle: '  l E aD ',
     type: null,
     mainContact: null,
     tags: [],
@@ -99,7 +99,7 @@ describe('the Clients board', () => {
 });
 
 function case1(): void {
-  it('draws six columns from one list read and excludes leads regardless of case and surrounding spaces', async () => {
+  it('draws six columns from one list read and excludes leads regardless of case and whitespace', async () => {
     const { page, calls } = await board();
     expect(page.all('thead th').map((cell) => cell.textContent?.trim())).toEqual([
       'Client',
