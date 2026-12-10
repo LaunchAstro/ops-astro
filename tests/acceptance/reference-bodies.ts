@@ -27,6 +27,9 @@ export const REFERENCE_NAMES: ReadonlySet<string> = new Set([
   'reference.upload_parts',
   'reference.upload_complete',
   'reference.annotate',
+  'reference.list',
+  'reference.sign_read',
+  'reference.remove',
 ]);
 
 export async function referencePositiveBody(
@@ -34,6 +37,7 @@ export async function referencePositiveBody(
   context: BodyContext,
 ): Promise<Prepared> {
   const clientId = await madeClient(context);
+  if (name === 'reference.list') return { body: { clientId } };
   if (name === 'reference.upload_start') return { body: { clientId, ...REFERENCE_UPLOAD } };
   const started = await context.asPerson('reference.upload_start', {
     clientId,
@@ -42,7 +46,7 @@ export async function referencePositiveBody(
   if (started.code !== 'ok') throw new Error(`reference fixture start refused ${started.code}`);
   const detail = started.body['detail'] as Record<string, unknown>;
   const referenceId = String(detail['referenceId']);
-  if (name === 'reference.upload_complete') {
+  if (name === 'reference.upload_complete' || name === 'reference.sign_read') {
     for (const part of detail['parts'] as readonly { url: string; partNumber: number }[]) {
       const from = (part.partNumber - 1) * MEDIA_STORE.partBytes;
       MEDIA_STORE.send('PUT', part.url, BYTES.subarray(from, from + MEDIA_STORE.partBytes));

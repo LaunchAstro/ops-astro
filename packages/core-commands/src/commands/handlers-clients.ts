@@ -6,6 +6,7 @@
 // spread into `handlers.ts`'s table, which is at its line cap.
 
 import { startReference, completeReference, referenceParts } from './reference-upload.ts';
+import { removeClientReference } from './reference-remove.ts';
 import { annotateClientReference } from './reference-annotate.ts';
 import type { Handler } from './handler-types.ts';
 import { setClientArchived } from './client-archive.ts';
@@ -28,6 +29,7 @@ export const CLIENT_HANDLERS: {
       | 'reference.upload_parts'
       | 'reference.upload_complete'
       | 'reference.annotate'
+      | 'reference.remove'
       | 'client.set_privacy'
       | 'client.bind_site'
       | 'client.archive'
@@ -49,6 +51,7 @@ export const CLIENT_HANDLERS: {
   'reference.upload_start': startReference,
   'reference.upload_parts': referenceParts,
   'reference.upload_complete': completeReference,
+  'reference.remove': removeClientReference,
   'reference.annotate': annotateClientReference,
   'client.set_privacy': setClientPrivacy,
   'client.bind_site': bindClientSite,

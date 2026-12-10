@@ -4983,3 +4983,29 @@ client is pending. It names a pending ID only when the submitter uploaded it.
 List, signed read (`reference.sign_read`) and remove remain #2736's typed read/removal
 seam. There is no fingerprint dependency on #2739. Storage activation remains the
 operator's #2045 step; these commands do not provision a bucket or scanner.
+
+### Reference lists and removal
+
+`reference.list { clientId }` returns `{ ok: true, clientId, references }` under
+`questionnaire:read` at that client. Each reference has its identifier, filename,
+type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
+its pending uploads; teammates see ready files. An outside login sees only its
+own uploads. `record.get` includes `referenceCount` for the same readable files,
+or zero when the caller does not hold questionnaire read authority.
+
+`reference.sign_read { referenceId }` returns `{ ok: true, referenceId, url,
+method: "GET", expiresAt }` for a ready, scanned reference. The link is an
+attachment download valid for 60 seconds and scoped to that stored object.
+Pending files return `REFERENCE_NOT_READY`. Storage which cannot provide a
+signed attachment refuses the read. URLs are response-only.
+
+`reference.remove { operationId, referenceId }` returns the usual write envelope
+with detail `{ referenceId, removed: true }`. An outside login may remove its own
+upload under `questionnaire:write`; a teammate needs `questionnaire:manage`.
+Removal waits for note saves and signing reads, removes the stored object, then
+deletes the row. An unfinished multipart upload is aborted first. A storage
+failure returns `STORE_REFUSED` and keeps the row for retry. Archived clients
+cannot have references removed.
+
+Agent downloads remain refused pending the accepted withdrawal policy in #3006.
+These operations do not enable production storage or scanning.

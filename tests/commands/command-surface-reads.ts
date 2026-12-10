@@ -40,6 +40,8 @@ export const DECLARED_READS: string[] = [
   'privacy.draft_breach_notices',
   'questionnaire.get',
   'record.get',
+  'reference.list',
+  'reference.sign_read',
   'review.list',
   'review.picture',
   'review.read',

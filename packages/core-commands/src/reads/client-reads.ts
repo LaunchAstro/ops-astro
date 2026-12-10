@@ -33,9 +33,15 @@ import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 import { isInternalReader } from './tasks.ts';
 import { QUESTIONNAIRE_READS, type QuestionnaireReadOperands } from './questionnaire-read.ts';
+import {
+  referenceCountForReader,
+  REFERENCE_READS,
+  type ReferenceReadOperands,
+} from './references-read.ts';
 import { CLIENT_LOGIN_READS, type ClientLoginReadOperands } from './client-login-read.ts';
 
-export interface ClientReadOperands extends QuestionnaireReadOperands, ClientLoginReadOperands {
+export interface ClientReadOperands
+  extends QuestionnaireReadOperands, ClientLoginReadOperands, ReferenceReadOperands {
   readonly 'record.get': { readonly recordId: string };
   readonly 'service.list': Readonly<Record<never, never>>;
 }
@@ -52,6 +58,8 @@ const NO_GRANT_AT_ALL = refuseCommand(
 );
 
 export const CLIENT_READS: {
+  readonly 'reference.list': ReadRow<'reference.list'>;
+  readonly 'reference.sign_read': ReadRow<'reference.sign_read'>;
   readonly 'client.list': ReadRow<'client.list'>;
   readonly 'record.get': ReadRow<'record.get'>;
   readonly 'questionnaire.get': ReadRow<'questionnaire.get'>;
@@ -60,6 +68,7 @@ export const CLIENT_READS: {
 } = {
   // #2715: a client's brand voice questionnaire (`questionnaire-read.ts`).
   ...QUESTIONNAIRE_READS,
+  ...REFERENCE_READS,
   // A client's login, under `access:share` at that client (`client-login-read.ts`).
   ...CLIENT_LOGIN_READS,
   'client.list': {
@@ -105,6 +114,7 @@ export const CLIENT_READS: {
         services: await listServices(tx, recordId),
         // #2715: the client's brand voice record, through its link.
         brandVoiceRecordId: await brandVoiceRecordId(tx, recordId),
+        referenceCount: await referenceCountForReader(tx, session, recordId),
       };
     },
   },

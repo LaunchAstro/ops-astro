@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Separate connections prove remove against sign in both orders and remove waiting for annotation."
+}

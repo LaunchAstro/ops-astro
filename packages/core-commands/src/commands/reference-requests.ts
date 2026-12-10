@@ -13,6 +13,7 @@ export type ReferenceRequest = Envelope &
       }
     | { readonly command: 'reference.upload_complete'; readonly referenceId: unknown }
     | { readonly command: 'reference.upload_parts'; readonly referenceId: unknown }
+    | { readonly command: 'reference.remove'; readonly referenceId: unknown }
     | {
         readonly command: 'reference.annotate';
         readonly referenceId: unknown;

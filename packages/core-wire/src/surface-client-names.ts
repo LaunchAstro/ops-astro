@@ -16,6 +16,9 @@ export type ClientCommandName =
   | 'reference.upload_parts'
   | 'reference.upload_complete'
   | 'reference.annotate'
+  | 'reference.remove'
+  | 'reference.list'
+  | 'reference.sign_read'
   | QuestionnaireCommandName
   | ClientLoginCommandName
   | 'client.set_privacy'
