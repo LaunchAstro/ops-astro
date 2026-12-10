@@ -147,11 +147,13 @@ export async function readQuestionnaire(
   namedOnly?: string,
 ): Promise<QuestionnaireGetResult | ReturnType<typeof refuseNotFound>> {
   if (!reached) return refuseNotFound(['clientId']);
+  // A listed submission must precede the answers, so it cannot lead their progress.
+  const submissions = await listVoiceSubmissions(tx, clientId, snapshots);
   const held = await readVoiceAnswers(tx, clientId);
   if (held === undefined) return refuseNotFound(['clientId']);
   return questionnaireView(
     held,
-    await listVoiceSubmissions(tx, clientId, snapshots),
+    submissions,
     history ? await answerHistory(tx, held, namedOnly) : undefined,
   );
 }
