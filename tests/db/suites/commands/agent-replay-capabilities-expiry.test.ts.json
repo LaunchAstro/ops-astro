@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A replay returns capabilities from after its audit wait and preserves its original receipt."
+}
