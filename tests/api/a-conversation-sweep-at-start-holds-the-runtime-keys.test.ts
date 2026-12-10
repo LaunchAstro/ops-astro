@@ -11,6 +11,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     let world: SweeperWorld;
     beforeAll(async () => {
       world = await sweeperWorld('processconversation');
+      await world.window(world.alpha, 7);
     }, 180_000);
     afterAll(async () => {
       await world?.w.drop();
