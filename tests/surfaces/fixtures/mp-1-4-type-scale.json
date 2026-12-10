@@ -435,6 +435,38 @@
     {
       "selector": ".tg__insp__t",
       "ruling": "R20261012"
+    },
+    {
+      "selector": ".leads__search input",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".leads__filter-label",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".leads__facet",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".leads__reading, .leads__empty",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".leads__table",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".leads__head",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".leads__initials",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".leads__name",
+      "ruling": "R20261012"
     }
   ]
 }
