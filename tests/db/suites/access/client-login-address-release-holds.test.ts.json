@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Forced schedules for the holds on an ended client login's address: a re-invite is refused until the release's transaction commits the mapping off, then applied; two businesses inviting the let-go address at once leave one pending and one refused in either lock order; the new link accepted twice seats one login made once"
+}
