@@ -24,6 +24,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { readMigrations } from '../../packages/core-records/src/tenancy/migrate.ts';
 import { privatePostgres, type PrivatePostgres } from '../support/private-postgres.ts';
+import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
+import { expectFixtureCluster } from '../support/expect-fixture-cluster.ts';
 
 let serverUrl = databaseUrlFromEnvironment();
 let cluster: PrivatePostgres | undefined;
@@ -108,6 +110,14 @@ describe.skipIf(serverUrl === undefined)('S0-3 upgrade drill', () => {
   beforeAll(async () => {
     cluster = await privatePostgres(serverUrl!);
     serverUrl = cluster.url;
+  });
+  it('uses a separate cluster in parallel and the measured parent in conformance', async () => {
+    const fixture = connectAsAdmin(serverUrl!);
+    try {
+      await expectFixtureCluster(fixture);
+    } finally {
+      await fixture.close();
+    }
   });
   upgradeDrillCases1();
   upgradeDrillCases2();

@@ -22,6 +22,7 @@ import { codeOf, type Decider } from './agent-fixture.ts';
 import { grantTo } from './fixture.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { privatePostgres, type PrivatePostgres } from '../support/private-postgres.ts';
+import { expectFixtureCluster } from '../support/expect-fixture-cluster.ts';
 
 const LINK = '20261011155623_proposal_launch_delegation';
 const GUARD = '20261011193804_pending_launch_proposals_refuse_upgrade';
@@ -188,6 +189,10 @@ async function rejectedByR(gate: { gateId: string; versionId: string }): Promise
   });
   expect(codeOf(decided)).toBe('not-a-refusal');
 }
+
+it('uses a separate cluster in parallel and the measured parent in conformance', async () => {
+  await expectFixtureCluster(w.world.db.admin);
+});
 
 it('refuses to upgrade while a launcher could approve a proposal whose delegation an earlier-started revocation ended', async () => {
   const taskId = await created(w, w.q, 'Revoked across the proposal');
