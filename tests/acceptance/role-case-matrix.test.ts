@@ -58,6 +58,7 @@ const AGENT_ONLY: ReadonlySet<string> = new Set([
   'run.child_handback',
   'run.end',
   'task.take_launch',
+  'review.record_run_review',
 ]);
 
 /**
@@ -943,6 +944,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         'review.capture_land',
         'review.carry_pins',
         'review.make_change_task',
+        'review.record_run_review',
       ].includes(declaration.name)
         ? {
             ...probe,

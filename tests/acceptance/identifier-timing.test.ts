@@ -24,6 +24,7 @@ import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
 import { seedForeignTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
+import { reviewRun } from './review-run-recipe.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
@@ -854,14 +855,23 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
         changeRequestId: randomUUID(),
       }),
     });
+    const run = await reviewRun(w);
+    out.push({
+      op: 'review.record_run_review',
+      operand: 'revisionId',
+      by: { kind: 'agent', identity: run.agent, credential: run.credential },
+      code: 'NOT_FOUND',
+      foreign: () => ({ ...run.body, revisionId: review.revisionId }),
+      fabricated: () => ({ ...run.body, revisionId: randomUUID() }),
+    });
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 171 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 172 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(171);
-    expect(names).toHaveLength(171);
+    expect(new Set(names).size, 'distinct operations').toBe(172);
+    expect(names).toHaveLength(172);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* oxlint-disable max-lines-per-function -- each database workflow keeps its setup, assertions and cleanup together */
 
 import { randomUUID } from 'node:crypto';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
@@ -15,7 +16,10 @@ const need = (answer: CommandResult): Record<string, unknown> => {
   return detailOf(answer);
 };
 
-export async function agentVerdictWorld(part: string): Promise<AgentVerdictWorld> {
+export async function agentVerdictWorld(
+  part: string,
+  purpose = 'astra_review',
+): Promise<AgentVerdictWorld> {
   const w = await c35xWorld(part);
   const business = w.world.business;
   await w.world.db.app.withBusiness(business, async (tx) => {
@@ -37,10 +41,10 @@ export async function agentVerdictWorld(part: string): Promise<AgentVerdictWorld
       command: 'task.propose',
       recordId: w.taskA,
       expectedRevision: Number(task?.revision),
-      purpose: 'astra_review',
+      purpose,
       maximumMinor: 3_000,
       currency: 'AUD',
-      payload: { instruction: 'Review the exact revision and record the verdict' },
+      payload: { instruction: 'Review the exact revision and record the verdict', revision: first },
       step: { kind: 'compose', payload: {} },
     }),
   );

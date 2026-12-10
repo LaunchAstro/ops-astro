@@ -31,6 +31,7 @@ export const C35_NAMES: ReadonlySet<string> = new Set([
   'review.make_change_task',
   'review.decide',
   'review.record_astra_review',
+  'review.record_run_review',
 ]);
 
 /** An open's body: a fresh task under a client of the admin's, and that client's bound page. */
@@ -91,6 +92,11 @@ async function changeBody(
 }
 
 export async function c35PositiveBody(name: CommandName, context: BodyContext): Promise<Prepared> {
+  if (name === 'review.record_run_review')
+    return {
+      exception:
+        'agent-only independent review run; exercised in tests/review/an-independent-agent-run-unlocks-only-its-reviewed-revision.test.ts',
+    };
   if (WORKER_NAMES.has(name)) return await workerBody(name, context);
   const open = await openBody(context);
   if (name === 'review.open' || !('body' in open)) return open;

@@ -526,6 +526,10 @@ vi.mock('../../packages/core-commands/src/commands/media-commands.ts', async (or
   completeUpload: recorder('completeUpload'),
   abandonUpload: recorder('abandonUpload'),
 }));
+vi.mock('../../packages/core-commands/src/commands/review-run-verdict.ts', async (original) => ({
+  ...(await original<object>()),
+  refusePersonRunReview: recorder('refusePersonRunReview'),
+}));
 vi.mock('../../packages/core-commands/src/commands/review-decide.ts', async (original) => ({
   ...(await original<object>()),
   decideReview: recorder('decideReview'),
@@ -622,6 +626,7 @@ const PINNED_RUNTIME_SHAPED = {
   'review.capture_land': 'leaseId',
   'review.carry_pins': 'leaseId',
   'review.make_change_task': 'leaseId',
+  'review.record_run_review': 'leaseId',
 };
 
 const PINNED_UNTARGETED_IDENTIFIERS = {
@@ -699,6 +704,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'review.pin_comment': ['revisionId'],
   'review.propose_change': ['commentId'],
   'review.record_astra_review': ['reviewId'],
+  'review.record_run_review': ['leaseId', 'revisionId'],
   'map.chart': [],
   'media.upload_abandon': ['assetId'],
   'media.upload_complete': ['assetId'],
@@ -914,6 +920,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'review.propose_change',
   'review.read',
   'review.record_astra_review',
+  'review.record_run_review',
   'run.child_handback',
   'run.delegate_child',
   'run.end',
@@ -1004,6 +1011,7 @@ const PINNED_AGENT_SURFACE = [
   'review.open',
   'review.pin_comment',
   'review.propose_change',
+  'review.record_run_review',
   'run.child_handback',
   'run.delegate_child',
   'run.end',
@@ -1361,6 +1369,16 @@ const REQUESTS: readonly CommandRequest[] = [
     picture: 'AA==',
     observation: {},
   },
+  {
+    command: 'review.record_run_review',
+    operationId: 'op',
+    leaseId: 'l',
+    fence: 1,
+    revisionId: 'v',
+    digest: 'd',
+    verdict: 'approve',
+    review: 't',
+  },
   { command: 'review.decide', operationId: 'op', reviewId: 'r', digest: 'd', response: 'approve' },
   {
     command: 'review.record_astra_review',
@@ -1647,6 +1665,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'review.make_change_task': ['makeChangeTaskAsPerson', 'request'],
   'review.decide': ['decideReview', 'request'],
   'review.record_astra_review': ['recordAstraReview', 'request'],
+  'review.record_run_review': ['refusePersonRunReview', 'request'],
   'settings.set_live_correction_approver': [
     'setBusinessSetting',
     'settings.set_live_correction_approver',

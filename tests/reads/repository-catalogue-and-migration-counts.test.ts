@@ -33,11 +33,12 @@ it('the carriage upgrade contains four migrations in its reserved interval', () 
 // The voice app's copy added questionnaire.import, naming its client: 240 and 171.
 // A client's face added session.portal, which names nothing: 241 operations, 171 bearing one.
 // client_tag.list names nothing: 242 operations, 171 bearing one.
-it('the exported catalogue contains the 242 operations covered by the audit matrix', () => {
-  expect(COMMAND_SURFACE).toHaveLength(242);
+// Independent agent review adds one lease- and revision-bearing command.
+it('the exported catalogue contains the 243 operations covered by the audit matrix', () => {
+  expect(COMMAND_SURFACE).toHaveLength(243);
 });
 
-it('the timing matrix covers 171 identifier-bearing operations', () => {
+it('the timing matrix covers 172 identifier-bearing operations', () => {
   const targetFree = new Set(TARGET_FREE.map(([name]) => name));
-  expect(COMMAND_SURFACE.filter((entry) => !targetFree.has(entry.name))).toHaveLength(171);
+  expect(COMMAND_SURFACE.filter((entry) => !targetFree.has(entry.name))).toHaveLength(172);
 });

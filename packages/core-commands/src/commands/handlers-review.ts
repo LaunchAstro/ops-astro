@@ -2,6 +2,7 @@
 //
 // C35's handlers (#2011) and C57's (#2016), spread into `handlers.ts`'s table, which is at its line cap.
 
+import { refusePersonRunReview } from './review-run-verdict.ts';
 import type { Handler } from './handler-types.ts';
 import { askReviewCapture, openReview } from './review-commands.ts';
 import { claimCaptureAsPerson, landCaptureAsPerson } from './review-captures.ts';
@@ -22,6 +23,7 @@ type ReviewWrite =
   | 'review.decide_change'
   | 'review.make_change_task'
   | 'review.decide'
+  | 'review.record_run_review'
   | 'review.record_astra_review';
 
 export const REVIEW_HANDLERS: { readonly [K in ReviewWrite]: Handler<K> } = {
@@ -36,4 +38,5 @@ export const REVIEW_HANDLERS: { readonly [K in ReviewWrite]: Handler<K> } = {
   'review.make_change_task': makeChangeTaskAsPerson,
   'review.decide': decideReview,
   'review.record_astra_review': recordAstraReview,
+  'review.record_run_review': refusePersonRunReview,
 };

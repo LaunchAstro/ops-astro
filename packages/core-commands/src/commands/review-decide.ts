@@ -61,7 +61,7 @@ const SELF = refuseCommand(
 const ASTRA_MISSING = refuseCommand(
   'ASTRA_REVIEW_MISSING',
   ['digest'],
-  ["Record Astra's approving review of this revision with review.record_astra_review first."],
+  ['An independent agent must approve this exact revision through review.record_run_review first.'],
 );
 const DECIDED = refuseCommand(
   'REVIEW_ALREADY_DECIDED',

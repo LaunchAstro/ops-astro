@@ -2,12 +2,12 @@
 //
 // I13 and I08 over the whole exported surface, through the real boundary.
 //
-// **I13** (CONTRACT-LEDGER I13). For each of the 242 `COMMAND_SURFACE`
+// **I13** (CONTRACT-LEDGER I13). For each of the 243 `COMMAND_SURFACE`
 // declarations, one call that applies and one that is refused, and what each
 // wrote to `audit_events` in *every* business: one row, in the caller's own,
 // naming actor, command, operation, outcome and code, the request as a digest
 // only. A refused call also leaves both businesses' domain tables alone. The
-// refused call is R2's (`noah`, no grant: contract 8.2 case 3) on all 242; on
+// refused call is R2's (`noah`, no grant: contract 8.2 case 3) on all 243; on
 // the two that are his own account (C23) he is refused for naming someone. For
 // the seven lease operations he names real work in his own business: an
 // approved reservation, and a live lease and its fence held by ada. The agent's
@@ -20,6 +20,7 @@
 // its approver's grant (`tasks-pickup.ts` `claim`, `delegations.ts:365-372`); once
 // `grant.revoke` takes it, the next call is `DELEGATION_NARROWED`, audited.
 
+import { reviewRun } from './review-run-recipe.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -287,6 +288,11 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     return agentCell(agent, 'review.make_change_task', body, p.credential, null);
   }
 
+  async function runReviewCell(): Promise<Cell> {
+    const run = await reviewRun(w);
+    return agentCell(run.agent, 'review.record_run_review', { ...run.body }, run.credential, null);
+  }
+
   async function applied(declaration: CommandDeclaration): Promise<Cell> {
     const { name } = declaration;
     const ada = w.h.world.ada;
@@ -386,7 +392,9 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
           ? await endedCell()
           : declaration.name === 'review.make_change_task'
             ? await changeTaskCell()
-            : await applied(declaration);
+            : declaration.name === 'review.record_run_review'
+              ? await runReviewCell()
+              : await applied(declaration);
 
   /** A live lease ada holds as herself (EX-01), on work she proposed and approved. */
   async function adaLease(
@@ -482,11 +490,22 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     return undefined;
   }
 
+  async function refusedRunReview(): Promise<Cell> {
+    const run = await reviewRun(w);
+    return personCell(
+      w.h.world.noah,
+      'review.record_run_review',
+      { ...run.body },
+      'SCOPE_NOT_GRANTED',
+    );
+  }
+
   async function refused(declaration: CommandDeclaration): Promise<Cell> {
     const { name } = declaration;
     const noah = w.h.world.noah;
     const own = refusedOwn(name) ?? refusedOwnGroup(name) ?? refusedOwnAgent(name);
     if (own !== undefined) return own;
+    if (name === 'review.record_run_review') return await refusedRunReview();
     switch (name) {
       // R2 against work that exists and would admit its owner, so the refusal
       // is authority's and not a missing reservation's or a stranger's lease.
@@ -636,12 +655,12 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     );
   }
 
-  it('covered all 242 exported operations both ways', () => {
+  it('covered all 243 exported operations both ways', () => {
     const names = COMMAND_SURFACE.map((declaration) => declaration.name).toSorted();
-    expect(names).toHaveLength(242);
+    expect(names).toHaveLength(243);
     expect([...covered.applied].toSorted()).toStrictEqual(names);
     expect([...covered.refused].toSorted()).toStrictEqual(names);
-    // R2 (`noah`, no grant) is the refused caller on every one of the 242.
+    // R2 (`noah`, no grant) is the refused caller on every one of the 243.
     expect([...r2].toSorted()).toStrictEqual(names);
   });
 
