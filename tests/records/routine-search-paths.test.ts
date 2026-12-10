@@ -24,9 +24,11 @@ describe.skipIf(serverUrl === undefined)('routine search paths', () => {
       `select prosecdef, proconfig from pg_proc
         where oid = 'public.ops_carry_may_join(text)'::regprocedure`,
     );
-    expect(rows).toStrictEqual([
-      { prosecdef: true, proconfig: ['search_path=pg_catalog', 'row_security=off'] },
-    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toStrictEqual({
+      prosecdef: true,
+      proconfig: ['search_path=pg_catalog', 'row_security=off'],
+    });
   });
 
   it('pins the immutable-column guard without changing its invoker authority', async () => {
@@ -34,9 +36,11 @@ describe.skipIf(serverUrl === undefined)('routine search paths', () => {
       `select prosecdef, proconfig from pg_proc
         where oid = 'public.refuse_immutable_columns()'::regprocedure`,
     );
-    expect(rows).toStrictEqual([
-      { prosecdef: false, proconfig: ['search_path=pg_catalog, public'] },
-    ]);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toStrictEqual({
+      prosecdef: false,
+      proconfig: ['search_path=pg_catalog, public'],
+    });
   });
 
   it('counts the immutable guard with exactly its pinned configuration', async () => {
