@@ -14,11 +14,19 @@
 export const AGENT_MODEL_CALL_LIMIT = 12;
 
 /**
- * The agent's catalogue (#1624 R7): its own task, read, and a correction
- * requested on it as a person's request is. Nothing else, and no tool that
+ * The agent's catalogue: its own task, read, and a correction
+ * requested on it as a person's request is, and Docs under its delegation. No tool
  * reaches outside the app.
  */
-export const AGENT_TOOLS: readonly string[] = ['task.read', 'live_correction.request'];
+export const AGENT_TOOLS: readonly string[] = [
+  'task.read',
+  'live_correction.request',
+  'docs.tree',
+  'docs.page',
+  'docs.create_folder',
+  'docs.create_page',
+  'docs.update_page',
+];
 
 /** A tool the model asked for, as the provider returned it. */
 export interface ToolCall {
@@ -28,6 +36,12 @@ export interface ToolCall {
 }
 
 export type TurnPart =
+  | {
+      /** A Docs command receipt, read and authorised again by the broker. */
+      readonly ref: 'docs';
+      readonly operationId: string;
+      readonly toolCallId: string;
+    }
   | { readonly ref: 'definition'; readonly path: string; readonly digest: string }
   | {
       readonly ref: 'task';
