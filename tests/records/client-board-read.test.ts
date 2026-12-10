@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from 'node:crypto';
+import { describe, expect, it } from 'vitest';
+import { agentPath, bearer, call, serverUrl } from '../acceptance/world.ts';
+import {
+  as,
+  createClient,
+  harness,
+  outcome,
+  tia,
+  tiaToken,
+  useClientsWorld,
+} from '../authority/c32-clients-world.ts';
+import { grantTo } from '../commands/fixture.ts';
+import { freshClient, update } from './client-record-world.ts';
+import { linkService, makeService } from './client-services-world.ts';
+
+useClientsWorld();
+
+describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
+  it('returns live clients, their facts and service names in one answer, including leads for the Leads tab', async () => {
+    const client = await freshClient('Board Dental');
+    expect(
+      outcome(
+        await update(client.id, client.revision, {
+          industry: 'Dental',
+          lifecycle: 'Active',
+          client_type: 'Business',
+          monthly_value: 2700.5,
+        }),
+      ),
+    ).toEqual({ status: 200, code: 'ok' });
+    const service = await makeService(`Board SEO ${randomUUID().slice(0, 6)}`);
+    await linkService(client.id, service);
+    const lead = await freshClient('Board Lead');
+    await update(lead.id, lead.revision, { lifecycle: ' Lead ' });
+    const answer = await as('/client/board', {});
+    expect(outcome(answer)).toEqual({ status: 200, code: 'ok' });
+    const rows = answer.body['clients'] as readonly Record<string, unknown>[];
+    expect(rows.find((row) => row['clientId'] === client.id)).toMatchObject({
+      industry: 'Dental',
+      lifecycle: 'Active',
+      type: 'Business',
+      monthlyValue: 2700.5,
+      tags: [],
+      mainContact: null,
+      open: 0,
+    });
+    expect(rows.find((row) => row['clientId'] === client.id)?.['services']).toHaveLength(1);
+    expect(rows.find((row) => row['clientId'] === lead.id)?.['lifecycle']).toBe('Lead');
+  });
+
+  it('withholds foreign businesses and other clients from a person granted one client', async () => {
+    const mine = await createClient(`Board scoped ${randomUUID()}`);
+    const sibling = await createClient(`Board sibling ${randomUUID()}`);
+    const foreign = await createClient(
+      `Board foreign ${randomUUID()}`,
+      harness.world.bea.token,
+      'bravo',
+    );
+    await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {
+      await grantTo(tx, tia, 'read', { kind: 'party', id: mine }, false, 'record');
+    });
+    const answer = await as('/client/board', {}, tiaToken);
+    expect(outcome(answer)).toEqual({ status: 200, code: 'ok' });
+    expect(answer.body['clients']).toEqual([expect.objectContaining({ clientId: mine })]);
+    expect(answer.text).not.toContain(sibling);
+    expect(answer.text).not.toContain(foreign);
+    expect(outcome(await as('/client/board', {}, harness.world.noah.token))).toEqual({
+      status: 403,
+      code: 'SCOPE_NOT_GRANTED',
+    });
+  });
+
+  it('serves an agent credential only within its record read key and the authorising person’s current grants', async () => {
+    const mine = await createClient(`Agent board ${randomUUID()}`);
+    const issued = await as('/credential/issue', {
+      operationId: randomUUID(),
+      scope: [{ collection: 'record', action: 'read' }],
+      expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      purpose: 'Read the made-up client board',
+    });
+    expect(outcome(issued)).toEqual({ status: 200, code: 'ok' });
+    const secret = String((issued.body['detail'] as Record<string, unknown>)['credential']);
+    const answer = await call(
+      harness.world.api,
+      agentPath('alpha', '/client/board'),
+      {},
+      bearer(secret),
+    );
+    expect(outcome(answer)).toEqual({ status: 200, code: 'ok' });
+    expect(answer.body['clients']).toContainEqual(expect.objectContaining({ clientId: mine }));
+    expect(answer.text).not.toContain('sourceId');
+    expect(answer.text).not.toContain('externalIds');
+  });
+});
