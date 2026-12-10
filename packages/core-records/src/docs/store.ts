@@ -240,34 +240,35 @@ export interface DocsPageRow extends DocsPageEntry {
   readonly updatedAt: string;
 }
 
-/** The business's folders and page titles (#2493 piece 2), by name; a client's by its client's. */
+/**
+ * The business's folders and page titles (#2493 piece 2), by name; a client's by its client's. One
+ * statement, one snapshot: a page filed in a folder just moved into a client's folder is never read
+ * beside that folder's place before the move (#2930).
+ */
 export async function readDocsTree(
   tx: TenantQuery,
 ): Promise<{ readonly folders: DocsFolderRow[]; readonly pages: DocsPageEntry[] }> {
-  const rows = await tx.query<{
-    readonly id: string;
-    readonly name: string;
-    readonly parentId: string | null;
-    readonly clientId: string | null;
+  const [tree] = await tx.query<{
+    readonly folders: readonly (Omit<DocsFolderRow, 'clientId'> & { clientId: string | null })[];
+    readonly pages: DocsPageEntry[];
   }>(
-    `select f.id::text as "id", coalesce(c.name, f.name) as name,
-            f.parent_id::text as "parentId", f.client_id::text as "clientId"
-       from public.docs_folders f
-       left join public.clients c on c.business_id = f.business_id and c.id = f.client_id
-      where f.business_id = $1
-      order by lower(coalesce(c.name, f.name)), f.id`,
-    [tx.businessId],
-  );
-  const pages = await tx.query<DocsPageEntry>(
-    `select id::text as "id", folder_id::text as "folderId", title, version
-       from public.docs_pages where business_id = $1 order by lower(title), id`,
+    `select coalesce((select json_agg(json_build_object('id', f.id::text, 'name', coalesce(c.name, f.name),
+                     'parentId', f.parent_id::text, 'clientId', f.client_id::text)
+                     order by lower(coalesce(c.name, f.name)), f.id)
+              from public.docs_folders f
+              left join public.clients c on c.business_id = f.business_id and c.id = f.client_id
+             where f.business_id = $1), '[]'::json) as folders,
+            coalesce((select json_agg(json_build_object('id', p.id::text, 'folderId', p.folder_id::text,
+                     'title', p.title, 'version', p.version)
+                     order by lower(p.title), p.id)
+              from public.docs_pages p where p.business_id = $1), '[]'::json) as pages`,
     [tx.businessId],
   );
   return {
-    folders: rows.map(({ id, name, parentId, clientId }) =>
+    folders: (tree?.folders ?? []).map(({ id, name, parentId, clientId }) =>
       clientId === null ? { id, name, parentId } : { id, name, parentId, clientId },
     ),
-    pages: pages.map(({ id, folderId, title, version }) => ({ id, folderId, title, version })),
+    pages: tree?.pages ?? [],
   };
 }
 

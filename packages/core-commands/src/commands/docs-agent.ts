@@ -197,14 +197,19 @@ async function namesClientFolder(
     : undefined;
 }
 
-/** A write that never reaches into a client's folder: one naming it is the fabricated id's answer. */
+/**
+ * A write that never reaches into a client's folder: one naming it is the fabricated id's answer.
+ * Asked again once the store holds the write's rows, whatever it answered: a person's move into a
+ * client's folder that committed meanwhile turns the answer, and the write rolls back with it.
+ */
 const outsideClientFolders =
   (write: Write): Write =>
   async (tx, writer, request) => {
-    const named = await namesClientFolder(tx, request);
-    return named === undefined
-      ? await write(tx, writer, request)
-      : notFound(named.field, named.what);
+    const before = await namesClientFolder(tx, request);
+    if (before !== undefined) return notFound(before.field, before.what);
+    const outcome = await write(tx, writer, request);
+    const after = await namesClientFolder(tx, request);
+    return after === undefined ? outcome : notFound(after.field, after.what);
   };
 
 /** The business's tree, every client's folder and what is under it left out. */
