@@ -134,23 +134,25 @@ describe.skipIf(noDatabase || issuer === undefined)('the owner check, at the rea
 
     const team = await teamAccepted();
     const teammate = await walk(team, worker);
-    const capabilities = await call(
+    // A teammate just invited holds no grant yet: served what is only their own.
+    const own = await call(
       teammate.served,
-      personPath('alpha', '/session/capabilities'),
+      personPath('alpha', pathOf('session.person')),
       {},
       bearer(teammate.session),
     );
-    expect(capabilities.status, capabilities.code).toBe(200);
+    expect(own.status, own.code).toBe(200);
+    expect(own.body['person']).toStrictEqual({ name: 'Tess Teammate' });
 
     const client = await clientAccepted();
     const contact = await walk(client, worker);
-    const own = await call(
+    const questionnaire = await call(
       contact.served,
       personPath('alpha', pathOf('questionnaire.get')),
       { clientId: client.clientId },
       bearer(contact.session),
     );
-    expect(own.status, own.code).toBe(200);
+    expect(questionnaire.status, questionnaire.code).toBe(200);
     const teamRead = await call(
       contact.served,
       personPath('alpha', pathOf('invitation.list')),
