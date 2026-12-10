@@ -72,6 +72,7 @@ describe.skipIf(serverUrl === undefined)('serving lease rows after the identity 
           },
           picked.credential,
         );
+        let answer;
         try {
           await waiterOf(world.db, hold);
           const [waiter] = await world.db.admin.execute<{ query: string }>(
@@ -85,8 +86,8 @@ describe.skipIf(serverUrl === undefined)('serving lease rows after the identity 
           await waitPast(world.db, deadline);
         } finally {
           await hold.letGo();
+          answer = await pending;
         }
-        const answer = await pending;
         expect(codeOf(answer)).toBe('LEASE_EXPIRED');
         expect(await state()).toEqual(before);
         expect(await world.auditFor(operationId)).not.toContainEqual({
