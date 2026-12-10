@@ -701,8 +701,10 @@ live('S0-1 containment and resource limits, live', () => {
         .out;
     expect(Number(inHogBox('cat /sys/fs/cgroup/memory.max').out)).toBe(bytes(worker.mem_limit!));
     const before = { worker: workerKills(), store: storeKills(), process: store() };
+    // One allocating process: a head | tail pipeline can lose both processes to
+    // OOM, so its kill count need not be one. Non-zero fill touches every page.
     const hog = inHogBox(
-      `head -c ${bytes(worker.mem_limit!) + 256 * 1024 ** 2} /dev/zero | tail > /dev/null`,
+      `exec node -e 'Buffer.alloc(${bytes(worker.mem_limit!) + 256 * 1024 ** 2}, 1)'`,
     );
     expect({
       hog: hog.status,
