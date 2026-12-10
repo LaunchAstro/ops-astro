@@ -99,6 +99,13 @@ export const TRASH_ROWS = [
     meaning: 'The client already has brand voice answers, so the voice app copy is refused',
     source: '#2725',
   },
+  // A voice app space whose client an earlier copy already brought across.
+  {
+    code: 'VOICE_ALREADY_COPIED',
+    status: 409,
+    meaning: "An earlier copy already brought the client's voice app answers across",
+    source: '#2849',
+  },
   // #2644: a person reached through a client must be that client's contact.
   {
     code: 'CONTACT_NOT_OF_THIS_CLIENT',

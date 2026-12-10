@@ -8,8 +8,10 @@
 // as copied from the voice app. The receipt counts what was copied, what had no question and
 // what was skipped and why. A client of another business, an id naming nothing, an archived
 // client and a client that already has answers are each refused by name, and the rest still
-// copies. Only a person holding `questionnaire:manage` business-wide imports; a teammate
-// without it, a client person and an agent never do. Every name and answer is made up.
+// copies. A client an earlier run copied is told apart from one answered here: a file sent again,
+// after an answer was lost on the way back, lists that space as copied earlier, never skipped.
+// Only a person holding `questionnaire:manage` business-wide imports; a teammate without it, a
+// client person and an agent never do. Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it } from 'vitest';

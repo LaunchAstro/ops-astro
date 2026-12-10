@@ -4,8 +4,11 @@
 // is locked first, `for update`, the lock every answer, submit and archive takes, so a copy and
 // a client's own first answer never cross: whichever waits finds the other done. A client of
 // another business or an id naming nothing is NOT_FOUND, an archived client is refused, and a
-// client that already has a brand voice record (an answer given here, or an earlier copy) is
-// refused, so a copy never overwrites and a second run copies nothing. Every answer is checked
+// client that already has a brand voice record is refused, so a copy never overwrites and a
+// second run copies nothing. The refusal says which: copied by an earlier run, when any field of
+// the client's records was written under an operation of this command by the same actor
+// (`copiedEarlier`), or answered here. So a run sent again after an answer was lost on the way
+// back tells its operator the space is already across. Every answer is checked
 // against the current questionnaire with the space's other answers, as an answer is when the
 // client gives it; one refused answer refuses the whole space and writes nothing. A key naming
 // no question is refused naming `answers`, never the key, which is the file's text.
@@ -55,6 +58,15 @@ const ANSWERED = refuseCommand(
   [
     'This client already has brand voice answers in Ops Astro, so nothing is copied over them.',
     'Leave this space out of the copy: the client answers in Ops Astro now.',
+  ],
+);
+
+const COPIED_EARLIER = refuseCommand(
+  'VOICE_ALREADY_COPIED',
+  ['clientId'],
+  [
+    'An earlier run already copied this client’s voice app answers, so nothing is copied twice.',
+    'Nothing more to do for this space: its answers are in Ops Astro.',
   ],
 );
 
@@ -150,12 +162,37 @@ async function keepChanges(
   );
 }
 
+/**
+ * Whether an earlier `questionnaire.import` wrote any field of these records: a field change
+ * kept under an operation registered for this command, by the actor who made the change. The
+ * operation register is keyed per business and actor, so another person's operation under the
+ * same id never counts. An import always writes at least one field, so every applied copy leaves
+ * this mark, with or without a submission or unmapped answers.
+ */
+async function copiedEarlier(tx: TenantQuery, recordIds: readonly string[]): Promise<boolean> {
+  const [row] = await tx.query<{ readonly copied: boolean }>(
+    `select exists (
+       select 1
+         from public.record_field_changes c
+         join public.operations o
+           on o.business_id = c.business_id and o.actor_id = c.actor_id
+          and o.operation_id = c.operation_id
+        where c.business_id = $1 and c.record_id = any($2::uuid[]) and o.command = $3
+     ) as copied`,
+    [tx.businessId, recordIds, VOICE_IMPORT_OPERATION],
+  );
+  return row?.copied === true;
+}
+
 /** One voice app space copied onto its client, or checked only when `apply` is false. */
 export async function importVoiceSpace(tx: TenantQuery, copy: VoiceImport): Promise<VoiceImported> {
   const held = await readVoiceAnswers(tx, copy.clientId, { lock: true });
   if (held === undefined) return refusing(NOT_FOUND);
   if (held.archived) return refusing(ARCHIVED);
-  if (held.recordId !== null) return refusing(ANSWERED);
+  if (held.recordId !== null) {
+    const records = [held.recordId, ...held.earlier.map((record) => record.recordId)];
+    return refusing((await copiedEarlier(tx, records)) ? COPIED_EARLIER : ANSWERED);
+  }
   const check = checked(copy.answers);
   if (!check.ok) return check;
   const { answers } = check;

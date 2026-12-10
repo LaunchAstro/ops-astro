@@ -6,8 +6,9 @@
 // from an earlier run cannot turn a dry run into a copy or replay an old one. A file that
 // cannot be read, parsed or recognised is refused before anything is sent, in words that quote
 // none of it. Each server answer lands in the receipt: a refusal skips its space with exit 1, a
-// failure with exit 4, no answer with exit 3, and the other spaces still go. `--file` and
-// `--apply` belong to `questionnaire.import` alone. Every name and answer is made up.
+// failure with exit 4, no answer with exit 3, and the other spaces still go. A space an earlier
+// run copied is listed as copied earlier, not skipped, and leaves the exit as it was. `--file`
+// and `--apply` belong to `questionnaire.import` alone. Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';

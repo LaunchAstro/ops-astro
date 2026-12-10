@@ -4227,9 +4227,13 @@ untouched, until Nathan says otherwise. The export is one JSON object:
   agent's (`DELEGATION_EXCLUDES_OPERATION`). Classed `client-data`, so the
   first-client gate stands in front of it, a dry run included.
 - A client of another business and an id naming nothing are `NOT_FOUND` 404,
-  alike; an archived client is `CLIENT_ARCHIVED` 409; a client that already
-  has brand voice answers here, given or copied, is `VOICE_ALREADY_ANSWERED`
-  409, so a copy never overwrites and a second run copies nothing. An answer
+  alike; an archived client is `CLIENT_ARCHIVED` 409. A client that already
+  has brand voice answers is refused 409, so a copy never overwrites and a
+  second run copies nothing: `VOICE_ALREADY_COPIED` when an earlier
+  `questionnaire.import` wrote them (any field of the client's records changed
+  under one of its operations, by the same actor), even if they were changed
+  or moved to a later release since, and `VOICE_ALREADY_ANSWERED` when they
+  were given here. An answer
   its question cannot take is `VOICE_ANSWER_REFUSED` 422 naming the question,
   and nothing is written for that space; an answer keyed by a code that names
   no question is the same refusal naming `answers`, never the code. A malformed
@@ -4239,9 +4243,13 @@ untouched, until Nathan says otherwise. The export is one JSON object:
 submission, referenceCount }`: counts, never an answer.
 - The command line sends only the space's fields named above, so no other
   field of the file reaches the server or its audit. It prints one receipt:
-  `{ applied, copied, skipped, totals }`,
-  each copied space with its counts and each skipped one with the refusal's
-  code and fixes. It exits 0 when no space was skipped, 1 when any was refused,
+  `{ applied, copied, skipped, copiedEarlier, totals }`,
+  each copied space with its counts, each skipped one with the refusal's
+  code and fixes, and in `copiedEarlier` the client id and space code of each
+  space an earlier run already copied (`VOICE_ALREADY_COPIED`), which is not
+  skipped. So a file sent again after an answer was lost on the way back
+  (`NO_ANSWER` or `HTTP_<status>` on the first run) lists that space as copied
+  earlier. It exits 0 when no space was skipped, 1 when any was refused,
   3 when the server did not answer and 4 on a fault; a file it cannot read is
   2, named by its fault alone. Running it on production is a switch-on step on
   Nathan's go, after the first-client gate.
