@@ -333,10 +333,14 @@ async function plantMapReadModels(map: string, ticket: string, own: string): Pro
      values ($1, gen_random_uuid(), $2, 'out_of_scope', 'Scope note', $3, 1, 1)`,
     [w.alpha, map, ticket],
   );
-  await w.db.admin.execute(
-    `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id)
+  await w.db.app.withBusiness(
+    w.alpha,
+    async (tx) =>
+      await tx.query(
+        `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id)
      values ($1, gen_random_uuid(), 'blocks', $2, $3)`,
-    [w.alpha, ticket, own],
+        [w.alpha, ticket, own],
+      ),
   );
   await w.db.admin.execute(
     `insert into map_frontier (business_id, id, map_id, ticket_id, position)
