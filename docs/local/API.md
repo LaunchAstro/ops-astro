@@ -4438,7 +4438,9 @@ progress, submissions, offers } }`, `history` with `history: true`, naming a
   this"), by question code: `{ code, value, text, from }`, worked out from that
   client's own brand voice answers and earlier website answers only, never into
   a question that holds an answer or was answered in the latest website
-  submission, and none for an archived client. Reading writes nothing;
+  submission, and none for an archived client. `value` is `null` when nothing
+  can be filled: an address that will not split is only shown as written in
+  `text`, never filled. Reading writes nothing;
   accepting an offer is an ordinary `questionnaire.answer` of its `value`. The
   account's sign-in email is not offered.
 

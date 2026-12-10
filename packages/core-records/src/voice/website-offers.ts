@@ -10,8 +10,10 @@
 // An offer is only ever an offer: nothing here writes, a "copy" entry is offered like a "show"
 // one, and accepting one is an ordinary `questionnaire.answer`. A question holding any answer, or
 // answered in the latest website submission, is never offered over. Every value offered is one
-// `checkVoiceAnswer` takes for its question as it stands. The account's sign-in email is not a
-// brand voice answer, so its entries offer nothing here. Pure: the caller reads the answers.
+// `checkVoiceAnswer` takes for its question as it stands; an offer with nothing to fill (only
+// addresses that would not split) has a null value and only shows them as written. The account's
+// sign-in email is not a brand voice answer, so its entries offer nothing here. Pure: the caller
+// reads the answers.
 
 import { checkVoiceAnswer } from './check.ts';
 import type { VoiceDefinition, VoiceQuestion } from './definition.ts';
@@ -36,7 +38,8 @@ export type WebsiteOfferSource = 'brand_voice' | 'website';
 
 export interface WebsiteOffer {
   readonly code: string;
-  readonly value: VoiceAnswer;
+  /** What "Use this" saves, or null when nothing can be filled and the offer only shows `text`. */
+  readonly value: VoiceAnswer | null;
   /** What the offer reads as, with any entry that could not be split shown as written. */
   readonly text: string;
   readonly from: readonly WebsiteOfferSource[];
@@ -239,12 +242,19 @@ function offerFor(
     }
   }
   // Only a value the answer command takes as it stands is offered, so "Use this" never fails.
-  if (value === undefined || !hasContent(value)) return undefined;
-  if (!checkVoiceAnswer(inputs.website, inputs.answers, target.code, value).ok) return undefined;
-  const text = [display(target, value), ...unread.map((raw) => `as written: "${raw}"`)]
+  // Entries that would not split are still shown as written, even with nothing to fill.
+  const usable =
+    value !== undefined &&
+    hasContent(value) &&
+    checkVoiceAnswer(inputs.website, inputs.answers, target.code, value).ok
+      ? value
+      : null;
+  const written = unread.map((raw) => `as written: "${raw}"`);
+  if (usable === null && written.length === 0) return undefined;
+  const text = [usable === null ? '' : display(target, usable), ...written]
     .filter(Boolean)
     .join('; ');
-  return { code: target.code, value, text, from };
+  return { code: target.code, value: usable, text, from };
 }
 
 /**

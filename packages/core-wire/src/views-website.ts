@@ -14,7 +14,8 @@ import type {
 /** One prefill offer ("Use this"): the value `questionnaire.answer` would take as it stands. */
 export interface WebsiteOfferView {
   readonly code: string;
-  readonly value: VoiceAnswerView;
+  /** Null when nothing can be filled: the offer only shows entries as written in `text`. */
+  readonly value: VoiceAnswerView | null;
   /** What the offer reads as, an entry that could not be split shown as written. */
   readonly text: string;
   readonly from: readonly ('brand_voice' | 'website')[];

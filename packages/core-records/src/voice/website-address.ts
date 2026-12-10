@@ -99,8 +99,10 @@ function splitOne(before: string, state: string, postcode: string): AuAddress | 
 
 /** One entry's addresses, or undefined when any part of it cannot be split with confidence. */
 export function auAddresses(text: string): readonly AuAddress[] | undefined {
+  // Counted as saved, before its spaces are folded, so padding cannot bring an entry under it.
+  if (text.length > LONGEST) return undefined;
   const value = text.replaceAll(/\s+/gu, ' ').trim();
-  if (value === '' || value.length > LONGEST) return undefined;
+  if (value === '') return undefined;
   const anchor = new RegExp(String.raw`${STATE_AT}\b[,\s]*(\d{4})\b`, 'giu');
   const found: AuAddress[] = [];
   let start = 0;
