@@ -4690,14 +4690,17 @@ and never an agent's (an agent is refused `DELEGATION_EXCLUDES_OPERATION`):
   held by the caller at business scope (otherwise `CREDENTIAL_SCOPE_WIDENS` 403) and never `decide`, `share` or `manage`, nor `account:write`, `chat:comment`, `conversation:read`, `credential:write` or `operations:read`, which the key catalogue says no agent may hold (`CREDENTIAL_ACTION_EXCLUDED`
   403). It never holds a money key (C59's set, `billing:read` included): an
   agent may hold none (`docs/design-system/CAPABILITY-SLICES.md`), so a scope
-  with one is `CREDENTIAL_MONEY_KEY_EXCLUDED` 403 on any sign-in. `expiresAt` is an ISO 8601 UTC time after now and at most 90 days out.
+  with one is `CREDENTIAL_MONEY_KEY_EXCLUDED` 403 on any sign-in. `expiresAt` is an ISO 8601 UTC time after now and at most 90 days of 24 hours from the database issue timestamp.
   `purpose` is 1 to 200 characters. Its detail is
   `{ credentialId, agentActorId, scope, expiresAt, credential }`.
   `credential` is the secret, in this answer only; the register keeps it null.
   The same operation replayed by the issuer answers the same secret while the
   credential is live, and `credential: null` once it is revoked or expired; a
-  live one holding a money key, issued before that rule, is
-  `CREDENTIAL_MONEY_KEY_EXCLUDED` 403.
+  live one holding a forbidden key is `CREDENTIAL_ACTION_EXCLUDED` 403, or
+  `CREDENTIAL_MONEY_KEY_EXCLUDED` 403 for a money key. Replay asks every stored
+  key against the issuer's current business-wide grants after its audit wait;
+  a lost key is `CREDENTIAL_SCOPE_WIDENS` 403, with no secret returned.
+  Issuance also checks its own grant, ticked keys and expiry after that wait.
 - `credential.revoke` (`agent credential revoked`) takes
   `{ operationId, credentialId }`. The issuer revokes their own; anyone else
   needs `access:manage` too. A credential of another business, a made-up one,

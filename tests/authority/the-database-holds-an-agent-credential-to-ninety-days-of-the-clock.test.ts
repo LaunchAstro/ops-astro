@@ -15,6 +15,7 @@
 import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
+import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import {
   advisoryLock,
@@ -165,7 +166,7 @@ it('an issue whose credential row the ceiling refuses leaves nothing behind and 
   const body = issueBody();
   const agentsBefore = await agentActors();
   await expect(
-    issueAs(world, issuer, body, stretchingExpiry(world.db.app)).then(() => undefined),
+    issueAs(world, issuer, body, stretchingExpiry(world.db.app)).then(() => null),
   ).rejects.toThrow(/90 days/u);
   expect({
     minted: await credentialsOf(world, issuer),
@@ -178,7 +179,7 @@ it('an issue sent again after the ceiling refused its row issues one credential'
   const issuer = await issuerIn(world);
   const body = issueBody();
   await expect(
-    issueAs(world, issuer, body, stretchingExpiry(world.db.app)).then(() => undefined),
+    issueAs(world, issuer, body, stretchingExpiry(world.db.app)).then(() => null),
   ).rejects.toThrow(/90 days/u);
   const answer = await issueAs(world, issuer, body);
   expect(isCommandRefusal(answer)).toBe(false);
@@ -211,4 +212,42 @@ it('the database refuses a credential row stamped with a later issue that lives 
     });
   });
   await expect(living).rejects.toThrow(/90 days/u);
+}, 60_000);
+
+it('a historical issue lasting exactly 2160 hours stays valid across a summer-time change', async () => {
+  const issuer = await issuerIn(world);
+  const issuedAt = Date.parse('2026-10-01T00:00:00Z');
+  await world.db.app.withBusiness(world.alpha, async (tx) => {
+    await tx.query("set local timezone = 'America/New_York'");
+    await insertRow(tx, issuer, { issuedAt: '$7', expiresAt: '$8' }, [
+      new Date(issuedAt),
+      new Date(issuedAt + 90 * DAY_MS),
+    ]);
+  });
+  expect(await credentialsOf(world, issuer)).toHaveLength(1);
+}, 60_000);
+
+it('a legacy credential above the new ceiling can still be revoked', async () => {
+  const issuer = await issuerIn(world);
+  const first = await issueAs(world, issuer, issueBody());
+  if (isCommandRefusal(first)) throw new Error(first.code);
+  const id = first.detail['credentialId'];
+  await world.db.admin.transaction(async (execute) => {
+    await execute("set local session_replication_role = 'replica'");
+    await execute(
+      "update public.agent_credentials set expires_at = issued_at + interval '2161 hours' where business_id = $1 and id = $2",
+      [world.alpha, id],
+    );
+  });
+  const answer = await executeCommand(world.db.app, world.alpha, issuer.presented, 'api', {
+    command: 'credential.revoke',
+    operationId: randomUUID(),
+    credentialId: id,
+  });
+  expect(isCommandRefusal(answer)).toBe(false);
+  const [row] = await world.db.admin.execute<{ revoked: boolean }>(
+    'select revoked_at is not null as revoked from public.agent_credentials where business_id = $1 and id = $2',
+    [world.alpha, id],
+  );
+  expect(row?.revoked).toBe(true);
 }, 60_000);
