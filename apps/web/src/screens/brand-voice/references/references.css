@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.reference-files {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.reference-files dd {
+  white-space: pre-wrap;
+}
+.reference-files input[type='file'] {
+  min-width: 0;
+  max-width: 100%;
+}
