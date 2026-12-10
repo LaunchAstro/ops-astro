@@ -85,19 +85,18 @@ describe.skipIf(noDatabase)("the holds on an ended client login's address, raced
       'select 1 from person_logins where business_id = $1 and login_id = $2 for update',
       [at.business, first.login_id],
     );
-    const releasing = releaseEndedAddresses(
-      w.db.app,
-      at.business as BusinessId,
-      provider().provider,
-      {
+    // The release on a connection of its own, as the endings loop's is: the re-invite never
+    // queues behind it in this process.
+    await twoConnections(async (own) => {
+      const releasing = releaseEndedAddresses(own, at.business as BusinessId, provider().provider, {
         lockWaitMs: 20_000,
-      },
-    );
-    await until('row', 1, 'the release waits on the mapping row');
-    expect(holderOf(at.address)).toEqual({ banned: false });
-    expect(codeOf(await inviteLogin(c.admin, at))).toBe('LOGIN_HELD_ELSEWHERE');
-    await held.release();
-    expect(await within(releasing, 'the release')).toMatchObject({ settled: 1, faults: 0 });
+      });
+      await until('row', 1, 'the release waits on the mapping row');
+      expect(holderOf(at.address)).toEqual({ banned: false });
+      expect(codeOf(await inviteLogin(c.admin, at))).toBe('LOGIN_HELD_ELSEWHERE');
+      await held.release();
+      expect(await within(releasing, 'the release')).toMatchObject({ settled: 1, faults: 0 });
+    });
     expect(await mappingOf(first.login_id)).toEqual({ active: false });
     expect(codeOf(await inviteLogin(c.admin, at))).toBe('applied');
   });
