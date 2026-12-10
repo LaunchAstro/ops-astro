@@ -2,6 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /* eslint-disable max-lines -- the one parity check: the app's scan and the surfaces' probes */
 // The command parity check and report (API-1), from sources: `--check` exits 1; `--json` prints it.
+// The web source inventory cannot follow worker modules. Their constructors and
+// query imports are refused until the inventory covers their executable code.
 
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -84,7 +86,16 @@ const withoutNamed = (text, file) =>
     const named = call.replaceAll('fetch', 'named').replaceAll('/api/', '/');
     return rest.slice(0, at) + named + rest.slice(at + call.length);
   }, text);
-const REQUEST_GLOBALS = new Set(['fetch', 'XMLHttpRequest', 'EventSource', 'WebSocket']);
+// Workers can send requests from modules outside this source inventory.
+const REQUEST_GLOBALS = new Set([
+  'fetch',
+  'XMLHttpRequest',
+  'EventSource',
+  'WebSocket',
+  'Worker',
+  'SharedWorker',
+]);
+const WORKER_QUERY = /[?&](?:shared)?worker(?:[=&]|$)/u;
 const REQUEST_METHODS = new Set(['fetch', 'sendBeacon']);
 const GLOBAL_OBJECTS = new Set(['window', 'globalThis', 'self']);
 
@@ -109,6 +120,7 @@ function nodesOf(text, file, values = false) {
     if (Array.isArray(node)) return node.forEach((one) => walk(one));
     if (node === null || typeof node !== 'object') return;
     if (values && TYPES.has(node.type)) return;
+    if (values && (node.typeOnly === true || node.isTypeOnly === true)) return;
     nodes.push(node);
     for (const key of Object.keys(node)) if (key !== 'span') walk(node[key]);
   };
@@ -139,7 +151,10 @@ export function sendsDirectly(text, file = 'a.tsx') {
   return nodesOf(text, file, true).some((node) => {
     const method = node.type === 'CallExpression' ? node.callee.property : undefined;
     const taken = node.type === 'KeyValuePatternProperty' ? node.key : undefined;
+    const imported =
+      node.source ?? (node.callee?.type === 'Import' ? node.arguments[0]?.expression : undefined);
     return (
+      (imported !== undefined && WORKER_QUERY.test(textOf(imported) ?? '')) ||
       (node.type === 'Identifier' && 'optional' in node && REQUEST_GLOBALS.has(node.value)) ||
       [REQUEST_GLOBALS, REQUEST_METHODS].some((names) =>
         names.has(taken?.value ?? taken?.expression?.value),
