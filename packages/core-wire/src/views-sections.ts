@@ -14,3 +14,4 @@ export type * from './time-reads.ts';
 // One client's record (#2642).
 export type * from './views-client-record.ts';
 export type * from './views-website.ts';
+export type * from './views-questionnaire-handoff.ts';
