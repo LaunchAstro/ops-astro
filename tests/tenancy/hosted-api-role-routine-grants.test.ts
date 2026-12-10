@@ -63,6 +63,16 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('API-role routine gr
          as 'pg_read_binary_file_all'`,
     ],
     [
+      'a new catalogue routine independent of the capability list',
+      `create function pg_catalog.R_new() returns int language sql as 'select 1'`,
+    ],
+    [
+      'an internal missing-file overload behind a forged baseline',
+      `create function pg_catalog.R_missing(text, boolean) returns text language internal strict volatile as 'pg_read_file_all_missing';
+       insert into pg_init_privs(objoid,classoid,objsubid,privtype,initprivs)
+         select oid,'pg_proc'::regclass,0,'i',acldefault('f',proowner) from pg_proc where oid='pg_catalog.R_missing(text,boolean)'::regprocedure`,
+    ],
+    [
       'a server-file routine with a falsified initial public grant',
       `update pg_catalog.pg_init_privs
           set initprivs = acldefault('f', (select proowner from pg_proc
