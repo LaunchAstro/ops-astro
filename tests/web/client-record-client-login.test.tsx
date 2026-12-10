@@ -208,9 +208,9 @@ describe("a client's login on the client record", () => {
     });
     const page = await opened(stand);
     await press(page, '[data-login-resend]');
-    // Edit then Cancel reads the record again; that read fails and the record, card and all, goes.
-    await press(page, `[aria-label="${CLIENT.name}'s record"] > button.btn--secondary`);
-    await press(page, '[data-client-edit] .btn--text');
+    // The pencil then Cancel reads the record again; that read fails and the record, card and all, goes.
+    await press(page, `[aria-label="Edit ${CLIENT.name}'s facts"]`);
+    await press(page, '[data-client-edit] .clcard__acts .btn--text');
     expect(card(page)).toBeNull();
     await press(page, '[data-client-record] [data-outcome="unavailable"] button');
     await press(page, '[data-login-resend]');
