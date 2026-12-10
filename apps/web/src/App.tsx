@@ -119,10 +119,7 @@ export function App(props: AppProps): ReactElement {
   const docked = useDockShell(client, team, props.storage, props, taskDock.panel, agency);
   useAskOpensAgent(docked.dock.change);
 
-  // Sign-out (C23). The tab forgets the session first, so a server that never
-  // answers cannot keep it. Then, with the ended session's own client:
-  // pending saves drain under a deadline, then `session.end` records the departure,
-  // then the API clears this sign-in's cookie and no other (S0-6c).
+  // Clear locally, then drain saves, record session.end and clear only the ended cookie.
   const onSignOut = (): void => {
     const ended = session;
     const writes = clientGeneration === sessionGeneration() ? takePendingWrites(client) : [];
