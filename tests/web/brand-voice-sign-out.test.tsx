@@ -18,7 +18,12 @@ const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200
 
 async function open() {
   const sessions = new SessionStore(sessionStorage);
-  sessions.set({ businessKey: 'alpha', email: 'first@example.test', sessionId: 'old-session' });
+  sessions.set({
+    portal: null,
+    businessKey: 'alpha',
+    email: 'first@example.test',
+    sessionId: 'old-session',
+  });
   const sent: { path: string; session: string | null; localSession: boolean }[] = [];
   let finish: (() => void) | undefined;
   let cookie = 'old-session';

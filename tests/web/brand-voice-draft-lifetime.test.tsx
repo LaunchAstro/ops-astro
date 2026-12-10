@@ -85,7 +85,7 @@ describe('questionnaire draft lifetime', () => {
 
   it('an input event after the session ends cannot recreate a draft before React unmounts', async () => {
     const sessions = new SessionStore(sessionStorage);
-    sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
+    sessions.set({ portal: null, businessKey: 'alpha', email: 'first@example.test' });
     const on = await editor(sessionStorage);
     await act(async () => {
       on.saves().edit('name', value('Before'));
@@ -97,18 +97,18 @@ describe('questionnaire draft lifetime', () => {
     });
     expect(sessionStorage.getItem(voiceDraftKey('alpha'))).toBeNull();
     expect(on.sent).toHaveLength(0);
-    sessions.set({ businessKey: 'alpha', email: 'second@example.test' });
+    sessions.set({ portal: null, businessKey: 'alpha', email: 'second@example.test' });
     expect(draftStore(sessionStorage, 'alpha').of('client-a')).toEqual({});
     await on.page.unmount();
   });
 
   it('an ended store cannot read, replace or delete a later login draft', () => {
     const sessions = new SessionStore(sessionStorage);
-    sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
+    sessions.set({ portal: null, businessKey: 'alpha', email: 'first@example.test' });
     const old = draftStore(sessionStorage, 'alpha');
     old.put('client-a', 'name', value('Old'));
     sessions.clear();
-    sessions.set({ businessKey: 'alpha', email: 'second@example.test' });
+    sessions.set({ portal: null, businessKey: 'alpha', email: 'second@example.test' });
     const next = draftStore(sessionStorage, 'alpha');
     next.put('client-a', 'name', value('New'));
     expect(old.of('client-a')).toEqual({});
@@ -120,7 +120,7 @@ describe('questionnaire draft lifetime', () => {
   it('a pending timer sends nothing after revocation clears the session', async () => {
     vi.useFakeTimers();
     const sessions = new SessionStore(sessionStorage);
-    sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
+    sessions.set({ portal: null, businessKey: 'alpha', email: 'first@example.test' });
     const on = await editor(sessionStorage);
     await act(async () => {
       on.saves().edit('name', value('Unsent'));
@@ -164,7 +164,7 @@ describe('questionnaire draft lifetime', () => {
     'stored answers stay with their generation after %s',
     (kind) => {
       const sessions = new SessionStore(sessionStorage);
-      sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
+      sessions.set({ portal: null, businessKey: 'alpha', email: 'first@example.test' });
       draftStore(sessionStorage, 'alpha').put('client-a', 'name', value('Private draft'));
       if (kind === 'failed removal') {
         vi.spyOn(Storage.prototype, 'removeItem').mockImplementation(() => {
@@ -172,14 +172,14 @@ describe('questionnaire draft lifetime', () => {
         });
         sessions.clear();
       }
-      sessions.set({ businessKey: 'alpha', email: 'second@example.test' });
+      sessions.set({ portal: null, businessKey: 'alpha', email: 'second@example.test' });
       expect(draftStore(sessionStorage, 'alpha').of('client-a')).toEqual({});
     },
   );
 
   it('same-session reload keeps its own answers separated by business and client', () => {
     const sessions = new SessionStore(sessionStorage);
-    sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
+    sessions.set({ portal: null, businessKey: 'alpha', email: 'first@example.test' });
     draftStore(sessionStorage, 'alpha').put('client-a', 'name', value('Kept'));
     expect(new SessionStore(sessionStorage).session?.email).toBe('first@example.test');
     expect(draftStore(sessionStorage, 'alpha').of('client-a')).toEqual({ name: value('Kept') });
