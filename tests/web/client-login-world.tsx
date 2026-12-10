@@ -97,10 +97,7 @@ export function standIn(options: {
   const logins = [...options.logins];
   const writes = [...(options.writes ?? [])];
   const records = [...(options.records ?? ['ok'])];
-  const record = recordGet({
-    archived: options.archived ?? false,
-    emails: options.emails ?? true,
-  });
+  const record = recordGet({ archived: options.archived ?? false, emails: options.emails ?? true });
   const client = new OperationsClient({
     origin: 'http://api.test',
     businessKey: 'alpha',
