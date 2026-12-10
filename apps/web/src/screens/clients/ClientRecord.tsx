@@ -13,7 +13,9 @@
 // meanwhile is refused as stale and nothing is written; Cancel reads the
 // record again and shows theirs.
 //
-// Under the facts, its contacts (`contacts/ClientContacts.tsx`), as
+// Under the facts, its tags (`tags/ClientTags.tsx`), one type-ahead box over
+// the business's client tags, outside the facts' form so its Enter is its own.
+// Then its contacts (`contacts/ClientContacts.tsx`), as
 // `record.get` lists them; below them the activity kinds, drawn and not
 // pressable until the activity log comes (R56); and its services
 // (`services/ClientServices.tsx`), with the business's services from
@@ -51,6 +53,7 @@ import {
   type ServiceWrites,
 } from '../services/ClientServices.tsx';
 import { useServiceCatalogue, type ServiceCatalogue } from '../services/service-catalogue.ts';
+import { ClientTags } from '../tags/ClientTags.tsx';
 import { BrandVoiceSection } from './brand-voice-section.tsx';
 import { useLoginIds, type LoginIds } from './client-login-acts.ts';
 import { ClientLogin } from './client-login.tsx';
@@ -58,9 +61,10 @@ import { ClientLogin } from './client-login.tsx';
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
   if (!('ok' in answer)) return answer;
-  const { record, contacts, services } = answer.value as Partial<RecordGetResult>;
+  const { record, contacts, services, tags } = answer.value as Partial<RecordGetResult>;
   if (Array.isArray(record?.fields) && Array.isArray(contacts) && Array.isArray(services)) {
-    return answer;
+    // An answer from before client tags carries none: drawn as no tags.
+    return Array.isArray(tags) ? answer : { ok: true, value: { ...answer.value, tags: [] } };
   }
   return {
     unavailable: true,
@@ -74,6 +78,7 @@ interface BodyProps {
   readonly record: ClientRecordView;
   readonly contacts: readonly RecordContactView[];
   readonly services: readonly RecordServiceView[];
+  readonly tags: RecordGetResult['tags'];
   readonly catalogue: ServiceCatalogue | null;
   readonly serviceWrites: ServiceWrites;
   readonly loginIds: LoginIds;
@@ -155,7 +160,7 @@ function Facts(props: BodyProps): ReactElement {
   );
 }
 
-/** The card, its contacts, the activity kinds, login, services and brand voice. */
+/** The card, its tags, contacts, the activity kinds, login, services and brand voice. */
 function RecordBody(props: BodyProps): ReactElement {
   const { record, client } = props;
   return (
@@ -165,6 +170,13 @@ function RecordBody(props: BodyProps): ReactElement {
       ) : null}
       {/* A new revision starts the boxes afresh from what was saved. */}
       <Facts key={`${String(record.revision)} ${String(props.editing)}`} {...props} />
+      <ClientTags
+        client={client}
+        clientId={record.recordId}
+        tags={props.tags}
+        archived={record.archived}
+        onChanged={props.onReload}
+      />
       <ClientContacts
         clientId={record.recordId}
         contacts={props.contacts}
@@ -235,7 +247,7 @@ export function ClientRecord(props: {
     <div className="clbook" data-client-record={recordId}>
       <BackRow name={nameOf(state)} onBack={props.onBack} />
       <RecordState state={state} subject="client record" onRetry={reload} keep>
-        {({ record, contacts, services: taken }) => (
+        {({ record, contacts, services: taken, tags }) => (
           <RecordBody
             {...reads}
             {...held}
@@ -244,6 +256,7 @@ export function ClientRecord(props: {
             record={record}
             contacts={contacts}
             services={taken}
+            tags={tags}
             catalogue={services.catalogue}
             editing={editing}
             onEditing={setEditing}
