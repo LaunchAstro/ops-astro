@@ -3,7 +3,9 @@
 // Australian addresses split into a name, the street part and "Suburb STATE 4999", as the voice
 // app's src/prefill.ts splits them at 0cef403 (auAddresses), so the website form's locations
 // offer reads a brand voice address the same way there and here. An entry it cannot split with
-// confidence is left unsplit for the caller to show as written; nothing is guessed. Pure.
+// confidence is left unsplit for the caller to show as written; nothing is guessed. Pure, and
+// cheap whatever the text: every pattern matches one way only, and an entry longer than any
+// address list is left as written without being read.
 
 export interface AuAddress {
   readonly name: string;
@@ -45,8 +47,10 @@ const STREET_TYPES =
   'road|rd|street|st|avenue|ave|av|drive|dr|court|ct|place|pl|lane|ln|crescent|cres|cr|parade|pde|highway|hwy|terrace|tce|way|boulevard|blvd|bvd|close|cl|circuit|cct|esplanade|esp|square|sq|grove|gr|mall|row|walk|track|loop|rise|view|vista|link|promenade|quay|circle|cir|gardens|gdns|heights|hts';
 const PO_BOX = /^(?:p\.?\s*o\.?\s*box|gpo\s+box|locked\s+bag|private\s+bag)\s+\d+[a-z]?/iu;
 const STREET_START =
-  /^(?:(?:shop|unit|suite|level|lot|building|bldg)\s+\S+[,\s]+)*(?:(?:shop|unit|suite|lot)\s+)?\d+[a-z]?(?:[-/]\d+[a-z]?)?\s+\S/iu;
+  /^(?:(?:shop|unit|suite|level|lot|building|bldg)\s+[^\s,]+[,\s]+)*(?:(?:shop|unit|suite|lot)\s+)?\d+[a-z]?(?:[-/]\d+[a-z]?)?\s+\S/iu;
 const SUBURB = /^[A-Za-z][A-Za-z' .-]*$/u;
+// Longer than a client's list of ten addresses: shown as written, never split.
+const LONGEST = 400;
 
 function stateOf(match: RegExpMatchArray, at: number): string {
   const word = (match[at] ?? match[at + 1] ?? '').toLowerCase().replaceAll(/\s+/gu, ' ');
@@ -96,7 +100,7 @@ function splitOne(before: string, state: string, postcode: string): AuAddress | 
 /** One entry's addresses, or undefined when any part of it cannot be split with confidence. */
 export function auAddresses(text: string): readonly AuAddress[] | undefined {
   const value = text.replaceAll(/\s+/gu, ' ').trim();
-  if (value === '') return undefined;
+  if (value === '' || value.length > LONGEST) return undefined;
   const anchor = new RegExp(String.raw`${STATE_AT}\b[,\s]*(\d{4})\b`, 'giu');
   const found: AuAddress[] = [];
   let start = 0;

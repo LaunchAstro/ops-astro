@@ -164,7 +164,8 @@ export async function listWebsiteSubmissions(
 /**
  * The prefill offers for a client's website answers: from that client's own brand voice answers
  * and earlier website answers only, never over a question answered now or in the latest
- * website submission. Read only; nothing is written.
+ * website submission, and none for an archived client, whose answers cannot be saved. Read
+ * only; nothing is written.
  */
 export async function readWebsiteOffers(
   tx: TenantQuery,
@@ -172,7 +173,7 @@ export async function readWebsiteOffers(
 ): Promise<Readonly<Record<string, WebsiteOffer>>> {
   const definition = questionnaireRelease(WEBSITE_ONBOARDING_FORM, held.version)?.definition as
     WebsiteDefinition | undefined;
-  if (definition === undefined) return {};
+  if (definition === undefined || held.archived) return {};
   const voice = await voiceRecordOf(tx, held.clientId);
   const voiceDefinition =
     voice === undefined
