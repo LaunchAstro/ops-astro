@@ -10,6 +10,29 @@ import { RichTextEditor } from '../../packages/ui/src/rich-text/RichTextEditor.t
 import { mount } from '../surfaces/mount.tsx';
 import { editorOf } from './editor-control.tsx';
 
+it('preserves a typed trailing hash when saving and reopening a heading', async () => {
+  const mounted = await mount(
+    <RichTextEditor
+      value=""
+      surface="description"
+      ariaLabel="Description"
+      onSave={() => Promise.resolve()}
+    />,
+  );
+  try {
+    const schema = editorOf(mounted).state.schema;
+    const doc = schema.node('doc', null, [
+      schema.node('heading', { level: 2 }, [schema.text('Issue #')]),
+    ]);
+    const saved = serialiseEditorMarkdown(doc, 'description');
+    expect(saved).toEqual({ ok: true, markdown: '## Issue \\#' });
+    if (!saved.ok) throw new Error(saved.reason);
+    expect(parseEditorMarkdown(schema, saved.markdown).textContent).toBe('Issue #');
+  } finally {
+    await mounted.unmount();
+  }
+});
+
 // eslint-disable-next-line max-lines-per-function -- one generated corpus uses one mounted editor schema.
 it('round trips generated v1 documents through the real Tiptap schema without changing canonical Markdown', async () => {
   const mounted = await mount(
