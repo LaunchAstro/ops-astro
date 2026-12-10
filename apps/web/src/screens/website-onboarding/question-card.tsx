@@ -26,6 +26,7 @@ export interface WebsiteQuestionCardProps extends Omit<
   readonly offer?: WebsiteOffer;
 }
 
+// oxlint-disable-next-line max-lines-per-function -- the shared card plus its offer and immediate link feedback
 export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactElement {
   const { question, answers } = props;
   const [filled, setFilled] = useState(false);

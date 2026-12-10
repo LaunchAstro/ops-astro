@@ -24,7 +24,6 @@ export interface WebsiteOverviewProps {
 }
 export function WebsiteOverview(props: WebsiteOverviewProps): ReactElement {
   const progress = websiteProgress(WEBSITE_V1, props.answers);
-  const readiness = websiteReadiness(WEBSITE_V1, props.answers);
   return (
     <div className="stack">
       <Card title="Your website">
@@ -57,41 +56,48 @@ export function WebsiteOverview(props: WebsiteOverviewProps): ReactElement {
           );
         })}
       </ol>
-      <Card title="Submit your answers">
-        <div className="stack">
-          {props.submittedAt === null ? null : (
-            <p>
-              Submitted on {submittedOn(props.submittedAt)}. You can keep changing your answers and
-              submit again.
-            </p>
-          )}
-          <p data-website-ready={readiness.ready ? 'ready' : 'not-ready'}>
-            {readiness.ready
-              ? 'All required answers are ready to submit.'
-              : `Answer ${String(readiness.remaining)} more ${readiness.remaining === 1 ? 'question' : 'questions'} to submit: ${String(readiness.required)} are needed.`}
-          </p>
-          {props.failure === null ? null : (
-            <Banner tone="bad" lead="Not completed.">
-              {props.failure}
-            </Banner>
-          )}
-          <div className="form__actions">
-            <span data-website-submit>
-              <Button
-                variant="primary"
-                disabled={!props.writes || !readiness.ready}
-                busy={props.busy ? 'Saving' : undefined}
-                onClick={props.onSubmit}
-              >
-                {props.submittedAt === null ? 'Submit' : 'Submit again'}
-              </Button>
-            </span>
-            <Button disabled={props.busy} onClick={props.onDownload}>
-              Download JSON
-            </Button>
-          </div>
-        </div>
-      </Card>
+      <Submit {...props} />
     </div>
+  );
+}
+
+function Submit(props: WebsiteOverviewProps): ReactElement {
+  const readiness = websiteReadiness(WEBSITE_V1, props.answers);
+  return (
+    <Card title="Submit your answers">
+      <div className="stack">
+        {props.submittedAt === null ? null : (
+          <p>
+            Submitted on {submittedOn(props.submittedAt)}. You can keep changing your answers and
+            submit again.
+          </p>
+        )}
+        <p data-website-ready={readiness.ready ? 'ready' : 'not-ready'}>
+          {readiness.ready
+            ? 'All required answers are ready to submit.'
+            : `Answer ${String(readiness.remaining)} more ${readiness.remaining === 1 ? 'question' : 'questions'} to submit: ${String(readiness.required)} are needed.`}
+        </p>
+        {props.failure === null ? null : (
+          <Banner tone="bad" lead="Not completed.">
+            {props.failure}
+          </Banner>
+        )}
+        <div className="form__actions">
+          <span data-website-submit>
+            <Button
+              variant="primary"
+              disabled={!props.writes || !readiness.ready}
+              busy={props.busy ? 'Saving' : undefined}
+              onClick={props.onSubmit}
+            >
+              {props.submittedAt === null ? 'Submit' : 'Submit again'}
+            </Button>
+          </span>
+          <Button disabled={props.busy} onClick={props.onDownload}>
+            Download JSON
+          </Button>
+        </div>
+      </div>
+    </Card>
   );
 }

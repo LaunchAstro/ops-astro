@@ -4,13 +4,53 @@
 
 import type { ReactElement } from 'react';
 import { Card } from '@launchastro/ui';
-import { WEBSITE_V1 } from '../../../../../packages/core-records/src/voice/website-definition.ts';
+import {
+  WEBSITE_V1,
+  type WebsiteQuestion,
+} from '../../../../../packages/core-records/src/voice/website-definition.ts';
 import {
   websiteAnswered,
   websiteLinkValid,
   websiteQuestionShows,
 } from '../../../../../packages/core-records/src/voice/website-rules.ts';
 import type { VoiceAnswers } from '../../../../../packages/core-records/src/voice/rules.ts';
+
+function fileState(link: WebsiteQuestion, answers: VoiceAnswers): ReactElement {
+  const main = answers[link.code]?.main;
+  const fallback = WEBSITE_V1.questions.find((q) => q.fallbackFor === link.sourceId);
+  const alternative = fallback === undefined ? undefined : answers[fallback.code];
+  const option = fallback?.options.find((item) => item.code === alternative?.main)?.text;
+  let state: ReactElement;
+  if (!websiteQuestionShows(WEBSITE_V1, answers, link.code))
+    state = <span>Not needed for your answers</span>;
+  else if (typeof main === 'string' && websiteLinkValid(main, link.linkHosts))
+    state = (
+      <span>
+        <a href={main.trim()} target="_blank" rel="noreferrer">
+          {main.trim()}
+        </a>{' '}
+        · Must open for anyone with the link
+      </span>
+    );
+  else if (websiteAnswered(alternative))
+    state = (
+      <span>
+        {option ??
+          (Array.isArray(alternative?.main) ? alternative.main.join(', ') : alternative?.main)}
+      </span>
+    );
+  else
+    state = (
+      <span>
+        {link.required
+          ? 'Needed: add a valid link or answer its fallback.'
+          : typeof main === 'string' && main.trim() !== ''
+            ? 'This link needs correcting.'
+            : 'None sent'}
+      </span>
+    );
+  return state;
+}
 
 export function FilesSummary(props: { readonly answers: VoiceAnswers }): ReactElement {
   return (
@@ -19,45 +59,10 @@ export function FilesSummary(props: { readonly answers: VoiceAnswers }): ReactEl
         {WEBSITE_V1.questions
           .filter((q) => q.linkHosts.length > 0)
           .map((link) => {
-            const main = props.answers[link.code]?.main;
-            const fallback = WEBSITE_V1.questions.find((q) => q.fallbackFor === link.sourceId);
-            const alternative = fallback === undefined ? undefined : props.answers[fallback.code];
-            const option = fallback?.options.find((item) => item.code === alternative?.main)?.text;
-            let state: ReactElement;
-            if (!websiteQuestionShows(WEBSITE_V1, props.answers, link.code))
-              state = <span>Not needed for your answers</span>;
-            else if (typeof main === 'string' && websiteLinkValid(main, link.linkHosts))
-              state = (
-                <span>
-                  <a href={main.trim()} target="_blank" rel="noreferrer">
-                    {main.trim()}
-                  </a>{' '}
-                  · Must open for anyone with the link
-                </span>
-              );
-            else if (websiteAnswered(alternative))
-              state = (
-                <span>
-                  {option ??
-                    (Array.isArray(alternative?.main)
-                      ? alternative.main.join(', ')
-                      : alternative?.main)}
-                </span>
-              );
-            else
-              state = (
-                <span>
-                  {link.required
-                    ? 'Needed: add a valid link or answer its fallback.'
-                    : typeof main === 'string' && main.trim() !== ''
-                      ? 'This link needs correcting.'
-                      : 'None sent'}
-                </span>
-              );
             return (
               <li key={link.code} data-website-file={link.sourceId}>
                 <strong>{link.linkTitle || link.prompt}</strong>
-                <p>{state}</p>
+                <p>{fileState(link, props.answers)}</p>
               </li>
             );
           })}

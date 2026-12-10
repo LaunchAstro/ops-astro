@@ -68,7 +68,7 @@ describe('website answer controls', () => {
     expect(page.find(`[data-question="${question('w-file-logo-none').code}"]`)).not.toBeNull();
   });
 
-  // ASSETS-2734: the director routed JPGs to a separate reviewed gate-policy PR. This screen
+  // Unapproved pictures are separate from this screen. It
   // must still draw all five style examples when no picture is approved or available.
   it('draws five named style swatches without pictures and holds every input in preview', async () => {
     const page = await mount(<Cards sources={['w-look-style']} disabled />);
