@@ -621,6 +621,33 @@ A new migration extends the proof by itself. The harness reads the prefixes
 from `migrations/`, with no list here, in the suite or in a manifest. Add a
 `migrations/<UTC timestamp>_*.sql` (see "What the schema is") and it is covered.
 
+## API-exposed comments
+
+The exposed-comment check pins each reviewed comment to its catalogue object
+address and exact text. New comments, changed approved comments, comments on
+another overload and copied text on another object refuse. Removing a comment
+passes. The baseline contains the public schema description and the seven
+link view/function descriptions in `20261210013841_live_record_links.sql`.
+
+Its scope includes `public`, `graphql_public`, stored PostgREST schema
+settings for the database, authenticator and API roles, and API search paths
+used by GraphQL. Quoted identifiers and `$user` schemas are resolved before
+checking. The guard reads catalogues as the migrating role, changes no
+comments and never prints comment contents in a refusal.
+
+A new API comment needs a reviewed successor to the exact-object baseline.
+Applied migrations remain immutable. The check-replacement work in #3019
+must provide the replay transition before such a baseline expansion lands;
+until then a new comment refuses. Keeping comments in code review also avoids
+turning introspection into a path for private information.
+
+The deploy inventory must confirm that dashboard-only PostgREST exposed
+schemas agree with the database declarations; SQL cannot observe that external
+configuration. SQL catalogue visibility is broader than HTTP OpenAPI or
+GraphQL visibility. Defaults, enum labels, object names and shared role
+comments remain tracked in #3111. This guard does not claim to close those
+channels or prevent later privileged DDL. The Data API stays enabled.
+
 ## What a write is checked against
 
 Two rules, both in `packages/core-commands/src/commands/prepare.ts`. A rule held
