@@ -75,6 +75,18 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
 
     it.each([
       [
+        'a pinned built-in policy routine using the view owner file grant',
+        `${PLANT}; grant execute on function pg_catalog.pg_read_binary_file(text) to R_view;
+         alter policy read_secret on R_s.carrier using (pg_catalog.pg_read_binary_file('/tmp/policy-canary') is not null);
+         grant select on R_s.exposed to anon`,
+      ],
+      [
+        'a pinned built-in policy routine using the view owner predefined membership',
+        `${PLANT}; grant pg_read_server_files to R_view;
+         alter policy read_secret on R_s.carrier using (pg_catalog.pg_read_binary_file('/tmp/policy-canary') is not null);
+         grant select on R_s.exposed to anon`,
+      ],
+      [
         'an INSERT-only view whose WITH CHECK calls an invoker routine',
         `${PLANT}; alter policy read_secret on R_s.carrier using (true);
          create function R_s.hidden_read() returns boolean language sql
