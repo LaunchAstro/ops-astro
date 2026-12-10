@@ -102,6 +102,13 @@ describe.skipIf(serverUrl === undefined)(
         ),
       ).toEqual({ code: '23503', constraint: 'questionnaire_submissions_client_record_fkey' });
       expect(await submissionCount(erased.clientId)).toBe(0);
+      const [key] = await harness.world.db.admin.execute<{ readonly validated: boolean }>(
+        `select convalidated as validated from pg_constraint
+          where conname = 'questionnaire_submissions_client_record_fkey'`,
+      );
+      expect(key, 'validated where no submission outlived its client record').toEqual({
+        validated: true,
+      });
     });
 
     it('a submit holding the client lock makes the erasure wait, and once it commits its snapshot goes with the erasure', async () => {

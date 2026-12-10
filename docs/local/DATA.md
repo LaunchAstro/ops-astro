@@ -992,7 +992,9 @@ and actor. A second key ties it to the client's record and cascades
 (`questionnaire_submissions_client_record_fkey`, 20261210050341, #2842), so the
 privacy runbook's erasure of a client record takes the client's submissions
 with it, as its brand voice records take their answer history; the application
-still never deletes a submission itself.
+still never deletes a submission itself. The key is validated as added unless an
+erasure before it left a submission behind, which leaves it unvalidated, still
+checked on new rows and still cascading, and deletes nothing.
 
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with

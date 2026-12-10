@@ -16,10 +16,24 @@
 -- business, and once the record is gone the database refuses a submission for that client.
 -- The key to `clients` stays as it was.
 --
--- Every submission's client has its record (20261208100000 gave each earlier client one and
--- its trigger makes one with each new client; a submit or a copy reads the client through
--- it), so the key validates as added. Its lookups use `questionnaire_submissions_client_idx`.
+-- Every submission's client has its record unless an erasure made under the earlier runbook
+-- took the client record and left its submissions (20261208100000 gave each earlier client a
+-- record and its trigger makes one with each new client). So the key is added unchecked and
+-- then validated; where such a submission is left, validation is undone, the key stays
+-- unvalidated (still checked on every new row and still cascading) and the migration goes on
+-- without deleting anything: that submission is a missed copy of an erasure, the owner's to
+-- remove (runbook Erasure step 3). Its lookups use `questionnaire_submissions_client_idx`.
 
 alter table public.questionnaire_submissions
   add constraint questionnaire_submissions_client_record_fkey foreign key (business_id, client_id)
-    references public.records (business_id, id) on delete cascade;
+    references public.records (business_id, id) on delete cascade not valid;
+
+do $$
+begin
+  alter table public.questionnaire_submissions
+    validate constraint questionnaire_submissions_client_record_fkey;
+exception when foreign_key_violation then
+  raise notice 'questionnaire_submissions_client_record_fkey stays unvalidated: a submission '
+    'outlived its client record (an earlier erasure); find it with the privacy runbook';
+end;
+$$;
