@@ -157,4 +157,19 @@ describe('the named-suite manifest', () => {
     const stray = [...named].filter((path) => !databaseBound.includes(path));
     expect(stray).toStrictEqual([]);
   });
+
+  it('keeps suites needing the pinned GoTrue out of database conformance', () => {
+    const providerBound = [...named].filter((path) =>
+      readFileSync(join(root, path), 'utf8').includes('C40_AUTH_URL'),
+    );
+    expect(providerBound).toStrictEqual([]);
+  });
+
+  it('runs login provisioning through the pinned GoTrue container harness', () => {
+    const runner = readFileSync(
+      join(root, 'tests/api/c40-password-set-provider-containers.mjs'),
+      'utf8',
+    );
+    expect(runner).toContain("'tests/access/login-provision-provider.test.ts'");
+  });
 });
