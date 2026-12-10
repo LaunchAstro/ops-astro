@@ -33,7 +33,7 @@ async function shippedEvents(): Promise<readonly Event[]> {
   return events;
 }
 
-async function prove(events: readonly Event[], drift: string | undefined): Promise<void> {
+async function prove(events: readonly Event[], drift?: string): Promise<void> {
   const w = await world();
   const ownerUrl = new URL(url);
   ownerUrl.pathname = `/${w.db.name}`;
@@ -85,7 +85,7 @@ async function prove(events: readonly Event[], drift: string | undefined): Promi
 
 try {
   const events = await shippedEvents();
-  await prove(events, undefined);
+  await prove(events);
   console.log('Supabase shipped event functions: postgres login maintenance and rerun PASS');
   for (const drift of [
     'alter event trigger pgrst_ddl_watch rename to unreviewed_watch',
