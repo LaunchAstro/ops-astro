@@ -7,9 +7,9 @@
 }
 .contact-chip,
 .contact-more {
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
   cursor: pointer;
 }
 .contact-chip {
@@ -26,6 +26,7 @@
   border-radius: 0;
 }
 .contact-chip[aria-pressed='true'] {
+  background: var(--surface);
   color: var(--ink);
   border-color: var(--accent);
 }
@@ -53,16 +54,16 @@
 }
 .contact-card__role,
 .contact-card__line {
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
   margin: 0 0 5.6px;
   color: var(--text-muted);
 }
 .contact-card__link {
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
   display: block;
   max-width: 100%;
   color: var(--accent);
@@ -79,9 +80,9 @@
   border-top: 1px solid var(--border);
 }
 .contact-card__action {
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
   padding: 0;
   border: 0;
   background: transparent;
@@ -114,9 +115,9 @@
   clip-path: inset(50%);
 }
 .contact-card__edit .tf {
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
   width: 100%;
   min-height: 0;
   padding: 0;
@@ -131,7 +132,7 @@
   text-transform: var(--type-body-strong-case);
 }
 .contact-card__edit .tf__row:nth-child(2) .tf {
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
 }

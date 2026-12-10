@@ -7,6 +7,7 @@
 // While Done or Save waits, the boxes take no typing, so the answer that
 // closes them never drops text typed after the write left.
 
+import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { CallResult } from '../../apps/web/src/operations/client.ts';
 import {
@@ -58,14 +59,14 @@ async function boxesHoldWhileSending(): Promise<void> {
   expect(
     view.all('[data-contact-chip]').every((chip) => (chip as HTMLButtonElement).disabled),
   ).toBe(true);
-  held.answer();
+  await act(async () => held.answer());
   await view.click('[data-contact-add]');
   await view.type('#contact-new-name', 'Mo Diaz');
   await view.click('[data-contact-save]');
   const adding = boxesLocked(view, 'new');
   expect(adding.length).toBeGreaterThan(0);
   expect(adding.every(Boolean)).toBe(true);
-  held.answer();
+  await act(async () => held.answer());
 }
 
 describe('a client record: a contact write waiting for its answer', () => {

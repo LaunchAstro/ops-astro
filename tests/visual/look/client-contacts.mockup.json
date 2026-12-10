@@ -1,0 +1,296 @@
+{
+  "about": "Mockup values for tests/visual/look/client-contacts.ts, from look.ts --measure.",
+  "mockup": "7066bad7402c97b8a039447ad87f387cd719208c",
+  "probes": {
+    "client-contacts.chip": {
+      "1480-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(0,0,0,255)",
+        "box.height": "31",
+        "padding-top": "4.8px",
+        "padding-right": "8.8px",
+        "border-top-color": "rgba(116,92,238,255)",
+        "background-color": "rgba(255,255,255,255)"
+      },
+      "1480-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,255)",
+        "box.height": "31",
+        "padding-top": "4.8px",
+        "padding-right": "8.8px",
+        "border-top-color": "rgba(116,92,238,255)",
+        "background-color": "rgba(15,15,18,255)"
+      },
+      "390-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(0,0,0,255)",
+        "box.height": "31",
+        "padding-top": "4.8px",
+        "padding-right": "8.8px",
+        "border-top-color": "rgba(116,92,238,255)",
+        "background-color": "rgba(255,255,255,255)"
+      },
+      "390-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,255)",
+        "box.height": "31",
+        "padding-top": "4.8px",
+        "padding-right": "8.8px",
+        "border-top-color": "rgba(116,92,238,255)",
+        "background-color": "rgba(15,15,18,255)"
+      }
+    },
+    "client-contacts.card": {
+      "1480-light": {
+        "padding-top": "11.2px",
+        "padding-right": "12.8px",
+        "padding-bottom": "8.8px",
+        "border-top-color": "rgba(0,0,0,31)",
+        "background-color": "rgba(255,255,255,255)"
+      },
+      "1480-dark": {
+        "padding-top": "11.2px",
+        "padding-right": "12.8px",
+        "padding-bottom": "8.8px",
+        "border-top-color": "rgba(245,245,245,26)",
+        "background-color": "rgba(10,10,13,255)"
+      },
+      "390-light": {
+        "padding-top": "11.2px",
+        "padding-right": "12.8px",
+        "padding-bottom": "8.8px",
+        "border-top-color": "rgba(0,0,0,31)",
+        "background-color": "rgba(255,255,255,255)"
+      },
+      "390-dark": {
+        "padding-top": "11.2px",
+        "padding-right": "12.8px",
+        "padding-bottom": "8.8px",
+        "border-top-color": "rgba(245,245,245,26)",
+        "background-color": "rgba(10,10,13,255)"
+      }
+    },
+    "client-contacts.fold": {
+      "1480-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(140,133,127,255)"
+      },
+      "1480-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,140)"
+      },
+      "390-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(140,133,127,255)"
+      },
+      "390-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,140)"
+      }
+    },
+    "client-contacts.name": {
+      "1480-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "15px",
+        "line-height": "23.25px",
+        "font-weight": "500",
+        "color": "rgba(0,0,0,255)"
+      },
+      "1480-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "15px",
+        "line-height": "23.25px",
+        "font-weight": "500",
+        "color": "rgba(248,248,248,255)"
+      },
+      "390-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "15px",
+        "line-height": "23.25px",
+        "font-weight": "500",
+        "color": "rgba(0,0,0,255)"
+      },
+      "390-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "15px",
+        "line-height": "23.25px",
+        "font-weight": "500",
+        "color": "rgba(248,248,248,255)"
+      }
+    },
+    "client-contacts.role": {
+      "1480-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(140,133,127,255)",
+        "margin-bottom": "5.6px"
+      },
+      "1480-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,140)",
+        "margin-bottom": "5.6px"
+      },
+      "390-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(140,133,127,255)",
+        "margin-bottom": "5.6px"
+      },
+      "390-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,140)",
+        "margin-bottom": "5.6px"
+      }
+    },
+    "client-contacts.link": {
+      "1480-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "13px",
+        "line-height": "20.15px",
+        "font-weight": "400",
+        "color": "rgba(116,92,238,255)",
+        "margin-bottom": "2.4px"
+      },
+      "1480-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "13px",
+        "line-height": "20.15px",
+        "font-weight": "400",
+        "color": "rgba(116,92,238,255)",
+        "margin-bottom": "2.4px"
+      },
+      "390-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "13px",
+        "line-height": "20.15px",
+        "font-weight": "400",
+        "color": "rgba(116,92,238,255)",
+        "margin-bottom": "2.4px"
+      },
+      "390-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "13px",
+        "line-height": "20.15px",
+        "font-weight": "400",
+        "color": "rgba(116,92,238,255)",
+        "margin-bottom": "2.4px"
+      }
+    },
+    "client-contacts.actions": {
+      "1480-light": {
+        "padding-top": "7.2px",
+        "border-top-color": "rgba(0,0,0,31)",
+        "gap": "16px"
+      },
+      "1480-dark": {
+        "padding-top": "7.2px",
+        "border-top-color": "rgba(245,245,245,26)",
+        "gap": "16px"
+      },
+      "390-light": {
+        "padding-top": "7.2px",
+        "border-top-color": "rgba(0,0,0,31)",
+        "gap": "16px"
+      },
+      "390-dark": {
+        "padding-top": "7.2px",
+        "border-top-color": "rgba(245,245,245,26)",
+        "gap": "16px"
+      }
+    },
+    "client-contacts.action": {
+      "1480-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(107,99,93,255)"
+      },
+      "1480-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,184)"
+      },
+      "390-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(107,99,93,255)"
+      },
+      "390-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,184)"
+      }
+    },
+    "client-contacts.remove": {
+      "1480-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(140,133,127,255)"
+      },
+      "1480-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,140)"
+      },
+      "390-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(140,133,127,255)"
+      },
+      "390-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "12.5px",
+        "line-height": "19.375px",
+        "font-weight": "400",
+        "color": "rgba(248,248,248,140)"
+      }
+    }
+  }
+}

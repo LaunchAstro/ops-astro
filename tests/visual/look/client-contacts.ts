@@ -12,7 +12,7 @@ const probe = (id: string, mockup: string, app: string, props: readonly string[]
   app: {
     page: 'agency:clients',
     open: [
-      '[aria-label="Open Harbour Physio\'s record"], .clcard__back',
+      '[aria-label="Open Harbour Physio\'s record"], .clcard__back, [data-client-record] > button',
       '[data-contact-chip="00000000-0000-4000-8000-0000000000a1"]',
     ],
     selector: app,
@@ -55,6 +55,15 @@ export const CLIENT_CONTACTS: LookScreen = {
       'border-top-color',
       'background-color',
     ]),
+    {
+      ...probe('fold', '.crm__more', '[data-contact-more]', TEXT),
+      mockup: {
+        path: '/clients/',
+        open: 'tr[data-client="Apex Fitness Studio"]',
+        selector: '.dpanel[data-dock-panel="clients"] .crm__more',
+      },
+      ruled: snap(['font-size', '12px'], ['line-height', '18.6px']),
+    },
     probe('name', '.crm__pcnm', '.contact-card__name', TEXT),
     probe('role', '.crm__pcrole', '.contact-card__role', [...TEXT, 'margin-bottom']),
     probe('link', '.crm__pcline', '.contact-card__link', [...TEXT, 'margin-bottom']),
