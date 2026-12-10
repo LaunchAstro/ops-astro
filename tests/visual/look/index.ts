@@ -14,7 +14,6 @@ import { CLIENT_CONTACTS } from './client-contacts.ts';
 import { CLIENT_BOARD } from './client-board.ts';
 import { CLIENTS } from './clients.ts';
 import { CLIENT_CARD } from './client-card.ts';
-import { LEADS } from './leads.ts';
 import { CONNECTIONS_COSTING } from './connections-costing.ts';
 import { CONNECTIONS } from './connections.ts';
 import { DOCK } from './dock.ts';
@@ -52,7 +51,6 @@ export const LOOK_SCREENS: readonly LookScreen[] = [
   CLIENT_BOARD,
   CLIENT_CARD,
   CLIENT_CONTACTS,
-  LEADS,
   DOCK,
   TODOS,
   TASK_PANEL,
