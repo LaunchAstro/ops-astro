@@ -39,7 +39,8 @@ export function agentClient(secret: string, businessKey = 'alpha'): OperationsCl
 
 export async function markPermission(clientId: string, permitted: boolean): Promise<void> {
   await harness.world.db.admin.execute(
-    `update public.clients set model_egress = $2, model_providers = array['replay']::text[]
+    `update public.clients set model_egress = $2,
+      model_providers = case when $2 then array['replay']::text[] else array[]::text[] end
       where id = $1`,
     [clientId, permitted],
   );

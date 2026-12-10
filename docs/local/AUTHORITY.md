@@ -894,9 +894,15 @@ reaches the rows an agent may reach under a delegation that need no lease
 `task.edit_comment`, `task.delete_comment`, `task.propose`,
 `run.child_handback`, `onboarding.step_result` and `session.capabilities`), held
 to a delegated agent's limits where the handler has them (`updateTask`,
-`assignTask`, `commentOnTask`, and `onboarding.step_result`'s agent steps only);
-anything else is `DELEGATION_EXCLUDES_OPERATION`,
-`run.revise_state` included by name (`OUTSIDE_REACH`), though a run's delegation
+`assignTask`, `commentOnTask`, and `onboarding.step_result`'s agent steps only).
+Other operations are `DELEGATION_EXCLUDES_OPERATION`, except `client.list`,
+`record.get`, `docs.tree` and `docs.page`. Those four remain closed and return
+`CLIENT_MODEL_USE_OFF` with empty names because standing credentials have no
+server-bound model provider. The refusal does not look up the supplied client
+or page, so it reveals no content or existence. A client's AI permission alone
+cannot enable these reads. Task-delegated reads keep their existing behaviour.
+The excluded operations include
+`run.revise_state` by name (`OUTSIDE_REACH`), though a run's delegation
 reaches it.
 A create asks the person's business-wide `task:write` within the ticked keys; it
 is audited against the agent and the task's `source` is `agent:api`.
