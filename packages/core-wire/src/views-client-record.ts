@@ -90,13 +90,13 @@ export interface ServiceListResult {
   readonly services: readonly RecordServiceView[];
 }
 
-/** #2928: one client tag, by name. */
+/** One client tag, by name. */
 export interface RecordTagView {
   readonly recordId: string;
   readonly name: string;
 }
 
-/** #2928: `client_tag.list`'s answer, the business's client tags by name. */
+/** `client_tag.list`'s answer, the business's client tags by name. */
 export interface ClientTagListResult {
   readonly ok: true;
   readonly tags: readonly RecordTagView[];
@@ -107,7 +107,7 @@ export interface RecordGetResult {
   readonly record: ClientRecordView;
   readonly contacts: readonly RecordContactView[];
   readonly services: readonly RecordServiceView[];
-  /** #2928: the client's tags, by name. */
+  /** The client's tags, by name. */
   readonly tags: readonly RecordTagView[];
   /** #2715: the client's brand voice record, through its link; null before the first answer. */
   readonly brandVoiceRecordId: string | null;

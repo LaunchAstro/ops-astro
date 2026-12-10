@@ -10,7 +10,7 @@
 // businesses; the store asks the client's switches again under its lock.
 // The audit event keeps who added or removed which service on which client;
 // the applied detail carries ids and whether anything changed, never a name.
-// #2928: naming a client tag as `tagRecordId` they add and remove the tag
+// Naming a client tag as `tagRecordId` they add and remove the tag
 // (`client-tag-handlers.ts`).
 
 import { addService, removeService, type TenantQuery } from '../../../core-records/src/index.ts';

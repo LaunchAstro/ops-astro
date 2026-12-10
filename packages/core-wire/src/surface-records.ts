@@ -56,7 +56,7 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   declare('record.update', 'write', CLIENT_TARGET(['recordId', 'clientRecordId'])),
   // #2644: a client's contact links, each asked of the client record (`recordId`), the
   // person (`contactRecordId`) that client's contact or, to link back, one it held before.
-  // #2646: or its services, the service (`serviceRecordId`) one of this business's. #2928: or
+  // #2646: or its services, the service (`serviceRecordId`) one of this business's. Or
   // its tags, the tag (`tagRecordId`) one of this business's client tags.
   declare(
     'record.link',
@@ -80,7 +80,7 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   // #2703: the business's services by name, the list a client's card picks
   // from, asked as `client.list` is (`holds-any-grant`), never an agent's.
   read('service.list', 'session', { authority: [] }),
-  // #2928: the business's client tags by name, the list a client's tag box
+  // The business's client tags by name, the list a client's tag box
   // offers, asked as `service.list` is (`holds-any-grant`), never an agent's.
   read('client_tag.list', 'session', { authority: [] }),
   // #2643: a client's Xero ContactID pasted, replaced or cleared, the tracked

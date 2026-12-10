@@ -179,7 +179,7 @@ describe("a client's tags box", () => {
   it("an archived client's tags read and offer no control", async () => {
     const { view } = await shown({ archived: true });
     expect(view.text()).toContain('Dental');
-    expect(view.find(INPUT)).toBeNull();
+    expect(view.find('#client-tag-input')).toBeNull();
     expect(view.find('.chip__x')).toBeNull();
   });
 });

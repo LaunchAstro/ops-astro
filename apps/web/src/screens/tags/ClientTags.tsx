@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A CLIENT'S TAGS (#2928; spec #2924): the tags the client carries, as
+// A CLIENT'S TAGS: the tags the client carries, as
 // `record.get` lists them, each a chip whose × removes it (`record.unlink`),
 // and one type-ahead box. Focus reads the business's client tags once
 // (`client_tag.list`, never the task tags) and opens the menu; typing
@@ -130,7 +130,12 @@ function useTagBox(props: ClientTagsProps) {
   const rows =
     open && business.tags !== null ? clientTagRows(business.tags, props.tags, typed) : [];
   const menu: Menu = { open, rows, marked, mark, choose, close: () => setOpen(false) };
-  return { business, write, typed, type, setOpen, menu, remove };
+  /** Opens the menu, reading the business's client tags the first time. */
+  const show = (): void => {
+    setOpen(true);
+    void business.load();
+  };
+  return { write, typed, type, show, menu, remove };
 }
 
 export function ClientTags(props: ClientTagsProps): ReactElement {
@@ -170,15 +175,11 @@ function EditableTags(props: ClientTagsProps): ReactElement {
           placeholder={props.tags.length === 0 ? 'Add a tag…' : 'Add another…'}
           disabled={busy}
           value={box.typed}
-          onFocus={() => {
-            box.setOpen(true);
-            void box.business.load();
-          }}
-          onBlur={() => box.setOpen(false)}
+          onFocus={box.show}
+          onBlur={box.menu.close}
           onChange={(event) => {
             box.type(event.target.value);
-            box.setOpen(true);
-            void box.business.load();
+            box.show();
           }}
           onKeyDown={(event) => onMenuKey(event, box.menu)}
         />

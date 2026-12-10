@@ -20,7 +20,7 @@
 // (`contactRecordId`) or a service (`serviceRecordId`), never both or
 // neither. A service must be a live service record of this business, else
 // SERVICE_NOT_FOUND here, before any handler: one answer for a made-up id,
-// another business's service, a person and a client. #2928: or a client tag
+// another business's service, a person and a client. Or a client tag
 // (`tagRecordId`), exactly one of the three; a tag must be a live client tag
 // record of this business, else CLIENT_TAG_NOT_FOUND here, the one answer for
 // a made-up id, another business's tag, a task tag, a service, a person and a
@@ -67,7 +67,7 @@ export const notOfThisClient = (field: string): CommandRefusal =>
   );
 
 /**
- * For a link command naming a service or (#2928) a client tag, its refusal
+ * For a link command naming a service or a client tag, its refusal
  * or `null` (it is this business's); `undefined` for a person.
  */
 async function refuseLinkTarget(
@@ -90,7 +90,7 @@ async function refuseLinkTarget(
 
 /**
  * The refusal when the person a contact command names is not the named
- * client's contact, or (#2646) the service or (#2928) client tag a link
+ * client's contact, or (#2646) the service or client tag a link
  * command names is not one of this business's.
  */
 export async function refuseNotThisClientsContact(

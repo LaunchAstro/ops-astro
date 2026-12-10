@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client's tags (#2928; spec #2924) on the record commands:
+// A client's tags on the record commands:
 // `record.create` of type `client_tag` names the client (`clientRecordId`)
 // and a tag name, and the client takes the business's tag of that name, made
 // first when there is none; `record.link` and `record.unlink` naming the

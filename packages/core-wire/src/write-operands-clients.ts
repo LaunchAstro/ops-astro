@@ -22,7 +22,7 @@ export const CLIENT_OPERANDS = {
     fields: 'map',
   },
   // #2644: a client's contact links, the client record as `recordId`. #2646: or its service
-  // links, the service as `serviceRecordId`; #2928: or its tags, the tag as `tagRecordId`. The
+  // links, the service as `serviceRecordId`; or its tags, the tag as `tagRecordId`. The
   // door takes exactly one of the three.
   'record.link': {
     recordId: 'id',

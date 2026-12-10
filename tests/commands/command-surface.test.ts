@@ -85,7 +85,7 @@ describe('the surface as a table', () => {
     // C41-A; `live_correction` C80; `finance` MP-14-9, MP-14-6; `review` C35; `agent`, own agents;
     // `docs`, the Docs thin slice (#2493); `questionnaire`, a client's brand voice answers (#2715);
     // `media`, a review's media uploads; `client_login`, a client's own login to its
-    // questionnaire; `client_tag`, the business's client tags (#2928).
+    // questionnaire; `client_tag`, the business's client tags.
     expect(paths.every((path) => PATH_SHAPE.test(path))).toBe(true);
   });
 });

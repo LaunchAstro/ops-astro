@@ -10,7 +10,7 @@
 // edits" on and an archived one under the client's lock. An agent never makes
 // a client: `record.create` here makes a person or nothing. The first-client
 // gate stands in front, as for every client-data command (`agent-envelope.ts`).
-// #2928: `record.create` of a client tag adds the business's tag of that name
+// `record.create` of a client tag adds the business's tag of that name
 // to the client checked, made first when there is none, and the link
 // commands add and remove a client tag: tags are agent-delegated as contacts
 // and services are.
@@ -94,7 +94,7 @@ const RECORD_CREATE: ContactAgentRow = {
 
 type LinkWrite = typeof linkEither | typeof unlinkEither | typeof makeMainContact;
 
-/** A link command on the client record checked, once the person is its contact or the service (#2646) or tag (#2928) its business's. */
+/** A link command on the client record checked, once the person is its contact or the service (#2646) or tag its business's. */
 const linkRow = (write: LinkWrite): ContactAgentRow => ({
   authority: 'record',
   subjectTask: 'record',

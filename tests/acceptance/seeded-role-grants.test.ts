@@ -36,7 +36,7 @@ const held = (role: string): readonly string[] =>
  * nor does `client.list` (C32), which answers the clients the caller's grants reach,
  * nor `record.get` (#2642), which reads a client's record where those grants reach it,
  * nor `service.list` (#2703), the business's services for a caller holding any grant,
- * nor `client_tag.list` (#2928), its client tags, read the same way.
+ * nor `client_tag.list`, its client tags, read the same way.
  */
 const NOT_SEEDED = new Set([
   'session.capabilities',

@@ -18,7 +18,7 @@
 // on its own read: absent for a reader not granted it. Between the contacts and
 // the services, the client's one login (`client-login.tsx`), on its own read
 // and drawn only for a teammate who may share the client. Below the services,
-// its tags (#2928, `tags/ClientTags.tsx`), one type-ahead box over the
+// its tags (`tags/ClientTags.tsx`), one type-ahead box over the
 // business's client tags.
 //
 // An archived client's record reads and offers no Edit. The panel is keyed on
@@ -56,7 +56,7 @@ function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<Re
   if (!('ok' in answer)) return answer;
   const { record, contacts, services, tags } = answer.value as Partial<RecordGetResult>;
   if (Array.isArray(record?.fields) && Array.isArray(contacts) && Array.isArray(services)) {
-    // An answer from before client tags (#2928) carries none: drawn as no tags.
+    // An answer from before client tags carries none: drawn as no tags.
     return Array.isArray(tags) ? answer : { ok: true, value: { ...answer.value, tags: [] } };
   }
   return {

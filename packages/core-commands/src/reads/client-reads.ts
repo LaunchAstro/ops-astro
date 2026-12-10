@@ -112,7 +112,7 @@ export const CLIENT_READS: {
       if (reached.length === 0) return refuseNotFound();
       const record = await readClientRecord(tx, recordId);
       if (record === undefined) return refuseNotFound();
-      // #2644: its live contacts, (#2646) the services it takes and (#2928) its tags, read by
+      // #2644: its live contacts, (#2646) the services it takes and its tags, read by
       // the same reach.
       return {
         ok: true,
@@ -142,7 +142,7 @@ export const CLIENT_READS: {
       return { ok: true, services: await listBusinessServices(tx) };
     },
   },
-  // #2928: the business's client tags by name, names only, the list a client's
+  // The business's client tags by name, names only, the list a client's
   // tag box offers as a teammate types; never a task tag. Asked as
   // `service.list` is: a team member whose grants can reach a client.
   'client_tag.list': {

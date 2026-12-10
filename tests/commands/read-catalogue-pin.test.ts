@@ -232,7 +232,6 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'client_login.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   // #2703: the business's services take nothing.
   'service.list': BODIES.map(() => null),
-  // #2928: the business's client tags take nothing.
   'client_tag.list': BODIES.map(() => null),
   'inbox.read': BODIES.map(() => null),
   'inbox.count': BODIES.map(() => null),

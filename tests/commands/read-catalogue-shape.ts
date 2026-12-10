@@ -73,7 +73,7 @@ export const PINNED_SHAPE = {
 
 // MP-7-10: `team.list` is staff only; a client is told NOT_FOUND. So are
 // C71-D's two conversation reads, the bin (#2346), and the business's
-// services (#2703) and client tags (#2928).
+// services (#2703) and client tags.
 export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
   'chat.conversations',
   'chat.messages',

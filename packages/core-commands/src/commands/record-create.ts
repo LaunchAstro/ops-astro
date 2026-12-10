@@ -2,7 +2,7 @@
 //
 // `record.create` (C41-A, U38, RC-13): a new client, as `client.create` makes one; the detail carries ids alone.
 // #2644: or a person, a contact of a client (`contact-handlers.ts`). #2646: or a service the
-// business sells, its name once per business whatever its case, never an agent's. #2928: or a
+// business sells, its name once per business whatever its case, never an agent's. Or a
 // client's tag by name, the business's tag of that name taken or made (`client-tag-handlers.ts`),
 // asked of that client and an agent's under its delegation, as a contact is.
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client's tags (#2928; spec #2924, R-CRM-4). A client tag is a record of
+// A client's tags. A client tag is a record of
 // the `agency` preset's `client_tag` type, its name once per business
 // whatever its case, and a client carries one by a `tag` link from its
 // record, as it takes a service (`../services/services.ts`). Client tags are

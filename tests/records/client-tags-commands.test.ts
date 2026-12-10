@@ -122,7 +122,7 @@ describe.skipIf(serverUrl === undefined)("a client's tags kept by a teammate", (
     expect(await tagsOf(client.id)).toEqual([]);
   });
 
-  it('a task tag, a service, a person, a client or another business’s client tag is never reached as a client tag', async () => {
+  it('a task tag, a service, a person, a client, another business’s client tag or no id at all is never reached as a client tag', async () => {
     const { world } = harness;
     const client = await freshClient('Kinds Apart Tags');
     const other = await freshClient('Kinds Apart Tags Other');
@@ -137,17 +137,26 @@ describe.skipIf(serverUrl === undefined)("a client's tags kept by a teammate", (
       key: 'bravo',
     });
     const before = await stored();
-    for (const notTag of [taskTagId, service, person, other.id, client.id, foreign, randomUUID()]) {
+    const notTags = [
+      taskTagId,
+      service,
+      person,
+      other.id,
+      client.id,
+      foreign,
+      randomUUID(),
+      'not-an-id',
+    ];
+    for (const notTag of notTags) {
       for (const command of [TAG.link(client.id, notTag), TAG.unlink(client.id, notTag)]) {
         // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
         expect(outcome(await send(command)), `${command[0]} ${notTag}`).toEqual(NO_TAG);
       }
     }
-    // A tag and another target together, or a tag id that is no id: refused by name.
+    // A tag and another target together: refused by name.
     for (const body of [
       { recordId: client.id, tagRecordId: foreign, serviceRecordId: service },
       { recordId: client.id, tagRecordId: foreign, contactRecordId: person },
-      { recordId: client.id, tagRecordId: 'not-an-id' },
     ]) {
       // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
       const refused = await send(['/record/link', body]);

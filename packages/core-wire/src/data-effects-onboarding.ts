@@ -13,7 +13,7 @@ type OnboardingCommand = Extract<
 
 export const ONBOARDING_EFFECTS: { readonly [Name in OnboardingCommand]: DataEffects } = {
   // C41-A: the client row, its step tasks, a result comment, and the inbox item parking a step with its owner.
-  // #2644: or a client's contact, their person, addresses and link. #2646, #2928: or a service
+  // #2644: or a client's contact, their person, addresses and link. #2646: or a service
   // or a client's tag, the preset's type coming with the business's first.
   'record.create': writing([
     ...client('clients', 'records', 'people', 'person_identifiers', 'record_links'),

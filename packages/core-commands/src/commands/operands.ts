@@ -116,7 +116,7 @@ export function parseRequest(
 
 /**
  * #2646: `record.link` and `record.unlink` take a person (`contactRecordId`)
- * or a service (`serviceRecordId`), and (#2928) a client tag
+ * or a service (`serviceRecordId`), and a client tag
  * (`tagRecordId`), so the row marks all three optional. Exactly one is still
  * required: a body naming none, or more than one, is refused here with the
  * other identifiers, before the client is looked up, as a missing required

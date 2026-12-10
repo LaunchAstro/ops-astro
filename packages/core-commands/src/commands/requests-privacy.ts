@@ -79,7 +79,7 @@ export type PrivacyRequest<E> =
   | ({ readonly command: 'client.create'; readonly name: unknown } & E)
   | ({ readonly command: 'client.archive' | 'client.unarchive'; readonly clientId: string } & E)
   // #2644: a client's contact links, the client record as `recordId`; #2646: or its service
-  // links; #2928: or its tags.
+  // links; or its tags.
   | ({
       readonly command: 'record.link' | 'record.unlink';
       readonly recordId: string;

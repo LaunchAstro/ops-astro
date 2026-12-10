@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The `client_tag` record type (#2928; spec #2924, R-CRM-4). A tag the
+// The `client_tag` record type. A tag the
 // business puts on its clients is a record of this type, and a client's tags
 // are `tag` links from the client's record to those records, so "clients
 // tagged X" is one hop. The type carries a display name and nothing else, in
