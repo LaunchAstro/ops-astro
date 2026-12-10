@@ -140,36 +140,20 @@ export function keepingRefresh(
   return {
     ...provider,
     verify: async (accessToken, factorId, code) => {
-      const follows = kept.startsRenewal || (await isKept(database, businessId, sessionId));
-      if (!follows) return await provider.verify(accessToken, factorId, code);
-      return await database.withBusiness(businessId, async (tx) => {
+      // The provider first, with no transaction open across its call.
+      const verified = await provider.verify(accessToken, factorId, code);
+      if (!verified.ok) return verified;
+      const fresh = await renewal.verify(verified.value.accessToken);
+      if (typeof fresh !== 'object' || !sameSession(fresh, presented)) return verified;
+      await database.withBusiness(businessId, async (tx) => {
         const held = await holdRenewal(tx, sessionId);
-        const verified = await provider.verify(accessToken, factorId, code);
-        if (!verified.ok) return verified;
-        if (held === undefined && !kept.startsRenewal) return verified;
-        if (await sessionEnded(tx, presented)) return verified;
-        const fresh = await renewal.verify(verified.value.accessToken);
-        if (typeof fresh === 'object' && sameSession(fresh, presented)) {
-          await keepVerified(tx, sessionId, presented.subject, verified.value);
-        }
-        return verified;
+        if (held === undefined && !kept.startsRenewal) return;
+        if (await sessionEnded(tx, presented)) return;
+        await keepVerified(tx, sessionId, presented.subject, verified.value);
       });
+      return verified;
     },
   };
-}
-
-/** Whether a session is kept for renewal at all, read without its key. */
-async function isKept(database: Database, businessId: string, sessionId: string): Promise<boolean> {
-  if (!isBusinessId(businessId)) return false;
-  const [row] = await database.withBusiness(
-    businessId,
-    async (tx) =>
-      await tx.query<{ readonly kept: boolean }>(
-        'select exists (select 1 from ops.session_renewals where session_id = $1::uuid) as kept',
-        [sessionId],
-      ),
-  );
-  return row?.kept === true;
 }
 
 /**
