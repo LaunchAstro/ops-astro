@@ -115,11 +115,11 @@ export async function record(
   const written = await db.withBusiness(run.business, async (tx) => {
     const read = unlessAsked === undefined ? undefined : await readCorrectionForRun(tx, run);
     const last =
-      read?.ok !== true
-        ? undefined
-        : result.step === 'publish'
+      read?.ok === true && result.step === 'revert'
+        ? (await latestRevert(tx, run.correctionId))?.observations
+        : read?.ok === true
           ? read.lastPublish
-          : (await latestRevert(tx, run.correctionId))?.observations;
+          : undefined;
     const asked = observedIn(last, 'waits_on');
     if (unlessAsked !== undefined && (asked === 'person' || asked === 'asking')) return unlessAsked;
     return await recordObservedResult(tx, { ...run, ...result });

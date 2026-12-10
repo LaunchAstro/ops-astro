@@ -246,20 +246,32 @@ export async function runLiveRevert(
     input,
     revertPorts(db, run, { correction, reverted }, iso, ports),
   );
-  // Accepted with no deployment found yet is not reverted yet, until the host's last pass asks.
+  return await recordRevert(db, run, correction.id, outcome, ports, options);
+}
+
+/**
+ * The revert as this pass saw it. Accepted with no deployment found yet is not reverted yet,
+ * until the host's last pass asks a person once. Accepted is written only while no person was
+ * asked: a pass whose lookup or read ends after an ask leaves it standing.
+ */
+async function recordRevert(
+  db: Database,
+  run: CorrectionRun,
+  correctionId: string,
+  outcome: RevertOutcome,
+  ports: RunnerPorts,
+  options: PassOptions,
+): Promise<RunResult> {
   const notYet = outcome.state === 'revert_accepted' && outcome.deploymentId === undefined;
   if (notYet && options.lastPass === true)
     return await unknownWaits(db, run, REVERT_ASK, ports, 'DEPLOYMENT_NOT_FOUND');
   if (outcome.state === 'unknown') await ports.raiseTask(outcome.code);
-  return await record(
-    db,
-    run,
-    {
-      step: 'revert',
-      outcome: REVERT_OUTCOME[outcome.state],
-      observations: revertObservations(outcome, correctionEffectId(correction.id, 'revert')),
-    },
-    ports,
-    notYet ? 'DEPLOYMENT_NOT_FOUND' : undefined,
-  );
+  const result = {
+    step: 'revert',
+    outcome: REVERT_OUTCOME[outcome.state],
+    observations: revertObservations(outcome, correctionEffectId(correctionId, 'revert')),
+  } as const;
+  if (outcome.state !== 'revert_accepted') return await record(db, run, result, ports);
+  const asked = notYet ? 'DEPLOYMENT_NOT_FOUND' : 'OUTCOME_UNKNOWN';
+  return await record(db, run, result, ports, asked);
 }

@@ -281,7 +281,8 @@ export async function revertCorrection(
     await ports.raiseTask('REVERT_CHECK_UNPLACED', token);
     return pending;
   }
-  if (reverted.value.deploymentId === undefined) return pending; // Not reverted yet: found later.
+  // Not reverted yet while no deployment is found: the caller looks it up again by revision.
+  if (reverted.value.deploymentId === undefined) return pending;
   const captured = await whileServed(ports.readDeployment, reverted.value, ports.capture);
   if (captured === 'unserved')
     return { state: 'unknown', code: 'DEPLOYMENT_NOT_SERVING', decidedAt };

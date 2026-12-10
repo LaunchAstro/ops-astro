@@ -64,7 +64,7 @@ async function revertOutcome(id: string): Promise<string | undefined> {
 }
 
 const writes = (sent: readonly Parameters<typeof line>[0][]) =>
-  sent.map(line).filter((one) => one === WRITE);
+  sent.map((one) => line(one)).filter((one) => one === WRITE);
 
 describe.skipIf(serverUrl === undefined)(
   'a slow revert deployment reads as not reverted yet',
@@ -90,7 +90,7 @@ describe.skipIf(serverUrl === undefined)(
         Date.parse(String(observed['observed_at']?.observed)) - decided,
       );
       expect(writes(site.sent)).toHaveLength(2);
-      expect(site.sent.map(line).filter((one) => one === LOOKUP)).toHaveLength(8);
+      expect(site.sent.map((one) => line(one)).filter((one) => one === LOOKUP)).toHaveLength(8);
       expect([raised, (await entries(id)).length]).toEqual([[], 2]);
     });
 
@@ -150,6 +150,38 @@ describe.skipIf(serverUrl === undefined)('a revert pass after the last pass aske
       signalResume();
     }
     expect(await early).toMatchObject({ code: 'DEPLOYMENT_NOT_FOUND', waitsOn: 'person' });
+    expect(await pass(id, ports(), true)).toMatchObject({ code: 'DEPLOYMENT_NOT_FOUND' });
+    expect(raised).toEqual(['DEPLOYMENT_NOT_FOUND']);
+    expect(writes(site.sent)).toHaveLength(2);
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('a revert deployment found still building', () => {
+  it('found by a lookup that ends after the last pass asked, it leaves the ask standing', async () => {
+    const { id, site, ports, raised } = await live(1_000);
+    expect(await pass(id, ports())).toMatchObject({ kind: 'recorded', state: 'live' });
+    const [started, signalStarted] = latch();
+    const [resume, signalResume] = latch();
+    const early = pass(id, {
+      ...ports(),
+      findDeployment: async () => {
+        signalStarted();
+        await resume;
+        return { kind: 'ok', value: 'dpl_reverted' };
+      },
+      readDeployment: () =>
+        Promise.resolve({ kind: 'ok', value: { revision: REVERTED, served: false } } as const),
+    });
+    await started;
+    try {
+      expect(await pass(id, ports(), true)).toMatchObject({ code: 'DEPLOYMENT_NOT_FOUND' });
+    } finally {
+      signalResume();
+    }
+    expect(await early).toMatchObject({ kind: 'refused', waitsOn: 'person' });
+    expect((await receipt(id, 'revert'))['waits_on']).toEqual({ observed: 'person' });
+    expect(await revertOutcome(id)).toBe('unknown');
+    // A host restarted at its cap passes last again: the ask stands, still one task.
     expect(await pass(id, ports(), true)).toMatchObject({ code: 'DEPLOYMENT_NOT_FOUND' });
     expect(raised).toEqual(['DEPLOYMENT_NOT_FOUND']);
     expect(writes(site.sent)).toHaveLength(2);
