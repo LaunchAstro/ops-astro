@@ -5,6 +5,7 @@ import { useHeldKeys } from '../../../data/held-keys.ts';
 import { useRead } from '../../../data/use-read.ts';
 import type { OperationsClient } from '../../../operations/client.ts';
 import { pathTo } from '../../../routes.ts';
+import { referenceDraftKey } from '../../../session/token.ts';
 import { RecordState } from '../../../views/record-state.tsx';
 import {
   referencesApi,
@@ -59,7 +60,7 @@ function Files(
         api={props.api}
         editable={props.editable}
         storage={props.storage}
-        storageKey={`ops-astro.reference-drafts.${props.client.businessKey}`}
+        storageKey={referenceDraftKey(props.client.businessKey)}
         ownerKey={`${props.grantKey}:${props.clientId}`}
         newOperationId={() => props.client.newOperationId()}
         onChanged={props.reload}
