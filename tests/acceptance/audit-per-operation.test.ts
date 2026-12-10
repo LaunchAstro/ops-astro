@@ -2,12 +2,12 @@
 //
 // I13 and I08 over the whole exported surface, through the real boundary.
 //
-// **I13** (CONTRACT-LEDGER I13). For each of the 240 `COMMAND_SURFACE`
+// **I13** (CONTRACT-LEDGER I13). For each of the 241 `COMMAND_SURFACE`
 // declarations, one call that applies and one that is refused, and what each
 // wrote to `audit_events` in *every* business: one row, in the caller's own,
 // naming actor, command, operation, outcome and code, the request as a digest
 // only. A refused call also leaves both businesses' domain tables alone. The
-// refused call is R2's (`noah`, no grant: contract 8.2 case 3) on all 240; on
+// refused call is R2's (`noah`, no grant: contract 8.2 case 3) on all 241; on
 // the two that are his own account (C23) he is refused for naming someone. For
 // the seven lease operations he names real work in his own business: an
 // approved reservation, and a live lease and its fence held by ada. The agent's
@@ -377,6 +377,12 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
    * AW-11's two, the take and the stop on an agent's own login, and C57's task making on a
    * review's task; every other operation as `applied` builds it.
    */
+  async function handoffCell(declaration: CommandDeclaration): Promise<Cell> {
+    const prepared = await w.h.positiveBody(declaration);
+    if ('exception' in prepared) throw new Error('audit: no body for questionnaire.handoff');
+    return personCell(w.h.world.ada, declaration.name, prepared.body, 'REFERENCE_READ_UNAVAILABLE');
+  }
+
   const appliedAny = async (declaration: CommandDeclaration): Promise<Cell> =>
     declaration.name === 'run.delegate_child' || declaration.name === 'run.child_handback'
       ? await childCell(declaration.name)
@@ -386,7 +392,9 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
           ? await endedCell()
           : declaration.name === 'review.make_change_task'
             ? await changeTaskCell()
-            : await applied(declaration);
+            : declaration.name === 'questionnaire.handoff'
+              ? await handoffCell(declaration)
+              : await applied(declaration);
 
   /** A live lease ada holds as herself (EX-01), on work she proposed and approved. */
   async function adaLease(
@@ -635,12 +643,12 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     );
   }
 
-  it('covered all 240 exported operations both ways', () => {
+  it('covered all 241 exported operations both ways', () => {
     const names = COMMAND_SURFACE.map((declaration) => declaration.name).toSorted();
-    expect(names).toHaveLength(240);
+    expect(names).toHaveLength(241);
     expect([...covered.applied].toSorted()).toStrictEqual(names);
     expect([...covered.refused].toSorted()).toStrictEqual(names);
-    // R2 (`noah`, no grant) is the refused caller on every one of the 240.
+    // R2 (`noah`, no grant) is the refused caller on every one of the 241.
     expect([...r2].toSorted()).toStrictEqual(names);
   });
 
