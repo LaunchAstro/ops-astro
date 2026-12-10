@@ -48,6 +48,32 @@ function world(writes: boolean, answers: VoiceAnswers = {}, offline = false) {
 }
 const q = (source: string) =>
   WEBSITE_V1.questions.find((question) => question.sourceId === source)!;
+const READY = Object.fromEntries(
+  WEBSITE_V1.questions.map((question) => [
+    question.code,
+    {
+      main:
+        question.linkHosts.length > 0
+          ? 'https://harbour.sharepoint.com/files'
+          : question.kind === 'tick'
+            ? [question.options[0]?.code ?? 'Made up']
+            : (question.options[0]?.code ?? 'Made up'),
+      followup: '',
+      note: '',
+    },
+  ]),
+);
+
+it('retries a lost submit with the same operation identity and website form', async () => {
+  const w = world(true, READY, true);
+  const page = await mount(w.page);
+  await page.click('[data-website-submit] button');
+  await page.click('[data-website-submit] button');
+  const bodies = w.calls.map((call) => (call as { body: Record<string, unknown> }).body);
+  expect(bodies).toHaveLength(2);
+  expect(bodies[0]?.['form']).toBe('website_onboarding');
+  expect(bodies[1]?.['operationId']).toBe(bodies[0]?.['operationId']);
+});
 
 it('offers eleven sections with their own minutes and the website required count', async () => {
   const w = world(true);
@@ -65,21 +91,7 @@ it('offers eleven sections with their own minutes and the website required count
 });
 
 it('never submits while a queued answer save is failing', async () => {
-  const answers = Object.fromEntries(
-    WEBSITE_V1.questions.map((question) => [
-      question.code,
-      {
-        main:
-          question.linkHosts.length > 0
-            ? 'https://harbour.sharepoint.com/files'
-            : question.kind === 'tick'
-              ? [question.options[0]?.code ?? 'Made up']
-              : (question.options[0]?.code ?? 'Made up'),
-        followup: '',
-        note: '',
-      },
-    ]),
-  );
+  const answers = READY;
   expect(websiteReadiness(WEBSITE_V1, answers).ready).toBe(true);
   const w = world(true, answers, true);
   const page = await mount(w.page);
