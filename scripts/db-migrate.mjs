@@ -34,7 +34,7 @@ import {
   MigrationRoleCannotSee,
   migrate,
 } from '../packages/core-records/src/tenancy/migrate.ts';
-import { vouchForMigrations } from './ops/made-up-only.ts';
+import { vouchForMigrations } from './ops/made-up-migrate.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
