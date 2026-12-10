@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The real operator API and CLI return a submitted snapshot through the typed References seam, refuse changed and below-readiness answers, and audit each pull without content. The signed-download adapter is a stand-in until reference.sign_read exists."
+}

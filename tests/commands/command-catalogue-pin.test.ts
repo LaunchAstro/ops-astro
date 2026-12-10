@@ -904,6 +904,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'privacy.set_overseas_service',
   'questionnaire.answer',
   'questionnaire.get',
+  'questionnaire.handoff',
   'questionnaire.import',
   'questionnaire.submit',
   'questionnaire.upgrade',

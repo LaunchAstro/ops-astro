@@ -45,6 +45,7 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...business('record_types', 'field_defs'),
   ]),
   'questionnaire.get': READ,
+  'questionnaire.handoff': READ,
   // #2703: the business's services, read.
   'service.list': READ,
   // The business's client tags, read.
