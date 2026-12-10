@@ -50,7 +50,31 @@ async function grantClient(clientId: string): Promise<void> {
   ).toEqual(OK);
 }
 
+const typeRows = () =>
+  harness.world.db.admin.execute(
+    "select id from public.record_types where business_id = $1 and key = 'client_tag'",
+    [harness.world.alpha],
+  );
+
+const auditSubjects = async (id: string) =>
+  await harness.world.db.admin.execute<{ subject: string }>(
+    "select subject_record_id::text as subject from public.audit_events where operation_id = $1 and outcome = 'applied' order by subject_record_id",
+    [id],
+  );
+
 describe.skipIf(serverUrl === undefined)('business-wide client tag names', () => {
+  it('a refused first mint leaves no tag type, field definitions or tag record', async () => {
+    const client = await freshClient('First Scoped Mint');
+    await grantClient(client.id);
+    expect(await typeRows()).toEqual([]);
+    const before = await stored();
+    expect(
+      outcome(await send(TAG.add(client.id, unique('Cannot Install')), { token: tiaToken })),
+    ).toEqual(DENIED);
+    expect(await typeRows()).toEqual([]);
+    expect(await stored()).toEqual(before);
+  });
+
   it('a client-scoped person picks existing names but cannot create a new name or manage names', async () => {
     const client = await freshClient('Scoped Tag Picker');
     const source = await freshClient('Shared Tag Source');
@@ -93,6 +117,11 @@ describe.skipIf(serverUrl === undefined)('business-wide client tag names', () =>
       expect(outcome(await send(command, { token: tiaToken }))).toEqual(DENIED);
     }
     expect(await stored()).toEqual(before);
+    const applied = await harness.world.db.admin.execute(
+      "select id from public.audit_events where actor_id = $1 and subject_record_id = $2 and outcome = 'applied'",
+      [tia.actorId, b.id],
+    );
+    expect(applied).toEqual([]);
   });
 
   it('both agent credentials can pick existing names but cannot mint or manage business-wide names', async () => {
@@ -134,6 +163,16 @@ describe.skipIf(serverUrl === undefined)('business-wide client tag names', () =>
     const operationId = randomUUID();
     const changed = await send(rename(tag, name), { operationId });
     expect(outcome(changed)).toEqual(OK);
+    expect(changed.body['detail']).toEqual({
+      tagRecordId: tag,
+      oldRevision: 1,
+      newRevision: 2,
+      clientRecordIds: [a.id, b.id].toSorted(),
+    });
+    expect(await auditSubjects(operationId)).toEqual(
+      [tag, a.id, b.id].toSorted().map((subject) => ({ subject })),
+    );
+
     expect((await send(rename(tag, name), { operationId })).body).toEqual(changed.body);
     for (const client of [a, b]) {
       // oxlint-disable-next-line no-await-in-loop -- read each tagged client
@@ -147,6 +186,16 @@ describe.skipIf(serverUrl === undefined)('business-wide client tag names', () =>
     const deletion = randomUUID();
     const deleted = await send(remove(tag, 2), { operationId: deletion });
     expect(outcome(deleted)).toEqual(OK);
+    expect(deleted.body['detail']).toEqual({
+      tagRecordId: tag,
+      oldRevision: 2,
+      newRevision: 3,
+      clientRecordIds: [a.id, b.id].toSorted(),
+    });
+    expect(await auditSubjects(deletion)).toEqual(
+      [tag, a.id, b.id].toSorted().map((subject) => ({ subject })),
+    );
+
     expect((await send(remove(tag, 2), { operationId: deletion })).body).toEqual(deleted.body);
     expect(await tagRecord(tag)).toBeUndefined();
     expect(await tagsOf(a.id)).toEqual([]);
@@ -174,6 +223,8 @@ describe.skipIf(serverUrl === undefined)('business-wide client tag names', () =>
       code: 'VERSION_STALE',
     });
     expect(await stored()).toEqual(before);
+    const original = (await tagRecord(tag))?.data as { name: string };
+    expect(outcome(await send(rename(tag, original.name.toUpperCase())))).toEqual(OK);
   });
 
   it('management cannot reach another business tag or a client record', async () => {
