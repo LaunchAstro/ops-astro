@@ -41,3 +41,35 @@ export function LeadBoardWalk({ client }: { readonly client: OperationsClient })
     navigate,
   });
 }
+
+/** The page stays mounted while its row opens the registered Clients card beside it. */
+export function LeadBoardDockWalk({ client }: { readonly client: OperationsClient }): ReactElement {
+  const [address, navigate] = useState('/clients/#leads');
+  const [panel, open] = useState<string | null>(null);
+  const common = { client, grantKey: 'alpha:ada', params: {}, notice: null, storage: null };
+  return (
+    <>
+      <div data-lead-board-walk="">
+        {SCREENS['agency:clients']({
+          ...common,
+          address,
+          navigate,
+          openPanel: (_id, _beside, place) => {
+            open(place);
+            return true;
+          },
+        })}
+      </div>
+      {panel === null
+        ? null
+        : SCREENS['agency:clients']({
+            ...common,
+            address: panel,
+            inPanel: true,
+            navigate: () => {
+              open(null);
+            },
+          })}
+    </>
+  );
+}
