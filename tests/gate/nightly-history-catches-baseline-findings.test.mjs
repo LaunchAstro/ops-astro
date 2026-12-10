@@ -2,8 +2,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
-import { firstPushFixture, source, tokenShaped } from './first-push-fixture.mjs';
+import { firstPushFixture, source, tokenShaped, githubShaped } from './first-push-fixture.mjs';
 
 const history = (f) => {
   const result = spawnSync(
@@ -34,3 +35,25 @@ test('the nightly history stage refuses a credential deleted before the main bas
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /contamination/u);
 });
+
+for (const kind of ['public', 'literal', 'lockfile']) {
+  test(`the nightly stage refuses deleted historical ${kind} content despite a main baseline and receipts`, (t) => {
+    const f = firstPushFixture(t, { hooked: false });
+    const path = kind === 'lockfile' ? 'pnpm-lock.yaml' : 'removed.txt';
+    const content =
+      kind === 'public'
+        ? `https://${'pitch'}.example.invalid/fixture\n`
+        : kind === 'literal'
+          ? readFileSync(f.terms, 'utf8')
+          : `lockfileVersion: '9.0'\n  token: ${githubShaped()}\n`;
+    f.commit(path, content, 'content');
+    f.commit(path, null, 'remove content');
+    f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const common = f.git('rev-parse', '--path-format=absolute', '--git-common-dir');
+    writeFileSync(join(common, 'gate-passed'), 'damaged receipt\n');
+    writeFileSync(join(common, 'gate-public-passed'), 'damaged receipt\n');
+    const result = history(f);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /refusing the push/iu);
+  });
+}

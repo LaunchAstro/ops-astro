@@ -99,3 +99,27 @@ test('public branch selection refuses an unreadable pinned baseline', (t) => {
   const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
   assert.throws(() => publicHistory(f.repo, tip, { baseline: 'f'.repeat(40) }));
 });
+
+test('a force-push scans its replacement commits against main', (t) => {
+  const f = branch(t);
+  f.commit('fresh.txt', 'clean\n', 'fresh');
+  assert.equal(f.push('origin', 'feature').status, 0);
+  f.git('reset', '--hard', f.base);
+  const tip = f.commit('replacement.txt', 'replacement\n', 'replacement');
+  const result = f.push('origin', 'feature', { force: true });
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(scanned(result.output), [`${f.base}..${tip}`]);
+  assert.equal(f.published('origin', 'feature'), tip);
+});
+
+test('restored rules recheck earlier branch commits accepted under weaker rules', (t) => {
+  const f = branch(t);
+  f.commit('scripts/public-content-check.mjs', 'process.exit(0);\n', 'weaker check');
+  f.commit('removed.txt', `https://${'pitch'}.example.invalid/fixture\n`, 'content');
+  assert.equal(f.push('origin', 'feature').status, 0);
+  f.git('checkout', 'origin/main', '--', 'scripts');
+  f.commit('removed.txt', null, 'restore rules and remove content');
+  const result = f.push('origin', 'feature');
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /removed.txt \[private-pitch-url\]/u);
+});
