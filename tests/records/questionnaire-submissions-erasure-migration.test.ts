@@ -58,6 +58,26 @@ const submissionsOf = async (clientId: string): Promise<number> => {
   return row?.n ?? -1;
 };
 
+/** Whether the submissions key to the client record is validated. */
+const keyValidated = async (): Promise<boolean | undefined> => {
+  const [key] = await db.admin.execute<{ readonly validated: boolean }>(
+    `select convalidated as validated from pg_constraint
+      where conname = 'questionnaire_submissions_client_record_fkey'`,
+  );
+  return key?.validated;
+};
+
+/** The code and constraint a submission for `clientId` is refused with, or `none`. */
+const refusalOf = async (clientId: string): Promise<Record<string, unknown>> => {
+  try {
+    await submitFor(clientId);
+    return { code: 'none' };
+  } catch (error) {
+    const { code, constraint_name: constraint } = error as Record<string, unknown>;
+    return { code, constraint };
+  }
+};
+
 const deleteRecord = async (recordId: string): Promise<void> => {
   await db.app.withBusiness(alpha, async (tx) => {
     await tx.query('delete from public.records where business_id = $1 and id = $2', [
@@ -96,22 +116,10 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await db.closeSessions();
       await applyMigrations(db.admin, MIGRATION);
 
-      const [key] = await db.admin.execute<{ readonly validated: boolean }>(
-        `select convalidated as validated from pg_constraint
-          where conname = 'questionnaire_submissions_client_record_fkey'`,
-      );
-      expect(key).toEqual({ validated: false });
+      expect(await keyValidated()).toBe(false);
       expect(await submissionsOf(erased)).toBe(1);
       expect(await submissionsOf(kept)).toBe(1);
-
-      let refused: Record<string, unknown> = { code: 'none' };
-      try {
-        await submitFor(erased);
-      } catch (error) {
-        const { code, constraint_name: constraint } = error as Record<string, unknown>;
-        refused = { code, constraint };
-      }
-      expect(refused).toEqual({
+      expect(await refusalOf(erased)).toEqual({
         code: '23503',
         constraint: 'questionnaire_submissions_client_record_fkey',
       });
