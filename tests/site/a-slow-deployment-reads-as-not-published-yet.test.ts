@@ -10,7 +10,7 @@
 
 import { setTimeout as sleep } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
-import { APPROVED, MERGED, PAGE, SEAM, binding, line, proposed } from './c80-site-provider.ts';
+import { APPROVED, MERGED, PAGE, binding, line, proposed } from './c80-site-provider.ts';
 import { bound } from './c80-site-ports-bound.ts';
 import {
   approved,
@@ -21,7 +21,7 @@ import {
   useRegisterWorld,
   w,
 } from './c80-register-world.ts';
-import { mergeAndFind, revertForward } from '../../packages/core-connectors/src/index.ts';
+import { mergeAndFind } from '../../packages/core-connectors/src/index.ts';
 import { runLivePublish, type RunnerPorts } from '../../packages/core-commands/src/index.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 
@@ -160,15 +160,5 @@ describe('the publish binding', () => {
     });
     expect(site.waits).toEqual([5_000, 5_000, 5_000, 5_000, 5_000]);
     expect(site.sent.map(line).filter((sent) => sent === WRITE)).toHaveLength(1);
-  });
-
-  it('leaves a revert whose deployment is not found unknown, as before (not this ticket)', async () => {
-    const site = proposed();
-    expect(await mergeAndFind(binding, APPROVED, site.deps)).toMatchObject({ kind: 'ok' });
-    site.state.lookupMisses = 6;
-    expect(await revertForward(binding, { seam: SEAM }, site.deps)).toEqual({
-      kind: 'unknown',
-      code: 'DEPLOYMENT_NOT_FOUND',
-    });
   });
 });

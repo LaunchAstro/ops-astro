@@ -222,18 +222,19 @@ export async function observeLanded(
   return { ...accepted, state: 'live', occurrence: { ...live, liveAt: captured.value.url } };
 }
 
-type Deployed = { readonly revision: string; readonly deploymentId: string };
+/** A revert the provider accepted: its deployment absent while none is found (not reverted yet). */
+export type Reverted = { readonly revision: string; readonly deploymentId?: string };
 
 export interface RevertPorts extends Omit<ObservePorts, 'capture'> {
   readonly now: () => number;
   /** `site.source.read` of the default branch head: absent only while it provably holds no revert. */
-  readonly readBack: (input: Seamed) => Promise<ReadBack<Deployed>>;
+  readonly readBack: (input: Seamed) => Promise<ReadBack<Reverted>>;
   /** `site.source.revert`: the forward change back to the pinned pre-image. */
-  readonly revert: (input: Seamed) => Promise<ProviderResult<Deployed>>;
+  readonly revert: (input: Seamed) => Promise<ProviderResult<Reverted>>;
   readonly capture: () => Promise<Captured>;
 }
 
-type RevertAccepted = Deployed & { readonly state: 'revert_accepted'; readonly decidedAt: string };
+type RevertAccepted = Reverted & { readonly state: 'revert_accepted'; readonly decidedAt: string };
 
 export type RevertOutcome =
   | RevertAccepted
@@ -273,14 +274,15 @@ export async function revertCorrection(
     const state = proven('site.source.revert', reverted) ? 'failed' : 'unknown';
     return { state, code: reverted.code, decidedAt };
   }
-  const { revision, deploymentId } = reverted.value;
-  const pending = { state: 'revert_accepted', revision, deploymentId, decidedAt } as const;
+  const pending = { ...reverted.value, state: 'revert_accepted', decidedAt } as const;
   const where = input.occurrence;
   // Only a place seen live tracks the target: without one no observation can confirm the revert.
   if (where?.liveAt === undefined) {
     await ports.raiseTask('REVERT_CHECK_UNPLACED', token);
     return pending;
   }
+  // Not reverted yet while no deployment is found: the caller looks it up again by revision.
+  if (reverted.value.deploymentId === undefined) return pending;
   const captured = await whileServed(ports.readDeployment, reverted.value, ports.capture);
   if (captured === 'unserved')
     return { state: 'unknown', code: 'DEPLOYMENT_NOT_SERVING', decidedAt };
@@ -290,10 +292,8 @@ export async function revertCorrection(
   if (typeof back !== 'object') return pending;
   const observed = ports.now();
   return {
+    ...pending,
     state: 'reverted',
-    revision,
-    deploymentId,
-    decidedAt,
     observedAt: new Date(observed).toISOString(),
     intervalMs: observed - input.decidedAt,
   };
