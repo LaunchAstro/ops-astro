@@ -11,9 +11,11 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { settle } from '../../packages/core-commands/src/commands/envelope.ts';
+import { auditAs } from '../../packages/core-commands/src/commands/model-call.ts';
 import { UNKEPT_ATTEMPTS } from '../../packages/core-commands/src/commands/payload.ts';
 import { refuseCommand } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { UncheckedRequest } from '../../packages/core-commands/src/commands/requests.ts';
+import type { AuditNote } from '../../packages/core-custody/src/broker-types.ts';
 import type { TenantQuery } from '../../packages/core-records/src/index.ts';
 import { COMMAND_EFFECTS, classOf, type CommandName } from '../../packages/core-wire/src/index.ts';
 
@@ -30,8 +32,8 @@ function spoof(canary: string): Record<string, unknown> {
   };
 }
 
-/** The `attempted` value of the one audit row `settle` inserted for this refused attempt. */
-async function refusedRow(command: string, attempted: Record<string, unknown>): Promise<unknown> {
+/** A transaction that records the `attempted` value of each audit row it is asked to insert. */
+function recording(): { readonly tx: TenantQuery; readonly inserted: unknown[] } {
   const inserted: unknown[] = [];
   const tx = {
     businessId: '11111111-1111-4111-8111-111111111111',
@@ -40,6 +42,12 @@ async function refusedRow(command: string, attempted: Record<string, unknown>): 
       return [{ id: randomUUID(), seq: '1', hash: '0'.repeat(64) }];
     },
   } as unknown as TenantQuery;
+  return { tx, inserted };
+}
+
+/** The `attempted` value of the one audit row `settle` inserted for this refused attempt. */
+async function refusedRow(command: string, attempted: Record<string, unknown>): Promise<unknown> {
+  const { tx, inserted } = recording();
   await settle(
     tx,
     { actorId: '22222222-2222-4222-8222-222222222222' },
@@ -107,5 +115,62 @@ describe('a refused attempt keeps only field names for client-data commands', ()
 
   it.each([...UNKEPT_ATTEMPTS])('%s keeps nothing of the attempt', async (name) => {
     expect(await refusedRow(name, spoof(`canary-${randomUUID()}`))).toBeNull();
+  });
+});
+
+/** The `attempted` value of the one audit row the model call broker wrote for this event. */
+async function brokerRow(note: AuditNote): Promise<unknown> {
+  const { tx, inserted } = recording();
+  await auditAs('22222222-2222-4222-8222-222222222222')(tx, note);
+  expect(inserted).toHaveLength(1);
+  return inserted[0];
+}
+
+describe("a model call broker's refused event keeps no text a caller chose", () => {
+  it('keeps the name of an operation the catalogue does not hold, never the operation', async () => {
+    const callId = randomUUID();
+    const canary = `canary-${randomUUID()} Pty Ltd`;
+    const row = await brokerRow({
+      action: 'model.call_refused',
+      outcome: 'refused',
+      refusalCode: 'OPERATION_NOT_CATALOGUED',
+      detail: { callId, operation: canary, code: 'OPERATION_NOT_CATALOGUED' },
+    } as AuditNote);
+    expect(row).toStrictEqual({ callId, keys: ['callId', 'code', 'operation'] });
+    expect(JSON.stringify(row)).not.toContain(canary);
+  });
+
+  it('keeps the call, message and amounts a held or lost call names, by value', async () => {
+    const callId = randomUUID();
+    const messageId = randomUUID();
+    const row = await brokerRow({
+      action: 'model.call_held',
+      outcome: 'refused',
+      refusalCode: 'LIABILITY_UNKNOWN',
+      detail: {
+        callId,
+        messageId,
+        operation: 'made.up_answer',
+        heldMinor: 500,
+        observedMinor: 1_000,
+      },
+    } as AuditNote);
+    expect(row).toStrictEqual({
+      callId,
+      messageId,
+      heldMinor: 500,
+      observedMinor: 1_000,
+      keys: ['callId', 'heldMinor', 'messageId', 'observedMinor', 'operation'],
+    });
+  });
+
+  it('keeps nothing on an event that is not a refusal', async () => {
+    const row = await brokerRow({
+      action: 'model.call_dispatched',
+      outcome: 'applied',
+      refusalCode: null,
+      detail: { callId: randomUUID(), operation: 'made.up_answer' },
+    } as unknown as AuditNote);
+    expect(row).toBeNull();
   });
 });
