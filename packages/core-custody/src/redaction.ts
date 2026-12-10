@@ -70,7 +70,7 @@ function readingsOf(text: string): readonly string[] {
 }
 
 /** A secret as itself, in base64 or base64url at any byte offset, and percent-escaped whole. */
-function echoSpellings(secret: string): readonly string[] {
+export function echoSpellings(secret: string): readonly string[] {
   const escaped = [...Buffer.from(secret)].map((byte) => `%${byte.toString(16).padStart(2, '0')}`);
   const lower = escaped.join('');
   return [secret, ...base64Spellings(secret), lower, lower.toUpperCase()].filter(

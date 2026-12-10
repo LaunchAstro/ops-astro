@@ -142,7 +142,7 @@ export type Resolve = (
   hostname: string,
 ) => Promise<readonly { readonly address: string; readonly family: number }[]>;
 
-const resolveBySystem: Resolve = async (hostname) =>
+export const resolveBySystem: Resolve = async (hostname) =>
   await systemLookup(hostname, { all: true, order: 'verbatim' });
 
 /** The work, or the signal's reason once it aborts. The listener goes when the race ends. */
@@ -170,7 +170,7 @@ async function within<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
  * forbidden or the lookup fails, and `timeout` when the request's time ran out
  * first, since the lookup is part of the call.
  */
-async function checkedAddresses(
+export async function checkedAddresses(
   url: URL,
   resolve: Resolve,
   signal: AbortSignal,
@@ -189,7 +189,7 @@ async function checkedAddresses(
 }
 
 /** A lookup that answers only with the checked addresses: the socket never resolves the name again. */
-const pinnedTo =
+export const pinnedTo =
   (addresses: readonly LookupAddress[]): LookupFunction =>
   (_hostname, options, callback) => {
     const [first] = addresses;
@@ -281,7 +281,7 @@ export async function send(
     'content-type': 'application/json',
     'content-length': String(Buffer.byteLength(request.body)),
   };
-  if (credential !== null && credential.scheme !== 'none') {
+  if (credential !== null && credential.scheme !== 'none' && credential.scheme !== 'sigv4') {
     headers[credential.header] = presented(credential);
   }
   return await exchange(

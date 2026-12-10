@@ -29,8 +29,10 @@ import type { StorableKind } from './credentials.ts';
 import type { TenantQuery } from '../../core-records/src/index.ts';
 import type { Handoff } from './carriage.ts';
 import type { Destination, Outbound, OutboundRequest, SendGate } from './egress.ts';
+import { objectCallOn, type ObjectCall } from './custody-object.ts';
 
 export type { SendGate } from './egress.ts';
+export { OBJECT_GRACE_MS, type ObjectCall, type ObjectOutcome } from './custody-object.ts';
 
 export type CustodyOutcome =
   | {
@@ -114,9 +116,11 @@ export interface Custody {
 /**
  * Custody's own process, which can also send a request that must be written
  * by a deadline on this machine's clock: it says when it was written, and
- * past the deadline it writes nothing and is refused `SEND_LAPSED`.
+ * past the deadline it writes nothing and is refused `SEND_LAPSED`; and make
+ * a media store call it builds and signs itself (`custody-object.ts`).
  */
 export interface ProcessCustody extends Custody {
+  object: ObjectCall;
   dispatchBefore(
     credentialRef: string,
     request: OutboundRequest,
@@ -245,7 +249,7 @@ export async function startCustody(config: CustodyConfig): Promise<ProcessCustod
   });
   const exchange = exchangeWith(child);
   await ready(child);
-  const custody: ProcessCustody = {
+  return {
     pid: child.pid ?? -1,
     dispatchBefore: async (credentialRef, request, gate, onPiece) => {
       const body = { type: 'dispatch', credentialRef, request, deadlineAt: gate.deadlineAt };
@@ -260,6 +264,7 @@ export async function startCustody(config: CustodyConfig): Promise<ProcessCustod
         onPiece,
         admit,
       ),
+    object: objectCallOn(exchange),
     prepare: async () => {
       const reply = await exchange({ type: 'prepare' });
       if (reply === 'lost') return { ok: false, code: 'CUSTODY_LOST' };
@@ -285,5 +290,4 @@ export async function startCustody(config: CustodyConfig): Promise<ProcessCustod
       });
     },
   };
-  return custody;
 }

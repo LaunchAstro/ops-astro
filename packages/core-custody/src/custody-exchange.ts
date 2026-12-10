@@ -24,6 +24,12 @@ export interface Notes {
   readonly written?: (() => void) | undefined;
   /** Asked at `started` for a gated dispatch: true sends `go`, anything else `stop`. */
   readonly gate?: (() => Promise<boolean>) | undefined;
+  /**
+   * When this side stops waiting (milliseconds, this machine's clock): the
+   * request answers `lost` then and its waiting entry goes, so an answer that
+   * comes later is dropped. What custody did with it is unknown.
+   */
+  readonly expireAt?: number | undefined;
 }
 
 export type Exchange = (
@@ -76,14 +82,20 @@ export function exchangeWith(child: Channel): Exchange {
   return async (body, notes = {}) =>
     await new Promise((resolve) => {
       const id = randomUUID();
+      let expiry: ReturnType<typeof setTimeout> | undefined;
       const onLost = (): void => {
+        clearTimeout(expiry);
         waiting.delete(id);
         lost.delete(onLost);
         resolve('lost');
       };
       lost.add(onLost);
+      if (notes.expireAt !== undefined) {
+        expiry = setTimeout(onLost, Math.max(0, notes.expireAt - Date.now()));
+      }
       waiting.set(id, (message) => {
         if (noted(child, id, message, notes)) return;
+        clearTimeout(expiry);
         waiting.delete(id);
         lost.delete(onLost);
         resolve(message);
