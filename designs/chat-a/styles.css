@@ -1,0 +1,374 @@
+/* Team chat, concept A. Tokens are Ops Astro's own (packages/ui/src/styles/1-tokens.css, as the
+   task-page-rev5 mockup carries them): paper and ink, one violet accent, thin rules, radius 0
+   except pills and circles, Funnel Display / Funnel Sans / Chivo Mono. Unread is a weight, a
+   number or a dot, never a filled badge. */
+:root {
+  --paper: oklch(1 0 0); --ink: oklch(0 0 0);
+  --ink-muted: oklch(0.505 0.014 62); --ink-faint: oklch(0.62 0.012 62);
+  --void: oklch(0.145 0.006 285); --on-dark: oklch(0.98 0 0);
+  --accent: oklch(0.58 0.21 285); --accent-ink: oklch(1 0 0);
+  --accent-wash: color-mix(in oklch, var(--accent) 8%, transparent);
+  --bg: var(--paper); --surface-2: color-mix(in oklch, var(--ink) 4%, var(--paper));
+  --surface-3: color-mix(in oklch, var(--ink) 8%, var(--paper));
+  --border: oklch(0 0 0 / 0.12); --border-strong: color-mix(in oklch, var(--ink) 32%, transparent);
+  --text: var(--ink); --text-2: var(--ink-muted); --text-muted: var(--ink-faint);
+  --btn-fill: var(--ink); --btn-text: var(--paper);
+  --success: #10b981; --warning: #f59e0b; --danger: #e84a5f;
+  --app-chrome: var(--void); --scrim: oklch(0 0 0 / 0.4);
+  --shadow: 0 1px 3px rgb(15 18 24 / 8%), 0 14px 32px -20px rgb(15 18 24 / 24%);
+  --font-display: 'Funnel Display', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: 'Funnel Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Chivo Mono', ui-monospace, SFMono-Regular, monospace;
+  --eyebrow: 300 12px/1.4 var(--font-mono);
+  --data: 400 12px/1.55 var(--font-mono);
+  --strip: 45px; --gut: 24px;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --paper: oklch(0.145 0.006 285); --ink: oklch(0.98 0 0);
+  --ink-muted: color-mix(in oklch, var(--on-dark) 72%, transparent);
+  --ink-faint: color-mix(in oklch, var(--on-dark) 55%, transparent);
+  --bg: var(--void); --surface-2: color-mix(in oklch, var(--on-dark) 7%, var(--void));
+  --surface-3: color-mix(in oklch, var(--on-dark) 11%, var(--void));
+  --border: color-mix(in oklch, var(--on-dark) 10%, transparent);
+  --border-strong: color-mix(in oklch, var(--on-dark) 20%, transparent);
+  --btn-fill: var(--on-dark); --btn-text: var(--void);
+  --accent: oklch(0.68 0.19 285);
+  --success: #34d399; --warning: #fbbf24; --danger: #f87171;
+  --app-chrome: oklch(0.255 0.007 285);
+  --shadow: 0 1px 3px rgb(0 0 0 / 50%), 0 18px 42px -24px rgb(0 0 0 / 70%);
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box }
+html, body { height: 100% }
+body { margin: 0; display: grid; grid-template-rows: var(--strip) minmax(0, 1fr); height: 100dvh; overflow: hidden; background: var(--bg); color: var(--text); font: 400 14px/1.55 var(--font-sans); -webkit-font-smoothing: antialiased }
+button, input, textarea, select { font: inherit; color: inherit }
+button { cursor: pointer }
+a { color: inherit }
+b, strong { font-weight: 500 }
+[hidden] { display: none !important }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.sprite { position: absolute; width: 0; height: 0; overflow: hidden }
+svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round }
+.k { font: var(--eyebrow); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted) }
+.mono { font: var(--data) }
+
+/* ── App strip: the dark bar across the top of the real app ─────────────── */
+.appbar { display: flex; align-items: center; gap: 12px; padding: 0 12px; background: var(--app-chrome); color: var(--on-dark) }
+.appbar__btn { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; background: none; color: color-mix(in oklch, var(--on-dark) 60%, transparent) }
+.appbar__btn:hover:not(:disabled) { background: color-mix(in oklch, var(--on-dark) 10%, transparent); color: var(--on-dark) }
+.appbar__btn:disabled { opacity: .35; cursor: default }
+.appbar__nav { display: none }
+.appbar__search { display: flex; flex: 1; align-items: center; gap: 8px; max-width: 560px; height: 30px; margin: 0 auto; padding: 0 10px; border: 1px solid color-mix(in oklch, var(--on-dark) 16%, transparent); color: color-mix(in oklch, var(--on-dark) 45%, transparent); font: 400 12px/1 var(--font-mono); letter-spacing: .04em }
+.appbar__here { display: none; flex: 1; min-width: 0; font: 500 14px/1 var(--font-display); letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.appbar .av { background: color-mix(in oklch, var(--on-dark) 16%, transparent); color: var(--on-dark) }
+
+/* ── Shell: rail, page, side panel ──────────────────────────────────────── */
+.shell { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 0 }
+.shell.has-side { grid-template-columns: 252px minmax(0, 1fr) minmax(340px, 400px) }
+.rail { display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--border); background: var(--bg) }
+.rail__brand { display: flex; flex-direction: column; gap: 5px; padding: 20px 20px 16px }
+.rail__brand b { font: 600 17px/1 var(--font-display); letter-spacing: .08em }
+.rail__brand small { font: 300 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted) }
+.rail__group { display: flex; flex-direction: column; padding-bottom: 12px }
+.rail__item { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 34px; padding: 0 20px; border: 0; background: none; color: var(--text-2); text-align: left; text-decoration: none }
+.rail__item:hover { background: var(--surface-2); color: var(--text) }
+.rail__item .n { font: var(--data); color: var(--text-muted) }
+/* The chat list scrolls on its own, under the app's sections. Each section folds. */
+.rail__chat { flex: 1; min-height: 200px; overflow-y: auto; overscroll-behavior: contain; border-top: 1px solid var(--border) }
+.rail__sect { display: flex; align-items: center; gap: 2px; padding: 8px 8px 0 }
+.rail__sect--chat { justify-content: space-between; padding: 12px 8px 2px 20px }
+.k--ink { color: var(--text); font-weight: 400 }
+.rail__add { display: grid; place-items: center; flex: none; width: 24px; height: 24px; padding: 0; border: 0; background: none; color: var(--text-muted) }
+.rail__add:hover, .rail__add.is-menu { color: var(--accent) }
+.rail__add svg { width: 14px; height: 14px }
+.rsec .rail__group { padding-bottom: 4px }
+.rsec__t { display: flex; flex: 1; align-items: center; gap: 4px; min-width: 0; height: 24px; padding: 0 4px 0 0; border: 0; background: none; text-align: left; color: var(--text-muted) }
+.rsec__t svg { width: 12px; height: 12px; transition: transform .12s }
+.rsec__t[aria-expanded="false"] svg { transform: rotate(-90deg) }
+.rsec__t:hover .k { color: var(--text) }
+.rsec__t .crow__n { margin-left: 6px }
+.rsec__x { display: none } .rail__sect:hover .rsec__x, .rsec__x:focus-visible { display: grid }
+.rsec__empty { margin: 0; padding: 2px 12px 6px 28px; font: 300 11px/1.45 var(--font-mono); color: var(--text-muted) }
+.rsec.is-over > .rail__sect { background: var(--accent-wash) }
+.rail__group--foot { padding: 6px 0; border-top: 1px solid var(--border) }
+/* A row: the conversation, and on hover its menu in place of the unread mark. */
+.crow { position: relative; display: flex; align-items: center; width: 100%; height: 30px; color: var(--text-2) }
+button.crow, .crow__go { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 12px 0 20px; border: 0; background: none; color: inherit; font: inherit; text-align: left }
+.crow__go { flex: 1; height: 100% }
+.crow:hover, .crow.is-menu { background: var(--surface-2); color: var(--text) }
+.crow.is-here, button.crow[aria-current="true"] { background: var(--accent-wash); color: var(--text); font-weight: 500 }
+.crow.is-here::before, button.crow[aria-current="true"]::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--accent) }
+.crow__mark { display: grid; place-items: center; flex: none; width: 18px; color: var(--text-muted); font: 400 14px/1 var(--font-mono) }
+.crow__mark svg { width: 13px; height: 13px }
+.crow__name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.crow__trail { display: inline-flex; align-items: center; flex: none }
+.crow.is-unread { color: var(--text); font-weight: 600 }
+.crow.is-muted .crow__name { color: var(--text-muted) }
+.crow__mute svg { width: 12px; height: 12px; color: var(--text-muted) }
+.crow__n { font: 500 11px/1 var(--font-mono); color: var(--accent) }
+.crow__n.is-mention { padding: 2px 5px; border: 1px solid var(--accent) }
+.crow__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent) }
+.crow--quiet { color: var(--text-muted) }
+.crow__away { font: 300 10px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted) }
+.crow__more { position: absolute; top: 50%; right: 6px; display: none; place-items: center; width: 24px; height: 22px; padding: 0; border: 1px solid var(--border-strong); background: var(--paper); color: var(--text-2); transform: translateY(-50%) }
+.crow__more:hover, .crow.is-menu .crow__more { border-color: var(--accent); color: var(--accent) }
+.crow:hover .crow__more, .crow:focus-within .crow__more, .crow.is-menu .crow__more { display: grid }
+.crow:hover .crow__trail, .crow:focus-within .crow__trail, .crow.is-menu .crow__trail { visibility: hidden }
+.crow.is-drag { opacity: .4 }
+.crow.is-over { box-shadow: inset 0 2px 0 var(--accent) }
+@media (hover: none) {
+  .crow__more { position: static; display: grid; margin-right: 6px; border-color: transparent; background: none; transform: none }
+  .crow__go { padding-right: 6px }
+  .crow:hover .crow__trail, .crow:focus-within .crow__trail { visibility: visible }
+  .rsec__x { display: grid }
+}
+/* The app's menu (`.menu`, `.menu__opt` in 2-select.css): an accent hairline, paper, small type. */
+.menu { position: fixed; z-index: 70; width: 236px; max-width: calc(100vw - 16px); padding: 4px 0; border: 1px solid var(--accent); background: var(--paper); box-shadow: var(--shadow) }
+.menu__opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 7px 12px; border: 0; background: none; color: var(--text); font-size: 13px; text-align: left }
+.menu__opt > span { display: inline-flex; align-items: center; gap: 8px; min-width: 0 }
+.menu__opt:hover, .menu__opt:focus-visible { outline: none; background: var(--surface-2) }
+.menu__opt kbd { font: 400 11px/1 var(--font-mono); color: var(--text-muted) }
+.menu__opt svg { width: 13px; height: 13px; color: var(--text-muted) }
+.menu__opt[aria-checked="true"], .menu__opt[aria-checked="true"] svg { color: var(--accent) }
+.menu__opt--danger { color: var(--danger) }
+.menu__opt--head { margin-bottom: 4px; border-bottom: 1px solid var(--border); color: var(--text-2) }
+.menu hr { margin: 4px 0; border: 0; border-top: 1px solid var(--border) }
+.menu__h { padding: 6px 12px 4px; font: var(--eyebrow); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted) }
+.menu__note { margin: 4px 0 0; padding: 7px 12px 4px; border-top: 1px solid var(--border); font: 300 11px/1.45 var(--font-mono); color: var(--text-muted) }
+.menu__confirm { display: grid; gap: 6px; padding: 8px 12px }
+.menu__confirm p { margin: 0; color: var(--text-2); font-size: 12.5px }
+.menu__confirm div { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px }
+.btn.btn--danger { border-color: var(--danger); background: var(--danger); color: var(--accent-ink) }
+.btn.btn--danger:hover:not(:disabled) { border-color: var(--danger); color: var(--accent-ink); filter: brightness(.92) }
+.rail__build { margin-top: auto; padding: 16px 20px; font: 300 10px/1.5 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted) }
+.scrim { display: none }
+
+/* Avatars: initials on a tint, as the app's. Away is a dashed ring, never a coloured dot. */
+.av { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--surface-3); color: var(--text-2); font: 400 10px/1 var(--font-mono) }
+.av--me { background: var(--ink); color: var(--paper) }
+.av--lg { width: 32px; height: 32px; font-size: 12px }
+.av--away { background: none; outline: 1px dashed var(--border-strong); outline-offset: -1px }
+.av--agent { background: var(--accent-wash); color: var(--accent) } .av--agent svg { width: 12px; height: 12px } .av--lg.av--agent svg { width: 17px; height: 17px }
+.avs { display: inline-flex } .avs .av + .av { margin-left: -5px; box-shadow: 0 0 0 2px var(--bg) }
+
+/* ── Buttons, inputs ────────────────────────────────────────────────────── */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--text); background: transparent; color: var(--text); font: 500 12px/1 var(--font-sans); white-space: nowrap }
+.btn svg { width: 13px; height: 13px }
+.btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent) }
+.btn--primary { background: var(--btn-fill); border-color: var(--btn-fill); color: var(--btn-text) }
+.btn--primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink) }
+.btn--quiet { border-color: var(--border-strong); color: var(--text-2) }
+.btn:disabled { opacity: .45; cursor: not-allowed }
+.tool { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; background: none; color: var(--text-muted) }
+.tool:hover { color: var(--accent) }
+.textbtn { border: 0; background: none; padding: 0; font: 400 12px/1.55 var(--font-mono); color: var(--text-2); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--border-strong) }
+.textbtn:hover { color: var(--accent) }
+.input { width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--border-strong); background: var(--paper); color: var(--text); border-radius: 0 }
+.input:focus { outline: none; border-color: var(--accent) }
+.input::placeholder { color: var(--text-muted) }
+
+/* ── The conversation ───────────────────────────────────────────────────── */
+.page { display: flex; flex-direction: column; min-width: 0; min-height: 0 }
+.chead { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px var(--gut); border-bottom: 1px solid var(--border) }
+.chead__t { flex: 1; min-width: 0 }
+.chead__name { display: flex; align-items: center; gap: 8px; margin: 0; font: 600 19px/1.2 var(--font-display); letter-spacing: -.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.chead__tag { font: 300 10px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted) }
+.chead__name .hash { color: var(--text-muted); font-weight: 400 }
+.chead__about { margin: 1px 0 0; color: var(--text-muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.chead__people { display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border: 1px solid var(--border); background: none; color: var(--text-2); font: var(--data) }
+.chead__people:hover { border-color: var(--accent); color: var(--accent) }
+
+.feed { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; padding: 20px 0 12px }
+.feed > * { flex: none }
+/* The history sits at the foot of the feed, newest last, as a chat does. Its first row is the
+   intro: the icon, the big name, the description and who started it. The header stays slim. */
+.intro { display: grid; justify-items: start; gap: 6px; margin: auto 0 0; padding: 12px var(--gut) 14px }
+.intro__icon { display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid var(--border-strong); background: var(--surface-2); color: var(--text-2); font: 400 24px/1 var(--font-mono) }
+.intro__icon svg { width: 22px; height: 22px }
+.intro__icon--round { border: 0; border-radius: 50%; background: var(--surface-3); font-size: 18px }
+.intro__icon--agent { border-color: transparent; background: var(--accent-wash); color: var(--accent) }
+.intro__name { margin: 6px 0 0; font: 600 26px/1.15 var(--font-display); letter-spacing: -.02em; overflow-wrap: anywhere }
+.intro__about { margin: 0; max-width: 64ch; color: var(--text-2) }
+.intro__about .textbtn { margin-left: 6px }
+.intro__meta { margin: 0; font: var(--data); color: var(--text-muted) }
+.intro__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px }
+.day { display: flex; align-items: center; gap: 12px; margin: 14px 0 6px; padding: 0 var(--gut); font: 400 11px/1 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted) }
+.day::before, .day::after { content: ""; flex: 1; height: 1px; background: var(--border) }
+.day--new { color: var(--accent) } .day--new::before, .day--new::after { background: var(--accent); opacity: .5 }
+.sys { margin: 6px 0; padding: 0 var(--gut) 0 calc(var(--gut) + 44px); font: var(--data); color: var(--text-muted) }
+
+.msg { position: relative; display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; padding: 7px var(--gut) 3px; scroll-margin-top: 40px }
+.msg--cont { padding-top: 2px }
+.msg:hover, .msg.is-open { background: var(--surface-2) }
+.msg.is-flash { background: var(--accent-wash) }
+.msg__gutter time { display: block; padding-top: 3px; text-align: right; font: 300 10px/1.5 var(--font-mono); color: transparent }
+.msg:hover .msg__gutter time { color: var(--text-muted) }
+.msg__head { display: flex; align-items: baseline; gap: 8px }
+.msg__head b { font-weight: 600 }
+.msg__head time { font: var(--data); color: var(--text-muted) }
+.msg__text { margin: 0; overflow-wrap: anywhere }
+.mention { padding: 1px 3px; background: var(--accent-wash); color: var(--accent); font-weight: 500 }
+.mention--me { box-shadow: inset 0 -1px 0 var(--accent) }
+.chanlink { padding: 0; border: 0; background: none; color: var(--accent); font-weight: 500 }
+.chanlink:hover { text-decoration: underline }
+
+/* The task chip: the task's key, name and state. Pressing it opens the task in the side panel. */
+.tchip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; min-height: 26px; margin: 2px 0; padding: 0 10px 0 0; border: 1px solid var(--border-strong); background: var(--paper); color: var(--text); vertical-align: middle; text-align: left; font: 400 13px/1.4 var(--font-sans) }
+.tchip:hover, .tchip.is-on { border-color: var(--accent); color: var(--accent) }
+.tchip__key { flex: none; align-self: stretch; display: inline-flex; align-items: center; padding: 0 8px; border-right: 1px solid var(--border-strong); background: var(--surface-2); font: 400 11px/1.4 var(--font-mono); color: var(--text-2) }
+.tchip__t { min-width: 0; padding-block: 3px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500 }
+.tchip__s { flex: none; white-space: nowrap; font: 300 10px/1.4 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted) }
+.tchip[data-done] .tchip__t { text-decoration: line-through; color: var(--text-muted) }
+.msg__made { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 5px; font: var(--data); color: var(--text-muted) }
+
+.msg__rx { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px }
+.rx { display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 999px; background: var(--paper); font-size: 13px; line-height: 1 }
+.rx span { font: 400 11px/1 var(--font-mono); color: var(--text-2) }
+.rx:hover { border-color: var(--accent) }
+.rx.is-mine { border-color: var(--accent); background: var(--accent-wash) } .rx.is-mine span { color: var(--accent) }
+.rx--add { padding: 0 6px; color: var(--text-muted) } .rx--add svg { width: 14px; height: 14px }
+.tlink { display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 3px 8px 3px 3px; border: 1px solid transparent; background: none; font-size: 12.5px; color: var(--accent); font-weight: 500 }
+.tlink span { font: var(--data); color: var(--text-muted); font-weight: 400 }
+.tlink:hover { border-color: var(--border-strong); background: var(--paper) }
+
+/* The hover bar: react, reply in a thread, copy a link, make a task. */
+.msg__bar { position: absolute; top: -15px; right: var(--gut); z-index: 2; display: none; border: 1px solid var(--border-strong); background: var(--paper); box-shadow: var(--shadow) }
+.msg:hover .msg__bar, .msg:focus-within .msg__bar, .msg.is-open .msg__bar { display: flex }
+.msg__bar button { display: grid; place-items: center; width: 32px; height: 30px; padding: 0; border: 0; background: none; color: var(--text-2) }
+.msg__bar button + button { border-left: 1px solid var(--border) }
+.msg__bar button:hover { background: var(--accent-wash); color: var(--accent) }
+.rxpick { position: absolute; top: 18px; right: var(--gut); z-index: 3; display: flex; gap: 2px; padding: 4px; border: 1px solid var(--border-strong); background: var(--paper); box-shadow: var(--shadow) }
+.rxpick button { width: 32px; height: 32px; padding: 0; border: 0; background: none; font-size: 17px }
+.rxpick button:hover { background: var(--surface-3) }
+
+/* ── An agent conversation: the Agent pop-out's look (its `aip__msg` rules), full width ── */
+.chead__model { flex: none; width: auto; max-width: 44%; height: 30px; padding: 0 8px; font-size: 12.5px }
+.feed--agent { gap: 10px; padding-inline: var(--gut) }
+.feed--agent .day, .feed--agent .intro { padding-inline: 0 } .feed--agent .day { margin: 8px 0 0 }
+.amsg { max-width: min(92%, 720px); margin: 0; padding: 9px 12px; overflow-wrap: anywhere }
+.amsg--ai { align-self: flex-start; border: 1px solid var(--border); background: var(--surface-2) }
+.amsg--user { align-self: flex-end; background: var(--ink); color: var(--paper) }
+.amsg--user .mention { background: none; color: inherit; text-decoration: underline }
+.amsg--note { align-self: flex-start; border: 1px dashed var(--border-strong); font: var(--data); color: var(--text-muted) }
+.amsg--writing { border-style: dashed; color: var(--text-muted) }
+.amsg__cites { margin: 8px 0 0; font: var(--data); color: var(--text-muted) }
+.pcard { display: grid; gap: 5px; margin-top: 10px; padding: 12px; border: 1px solid var(--border-strong); background: var(--paper); color: var(--text) }
+.pcard p { margin: 0; color: var(--text-2); font-size: 13px }
+.pcard .btn { justify-self: start; margin-top: 5px } .pcard .msg__made { margin-top: 3px }
+
+/* ── Composer: plain text, with @ people and # tasks ────────────────────── */
+.composer { position: relative; margin: 0 var(--gut) 16px; border: 1px solid var(--border-strong); background: var(--paper) }
+.composer:focus-within { border-color: var(--accent) }
+.composer textarea { display: block; width: 100%; min-height: 42px; max-height: 160px; padding: 11px 12px 4px; border: 0; background: none; resize: none; outline: none }
+.composer textarea::placeholder { color: var(--text-muted) }
+.composer__foot { display: flex; align-items: center; gap: 4px; padding: 4px 6px 6px }
+.composer__foot .tool { width: 28px; height: 28px; font: 400 15px/1 var(--font-mono); color: var(--text-2) }
+.composer__hint { flex: 1; min-width: 0; padding: 0 8px; text-align: right; font: 300 11px/1 var(--font-mono); color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.joinbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 0 var(--gut) 16px; padding: 12px 14px; border: 1px solid var(--border-strong); background: var(--surface-2) }
+.ac { position: absolute; left: -1px; right: -1px; bottom: calc(100% + 4px); z-index: 5; max-height: 240px; overflow-y: auto; border: 1px solid var(--border-strong); background: var(--paper); box-shadow: var(--shadow) }
+.ac__h { padding: 7px 12px 4px; font: var(--eyebrow); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted) }
+.ac__o { display: flex; align-items: center; gap: 9px; width: 100%; padding: 6px 12px; border: 0; background: none; text-align: left }
+.ac__o[aria-selected="true"] { background: var(--accent-wash) }
+.ac__o .key { font: var(--data); color: var(--text-2) }
+.ac__o .t { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.ac__o .s { font: 300 10px/1 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-muted) }
+
+/* ── Browse channels ────────────────────────────────────────────────────── */
+.browse { flex: 1; min-height: 0; overflow-y: auto; padding: 20px var(--gut) 32px }
+.browse__bar { display: flex; gap: 8px; max-width: 760px; margin-bottom: 8px }
+.browse__list { max-width: 760px; margin: 0; padding: 0; list-style: none }
+.brow { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--border) }
+.brow__t { flex: 1; min-width: 0 }
+.brow__name { display: flex; align-items: center; gap: 6px; font-weight: 600 }
+.brow__name svg { width: 12px; height: 12px; color: var(--text-muted) }
+.brow__about { margin: 1px 0 0; color: var(--text-2); font-size: 13px }
+.brow__meta { font: var(--data); color: var(--text-muted) }
+.brow__meta .in { color: var(--accent) }
+.browse__note { max-width: 760px; margin: 14px 0 0; font: var(--data); color: var(--text-muted) }
+
+/* ── Side panel: a thread, or the app's task panel ──────────────────────── */
+.side { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--border); background: var(--bg) }
+.side__head { display: flex; align-items: center; gap: 8px; min-height: 52px; padding: 8px 10px 8px 18px; border-bottom: 1px solid var(--border) }
+.side__head h2 { flex: 1; min-width: 0; margin: 0; font: 600 15px/1.2 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.side__head h2 small { display: block; font: var(--eyebrow); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted) }
+.side__body { flex: 1; min-height: 0; overflow-y: auto }
+.side .msg, .side .day, .side .composer { --gut: 18px }
+.side .composer { margin-top: 10px }
+.side .composer__hint { visibility: hidden }
+.tp { display: grid; gap: 18px; padding: 18px }
+.tp__title { width: 100%; padding: 2px 0; border: 0; border-bottom: 1px solid transparent; background: none; resize: none; font: 600 24px/1.2 var(--font-display); letter-spacing: -.02em; outline: none }
+.tp__title:hover { border-bottom-color: var(--border) } .tp__title:focus { border-bottom-color: var(--accent) }
+.tp__client { margin: -12px 0 0; color: var(--text-2); font-size: 13px }
+.tp__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; margin: 0; padding: 14px 0; border-block: 1px solid var(--border) }
+.tp__grid div { display: grid; gap: 4px; min-width: 0 }
+.tp__grid dt, .tp h3 { margin: 0; font: var(--eyebrow); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted) }
+.tp__grid dd { margin: 0 }
+.tp h3 { display: flex; justify-content: space-between; margin-bottom: 6px }
+.tp select.input, .tp input.input { height: 34px; padding: 0 8px }
+.tp textarea.input { min-height: 96px; resize: vertical }
+.ticks { margin: 0; padding: 0; list-style: none }
+.ticks li { border-bottom: 1px solid var(--border) }
+.ticks label { display: flex; align-items: center; gap: 9px; padding: 7px 0; cursor: pointer }
+.ticks input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent) }
+.ticks input:checked + span { color: var(--text-muted); text-decoration: line-through }
+.tp__from { margin: 0; padding: 10px 12px; border-left: 2px solid var(--accent); background: var(--surface-2); color: var(--text-2); font-size: 13px }
+.side__foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; border-top: 1px solid var(--border) }
+.saved { font: var(--data); color: var(--text-muted) } .saved.is-on { color: var(--success) }
+
+/* ── Dialogs ────────────────────────────────────────────────────────────── */
+dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); padding: 0; border: 1px solid var(--border-strong); background: var(--paper); color: var(--text); box-shadow: var(--shadow) }
+dialog::backdrop { background: var(--scrim) }
+.dlg { display: grid; gap: 14px; padding: 20px }
+.dlg h2 { margin: 0; font: 600 20px/1.2 var(--font-display) }
+.dlg p { margin: 0; color: var(--text-2); font-size: 13px }
+.dlg label.f { display: grid; gap: 5px }
+.dlg label.f > span { font: var(--eyebrow); letter-spacing: .04em; text-transform: uppercase; color: var(--text-muted) }
+.dlg__name { display: flex; align-items: center; border: 1px solid var(--border-strong) }
+.dlg__name:focus-within { border-color: var(--accent) }
+.dlg__name span { padding: 0 2px 0 10px; color: var(--text-muted); font: 400 15px/1 var(--font-mono) }
+.dlg__name input { flex: 1; min-width: 0; padding: 8px 8px 8px 2px; border: 0; background: none; outline: none }
+.dlg__err { color: var(--danger) !important }
+.opt { display: flex; gap: 10px; align-items: flex-start; padding: 9px 10px; border: 1px solid var(--border); cursor: pointer }
+.opt:has(input:checked) { border-color: var(--accent); background: var(--accent-wash) }
+.opt input { margin: 3px 0 0; accent-color: var(--accent) }
+.opt small { display: block; color: var(--text-2) }
+.picks { display: flex; flex-wrap: wrap; gap: 6px }
+.pick { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px 0 6px; border: 1px solid var(--border-strong); cursor: pointer }
+.pick:has(input:checked) { border-color: var(--accent); background: var(--accent-wash) }
+.pick input { position: absolute; opacity: 0; pointer-events: none }
+.dlg__foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px }
+.plist { margin: 0; padding: 0; list-style: none }
+.plist li, .plist button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 0; border: 0; border-bottom: 1px solid var(--border); background: none; text-align: left }
+.plist button:hover { color: var(--accent) }
+.plist .r { margin-left: auto; font: var(--data); color: var(--text-muted) }
+
+.toast { position: fixed; left: 50%; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); z-index: 60; max-width: calc(100vw - 32px); padding: 9px 14px; background: var(--btn-fill); color: var(--btn-text); font-size: 13px; transform: translate(-50%, 16px); opacity: 0; pointer-events: none; transition: transform .18s, opacity .18s }
+.toast.is-on { transform: translate(-50%, 0); opacity: 1 }
+
+/* ── Mid widths: the side panel floats over the page, as the app's dock does ── */
+@media (max-width: 1099px) {
+  .shell.has-side { grid-template-columns: 252px minmax(0, 1fr) }
+  .side { position: fixed; top: var(--strip); right: 0; bottom: 0; z-index: 30; width: min(400px, 100vw); box-shadow: var(--shadow) }
+}
+/* ── Phone: the rail is a drawer, the side panel a full sheet ───────────── */
+@media (max-width: 760px) {
+  :root { --gut: 14px }
+  .shell, .shell.has-side { grid-template-columns: minmax(0, 1fr) }
+  .appbar__nav { display: grid } .appbar__here { display: block }
+  .appbar__search, .appbar__step { display: none }
+  .rail { position: fixed; top: var(--strip); bottom: 0; left: 0; z-index: 40; width: min(300px, 86vw); transform: translateX(-100%); transition: transform .2s; box-shadow: var(--shadow) }
+  .nav-open .rail { transform: none }
+  .nav-open .scrim { display: block; position: fixed; inset: var(--strip) 0 0; z-index: 35; border: 0; background: var(--scrim) }
+  .crow { height: 38px } .rail__item { height: 40px }
+  .rail__chat { flex: none; min-height: 0; overflow: visible } /* the drawer scrolls as one */
+  .side { width: 100vw; border-left: 0 }
+  .chead { min-height: 52px } .chead__name { font-size: 17px } .chead__about { display: none }
+  .composer__hint { visibility: hidden }
+  .msg { gap: 10px }
+  .msg__bar { top: -12px }
+  .brow { flex-wrap: wrap } .brow__t { flex-basis: 100% }
+  .tp__grid { grid-template-columns: minmax(0, 1fr) }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important } }
