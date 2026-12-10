@@ -190,7 +190,7 @@ it('a task moved to another client leaves the board and refuses timing on its ne
   const moved = await w.as(w.alpha, w.ada, {
     command: 'task.set_party',
     recordId: task,
-    expectedRevision: row?.revision,
+    expectedRevision: Number(row?.revision),
     fields: { client: w.other },
   });
   expect(outcomeOf(moved)).toEqual({ applied: true });
@@ -211,7 +211,7 @@ it('access ended before a timer start prevents the write', async () => {
     w.alpha,
     async (tx) => await grantTo(tx, w.ada, 'manage', undefined, false, 'access'),
   );
-  const ended = await w.as(w.alpha, w.ada, { command: 'access.end', personId: member.personId });
+  const ended = await w.as(w.alpha, w.ada, { command: 'access.end', holderId: member.personId });
   expect(outcomeOf(ended)).toEqual({ applied: true });
   const before = await w.entries(w.task);
   expect(
@@ -270,7 +270,7 @@ it('a party grant on a map never reaches a planted off-client ticket through tha
       await w.as(w.alpha, member, {
         command: 'task.set_blocking',
         recordId: target,
-        expectedRevision: targetRow?.revision,
+        expectedRevision: Number(targetRow?.revision),
         blockedBy: [ticket],
       }),
     ),
