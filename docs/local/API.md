@@ -693,8 +693,9 @@ with any value, `accepted` included, is `TRANSITION_PROTECTED` 422 naming
 `intake_state=task.triage`; `source` is `SOURCE_SPOOFED` 403. On `task.create`
 both are `SOURCE_SPOOFED` (`SPOOFABLE_ON_CREATE`, `SPOOFABLE_ON_UPDATE` and
 `refuseSpoof`, called from `createTask` and `updateTask` in
-`commands/tasks-write.ts`). Either answer writes nothing, and the attempted
-value goes to the audit row only. By root ruling, the transaction contract's
+`commands/tasks-write.ts`). Either answer writes nothing. The audit row keeps
+the field's name alone, as for every client-data command, and never the value.
+By root ruling, the transaction contract's
 T1-N3 and contract-ledger row D03 take precedence here over the older
 minimum-contract 6.1 wording, which answered `SOURCE_SPOOFED` to
 `intake_state: accepted` on any write.

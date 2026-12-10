@@ -54,10 +54,27 @@ export function keptAttempt(
 ): Readonly<Record<string, unknown>> | null {
   if (attempted === undefined || UNKEPT_ATTEMPTS.has(command)) return null;
   if (!holdsClientData(command)) return attempted;
-  const facts = Object.entries(attempted).filter(
-    ([key, value]) => SERVER_FACTS.has(key) && textless(value),
-  );
-  return { ...Object.fromEntries(facts), keys: Object.keys(attempted).toSorted() };
+  return namesBeside(attempted, (key, value) => SERVER_FACTS.has(key) && textless(value));
+}
+
+/**
+ * What a model call's refused broker event keeps of its detail: every value no text can ride in
+ * (the call, the message, the amounts held and observed) and the names of the rest. An operation
+ * the caller named may be text no catalogue holds; the call's own row keeps its key.
+ */
+export function keptRefusedDetail(
+  detail: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> {
+  return namesBeside(detail, (_key, value) => textless(value));
+}
+
+/** The sorted names of every entry, with the values `keep` allows beside them. */
+function namesBeside(
+  entries: Readonly<Record<string, unknown>>,
+  keep: (key: string, value: unknown) => boolean,
+): Readonly<Record<string, unknown>> {
+  const kept = Object.entries(entries).filter(([key, value]) => keep(key, value));
+  return { ...Object.fromEntries(kept), keys: Object.keys(entries).toSorted() };
 }
 
 /**
