@@ -12,10 +12,14 @@ const state = vi.hoisted(() => ({
   pageClose: vi.fn(() => Promise.resolve()),
   contextClose: vi.fn(() => Promise.resolve()),
   finished: [] as (() => Promise<void>)[],
+  finishError: undefined as Error | undefined,
 }));
 vi.mock('vitest', async (original) => ({
   ...(await original<typeof import('vitest')>()),
-  onTestFinished: (close: () => Promise<void>) => state.finished.push(close),
+  onTestFinished: (close: () => Promise<void>) => {
+    if (state.finishError !== undefined) throw state.finishError;
+    state.finished.push(close);
+  },
 }));
 vi.mock('../support/chromium.ts', () => ({
   launchChromium: () => Promise.resolve({ close: state.browserClose }),
@@ -42,6 +46,7 @@ vi.mock('./packet.ts', () => ({
 afterEach(async () => {
   await Promise.allSettled(state.finished.map(async (close) => await close()));
   state.finished = [];
+  state.finishError = undefined;
   vi.resetAllMocks();
 });
 
@@ -119,4 +124,26 @@ it('a failed visit names its page, width and theme and closes the page and both 
   });
   expect(state.pageClose).toHaveBeenCalledOnce();
   expect(state.contextClose).toHaveBeenCalledTimes(2);
+});
+
+it('a plain Node browser leg still runs its callback and closes every resource', async () => {
+  state.finishError = new Error('Hook onTestFinished() can only be called inside a test');
+  let session = '';
+  await expect(
+    withSignedInApp((at) => {
+      session = at.session;
+      expect(existsSync(session)).toBe(true);
+      return Promise.resolve('captured');
+    }),
+  ).resolves.toBe('captured');
+  expect(state.finished).toHaveLength(0);
+  expect(existsSync(session)).toBe(false);
+  expect(state.browserClose).toHaveBeenCalled();
+  expect(state.serverClose).toHaveBeenCalled();
+});
+
+it('an unexpected hook registration error still fails and closes the browser', async () => {
+  state.finishError = new Error('unexpected runner fault');
+  await expect(withSignedInApp(() => Promise.resolve())).rejects.toThrow('unexpected runner fault');
+  expect(state.browserClose).toHaveBeenCalled();
 });
