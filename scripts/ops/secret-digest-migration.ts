@@ -42,7 +42,26 @@ async function requireStorage(execute: Execute): Promise<void> {
     from pg_trigger where tgrelid = 'public.operations'::regclass and not tgisinternal`);
   const [copies] = await execute<{ readonly unsafe: boolean }>(`select
     exists (select 1 from pg_publication_tables where schemaname = 'public' and tablename = 'operations')
-    or exists (select 1 from pg_event_trigger where evtenabled <> 'D') as unsafe`);
+    or exists (
+      select 1 from pg_event_trigger e
+      join pg_proc p on p.oid = e.evtfoid
+      join pg_namespace n on n.oid = p.pronamespace
+      where e.evtenabled <> 'D' and not exists (
+        select 1 from (values
+          ('pgrst_ddl_watch', 'pgrst_ddl_watch', 'ddl_command_end', null::text[]),
+          ('pgrst_drop_watch', 'pgrst_drop_watch', 'sql_drop', null::text[]),
+          ('issue_pg_cron_access', 'grant_pg_cron_access', 'ddl_command_end', array['CREATE EXTENSION']),
+          ('issue_pg_graphql_access', 'grant_pg_graphql_access', 'ddl_command_end', array['CREATE EXTENSION']),
+          ('issue_pg_net_access', 'grant_pg_net_access', 'ddl_command_end', array['CREATE EXTENSION']),
+          ('issue_graphql_placeholder', 'set_graphql_placeholder', 'sql_drop', array['DROP EXTENSION'])
+        ) known(name, function, event, tags)
+        where e.evtname = known.name and n.nspname = 'extensions' and p.proname = known.function
+          and e.evtevent = known.event and e.evttags is not distinct from known.tags
+          and e.evtenabled = 'O' and p.pronargs = 0 and p.prorettype = 'event_trigger'::regtype
+          and e.evtowner = (select oid from pg_roles where rolname = 'supabase_admin')
+          and p.proowner = e.evtowner
+      )
+    ) as unsafe`);
   if (table?.safe !== true || triggers?.safe !== true || copies?.unsafe !== false) {
     throw new Error('SECRET_DIGEST_STORAGE_UNEXPECTED');
   }

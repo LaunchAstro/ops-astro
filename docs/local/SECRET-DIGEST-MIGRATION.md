@@ -63,7 +63,14 @@ procedure; do not enable parameter logging to diagnose it.
 The command sets `log_parameter_max_length_on_error` to zero locally and
 locks `operations` with a five-second `lock_timeout`. A lock conflict refuses
 the run. It refuses an unexpected owner, row-security state, user trigger, rewrite rule, inheritance,
-enabled event trigger or logical publication covering the table.
+unreviewed enabled event trigger or logical publication covering the table.
+The only event-trigger exceptions are the six Supabase platform triggers
+from image `17.6.1.134`: `pgrst_ddl_watch`, `pgrst_drop_watch`,
+`issue_pg_cron_access`, `issue_pg_graphql_access`, `issue_pg_net_access` and
+`issue_graphql_placeholder`. Their exact `extensions` function names,
+`supabase_admin` trigger/function ownership, event types, command tags and
+ordinary firing mode must match. An unfamiliar platform version refuses
+until its catalogue is reviewed; this command never disables its triggers.
 
 Under the exclusive lock it temporarily removes forced row security for the
 owner and disables only `operations_append_only`. It changes only eligible
@@ -96,3 +103,13 @@ The database tests compare every operation field before and after, prove
 that audit rows remain byte-identical, exercise real lock contention and
 rollback, and run the maintenance transaction as a non-superuser owner.
 Those are local proofs, not authorisation or evidence of a production run.
+
+The disposable-image proof is
+`tests/tenancy/historical-secret-digest-supabase.proof.ts`. Against a loopback
+`17.6.1.134` container only, give it `DATABASE_ADMIN_URL` for the synthetic
+`supabase_admin` login through the environment. It reads the image's actual
+platform function definitions into fresh migrated test databases and runs
+maintenance in a separate non-superuser `postgres` login. It proves a
+successful rewrite, unchanged audit rows, a no-op rerun and drift refusals.
+Run with `node tests/tenancy/historical-secret-digest-supabase.proof.ts`; never
+point this fixture at an existing installation.
