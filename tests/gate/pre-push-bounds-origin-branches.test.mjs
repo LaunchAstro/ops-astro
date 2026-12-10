@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from 'node:assert/strict';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import test from 'node:test';
+import { firstPushFixture, installHook, scanned, tokenShaped, githubShaped } from './first-push-fixture.mjs';
+
+const branch = (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  f.git('push', '-q', 'origin', 'main');
+  f.git('fetch', '-q', 'origin');
+  installHook(f.repo);
+  f.git('checkout', '-q', '-b', 'feature');
+  return f;
+};
+
+test('a fresh branch with no scan receipt scans only commits beyond origin main', (t) => {
+  const f = branch(t);
+  const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
+  const result = f.push('origin', 'feature');
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(scanned(result.output), [`${f.base}..${tip}`]);
+  assert.match(result.output, /public-content: 1 commit\(s\)/u);
+  assert.equal(f.published('origin', 'feature'), tip);
+});
+
+test('an update scans every branch commit beyond main even when the remote has an earlier tip', (t) => {
+  const f = branch(t);
+  f.commit('fresh.txt', 'clean\n', 'fresh');
+  assert.equal(f.push('origin', 'feature').status, 0);
+  const tip = f.commit('later.txt', 'clean\n', 'later');
+  const result = f.push('origin', 'feature');
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(scanned(result.output), [`${f.base}..${tip}`]);
+  assert.match(result.output, /public-content: 2 commit\(s\)/u);
+});
+
+test('a missing main refuses a branch push without starting an unbounded history scan', (t) => {
+  const f = branch(t);
+  f.git('update-ref', '-d', 'refs/remotes/origin/main');
+  f.commit('fresh.txt', 'clean\n', 'fresh');
+  const result = f.push('origin', 'feature');
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /baseline.*refus/iu);
+  assert.deepEqual(scanned(result.output), []);
+  assert.equal(f.published('origin', 'feature'), '');
+});
+
+for (const kind of ['shape', 'public', 'literal', 'lockfile']) {
+  test(`an outgoing ${kind} finding added and deleted before the first push is refused`, (t) => {
+    const f = branch(t);
+    const contents = {
+      shape: () => `token = ${tokenShaped()}\n`,
+      public: () => `https://${'pitch'}.example.invalid/fixture\n`,
+      literal: () => readFileSync(f.terms, 'utf8'),
+      lockfile: () => `lockfileVersion: '9.0'\n  token: ${githubShaped()}\n`,
+    };
+    const path = kind === 'lockfile' ? 'pnpm-lock.yaml' : 'removed.txt';
+    f.commit(path, contents[kind](), 'add content');
+    const tip = f.commit(path, null, 'remove content');
+    const result = f.push('origin', 'feature');
+    assert.equal(result.status, 1, result.output);
+    assert.deepEqual(scanned(result.output), [`${f.base}..${tip}`]);
+    assert.equal(f.published('origin', 'feature'), '');
+  });
+}
+
+test('a damaged obsolete receipt cannot widen a bounded branch scan', (t) => {
+  const f = branch(t);
+  const common = f.git('rev-parse', '--path-format=absolute', '--git-common-dir');
+  for (const name of ['gate-passed', 'gate-public-passed']) {
+    writeFileSync(join(common, name), 'invalid receipt\n');
+  }
+  const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
+  const result = f.push('origin', 'feature');
+  assert.equal(result.status, 0, result.output);
+  assert.deepEqual(scanned(result.output), [`${f.base}..${tip}`]);
+  assert.match(result.output, /public-content: 1 commit\(s\)/u);
+});
