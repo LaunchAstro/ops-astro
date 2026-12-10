@@ -323,13 +323,35 @@ export async function vouchForMigrations(admin: AdminConnection): Promise<AdminC
       where pid = pg_backend_pid() on conflict do nothing`,
     [digest(secret)],
   );
-  await admin.execute(`select set_config('ops_astro.seeder', $1, false)`, [secret]);
+  await withTag(admin.execute, `select set_config('ops_astro.seeder', $1, false)`, secret);
   return {
     ...admin,
     transaction: async (run, options) =>
       await admin.transaction(async (execute) => {
-        await execute(`select set_config('ops_astro.writer', $1, true)`, [secret]);
+        await withTag(execute, `select set_config('ops_astro.writer', $1, true)`, secret);
         return await run(execute);
       }, options),
   };
+}
+
+/**
+ * One statement that sends the tag. The driver's error for it holds the
+ * statement's parameters, the tag among them, so it is replaced by one that
+ * names only the SQLSTATE, with no cause.
+ */
+async function withTag(
+  execute: OwnerQuery['execute'],
+  text: string,
+  secret: string,
+): Promise<void> {
+  try {
+    await execute(text, [secret]);
+  } catch (error) {
+    const code = (error as { code?: unknown } | null)?.code;
+    const state = typeof code === 'string' && /^[0-9A-Z]{5}$/u.test(code) ? code : 'unknown';
+    // oxlint-disable-next-line preserve-caught-error -- its parameters hold the tag
+    throw new Error(
+      `made-up-only: the migrate run could not set its tag (SQLSTATE ${state}); nothing was applied`,
+    );
+  }
 }
