@@ -1137,7 +1137,9 @@ places this build does not yet reach it.
   at the medium weight, the two larger button labels, the run hero's mono
   figure). A stat number keeps one size at every width. Inline `code`, `kbd`
   and `samp` take the mono style from the base layer. The census reads the
-  sheets; the MP-1-4 visual match also measures every built page as the
+  sheets, including keyframes and escaped CSS names. It ignores important
+  declarations inside keyframes, as the browser does, and refuses malformed
+  CSS or an invalid priority with the source file and line. The MP-1-4 visual match also measures every built page as the
   browser draws it, so an element left on the browser's own default is caught.
 - Charts are hand-drawn SVG in `packages/ui/src/kit/charts.tsx` (MP-1-5), with
   no chart library: line, column with a dashed line, donut, gauge, score dial,
