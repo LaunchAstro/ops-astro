@@ -34,44 +34,15 @@ describe.skipIf(serverUrl === undefined)('leads on the existing client record', 
     expect(await api.mutate('client.create', body, { operationId })).toEqual(first);
   });
 
-  it('changing lifecycle to Active keeps the same client and every other fact', async () => {
-    const api = client();
-    const made = await api.mutate('client.create', {
-      name: `Converted Clinic ${randomUUID().slice(0, 6)}`,
-      lifecycle: 'Lead',
-    });
-    expect(made).toHaveProperty('ok', true);
-    if (!('ok' in made)) throw new Error('Lead creation refused');
-    const record = await recordOf(made.value.recordId);
-    const facts = { industry: 'Dental', package: 'Scale', source: 'Website enquiry' };
-    expect(
-      await api.mutate(
-        'record.update',
-        { recordId: record.recordId, fields: facts },
-        {
-          expectedRevision: record.revision,
-        },
-      ),
-    ).toHaveProperty('ok', true);
-    const before = await recordOf(record.recordId);
-    expect(
-      await api.mutate(
-        'record.update',
-        {
-          recordId: record.recordId,
-          fields: { lifecycle: 'Active' },
-        },
-        { expectedRevision: before.revision },
-      ),
-    ).toHaveProperty('ok', true);
-    const after = await recordOf(record.recordId);
-    expect(after.recordId).toBe(before.recordId);
-    expect(after.name).toBe(before.name);
-    expect(fieldOf(after, 'lifecycle')?.value).toBe('Active');
-    expect(after.fields.filter((f) => f.key !== 'lifecycle').map((f) => [f.key, f.value])).toEqual(
-      before.fields.filter((f) => f.key !== 'lifecycle').map((f) => [f.key, f.value]),
-    );
-  });
+  it(
+    'changing lifecycle to Active keeps the same client and every other fact',
+    conversionKeepsFacts,
+  );
+
+  it(
+    'a lifecycle field refusal rolls back the client inserted in that envelope',
+    lifecycleRefusalRollsBack,
+  );
 
   it.each(['Active', '', null, 42])(
     'a refused lifecycle %s leaves no client or field change',
@@ -96,3 +67,67 @@ describe.skipIf(serverUrl === undefined)('leads on the existing client record', 
     expect(await stored()).toEqual(before);
   });
 });
+
+async function conversionKeepsFacts(): Promise<void> {
+  const api = client();
+  const made = await api.mutate('client.create', {
+    name: `Converted Clinic ${randomUUID().slice(0, 6)}`,
+    lifecycle: 'Lead',
+  });
+  expect(made).toHaveProperty('ok', true);
+  if (!('ok' in made)) throw new Error('Lead creation refused');
+  const record = await recordOf(made.value.recordId);
+  const facts = { industry: 'Dental', package: 'Scale', source: 'Website enquiry' };
+  expect(
+    await api.mutate(
+      'record.update',
+      { recordId: record.recordId, fields: facts },
+      {
+        expectedRevision: record.revision,
+      },
+    ),
+  ).toHaveProperty('ok', true);
+  const before = await recordOf(record.recordId);
+  expect(
+    await api.mutate(
+      'record.update',
+      {
+        recordId: record.recordId,
+        fields: { lifecycle: 'Active' },
+      },
+      { expectedRevision: before.revision },
+    ),
+  ).toHaveProperty('ok', true);
+  const after = await recordOf(record.recordId);
+  expect(after.recordId).toBe(before.recordId);
+  expect(after.name).toBe(before.name);
+  expect(fieldOf(after, 'lifecycle')?.value).toBe('Active');
+  expect(after.fields.filter((f) => f.key !== 'lifecycle').map((f) => [f.key, f.value])).toEqual(
+    before.fields.filter((f) => f.key !== 'lifecycle').map((f) => [f.key, f.value]),
+  );
+}
+
+async function lifecycleRefusalRollsBack(): Promise<void> {
+  const { db, alpha } = harness.world;
+  const [definition] = await db.admin.execute<{ readonly id: string }>(
+    `select id from public.field_defs where business_id = $1 and key = 'lifecycle'`,
+    [alpha],
+  );
+  if (definition === undefined) throw new Error('Fixture has no lifecycle field');
+  await db.admin.execute('update public.field_defs set deactivated_at = now() where id = $1', [
+    definition.id,
+  ]);
+  try {
+    const before = await stored();
+    const answer = await client().mutate('client.create', {
+      name: `Blocked Field Clinic ${randomUUID().slice(0, 6)}`,
+      lifecycle: 'Lead',
+    });
+    expect(answer).toMatchObject({ refused: true, code: 'FIELD_UNKNOWN' });
+    expect(await stored()).toEqual(before);
+  } finally {
+    await db.admin.execute('update public.field_defs set deactivated_at = null where id = $1', [
+      definition.id,
+    ]);
+  }
+}
