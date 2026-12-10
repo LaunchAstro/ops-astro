@@ -6,22 +6,28 @@ import { expect, it } from 'vitest';
 
 it.skipIf(
   process.env['DATABASE_URL'] === undefined || process.env['DATABASE_ADMIN_URL'] === undefined,
-)(
-  'the named service-stop proof passes with the documented two database URLs',
+).each([1, 2, 3])(
+  'the named service-stop proof passes with the documented two database URLs, sample %i',
   () => {
-    const statuses = Array.from({ length: 3 }, () => {
-      const run = spawnSync(
-        process.execPath,
-        ['node_modules/vitest/vitest.mjs', 'run', 'tests/ci/named-service-stop-reaches-database.test.ts'],
-        {
-          cwd: join(import.meta.dirname, '../..'),
-          encoding: 'utf8',
-          env: { ...process.env },
-        },
-      );
-      return run.status;
-    });
-    expect(statuses).toStrictEqual([0, 0, 0]);
+    // The three samples ran in 43 s alone. Each gets a separate budget so
+    // their process startup and database work do not share a 60 s clock.
+    const run = spawnSync(
+      process.execPath,
+      [
+        'node_modules/vitest/vitest.mjs',
+        'run',
+        'tests/ci/named-service-stop-reaches-database.test.ts',
+        '--maxWorkers=2',
+      ],
+      {
+        cwd: join(import.meta.dirname, '../..'),
+        encoding: 'utf8',
+        env: { ...process.env },
+        timeout: 110_000,
+      },
+    );
+    expect(run.error, `${run.stdout}\n${run.stderr}`).toBeUndefined();
+    expect(run.status, `${run.stdout}\n${run.stderr}`).toBe(0);
   },
-  60_000,
+  120_000,
 );

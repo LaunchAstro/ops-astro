@@ -15,7 +15,7 @@ it.skipIf(process.env['DATABASE_URL'] === undefined)(
       ['node_modules/vitest/vitest.mjs', 'run', 'tests/ci/named-service-stop-proof-two-urls.test.ts'],
       { cwd: root, env, encoding: 'utf8' },
     );
-    expect(`${run.stdout}${run.stderr}`).toMatch(/Tests\s+1 skipped/u);
+    expect(`${run.stdout}${run.stderr}`).toMatch(/Tests\s+3 skipped/u);
     expect(run.status).not.toBe(0);
   },
   30_000,

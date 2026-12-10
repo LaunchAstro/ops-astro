@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { usePrivateTraceCluster } from '../support/private-trace-cluster.ts';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { expect, it as vitestIt } from 'vitest';
@@ -17,6 +18,8 @@ import { age } from './aw-13-retention-world.ts';
 import { awaitDue, drain, noDatabase, spanIds, t, TRACE_KEY, useAw13World } from './aw-13-world.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
+
+usePrivateTraceCluster();
 
 useAw13World('retention_lost_fresh_span');
 
