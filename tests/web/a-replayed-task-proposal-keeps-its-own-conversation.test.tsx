@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// a lost first question whose answer proposes a task, replayed after
+// A lost first question whose answer proposes a task, replayed after
 // another question started the tab: accepting the proposal creates the task
 // from the replayed question's own conversation, never the tab's newer one.
-// From the review's proof, tightened: the create button must be there, and
+// The create button must be there, and
 // its click sends exactly one `task.create`, with A's conversation as its
 // origin.
 

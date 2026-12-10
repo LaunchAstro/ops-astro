@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/* oxlint-disable max-lines-per-function -- the review's proof, kept as written */
+/* oxlint-disable max-lines-per-function -- keeps the send, replay and durable-count assertions in one scenario */
 //
-// resends through `resend.ts` and the production client to the real
+// Resends through `resend.ts` and the production client to the real
 // API, its register and the conversation exchange over a loopback provider.
 // A lost start, two lost later questions and a late lost replay each leave
 // one durable question, reply, model call and provider send per question
-// asked. Moved from the review's proof with its body unchanged.
+// asked.
 import { afterEach, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { resends, type Asked } from '../../apps/web/src/assistant/resend.ts';

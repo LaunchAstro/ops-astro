@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// Sol's proof for S1917-1 on #1917 (d4f18b8), moved by behaviour. A first
+// A first
 // question loses its answer, its conversation is reopened from the history,
 // and a later question asked there loses its answer too. The first question
 // resent in its own tab folds the reopened tab in; the later question resent

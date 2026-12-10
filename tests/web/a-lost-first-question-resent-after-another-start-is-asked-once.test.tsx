@@ -1,13 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// a first question whose start committed but lost its answer, then a
+// A first question whose start committed but lost its answer, then a
 // different question that starts the tab, then the first question resent
 // unchanged. The resend replays the first start's identity, so the rows keep
 // one question, one reply and one provider send per question asked. Drives
 // the production drawer and client over the real API, its register, the
-// conversation exchange and a loopback provider on migrated Postgres. Moved
-// from the review's proof with its body unchanged but its grant key's name.
+// conversation exchange and a loopback provider on migrated Postgres.
 import { afterEach, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';

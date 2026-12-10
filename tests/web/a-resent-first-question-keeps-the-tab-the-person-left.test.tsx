@@ -80,7 +80,11 @@ it('a first question resent after a loss keeps the title, model and page the per
   expect(tabTitle('chat-2')).toBe('Renamed after the loss');
   expect(pickedModel()).toBe('model-m3');
   expect(lines()).toContain(`note: ${noteOf(P2.address)}`);
-  expect(lines().slice(-2)).toEqual([`user: ${A}`, 'ai: An answer.']);
+  expect(lines().slice(-3)).toEqual([
+    `user: ${A}`,
+    'ai: An answer.',
+    'note: Switched to model-m3. Questions from here go to it.',
+  ]);
 
   replayedAsFirst(api);
   const conversation = onlyConversation(api);

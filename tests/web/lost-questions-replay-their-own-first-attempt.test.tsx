@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
-/* oxlint-disable no-promise-executor-return -- the review's proof, kept as written */
+/* oxlint-disable no-promise-executor-return -- keeps the send, replay and durable-count assertions in one scenario */
 //
-// the drawer over the stand-in register (`resend-fixture.tsx`). Two
+// The drawer over the stand-in register (`resend-fixture.tsx`). Two
 // lost later questions each keep their identity; a late lost replay never
 // brings back an identity its own retry ended; a replayed edit proposal keeps
 // the revision its question first read; a lost first question keeps its start
-// identity after a different question starts the tab. Moved from the
-// review's proof, its edit case judged by a real click; the last case's start
+// identity after a different question starts the tab. The edit is judged
+// by a real click; the last case's start
 // count is the exact sequence (A, B, then A replayed), because the replay is
 // itself a start send.
 import { act } from 'react';
