@@ -6,7 +6,7 @@ import { REPLAY_TURN } from '../../packages/core-connectors/src/index.ts';
 import { AGENT_MODEL_CALL_LIMIT } from '../../packages/core-wire/src/index.ts';
 import { agentBroker, replied } from './agent-draft-world.ts';
 import { acceptedPlan } from './compute-seam-world.ts';
-import { noDatabase, useStopWorld, world } from './run-stop-world.ts';
+import { named, noDatabase, outcomesOf, shapeOf, useStopWorld, world } from './run-stop-world.ts';
 
 const entered = vi.hoisted(() => [] as string[]);
 vi.mock('langchain', async (load) => {
@@ -55,6 +55,9 @@ it.skipIf(noDatabase)(
     expect(await seam.worker.applyOnce(seam.taskId)).toEqual({
       ended: { taskId: seam.taskId, outcome: 'call_limit', endCode: 'CALL_LIMIT_REACHED' },
     });
+    expect(shapeOf(await outcomesOf(seam.work()))).toEqual([
+      named('call_limit', 'CALL_LIMIT_REACHED'),
+    ]);
     expect(entered).toEqual(['direct', 'bound', 'configured']);
     expect(world.provider.seen.length - before).toBe(AGENT_MODEL_CALL_LIMIT);
     expect(

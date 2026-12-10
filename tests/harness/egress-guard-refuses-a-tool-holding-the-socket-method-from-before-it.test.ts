@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/* oxlint-disable no-promise-executor-return -- the reviewer's proof, kept as written */
 import { createServer, Socket } from 'node:net';
 import { expect, it } from 'vitest';
 import { denyEgress } from './deny-egress.ts';
@@ -11,7 +10,9 @@ it('the egress guard refuses a tool holding the socket method from before it', a
     listener: () => void,
   ) => Socket;
   const server = createServer((socket) => socket.end());
-  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  await new Promise<void>((resolve) => {
+    server.listen(0, '127.0.0.1', resolve);
+  });
   const address = server.address();
   if (address === null || typeof address === 'string') throw new Error('no TCP listener');
   const retainedSocket = () =>
@@ -32,7 +33,9 @@ it('the egress guard refuses a tool holding the socket method from before it', a
     );
   } finally {
     guard.release();
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve());
+    });
   }
   expect.soft(result).toMatch(/egress denied/u);
   expect(guard.attempts).toContain(`socket ${address.port}`);

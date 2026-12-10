@@ -117,7 +117,7 @@ const footprint = async (seam: Seam): Promise<readonly unknown[]> =>
               join public.planned_runs r on r.business_id = le.business_id and r.id = le.run_id
              where r.business_id = $1 and r.task_id = $2) as leases,
             (select string_agg(c.id::text || ':' || c.state, ',' order by c.id) from public.model_calls c
-             where c.business_id = $1 and c.lease_id = $3 and c.state <> 'refused') as calls`,
+             where c.business_id = $1 and c.lease_id = $3) as calls`,
     [s.business, seam.taskId, seam.work().picked['leaseId']],
   );
 

@@ -2332,8 +2332,11 @@ their ledger or audit rows (A5); a failed turn is sent once, recorded
 `liability_unknown`, never sent again by the agent or the worker, while only the product recovery pass
 can schedule a reconciled replacement (A7); and the restricted worker role, the canary for a harness's role, is
 refused 42501 on updating the run, its steps and its events, which the
-application role reaches (A8). The test-only stand-in and the in-process
-egress patch it ran under are gone (#509).
+application role reaches (A8). The test-only stand-in is gone (#509). The
+in-process egress guard remains on every PR: the real runner, its correction
+case and the shared fakes assert that no connection, DNS or fetch was attempted,
+including a dependency's call home whose failure it swallows. Guard self-tests
+retain captured-socket and overlapping-release controls.
 
 A6, that the loop needs no egress, is proved under the kernel: `bash scripts/proofs/agent-egress-conformance.sh`
 (`scripts/proofs/agent-egress-conformance.sh`, Linux, as root or through
@@ -2347,7 +2350,10 @@ LangSmith recorder listening, `setpriv` drops uid, gid, groups, every
 capability and privilege escalation before the confined suite
 (`tests/harness/agent-loop-reaches-no-network.confined.ts`) imports the
 pinned stack. core-agent's `runAttempt` ends a scripted `task.read` turn and a
-final answer in success through its broker port, and the same ways out each
+final answer in success through its broker port. A passive transport observer
+records attempts from before the agent stack is imported; only the labelled
+broker's calls are allowed, so a swallowed call home fails even when the kernel
+blocks it and no fixture receives it. The same ways out each
 meet the kernel's refusal (`ENETUNREACH`, and `ECONNREFUSED` from the
 resolver) with no counter risen. The suite refuses unless a root-owned,
 read-only receipt names its namespace, an ancestor's pid, its dropped

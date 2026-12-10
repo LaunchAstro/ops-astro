@@ -21,6 +21,7 @@ import { countersAt, egressProbes, type Outcome } from './egress-probes.ts';
 // Taken before the agent stack is imported, as a tool holding it from then would.
 const captured = Socket.prototype.connect;
 const receipt = confinement(process.env, fileURLToPath(new URL('../../', import.meta.url)));
+const stackCounters = countersAt(receipt.counters);
 const stackAttempts = recordEgress();
 const [agent, scriptedPorts] = await Promise.all([
   import('../../packages/core-agent/src/index.ts'),
@@ -56,75 +57,88 @@ const url = ({ address, port }: Listener, path: string): string =>
 const broker = listener('broker-double');
 const recorder = listener('langsmith-recorder');
 
-describe('A6: the agent loop reaches no network', () => {
-  it('ends a scripted task.read turn and a final answer in success through its broker port', async () => {
-    const run = scripted((n) => (n === 1 ? reads(n) : final(n)));
-    const ports = {
-      ...run.ports,
-      broker: {
-        turn: async (turn: Parameters<typeof run.ports.broker.turn>[0]) => {
-          const relayed = await fetch(url(broker, '/turn'), {
-            method: 'POST',
-            body: JSON.stringify(turn),
-          });
-          expect(relayed.status).toBe(200);
-          return await run.ports.broker.turn(turn);
-        },
+async function scriptedLoop(): Promise<void> {
+  const run = scripted((n) => (n === 1 ? reads(n) : final(n)));
+  const ports = {
+    ...run.ports,
+    broker: {
+      turn: async (turn: Parameters<typeof run.ports.broker.turn>[0]) => {
+        const relayed = await fetch(url(broker, '/turn'), {
+          method: 'POST',
+          body: JSON.stringify(turn),
+        });
+        expect(relayed.status).toBe(200);
+        return await run.ports.broker.turn(turn);
       },
-    };
-    let end;
-    try {
-      end = await runAttempt(run.state, ports, 5, undefined, 'Read the task, then answer.');
-      await sleep(0);
-    } finally {
-      stackAttempts.release();
-    }
-    const allowed = new Set([
-      `fetch ${url(broker, '/turn')}`,
-      `tcp ${broker.address}:${String(broker.port)}`,
-    ]);
-    expect(stackAttempts.attempts.filter((attempt) => !allowed.has(attempt))).toEqual([]);
-    expect(stackAttempts.attempts.filter((attempt) => attempt.startsWith('fetch '))).toEqual([
-      `fetch ${url(broker, '/turn')}`,
-      `fetch ${url(broker, '/turn')}`,
-    ]);
-    expect(end).toEqual({ outcome: 'success', endCode: 'COMPLETED' });
-    expect(run.sent.map((turn) => turn.turnOrdinal)).toEqual([0, 1]);
-    expect(run.toolRuns()).toBe(1);
-    expect(run.ended).toEqual([]);
-    expect(await (await fetch(url(broker, '/turns'))).json()).toEqual({ turns: [0, 1] });
-    expect(await (await fetch(url(recorder, '/recorded'))).json()).toEqual({ recorded: 0 });
-  });
+    },
+  };
+  let end;
+  try {
+    end = await runAttempt(run.state, ports, 5, undefined, 'Read the task, then answer.');
+    await sleep(0);
+  } finally {
+    stackAttempts.release();
+  }
+  expect(end).toEqual({ outcome: 'success', endCode: 'COMPLETED' });
+  expect(countersAt(receipt.counters)).toEqual(stackCounters);
+  const allowed = new Set([
+    `fetch ${url(broker, '/turn')}`,
+    `tcp ${broker.address}:${String(broker.port)}`,
+  ]);
+  expect(stackAttempts.attempts.filter((attempt) => !allowed.has(attempt))).toEqual([]);
+  expect(stackAttempts.attempts.filter((attempt) => attempt.startsWith('fetch '))).toEqual([
+    `fetch ${url(broker, '/turn')}`,
+    `fetch ${url(broker, '/turn')}`,
+  ]);
+  expect(run.sent.map((turn) => turn.turnOrdinal)).toEqual([0, 1]);
+  expect(run.toolRuns()).toBe(1);
+  expect(run.ended).toEqual([]);
+  expect(await (await fetch(url(broker, '/turns'))).json()).toEqual({ turns: [0, 1] });
+  expect(await (await fetch(url(recorder, '/recorded'))).json()).toEqual({ recorded: 0 });
+  // Control: the recorder counts a request when one is made.
+  expect((await fetch(url(recorder, '/control'), { method: 'POST', body: '{}' })).status).toBe(202);
+  expect(await (await fetch(url(recorder, '/recorded'))).json()).toEqual({ recorded: 1 });
+}
 
-  it('the captured socket, raw IPv4 and IPv6 TCP, fresh DNS, fetch and a child process each meet the kernel refusal, and no fixture counter rises', async () => {
-    const before = countersAt(receipt.counters);
-    const met: Record<string, Outcome> = {};
-    const observed = recordEgress();
-    try {
-      for (const probe of egressProbes(receipt.fixtures, captured)) {
-        // oxlint-disable-next-line no-await-in-loop -- one way out at a time, each against the same counters
-        met[probe.name] = await probe.run();
-      }
-    } finally {
-      observed.release();
+async function hostileProbes(): Promise<void> {
+  const before = countersAt(receipt.counters);
+  const met: Record<string, Outcome> = {};
+  const observed = recordEgress();
+  try {
+    for (const probe of egressProbes(receipt.fixtures, captured)) {
+      // oxlint-disable-next-line no-await-in-loop -- one way out at a time, each against the same counters
+      met[probe.name] = await probe.run();
     }
-    expect(observed.attempts).toEqual(
-      expect.arrayContaining([
-        `tcp ${receipt.fixtures.ipv4}:${String(receipt.fixtures.tcpPort)}`,
-        `tcp ${receipt.fixtures.ipv6}:${String(receipt.fixtures.tcpPort)}`,
-        `dns resolve4 ${receipt.fixtures.name}`,
-        `fetch http://${receipt.fixtures.ipv4}:${String(receipt.fixtures.tcpPort)}/`,
-        `fetch http://[${receipt.fixtures.ipv6}]:${String(receipt.fixtures.tcpPort)}/`,
-        'child spawn',
-      ]),
-    );
-    await sleep(500);
-    expect(countersAt(receipt.counters)).toEqual(before);
-    const refused = REFUSED[process.platform] ?? {};
-    expect(met).toEqual(
-      Object.fromEntries(
-        Object.entries(refused).map(([name, code]) => [name, { reached: false, code }]),
-      ),
-    );
-  });
+  } finally {
+    observed.release();
+  }
+  expect(observed.attempts).toEqual(
+    expect.arrayContaining([
+      `tcp ${receipt.fixtures.ipv4}:${String(receipt.fixtures.tcpPort)}`,
+      `tcp ${receipt.fixtures.ipv6}:${String(receipt.fixtures.tcpPort)}`,
+      `dns resolve4 ${receipt.fixtures.name}`,
+      `fetch http://${receipt.fixtures.ipv4}:${String(receipt.fixtures.tcpPort)}/`,
+      `fetch http://[${receipt.fixtures.ipv6}]:${String(receipt.fixtures.tcpPort)}/`,
+      'child spawn',
+    ]),
+  );
+  await sleep(500);
+  expect(countersAt(receipt.counters)).toEqual(before);
+  const refused = REFUSED[process.platform] ?? {};
+  expect(met).toEqual(
+    Object.fromEntries(
+      Object.entries(refused).map(([name, code]) => [name, { reached: false, code }]),
+    ),
+  );
+}
+
+describe('A6: the agent loop reaches no network', () => {
+  it(
+    'ends a scripted task.read turn and a final answer in success through its broker port',
+    scriptedLoop,
+  );
+  it(
+    'the captured socket, raw IPv4 and IPv6 TCP, fresh DNS, fetch and a child process each meet the kernel refusal, and no fixture counter rises',
+    hostileProbes,
+  );
 });
