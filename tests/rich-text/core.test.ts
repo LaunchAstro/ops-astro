@@ -37,6 +37,14 @@ const hostileAddresses = [
 
 it('pins the unmarked stored format', () => expect(RICH_TEXT_FORMAT).toBe(1));
 
+it.each(['# Issue \\#', '## Issue \\#\\#', '### \\#'])(
+  'preserves literal trailing heading hashes through repeated canonicalisation: %s',
+  (source) => {
+    expect(canonical(source)).toBe(source);
+    expect(canonical(canonical(source))).toBe(source);
+  },
+);
+
 it('parses every supported mark and preserves a single newline as a break', () => {
   const inline = parseRichText('**bold** *italic* ++under++ `code`\nnext')[1];
   const kinds = inline?.children?.map((token) => token.type);
