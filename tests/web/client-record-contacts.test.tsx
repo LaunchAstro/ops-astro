@@ -141,6 +141,8 @@ async function addsThroughTheRecord(): Promise<void> {
 async function archivedReadsOnly(): Promise<void> {
   const page = await opened(standIn(() => recordWith([contact(RUTH, 'Ruth Park', true)], true)));
   expect(contactRows(page)).toEqual([RUTH]);
+  await page.click(`[data-contact-chip="${RUTH}"]`);
+  expect(page.find(`[data-contact="${RUTH}"]`)?.textContent).toContain('Ruth Park');
   expect(page.find('[data-contact-add]')).toBeNull();
   expect(page.find('[data-contact-edit]')).toBeNull();
   expect(page.find('[data-contact-remove]')).toBeNull();

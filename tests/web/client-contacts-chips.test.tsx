@@ -43,7 +43,16 @@ async function switchingDiscardsDraft(): Promise<void> {
   expect(sent).toEqual([]);
 }
 
+async function mainContactHasAccessibleName(): Promise<void> {
+  const view = await show(server().send);
+  expect(view.find(`[data-contact-chip="${RUTH}"]`)?.getAttribute('aria-label')).toBe(
+    'Ruth Park, main contact',
+  );
+  expect(view.find(`[data-contact-chip="${LEE}"]`)?.getAttribute('aria-label')).toBe('Lee Wong');
+}
+
 describe('contact chips on a client card', () => {
+  it('names the main contact in the chip accessible name', mainContactHasAccessibleName);
   it('folds after three and closes a card whose chip is folded away', foldsAfterThree);
   it('offers no fold control for three contacts', noFoldForThree);
   it('switching contact closes the previous editor without saving', switchingDiscardsDraft);
