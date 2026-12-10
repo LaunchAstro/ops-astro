@@ -5,7 +5,15 @@
 // case; the git-only steps are in pre-ready-gate.test.ts.
 
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -95,7 +103,9 @@ afterAll(() => {
 });
 
 it('keeps planted refs and worktree locks in a private clone', () => {
-  expect(git('rev-parse', '--path-format=absolute', '--git-common-dir')).toBe(join(tree, '.git'));
+  expect(git('rev-parse', '--path-format=absolute', '--git-common-dir')).toBe(
+    realpathSync(join(tree, '.git')),
+  );
   expect(git('remote', 'get-url', 'origin')).toBe(tree);
 });
 

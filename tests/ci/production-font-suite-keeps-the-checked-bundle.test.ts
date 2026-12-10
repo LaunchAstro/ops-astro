@@ -3,8 +3,8 @@
 // Under `pnpm check` other test workers copy apps/web/dist while the
 // production-font suite runs. Handed the stamp of the bundle the check built
 // (CHECK_WEB_BUILD), that suite must leave the bundle as it found it: a
-// rebuild empties the directory under the readers. This test only reads the
-// bundle, so it cannot pull a file from under a reader itself.
+// rebuild empties the directory under the readers. Build and read a private
+// checkout's bundle so this test cannot remove a shared reader's files itself.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -31,27 +31,35 @@ export async function privatePostgres(serverUrl: string): Promise<PrivatePostgre
       env: { ...process.env, POSTGRES_PASSWORD: password },
     });
   const close = (): void => {
-    const removed = docker(['rm', '--force', '--volumes', name]);
-    if (removed.status !== 0) throw new Error('private Postgres: could not remove its container');
+    for (const kind of ['container', 'volume']) {
+      for (const resource of leaks.leftBehind().filter((item: string) => item.startsWith(kind))) {
+        const id = resource.split(' ')[1] as string;
+        const removed = docker(
+          kind === 'container' ? ['rm', '--force', '--volumes', id] : ['volume', 'rm', id],
+        );
+        if (removed.status !== 0)
+          throw new Error('private Postgres: could not remove its resource');
+      }
+    }
     if (leaks.leftBehind().length > 0) throw new Error('private Postgres: left Docker resources');
   };
-  const started = docker([
-    'run',
-    '--pull=never',
-    '--detach',
-    '--name',
-    name,
-    '--env',
-    'POSTGRES_PASSWORD',
-    '--publish',
-    '127.0.0.1::5432',
-    ...leaks.tag('/var/lib/postgresql'),
-    staging.services.backups.image,
-  ]);
-  if (started.status !== 0) {
-    throw new Error('private Postgres: could not start the pinned local image');
-  }
   try {
+    const started = docker([
+      'run',
+      '--pull=never',
+      '--detach',
+      '--name',
+      name,
+      '--env',
+      'POSTGRES_PASSWORD',
+      '--publish',
+      '127.0.0.1::5432',
+      ...leaks.tag('/var/lib/postgresql'),
+      staging.services.backups.image,
+    ]);
+    if (started.status !== 0) {
+      throw new Error('private Postgres: could not start the pinned local image');
+    }
     await waitForTcp(() =>
       docker(['exec', name, 'pg_isready', '-h', '127.0.0.1', '-U', 'postgres']),
     );
