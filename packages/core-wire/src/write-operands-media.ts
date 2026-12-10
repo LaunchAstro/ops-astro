@@ -4,6 +4,7 @@
 // `write-operands.ts`. Each is checked by value in its handler (`media-commands.ts`).
 
 export const MEDIA_OPERANDS = {
+  'media.store_read_back': { hint: 'any' },
   'media.upload_start': {
     taskId: 'any',
     kind: 'any',

@@ -39,17 +39,17 @@ export type TransferRefusal = {
   readonly refused: 'TRANSFERS_UNSUPPORTED' | 'UPLOAD_UNKNOWN' | 'STORE_UNAVAILABLE';
 };
 
-/**
- * A multipart upload by object key, straight from the caller to the store: the store keeps the
- * parts, signs each part's URL for one object, part and method, and reports what it completed.
- * The credential that signs stays with the store's side of this port, never in an answer.
- */
 export interface StoreReadBack {
   readonly bucket: string;
   readonly location: string;
   readonly abortDays: number;
 }
 
+/**
+ * A multipart upload by object key, straight from the caller to the store: the store keeps the
+ * parts, signs each part's URL for one object, part and method, and reports what it completed.
+ * The credential that signs stays with the store's side of this port, never in an answer.
+ */
 export interface ObjectTransfers {
   /** The size of every part but the last. */
   readonly partBytes: number;
@@ -67,7 +67,7 @@ export interface ObjectTransfers {
     uploadId: string,
     deadlineAt?: number,
   ): Promise<readonly StoredPart[] | TransferRefusal>;
-  /** The parts joined in number order, and what the store holds: its size and digest. */
+  /** The joined object size and a verified whole-object digest, or null when unavailable. */
   complete(
     key: string,
     uploadId: string,

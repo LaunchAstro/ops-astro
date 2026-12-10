@@ -30,9 +30,9 @@ it('the carriage upgrade contains four migrations in its reserved interval', () 
 // The brand voice upgrade names its client too: 235 and 166.
 // A client's login added its invite, resend and revoke and its read, each naming the client:
 // 239 operations, 170 bearing an identifier.
-// The voice app's copy added questionnaire.import, naming its client: 240 and 171.
-it('the exported catalogue contains the 240 operations covered by the audit matrix', () => {
-  expect(COMMAND_SURFACE).toHaveLength(240);
+// The voice app's copy added questionnaire.import, naming its client: 241 and 171.
+it('the exported catalogue contains the 241 operations covered by the audit matrix', () => {
+  expect(COMMAND_SURFACE).toHaveLength(241);
 });
 
 it('the timing matrix covers 171 identifier-bearing operations', () => {

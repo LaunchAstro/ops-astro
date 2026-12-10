@@ -4949,3 +4949,9 @@ Without `detail`, `limit` or `page`, the established `tasks`, `viewer`, `owed`,
 only. Todo evidence is batched over admitted tasks, with team-owed reply counts
 kept separate from reader-specific inbox counts. Reads write their normal I13
 audit event and authentication attempt, and change no task record.
+
+## Media storage read-back
+
+The operator command `media.store_read_back` records the configured bucket's
+location and lifecycle under `settings:manage`. Read-back can run while
+uploads stay off. See [Media storage read-back](MEDIA-STORE.md).
