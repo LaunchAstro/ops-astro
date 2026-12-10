@@ -12,9 +12,11 @@ import type { LookProbe, LookScreen } from './probe.ts';
 const MOCKUP = { path: '/clients/', open: 'tr[data-client="Meridian Dental"]' } as const;
 // Opening the record replaces the book, name button and all, and the opener
 // reads the control it clicked once more: the back row answers that read.
+// The pointer is then rested on the back row's title, so no route card is
+// read in its hover state where the name button stood.
 const APP = {
   page: 'agency:clients',
-  open: '[aria-label="Open Harbour Physio\'s record"], .clcard__back',
+  open: ['[aria-label="Open Harbour Physio\'s record"], .clcard__back', '.clcard__backt'],
 } as const;
 const P = '.dpanel[data-dock-panel="clients"]';
 
@@ -77,12 +79,20 @@ export const CLIENT_CARD: LookScreen = {
       ]),
       ruled: snapped(['font-size', '13px']),
     },
-    probe('route-badge', '.crm__route .cl__n', '.clcard__n', [
-      'font-family',
-      'font-size',
-      'color',
-      'background-color',
-    ]),
+    {
+      ...probe('route-badge', '.crm__route .cl__n', '.clcard__n', [
+        'font-family',
+        'font-size',
+        'color',
+        'background-color',
+      ]),
+      // R20261012: ink on the accent is white, where the mockup drew 98% white.
+      ruled: (['light', 'dark'] as const).map((theme) => ({
+        at: `color@${theme}`,
+        want: 'rgba(255,255,255,255)',
+        why: 'R20261012',
+      })),
+    },
     probe('next', '.crm__next', '.clcard__next', ['border-top-color', 'background-color']),
     probe('next-key', '.crm__nextk', '.clcard__nextk', EYEBROW),
     probe('next-value', '.crm__nextv', '.clcard__nextv', ['font-size', 'color']),
