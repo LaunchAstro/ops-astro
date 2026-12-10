@@ -116,7 +116,7 @@ describe('Reference uploads', () => {
           value: {
             partBytes: 6,
             held: [...stored].map((partNumber) => ({ partNumber, byteCount: 6 })),
-            signed: [1, 2, 3, 4, 5].map(signed),
+            signed: [1, 2, 3, 4, 5].map((partNumber) => signed(partNumber)),
           },
         }),
       ),
