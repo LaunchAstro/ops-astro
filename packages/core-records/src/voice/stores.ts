@@ -11,3 +11,4 @@ export * from './upgrade-store.ts';
 export * from './import-store.ts';
 export * from './website-store.ts';
 export * from './website-submissions.ts';
+export * from './handoff-store.ts';

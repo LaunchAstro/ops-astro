@@ -69,6 +69,7 @@ import { BIN_READS } from './bin.ts';
 import { TIME_READS } from './time-running.ts';
 import { DOCS_READS } from './docs.ts';
 import { MENTIONABLE_READS } from './mentionable.ts';
+import { QUESTIONNAIRE_HANDOFF_READS } from './questionnaire-handoff.ts';
 import { CLIENT_READS } from './client-reads.ts';
 import {
   parseHistoryOperands,
@@ -946,6 +947,7 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
   // #1245: the staff an internal comment on this task may name.
   ...MENTIONABLE_READS,
   ...CLIENT_READS,
+  ...QUESTIONNAIRE_HANDOFF_READS,
   // The business's definitions, versions and activations (C33): asked like
   // `settings.read`, at the business, since no row carries a client.
   'automation.registry': {

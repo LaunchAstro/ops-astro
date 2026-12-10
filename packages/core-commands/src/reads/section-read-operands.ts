@@ -3,6 +3,8 @@
 // The section reads' operands and answers (Review, Docs, My time, a client's record), joined into `ReadOperands` and
 // `ReadResult` in `requests.ts` through one name each, which keeps that file under its line cap.
 
+import type { HandoffReadOperands } from './questionnaire-handoff.ts';
+import type { QuestionnaireHandoffResult } from '../../../core-wire/src/index.ts';
 import type { DocsReadOperands, DocsReadsResult } from './docs-read-operands.ts';
 import type { ReviewReadOperands, ReviewReadsResult } from './review-read-operands.ts';
 import type { TimeReadOperands, TimeReadsResult } from './time-read-operands.ts';
@@ -16,9 +18,15 @@ import type {
 import type { WebsiteQuestionnaireGetResult } from '../../../core-wire/src/index.ts';
 
 export interface SectionReadOperands
-  extends ReviewReadOperands, DocsReadOperands, TimeReadOperands, ClientReadOperands {}
+  extends
+    ReviewReadOperands,
+    DocsReadOperands,
+    TimeReadOperands,
+    ClientReadOperands,
+    HandoffReadOperands {}
 
 export type SectionReadsResult =
+  | QuestionnaireHandoffResult
   | ReviewReadsResult
   | DocsReadsResult
   | TimeReadsResult

@@ -104,6 +104,13 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
     snapshots: 'flag?',
     history: 'flag?',
   },
+  'questionnaire.handoff': {
+    clientId: 'id',
+    form: {
+      shape: { type: 'string', enum: ['brand_voice', 'website_onboarding'] },
+      optional: true,
+    },
+  },
   'client_login.get': { clientId: 'id' },
   'service.list': NONE,
   'operations.read': NONE,

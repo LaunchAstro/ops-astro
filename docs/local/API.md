@@ -4944,3 +4944,38 @@ Without `detail`, `limit` or `page`, the established `tasks`, `viewer`, `owed`,
 only. Todo evidence is batched over admitted tasks, with team-owed reply counts
 kept separate from reader-specific inbox counts. Reads write their normal I13
 audit event and authentication attempt, and change no task record.
+
+### Operator questionnaire handoff
+
+`questionnaire.handoff { clientId, form? }` is an operator-only read under
+`questionnaire:manage` at that client's party scope. `form` defaults to
+`brand_voice`; `website_onboarding` selects that form's submissions. Client
+logins and agents cannot call it. It takes no operation id and changes no
+answers or submissions. Each call uses the existing read audit, naming the
+operator and time, and the client on success, without recording answer text,
+file names, notes or download URLs.
+
+The read holds the access lock and the client lock used by answer, submission
+and Reference changes. It checks manage authority again after the lock wait. It refuses
+`VOICE_NOT_SUBMITTED` when no submission exists, `VOICE_NOT_READY` when live
+answers fall below readiness, and `VOICE_ANSWERS_CHANGED` when the release or
+answers differ from the latest snapshot. Foreign and out-of-scope clients
+are indistinguishable from missing clients.
+
+Once the References reader is connected, the answer is `{ ok: true, handoff:
+{ clientId, form, submission, references } }`. `submission` carries its id,
+version, author, submission time and answers. The typed reference manifest
+carries ready files, their notes and digests, and a short-lived attachment
+download per file. The reader is not connected yet (#2736): a valid submitted
+questionnaire currently refuses `REFERENCE_READ_UNAVAILABLE` 501 and returns
+no snapshot or manifest. It never substitutes an empty manifest. The source
+fingerprint is deferred with #2739.
+
+The existing CLI sends this same read:
+
+```sh
+pnpm cli questionnaire.handoff --json '{"clientId":"<client-id>","form":"brand_voice"}'
+```
+
+No model runs and no provider or AI-permission choice is part of this
+operator-only operation.
