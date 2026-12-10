@@ -24,8 +24,10 @@ import {
   websiteClient,
 } from './client-voice-erasure-world.ts';
 import {
+  LEFT_OVER_SUBMISSIONS,
   OWNER_REMOVES_SUBMISSIONS,
-  OWNER_REMOVES_SUBMISSIONS_IN_RUNBOOK,
+  asOwner,
+  inRunbook,
 } from './owner-removes-submissions.ts';
 import { WEBSITE, formSubmissions, websiteCounts } from './website-onboarding-world.ts';
 import { contactId, setXero } from './xero-contact-id-world.ts';
@@ -57,15 +59,17 @@ async function heldOf(
 }
 
 describe("the privacy runbook keeps a Xero-held client record but not its client's answers", () => {
-  it('Erasure step 2 checks for a Xero contact first and names the owner statement that removes submissions', () => {
+  it("Erasure step 2 checks the client record for a Xero contact and names the owner's statements that list and remove submissions", () => {
     // One line however the page wraps it: a code span may break across lines.
     const erasure = RUNBOOK.slice(
       RUNBOOK.indexOf('### Erasure'),
       RUNBOOK.indexOf('### Export'),
     ).replaceAll(/\s+/gu, ' ');
-    expect(erasure).toContain('`record_external_ids`');
+    expect(erasure).toContain('whether it holds or held a Xero contact');
     expect(erasure).toContain("owner's connection");
-    expect(erasure).toContain(OWNER_REMOVES_SUBMISSIONS_IN_RUNBOOK);
+    expect(erasure).toContain('`set local row_security = off`');
+    expect(erasure).toContain(inRunbook(LEFT_OVER_SUBMISSIONS));
+    expect(erasure).toContain(inRunbook(OWNER_REMOVES_SUBMISSIONS));
   });
 });
 
@@ -88,10 +92,12 @@ describe.skipIf(serverUrl === undefined)(
       const before = await everythingBut(erased.clientId, answers);
 
       await erase(erased);
-      await harness.world.db.admin.execute(OWNER_REMOVES_SUBMISSIONS, [
+      expect(await submissionCount(erased.clientId), 'the erasure itself keeps them').toBe(2);
+      const removed = await asOwner(harness.world.db.admin, OWNER_REMOVES_SUBMISSIONS, [
         harness.world.alpha,
         erased.clientId,
       ]);
+      expect(removed).toHaveLength(2);
 
       expect(await heldOf(erased.clientId, answers)).toEqual({
         client_record: 1,

@@ -19,36 +19,50 @@ import {
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
 import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';
-import { OWNER_REMOVES_SUBMISSIONS } from './owner-removes-submissions.ts';
+import {
+  LEFT_OVER_SUBMISSIONS,
+  OWNER_REMOVES_SUBMISSIONS,
+  asOwner,
+} from './owner-removes-submissions.ts';
 
 const ALL = readMigrations('migrations');
 const SUBMISSIONS_KEY = '20261210050341';
 const BEFORE = ALL.filter((m) => m.version < SUBMISSIONS_KEY);
 const MIGRATION = ALL.filter((m) => m.version.startsWith(SUBMISSIONS_KEY));
 
+/** A business and the actor that writes its rows. */
+interface Owner {
+  readonly business: string;
+  readonly actor: string;
+}
+
 let db: EmptyDatabase;
 let alpha: string;
 let actor: string;
+let bravo: Owner;
 
-const addClient = async (name: string): Promise<string> =>
-  await db.app.withBusiness(alpha, async (tx) => {
+const addClient = async (name: string, at?: Owner): Promise<string> => {
+  const { business, actor: by } = at ?? { business: alpha, actor };
+  return await db.app.withBusiness(business, async (tx) => {
     const id = randomUUID();
     await tx.query(
       `insert into public.clients (business_id, id, name, created_by_actor_id)
        values ($1, $2, $3, $4)`,
-      [alpha, id, name, actor],
+      [business, id, name, by],
     );
     return id;
   });
+};
 
 const SUBMIT = `insert into public.questionnaire_submissions
      (business_id, client_id, version, answers, record_revision, submitted_by_actor_id,
       operation_id)
    values ($1, $2, 'voice-2026-10-22-v5', '{}'::jsonb, 1, $3, $4)`;
 
-const submitFor = async (clientId: string): Promise<void> => {
-  await db.app.withBusiness(alpha, async (tx) => {
-    await tx.query(SUBMIT, [alpha, clientId, actor, randomUUID()]);
+const submitFor = async (clientId: string, at?: Owner): Promise<void> => {
+  const { business, actor: by } = at ?? { business: alpha, actor };
+  await db.app.withBusiness(business, async (tx) => {
+    await tx.query(SUBMIT, [business, clientId, by, randomUUID()]);
   });
 };
 
@@ -80,13 +94,26 @@ const refusalOf = async (clientId: string): Promise<Record<string, unknown>> => 
   }
 };
 
-const deleteRecord = async (recordId: string): Promise<void> => {
-  await db.app.withBusiness(alpha, async (tx) => {
+const deleteRecord = async (recordId: string, at?: Owner): Promise<void> => {
+  const business = at?.business ?? alpha;
+  await db.app.withBusiness(business, async (tx) => {
     await tx.query('delete from public.records where business_id = $1 and id = $2', [
-      alpha,
+      business,
       recordId,
     ]);
   });
+};
+
+/** A business named `key` and an actor of `name` in it. */
+const ownerOf = async (key: string, name: string): Promise<Owner> => {
+  const business = await insertBusiness(db.app, key);
+  return {
+    business,
+    actor: await db.app.withBusiness(business, async (tx) => {
+      const person = await insertPerson(tx, name);
+      return await insertActor(tx, person);
+    }),
+  };
 };
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
@@ -95,24 +122,24 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     beforeAll(async () => {
       db = await createEmptyDatabase({ part: 'subserase' });
       await applyMigrations(db.admin, BEFORE);
-      alpha = await insertBusiness(db.app, 'alpha');
-      actor = await db.app.withBusiness(alpha, async (tx) => {
-        const person = await insertPerson(tx, 'Ada');
-        return await insertActor(tx, person);
-      });
+      ({ business: alpha, actor } = await ownerOf('alpha', 'Ada'));
+      bravo = await ownerOf('bravo', 'Bea');
     }, 300_000);
 
     afterAll(async () => {
       await db?.drop();
     });
 
-    it("completes, deletes nothing, leaves the key unvalidated, and the key still refuses a new submission for the erased client and still cascades; the runbook's owner statement removes the left submission", async () => {
+    it("completes, deletes nothing, leaves the key unvalidated, and the key still refuses a new submission for the erased client and still cascades; the runbook's owner statements list the left submission's client alone in its own business and remove it", async () => {
       const kept = await addClient('Kept Submitting Clinic');
       const erased = await addClient('Erased Before The Key Clinic');
       await submitFor(kept);
       await submitFor(erased);
+      const elsewhere = await addClient('Erased Elsewhere Clinic', bravo);
+      await submitFor(elsewhere, bravo);
       // The earlier runbook's client-record erasure: the record goes, its submission stays.
       await deleteRecord(erased);
+      await deleteRecord(elsewhere, bravo);
       expect(await submissionsOf(erased)).toBe(1);
 
       await db.closeSessions();
@@ -130,8 +157,13 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect(await submissionsOf(kept)).toBe(0);
       expect(await submissionsOf(erased)).toBe(1);
 
-      await db.admin.execute(OWNER_REMOVES_SUBMISSIONS, [alpha, erased]);
+      const leftOver = async (): Promise<readonly unknown[]> =>
+        await asOwner(db.admin, LEFT_OVER_SUBMISSIONS, [alpha]);
+      expect(await leftOver()).toEqual([{ client_id: erased }]);
+      expect(await asOwner(db.admin, OWNER_REMOVES_SUBMISSIONS, [alpha, erased])).toHaveLength(1);
       expect(await submissionsOf(erased)).toBe(0);
+      expect(await leftOver()).toEqual([]);
+      expect(await submissionsOf(elsewhere), "another business's left submission").toBe(1);
     });
   },
 );
