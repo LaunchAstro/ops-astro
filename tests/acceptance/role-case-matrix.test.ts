@@ -510,13 +510,16 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         // member of the other business: neither reaches the grant model at all,
         // so their refusal is identity's rather than authority's. `noah` is a
         // member holding nothing, which is the one that must be
-        // `SCOPE_NOT_GRANTED`.
+        // `SCOPE_NOT_GRANTED`, except the client permission read, which hides
+        // a client outside the caller's reach even when they hold no grants.
+        const denied =
+          declaration.name === 'client.ai_permission' ? 'NOT_FOUND' : 'SCOPE_NOT_GRANTED';
         observe(
           caller.name,
           'e-no-grant',
           declaration.name,
           answer,
-          refusal(grants === undefined ? 'AUTH_NO_MEMBERSHIP' : 'SCOPE_NOT_GRANTED'),
+          refusal(grants === undefined ? 'AUTH_NO_MEMBERSHIP' : denied),
         );
         // The other half of N2, and the reason this case exists at all: a
         // refusal, never an empty list a caller would read as "nothing here".
