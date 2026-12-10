@@ -8,12 +8,18 @@
 // value is in the snapshot; a submit held open makes the answer wait, and its value is not.
 // Then four answers and a submit at once: each answer is in the snapshot exactly when its
 // change's revision is at or below the revision the submission names. An archive held open
-// makes the submit wait, and once it commits the submit is refused with nothing written. Last,
-// the application role may add a submission and never change or remove one, and the table
-// itself keeps one submission per person and operation.
+// makes the submit wait, and once it commits the submit is refused with nothing written. Two
+// submits of one operation through the envelope: the second waits on the operation lock and
+// replays the first. The table keeps one submission per person and operation, refused as a
+// conflict the envelope retries; the application role never changes or removes one.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
+import {
+  isRetryableViolation,
+  type CommandResult,
+} from '../../packages/core-commands/src/commands/register-store.ts';
 import {
   connect,
   type BusinessId,
@@ -30,6 +36,7 @@ import {
 } from '../support/fresh-database.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
 import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';
+import { holdClient, sendOwn, submitBody, submitterFor } from './brand-voice-submit-racers.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -224,7 +231,39 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saved while a subm
     expect(row?.n).toBe(0);
   });
 
-  it('the table refuses a second submission by one person under one operation', async () => {
+  it('two submits of one operation on two connections: the second waits on the operation lock, not the client row, and answers the first submission as a replay', async () => {
+    const clientId = await readyClient();
+    const { member: cara } = await submitterFor(db.app, businessId, clientId);
+    const body = submitBody(clientId);
+    const holder = await holdClient(db.appUrl, businessId, clientId);
+    let first: Promise<CommandResult> | undefined;
+    let second: Promise<CommandResult> | undefined;
+    try {
+      first = sendOwn(db.appUrl, businessId, cara, body);
+      await waitingOn(db.admin, 'transactionid', 'public.clients');
+      second = sendOwn(db.appUrl, businessId, cara, body);
+      // Before the client row a submit asks for one exclusive advisory lock: the operation's.
+      await waitingOn(db.admin, 'advisory', 'pg_advisory_xact_lock(');
+    } finally {
+      await holder.letGo();
+    }
+    const answers = await Promise.all([first, second]);
+    const ids = answers.map((answer) =>
+      answer === undefined || isCommandRefusal(answer) ? answer : answer.detail['submissionId'],
+    );
+    expect(typeof ids[0]).toBe('string');
+    expect(ids[1]).toBe(ids[0]);
+    const [row] = await db.admin.execute(
+      `select (select count(*)::int from public.questionnaire_submissions
+                where client_id = $1 and operation_id = $2) as submissions,
+              (select array_agg(outcome order by seq) from public.audit_events
+                where command = 'questionnaire.submit' and operation_id = $2) as events`,
+      [clientId, body.operationId],
+    );
+    expect(row).toStrictEqual({ submissions: 1, events: ['applied', 'replayed'] });
+  });
+
+  it('the table refuses a second submission by one person under one operation, as a conflict the envelope retries into a replay', async () => {
     const clientId = await readyClient();
     const operationId = randomUUID();
     const first = await own(
@@ -235,9 +274,10 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saved while a subm
       async (tx) => await submitVoiceQuestionnaire(tx, { clientId, actorId, operationId }),
     ).then(
       () => 'ran',
-      (error: unknown) => String((error as { code?: unknown }).code),
+      (error: unknown) => error,
     );
-    expect(again).toBe('23505');
+    expect((again as { code?: unknown }).code).toBe('23505');
+    expect(isRetryableViolation(again)).toBe(true);
   });
 
   it('the application role adds a submission and is refused changing or removing one', async () => {
