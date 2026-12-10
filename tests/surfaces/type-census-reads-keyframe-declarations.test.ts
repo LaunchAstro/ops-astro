@@ -62,3 +62,38 @@ it('does not treat unknown at-rules ending in keyframes as animations', () => {
   const result = census('@not-keyframes grow { to { font-size: 99px } }');
   expect(result.status, result.stderr).toBe(0);
 });
+
+it.each([
+  ['keyframe', '@keyframes grow { to { font-size: 99px !importan } }'],
+  ['style rule', '.text { font-size: 99px !foo }'],
+])('reports an invalid priority in a %s', (_name, css) => {
+  const result = census(css);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('invalid priority');
+});
+
+it.each([
+  ['selector', '.text[ { font-size:99px }'],
+  ['declaration', '.text { broken; font-size:99px }'],
+  ['rule', 'broken; .text { font-size:99px }'],
+])('reports a CSS parse failure in a %s', (_name, css) => {
+  const result = census(css);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('animation.css:1:');
+});
+
+it.each(['IMPORTANT', String.raw`\69mportant`])(
+  'retains an ordinary %s declaration ahead of a later scale style',
+  (priority) => {
+    const result = census(`.text { font:900 99px serif !${priority}; font:var(--type-body);
+      letter-spacing:var(--type-body-tracking); text-transform:var(--type-body-case) }`);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain('900 99px serif');
+  },
+);
+
+it('refuses a keyframe exception that names no ruling', () => {
+  const result = census('@keyframes grow { to { /* type-exception: bigger */ font-size:99px } }');
+  expect(result.status).toBe(1);
+  expect(result.stdout).toContain('exception marker names no ruling');
+});
