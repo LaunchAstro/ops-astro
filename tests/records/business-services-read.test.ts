@@ -12,20 +12,25 @@
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { DELEGATION_HEADER } from '../../packages/core-wire/src/surface.ts';
 import { enrol, grantTo } from '../commands/fixture.ts';
 import { tokenFor } from '../acceptance/cast.ts';
 import { agentPath, bearer, call, serverUrl, type Answer } from '../acceptance/world.ts';
 import {
   as,
   clientToken,
-  credential,
   harness,
   member,
   outcome,
   tiaToken,
   useClientsWorld,
 } from '../authority/c32-clients-world.ts';
-import { freshClient, standingCredential } from './client-record-world.ts';
+import {
+  credentialUpdate,
+  delegationFor,
+  freshClient,
+  standingCredential,
+} from './client-record-world.ts';
 import { makeService } from './client-services-world.ts';
 
 useClientsWorld();
@@ -121,25 +126,37 @@ describe.skipIf(serverUrl === undefined)("the business's services", () => {
   });
 
   it('a client login is refused NOT_FOUND, and an agent never reads it, by delegation or standing credential', async () => {
-    await makeService(unique('Hidden From Outsiders'));
+    const hidden = unique('Hidden From Outsiders');
+    const service = await makeService(hidden);
     const outsider = await listServices(clientToken);
     expect(outcome(outsider)).toEqual({ status: 404, code: 'NOT_FOUND' });
     expect(outsider.body['services']).toBeUndefined();
+    const client = await freshClient('Services Agent Client');
+    const live = await delegationFor(client.id, 'services_read');
+    const { api, agent: login } = harness.world;
+    const read = agentPath('alpha', '/service/list');
+    const delegated = await call(
+      api,
+      read,
+      {},
+      {
+        ...bearer(login.token),
+        [DELEGATION_HEADER]: live,
+      },
+    );
+    expect(outcome(delegated)).toEqual({ status: 403, code: 'DELEGATION_EXCLUDES_OPERATION' });
+    // A successful client write proves the standing credential signs in.
     const secret = await standingCredential();
-    for (const [name, token] of [
-      ['delegation', credential],
-      ['standing credential', secret],
-    ] as const) {
-      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
-      const agent = await call(
-        harness.world.api,
-        agentPath('alpha', '/service/list'),
-        {},
-        bearer(token),
-      );
-      expect(outcome(agent), name).toEqual({ status: 403, code: 'DELEGATION_EXCLUDES_OPERATION' });
-      expect(agent.status, name).toBeLessThan(500);
-      expect(agent.body['services'], name).toBeUndefined();
+    const wrote = await credentialUpdate(secret, client.id, client.revision, {
+      lifecycle: 'Active',
+    });
+    expect(outcome(wrote)).toEqual(OK);
+    const standing = await call(api, read, {}, bearer(secret));
+    expect(outcome(standing)).toEqual({ status: 403, code: 'DELEGATION_EXCLUDES_OPERATION' });
+    for (const answer of [outsider, delegated, standing]) {
+      expect(answer.body['services']).toBeUndefined();
+      expect(JSON.stringify(answer.body)).not.toContain(service);
+      expect(JSON.stringify(answer.body)).not.toContain(hidden);
     }
   });
 });
