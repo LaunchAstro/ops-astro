@@ -84,6 +84,9 @@ const checkDisclosure = (exposed: boolean, channel: string) => {
   expect(exposed, `${channel}: synthetic marker visibility only`).toBe(!requireClosed);
 };
 
+const waitForAdmittedTable = (stack: Awaited<ReturnType<typeof metadataStack>>) =>
+  waitUntil(async () => includes((await stack.http('anon', '/')).body, 'DefaultSyntheticMarker'));
+
 // oxlint-disable-next-line max-lines-per-function -- one disposable stack, ordered privilege boundaries
 describe('API schema metadata disclosure inventory', () => {
   let stack: Awaited<ReturnType<typeof metadataStack>>;
@@ -202,9 +205,7 @@ describe('API schema metadata disclosure inventory', () => {
       await stack.sql.unsafe(
         `grant select on metadata_probe.object_synthetic_marker to anon,authenticated,service_role; notify pgrst,'reload schema'`,
       );
-      await waitUntil(async () =>
-        includes((await stack.http('anon', '/')).body, 'DefaultSyntheticMarker'),
-      );
+      await waitForAdmittedTable(stack);
     });
     afterAll(async () => {
       await stack?.sql.unsafe(
@@ -257,5 +258,22 @@ describe('API schema metadata disclosure inventory', () => {
       );
       expect(includes(response.body, 'DefaultSyntheticMarker')).toBe(false);
     });
+    it('admitted-table readiness succeeds after the default disappears from OpenAPI', async () => {
+      await stack.sql.unsafe(
+        `alter table metadata_probe.object_synthetic_marker alter column column_synthetic_marker drop default; notify pgrst,'reload schema'`,
+      );
+      try {
+        await waitUntil(async () => {
+          const response = await stack.http('anon', '/');
+          return response.status === 200 && !includes(response.body, 'DefaultSyntheticMarker');
+        });
+        await waitForAdmittedTable(stack);
+      } finally {
+        await stack.sql.unsafe(
+          `alter table metadata_probe.object_synthetic_marker alter column column_synthetic_marker set default 'DefaultSyntheticMarker'; notify pgrst,'reload schema'`,
+        );
+        await waitForAdmittedTable(stack);
+      }
+    }, 30_000);
   });
 });
