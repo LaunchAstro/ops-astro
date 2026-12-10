@@ -28,6 +28,7 @@ import { useRenewal } from './session/use-renewal.tsx';
 import { StepUpProviders } from './records/step-up-providers.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 import { endThenSignOut } from './sign-out.ts';
+import { takePendingWrites } from './session/pending-writes.ts';
 import { PagePresenceProvider, StripPresence } from './views/presence.tsx';
 import { PageFreshnessProvider, StripFreshness } from './views/freshness.tsx';
 import { AssistantView } from './views/assistant.tsx';
@@ -112,6 +113,7 @@ export function App(props: AppProps): ReactElement {
       }),
     [props.apiOrigin, props.fetch, session],
   );
+  const clientGeneration = useMemo(() => sessionGeneration(), [client]);
   const grantKey = grantKeyOf(session);
   const bare = here.split(/[?#]/u)[0] ?? here;
   const portal = session?.portal ?? null;
@@ -126,17 +128,18 @@ export function App(props: AppProps): ReactElement {
 
   // Sign-out (C23). The tab forgets the session first, so a server that never
   // answers cannot keep it. Then, with the ended session's own client:
-  // `session.end` records it on the audit chain first (briefly waited for),
+  // pending saves drain under a deadline, then `session.end` records the departure,
   // then the API clears this sign-in's cookie and no other (S0-6c).
   const onSignOut = (): void => {
     const ended = session;
+    const writes = clientGeneration === sessionGeneration() ? takePendingWrites(client) : [];
     props.sessions.clear();
     setSession(null);
     setNotice(null);
     setSignedOut(true);
     props.navigate(pathTo('agency:sign-in'));
     if (ended === null) return;
-    void endThenSignOut(() => client.mutate('session.end', {}), props, ended);
+    void endThenSignOut(() => client.mutate('session.end', {}), props, ended, writes);
   };
 
   // The money step-up and signing in again (C59): `use-step-ups.ts`.
