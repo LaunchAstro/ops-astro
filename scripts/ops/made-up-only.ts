@@ -33,7 +33,7 @@
 // can remove it on purpose, as the owner can write the mark by hand.
 import { createHash, randomBytes } from 'node:crypto';
 import { GUARD, GUARDED, installStatements, LEDGER, STANDS } from './made-up-install.ts';
-import { anyUnvouched, installedList } from './made-up-sign-ins.ts';
+import { anyUnvouched, installedList, signInMetadataMissing } from './made-up-sign-ins.ts';
 import { viewPastTheGuard } from './made-up-live-links.ts';
 
 /** The one call this needs from the owner connection. */
@@ -178,7 +178,8 @@ async function guardSigns(admin: OwnerQuery): Promise<string[]> {
     ))
       signs.add(SIGNS[relation ?? ''] ?? RECORD);
   else signs.add(UNGUARDED);
-  if (await anyUnvouched(admin)) signs.add(UNVOUCHED_SIGN_IN);
+  if (await signInMetadataMissing(admin)) signs.add(UNGUARDED);
+  else if (await anyUnvouched(admin)) signs.add(UNVOUCHED_SIGN_IN);
   const covered = `not exists (select from (${GUARDED}) g where not exists (select from pg_trigger t
       where t.tgrelid = g.oid and t.tgname = '${GUARD}' and ${STANDS}))
     and exists (select from pg_event_trigger where evtname = '${GUARD}' and evtenabled = 'A')`;

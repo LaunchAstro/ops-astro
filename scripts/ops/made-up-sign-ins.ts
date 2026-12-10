@@ -22,6 +22,16 @@ export async function installedList(admin: OwnerQuery): Promise<string[]> {
   return rows.map((row) => row.digest);
 }
 
+/** A provenance-capable guard cannot silently lose either of its metadata tables. */
+export async function signInMetadataMissing(admin: OwnerQuery): Promise<boolean> {
+  const [row] = await admin.execute<{ missing: boolean }>(
+    `select to_regprocedure('ops_astro_made_up.pend(text)') is not null
+      and (to_regclass($1) is null or to_regclass($2) is null) as missing`,
+    [ADMITTED, UNVOUCHED],
+  );
+  return row?.missing === true;
+}
+
 /** Whether a sign-in at a listed address is still waiting for `auth:seed`'s word. */
 export async function anyUnvouched(admin: OwnerQuery): Promise<boolean> {
   if (!(await exists(admin, UNVOUCHED))) return false;
