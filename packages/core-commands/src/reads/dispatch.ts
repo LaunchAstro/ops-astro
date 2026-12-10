@@ -7,6 +7,7 @@
 // read after it, so "denied" and "not there" are answered by different code
 // paths and cannot be confused for each other.
 
+import { accessEndedSince } from '../../../core-records/src/index.ts';
 import type { TenantQuery, Session } from '../../../core-records/src/index.ts';
 import {
   isCommandRefusal,
@@ -68,7 +69,7 @@ export async function runRead(
   request: ReadRequest,
   given?: ServedRead,
 ): Promise<ReadResult | CommandRefusal> {
-  const served = given ?? (await serveUnaudited(tx, session, request));
+  const served = given ?? (await servedWhileStanding(tx, session, request));
   const outcome = served.outcome;
   const refusal = isCommandRefusal(outcome) ? outcome : undefined;
   if (refusal === undefined && !declarationOf(request.read).audited) return outcome;
@@ -85,6 +86,24 @@ export async function runRead(
     servedAt: served.servedAt ?? null,
   });
   return outcome;
+}
+
+/**
+ * A read served, then its login's ending read once more (C58): a login ended since it resolved is
+ * refused as ended, whatever the read counted, and the refusal names no record it found. Its
+ * grant checks ran read committed after resolution, so one of them may have counted a grant its
+ * person was given after the ending; this later statement sees that ending (`accessEndedSince`).
+ * `task.read`, handed in served from one snapshot that asked standing again, needs none.
+ */
+async function servedWhileStanding(
+  tx: TenantQuery,
+  session: Session,
+  request: ReadRequest,
+): Promise<ServedRead> {
+  const served = await serveUnaudited(tx, session, request);
+  const ended = await accessEndedSince(tx, session);
+  if (ended === undefined) return served;
+  return { outcome: ended, subjectRecordId: null, attempted: served.attempted };
 }
 
 /** A read admitted and served, not yet audited: `runRead` audits it when given it. */

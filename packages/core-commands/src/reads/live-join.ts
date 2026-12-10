@@ -5,7 +5,10 @@
 // external reader and never an agent, holding a live grant of some kind. It is
 // asked at the join and again on every run of the board's rule, each time in
 // its own transaction through `withSession`, so an ended session or a revoked
-// grant closes the stream rather than leaving it open.
+// grant closes the stream rather than leaving it open. Each asks the login's
+// ending once more after its grant reads (`accessEndedSince`), so a login ended
+// since it resolved is never joined or digested on grants its person was given
+// after the ending.
 //
 // Each run digests what the person reads now, the tasks (`boardReach`) and
 // the inbox (`shownInbox`), and the stream speaks only when that changed: a
@@ -13,6 +16,7 @@
 
 import { createHash } from 'node:crypto';
 import {
+  accessEndedSince,
   mapTicketCondition,
   REACH,
   readScopes,
@@ -39,7 +43,7 @@ export async function joinLiveBoard(
   const outcome = await withSession(database, businessId, presented, async (tx, session) => {
     if (!isInternalReader(session.roleKey)) return refuseNotFound();
     if ((await readCapabilities(tx, session)).grants.length === 0) return refuseNotFound();
-    return { personId: session.personId };
+    return (await accessEndedSince(tx, session)) ?? { personId: session.personId };
   });
   return isCommandRefusal(outcome) ? asCallerVisible(outcome) : outcome;
 }
@@ -60,6 +64,7 @@ export async function shownInbox(
       return refuseNotFound();
     }
     const entries = await readInbox(tx, personId, subjectsOf(session));
+    if ((await accessEndedSince(tx, session)) !== undefined) return refuseNotFound();
     return createHash('sha256').update(JSON.stringify(entries)).digest('hex');
   });
   return typeof outcome === 'string' ? outcome : undefined;
@@ -101,6 +106,7 @@ export async function boardReach(
       records,
       parties,
     ]);
+    if ((await accessEndedSince(tx, session)) !== undefined) return refuseNotFound();
     return rows[0]?.seen ?? refuseNotFound();
   });
   return typeof outcome === 'string' ? outcome : undefined;

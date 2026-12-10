@@ -21,7 +21,12 @@
 // through this one function, so arming a new one is a declaration and a case
 // rather than a fourth place to edit.
 
-import { standingOf, withSession, withStanding } from '../../../core-records/src/index.ts';
+import {
+  accessEndedSince,
+  standingOf,
+  withSession,
+  withStanding,
+} from '../../../core-records/src/index.ts';
 import type { BusinessId, Database, VerifiedSubject } from '../../../core-records/src/index.ts';
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import { asCallerVisible, isCommandRefusal, type CommandRefusal } from '../commands/refusal.ts';
@@ -112,7 +117,8 @@ export type AdmissionAt = 'door' | 'recheck';
  * For the live channel, whose checks show the person nothing (C4 live-sync 6).
  * At the `door` the login is resolved as every request's is, and its one
  * authentication attempt is recorded; a `recheck` resolves the same standing
- * and records nothing. A refused login is the one answer for every read.
+ * and records nothing. A refused login is the one answer for every read, as is one ended since it
+ * resolved, read once more after them all (`accessEndedSince`).
  */
 export async function admitReads(
   database: Database,
@@ -133,7 +139,8 @@ export async function admitReads(
           : { ...admitted, personId: session.personId },
       );
     }
-    return admissions;
+    // After every admission's grant reads: a login ended since it resolved gets the one refusal.
+    return (await accessEndedSince(tx, session)) ?? admissions;
   });
   return isCommandRefusal(outcome) ? asCallerVisible(outcome) : outcome;
 }
