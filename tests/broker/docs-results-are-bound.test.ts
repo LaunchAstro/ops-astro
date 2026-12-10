@@ -2,6 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import { beforeAll, expect, it } from 'vitest';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
+import { insertBusiness } from '../identity/fixture.ts';
+import type { BusinessId } from '../../packages/core-records/src/index.ts';
 import { docsResult } from '../../packages/core-custody/src/broker-docs.ts';
 import { CLOUD, noDatabase, s, useBrokerWorld, world } from './broker-world.ts';
 import {
@@ -118,6 +120,20 @@ live('binds every page operand, even when a receipt is otherwise this attempt’
     );
   expect(await read(seeded.pageId)).toContain('BROKER_DOCS_MARK');
   expect(await read(randomUUID())).toBeUndefined();
+});
+live('another business cannot bind a known applied receipt from this run', async () => {
+  const { work, seeded } = await readyRead();
+  const other = (await insertBusiness(s.db.app, `other-docs-${randomUUID()}`)) as BusinessId;
+  const result = await s.db.app.withBusiness(
+    other,
+    async (tx) =>
+      await docsResult(tx, String(work.picked['leaseId']), work.taskId, operationOf(work), {
+        id: 'c1',
+        name: 'docs.page',
+        args: { pageId: seeded.pageId },
+      }),
+  );
+  expect(result).toBeUndefined();
 });
 live('a revoked business Docs grant prevents a fresh bind', async () => {
   const { work, parts } = await readyRead();

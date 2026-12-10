@@ -75,4 +75,25 @@ describe('Docs tool arguments', () => {
       }),
     ).toBeUndefined();
   });
+  it('one receipt cannot answer two different model calls', () => {
+    const turn = readTurn({
+      turnOrdinal: 1,
+      tools: AGENT_TOOLS,
+      parts: [
+        { ref: 'task', taskId, revision: 1 },
+        {
+          ref: 'answer',
+          callId: 'a1',
+          text: '',
+          toolCalls: [
+            { id: 'c1', name: 'docs.page', args: { pageId } },
+            { id: 'c2', name: 'docs.page', args: { pageId } },
+          ],
+        },
+        { ref: 'docs', operationId: 'docs:attempt:1', toolCallId: 'c1' },
+        { ref: 'docs', operationId: 'docs:attempt:1', toolCallId: 'c2' },
+      ],
+    });
+    expect(turn).toBeUndefined();
+  });
 });
