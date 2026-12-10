@@ -96,3 +96,10 @@ it('a failed create carrying an id still resets the existing login without a dat
   expect(out).toContain(' exists ');
   expect(out).not.toContain(' created ');
 });
+
+it('a failed create carrying an id cannot bypass a refused password reset', () => {
+  const { status, out, written } = reseed(503, true);
+  expect({ status, written }).toEqual({ status: 1, written: false });
+  expect(out).toContain('503');
+  expect(out).not.toContain('slice-local-');
+});
