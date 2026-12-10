@@ -10,7 +10,7 @@
 
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,6 +23,8 @@ import {
 } from '../support/fresh-database.ts';
 import { TEST_ONLY_MARKER } from '../support/marker.ts';
 import { serveTestKeySetApart, type ServedKeySet } from '../support/sign-in.ts';
+import { privatePostgres, type PrivatePostgres } from '../support/private-postgres.ts';
+export { recordedOnce } from './staging-reset-record.fixture.ts';
 
 const RESET = new URL('../../scripts/ops/staging-reset.mjs', import.meta.url).pathname;
 const POOLER_AT_LOOPBACK = new URL('../support/pooler-at-loopback.mjs', import.meta.url).pathname;
@@ -39,7 +41,8 @@ export const KEY: string = `${TEST_ONLY_MARKER}-${randomBytes(16).toString('hex'
 export const OWN_PASSWORD: string = `${TEST_ONLY_MARKER}-${randomBytes(18).toString('hex')}`;
 export const RUN_PASSWORD: string = `${TEST_ONLY_MARKER}-${randomBytes(18).toString('hex')}`;
 
-export const serverUrl: string | undefined = databaseUrlFromEnvironment();
+export let serverUrl: string | undefined = databaseUrlFromEnvironment();
+let cluster: PrivatePostgres | undefined;
 /** Made by the hooks, so a file with no database makes no folder. */
 export let scratch = '';
 
@@ -213,10 +216,12 @@ export let keySet: ServedKeySet | undefined;
 export function stagingResetHooks(): void {
   if (serverUrl === undefined) return;
   beforeAll(async () => {
+    cluster = await privatePostgres(serverUrl!);
+    serverUrl = cluster.url;
     scratch = mkdtempSync(join(tmpdir(), 'staging-reset-'));
     await serveAuth();
     keySet = await serveTestKeySetApart();
-    db = await createEmptyDatabase({ part: 'reset' });
+    db = await createEmptyDatabase({ part: 'reset', serverUrl });
     await db.app.close();
     await db.admin.close();
     const server = connectAsAdmin(serverUrl ?? '', { source: 'harness' });
@@ -242,12 +247,18 @@ export function stagingResetHooks(): void {
     await plantCanary();
   }, 60_000);
 
-  afterAll(async () => {
+  afterAll(closeStagingReset);
+}
+
+async function closeStagingReset(): Promise<void> {
+  try {
     rmSync(scratch, { recursive: true, force: true });
     await keySet?.close();
-    await new Promise((resolve) => {
-      auth.close(resolve);
-    });
+    if (auth !== undefined) {
+      await new Promise((resolve) => {
+        auth.close(resolve);
+      });
+    }
     await db?.drop();
     const server = connectAsAdmin(serverUrl ?? '', { source: 'harness' });
     try {
@@ -257,7 +268,9 @@ export function stagingResetHooks(): void {
     } finally {
       await server.close();
     }
-  });
+  } finally {
+    cluster?.close();
+  }
 }
 
 /** A refusal before any connection: named, quiet, and nothing written or asked. */
@@ -277,18 +290,3 @@ export const refusedBeforeConnecting = async (
   expect(existsSync(env['OPS_ASTRO_DEPLOYMENTS'] ?? ''), 'a refusal records nothing').toBe(false);
   expect(await canaryHolds()).toBe(true);
 };
-
-/** Each run is recorded (ORCH40's reset-gate ruling), no setting's value in it. */
-export function recordedOnce(env: Record<string, string>): void {
-  const record = readFileSync(
-    join(env['OPS_ASTRO_DEPLOYMENTS'] ?? '', 'deployments.jsonl'),
-    'utf8',
-  );
-  const lines = record.trim().split('\n');
-  // A `started` line, proved before anything was emptied, then the done line (S34D).
-  expect(lines).toHaveLength(2);
-  expect(JSON.parse(lines[0] ?? '{}')).toMatchObject({ action: 'staging reset', stage: 'started' });
-  expect(JSON.parse(lines[1] ?? '{}')).toMatchObject({ action: 'staging reset' });
-  for (const [name, value] of Object.entries(env))
-    if (name !== 'OPS_ASTRO_DEPLOYMENTS') expect(record, name).not.toContain(value);
-}

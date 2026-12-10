@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The pre-ready gate's steps that run main's own checks over a tree: changed-
 // file lint, named-suite registration and behaviour test names. Each runs in
-// a detached worktree of this repository's HEAD, with one planted commit per
+// a private clone of this repository's HEAD, with one planted commit per
 // case; the git-only steps are in pre-ready-gate.test.ts.
 
 import { execFileSync, spawnSync } from 'node:child_process';
@@ -59,7 +59,14 @@ const at = (name: string) => {
 
 beforeAll(() => {
   tree = mkdtempSync(join(tmpdir(), 'pre-ready-tree-'));
-  execFileSync('git', ['-C', root, 'worktree', 'add', '-q', '--detach', tree, 'HEAD']);
+  const head = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], {
+    encoding: 'utf8',
+  }).trim();
+  execFileSync('git', ['clone', '-q', '--shared', '--no-checkout', root, tree]);
+  git('checkout', '-q', '--detach', head);
+  git('branch', '-f', 'main', head);
+  // The gate fetches main. Keep its remote and all planted refs inside this clone.
+  git('remote', 'set-url', 'origin', tree);
   symlinkSync(join(root, 'node_modules'), join(tree, 'node_modules'));
   base = git('rev-parse', 'HEAD');
   commits['clean'] = plant({
@@ -84,11 +91,7 @@ beforeAll(() => {
 
 afterAll(() => {
   if (tree === '') return;
-  // Removes the link only (never what it points at), and nothing if it was never made.
-  rmSync(join(tree, 'node_modules'), { force: true });
-  execFileSync('git', ['-C', root, 'worktree', 'remove', '--force', tree]);
-  execFileSync('git', ['-C', root, 'worktree', 'prune']);
-  spawnSync('git', ['-C', root, 'branch', '-q', '-D', BRANCH]);
+  rmSync(tree, { recursive: true, force: true });
 });
 
 it('keeps planted refs and worktree locks in a private clone', () => {

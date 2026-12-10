@@ -20,11 +20,13 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { readMigrations } from '../../packages/core-records/src/tenancy/migrate.ts';
+import { privatePostgres, type PrivatePostgres } from '../support/private-postgres.ts';
 
-const serverUrl = databaseUrlFromEnvironment();
+let serverUrl = databaseUrlFromEnvironment();
+let cluster: PrivatePostgres | undefined;
 
 if (serverUrl === undefined) {
   console.warn(
@@ -82,18 +84,31 @@ function drill(from: string, migrationsDirectory?: string, json = true, base?: s
     env: { ...process.env, DATABASE_ADMIN_URL: serverUrl },
   });
   const last = run.stdout.trim().split('\n').at(-1) ?? '';
+  const result = json && last.startsWith('{') ? (JSON.parse(last) as DrillResult) : undefined;
+  if (json) {
+    expect(
+      result,
+      `upgrade drill returned no result: status=${String(run.status)} signal=${String(run.signal)}\n` +
+        `stdout:\n${run.stdout}\nstderr:\n${run.stderr}`,
+    ).toBeDefined();
+  }
   return {
     status: run.status,
     output: run.stdout + run.stderr,
-    result: json && last.startsWith('{') ? (JSON.parse(last) as DrillResult) : undefined,
+    result,
   };
 }
 
 afterAll(() => {
   for (const directory of scratch) rmSync(directory, { recursive: true, force: true });
+  cluster?.close();
 });
 
 describe.skipIf(serverUrl === undefined)('S0-3 upgrade drill', () => {
+  beforeAll(async () => {
+    cluster = await privatePostgres(serverUrl!);
+    serverUrl = cluster.url;
+  });
   upgradeDrillCases1();
   upgradeDrillCases2();
   upgradeDrillCases3();
@@ -185,7 +200,7 @@ function upgradeDrillCases2() {
          raise exception '%', leaked;
        end $sol$`,
     );
-    const { status, output } = drill('0023', planted);
+    const { status, output } = drill('0023', planted, false);
     expect(status).toBe(1);
     expect(output).not.toContain('sol-canary-record-4');
   }, 180_000);
