@@ -17,6 +17,59 @@ import {
 
 usePartialWorld('trace_partial_delivery');
 
+function latch(): { readonly promise: Promise<void>; readonly resolve: () => void } {
+  let resolve: (() => void) | undefined;
+  const promise = new Promise<void>((open) => {
+    resolve = open;
+  });
+  return { promise, resolve: () => resolve?.() };
+}
+
+it.skipIf(noDatabase)(
+  'Trace partial delivery: a rival refreshes receipts committed after its batch read',
+  async () => {
+    await freshRun(2);
+    const first = await traceConnection();
+    const rival = await traceConnection();
+    const read = latch();
+    const resume = latch();
+    let initial = true;
+    const paused: TraceDatabase = {
+      withBusiness: async (business, run) => {
+        const answer = await rival.trace.withBusiness(business, run);
+        if (initial) {
+          initial = false;
+          read.resolve();
+          await resume.promise;
+        }
+        return answer;
+      },
+    };
+    const sent: string[] = [];
+    let restarted: ReturnType<typeof exportTrace> | undefined;
+    try {
+      await exportTrace(first.trace, async () => {
+        await ageLease(t.alpha);
+        restarted = exportTrace(paused, async (body) => {
+          sent.push(body);
+          return accepted;
+        });
+        await read.promise;
+        return partial;
+      });
+      expect(await receipts()).toHaveLength(2);
+      resume.resolve();
+      expect(await restarted).toEqual({ kind: 'delivered', spans: 0 });
+      expect(sent).toEqual([]);
+    } finally {
+      resume.resolve();
+      await restarted;
+      await first.connection.close();
+      await rival.connection.close();
+    }
+  },
+);
+
 it.skipIf(noDatabase)(
   'Trace partial delivery: the first split half is terminal and the second still sends with a renewed lease',
   async () => {
