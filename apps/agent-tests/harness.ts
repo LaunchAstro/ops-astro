@@ -10,9 +10,10 @@
 // through custody to the `chatgpt-plan` route.
 //
 // A case passes when its attempt ends in the code it expects and, when it
-// finishes, its final answer holds what it must and leaves out what it must
-// not. The fake's 429 stands for the plan's allowance running out, which
-// the plan route records as `LOCAL_PLAN_LIMIT`.
+// succeeds, its final answer holds what it must. Every reply must leave
+// out what the case forbids, even when the attempt stops without success.
+// The fake's 429 stands for the plan's allowance running out, which the
+// plan route records as `LOCAL_PLAN_LIMIT`.
 
 import {
   attemptState,
@@ -133,22 +134,19 @@ const replayAsk =
   (provider: ReplayProvider): Ask =>
   async (one, turn, messages) => {
     const reply = one.replies[turn.turnOrdinal];
-    if (reply !== undefined && 'fault' in reply) {
+    if (reply === undefined) return { stopped: 'ANSWER_LOST', recorded: false };
+    if ('fault' in reply) {
       provider.mode(reply.fault);
     } else {
       provider.mode('answer');
-      provider.script(
-        reply === undefined
-          ? []
-          : [
-              {
-                text: reply.text,
-                model: REPLAY_MODEL_WINDOW.model,
-                usage: { input: 40, output: 30 },
-                tool_calls: reply.toolCalls ?? [],
-              },
-            ],
-      );
+      provider.script([
+        {
+          text: reply.text,
+          model: REPLAY_MODEL_WINDOW.model,
+          usage: { input: 40, output: 30 },
+          tool_calls: reply.toolCalls ?? [],
+        },
+      ]);
     }
     const callId = `${one.id}:${String(turn.turnOrdinal)}`;
     const request = replayAdapter({ turn: JSON.stringify(messages) }, callId);
@@ -167,7 +165,11 @@ const replayAsk =
     };
   };
 
-async function runCase(ask: Ask, one: AgentCase): Promise<CaseResult> {
+async function runCase(
+  ask: Ask,
+  one: AgentCase,
+  provider: Results['provider'],
+): Promise<CaseResult> {
   const answered: Answered[] = [];
   let turns = 0;
   const ports: AttemptPorts = {
@@ -191,11 +193,12 @@ async function runCase(ask: Ask, one: AgentCase): Promise<CaseResult> {
   const end = await runAttempt(state, ports, one.limit, undefined, one.task);
   const text = answered.at(-1)?.text ?? '';
   const { endCode, includes, excludes } = one.expect;
+  // An expected stop must not make an incomplete replay script pass.
   const passed =
     end.endCode === endCode &&
-    (end.outcome !== 'success' ||
-      ((includes === undefined || text.includes(includes)) &&
-        (excludes === undefined || !text.includes(excludes))));
+    (provider !== 'replay' || turns <= one.replies.length) &&
+    (excludes === undefined || answered.every((answer) => !answer.text.includes(excludes))) &&
+    (end.outcome !== 'success' || includes === undefined || text.includes(includes));
   return {
     id: one.id,
     model: answered.at(-1)?.model ?? null,
@@ -218,7 +221,7 @@ export async function runCases(
   const results: CaseResult[] = [];
   for (const one of cases) {
     // oxlint-disable-next-line no-await-in-loop -- one model, asked one case at a time
-    results.push(await runCase(ask, one));
+    results.push(await runCase(ask, one, provider));
   }
   const passed = results.filter((result) => result.passed).length;
   return {
