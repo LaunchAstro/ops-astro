@@ -460,6 +460,13 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['clientId'],
   }),
   ...CLIENT_ARCHIVE_SURFACE,
+  declare('client.set_ai_permission', 'write', {
+    collection: 'questionnaire',
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['clientId'],
+  }),
+  read('client.ai_permission', 'questionnaire'),
 
   // Custody (C31). `custody:manage` for all three, never an agent (the key
   // catalogue: owner and administrators). The list is asked per row by the

@@ -8,6 +8,7 @@
 import type { Handler } from './handler-types.ts';
 import { setClientArchived } from './client-archive.ts';
 import { setClientPrivacy } from './client-privacy-write.ts';
+import { setClientAiPermission } from './client-ai-permission-write.ts';
 import { bindClientSite } from './site-bind-write.ts';
 import { updateRecord } from './record-update.ts';
 import { recordSetMainContact } from './contact-handlers.ts';
@@ -23,6 +24,7 @@ export const CLIENT_HANDLERS: {
   readonly [
     K in
       | 'client.set_privacy'
+      | 'client.set_ai_permission'
       | 'client.bind_site'
       | 'client.archive'
       | 'client.unarchive'
@@ -41,6 +43,7 @@ export const CLIENT_HANDLERS: {
   ]: Handler<K>;
 } = {
   'client.set_privacy': setClientPrivacy,
+  'client.set_ai_permission': setClientAiPermission,
   'client.bind_site': bindClientSite,
   'client.archive': setClientArchived,
   'client.unarchive': setClientArchived,
