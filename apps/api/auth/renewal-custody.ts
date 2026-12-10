@@ -20,6 +20,8 @@ import {
   isBusinessId,
   keepVerified,
   resolveLogin,
+  sessionCapEndsAt,
+  SESSION_IDLE_SECONDS,
   sessionEnded,
   type Database,
   type RenewalSealer,
@@ -233,6 +235,7 @@ export async function renewableTrade(
       renewable: true,
       expiresAt: adopted.expiresAt,
       idleEndsAt: adopted.idleEndsAt,
+      capEndsAt: sessionCapEndsAt(presented.assurance?.signedInAt),
     },
     200,
   );
@@ -254,4 +257,21 @@ export async function lateRenewableTrade(
   if (typeof presented !== 'object') return undefined;
   if (expiryOf(bearer) <= Math.floor(Date.now() / 1000)) return undefined;
   return await renewableTrade(context, options, presented, bearer, true);
+}
+
+/**
+ * The body: `{}`, or `{ inputSecondsAgo }`, how long ago the person last gave
+ * input, a whole number of seconds up to the idle limit. `null` when it is
+ * anything else; `undefined` when it reports no input.
+ */
+export function inputAgo(body: Readonly<Record<string, unknown>>): number | undefined | null {
+  const keys = Object.keys(body);
+  if (keys.length === 0) return undefined;
+  const ago = body['inputSecondsAgo'];
+  return keys.length === 1 &&
+    Number.isSafeInteger(ago) &&
+    (ago as number) >= 0 &&
+    (ago as number) <= SESSION_IDLE_SECONDS
+    ? (ago as number)
+    : null;
 }

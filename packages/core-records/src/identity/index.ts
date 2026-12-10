@@ -39,6 +39,8 @@ export {
   NO_ASSURANCE,
   SESSION_ABSOLUTE_SECONDS,
   SESSION_IDLE_SECONDS,
+  SESSION_CAP_SECONDS,
+  sessionCapEndsAt,
   SIGN_IN_CLOCK_SKEW_SECONDS,
   verifiedSubject,
   type Assurance,

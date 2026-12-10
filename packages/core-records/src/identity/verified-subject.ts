@@ -34,10 +34,23 @@ export const SESSION_ABSOLUTE_SECONDS: number = 12 * 60 * 60;
 /**
  * The idle limit of a browser session that renews while it is used (
  * the owner's ruling of 10 December 2026): 8 hours from the latest input the
- * page reported, with no absolute limit. Reads and polls are not input. The
- * migration carries it as 28800.
+ * page reported. Reads and polls are not input. The migration carries it as
+ * 28800.
  */
 export const SESSION_IDLE_SECONDS: number = 8 * 60 * 60;
+
+/**
+ * The fixed end of a browser session that renews while it is used (the
+ * owner's ruling of 10 December 2026): 7 days from the first sign-in
+ * (`Assurance.signedInAt`), however much it is used, so a copied cookie kept
+ * busy still ends. The migration carries it as 604800.
+ */
+export const SESSION_CAP_SECONDS: number = 7 * 24 * 60 * 60;
+
+/** When a renewing session's 7 days end, in whole seconds; 0 with no first sign-in time. */
+export function sessionCapEndsAt(signedInAt: number | null | undefined): number {
+  return signedInAt === null || signedInAt === undefined ? 0 : signedInAt + SESSION_CAP_SECONDS;
+}
 
 /**
  * How far ahead of this server's clock a first sign-in time may be and still

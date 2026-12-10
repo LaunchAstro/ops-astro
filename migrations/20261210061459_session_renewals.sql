@@ -43,9 +43,10 @@ grant select, insert, update, delete on ops.session_renewals to ops_astro_app;
 
 -- The session rule (20261013044500), with the renewable session's own limit:
 -- when `judge_limit`, a session the page adopted for renewal is refused once
--- 8 hours (`SESSION_IDLE_SECONDS`) have passed since its latest input, with
--- no absolute limit; every other session keeps the 12 hours from its first
--- sign-in (`SESSION_ABSOLUTE_SECONDS`). The minute of future skew and a
+-- 8 hours (`SESSION_IDLE_SECONDS`) have passed since its latest input, or 7
+-- days (`SESSION_CAP_SECONDS`) since its first sign-in, however much it is
+-- used; every other session keeps the 12 hours from its first sign-in
+-- (`SESSION_ABSOLUTE_SECONDS`). The minute of future skew and a
 -- missing first sign-in are refused either way. The rest is unchanged.
 create or replace function ops.session_refusal(
   subject text, session uuid, signed_in bigint, aal2 boolean, factor_asked boolean,
@@ -61,6 +62,7 @@ create or replace function ops.session_refusal(
         then 'AUTH_SESSION_EXPIRED'
       when judge_limit and coalesce(
              (select r.active_at + make_interval(secs => 28800) <= clock_timestamp()
+                     or extract(epoch from clock_timestamp()) - signed_in > 604800
                 from ops.session_renewals r
                where r.session_id = session and r.adopted),
              extract(epoch from clock_timestamp()) - signed_in > 43200)

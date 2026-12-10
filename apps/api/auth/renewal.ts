@@ -47,7 +47,7 @@ import {
   NO_MEMBERSHIP_FIXES,
   recordInput,
   rotate,
-  SESSION_IDLE_SECONDS,
+  sessionCapEndsAt,
   standingOf,
   type Renewal,
   type RenewalSealer,
@@ -72,6 +72,7 @@ import {
 } from '../answers.ts';
 import {
   expired,
+  inputAgo,
   expiryOf,
   sameSession,
   unknownLogin,
@@ -146,25 +147,10 @@ export function mountRenewal(api: Hono, options: RenewalRoute): void {
       const id = renewableIdOf(renewed.cookie) ?? '';
       setCookie(context, renewableCookieNameFor(id), renewed.cookie, SESSION_COOKIE_OPTIONS);
     }
-    return context.json({ ok: true, expiresAt: renewed.expiresAt, idleEndsAt: renewed.idleEndsAt });
+    const { expiresAt, idleEndsAt } = renewed;
+    const capEndsAt = sessionCapEndsAt(presented.assurance?.signedInAt);
+    return context.json({ ok: true, expiresAt, idleEndsAt, capEndsAt });
   });
-}
-
-/**
- * The body: `{}`, or `{ inputSecondsAgo }`, how long ago the person last gave
- * input, a whole number of seconds up to the idle limit. `null` when it is
- * anything else; `undefined` when it reports no input.
- */
-function inputAgo(body: Readonly<Record<string, unknown>>): number | undefined | null {
-  const keys = Object.keys(body);
-  if (keys.length === 0) return undefined;
-  const ago = body['inputSecondsAgo'];
-  return keys.length === 1 &&
-    Number.isSafeInteger(ago) &&
-    (ago as number) >= 0 &&
-    (ago as number) <= SESSION_IDLE_SECONDS
-    ? (ago as number)
-    : null;
 }
 
 /**
@@ -184,7 +170,9 @@ async function renewIn(
   if (held?.adopted !== true || held.subjectDigest !== digestOf(presented.subject)) {
     return { refused: expired() };
   }
-  if (held.idle) {
+  // Idle 8 hours, or 7 days from the first sign-in: ended for good, the provider not asked.
+  const capEndsAt = sessionCapEndsAt(presented.assurance?.signedInAt);
+  if (held.idle || (await clock(tx)) > capEndsAt) {
     await endRenewal(tx, sessionId);
     return { refused: expired() };
   }
