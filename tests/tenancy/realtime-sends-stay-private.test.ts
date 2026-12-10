@@ -54,6 +54,19 @@ describe('private Realtime sends', () => {
     expect(nonPrivateRealtimeSends(`select ${name}(1, 2, 3, true)`)).toStrictEqual([]);
   });
 
+  it.each(['send', '"send"', String.raw`U&"s!0065nd" UESCAPE '!'`])(
+    'checks an unqualified call that search_path can resolve to Realtime: %s',
+    (name) => {
+      const sql = `create function f() returns void language plpgsql
+        set search_path = pg_catalog, realtime as $$
+        begin perform ${name}('{}', 'e', 't', false); end $$;`;
+      expect(nonPrivateRealtimeSends(sql)).toHaveLength(1);
+      expect(nonPrivateRealtimeSends(sql.replace('false', 'true'))).toStrictEqual([]);
+      expect(nonPrivateRealtimeSends(`select ${name}(1, 2, 3)`)).toHaveLength(1);
+      expect(nonPrivateRealtimeSends(`select ${name}(1, 2, 3, private_flag)`)).toHaveLength(1);
+    },
+  );
+
   it('keeps nested expressions and string punctuation inside their arguments', () => {
     const payload = `jsonb_build_object('r', coalesce(revision, 0), 'text', 'a,b)')`;
     expect(
