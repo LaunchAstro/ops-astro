@@ -46,12 +46,13 @@ async function authority(
   session: Session,
   clientId: string,
 ): Promise<CommandRefusal | undefined> {
-  if (!isInternalReader(session.roleKey) || !(await isStaff(tx, session.personId))) return NO_GRANT;
+  if (!isInternalReader(session.roleKey)) return NO_GRANT;
   const subjects = subjectsOf(session);
   const asked = await checkAuthority(tx, subjects, {
     ...KEY,
     scope: { kind: 'party', id: clientId },
   });
+  if (!(await isStaff(tx, session.personId))) return NO_GRANT;
   if (asked.ok) return undefined;
   return (await heldScopes(tx, subjects, KEY)).length === 0
     ? NO_GRANT
