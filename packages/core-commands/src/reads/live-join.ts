@@ -41,9 +41,13 @@ export async function joinLiveBoard(
   presented: VerifiedSubject,
 ): Promise<{ readonly personId: string } | CommandRefusal> {
   const outcome = await withSession(database, businessId, presented, async (tx, session) => {
-    if (!isInternalReader(session.roleKey)) return refuseNotFound();
-    if ((await readCapabilities(tx, session)).grants.length === 0) return refuseNotFound();
-    return (await accessEndedSince(tx, session)) ?? { personId: session.personId };
+    const joins =
+      isInternalReader(session.roleKey) && (await readCapabilities(tx, session)).grants.length > 0;
+    // Every answer waits on the ending read again: ended since it resolved is ended, joined or not.
+    return (
+      (await accessEndedSince(tx, session)) ??
+      (joins ? { personId: session.personId } : refuseNotFound())
+    );
   });
   return isCommandRefusal(outcome) ? asCallerVisible(outcome) : outcome;
 }
