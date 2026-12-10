@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // `questionnaire.get`'s answer for the `website_onboarding` form: one client's website onboarding
-// questionnaire as it stands, in the brand voice answer's shapes.
+// questionnaire as it stands, in the brand voice answer's shapes, with the prefill offers drawn
+// from that client's own brand voice and earlier website answers.
 
 import type {
   RecordFieldChangeView,
@@ -9,6 +10,16 @@ import type {
   VoiceProgressView,
   VoiceSubmissionView,
 } from './views-client-record.ts';
+
+/** One prefill offer ("Use this"): the value `questionnaire.answer` would take as it stands. */
+export interface WebsiteOfferView {
+  readonly code: string;
+  /** Null when nothing can be filled: the offer only shows entries as written in `text`. */
+  readonly value: VoiceAnswerView | null;
+  /** What the offer reads as, an entry that could not be split shown as written. */
+  readonly text: string;
+  readonly from: readonly ('brand_voice' | 'website')[];
+}
 
 export interface WebsiteQuestionnaireGetResult {
   readonly ok: true;
@@ -31,5 +42,7 @@ export interface WebsiteQuestionnaireGetResult {
     /** The client's website submissions, newest first; none is ever copied from the voice app. */
     readonly submissions: readonly Omit<VoiceSubmissionView, 'copiedFrom' | 'copiedAt'>[];
     readonly history?: Readonly<Record<string, readonly RecordFieldChangeView[]>>;
+    /** By question code: never for a question answered now or in the latest submission. */
+    readonly offers: Readonly<Record<string, WebsiteOfferView>>;
   };
 }
