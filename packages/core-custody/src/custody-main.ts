@@ -40,6 +40,7 @@ import { unboundStore } from './object-operands.ts';
 import { METHODS, pathAllowed, templateFilled, type Extras } from './egress-routes.ts';
 import { PLAN_DESTINATION, planDispatch, planHolderOf, prepared } from './custody-plan.ts';
 import { redact, withholds } from './redaction.ts';
+import { researchEcho } from './research-echo.ts';
 import { openaiSse } from './stream-decode.ts';
 
 interface Loaded {
@@ -114,7 +115,6 @@ function sendGateOf(at: unknown, reply: (body: Message) => void) {
 }
 
 const loaded = load();
-
 /** The plan's holder, built once at start; refused settings stop custody before it serves. */
 const plan = await planHolderOf(process.env);
 if (plan === 'refused') fail('plan settings refused');
@@ -180,7 +180,6 @@ function streamingOf(
 
 /** Dispatches held after `started` until their admission says `go` or `stop` (#1508). */
 const gates = new Map<string, (go: boolean) => void>();
-
 /** Whether a gated dispatch may send: its admission's word, or no within the request's own deadline. */
 async function gateOf(id: string, deadlineMs: number): Promise<boolean> {
   return await new Promise<boolean>((resolve) => {
@@ -227,7 +226,8 @@ async function answer(
   );
   if (route !== undefined && outcome.ok) {
     const kept = keptRouteAnswer(outcome, route.fields, request.destination, request.path);
-    if (kept === undefined || withholds(kept.values, credential)) {
+    const echo = request.destination === 'brave' ? researchEcho : withholds;
+    if (kept === undefined || echo(kept.values, credential)) {
       reply({ type: 'withheld', reason: kept === undefined ? 'malformed' : 'echoed' });
       return;
     }
