@@ -12,7 +12,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
-import { as, detailOf, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { as, detailOf, harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { freshClient } from './client-record-world.ts';
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/index.ts';
 import { LINE, answer, answersOf, clientPerson, said } from './brand-voice-world.ts';
@@ -49,6 +49,7 @@ describe.skipIf(serverUrl === undefined)("a client's website onboarding answers"
     expect(detailOf(saved)).toMatchObject({
       clientId: client.id,
       form: WEBSITE,
+      version: WEBSITE_VERSION,
       questionCode: PHONE,
     });
     expect(await websiteCounts(client.id)).toEqual({ records: 1, links: 1 });
@@ -202,5 +203,62 @@ describe.skipIf(serverUrl === undefined)("a client's website onboarding answers"
     const voiceCode = await webAnswer(client.id, LINE, said('Made-up'), { token: person.token });
     expect(outcome(voiceCode)).toEqual({ status: 422, code: 'VOICE_ANSWER_REFUSED' });
     expect(await formsStored()).toEqual(before);
+  });
+  it("a website submit's audit events: the refused one names the refusal, the applied one leads to its submission's form and version, and none holds an answer", async () => {
+    const client = await freshClient('Website Audit');
+    const person = await clientPerson(client.id);
+    const canary = 'Made-up audit canary 0418';
+    expect(
+      outcome(await webAnswer(client.id, PHONE, said(canary), { token: person.token })),
+    ).toEqual(OK);
+    const short = randomUUID();
+    expect(
+      outcome(await webSubmit(client.id, { token: person.token, operationId: short })),
+    ).toEqual({
+      status: 409,
+      code: 'VOICE_NOT_READY',
+    });
+    await meetRequired(client.id, { token: person.token });
+    const met = randomUUID();
+    expect(outcome(await webSubmit(client.id, { token: person.token, operationId: met }))).toEqual(
+      OK,
+    );
+
+    const events = await harness.world.db.admin.execute<Record<string, unknown>>(
+      `select a.operation_id, a.outcome, a.refusal_code, a.subject_record_id::text as subject,
+              s.form, s.version, s.client_id::text as client
+         from public.audit_events a
+         left join public.questionnaire_submissions s
+           on s.business_id = a.business_id and s.submitted_by_actor_id = a.actor_id
+          and s.operation_id = a.operation_id
+        where a.command = 'questionnaire.submit' and a.operation_id = any($1::text[])
+        order by a.seq`,
+      [[short, met]],
+    );
+    const record = (await websiteOf(client.id, { token: person.token }))['recordId'];
+    expect(events).toEqual([
+      expect.objectContaining({
+        operation_id: short,
+        outcome: 'refused',
+        refusal_code: 'VOICE_NOT_READY',
+        form: null,
+      }),
+      expect.objectContaining({
+        operation_id: met,
+        outcome: 'applied',
+        subject: record,
+        form: WEBSITE,
+        version: WEBSITE_VERSION,
+        client: client.id,
+      }),
+    ]);
+    const held = await harness.world.db.admin.execute(
+      `select a.* from public.audit_events a
+        where a.command like 'questionnaire.%' and a.actor_id = (
+          select submitted_by_actor_id from public.questionnaire_submissions where operation_id = $1)`,
+      [met],
+    );
+    expect(held.length).toBeGreaterThan(2);
+    expect(JSON.stringify(held)).not.toContain(canary);
   });
 });
