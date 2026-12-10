@@ -59,13 +59,13 @@ export async function withSignedInApp<T>(use: (at: SignedInApp) => Promise<T>): 
   // A test timeout does not cancel its async callback. Close the resources
   // from the runner's own completion hook as well as the callback's finally.
   try {
-    onTestFinished(() => browser.close());
+    onTestCompletion(() => browser.close());
     const { app, close } = await serveApp();
-    onTestFinished(close);
+    onTestCompletion(close);
     try {
       const dir = mkdtempSync(join(tmpdir(), 'made-up-session-'));
       const remove = () => rmSync(dir, { recursive: true, force: true });
-      onTestFinished(remove);
+      onTestCompletion(remove);
       try {
         return await use({ browser, packet, app, session: madeUpSession(app, dir) });
       } finally {
@@ -76,5 +76,18 @@ export async function withSignedInApp<T>(use: (at: SignedInApp) => Promise<T>): 
     }
   } finally {
     await browser.close();
+  }
+}
+
+/** Plain Node gallery legs have no current test; their finally blocks own cleanup. */
+function onTestCompletion(close: () => void | Promise<void>): void {
+  try {
+    onTestFinished(close);
+  } catch (error) {
+    if (
+      !(error instanceof Error) ||
+      error.message !== 'Hook onTestFinished() can only be called inside a test'
+    )
+      throw error;
   }
 }
