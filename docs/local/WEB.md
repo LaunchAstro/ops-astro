@@ -478,8 +478,11 @@ under the one Mock corner label (`SourceRegion`); a real one carries no label. T
 (`screens/task/CategoryField.tsx`, CS-4.16) offers Not set and the nine of `TASK_CATEGORIES` (a stored value off
 the list stays as itself) and sends `task.set_category` with the id, or null
 for Not set, at the read revision; it is a work label only and changes no
-agent scope (R76). The Projects board draws a row's stored category by its
-label on the category chips.
+agent scope (R76). The Tasks board always offers the nine category chips with
+service icons, followed by any other stored labels from readable tasks.
+Ordinary clicks toggle several categories, matching any selected category;
+an empty category stays selected after an address reload. Category selection
+keeps the other filters and Review mode; All tasks clears the view.
 
 The route registry is the router. `SCREENS` in `apps/web/src/screen-registry.tsx`
 looks each screen up by route id and is keyed by `AuthenticatedRouteId`, so an

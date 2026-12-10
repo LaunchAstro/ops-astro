@@ -77,7 +77,9 @@ describe('REVIEW-BATCH #305 4: facet ids', () => {
   });
 
   it('two categories whose words match get two chips, each narrowing to its own rows', () => {
-    const chips = CONTEXT.presets.filter((one) => one.variant === 'cat');
+    const chips = CONTEXT.presets.filter(
+      (one) => one.variant === 'cat' && one.label.startsWith('Smith'),
+    );
     expect(chips.map((chip) => chip.id)).toStrictEqual(['cat-smith-co', 'cat-smith-co-2']);
     expect(chips.map((chip) => shown(chip.facetIds))).toStrictEqual([['a'], ['b']]);
   });

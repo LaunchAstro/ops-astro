@@ -2,11 +2,10 @@
 //
 // MP-5-12: the Projects board's viewer preset, category chips and Review
 // mode, pure. The viewer preset narrows to the signed-in person's own tasks,
-// one click away (off at load, #2347); a category chip is offered only for a
-// category some row in scope has, flagged (never counted) when a client or a
-// mention waits there; the Review mode's count is the rows waiting on the
-// viewer's decision, and opening it drops every assignee filter (P-10,
-// `gateRule`). Synthetic rows only.
+// one click away (off at load, #2347); the nine categories are always
+// offered, flagged (never counted) when a client or a mention waits there.
+// The Review mode counts rows waiting on the viewer's decision, and opening
+// it drops every assignee filter (P-10, `gateRule`). Synthetic rows only.
 
 import { describe, expect, it } from 'vitest';
 import { initialMachine, reduceBoard } from '../../packages/ui/src/board/machine.ts';
@@ -114,24 +113,47 @@ describe('MP-5-12 category chips are flagged by an unanswered client signal or o
     expect(chips.map((chip) => [chip.label, chip.uncounted, chip.flag ?? null])).toStrictEqual([
       ['Admin', true, 'A client or a mention is waiting here'],
       ['Branding', true, 'A client or a mention is waiting here'],
+      ['Content', true, null],
+      ['Dev & Integrations', true, null],
+      ['Paid Ads', true, null],
+      ['Reporting', true, null],
       ['SEO', true, null],
+      ['Videography', true, null],
+      ['Website Edits', true, null],
     ]);
     expect(chips.map((chip) => chip.facetIds)).toStrictEqual([
       ['category:"Admin"'],
       ['category:"Branding"'],
+      ['category:"Content"'],
+      ['category:"Dev & Integrations"'],
+      ['category:"Paid Ads"'],
+      ['category:"Reporting"'],
       ['category:"SEO"'],
+      ['category:"Videography"'],
+      ['category:"Website Edits"'],
     ]);
   });
 
-  it('only categories present in scope appear as chips (P-13, M-04)', () => {
-    const scoped = ROWS.filter((each) => each.category === 'SEO');
-    const labels = projectPresets(scoped, ME)
-      .filter((preset) => preset.variant === 'cat')
-      .map((preset) => preset.label);
-    expect(labels).toStrictEqual(['SEO']);
-    expect(
-      projectPresets([row('bare')], ME).filter((preset) => preset.variant === 'cat'),
-    ).toStrictEqual([]);
+  it('offers the nine even without matching tasks, and any other stored labels from the supplied rows', () => {
+    const standard = [
+      'Admin',
+      'Branding',
+      'Content',
+      'Dev & Integrations',
+      'Paid Ads',
+      'Reporting',
+      'SEO',
+      'Videography',
+      'Website Edits',
+    ];
+    const labels = (rows: readonly ProjectRow[]) =>
+      projectPresets(rows, ME)
+        .filter((preset) => preset.variant === 'cat')
+        .map((preset) => preset.label);
+    expect(labels(ROWS.filter((each) => each.category === 'SEO'))).toStrictEqual(standard);
+    expect(labels([row('bare')])).toStrictEqual(standard);
+    const own = row('own', { category: 'Own legacy work' });
+    expect(labels([own])).toStrictEqual([...standard, 'Own legacy work']);
   });
 });
 
