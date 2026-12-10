@@ -265,14 +265,9 @@ export async function admitMadeUp(
 }
 
 /**
- * The local slice's admission before its first sign-in (`db:admit`, between
- * `auth:up` and `auth:seed`): the seed's admission, with the guard admitting
- * only `signIns`, the local slice's addresses, then the mark with nothing made
- * yet, as the staging reset marks an emptied database. Any other sign-in
- * written after it is noted, so `db:seed` finds a marked database and refuses
- * one holding a sign-in the seed did not create. Every later install keeps
- * the list, so the next run also refuses an unrelated sign-in written between
- * runs. A marked database is judged and keeps its mark.
+ * Local admission before auth:seed writes its first sign-in. Install only
+ * `signIns`, then mark the database with nothing made yet. Both guard checks
+ * judge a marked database on every run, and every refresh retains the list.
  */
 export async function admitBeforeSignIns(
   admin: OwnerQuery,
