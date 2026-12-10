@@ -127,7 +127,6 @@ it('shows an unsplittable address as written without offering to fill a row', as
       definition={WEBSITE_V1}
       question={location}
       answers={{}}
-      // @ts-expect-error -- regression: the parent API permits display-only offers before this adapter does
       offer={offer}
       disabled={false}
       failure={undefined}

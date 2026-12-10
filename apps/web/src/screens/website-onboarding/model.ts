@@ -2,17 +2,10 @@
 //
 // The website screen's read contract and the handoff download, keyed by released question codes.
 
-import type {
-  VoiceAnswer,
-  VoiceAnswers,
-} from '../../../../../packages/core-records/src/voice/rules.ts';
+import type { VoiceAnswers } from '../../../../../packages/core-records/src/voice/rules.ts';
+import type { WebsiteQuestionnaireGetResult } from '../../../../../packages/core-wire/src/index.ts';
 
-export interface WebsiteOffer {
-  readonly code: string;
-  readonly value: VoiceAnswer;
-  readonly text: string;
-  readonly from: readonly ('brand_voice' | 'website')[];
-}
+export type WebsiteOffer = WebsiteQuestionnaireGetResult['questionnaire']['offers'][string];
 export interface WebsiteData {
   readonly clientId: string;
   readonly version: string;
