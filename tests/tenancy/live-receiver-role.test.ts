@@ -25,6 +25,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     provesFunctionPrivileges(() => db);
     provesRoleSeparation(() => db);
     provesInstallation(() => db);
+    refusesUnexpectedRole(() => db);
+    provesApiRoleSwitchRefused(() => db);
   },
 );
 
@@ -132,6 +134,25 @@ function provesRoleSeparation(getDb: () => RealtimeDatabase): void {
   });
 }
 
+function provesApiRoleSwitchRefused(getDb: () => RealtimeDatabase): void {
+  it.each(['authenticator', 'supabase_storage_admin'])(
+    '%s cannot switch to the receiver even with its role present',
+    async (role) => {
+      await expect(
+        getDb().admin.transaction(async (execute) => {
+          await execute(`do $$ begin
+          if not exists (select 1 from pg_roles where rolname = '${role}') then
+            create role ${role} nologin nosuperuser noinherit;
+          end if;
+        end $$`);
+          await execute(`set local session authorization ${role}`);
+          await execute('set local role ops_astro_live_receiver');
+        }),
+      ).rejects.toMatchObject({ code: '42501' });
+    },
+  );
+}
+
 function provesInstallation(getDb: () => RealtimeDatabase): void {
   it('grants installed Realtime identities explicit SET-only membership', async () => {
     await expect(
@@ -154,11 +175,16 @@ function provesInstallation(getDb: () => RealtimeDatabase): void {
         await execute('set local session authorization supabase_realtime_admin');
         await execute('set local role ops_astro_live_receiver');
         expect(await execute('select current_user as role')).toEqual([{ role: ROLE }]);
+        expect(await execute('select count(*)::int as n from realtime.messages')).toEqual([
+          { n: 0 },
+        ]);
         throw new Error('proof completed; roll back');
       }),
     ).rejects.toThrow('proof completed; roll back');
   });
+}
 
+function refusesUnexpectedRole(getDb: () => RealtimeDatabase): void {
   it.each(['login', 'inherit', 'superuser', 'bypassrls', 'createdb', 'createrole', 'replication'])(
     'refuses an existing receive role with %s',
     async (attribute) => {

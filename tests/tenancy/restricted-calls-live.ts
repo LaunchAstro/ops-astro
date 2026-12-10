@@ -151,11 +151,13 @@ function itGrantsTheReceiveCheckAlone(state: LiveState): void {
         [[...LIVE_DEFINERS.map((one) => `public.${one.signature}`), 'public.rc_live_control()']],
       );
       const may = rows.filter((row) => row.may).map((row) => `${row.fn} ${row.role}`);
-      // The control, made after the migrations, shows the hosted default is live here.
+      // The control retains PostgreSQL's PUBLIC execute default, so every role can run it.
+      // The migrated application helpers above have that default revoked.
       expect(may).toStrictEqual([
         'public.ops_live_may_receive(text) ops_astro_live_receiver',
         'public.rc_live_control() anon',
         'public.rc_live_control() authenticated',
+        'public.rc_live_control() ops_astro_live_receiver',
       ]);
     } finally {
       await db.admin.execute('drop function public.rc_live_control()');
