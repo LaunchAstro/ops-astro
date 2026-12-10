@@ -100,7 +100,9 @@ it('at a client with a folder, the screen marks it and makes nothing', async () 
   const sent: Sent[] = [];
   const page = await open(clientDocsAt(HARBOUR), { fetch: docsFetch(sent, [TREE]) });
   await settle();
-  expect(page.view.find('[aria-current="location"]')?.getAttribute('data-client-id')).toBe(HARBOUR);
+  expect(
+    (page.view.find('[aria-current="location"]') as HTMLElement | null)?.dataset['clientId'],
+  ).toBe(HARBOUR);
   expect(named(sent, 'docs.create_folder')).toHaveLength(0);
 });
 
@@ -122,7 +124,9 @@ it('at a client with no folder yet, the screen makes it once, naming the client,
   expect(opens[0]?.body).not.toHaveProperty('name');
   expect(opens[0]?.body).not.toHaveProperty('parentId');
   expect(named(sent, 'docs.tree').length).toBeGreaterThanOrEqual(2);
-  expect(page.view.find('[aria-current="location"]')?.getAttribute('data-client-id')).toBe(RIDGE);
+  expect(
+    (page.view.find('[aria-current="location"]') as HTMLElement | null)?.dataset['clientId'],
+  ).toBe(RIDGE);
   expect(page.view.find('[data-docs-note="client-folder"]')).toBeNull();
 });
 
