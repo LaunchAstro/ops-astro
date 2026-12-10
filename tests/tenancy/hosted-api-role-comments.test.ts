@@ -13,6 +13,88 @@ const CHECK = new URL(
 const TABLE = `create table public.R_note (id integer constraint R_positive check (id > 0));
   revoke all on public.R_note from public, anon, authenticated, service_role`;
 
+const REFUSED_COMMENTS = [
+  ['a short table comment', `${TABLE}; comment on table public.R_note is 'short-canary'`],
+  ['a column comment', `${TABLE}; comment on column public.R_note.id is 'short-canary'`],
+  [
+    'a constraint comment',
+    `${TABLE}; comment on constraint R_positive on public.R_note is 'short-canary'`,
+  ],
+  [
+    'a function comment',
+    `create function public.R_note() returns int language sql as 'select 1'; comment on function public.R_note() is 'short-canary'`,
+  ],
+  ['a schema comment', `comment on schema public is 'short-canary'`],
+  ['a changed approved view comment', `comment on view public.live_record_links is 'changed'`],
+  [
+    'approved text on a different object',
+    `${TABLE}; comment on table public.R_note is 'The record links that have not ended: the application''s only way to read or write links.'`,
+  ],
+  [
+    'approved text on a different overload',
+    `create function public.contact_link_set_role(uuid, integer) returns int language sql as 'select 1';
+      comment on function public.contact_link_set_role(uuid, integer) is 'Sets a live contact link''s role in the caller''s business.'`,
+  ],
+  [
+    'a declared additional API schema',
+    `create schema R_api; create table R_api.note(id int);
+      comment on table R_api.note is 'short-canary'; set local pgrst.db_schemas = 'public, R_api'`,
+  ],
+  [
+    'a stored API-schema declaration',
+    `create schema R_api; create table R_api.note(id int);
+      comment on table R_api.note is 'short-canary'; alter role anon set pgrst.db_schemas = 'public, R_api'`,
+  ],
+  [
+    'a quoted additional API schema',
+    `create schema "R api"; create table "R api".note(id int);
+      comment on table "R api".note is 'short-canary'; set local pgrst.db_schemas = 'public, "R api"'`,
+  ],
+  [
+    'an authenticator API-schema declaration',
+    `create schema R_api; create table R_api.note(id int); comment on table R_api.note is 'short-canary';
+        do $$ begin if not exists(select 1 from pg_roles where rolname='authenticator') then create role authenticator login; end if; end $$;
+        alter role authenticator set pgrst.db_schemas = 'public, R_api'`,
+  ],
+  [
+    'an authenticator database-specific declaration',
+    `create schema R_api; create table R_api.note(id int); comment on table R_api.note is 'short-canary';
+        do $$ begin if not exists(select 1 from pg_roles where rolname='authenticator') then create role authenticator login; end if;
+        execute format('alter role authenticator in database %I set pgrst.db_schemas = %L', current_database(), 'public, R_api'); end $$`,
+  ],
+  [
+    'a database API-schema declaration',
+    `create schema R_api; create table R_api.note(id int); comment on table R_api.note is 'short-canary';
+        do $$ begin execute format('alter database %I set pgrst.db_schemas = %L', current_database(), 'public, R_api'); end $$`,
+  ],
+  [
+    'a GraphQL API-role search path',
+    `create schema R_api; create table R_api.note(id int); comment on table R_api.note is 'short-canary';
+        alter role authenticated set search_path = R_api, public`,
+  ],
+  [
+    'a GraphQL user schema',
+    `create schema anon; create table anon.note(id int); comment on table anon.note is 'short-canary';
+        alter role anon set search_path = "$user", public`,
+  ],
+  [
+    'a quoted comma in an exposed schema name',
+    `create schema "R,api"; create table "R,api".note(id int); comment on table "R,api".note is 'short-canary';
+        set local pgrst.db_schemas = 'public, "R,api"'`,
+  ],
+  ['a malformed API-schema declaration', `set local pgrst.db_schemas = 'public,,broken'`],
+];
+
+const PRESERVED_COMMENTS = [
+  ['all reviewed comments', 'select 1'],
+  ['a removed approved comment', 'comment on view public.live_record_links is null'],
+  ['an uncommented new object', TABLE],
+  [
+    'a comment outside the declared API schemas',
+    `create schema R_private; create table R_private.note(id int); comment on table R_private.note is 'outside-scope'`,
+  ],
+];
+
 // eslint-disable-next-line max-lines-per-function -- one isolated hosted database's cases
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'comments on API-exposed objects',
@@ -28,51 +110,14 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     async function run(plant: string, check = readFileSync(CHECK, 'utf8')) {
       const role = `comment_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
       await db.admin.transaction(async (execute) => {
-        await execute(plant.replaceAll('R', role));
+        await execute(`create role ${role} nologin; ${plant.replaceAll('R', role)}`);
+        await execute(`set local session authorization ${role}`);
         await execute(check);
         throw new Error('the migration ran');
       });
     }
 
-    it.each([
-      ['a short table comment', `${TABLE}; comment on table public.R_note is 'short-canary'`],
-      ['a column comment', `${TABLE}; comment on column public.R_note.id is 'short-canary'`],
-      [
-        'a constraint comment',
-        `${TABLE}; comment on constraint R_positive on public.R_note is 'short-canary'`,
-      ],
-      [
-        'a function comment',
-        `create function public.R_note() returns int language sql as 'select 1'; comment on function public.R_note() is 'short-canary'`,
-      ],
-      ['a schema comment', `comment on schema public is 'short-canary'`],
-      ['a changed approved view comment', `comment on view public.live_record_links is 'changed'`],
-      [
-        'approved text on a different object',
-        `${TABLE}; comment on table public.R_note is 'The record links that have not ended: the application''s only way to read or write links.'`,
-      ],
-      [
-        'approved text on a different overload',
-        `create function public.contact_link_set_role(uuid, integer) returns int language sql as 'select 1';
-      comment on function public.contact_link_set_role(uuid, integer) is 'Sets a live contact link''s role in the caller''s business.'`,
-      ],
-      [
-        'a declared additional API schema',
-        `create schema R_api; create table R_api.note(id int);
-      comment on table R_api.note is 'short-canary'; set local pgrst.db_schemas = 'public, R_api'`,
-      ],
-      [
-        'a stored API-schema declaration',
-        `create schema R_api; create table R_api.note(id int);
-      comment on table R_api.note is 'short-canary'; alter role anon set pgrst.db_schemas = 'public, R_api'`,
-      ],
-      [
-        'a quoted additional API schema',
-        `create schema "R api"; create table "R api".note(id int);
-      comment on table "R api".note is 'short-canary'; set local pgrst.db_schemas = 'public, "R api"'`,
-      ],
-      ['a malformed API-schema declaration', `set local pgrst.db_schemas = 'public,,broken'`],
-    ])('refuses %s', async (_, plant) => {
+    it.each(REFUSED_COMMENTS)('refuses %s', async (_, plant) => {
       await expect(run(plant)).rejects.toThrow('unreviewed API-exposed comment');
     });
 
@@ -97,15 +142,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await expect(attempt).rejects.not.toThrow('short-canary');
     });
 
-    it.each([
-      ['all reviewed comments', 'select 1'],
-      ['a removed approved comment', 'comment on view public.live_record_links is null'],
-      ['an uncommented new object', TABLE],
-      [
-        'a comment outside the declared API schemas',
-        `create schema R_private; create table R_private.note(id int); comment on table R_private.note is 'outside-scope'`,
-      ],
-    ])('preserves %s', async (_, plant) => {
+    it.each(PRESERVED_COMMENTS)('preserves %s', async (_, plant) => {
       await expect(run(plant)).rejects.toThrow(/^the migration ran$/u);
     });
 
