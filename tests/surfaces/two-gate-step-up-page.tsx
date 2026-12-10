@@ -26,9 +26,9 @@ const stop = {
   awaitingSecond: null,
 };
 
-/** The fixture's task with a second proposal, on its own gate, and a budget stop. */
-function twoGateTask() {
-  const task = taskWith({ state: 'pending', expired: false });
+/** The fixture's task with a second proposal, on its own gate, and a budget stop; the first gate approved once stored. */
+function twoGateTask(approved = false) {
+  const task = taskWith({ state: approved ? 'approved' : 'pending', expired: false });
   const [first] = task.proposals;
   if (first === undefined) throw new Error('the fixture task has no proposal');
   const [version] = first.versions;
@@ -39,7 +39,13 @@ function twoGateTask() {
     versions: [{ ...version, versionId: 'v-2', gate: { ...version.gate, id: 'g-2' } }],
   };
   // The stop is on the shown attempt's own run (the read lists the newest first).
-  const shown = { ...first, versions: [{ ...version, runId: stop.runId }] };
+  const shown = {
+    ...first,
+    versions: [{ ...version, runId: stop.runId }],
+    decisions: approved
+      ? [{ decision: 'approve', decidedByPersonId: 'p-1', decidedAt: '2026-10-01T01:00:00Z' }]
+      : [],
+  };
   return { ...task, proposals: [shown, later], ledger: { envelopes: [], stops: [stop] } };
 }
 
@@ -50,17 +56,18 @@ export const done = (): Response => json({ recordId: null, revision: null, detai
 /** Each decide and top-up answered in turn, then accepted; every gate decided, top-up sent and task read is counted. */
 export function server(
   decides: readonly (() => Response | Promise<Response>)[],
-  topUps: readonly (() => Response)[] = [],
+  topUps: readonly (() => Response | Promise<Response>)[] = [],
 ) {
   const decided: string[] = [];
   let toppedUp = 0;
   let reads = 0;
+  let approved = false;
   const answer = (url: string | URL, init?: RequestInit): Response | Promise<Response> => {
     const at = String(url);
     if (at.endsWith('/person/list')) return json({ ok: true, persons: [] });
     if (at.endsWith('/task/read')) {
       reads += 1;
-      return json({ ok: true, task: twoGateTask() });
+      return json({ ok: true, task: twoGateTask(approved) });
     }
     if (at.endsWith('/task/decide')) {
       const body = JSON.parse(String(init?.body)) as { readonly gateId?: string };
@@ -81,6 +88,10 @@ export function server(
     decided,
     toppedUp: () => toppedUp,
     reads: () => reads,
+    /** The server stores the first gate's approval: every read after shows it decided. */
+    approve: () => {
+      approved = true;
+    },
     first: signIn(),
     steppedUp: signIn(),
   };
@@ -123,12 +134,18 @@ export async function refuseOtherGate(page: Mounted): Promise<void> {
 export const paneRefusal = (page: Mounted): string | null =>
   page.find('[data-section="agent"] [data-agent="refusal"]')?.textContent ?? null;
 
-/** A decide answer held until `release` is called with the response it gives. */
+/** A write's answer held until `release` gives it, or `lose` drops it on the way back. */
 export function heldAnswer() {
   let release: ((response: Response) => void) | undefined;
+  let lose: ((error: Error) => void) | undefined;
   const answer = (): Promise<Response> =>
-    new Promise((resolve) => {
+    new Promise((resolve, reject) => {
       release = resolve;
+      lose = reject;
     });
-  return { answer, release: (response: Response) => release?.(response) };
+  return {
+    answer,
+    release: (response: Response) => release?.(response),
+    lose: () => lose?.(new TypeError('the connection dropped')),
+  };
 }
