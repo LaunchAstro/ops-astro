@@ -85,8 +85,8 @@
 // mandate; any transaction writing `graduation_classes` takes the client's row
 // `for no key update` first, and work over several clients takes their rows in
 // id order.
-// A mandate writer then holds its grant rows for share (`stillManagesMandates`);
-// mandate-grant writers take no client, class or mandate row in reverse order.
+// Mandate writers also hold their grant rows for share (`stillManagesMandates`);
+// grant writers take no client, class or mandate row in reverse order.
 // Every advisory lock, the chain class included, is taken through the one
 // helper, `advisoryLock` in `core-records/src/tenancy/database.ts`.
 // `tests/runtime/cq-8-db.test.ts` records each transaction's lock statements
