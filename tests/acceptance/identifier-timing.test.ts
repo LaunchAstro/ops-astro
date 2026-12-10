@@ -659,6 +659,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       questionCode: 'q_9b3091711feb',
       value: { main: 'A timed answer', followup: '', note: '' },
     }));
+    byAda('client.ai_permission', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('client.set_ai_permission', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      enabled: false,
+    }));
     byAda('questionnaire.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
     // Bravo's client named in an alpha brand voice submit.
     byAda('questionnaire.submit', 'clientId', f.clientId, (clientId) => ({ clientId }));

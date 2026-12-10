@@ -51,6 +51,7 @@ import {
 import {
   checkAuthority,
   checkClientModelUse,
+  CLOUD_PROVIDERS,
   slotOf,
   subjectsOf,
   TASK_SPINE,
@@ -176,6 +177,7 @@ export async function offeredModels(
   for (const model of models) {
     // A model no client's setting can name is for internal work only.
     if (model.egressName === null) continue;
+    if (CLOUD_PROVIDERS.includes(model.egressName)) continue;
     // oxlint-disable-next-line no-await-in-loop -- one privacy read per model, at most two
     if ((await checkClientModelUse(tx, clientId, model.egressName)).ok) offered.push(model);
   }

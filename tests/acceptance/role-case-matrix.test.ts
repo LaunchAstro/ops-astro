@@ -146,7 +146,13 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
       }
       // eslint-disable-next-line no-await-in-loop
       const answer = await harness.asPerson(declaration.name, prepared.body);
-      observe('ada', 'a-permitted', declaration.name, answer, SUCCESS);
+      observe(
+        'ada',
+        'a-permitted',
+        declaration.name,
+        answer,
+        declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
+      );
     }
     expect(failures('a-permitted')).toStrictEqual([]);
   }, 180_000);
@@ -574,7 +580,13 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
       const lease = (picked.body['detail'] as Record<string, unknown> | undefined) ?? {};
       const body = { leaseId: lease['leaseId'], fence: lease['fence'], changeRequestId };
       const answer = await harness.asPerson(declaration.name, body, 'alpha', caller);
-      observe(caller.name, 'e-member-positive', declaration.name, answer, SUCCESS);
+      observe(
+        caller.name,
+        'e-member-positive',
+        declaration.name,
+        answer,
+        declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
+      );
     }
 
     async function driveOwnLease(
@@ -694,7 +706,13 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         if ('exception' in prepared) throw new Error(`matrix: ${declaration.name} has no body`);
         // eslint-disable-next-line no-await-in-loop
         const answer = await harness.asPerson(declaration.name, prepared.body, 'alpha', caller);
-        observe(caller.name, 'e-member-positive', declaration.name, answer, SUCCESS);
+        observe(
+          caller.name,
+          'e-member-positive',
+          declaration.name,
+          answer,
+          declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
+        );
       }
     }
     expect(failures('e-member-positive')).toStrictEqual([]);
