@@ -1,0 +1,219 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, expect, it as vitestIt } from 'vitest';
+import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import {
+  readableRecordIds,
+  readableScope,
+} from '../../packages/core-records/src/authority/readable-scope.ts';
+import { coveredScopes } from '../../packages/core-records/src/authority/covered-scopes.ts';
+import { changesSince } from '../../packages/core-records/src/tasks/changes.ts';
+import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
+import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
+import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { enrol, grantTo } from '../commands/fixture.ts';
+import { outcomeOf } from '../commands/time-world.ts';
+import {
+  clientTask,
+  clientTaskWorld,
+  personSubjects,
+  reaches,
+  scopedMember,
+  type ClientTaskWorld,
+} from './client-task-scope-world.ts';
+
+const serverUrl = databaseUrlFromEnvironment();
+const it = serverUrl === undefined ? vitestIt.skip : vitestIt;
+let w: ClientTaskWorld;
+beforeAll(async () => {
+  if (serverUrl !== undefined) w = await clientTaskWorld('clientboundaries');
+}, 180_000);
+afterAll(async () => await w?.db.drop());
+
+it('a staff actor grant reaches its client only while its actor and membership are active', async () => {
+  const member = await enrol(w.db.app, w.alpha, 'actor client reader');
+  const subjects = [{ kind: 'actor' as const, id: member.actorId }];
+  await w.db.app.withBusiness(w.alpha, async (tx) => {
+    expect(
+      (
+        await issueGrant(tx, [], {
+          subject: subjects[0]!,
+          collection: 'task',
+          action: 'read',
+          scope: { kind: 'party', id: w.client },
+          parentGrantId: null,
+          grantedByActorId: w.ada.actorId,
+        })
+      ).ok,
+    ).toBe(true);
+  });
+  expect(await reaches(w, subjects)).toBe(true);
+  await w.db.admin.execute(
+    'update public.actors set active = false, deactivated_at = now() where id = $1',
+    [member.actorId],
+  );
+  expect(await reaches(w, subjects)).toBe(false);
+});
+
+it.each(['agent', 'worker', 'group'] as const)(
+  'a %s subject cannot use a party grant as staff task access',
+  async (kind) => {
+    const id = randomUUID();
+    const subject = { kind: kind === 'group' ? ('group' as const) : ('actor' as const), id };
+    await w.db.app.withBusiness(w.alpha, async (tx) => {
+      if (kind !== 'group')
+        await tx.query('insert into public.actors (business_id, id, kind) values ($1, $2, $3)', [
+          w.alpha,
+          id,
+          kind,
+        ]);
+      expect(
+        (
+          await issueGrant(tx, [], {
+            subject,
+            collection: 'task',
+            action: 'read',
+            scope: { kind: 'party', id: w.client },
+            parentGrantId: null,
+            grantedByActorId: w.ada.actorId,
+          })
+        ).ok,
+      ).toBe(true);
+      expect(await readableScope(tx, [subject], 'task', 'read')).toEqual({
+        business: false,
+        records: [],
+      });
+    });
+    expect(await reaches(w, [subject])).toBe(false);
+  },
+);
+
+it.each(['unknown role', 'ended membership'] as const)(
+  '%s does not inherit client task access',
+  async (boundary) => {
+    const { member } = await scopedMember(w);
+    expect(await reaches(w, personSubjects(member))).toBe(true);
+    if (boundary === 'unknown role')
+      await w.db.admin.execute(
+        "update public.memberships set role_key = 'contractor' where person_id = $1",
+        [member.personId],
+      );
+    else
+      await w.db.admin.execute(
+        'update public.memberships set active = false, ended_at = now() where person_id = $1',
+        [member.personId],
+      );
+    expect(await reaches(w, personSubjects(member))).toBe(false);
+  },
+);
+
+it('a credential keeps client task reach only for its ticked read key', async () => {
+  const { member } = await scopedMember(w);
+  expect(await reaches(w, [{ kind: 'person', id: member.personId, within: ['task:read'] }])).toBe(
+    true,
+  );
+  expect(await reaches(w, [{ kind: 'person', id: member.personId, within: ['task:write'] }])).toBe(
+    false,
+  );
+});
+
+it('a trashed task and a non-task client slot cannot satisfy a party task read', async () => {
+  const { member } = await scopedMember(w);
+  const trashed = await clientTask(w, w.client);
+  await w.db.admin.execute('update public.records set deleted_at = now() where id = $1', [trashed]);
+  expect(await reaches(w, personSubjects(member), trashed)).toBe(false);
+  const [type] = await w.db.admin.execute<{ readonly id: string }>(
+    "select id from public.record_types where business_id = $1 and key <> 'task' limit 1",
+    [w.alpha],
+  );
+  if (type === undefined) throw new Error('non-task type missing');
+  const other = randomUUID();
+  await w.db.admin.execute(
+    'insert into public.records (business_id, id, record_type_id, uuid_7, created_by_actor_id) values ($1, $2, $3, $4, $5)',
+    [w.alpha, other, type.id, w.client, w.ada.actorId],
+  );
+  expect(await reaches(w, personSubjects(member), other)).toBe(false);
+  expect(
+    await w.db.app.withBusiness(
+      w.alpha,
+      async (tx) =>
+        await readableRecordIds(tx, personSubjects(member), {
+          collection: 'task',
+          action: 'read',
+          recordTypeId: type.id,
+        }),
+    ),
+  ).toEqual([]);
+});
+
+it('a foreign task with the same client slot is outside the grant business', async () => {
+  const { member } = await scopedMember(w);
+  const foreign = await w.fresh(w.bravo, w.bravoOwner, 'Foreign client marker');
+  await w.db.admin.execute('update public.records set uuid_7 = $2 where id = $1', [
+    foreign,
+    w.client,
+  ]);
+  expect(await reaches(w, personSubjects(member), foreign)).toBe(false);
+});
+
+it('named boards, attribution admission and the change feed share client task reach', async () => {
+  const { member } = await scopedMember(w);
+  const board = await executeRead(w.db.app, w.alpha, member.presented, {
+    read: 'task.board',
+    board: w.task,
+  });
+  expect(isCommandRefusal(board)).toBe(false);
+  await w.db.app.withBusiness(w.alpha, async (tx) => {
+    const scopes = await coveredScopes(tx, personSubjects(member), {
+      collection: 'task',
+      action: 'read',
+    });
+    expect(scopes.business).toBe(false);
+    expect(scopes.records).toContain(w.task);
+    const changes = await changesSince(tx, personSubjects(member), '0');
+    expect(changes).not.toBe('POINT_INVALID');
+    if (changes === 'POINT_INVALID') throw new Error('valid point refused');
+    expect(changes.changes.map((row) => row.id)).toContain(w.task);
+  });
+});
+
+it('a task moved to another client leaves the board and refuses timing on its next call', async () => {
+  const { member } = await scopedMember(w);
+  const task = await clientTask(w, w.client);
+  expect(await reaches(w, personSubjects(member), task)).toBe(true);
+  const [row] = await w.db.admin.execute<{ readonly revision: number }>(
+    'select revision from public.records where id = $1',
+    [task],
+  );
+  const moved = await w.as(w.alpha, w.ada, {
+    command: 'task.set_party',
+    recordId: task,
+    expectedRevision: row?.revision,
+    fields: { client: w.other },
+  });
+  expect(outcomeOf(moved)).toEqual({ applied: true });
+  expect(outcomeOf(await w.as(w.alpha, member, { command: 'time.start', taskId: task }))).toEqual({
+    code: 'NOT_FOUND',
+    names: [],
+  });
+  const board = await executeRead(w.db.app, w.alpha, member.presented, {
+    read: 'task.board',
+    board: null,
+  });
+  expect(JSON.stringify(board)).not.toContain(task);
+});
+
+it('access ended before a timer start prevents the write', async () => {
+  const { member } = await scopedMember(w);
+  await w.db.app.withBusiness(
+    w.alpha,
+    async (tx) => await grantTo(tx, w.ada, 'manage', undefined, false, 'access'),
+  );
+  const ended = await w.as(w.alpha, w.ada, { command: 'access.end', personId: member.personId });
+  expect(outcomeOf(ended)).toEqual({ applied: true });
+  const before = await w.entries(w.task);
+  expect(
+    isCommandRefusal(await w.as(w.alpha, member, { command: 'time.start', taskId: w.task })),
+  ).toBe(true);
+  expect(await w.entries(w.task)).toEqual(before);
+});
