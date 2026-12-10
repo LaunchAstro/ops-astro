@@ -36,6 +36,13 @@ describe.skipIf(serverUrl === undefined)('MP-6-2 run reach at pickup', () => {
   beforeAll(async () => {
     world = await createWorld('mp62reach');
     ada = signed(world.ada);
+    // These cases isolate task/run reach; the shared admin cast also holds Docs.
+    await world.db.admin.execute(
+      `update public.grants set revoked_at = clock_timestamp()
+       where business_id = $1 and subject_kind = 'person' and subject_id = $2
+         and collection = 'docs'`,
+      [world.alpha, ada.personId],
+    );
   }, 120_000);
 
   afterAll(async () => await world?.close());
