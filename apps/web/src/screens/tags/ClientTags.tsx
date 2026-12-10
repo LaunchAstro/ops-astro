@@ -2,7 +2,7 @@
 //
 // A CLIENT'S TAGS: the tags the client carries, as
 // `record.get` lists them, each a chip whose × removes it (`record.unlink`),
-// and one type-ahead box. Focus reads the business's client tags once
+// and one type-ahead box. Mount reads the business's client tags
 // (`client_tag.list`, never the task tags) and opens the menu; typing
 // filters it, whatever its case, and sends nothing; ↑ and ↓ move the marked
 // row and Enter or a press chooses it. A tag the business has goes on by its
@@ -16,7 +16,15 @@
 // tag list again. An archived client's tags read and offer no control. The
 // menu's Escape is the menu's, so the panel around it stays open.
 
-import { useState, type KeyboardEvent, type ReactElement } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
+import { ClientTagManager } from './ClientTagManager.tsx';
 import { Chip } from '@launchastro/ui';
 import type {
   ClientTagListResult,
@@ -38,6 +46,7 @@ export function clientTagRows(
   business: readonly RecordTagView[],
   carried: readonly RecordTagView[],
   typed: string,
+  canManage = true,
 ): readonly Row[] {
   const name = typed.trim();
   const wanted = name.toLowerCase();
@@ -46,19 +55,37 @@ export function clientTagRows(
     .filter((tag) => !onClient.has(tag.recordId) && tag.name.toLowerCase().includes(wanted))
     .map((tag) => ({ kind: 'tag', tag }));
   const held = [...business, ...carried].some((tag) => tag.name.toLowerCase() === wanted);
-  if (name !== '' && !held) rows.push({ kind: 'new', name });
+  if (canManage && name !== '' && !held) rows.push({ kind: 'new', name });
   return rows;
 }
 
-/** The business's client tags, read on the first focus and again after each change. */
+/** The business's client tags and management authority, read on mount and after each change. */
 function useBusinessTags(client: OperationsClient) {
-  const [tags, setTags] = useState<readonly RecordTagView[] | null>(null);
-  const load = async (): Promise<void> => {
-    if (tags !== null) return;
+  const [held, setHeld] = useState<{
+    readonly client: OperationsClient;
+    readonly value: ClientTagListResult;
+  } | null>(null);
+  const request = useRef(0);
+  const load = useCallback(async (): Promise<void> => {
+    const sequence = ++request.current;
     const answer = await client.read<ClientTagListResult>('client_tag.list', {});
-    setTags(isRefusal(answer) || isUnavailable(answer) ? [] : answer.value.tags);
-  };
-  return { tags, load, forget: () => setTags(null) };
+    if (sequence !== request.current) return;
+    setHeld({
+      client,
+      value:
+        isRefusal(answer) || isUnavailable(answer)
+          ? { ok: true, tags: [], canManage: false }
+          : answer.value,
+    });
+  }, [client]);
+  useEffect(() => {
+    void load();
+    return () => {
+      request.current += 1;
+    };
+  }, [load]);
+  const value = held?.client === client ? held.value : null;
+  return { tags: value?.tags ?? null, canManage: value?.canManage === true, load };
 }
 
 interface Menu {
@@ -112,7 +139,7 @@ function useTagBox(props: ClientTagsProps) {
   };
   const changed = (): void => {
     type('');
-    business.forget();
+    void business.load();
     props.onChanged();
   };
   const choose = (row: Row): void => {
@@ -128,14 +155,16 @@ function useTagBox(props: ClientTagsProps) {
     write.send('record.unlink', { recordId: clientId, tagRecordId: tag.recordId }, changed);
   };
   const rows =
-    open && business.tags !== null ? clientTagRows(business.tags, props.tags, typed) : [];
+    open && business.tags !== null
+      ? clientTagRows(business.tags, props.tags, typed, business.canManage)
+      : [];
   const menu: Menu = { open, rows, marked, mark, choose, close: () => setOpen(false) };
   /** Opens the menu, reading the business's client tags the first time. */
   const show = (): void => {
     setOpen(true);
-    void business.load();
+    if (business.tags === null) void business.load();
   };
-  return { write, typed, type, show, menu, remove };
+  return { write, typed, type, show, menu, remove, business, changed };
 }
 
 export function ClientTags(props: ClientTagsProps): ReactElement {
@@ -160,6 +189,7 @@ export function ClientTags(props: ClientTagsProps): ReactElement {
 function EditableTags(props: ClientTagsProps): ReactElement {
   const box = useTagBox(props);
   const { busy, because } = box.write;
+  const [managing, setManaging] = useState(false);
   return (
     <section className="tf__tags" aria-label="Tags" data-client-tags>
       <h3 className="card__title">Tags</h3>
@@ -197,6 +227,27 @@ function EditableTags(props: ClientTagsProps): ReactElement {
           />
         ))}
       </div>
+      {box.business.canManage ? (
+        <>
+          <button
+            type="button"
+            className="btn"
+            data-manage-client-tags
+            aria-expanded={managing}
+            disabled={busy}
+            onClick={() => setManaging(!managing)}
+          >
+            Manage tags
+          </button>
+          {managing ? (
+            <ClientTagManager
+              tags={box.business.tags ?? []}
+              write={box.write}
+              onChanged={box.changed}
+            />
+          ) : null}
+        </>
+      ) : null}
       {because === null ? null : (
         <p className="field__error" role="alert">
           {because}
