@@ -20,6 +20,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
+import { expect } from 'vitest';
 import { createFreshDatabase, type FreshDatabase } from '../support/fresh-database.ts';
 import { serverUrl } from './staging-no-production-data.fixture.ts';
 
@@ -231,6 +232,11 @@ export async function startAsDocumented(
 
 export const failed = (ran: readonly Ran[]): Ran | undefined =>
   ran.find((step) => step.status !== 0);
+
+/** The startup assertion shared by the documented-order and owner proofs. */
+export function expectSuccessfulSteps(ran: readonly Ran[]): void {
+  expect(failed(ran)?.out ?? '').toBe('');
+}
 
 export const keys = async (w: World): Promise<string[]> =>
   (
