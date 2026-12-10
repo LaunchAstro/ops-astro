@@ -17,6 +17,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { SYSTEM_OWNED_FIELDS } from '../../packages/core-commands/src/commands/prepare.ts';
 import { UNKEPT_ATTEMPTS } from '../../packages/core-commands/src/commands/payload.ts';
+import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { grantTo } from '../commands/fixture.ts';
 import {
@@ -149,9 +150,17 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
     const audit = await lastAudit(harness);
     const attempt = declarationFor(cell.operation).kind !== 'read';
     expectUnchanged(before, after, audit, { operation: cell.operation, code, attempt });
+    // A client-data command's refused row keeps no value the attempt carried, wherever it sat.
+    const namesOnly = attempt && classOf(COMMAND_EFFECTS[cell.operation]) === 'client-data';
+    if (namesOnly && typeof value === 'string') expect(JSON.stringify(audit)).not.toContain(value);
     if (inject(body, value)[cell.key] !== undefined) {
-      // A secret and a voice app copy keep no attempted values in their refusals.
-      const kept = UNKEPT_ATTEMPTS.has(cell.operation) ? null : { [cell.key]: value };
+      // A secret and a voice app copy keep nothing of the attempt. A client-data command keeps
+      // the field's name and never its value; any other command, and every read, keeps both.
+      const kept = UNKEPT_ATTEMPTS.has(cell.operation)
+        ? null
+        : namesOnly
+          ? { keys: [cell.key] }
+          : { [cell.key]: value };
       expect(audit['attempted']).toStrictEqual(kept);
     }
 

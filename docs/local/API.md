@@ -693,8 +693,9 @@ with any value, `accepted` included, is `TRANSITION_PROTECTED` 422 naming
 `intake_state=task.triage`; `source` is `SOURCE_SPOOFED` 403. On `task.create`
 both are `SOURCE_SPOOFED` (`SPOOFABLE_ON_CREATE`, `SPOOFABLE_ON_UPDATE` and
 `refuseSpoof`, called from `createTask` and `updateTask` in
-`commands/tasks-write.ts`). Either answer writes nothing, and the attempted
-value goes to the audit row only. By root ruling, the transaction contract's
+`commands/tasks-write.ts`). Either answer writes nothing. The audit row keeps
+the field's name alone, as for every client-data command, and never the value.
+By root ruling, the transaction contract's
 T1-N3 and contract-ledger row D03 take precedence here over the older
 minimum-contract 6.1 wording, which answered `SOURCE_SPOOFED` to
 `intake_state: accepted` on any write.
@@ -1121,8 +1122,9 @@ field. It is the agent actor of the session. A caller who sends it, under either
 spelling, is refused `FIELD_NOT_WRITABLE` naming `successor.proposedByActorId`,
 on both entries, with the fix "The successor is recorded as proposed by the
 actor of your session, …" (`successor.ts`).
-The attempted value goes to the audit row and never to the response, as with
-every other system-owned field. The result carries four handles,
+The audit row keeps the attempt as with every other system-owned field (the
+field's name alone for a client-data command), and the response never holds the
+value. The result carries four handles,
 `successorVersionId`, `successorGateId`, `successorRunId` and `successorStepId`,
 all four null together when no successor was asked for.
 
@@ -1263,8 +1265,10 @@ authority.** A `reservationId` that is not a string is `COMMAND_BODY_INVALID`
 422, naming the keys, with nothing written (D06). `business_id`, `actor_id`,
 `person_id`, `created_at`, `updated_at`, `revision`, `source`, `author` and
 their camel-case spellings are all derived by the server, and the check is in
-`prepareCommand`, which every command goes through. The attempted values go to
-the audit event and never to the response.
+`prepareCommand`, which every command goes through. The response never holds
+the attempted values. The audit event keeps them only for a command that is not
+`client-data`; a client-data command's event keeps the field names alone, as
+`{ keys: [...] }`, since a value sent to it may be a client's own text.
 
 A text field value holding a NUL or an unpaired surrogate, and a json field
 value holding either in any string or key, is refused `FIELD_VALUE_INVALID`
@@ -2617,8 +2621,8 @@ whatever their letter case, because `namedTaskId` lower-cases a uuid
 **The request's shape is checked before authority** (`parseOperands`, called
 from `runAgentCommand` before `authorise`). A system-owned field
 (`SYSTEM_OWNED_FIELDS` in `commands/prepare.ts`) is refused
-`FIELD_NOT_WRITABLE` 422 naming the keys, and the attempted values go to the
-audit row only (D06). `leaseSeconds` on a pickup or heartbeat, when present,
+`FIELD_NOT_WRITABLE` 422 naming the keys (D06). The audit row keeps the
+attempt, by name alone for a client-data command, and the response never does. `leaseSeconds` on a pickup or heartbeat, when present,
 must be a positive whole number, and `report` on a handback, when present, must
 be an object. Any other present value, `null` included, is
 `FIELD_VALUE_INVALID` 422. Leave either out to take the default. A `report` or a

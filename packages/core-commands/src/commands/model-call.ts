@@ -52,6 +52,7 @@ import type { AgentRequest } from './agent-call.ts';
 import { executeAgentOperation } from './agent-envelope.ts';
 import { modelCallRow } from './agent-operations.ts';
 import { writeAuditEvent } from './audit.ts';
+import { keptRefusedDetail } from './payload.ts';
 import { refused, refusedRetaining, type Refused } from './outcome.ts';
 import { taskHandoff } from './task-carriage.ts';
 import { isCommandRefusal } from './refusal.ts';
@@ -175,7 +176,7 @@ export function auditAs(actorId: string): Broker['audit'] {
       outcome: note.outcome,
       refusalCode: note.refusalCode,
       payloadDigest: payloadDigest(note.detail),
-      attempted: note.outcome === 'refused' ? note.detail : null,
+      attempted: note.outcome === 'refused' ? keptRefusedDetail(note.detail) : null,
     });
   };
 }

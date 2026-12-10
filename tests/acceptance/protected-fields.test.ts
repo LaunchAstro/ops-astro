@@ -53,6 +53,7 @@ import { createCli } from '../../apps/cli/client.ts';
 import { isRefusal, OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { submitEdit } from '../../apps/web/src/records/submit.ts';
 import { statusOf, type RefusalCode } from '../../packages/core-records/src/register.ts';
+import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts';
 import { bearer, call, createWorld, personPath, serverUrl } from './world.ts';
 import type { Answer, World } from './world.ts';
 import { asBrowser } from '../support/sign-in.ts';
@@ -270,6 +271,22 @@ describe.skipIf(serverUrl === undefined)('a protected field is protected on ever
     SURFACES.map((surface) => ({ key, surface })),
   );
 
+  /**
+   * The audit keeps the attempt by class. `task.update` writes a client's rows, so its refused
+   * row names the field and never holds the value: a value sent to a client-data command may
+   * be a client's own text, and the audit chain outlives the record.
+   */
+  async function expectAuditKeepsTheNameAlone(key: string, value: unknown): Promise<void> {
+    expect(classOf(COMMAND_EFFECTS['task.update'])).toBe('client-data');
+    const [audit] = await world.db.admin.execute<{ readonly attempted: unknown }>(
+      `select attempted from public.audit_events
+        where business_id = $1 and outcome = 'refused' order by seq desc limit 1`,
+      [world.alpha],
+    );
+    expect(audit?.attempted).toStrictEqual({ keys: [key] });
+    if (typeof value === 'string') expect(JSON.stringify(audit)).not.toContain(value);
+  }
+
   // Timeout only (TEST-TIMEOUTS): this case ran past the 5 s default while the
   // machine was busy and passes alone; the assertions are unchanged.
   it.each(CASES)(
@@ -288,7 +305,7 @@ describe.skipIf(serverUrl === undefined)('a protected field is protected on ever
       if (status !== undefined) expect(status).toBe(statusOf(expectedCode(field)));
       expect(code).toBe(expectedCode(field));
       expect(names).toStrictEqual(expectedNames(field));
-      // The attempted value goes to the audit, never to the response. A refusal
+      // The attempt goes to the audit, never to the response. A refusal
       // that echoes the value back has handed the caller a receipt for a write
       // that did not happen. The general form of that is the shape: the wire
       // refusal is four keys and there is no fifth for a value to ride out in.
@@ -304,6 +321,8 @@ describe.skipIf(serverUrl === undefined)('a protected field is protected on ever
       // `refused: true` makes "does the body contain it" unfalsifiable for that
       // field. A check that cannot fail is not evidence, so it is not claimed.
       if (typeof value === 'string') expect(JSON.stringify(body)).not.toContain(value);
+
+      await expectAuditKeepsTheNameAlone(test.key, value);
 
       // And now the only question that matters. The stored `data`, the projected
       // slot and the revision are all read from the row itself, because a server
