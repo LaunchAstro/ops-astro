@@ -23,33 +23,45 @@ async function setup() {
   return w;
 }
 
-test.each(['trigger', 'publication', 'disabled guard', 'rule'] as const)(
-  'refuses an unexpected %s without changing rows',
-  async (kind) => {
-    const { db, owner } = await setup();
-    if (kind === 'trigger')
-      await db.admin.execute(
-        'create trigger extra_evidence before update on operations for each row execute function public.refuse_append_only()',
-      );
-    if (kind === 'rule')
-      await db.admin.execute(
-        'create rule extra_copy as on update to operations do also notify secret_digest_fixture',
-      );
-    if (kind === 'publication')
-      await db.admin.execute('create publication secret_digest_copy for table public.operations');
-    if (kind === 'disabled guard')
-      await db.admin.execute(
-        'alter table public.operations disable trigger operations_append_only',
-      );
-    const before = await snapshot(db);
-    const initialGuards = await guards(db);
-    await expect(migrateSecretDigests(owner, keys, CUTOFF)).rejects.toThrow(
-      'SECRET_DIGEST_MIGRATION_REFUSED',
+test.each([
+  'trigger',
+  'publication',
+  'disabled guard',
+  'rule',
+  'inheritance child',
+  'inheritance parent',
+  'partition',
+] as const)('refuses an unexpected %s without changing rows', async (kind) => {
+  const { db, owner } = await setup();
+  if (kind === 'trigger')
+    await db.admin.execute(
+      'create trigger extra_evidence before update on operations for each row execute function public.refuse_append_only()',
     );
-    expect(await snapshot(db)).toEqual(before);
-    expect(await guards(db)).toEqual(initialGuards);
-  },
-);
+  if (kind === 'rule')
+    await db.admin.execute(
+      'create rule extra_copy as on update to operations do also notify secret_digest_fixture',
+    );
+  if (kind === 'publication')
+    await db.admin.execute('create publication secret_digest_copy for table public.operations');
+  if (kind === 'disabled guard')
+    await db.admin.execute('alter table public.operations disable trigger operations_append_only');
+  if (kind === 'inheritance child')
+    await db.admin.execute(`create table public.ops_parent (like public.operations);
+        alter table public.operations inherit public.ops_parent`);
+  if (kind === 'inheritance parent')
+    await db.admin.execute('create table public.ops_child () inherits (public.operations)');
+  if (kind === 'partition')
+    await db.admin.execute(`create table public.ops_parent
+        (like public.operations including constraints) partition by list (command);
+        alter table public.ops_parent attach partition public.operations default`);
+  const before = await snapshot(db);
+  const initialGuards = await guards(db);
+  await expect(migrateSecretDigests(owner, keys, CUTOFF)).rejects.toThrow(
+    'SECRET_DIGEST_MIGRATION_REFUSED',
+  );
+  expect(await snapshot(db)).toEqual(before);
+  expect(await guards(db)).toEqual(initialGuards);
+});
 
 test('rolls back a mid-write error and sends no original digest as a parameter', async () => {
   const { db, owner, plain, keyed } = await setup();
