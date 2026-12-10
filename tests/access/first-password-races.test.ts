@@ -288,7 +288,7 @@ describe.skipIf(noDatabase)('the first-password link under concurrency', () => {
     expect(askedFor(team.subject)).toStrictEqual([]);
   });
 
-  it('Sol proof, criterion 6: asks the provider nothing when an ending commits after the spend and before custody sends', async () => {
+  it('asks the provider nothing when an ending commits after the spend and before custody sends', async () => {
     const worker = await drained();
     const { team, token } = await mailedTeammate(worker);
     onDispatch(async (admit) => {
