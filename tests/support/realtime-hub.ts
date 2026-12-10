@@ -4,7 +4,7 @@
 // database and its shim (`realtime-shim.sql`), for the carriage cases.
 //
 // * A join is admitted by the receive policies the migrations write on
-//   `realtime.messages`, asked as the `authenticated` role with the
+//   `realtime.messages`, asked as the token's receive role with the
 //   subscriber's claims set: a probe message read back under row security,
 //   as Realtime asks. Carriage claims get GoTrue's sign-in time filled in
 //   unless `asGiven`; a token the API minted (#1277) is judged as given.
@@ -78,7 +78,7 @@ const JUDGED = 'judged';
 
 /**
  * The receive policies' answer for `topic`, asked as Realtime asks it: a message on the
- * topic, then read back as `authenticated` with the claims and topic set, and rolled back.
+ * topic, then read back as the token's receive role with the claims and topic set, and rolled back.
  * Every policy on `realtime.messages` judges, so carriage and live topics share one judge.
  */
 async function judged(sql: postgres.Sql, topic: string, claims: Claims): Promise<boolean> {
@@ -88,7 +88,11 @@ async function judged(sql: postgres.Sql, topic: string, claims: Claims): Promise
       const [probe] = await tx<{ id: string }[]>`
         insert into realtime.messages (topic, extension, event, payload, private)
         values (${topic}, 'broadcast', 'probe', '{}'::jsonb, true) returning id`;
-      await tx`set local role authenticated`;
+      if (claims['role'] === 'ops_astro_live_receiver') {
+        await tx`set local role ops_astro_live_receiver`;
+      } else {
+        await tx`set local role authenticated`;
+      }
       await tx`select set_config('request.jwt.claims', ${JSON.stringify(claims)}, true)`;
       await tx`select set_config('realtime.topic', ${topic}, true)`;
       const rows = await tx`select 1 from realtime.messages where id = ${probe?.id ?? null}`;

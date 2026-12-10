@@ -111,6 +111,7 @@ it.each([
   ['GOTRUE_URL', 'http://signin.example.test/auth/v1'],
   ['SUPABASE_REALTIME_URL', 'wss://live.example.test/realtime/v1#'],
   ['SUPABASE_REALTIME_URL', 'wss://*.example.test/realtime/v1'],
+  ['SUPABASE_REALTIME_URL', 'wss://live.example.test;connect-src/realtime/v1'],
   ['SUPABASE_REALTIME_URL', 'wss://live.example.test/realtime/v1\nprivate-marker'],
 ])('refuses malformed %s without reflecting its value', (name, value) => {
   const answer = page('/', 'GET', { ...settings, [name]: value });

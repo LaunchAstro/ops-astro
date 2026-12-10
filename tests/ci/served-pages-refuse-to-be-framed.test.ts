@@ -63,38 +63,35 @@ async function expectPagesRefused(): Promise<void> {
   });
 }
 
+async function expectHostedPagesRefused(): Promise<void> {
+  const dist = join(scratch, 'dist');
+  mkdirSync(dist);
+  writeFileSync(join(dist, 'index.html'), '<!doctype html>');
+  writeFileSync(join(dist, 'build.json'), JSON.stringify({ build: 'abcdef012345' }));
+  const out = join(scratch, 'out');
+  await release({ dist, out });
+  const { routes } = JSON.parse(readFileSync(join(out, 'config.json'), 'utf8')) as {
+    routes: Route[];
+  };
+  const entry = (await import(pathToFileURL(join(out, 'functions/page.func/index.mjs')).href)) as {
+    pageHandler: (html: string, settings: Record<string, string>) => (request: Request) => Response;
+  };
+  const handle = entry.pageHandler(
+    readFileSync(join(out, 'functions/page.func/index.html'), 'utf8'),
+    {
+      GOTRUE_URL: 'https://signin.example.test/auth/v1',
+    },
+  );
+  for (const page of [...PAGES, '/index.html']) {
+    expect(routedHeaders(routes, page).has('content-security-policy')).toBe(false);
+    const answer = handle(new Request(`https://ops.example.test${page}`));
+    expect(answer.headers.get('content-security-policy')).toContain(REFUSED.policy);
+    expect(answer.headers.get('x-frame-options')).toBe(REFUSED.frameOptions);
+  }
+}
+
 describe('served pages refuse to be framed by another site', () => {
-  it('the hosted build output sends both headers on every page', async () => {
-    const dist = join(scratch, 'dist');
-    mkdirSync(dist);
-    writeFileSync(join(dist, 'index.html'), '<!doctype html>');
-    writeFileSync(join(dist, 'build.json'), JSON.stringify({ build: 'abcdef012345' }));
-    const out = join(scratch, 'out');
-    await release({ dist, out });
-    const { routes } = JSON.parse(readFileSync(join(out, 'config.json'), 'utf8')) as {
-      routes: Route[];
-    };
-    const entry = (await import(
-      pathToFileURL(join(out, 'functions/page.func/index.mjs')).href
-    )) as {
-      pageHandler: (
-        html: string,
-        settings: Record<string, string>,
-      ) => (request: Request) => Response;
-    };
-    const handle = entry.pageHandler(
-      readFileSync(join(out, 'functions/page.func/index.html'), 'utf8'),
-      {
-        GOTRUE_URL: 'https://signin.example.test/auth/v1',
-      },
-    );
-    for (const page of [...PAGES, '/index.html']) {
-      expect(routedHeaders(routes, page).has('content-security-policy')).toBe(false);
-      const answer = handle(new Request(`https://ops.example.test${page}`));
-      expect(answer.headers.get('content-security-policy')).toContain(REFUSED.policy);
-      expect(answer.headers.get('x-frame-options')).toBe(REFUSED.frameOptions);
-    }
-  }, 120_000);
+  it('the hosted build output sends both headers on every page', expectHostedPagesRefused, 120_000);
 
   it('the dev server sends both headers on every page', async () => {
     const server = await createServer({

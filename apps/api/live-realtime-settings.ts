@@ -46,7 +46,7 @@ const B64URL = /^[A-Za-z0-9_-]+$/u;
  * credentials, query or fragment, not even an empty `?` or `#`.
  */
 export function isRealtimeUrl(raw: string): boolean {
-  if (raw.includes('?') || raw.includes('#')) return false;
+  if (/[\s;?#]/u.test(raw)) return false;
   let url: URL;
   try {
     url = new URL(raw);
