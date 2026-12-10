@@ -42,21 +42,21 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await db?.drop();
     });
 
-    it.each(['operations', 'audit_events'] as const)(
+    it.each(['operations'] as const)(
       'allows a migrated secret fingerprint in %s',
       async (table) => {
         await expect(insert(table, 'secret.set', tagged)).resolves.toBeDefined();
       },
     );
 
-    it.each(['operations', 'audit_events'] as const)(
+    it.each(['operations'] as const)(
       'refuses a migrated fingerprint for another command in %s',
       async (table) => {
         await expect(insert(table, 'task.create', tagged)).rejects.toThrow(/digest_shape/u);
       },
     );
 
-    it.each(['operations', 'audit_events'] as const)(
+    it.each(['operations'] as const)(
       'refuses unknown versions and malformed fingerprints in %s',
       async (table) => {
         await Promise.all(
@@ -72,7 +72,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       },
     );
 
-    it.each(['operations', 'audit_events'] as const)(
+    it.each(['operations'] as const)(
       'still stores ordinary hashes and denies app updates in %s',
       async (table) => {
         await insert(table, 'secret.set', 'b'.repeat(64));

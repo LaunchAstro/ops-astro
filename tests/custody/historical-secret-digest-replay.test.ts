@@ -86,6 +86,20 @@ describe('replaying a historical secret digest after its offline migration', () 
     expect(storedDigestMatches(owner, request, decision(removed), wrap(plain))).toBe(false);
   });
 
+  it('recognises a refused request that had no value, without equating absence and null', () => {
+    const { value: _value, ...missing } = request;
+    const digest = wrap(payloadDigest(comparablePayload(missing)));
+    expect(storedDigestMatches(owner, missing, decision(old), digest)).toBe(true);
+    expect(storedDigestMatches(owner, { ...missing, value: null }, decision(old), digest)).toBe(
+      false,
+    );
+  });
+
+  it('never recognises the value-free missing-key mark as an old request', () => {
+    const digest = requestDigest(owner, request, { ok: false, problem: 'absent' }).digest;
+    expect(storedDigestMatches(owner, request, decision(old), wrap(digest))).toBe(false);
+  });
+
   it('keeps unwrapped legacy and keyed retries working', () => {
     expect(storedDigestMatches(owner, request, decision(rotated), plain)).toBe(true);
     expect(storedDigestMatches(owner, request, decision(rotated), keyed)).toBe(true);
