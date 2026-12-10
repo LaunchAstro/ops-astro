@@ -40,6 +40,18 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('catalogue platform 
 
   it.each([
     [
+      'an extra write rule on a reviewed view',
+      `create schema R_s; create table R_s.copy(id oid); grant select on R_s.copy to anon;
+       create rule R_copy as on insert to information_schema.schemata do instead
+         insert into R_s.copy select starelid from pg_catalog.pg_statistic;
+       grant insert on information_schema.schemata to anon`,
+    ],
+    ['a changed owner of a reviewed view', 'alter view information_schema.schemata owner to R'],
+    [
+      'changed security options on a reviewed view',
+      'alter view information_schema.schemata set (security_invoker=true)',
+    ],
+    [
       'a new information-schema relay over withheld statistics',
       `create view information_schema.R_leak as select starelid from pg_catalog.pg_statistic;
        grant select on information_schema.R_leak to anon`,
