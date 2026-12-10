@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// One contact, with in-place editing. Done sends changed lines at the read
+// revision; a refused or unanswered write leaves the draft open for retry.
 import { useState, type ReactElement } from 'react';
 import { ContactBoxes, changedLines, type Draft } from './contact-boxes.tsx';
 import type { ContactCard } from './ClientContacts.tsx';
