@@ -5,6 +5,11 @@
 // made by `docs.create_folder` with that `clientId`, once per client the screen is opened at, by a
 // session that may write Docs; the tree is then read again. A session that may only read is told
 // the folder is not made yet, and a refusal is shown in the server's own words.
+//
+// The effect runs only when the client, the tree's settling, the folder's presence or the
+// session's write answer changes: `send` and `changed` are new on every render, so they are read
+// through a ref, and the read-only note is worked out on each render, never set, so no render
+// sets state that asks for another.
 
 import { useEffect, useRef, useState } from 'react';
 import type { DocsTreeResult } from '../../../../../packages/core-wire/src/index.ts';
@@ -31,25 +36,31 @@ export function useClientFolder(props: {
   readonly send: DocsSend;
   readonly changed: () => void;
 }): string | null {
-  const { at, state, mayWrite, send, changed } = props;
-  const [note, setNote] = useState<{ readonly at: string; readonly words: string } | null>(null);
+  const { at, state, mayWrite } = props;
+  const [refused, setRefused] = useState<{ readonly at: string; readonly words: string } | null>(
+    null,
+  );
   const asked = useRef<string | null>(null);
+  const latest = useRef(props);
+  useEffect(() => {
+    latest.current = props;
+  });
   const folders = settledFolders(state);
+  const settled = folders !== null;
   const present = folders?.some((folder) => folder.clientId === at) ?? false;
   useEffect(() => {
-    if (at === null || folders === null || present || mayWrite === null) return;
-    if (!mayWrite) {
-      setNote({ at, words: NO_CLIENT_FOLDER_YET });
-      return;
-    }
-    if (asked.current === at) return;
+    if (at === null || !settled || present || mayWrite !== true || asked.current === at) return;
     asked.current = at;
     const opening = async (): Promise<void> => {
-      const answer = await send(`client-folder:${at}`, 'docs.create_folder', { clientId: at });
-      if (answer.kind === 'refused') setNote({ at, words: answer.words });
-      if (answer.kind === 'done') changed();
+      const answer = await latest.current.send(`client-folder:${at}`, 'docs.create_folder', {
+        clientId: at,
+      });
+      if (answer.kind === 'refused') setRefused({ at, words: answer.words });
+      if (answer.kind === 'done') latest.current.changed();
     };
     void opening();
-  }, [at, folders, present, mayWrite, send, changed]);
-  return note !== null && note.at === at && !present ? note.words : null;
+  }, [at, settled, present, mayWrite]);
+  if (at === null || !settled || present) return null;
+  if (mayWrite === false) return NO_CLIENT_FOLDER_YET;
+  return refused !== null && refused.at === at ? refused.words : null;
 }
