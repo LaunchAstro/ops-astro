@@ -154,6 +154,8 @@ export type WebsiteAnswerSaved =
       readonly ok: true;
       readonly recordId: string;
       readonly revision: number;
+      /** The release the answer was given on. */
+      readonly version: string;
       readonly questionCode: string;
       /** False when the value sent is the one already held. */
       readonly changed: boolean;
@@ -192,6 +194,7 @@ export async function saveWebsiteAnswer(
     ok: true,
     recordId: record.recordId,
     revision: written.revision,
+    version: definition.version,
     questionCode: code,
     changed,
   };

@@ -4308,8 +4308,10 @@ voice one (`packages/core-records/src/voice/website-store.ts`).
   Any other is `FIELD_VALUE_INVALID` 422 naming `form`. The same key at the
   same party scope, the same agent rules, gate class, archive refusal and replay
   hold for both forms; a website answer's or submit's applied detail also names
-  `form`, and a website submit is tracked as `form submitted (website
-onboarding, version)`. The website release is `website-2026-11-30-v1`, the
+  `form`, and a website answer's names the `version` it was given on. A website
+  submit is tracked as `form submitted (website onboarding, version)`: its
+  applied audit event names the website record, and its actor and operation
+  lead to the submission row holding `form` and `version`. The website release is `website-2026-11-30-v1`, the
   website form's current release in the registry; an answer naming another
   release, or a brand voice question code, is `VOICE_ANSWER_REFUSED` 422.
 - A website submit needs every shown required question met: a link question by

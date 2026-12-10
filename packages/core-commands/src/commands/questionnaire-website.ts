@@ -58,6 +58,7 @@ export async function answerWebsite(
     clientId,
     form: WEBSITE_ONBOARDING,
     recordId: saved.recordId,
+    version: saved.version,
     questionCode: saved.questionCode,
     changed: saved.changed,
   });
