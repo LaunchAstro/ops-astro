@@ -31,6 +31,20 @@ type TagCommand =
 /** A fresh name each call: the vocabulary takes a name once. */
 const freshName = (): string => `tag ${randomUUID().slice(0, 8)}`;
 
+/** A real client record and tag made through the commands, in the caller's business. */
+export async function freshClientTag(context: Pick<TagContext, 'asPerson'>): Promise<string> {
+  const client = await context.asPerson('client.create', { name: freshName() });
+  if (client.code !== 'ok') throw new Error(`matrix: client.create refused ${client.code}`);
+  const clientRecordId = (client.body['detail'] as Record<string, unknown>)['clientId'];
+  const made = await context.asPerson('record.create', {
+    type: 'client_tag',
+    clientRecordId,
+    fields: { name: freshName() },
+  });
+  if (made.code !== 'ok') throw new Error(`matrix: client tag creation refused ${made.code}`);
+  return String((made.body['detail'] as Record<string, unknown>)['recordId']);
+}
+
 /**
  * The context person's tags on a fresh task (MP-4-11). Each recipe makes its
  * own tag, so a recipe run twice never meets its first run's name or row.
@@ -43,25 +57,13 @@ export function tagRecipes(
     if (made.code !== 'ok') throw new Error(`matrix: tag.create refused ${made.code}`);
     return String((made.body['detail'] as Record<string, unknown>)['tagId']);
   };
-  const clientTag = async (): Promise<string> => {
-    const client = await context.asPerson('client.create', { name: freshName() });
-    if (client.code !== 'ok') throw new Error(`matrix: client.create refused ${client.code}`);
-    const clientRecordId = (client.body['detail'] as Record<string, unknown>)['clientId'];
-    const made = await context.asPerson('record.create', {
-      type: 'client_tag',
-      clientRecordId,
-      fields: { name: freshName() },
-    });
-    if (made.code !== 'ok') throw new Error(`matrix: client tag creation refused ${made.code}`);
-    return String((made.body['detail'] as Record<string, unknown>)['recordId']);
-  };
   const task = async (): Promise<string> => (await context.freshTask('a task the admin tags')).id;
   return {
     'client_tag.rename': async () => ({
-      body: { tagRecordId: await clientTag(), name: freshName(), expectedRevision: 1 },
+      body: { tagRecordId: await freshClientTag(context), name: freshName(), expectedRevision: 1 },
     }),
     'client_tag.delete': async () => ({
-      body: { tagRecordId: await clientTag(), expectedRevision: 1 },
+      body: { tagRecordId: await freshClientTag(context), expectedRevision: 1 },
     }),
     'tag.create': () => Promise.resolve({ body: { name: freshName() } }),
     'task.add_tag': async () => ({ body: { recordId: await task(), tagId: await tag() } }),

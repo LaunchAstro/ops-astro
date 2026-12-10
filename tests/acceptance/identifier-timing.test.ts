@@ -22,7 +22,7 @@ import { C80_REQUEST, seedLiveCorrection } from './c80-bodies.ts';
 import { LANDING, seedForeignPicture, seedForeignReview } from './c35-bodies.ts';
 import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
-import { seedForeignTag } from './tag-recipes.ts';
+import { seedForeignTag, freshClientTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -511,28 +511,24 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     const foreignTag = await seedForeignTag(w.h.world.db.admin, w.h.world.bravo, f.admin);
     byAda('tag.archive', 'tagId', foreignTag, (tagId) => ({ tagId }));
     byAda('tag.unarchive', 'tagId', foreignTag, (tagId) => ({ tagId }));
-    const madeClientTag = await w.person(
-      f.admin,
-      'record.create',
-      {
-        type: 'client_tag',
-        clientRecordId: f.clientId,
-        fields: { name: `foreign ${randomUUID().slice(0, 8)}` },
-      },
-      'bravo',
-    );
-    const foreignClientTag = (madeClientTag.body['detail'] as Body | undefined)?.['recordId'];
-    if (typeof foreignClientTag !== 'string')
-      throw new Error(`foreign client tag refused: ${madeClientTag.code}`);
-    byAda('client_tag.rename', 'tagRecordId', foreignClientTag, (tagRecordId) => ({
-      tagRecordId,
-      name: NOBODY,
-      expectedRevision: 1,
-    }));
-    byAda('client_tag.delete', 'tagRecordId', foreignClientTag, (tagRecordId) => ({
-      tagRecordId,
-      expectedRevision: 1,
-    }));
+    const foreignClientTag = await freshClientTag({
+      asPerson: (name, body) => w.person(f.admin, name, body, 'bravo'),
+    });
+    for (const op of ['client_tag.rename', 'client_tag.delete'] as const) {
+      const body = (tagRecordId: string) => ({
+        tagRecordId,
+        expectedRevision: 1,
+        ...(op === 'client_tag.rename' ? { name: NOBODY } : {}),
+      });
+      out.push({
+        op,
+        operand: 'tagRecordId',
+        by: ada,
+        code: 'CLIENT_TAG_NOT_FOUND',
+        foreign: () => body(foreignClientTag),
+        fabricated: () => body(randomUUID()),
+      });
+    }
     // Docs (#2493): bravo's folder and page, each NOT_FOUND as a fabricated one is.
     const docs = await seedForeignDocs(w.h.world.db.admin, w.h.world.bravo, f.admin);
     byAda('docs.create_folder', 'parentId', docs.folderId, (parentId) => ({ name: 't', parentId }));
