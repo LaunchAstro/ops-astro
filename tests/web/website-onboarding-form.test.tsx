@@ -112,6 +112,21 @@ it('a different reader inherits neither a pending answer nor its accepted source
   expect(next.calls).toEqual([]);
 });
 
+it('a restored pending answer stays visible after its retry succeeds', async () => {
+  const phone = q('w-facts-phone').code;
+  let page = await mount(world(true, {}, true).page);
+  await page.click('[data-website-section="facts"] button');
+  await page.type(`[data-question="${phone}"] input`, '07 5555 0101');
+  await page.unmount();
+  const reloaded = world(true);
+  page = await mount(reloaded.page);
+  await page.click('[data-website-section="facts"] button');
+  expect(reloaded.calls).toHaveLength(1);
+  expect((page.find(`[data-question="${phone}"] input`) as HTMLInputElement).value).toBe(
+    '07 5555 0101',
+  );
+});
+
 it('retries a lost submit with the same operation identity and website form', async () => {
   const w = world(true, READY, true);
   const page = await mount(w.page);
