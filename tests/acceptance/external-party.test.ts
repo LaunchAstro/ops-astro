@@ -13,6 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COMMAND_SURFACE, pathOf, type CommandName } from '../../packages/core-wire/src/surface.ts';
 import { shareRecord } from '../../packages/core-records/src/authority/shares.ts';
+import { grantReferenceMaker } from './reference-bodies.ts';
 import {
   adminHooks,
   CLIENT_NOTE,
@@ -63,6 +64,7 @@ describe.skipIf(serverUrl === undefined)('R4: the external party over HTTP', () 
   beforeAll(async () => {
     world = await createWorld('r4_external');
     ext = await enrolExternal(world);
+    await grantReferenceMaker(world);
 
     ({ shared, sibling } = await seedRecords(world, as, revisionOf));
   });
