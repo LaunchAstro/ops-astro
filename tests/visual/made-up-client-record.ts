@@ -22,6 +22,7 @@ import {
   voiceReadiness,
 } from '../../packages/core-records/src/voice/index.ts';
 import { HARBOUR, MERIDIAN, MIA, NATHAN } from './made-up-access.ts';
+import { CONTACTS } from './made-up-client-contacts.ts';
 
 const AT = '2026-09-24T03:00:00.000Z';
 
@@ -68,7 +69,7 @@ const HARBOUR_RECORD: RecordGetResult = {
       { key: 'monthly_value', label: 'Monthly value', format: 'money', value: 1500 },
     ],
   },
-  contacts: [],
+  contacts: CONTACTS,
   services: [SEO],
   tags: [ALLIED_HEALTH],
   brandVoiceRecordId: null,

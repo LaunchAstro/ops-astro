@@ -1,21 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// A CLIENT RECORD'S CONTACTS (#2644; MP-7-9, CS-7.10, CS-7.11): each contact's
-// card, the main contact first, as `record.get` lists them, and Add contact.
-// Adding sends `record.create` of a person with the lines filled in; the card
-// controls are `PersonCard.tsx`'s. Every write is one attempt with its own
-// operation id, kept until an answer comes (`contact-write.ts`). The record
-// reads again after each applied write, so the list is always the server's.
-// An archived client's contacts read and offer no control.
-//
-// The writes go through `send`, which the record view gives as its operations
-// client's `mutate`, so this screen holds no client of its own and nothing of
-// it outlives a business or person switch: the record view is keyed on the
-// grant and drops it.
-
 import { useState, type ReactElement } from 'react';
+import '../../styles/client-contacts.css';
 import { ContactBoxes, filledLines, type Draft } from './contact-boxes.tsx';
 import { PersonCard } from './PersonCard.tsx';
+import { ContactChips } from './contact-chips.tsx';
 import { useContactWrite, type ContactSend, type ContactWrite } from './contact-write.ts';
 
 export type { ContactSend } from './contact-write.ts';
@@ -127,31 +115,48 @@ function AddArea(props: {
   );
 }
 
-export function ClientContacts(props: {
+interface ContactsProps {
   readonly clientId: string;
   readonly contacts: readonly ContactCard[];
   readonly archived: boolean;
   readonly send: ContactSend;
   readonly newOperationId: () => string;
   readonly onChanged: () => void;
-}): ReactElement {
+}
+
+function ContactsBody(props: ContactsProps): ReactElement {
   const write = useContactWrite(props.send, props.newOperationId);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? props.contacts : props.contacts.slice(0, 3);
+  const selectedCard = visible.find((card) => card.personId === selected);
   return (
     <section className="clbook__contacts" aria-label="Contacts" data-client-contacts>
-      <h3 className="card__title">Contacts</h3>
       {props.contacts.length === 0 ? <p className="card__sub">No contacts yet.</p> : null}
-      <ul className="clbook__list">
-        {props.contacts.map((card) => (
-          <PersonCard
-            key={`${card.personId}:${String(card.revision)}`}
-            clientId={props.clientId}
-            card={card}
-            archived={props.archived}
-            write={write}
-            onChanged={props.onChanged}
-          />
-        ))}
-      </ul>
+      <ContactChips
+        contacts={visible}
+        selected={selected}
+        expanded={expanded}
+        canFold={props.contacts.length > 3}
+        busy={write.busy}
+        onSelect={setSelected}
+        onFold={() => {
+          if (expanded && !props.contacts.slice(0, 3).some((card) => card.personId === selected)) {
+            setSelected(null);
+          }
+          setExpanded(!expanded);
+        }}
+      />
+      {selectedCard === undefined ? null : (
+        <PersonCard
+          key={`${selectedCard.personId}:${String(selectedCard.revision)}`}
+          clientId={props.clientId}
+          card={selectedCard}
+          archived={props.archived}
+          write={write}
+          onChanged={props.onChanged}
+        />
+      )}
       {write.because === null ? null : (
         <p className="card__sub" role="alert">
           {write.because}
@@ -167,4 +172,8 @@ export function ClientContacts(props: {
       )}
     </section>
   );
+}
+
+export function ClientContacts(props: ContactsProps): ReactElement {
+  return <ContactsBody key={props.clientId} {...props} />;
 }
