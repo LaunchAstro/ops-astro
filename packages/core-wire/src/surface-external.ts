@@ -10,8 +10,8 @@ import type { CommandName } from './command-names.ts';
  * out, which writes only the record that this person's session ended (C23); opening their
  * own inbox item; and their own preference rows, which every signed-in person writes
  * (`preference:write`, CAPABILITY-SLICES.md; ORCH50's ruling); and a brand voice answer on their
- * own client, and their submit, under the `questionnaire:write` a client login holds there (#2715,
- * #2716). `commands/prepare.ts` refuses
+ * own client, their submit and their reference uploads and notes, under the
+ * `questionnaire:write` a client login holds there (#2715, #2716, #2735). `commands/prepare.ts` refuses
  * every other write to a person without a membership, and `session.capabilities` and
  * discovery read this same list.
  */
@@ -23,6 +23,10 @@ export const EXTERNAL_WRITES: readonly CommandName[] = [
   'preference.dismiss_tip',
   'questionnaire.answer',
   'questionnaire.submit',
+  'reference.upload_start',
+  'reference.upload_parts',
+  'reference.upload_complete',
+  'reference.annotate',
 ];
 
 /** Whether a person of this standing may send this write: the envelope and discovery ask it. */
