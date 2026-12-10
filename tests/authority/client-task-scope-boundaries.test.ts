@@ -7,6 +7,7 @@ import {
   readableScope,
 } from '../../packages/core-records/src/authority/readable-scope.ts';
 import { coveredScopes } from '../../packages/core-records/src/authority/covered-scopes.ts';
+import { taskAccess } from '../../packages/core-records/src/inbox/access.ts';
 import { changesSince } from '../../packages/core-records/src/tasks/changes.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
@@ -120,7 +121,10 @@ it('a credential keeps client task reach only for its ticked read key', async ()
 it('a trashed task and a non-task client slot cannot satisfy a party task read', async () => {
   const { member } = await scopedMember(w);
   const trashed = await clientTask(w, w.client);
-  await w.db.admin.execute('update public.records set deleted_at = now() where id = $1', [trashed]);
+  await w.db.admin.execute(
+    'update public.records set deleted_at = now(), deleted_by_actor_id = $2, trash_batch_id = gen_random_uuid() where id = $1',
+    [trashed, w.ada.actorId],
+  );
   expect(await reaches(w, personSubjects(member), trashed)).toBe(false);
   const [type] = await w.db.admin.execute<{ readonly id: string }>(
     "select id from public.record_types where business_id = $1 and key <> 'task' limit 1",
@@ -237,6 +241,40 @@ it('a party grant on a map never reaches a planted off-client ticket through tha
     "update public.records set data = jsonb_set(data, '{parent}', to_jsonb($2::text)) where id = $1",
     [ticket, map],
   );
+  const [placed] = await w.db.admin.execute<{ readonly uuid_4: string }>(
+    'select uuid_4 from records where id = $1',
+    [ticket],
+  );
+  expect(placed?.uuid_4).toBe(map);
+  expect(
+    await w.db.app.withBusiness(
+      w.alpha,
+      async (tx) => await taskAccess(tx, member.personId, ticket),
+    ),
+  ).toBe('withheld');
+  const target = await clientTask(w, w.other);
+  await w.db.admin.execute(
+    "update public.records set data = jsonb_set(data, '{parent}', to_jsonb($2::text)) where id = $1",
+    [target, map],
+  );
+  await w.db.app.withBusiness(w.alpha, async (tx) => {
+    await grantTo(tx, member, 'read', { kind: 'record', id: target });
+    await grantTo(tx, member, 'write', { kind: 'record', id: target });
+  });
+  const [targetRow] = await w.db.admin.execute<{ readonly revision: number }>(
+    'select revision from records where id = $1',
+    [target],
+  );
+  expect(
+    outcomeOf(
+      await w.as(w.alpha, member, {
+        command: 'task.set_blocking',
+        recordId: target,
+        expectedRevision: targetRow?.revision,
+        blockedBy: [ticket],
+      }),
+    ),
+  ).toEqual({ code: 'NOT_FOUND', names: ['blockedBy'] });
   const read = await executeRead(w.db.app, w.alpha, member.presented, {
     read: 'task.read',
     recordId: ticket,
