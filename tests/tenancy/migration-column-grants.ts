@@ -40,6 +40,8 @@ interface ByHand {
 const READ_BY_HAND: ReadonlyMap<string, ByHand> = new Map([
   // format() with %s: revokes each identity role membership read from pg_auth_members.
   ['20261004102910_identity_roles_hold_no_membership', { anyFormat: true }],
+  // format() with %s: revokes function grants using pg_proc's regprocedure signatures.
+  ['20261210013841_live_record_links', { anyFormat: true }],
   // E'\\': a check constraint refuses a backslash in a page address.
   ['0094_conversation_page_scope', { literalBackslash: true }],
 ]);

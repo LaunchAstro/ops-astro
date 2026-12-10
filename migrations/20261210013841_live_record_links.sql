@@ -147,7 +147,7 @@ begin
                            lateral pg_catalog.aclexplode(p.proacl) a
                 where p.oid = held.oid
                   and a.grantee = 'ops_astro_link_path'::pg_catalog.regrole) then
-      raise exception 'ops_astro_link_path still holds a function grant'
+      raise exception 'ops_astro_link_path still holds a function privilege'
         using errcode = 'insufficient_privilege';
     end if;
   end loop;

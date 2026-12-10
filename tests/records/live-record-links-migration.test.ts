@@ -184,6 +184,6 @@ describe.skipIf(serverUrl === undefined)('the live links migration on a cluster'
         }
         throw new Error('migration accepted an unrevokeable grant');
       }),
-    ).rejects.toThrow('ops_astro_link_path still holds a function grant');
+    ).rejects.toThrow('ops_astro_link_path still holds a function privilege');
   });
 });
