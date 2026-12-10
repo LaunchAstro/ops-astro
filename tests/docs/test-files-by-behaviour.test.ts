@@ -19,7 +19,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'vite';
+import { parseSync, Visitor, type ESTree } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { gitHistory } from '../support/git-history.ts';
 
@@ -105,7 +105,7 @@ function literalText(node: unknown): string | undefined {
  * the parsed calls: a string that only holds `it('...` is not a call.
  */
 function titles(file: string, text: string): { readonly line: number; readonly title: string }[] {
-  const program = parse(file, text);
+  const program = parse(file, text) as unknown as Node;
   // `it`, `test`, `describe` and `suite`, under whatever name the file
   // imported them from vitest.
   const titled = new Set(UNIMPORTED);
@@ -162,11 +162,11 @@ const MODIFIERS: ReadonlySet<string> = new Set([
 ]);
 
 /** The parsed program; a file that does not parse fails the check rather than passing it. */
-function parse(file: string, text: string): Node {
+function parse(file: string, text: string): ESTree.Program {
   const lang = file.endsWith('.tsx') ? 'tsx' : /\.[cm]?js$/u.test(file) ? 'js' : 'ts';
   const parsed = parseSync(file, text, { lang });
   if (parsed.errors.length > 0) throw new Error(`${file} does not parse`);
-  return parsed.program as unknown as Node;
+  return parsed.program;
 }
 
 const testFiles = (): string[] =>
@@ -311,24 +311,15 @@ function importsOf(file: string, text: string, packages: ReadonlyMap<string, str
       found.push(packages.get(spec) ?? spec);
     }
   };
-  const visit = (node: unknown): void => {
-    if (Array.isArray(node)) {
-      for (const child of node) visit(child);
-      return;
-    }
-    if (node === null || typeof node !== 'object') return;
-    const n = node as Node;
-    if (
-      n['type'] === 'ImportDeclaration' ||
-      n['type'] === 'ExportAllDeclaration' ||
-      n['type'] === 'ExportNamedDeclaration' ||
-      n['type'] === 'ImportExpression'
-    ) {
-      add(n['source']);
-    }
-    for (const value of Object.values(n)) visit(value);
-  };
-  visit(parse(file, text));
+  // Follow syntax children, without enumerating every node's scalar and
+  // location fields across the whole tree. TypeScript module bodies and
+  // nested dynamic imports still participate.
+  new Visitor({
+    ImportDeclaration: (node) => add(node.source),
+    ExportAllDeclaration: (node) => add(node.source),
+    ExportNamedDeclaration: (node) => add(node.source),
+    ImportExpression: (node) => add(node.source),
+  }).visit(parse(file, text));
   return found;
 }
 
@@ -425,6 +416,33 @@ describe('product source holds what the product uses', () => {
     ]);
   });
 
+  it('counts re-exports, type imports and nested dynamic imports in source order', () => {
+    const source = [
+      "export { a, b } from './exports.ts';",
+      "import type { A } from './types.ts';",
+      "declare module 'outer' { import { c } from './inner.ts'; }",
+      "const load = () => import('./' + 'lazy.ts');",
+      'const template = () => import(`./template.ts`);',
+      "export {} from './empty.ts';",
+    ].join('\n');
+    expect(importsOf('apps/a/main.ts', source, new Map())).toEqual([
+      'apps/a/exports.ts',
+      'apps/a/types.ts',
+      'apps/a/inner.ts',
+      'apps/a/lazy.ts',
+      'apps/a/template.ts',
+      'apps/a/empty.ts',
+    ]);
+  });
+
+  it('refuses a source file that cannot be parsed even if its imports are valid', () => {
+    expect(() =>
+      importsOf('apps/a/main.ts', "import './ok.ts'; const broken = ;", new Map()),
+    ).toThrow('apps/a/main.ts does not parse');
+  });
+});
+
+describe('product source holds what the product uses', () => {
   it('nothing in packages/ or apps/ is imported only by tests', { timeout: TREE_SCAN }, () => {
     const product = tracked('packages', 'apps').filter((file) => isCode(file) && !isTest(file));
     const importers = new Map<string, { product: number; tests: number }>();

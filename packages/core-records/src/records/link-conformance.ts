@@ -13,7 +13,7 @@
 // condition, or call a function that no longer refuses. So each rule is read
 // whole: the check and index exactly as Postgres prints them, and the trigger
 // by when it fires, for which rows and columns, the function it calls, that
-// function's body, and that it runs as its caller with no settings of its own.
+// function's body, and that it runs as its caller with exactly its pinned settings.
 
 import type { AdminConnection } from '../tenancy/database.ts';
 import type { Finding } from '../tenancy/conformance.ts';
@@ -90,6 +90,7 @@ interface TriggerRule {
   readonly arguments: readonly string[];
   /** md5 of the function's body as the migrations leave it. */
   readonly body: string;
+  readonly config: readonly string[] | null;
   readonly rule: string;
 }
 
@@ -109,6 +110,7 @@ const TRIGGERS: readonly TriggerRule[] = [
     fn: 'public.refuse_immutable_columns',
     arguments: LINK_IDENTITY,
     body: '27621626917eed3ee7b6f3b61559377d',
+    config: ['search_path=pg_catalog, public'],
     rule: "a link's ends never move",
   },
   {
@@ -116,6 +118,7 @@ const TRIGGERS: readonly TriggerRule[] = [
     fn: 'public.record_links_ended_is_final',
     arguments: [],
     body: '613db3d6871acd10d1ad43c82a7a5fb0',
+    config: null,
     rule: 'an ended link never changes',
   },
 ];
@@ -164,6 +167,7 @@ interface TriggerRow {
   readonly fn: string;
   readonly args: string;
   readonly body: string;
+  readonly config: readonly string[] | null;
 }
 
 async function triggerRows(read: Read): Promise<ReadonlyMap<string, TriggerRow>> {
@@ -172,7 +176,7 @@ async function triggerRows(read: Read): Promise<ReadonlyMap<string, TriggerRow>>
   // column, with no condition, calling a function that runs as its caller.
   const rows = await read<TriggerRow>(
     `select g.tgname, n2.nspname || '.' || p.proname as fn,
-            encode(g.tgargs, 'hex') as args, md5(p.prosrc) as body
+            encode(g.tgargs, 'hex') as args, md5(p.prosrc) as body, p.proconfig as config
        from pg_trigger g
        join pg_class t on t.oid = g.tgrelid
        join pg_namespace n on n.oid = t.relnamespace
@@ -181,7 +185,7 @@ async function triggerRows(read: Read): Promise<ReadonlyMap<string, TriggerRow>>
       where n.nspname = 'public' and t.relname = 'record_links' and not g.tgisinternal
         and g.tgenabled in ('O', 'A') and g.tgtype = ${String(BEFORE_UPDATE_EACH_ROW)}
         and cardinality(g.tgattr::int2[]) = 0 and g.tgqual is null
-        and not p.prosecdef and p.proconfig is null`,
+        and not p.prosecdef`,
   );
   return new Map(rows.map((row) => [row.tgname, row]));
 }
@@ -197,6 +201,7 @@ const storedArguments = (args: readonly string[]): string =>
 function triggerHolds(each: TriggerRule, row: TriggerRow | undefined): boolean {
   if (row === undefined || row.fn !== each.fn) return false;
   if (row.body !== each.body) return false;
+  if (JSON.stringify(row.config) !== JSON.stringify(each.config)) return false;
   return row.args === storedArguments(each.arguments);
 }
 
