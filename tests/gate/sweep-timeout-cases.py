@@ -69,7 +69,10 @@ os.execv({self.real_git!r}, [{self.real_git!r}, *args])
                 code, output = self.scan(["--range", "HEAD"], operation)
                 self.assertEqual(code, 3, output)
                 self.assertIn("Git " + operation, output)
-                self.assertIn("longer than", output)
+                self.assertIn("Git " + operation + " read took longer than", output)
+                self.assertTrue((self.repo / "fault-started").exists(),
+                                "injected Git stall was never reached: " + output)
+                self.assertEqual((self.repo / "fault-started").read_text(), operation)
                 self.assertNotIn("gate: clean", output)
 
     def test_literal_and_staged_reads_are_also_bounded(self):
@@ -81,13 +84,19 @@ os.execv({self.real_git!r}, [{self.real_git!r}, *args])
                 self.git("add", "note.txt")
                 code, output = self.scan(args, operation)
                 self.assertEqual(code, 3, output)
-                self.assertIn("longer than", output)
+                self.assertIn("Git " + operation + " read took longer than", output)
+                self.assertTrue((self.repo / "fault-started").exists(),
+                                "injected Git stall was never reached: " + output)
+                self.assertEqual((self.repo / "fault-started").read_text(), operation)
                 self.assertNotIn("gate: clean", output)
 
     def test_an_exited_git_with_a_child_holding_its_pipes_is_bounded(self):
         code, output = self.scan(["--range", "HEAD"], "rev-list", child=True)
         self.assertEqual(code, 3, output)
-        self.assertIn("Git rev-list", output)
+        self.assertIn("Git rev-list read took longer than", output)
+        self.assertTrue((self.repo / "pipe-child-started").exists(),
+                        "inherited-pipe child never started after its parent exited: " + output)
+        self.assertEqual((self.repo / "pipe-child-started").read_text(), "rev-list")
 
     def test_invalid_timeout_never_disables_the_bound(self):
         for bound in ["0", "-1", "nan", "inf", "bad"]:
