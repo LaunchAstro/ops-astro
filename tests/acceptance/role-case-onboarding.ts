@@ -3,8 +3,8 @@
 // The matrix's positive recipes for new client onboarding (C41-A): a client
 // record, an onboarding started on one, and a result on its first ready
 // step; a client record's facts changed (#2642); a client's contact
-// brought back, ended and made main (#2644); its Xero contact pasted
-// (#2643); its brand voice questionnaire read and answered (#2715); and a
+// brought back, ended and made main (#2644); its Xero contact
+// pasted; its brand voice questionnaire read and answered; and a
 // login given to its contact, sent again, ended and read (C39-C).
 // Each is written through the commands by the caller the context posts as; a
 // context that cannot write one gets a fabricated identifier, which the recipe
