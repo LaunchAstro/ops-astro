@@ -34,6 +34,7 @@ import {
   w,
   type Placed,
 } from '../access/c39-c-world.ts';
+import { act, twoConnections, within } from '../access/c39-c-race-world.ts';
 
 // One pause inside the server, after a snapshot read's standing and before its answer.
 const gate = vi.hoisted(() => {
@@ -88,6 +89,21 @@ function armPause(): { readonly reached: Promise<void>; readonly release: () => 
 }
 
 useClientLoginWorld();
+
+/**
+ * The client's login revoked by its admin on a connection of its own, as a teammate in
+ * another tab: the paused read holds its own connection, and the revoke never waits for it.
+ */
+async function revokedApart(at: Placed): Promise<string> {
+  return await twoConnections(async (own) =>
+    codeOf(
+      await within(
+        act(own, at.business, c.admin, 'client_login.revoke', { clientId: at.clientId }),
+        'the revoke',
+      ),
+    ),
+  );
+}
 
 /** A client with an accepted login, and that login as the envelope sees it. */
 async function clientLogin(business: string = w.alpha): Promise<{
@@ -203,11 +219,9 @@ describe.skipIf(noDatabase)('session.portal', () => {
   it("a revoke committed inside the portal read's snapshot answers the login's own client, then ends it", async () => {
     const { at, login, name } = await clientLogin();
     const pause = armPause();
-    const reading = portalRead(login, at.business);
-    await pause.reached;
-    expect(codeOf(await as(c.admin, 'client_login.revoke', { clientId: at.clientId }))).toBe(
-      'applied',
-    );
+    const reading = within(portalRead(login, at.business), 'the paused portal read');
+    await within(pause.reached, 'the pause');
+    expect(await revokedApart(at)).toBe('applied');
     pause.release();
     expect(await reading).toStrictEqual({
       ok: true,
@@ -219,11 +233,12 @@ describe.skipIf(noDatabase)('session.portal', () => {
   it("a revoke committed inside the questionnaire read's snapshot answers that instant's questionnaire, then ends it", async () => {
     const { at, login } = await clientLogin();
     const pause = armPause();
-    const reading = readAs(login, at.business, 'questionnaire.get', { clientId: at.clientId });
-    await pause.reached;
-    expect(codeOf(await as(c.admin, 'client_login.revoke', { clientId: at.clientId }))).toBe(
-      'applied',
+    const reading = within(
+      readAs(login, at.business, 'questionnaire.get', { clientId: at.clientId }),
+      'the paused questionnaire read',
     );
+    await within(pause.reached, 'the pause');
+    expect(await revokedApart(at)).toBe('applied');
     pause.release();
     const answer = (await reading) as unknown as { questionnaire?: { clientId?: string } };
     expect(answer.questionnaire?.clientId).toBe(at.clientId);
