@@ -1,0 +1,5887 @@
+/* Mockup D. The first part is copied verbatim from Ops Astro's own stylesheets (packages/ui/src/styles and apps/web/src/styles/6-slice.css), in the app's load order. The page layout for mockup D is at the very end. */
+
+/* ===== copied from 1-tokens.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   ============================================================================
+   Layer 1 of 3. THE LOAD ORDER IS THE CONTRACT and it is not negotiable:
+
+       1-tokens.css  ->  2-primitives.css  ->  3-surfaces.css
+
+   which is the pinned estate's own order (tokens -> hub-ds -> app.css), later
+   wins, and preserving intentional cascade order is a standing rule
+   [ui-reference CONTRACT.md:145]. `main.tsx` imports the three in this order
+   and nothing else imports a stylesheet, so there is one place to read it.
+
+   WHERE THESE VALUES COME FROM. The four token files the ticket names were
+   disposed per-file in [ui-reference CONTRACT.md:157] and all four resolve to
+   "take the Hub's version": across the four, not one changes a value or a rule
+   the mockup renders. So the primitives, the semantic layer, radius, spacing
+   and typography below are the Hub's own `src/design/tokens/` at the pinned
+   revision 2c82bee, and the dark PRIMITIVE bridge at the foot is the mockup's
+   `assets/tokens.css`, which the Hub serves from its application entry instead.
+
+   FOUR STANDING RULES COME WITH THE SET, not optional:
+     - tokens only for colour, never a literal
+     - color-mix() for overlays, never raw rgba()
+     - status is an OUTLINE, a NUMBER or a LINE, never a fill
+     - radius is 0 except pills and circles
+
+   NO @import. The mockup pulls Funnel Sans/Display, Chivo Mono and the
+   Flaticon rounded icon set from two content-delivery networks. Neither route
+   establishes redistribution rights, and the candidate's asset-rights rule
+   says no unresolved asset ships by implication [ui-reference CONTRACT.md:196,
+   issue #32]. So the families are NAMED with real fallbacks and no font file
+   or icon is vendored. Every control that carries an icon in the mockup
+   carries a word or an aria-label here instead, and the icon slot is left.
+   ============================================================================ */
+
+:root {
+  /* -- Grounds and ink. OKLCH, editorial monochrome. ---------------------- */
+  --paper: oklch(1 0 0);
+  --paper-cream: oklch(0.945 0.006 70);
+  --ink: oklch(0 0 0);
+  --ink-muted: oklch(0.505 0.014 62); /* AA about 4.9:1 on paper */
+  --ink-faint: oklch(0.62 0.012 62);
+  --void: oklch(0.145 0.006 285);
+  --void-deep: oklch(0.09 0.004 285);
+  --on-dark: oklch(0.98 0 0);
+  --on-dark-muted: color-mix(in oklch, var(--on-dark) 72%, transparent);
+  --rule: oklch(0 0 0);
+  --rule-faint: oklch(0 0 0 / 0.12);
+
+  /* -- The one interactive signal. Swapping it is a one-line edit. -------- */
+  --accent: oklch(0.58 0.21 285);
+  /* R20261012: the reference's white ink also clears 4.5:1 on the accent. */
+  --accent-ink: oklch(1 0 0);
+  --accent-ring: color-mix(in oklch, var(--accent) 35%, transparent);
+  --brand: var(--accent);
+  /* The only accent tint: a selected row, an armed drop zone, today. */
+  --accent-wash: color-mix(in oklch, var(--accent) 8%, transparent);
+  /* The backdrop behind the off-canvas rail and a modal sheet. */
+  --scrim: oklch(0 0 0 / 0.4);
+  /* Chart paint beside ink and the accent (the mockup's PAINT): the donut's
+     third and fourth slices. The same in both themes, as the mockup has them. */
+  --lilac: oklch(0.78 0.088 305);
+  --lilac-deep: oklch(0.52 0.125 300);
+
+  /* -- Chrome that is dark in both themes. The app strip lifts off the void
+        in dark; the client face paints it with the client's brand. The cover
+        photo's fallback gradient never flips. ----------------------------- */
+  --app-chrome: var(--void);
+  --client-brand: oklch(0.33 0.058 192);
+  --hero-paint: linear-gradient(135deg, #0e7c7b 0%, #17555a 42%, #14243b 100%);
+
+  /* -- The mock-data mark, shown only where a demo install shows mock data.
+        Its hue stays clear of the accent and it mixes in oklab. ------------ */
+  --mock-pink: oklch(0.7 0.19 350);
+  --mock-tint: color-mix(in oklab, var(--mock-pink) 9%, transparent);
+  --mock-edge: color-mix(in oklab, var(--mock-pink) 34%, transparent);
+
+  /* -- Semantic neutrals. Feature code reads these, never the primitives. - */
+  --bg: var(--paper);
+  --surface: var(--paper);
+  --surface-2: color-mix(in oklch, var(--ink) 4%, var(--paper));
+  --surface-3: color-mix(in oklch, var(--ink) 8%, var(--paper));
+  --border: var(--rule-faint);
+  --border-strong: color-mix(in oklch, var(--ink) 32%, transparent);
+  --text: var(--ink);
+  --text-2: var(--ink-muted);
+  --text-muted: var(--ink-faint);
+  --text-dim: color-mix(in oklch, var(--ink-faint) 60%, var(--paper));
+  --scheme: light;
+
+  /* -- Buttons. Ink at rest, accent on hover. ---------------------------- */
+  --btn-fill: var(--ink);
+  --btn-text: var(--paper);
+  --btn-hover: var(--accent);
+  --btn-hover-text: var(--accent-ink);
+  --btn-outline: var(--text);
+  --hover-accent: var(--accent);
+
+  /* -- Status. MEANING ONLY: border, text or line. The -soft fills are
+        transparent because a status colour never fills a box. The four light
+        inks are pinned separately so a surface inside a dark scope has a token
+        to reach for rather than re-minting the hex. -------------------------- */
+  --info-light: #009dea;
+  --success-light: #10b981;
+  --warning-light: #f59e0b;
+  --danger-light: #e84a5f;
+  --info: var(--info-light);
+  --success: var(--success-light);
+  --warning: var(--warning-light);
+  --danger: var(--danger-light);
+  --info-soft: transparent;
+  --success-soft: transparent;
+  --warning-soft: transparent;
+  --danger-soft: transparent;
+
+  /* -- Radius. Sharp. The legacy names are kept so primitives cascade. ---- */
+  --radius-none: 0;
+  --radius-pill: 999px;
+  --radius-round: 50%;
+  --radius-xs: var(--radius-none);
+  --radius-sm: var(--radius-none);
+  --radius-md: var(--radius-none);
+  --radius-lg: var(--radius-none);
+
+  /* -- Elevation. Shadow is earned: it means an element is lifted. -------- */
+  --shadow-sm: 0 1px 2px rgb(15 18 24 / 5%);
+  --shadow: 0 1px 3px rgb(15 18 24 / 8%), 0 14px 32px -20px rgb(15 18 24 / 24%);
+  --shadow-lg: 0 2px 8px rgb(15 18 24 / 10%), 0 24px 64px -30px rgb(15 18 24 / 32%);
+  --shadow-overlay: 0 24px 60px oklch(0 0 0 / 45%);
+  /* The shade on a sticky column's edge. It follows the text, so it flips. */
+  --shadow-edge: -10px 0 10px -10px color-mix(in srgb, var(--text) 30%, transparent);
+  /* Focus is a SHADOW token rather than an outline, which is why the visual
+     acceptance set captures focus-visible in both themes [13.4]. */
+  --focus-ring: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent);
+
+  /* -- Motion. One ease. prefers-reduced-motion is honoured below. -------- */
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 0.12s;
+  --dur: 0.18s;
+  --dur-1: 220ms;
+  --dur-2: 420ms;
+  /* The locate flash only. */
+  --dur-flash: 1.5s;
+
+  /* -- Spacing. The 8px rhythm at 4px granularity. ----------------------- */
+  --s-0-5: 2px;
+  --s-1: 0.25rem;
+  --s-1-5: 6px;
+  --s-2: 0.5rem;
+  --s-3: 0.75rem;
+  --s-4: 1rem;
+  --s-5: 1.5rem;
+  --s-6: 2rem;
+  --s-7: 3rem;
+  --s-8: 4rem;
+  --s-9: 6rem;
+  /* The page gutter. */
+  --pad-x: clamp(20px, 3.2vw, 32px);
+
+  /* -- Type. Three families, loaded by 0-fonts.css. ----------------------- */
+  --font-display: 'Funnel Display', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: 'Funnel Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Chivo Mono', ui-monospace, SFMono-Regular, monospace;
+
+  --text-h1: 24px;
+  --text-h2: 20px;
+  --text-h3: 16px;
+  --text-body: 14px;
+  --text-sm: 13px;
+  --text-label: 12px;
+  --text-overline: 11px;
+  --fs-mono-sm: 0.75rem;
+  --fs-mono: 0.875rem;
+  --fs-title: clamp(1.5rem, 2.4vw, 1.75rem);
+
+  --leading-snug: 1.35;
+  --leading-normal: 1.55;
+  --lh-title: 1.1;
+  --tracking-tight: -0.01em;
+  --tracking-label: 0.02em;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  /* The rest of the scale's parts (DS-TOK-31, 35, 40, 45 to 49, 51, 53, 56). */
+  --text-display: clamp(28px, 4vw, 44px);
+  --text-num-lg: 34px;
+  --text-num-md: 26px;
+  --text-num-sm: 22px;
+  --text-body-lg: 15px;
+  --text-micro: 10px;
+  --leading-none: 1;
+  --lh-body: 1.4;
+  --weight-light: 300;
+  --tracking-display: -0.03em;
+  --tracking-caps: 0.06em;
+
+  /* -- The 23 text styles (DS-TOK-107 to 129, MP-1-4). A rule sets text by
+        one style and only that way: `font: var(--type-x)` with
+        `letter-spacing: var(--type-x-tracking)` and
+        `text-transform: var(--type-x-case)` beside it, so nothing leaks in
+        from a parent. `scripts/type-census.mjs` refuses any other size,
+        weight, family, line height, tracking or case. The three figure
+        sizes (`--type-num-*`) are kept apart from body text so a stat
+        never reflows. ------------------------------------------------------ */
+  --type-display: var(--weight-medium) var(--text-display)/var(--lh-title) var(--font-display);
+  --type-display-tracking: var(--tracking-display);
+  --type-display-case: none;
+  --type-section: var(--weight-medium) var(--fs-title)/var(--lh-title) var(--font-display);
+  --type-section-tracking: var(--tracking-tight);
+  --type-section-case: none;
+  --type-title: var(--weight-medium) var(--text-h1)/var(--lh-title) var(--font-display);
+  --type-title-tracking: var(--tracking-tight);
+  --type-title-case: none;
+  --type-heading: var(--weight-medium) var(--text-h2)/var(--lh-title) var(--font-display);
+  --type-heading-tracking: var(--tracking-tight);
+  --type-heading-case: none;
+  --type-subheading: var(--weight-medium) var(--text-h3)/var(--lh-title) var(--font-display);
+  --type-subheading-tracking: var(--tracking-tight);
+  --type-subheading-case: none;
+  --type-rail-label: var(--weight-medium) var(--text-sm)/var(--lh-title) var(--font-display);
+  --type-rail-label-tracking: var(--tracking-label);
+  --type-rail-label-case: uppercase;
+  --type-num-lg: var(--weight-medium) var(--text-num-lg)/var(--leading-none) var(--font-display);
+  --type-num-lg-tracking: var(--tracking-display);
+  --type-num-lg-case: none;
+  --type-num-md: var(--weight-regular) var(--text-num-md)/var(--leading-none) var(--font-display);
+  --type-num-md-tracking: 0.01em;
+  --type-num-md-case: none;
+  --type-num-sm: var(--weight-regular) var(--text-num-sm)/var(--leading-none) var(--font-display);
+  --type-num-sm-tracking: 0.01em;
+  --type-num-sm-case: none;
+  --type-body-lg: var(--weight-regular) var(--text-body-lg)/var(--leading-normal) var(--font-sans);
+  --type-body-lg-tracking: 0;
+  --type-body-lg-case: none;
+  --type-body: var(--weight-regular) var(--text-body)/var(--leading-normal) var(--font-sans);
+  --type-body-tracking: 0;
+  --type-body-case: none;
+  --type-body-strong: var(--weight-medium) var(--text-body)/var(--leading-normal) var(--font-sans);
+  --type-body-strong-tracking: 0;
+  --type-body-strong-case: none;
+  --type-card-title: var(--weight-semibold) var(--text-body-lg)/var(--lh-title) var(--font-sans);
+  --type-card-title-tracking: 0;
+  --type-card-title-case: none;
+  --type-small: var(--weight-regular) var(--text-sm)/var(--leading-normal) var(--font-sans);
+  --type-small-tracking: 0;
+  --type-small-case: none;
+  --type-small-strong: var(--weight-medium) var(--text-sm)/var(--leading-normal) var(--font-sans);
+  --type-small-strong-tracking: 0;
+  --type-small-strong-case: none;
+  --type-caption: var(--weight-regular) var(--text-label)/var(--leading-normal) var(--font-sans);
+  --type-caption-tracking: 0;
+  --type-caption-case: none;
+  --type-button: var(--weight-medium) var(--text-label)/var(--leading-none) var(--font-sans);
+  --type-button-tracking: var(--tracking-tight);
+  --type-button-case: none;
+  --type-data: var(--weight-regular) var(--text-label)/var(--leading-normal) var(--font-mono);
+  --type-data-tracking: 0;
+  --type-data-case: none;
+  --type-mono: var(--weight-regular) var(--text-body)/var(--leading-normal) var(--font-mono);
+  --type-mono-tracking: 0;
+  --type-mono-case: none;
+  --type-eyebrow: var(--weight-light) var(--text-label)/var(--lh-body) var(--font-mono);
+  --type-eyebrow-tracking: var(--tracking-label);
+  --type-eyebrow-case: uppercase;
+  --type-tag: var(--weight-light) var(--text-body)/var(--leading-normal) var(--font-mono);
+  --type-tag-tracking: var(--tracking-label);
+  --type-tag-case: uppercase;
+  --type-chip: var(--weight-regular) var(--text-overline)/var(--leading-none) var(--font-mono);
+  --type-chip-tracking: var(--tracking-caps);
+  --type-chip-case: uppercase;
+  --type-badge: var(--weight-regular) var(--text-micro)/var(--leading-none) var(--font-mono);
+  --type-badge-tracking: 0;
+  --type-badge-case: none;
+
+  /* -- Icon sizes (DS-TOK-102 to DS-TOK-106). A door mark is sized from
+        its host's text. ------------------------------------------------------ */
+  --icon-xs: 13px;
+  --icon-sm: var(--icon-md);
+  --icon-md: 16px;
+  --icon-lg: 24px;
+  --icon-door: 0.85em;
+
+  /* -- Layout. The rail's own ground is a quiet step off the page so the
+        sidebar reads as furniture rather than paper. ---------------------- */
+  --rail-w: 224px;
+  --rail-bg: #f7f7f7;
+  /* The dock's width is written by the shell, and it is the only writer. One
+     number, one place, no second opinion. */
+  --dock-w: 40px;
+  --aip-dock: 380px;
+  /* 224 rail + 836 measured content floor + 380 panel = 1440. The threshold is
+     arithmetic and not taste [app.css:1226]; it is not a fifth breakpoint. */
+  --content-floor: 836px;
+}
+
+/* -- Dark. THE PRIMITIVE BRIDGE, and it is not decoration ----------------
+   Flipping only the semantic aliases would leave --ink literally black, which
+   silently kills anything painted with var(--ink) against the void ground:
+   invisible in review, obvious to a client. So the primitives flip and every
+   alias cascades from them. A custom property's var() references substitute
+   where the property is DECLARED, so the semantic names are re-declared here
+   to re-resolve against the flipped primitives above.
+
+   The attribute sits on <html>. The step in `apps/web/index.html` sets it
+   before first paint, from a handed preference or else the system.
+
+   Three primitives take the ruled value rather than their own: secondary
+   ink is one value (--text-2's 72%), faint ink folds into --text-muted's
+   55%, and the faint rule is the border. */
+[data-theme='dark'] {
+  --paper: oklch(0.145 0.006 285);
+  --paper-cream: oklch(0.19 0.008 285);
+  --ink: oklch(0.98 0 0);
+  --ink-muted: var(--on-dark-muted);
+  --ink-faint: color-mix(in oklch, var(--on-dark) 55%, transparent);
+  --rule: oklch(1 0 0 / 0.24);
+  --rule-faint: color-mix(in oklch, var(--on-dark) 10%, transparent);
+
+  --bg: var(--void);
+  --surface: color-mix(in oklch, var(--on-dark) 3%, var(--void));
+  --surface-2: color-mix(in oklch, var(--on-dark) 7%, var(--void));
+  --surface-3: color-mix(in oklch, var(--on-dark) 11%, var(--void));
+  --border: color-mix(in oklch, var(--on-dark) 10%, transparent);
+  --border-strong: color-mix(in oklch, var(--on-dark) 20%, transparent);
+  --text: var(--on-dark);
+  --text-2: var(--on-dark-muted);
+  --text-muted: color-mix(in oklch, var(--on-dark) 55%, transparent);
+  --text-dim: color-mix(in oklch, var(--on-dark) 36%, transparent);
+  --scheme: dark;
+
+  --btn-fill: var(--on-dark);
+  --btn-text: var(--void);
+  --btn-outline: color-mix(in oklch, var(--on-dark) 55%, transparent);
+  /* Outline controls go monochrome on hover in the dark: accent-on-dark
+     contrast is too low. The solid button keeps the accent, on a light fill. */
+  --hover-accent: var(--text);
+  --accent-ring: color-mix(in oklch, var(--accent) 55%, transparent);
+
+  --info: #38b6f1;
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 45%);
+  --shadow: 0 1px 3px rgb(0 0 0 / 50%), 0 18px 42px -24px rgb(0 0 0 / 70%);
+  --shadow-lg: 0 2px 8px rgb(0 0 0 / 50%), 0 30px 80px -34px rgb(0 0 0 / 85%);
+  --focus-ring: 0 0 0 2px var(--void), 0 0 0 4px var(--accent);
+  --rail-bg: var(--bg);
+
+  --app-chrome: oklch(0.255 0.007 285);
+  /* The hue shifts so it never reads as the accent over the void. */
+  --mock-pink: oklch(0.78 0.2 358);
+  --mock-tint: color-mix(in oklab, var(--mock-pink) 20%, transparent);
+  --mock-edge: color-mix(in oklab, var(--mock-pink) 48%, transparent);
+}
+
+/* The resets the Hub serves from its application entry rather than from a
+   stylesheet, carried here because this package has no other entry. */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+html {
+  color-scheme: var(--scheme);
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  /* The mockup's base rendering: without it every glyph draws a shade heavier. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+/* Faux bold: no 700 face is loaded, so strong text is the medium weight. */
+b,
+strong {
+  /* type-exception DS-TOK-118: strong keeps its host's size at the medium weight */
+  font-weight: var(--weight-medium);
+}
+img,
+canvas,
+svg {
+  display: block;
+  max-width: 100%;
+}
+:where(a) {
+  color: inherit;
+}
+:where(button) {
+  font: inherit;
+  color: inherit;
+}
+/* Inline code in running text: the mono style, never the browser's monospace. */
+:where(code, kbd, samp) {
+  font: var(--type-mono);
+  letter-spacing: var(--type-mono-tracking);
+  text-transform: var(--type-mono-case);
+}
+/* The ring is a shadow, which forced colours (Windows high contrast) drop. The
+   transparent outline paints nothing here, and forced colours paint it in the
+   system's own colour, so keyboard focus stays visible there too. */
+:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: 2px;
+  box-shadow: var(--focus-ring);
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}
+
+/* ===== copied from 2-controls-and-marks.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   ============================================================================
+   Layer 2 of 3, first half: the component kit's controls and marks (MP-1-3):
+   actions, fields, the segmented control, tabs, containers, status, marks,
+   the three absence voices and the icon (the banner is in the second half,
+   beside the blocks). The second half,
+   2-primitives.css, loads straight after it (packages/ui/src/index.ts), so
+   the two read as one sheet in this order; its header holds the rules for
+   the whole layer.
+   ============================================================================ */
+
+/* -- Actions (DS-PRIM-1, DS-PRIM-2, MP-1-3). ----------------------------
+   One focus ring, the global one (DR-1): nothing here draws an outline. A bare
+   `.btn` is the secondary button, so an unmarked button is never invisible;
+   its border is the mockup's outline strength, --btn-outline (full ink on
+   light, on-dark at 55% in dark).
+   `sm` is the house size and the base; `md` pairs with a 38 input (DR-21). */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6.6px;
+  height: 27px;
+  padding: 0 11.4px;
+  border: 1px solid var(--btn-outline);
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: var(--type-button);
+  letter-spacing: var(--type-button-tracking);
+  text-transform: var(--type-button-case);
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background var(--dur-1) var(--ease),
+    color var(--dur-1) var(--ease),
+    border-color var(--dur-1) var(--ease),
+    transform var(--dur-1) var(--ease);
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.btn--sm {
+  height: 27px;
+  padding: 0 11.4px;
+}
+.btn--md {
+  height: 38px;
+  padding: 0 14px;
+  /* type-exception DS-TOK-123: the 13 px size variant of the button label */
+  font-size: var(--text-sm);
+}
+.btn--lg {
+  height: 43px;
+  padding: 12.75px 22.5px;
+  /* type-exception DS-TOK-123: the 15 px size variant of the button label (R53) */
+  font-size: var(--text-body-lg);
+}
+.btn--primary {
+  border-color: transparent;
+  background: var(--text);
+  color: var(--bg);
+}
+.btn--primary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/* DR-22: a disabled primary is an outline, never a grey fill. */
+.btn--primary:disabled {
+  border-color: var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  opacity: 1;
+}
+.btn--secondary:hover:not(:disabled) {
+  border-color: var(--text);
+  background: var(--text);
+  color: var(--bg);
+}
+/* The filter-preset toggle, pressed (DR-20). */
+.btn[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+.btn--ghost {
+  border-color: transparent;
+  color: var(--text-2);
+}
+.btn--ghost:hover:not(:disabled) {
+  color: var(--accent);
+}
+.btn--text {
+  height: auto;
+  padding: 0;
+  border-color: transparent;
+  color: var(--text-2);
+}
+.btn--text:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.ibtn {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.ibtn:hover:not(:disabled) {
+  color: var(--text);
+}
+.ibtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+.ibtn--compact {
+  width: 22px;
+  height: 22px;
+}
+.ibtn--danger:hover:not(:disabled) {
+  color: var(--danger);
+}
+.ibtn--accent {
+  transition:
+    color var(--dur-fast) var(--ease),
+    transform var(--dur-fast) var(--ease);
+}
+.ibtn--accent:hover:not(:disabled) {
+  color: var(--accent);
+  transform: scale(1.12);
+}
+/* DR-24: row tools wait for the row's hover above 900, and always show on
+   focus and on touch-width screens. */
+.ibtn--reveal {
+  opacity: 0;
+}
+:hover > .ibtn--reveal,
+.ibtn--reveal:focus-visible {
+  opacity: 1;
+}
+@media (width <= 900px) {
+  .ibtn--reveal {
+    opacity: 1;
+  }
+}
+.disclosure .icon {
+  transition: transform var(--dur-fast) var(--ease);
+}
+.disclosure[aria-expanded='true'] .icon {
+  transform: rotate(90deg);
+}
+
+/* -- Fields (DS-PRIM-3 to DS-PRIM-7, DS-PRIM-9, DS-PRIM-19). -------------
+   One paper field ground on both faces (DR-25). Focus moves the border to the
+   accent; the global ring still shows for the keyboard. */
+.field {
+  display: grid;
+  gap: var(--s-1-5);
+  min-width: 0;
+}
+/* The label and the hint are text a person needs to fill the field in, so
+   they take --text-2 (4.5:1 or more) rather than --text-muted (about 3.6:1
+   on paper). */
+.field__label {
+  color: var(--text-2);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+.tf,
+.ta {
+  width: 100%;
+  min-width: 0;
+  padding: 7.2px 12px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--text);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+.tf {
+  height: 38px;
+}
+.ta {
+  min-height: 6rem;
+  resize: vertical;
+}
+.tf::placeholder,
+.ta::placeholder,
+.search__in::placeholder {
+  color: var(--text-muted);
+}
+.tf:focus,
+.ta:focus,
+.sel__btn:focus,
+.sel__btn[aria-expanded='true'] {
+  border-color: var(--accent);
+}
+.tf:disabled,
+.ta:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+/* A secret's value (C31): drawn masked, but no password field, so no password manager saves or fills it. */
+.tf--sealed {
+  -webkit-text-security: disc;
+}
+.tf--inline {
+  height: auto;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+}
+.tf--inline:focus {
+  border-bottom-color: var(--accent);
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 7.2px;
+  height: 34px;
+  padding: 4.8px 8.8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-muted);
+}
+.search:focus-within {
+  border-color: var(--accent);
+}
+.search__in {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  outline: none;
+}
+.keycap {
+  padding: 0 4px;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  font: var(--type-chip);
+  letter-spacing: var(--type-chip-tracking);
+  text-transform: var(--type-chip-case);
+}
+.check {
+  display: inline-grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--accent);
+  cursor: pointer;
+}
+.check .icon {
+  width: 12px;
+  height: 12px;
+}
+.check:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.check[aria-checked='true'] {
+  border-color: var(--accent);
+}
+.switch {
+  display: inline-flex;
+  align-items: center;
+  width: 42px;
+  height: 20px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--surface);
+  cursor: pointer;
+}
+.switch:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.switch:focus-visible {
+  border-color: var(--accent);
+}
+.switch:disabled {
+  border-style: dashed;
+  cursor: not-allowed;
+}
+.switch__knob {
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.switch[aria-checked='true'] {
+  border-color: var(--success);
+}
+.switch[aria-checked='true'] .switch__knob {
+  border-color: var(--success);
+  background: var(--success);
+  transform: translateX(20px);
+}
+
+/* -- Segmented control and facet (DS-PRIM-10). Both have a hover rule (SHELL
+      I8). Pressed segmented is an ink fill; a pressed facet is an accent
+      outline and no fill. -- */
+.segmented {
+  display: inline-flex;
+  border: 1px solid var(--border-strong);
+}
+.segmented__opt {
+  height: 30px;
+  padding: 5.6px 11.2px;
+  border: 0;
+  border-right: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-2);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease);
+}
+.segmented__opt:last-child {
+  border-right: 0;
+}
+.segmented__opt:hover:not([aria-pressed='true']) {
+  color: var(--text);
+}
+.segmented__opt[aria-pressed='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+.segmented__opt:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.facets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.facet {
+  display: inline-flex;
+  align-items: center;
+  gap: 7.2px;
+  height: 34px;
+  padding: 5.6px 11.2px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+.facet:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.facet[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.facet__num {
+  color: var(--text-muted);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+
+/* -- Tabs. Anchors and buttons wear the same dress, so a tab can be opened
+      in a new tab with a modifier click and pick up no browser link dress. -- */
+.tabs {
+  position: relative;
+  display: flex;
+  gap: var(--s-5);
+  border-bottom: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.tab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--s-2);
+  padding: 0 0 0.65rem;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    color var(--dur) var(--ease),
+    border-color var(--dur) var(--ease);
+}
+.tab:hover {
+  color: var(--text);
+}
+.tab[aria-selected='true'] {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+  font: var(--type-body-strong);
+  letter-spacing: var(--type-body-strong-tracking);
+  text-transform: var(--type-body-strong-case);
+}
+
+/* -- Containers ---------------------------------------------------------- */
+.card__body {
+  color: var(--text-2);
+}
+.sec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.sec__head {
+  margin: 0;
+  font: var(--type-section);
+  letter-spacing: var(--type-section-tracking);
+  text-transform: var(--type-section-case);
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+}
+.grid {
+  display: grid;
+  gap: var(--s-4);
+}
+.g3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (width <= 640px) {
+  .g3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* -- Status. An outline, a number or a line, never a fill. ---------------- */
+/* The pinned mockup has NO base .spill rule: it is five colour declarations
+   and nothing else, which is the anti-fill law drawn rather than described. */
+.spill[data-tone='wait'] {
+  color: var(--text-muted);
+}
+.spill[data-tone='run'] {
+  color: var(--info);
+}
+.spill[data-tone='gate'] {
+  color: var(--warning);
+}
+.spill[data-tone='done'] {
+  color: var(--success);
+}
+.spill[data-tone='bad'] {
+  color: var(--danger);
+}
+/* -- Marks (DS-PRIM-11 to DS-PRIM-18, DS-PRIM-25 to DS-PRIM-27, MP-1-3). */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5.5px;
+  padding: 3.3px 8.25px;
+  border: 1px solid var(--text-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--surface-2) 50%, var(--bg));
+  color: var(--text-2);
+  font: var(--type-chip);
+  letter-spacing: var(--type-chip-tracking);
+  text-transform: var(--type-chip-case);
+  white-space: nowrap;
+}
+.chip--soft {
+  border-color: var(--border);
+  color: var(--text);
+}
+.chip.is-ok,
+.smark.is-ok {
+  border-color: var(--success);
+  color: var(--success);
+}
+.chip.is-warn,
+.smark.is-warn {
+  border-color: var(--warning);
+  color: var(--warning);
+}
+.chip.is-bad,
+.smark.is-bad {
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.chip.is-info,
+.smark.is-info {
+  border-color: var(--info);
+  color: var(--info);
+}
+.chip.is-idle,
+.smark.is-idle {
+  border-color: var(--text-muted);
+  color: var(--text-muted);
+}
+.chip--filter {
+  border-color: var(--accent);
+  color: var(--text);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+}
+.chip__key {
+  color: var(--text-muted);
+}
+.chip__x {
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.chip__x:hover {
+  color: var(--text);
+}
+.chip--suggestion {
+  border-color: var(--border);
+  color: var(--text-2);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease),
+    border-color var(--dur-fast) var(--ease);
+}
+.chip--suggestion:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+.smark {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+.sline {
+  display: inline-block;
+  width: 2px;
+  height: 11px;
+  background: currentColor;
+}
+.snode {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border: 1px solid currentColor;
+}
+.sline.is-ok,
+.snode.is-ok {
+  color: var(--success);
+}
+.sline.is-warn,
+.snode.is-warn {
+  color: var(--warning);
+}
+.sline.is-bad,
+.snode.is-bad {
+  color: var(--danger);
+}
+.sline.is-info,
+.snode.is-info {
+  color: var(--info);
+}
+.sline.is-idle,
+.snode.is-idle {
+  color: var(--text-muted);
+}
+.av {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  font: var(--type-badge);
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+}
+.av--person {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: color-mix(in oklch, var(--text) 12%, transparent);
+  color: var(--text);
+}
+.av--person-large {
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+  font: var(--type-chip);
+  letter-spacing: var(--type-chip-tracking);
+  text-transform: var(--type-chip-case);
+}
+.av--person-large.is-on {
+  border-color: var(--accent);
+}
+.av--person-large.is-away {
+  border-style: dashed;
+}
+.av--client {
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: var(--text-2);
+}
+.avstack {
+  display: inline-flex;
+}
+.avstack .av + .av {
+  margin-left: -0.18rem;
+}
+.avstack .av {
+  box-shadow: 0 0 0 1px var(--bg);
+}
+.avstack .av.is-here {
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.door {
+  display: inline-flex;
+  margin-left: 0.25em;
+  opacity: 0.62;
+}
+.door .icon {
+  width: var(--icon-door);
+  height: var(--icon-door);
+}
+/* The explained word and its bubble. Shown on hover and on keyboard focus. */
+.term {
+  position: relative;
+  border-bottom: 1px dotted var(--text-muted);
+  cursor: help;
+}
+.term__tip {
+  position: absolute;
+  z-index: 40;
+  top: calc(100% + 7px);
+  left: 0;
+  display: none;
+  width: max-content;
+  max-width: 260px;
+  padding: var(--s-2) 0.7rem;
+  background: var(--void);
+  color: var(--on-dark);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+}
+.term:hover .term__tip,
+.term:focus-visible .term__tip {
+  display: block;
+}
+.term--end .term__tip {
+  right: 0;
+  left: auto;
+}
+.marker {
+  font: var(--type-tag);
+  letter-spacing: var(--type-tag-tracking);
+  text-transform: var(--type-tag-case);
+}
+.u-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  color: var(--text);
+}
+.u-tag::before {
+  width: 6px;
+  height: 6px;
+  background: currentColor;
+  content: '';
+}
+.keytag {
+  color: var(--text-muted);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+.kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 7.2px;
+  color: var(--accent);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+.kind__glyph {
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+.index {
+  color: var(--text-muted);
+  font: var(--type-mono);
+  letter-spacing: var(--type-mono-tracking);
+  text-transform: var(--type-mono-case);
+}
+.index__k {
+  color: var(--text);
+}
+.ttl {
+  color: var(--text-muted);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+.ttl.is-soon,
+.ttl.is-expired {
+  color: var(--warning);
+}
+.chlink {
+  border-bottom: 1px dotted var(--text-muted);
+  color: var(--text-muted);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+  text-decoration: none;
+}
+.chlink:hover,
+.chlink:focus-visible {
+  border-bottom-color: var(--accent);
+  color: var(--accent);
+}
+.plink {
+  color: inherit;
+  text-decoration-color: var(--accent);
+}
+.plink:hover,
+.plink:focus-visible {
+  color: var(--accent);
+}
+.doorlink {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--text-muted);
+}
+.doorlink:hover,
+.doorlink:focus-visible {
+  color: var(--accent);
+}
+.rule {
+  width: 100%;
+  height: 0;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.rule--section {
+  border-top-color: var(--rule);
+}
+.vdiv {
+  display: inline-block;
+  width: 1px;
+  height: 20px;
+  background: var(--border);
+}
+.u-mono {
+  font: var(--type-tag);
+  letter-spacing: var(--type-tag-tracking);
+  text-transform: var(--type-tag-case);
+}
+/* The count badge is absence-honest at its call site: zero renders nothing at
+   all rather than a zero, because a badge saying 0 is a badge saying look. */
+.cbadge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1rem;
+  height: 1rem;
+  padding: 0 0.15rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: var(--type-badge);
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+}
+.cbadge--plain {
+  background: none;
+  color: inherit;
+}
+.cbadge--corner {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+}
+:hover > .cbadge--corner,
+:focus-visible > .cbadge--corner {
+  background: var(--text);
+  color: var(--bg);
+}
+.cbadge--numeral {
+  width: 17px;
+  height: 17px;
+  background: var(--text);
+  color: var(--bg);
+}
+.cbadge--inline {
+  background: none;
+  color: var(--text-muted);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+/* -- Voice one: no rows. ------------------------------------------------- */
+/* -- Voice two: this input is wrong. Red is legitimate status here, because
+      the field IS in an error state. ------------------------------------- */
+/* DS-PRIM-30's field error (adopted at build-ready). */
+[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+/* The status red alone is about 3.8:1 on paper, so the error's words take it
+   a step towards the ink: darker on paper, lighter on the void, 4.5:1 or more
+   on both. The border keeps the plain red. */
+.field__error {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  color: color-mix(in oklch, var(--danger) 88%, var(--text));
+}
+.field__hint {
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  color: var(--text-2);
+}
+
+/* -- Voice three: the product has not built this yet. --------------------
+   ZERO SPECIFICITY ON PURPOSE. :where() makes this a DEFAULT rather than a
+   fight, so a surface that already owns an absence voice keeps it with a plain
+   class and only a surface with no voice of its own falls back to here. The
+   token is --text-2 rather than --text-dim: --text-dim is documented as
+   non-essential metadata only and measures about 2.07:1 on paper, which fails
+   WCAG 1.4.3 outright, and a low-vision reader would see a blank cell, the
+   broken reading this voice exists to prevent. No colour, no decoration: it
+   states a fact about the product, it is not a status. */
+:where(.in-dev) {
+  color: var(--text-2);
+}
+.empty--in-dev .empty__title {
+  color: var(--text-2);
+}
+
+/* The icon (DS-PRIM-17, MP-1-2). Stroked glyphs in the text's colour, sized by
+   the icon tokens, sitting on the text's middle. */
+.icon {
+  display: inline-block;
+  flex: none;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  vertical-align: middle;
+  color: inherit;
+}
+.icon--xs {
+  width: var(--icon-xs);
+  height: var(--icon-xs);
+}
+.icon--sm {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.icon--lg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+/* DS-PRIM-32: sample data only. The edge is inset so the mark never moves
+   layout, and a marked region inside another keeps only its edge. */
+.is-mock {
+  position: relative;
+  background: var(--mock-tint);
+  box-shadow: inset 0 0 0 1px var(--mock-edge);
+}
+.is-mock--nested,
+.is-mock .is-mock {
+  background: none;
+}
+.mocktag {
+  padding: 0 0.3rem;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+/* The one shared mock label: the region's top-right corner, taking no layout. */
+.is-mock > .mocktag {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+
+.menu__opt[aria-disabled='true'] {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Attached tags use the same chip geometry everywhere (R20261012). */
+.chip--tag {
+  flex: none;
+  padding-right: 4.4px;
+}
+.chip--tag .chip__x {
+  font: inherit;
+  padding: 0 0.1em;
+}
+.chip--tag .chip__x .icon {
+  width: 1em;
+  height: 1em;
+}
+
+/* ===== copied from 2-select.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   Shared custom selects and option menus. */
+.sel {
+  position: relative;
+}
+.sel__btn {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 37px;
+  padding: 8.8px var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: var(--type-body);
+
+  text-align: left;
+  cursor: pointer;
+
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+.sel__btn:hover:not(:disabled) {
+  border-color: var(--border-strong);
+}
+.sel__btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+.sel__value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.styled-select {
+  position: relative;
+  min-width: 0;
+}
+.sel__native {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+}
+.sel__caret {
+  flex: none;
+  width: 0;
+  height: 0;
+  border-top: 5px solid currentColor;
+  border-right: 4px solid transparent;
+  border-left: 4px solid transparent;
+}
+.sel__btn[aria-expanded='true'] .sel__caret {
+  transform: rotate(180deg);
+}
+.menu {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% - 1px);
+  left: 0;
+  min-width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  max-height: 15rem;
+  overflow-y: auto;
+  border: 1px solid var(--accent);
+  background: var(--paper);
+  box-shadow: var(--shadow-overlay);
+}
+.menu__opt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  color: var(--text-2);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  cursor: pointer;
+}
+.menu__opt:hover,
+.menu__opt.is-active {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.menu__opt[aria-selected='true'] {
+  color: var(--accent);
+}
+.menu--select .menu__opt {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  position: relative;
+  justify-content: flex-start;
+  gap: 0.4rem;
+  padding: var(--s-2) var(--s-3) var(--s-2) 1.7rem;
+  font: var(--type-body);
+  color: var(--text);
+
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  font-size: 0.9rem;
+}
+.menu--select .menu__check {
+  position: absolute;
+  left: 0.6rem;
+  display: grid;
+  place-items: center;
+  width: 0.8rem;
+}
+.menu--select .menu__opt:is(:hover, .is-active, [aria-selected='true']) {
+  background: transparent;
+  color: var(--accent);
+}
+.menu--select {
+  width: max-content;
+  max-width: min(22rem, 90vw);
+}
+
+/* ===== copied from 2-primitives.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   ============================================================================
+   Layer 2 of 3: the component kit (MP-1-3), built once from the catalogue
+   (`docs/design-system/catalogue/PRIMITIVES.md` in the roadmap) and shown on
+   the component gallery. Values are the catalogue's measurements; where the
+   mockup drew one thing several ways, the catalogue's ruling (a DR id) picks
+   the one built here. The chip is `.chip` (DS-PRIM-11), and a bare `.btn` is
+   the secondary button (DS-PRIM-1).
+
+   THREE ABSENCE VOICES, and they must stay distinct. `.empty` says no rows;
+   `[aria-invalid]` plus `.field__error` says this input is wrong; `.in-dev`
+   says the product has not built this yet. The third is a HUB-ONLY idiom —
+   the string `in-dev` does not occur anywhere in the pinned mockup, which
+   ships populated demonstration data — so it is adopted as the starting point
+   for new work with its own acceptance, not as an inherited authority
+   [ui-reference CONTRACT.md:176].
+
+   The layer is two sheets, loaded in this order: 2-controls-and-marks.css
+   (actions to the icon), then this one (blocks, the MP-1-6 treatments, the
+   charts and the gallery page).
+   ============================================================================ */
+
+/* -- Blocks (DS-PRIM-20, DS-PRIM-21, DS-PRIM-23, DS-PRIM-24, DS-PRIM-28 to
+      DS-PRIM-33, DS-COMP-7, DS-COMP-8, DS-COMP-13, DS-COMP-26; MP-1-3). -- */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.tablewrap {
+  display: grid;
+  gap: var(--s-2);
+  overflow-x: auto;
+}
+.table__tools {
+  display: flex;
+  justify-content: flex-end;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+/* The one table head style: the mockup's two dialects become this. */
+.table th {
+  position: relative;
+  padding: 8.8px 16px;
+  border-bottom: 1px solid var(--rule);
+  color: var(--text-muted);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+  text-align: left;
+  white-space: nowrap;
+}
+.table td {
+  padding: 0.65rem 16px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+}
+.table tbody tr {
+  transition: background var(--dur-fast) var(--ease);
+}
+.table tbody tr:hover {
+  background: var(--surface-2);
+}
+.table--dense td {
+  padding: 0.4rem 16px;
+}
+.table .r {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.table .c {
+  text-align: center;
+}
+.table__sort {
+  display: inline-flex;
+  gap: var(--s-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.table__sort:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+.table th[aria-sort='ascending'],
+.table th[aria-sort='descending'] {
+  color: var(--text);
+}
+.table th[aria-sort='ascending'] .table__arrow,
+.table th[aria-sort='descending'] .table__arrow {
+  color: var(--accent);
+}
+@media (width <= 640px) {
+  .table {
+    min-width: 44rem;
+  }
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  min-width: 0;
+  padding: var(--s-5);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  transition: border-color var(--dur-1) var(--ease);
+}
+.card > * {
+  min-width: 0;
+}
+.card--flush {
+  padding: 0;
+}
+.card--current {
+  border-color: var(--accent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+.card--flush .card__head {
+  padding: var(--s-5) var(--s-5) 0;
+}
+.card__title {
+  margin: 0;
+  font: var(--type-card-title);
+  letter-spacing: var(--type-card-title-tracking);
+  text-transform: var(--type-card-title-case);
+}
+.card__sub {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.doorcard {
+  display: grid;
+  gap: var(--s-1);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition:
+    border-color var(--dur-1) var(--ease),
+    background var(--dur-fast) var(--ease);
+}
+.doorcard--card {
+  padding: var(--s-5);
+}
+.doorcard--card:hover {
+  border-color: var(--accent);
+}
+.doorcard--row {
+  padding: 16px 24px;
+  border-width: 1px 0 0;
+  background: transparent;
+}
+.doorcard--row:hover {
+  background: var(--surface-2);
+}
+.doorcard--cta {
+  padding: var(--s-4) var(--s-5);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.doorcard--cta:hover {
+  border-color: var(--accent);
+}
+.doorcard__title {
+  font: var(--type-card-title);
+  letter-spacing: var(--type-card-title-tracking);
+  text-transform: var(--type-card-title-case);
+}
+.doorcard__sub {
+  color: var(--text-muted);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.lrow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--border);
+  list-style: none;
+  transition: background var(--dur-fast) var(--ease);
+}
+.lrow:hover {
+  background: var(--surface-2);
+}
+.lrow__lead:empty {
+  display: none;
+}
+/* A row with no lead slot gives the lead's column (and its gap) to the main one. */
+.lrow:not(:has(> .lrow__lead)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.lrow:not(:has(> .lrow__lead)) > * {
+  grid-column: auto;
+}
+.lrow__main {
+  display: grid;
+  min-width: 0;
+  grid-column: 2;
+}
+.lrow__title {
+  color: var(--text);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+.lrow__meta {
+  color: var(--text-muted);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.lrow__trail {
+  grid-column: 3;
+}
+.lrow--panel {
+  padding: 9px 20px;
+}
+.lrow--notice {
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+.lrow--record {
+  grid-template-columns: minmax(8rem, 1fr) minmax(0, 2fr);
+}
+.lrow[data-state='selected'] {
+  background: var(--surface-2);
+}
+.lrow[data-state='done'] .lrow__title {
+  color: var(--text-muted);
+  text-decoration: line-through;
+}
+.lrow[data-state='archived'] .lrow__title {
+  color: var(--text-2);
+}
+@media (width <= 390px) {
+  .lrow[data-state='gate'] .lrow__trail {
+    grid-column: 1 / -1;
+  }
+}
+.form {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-4);
+  background: var(--surface-2);
+}
+.form__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s-4);
+}
+.form__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+@media (width <= 1279px) {
+  .form__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+@media (width <= 900px) {
+  .form__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width <= 640px) {
+  .form__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* -- Banner and tip (DS-PRIM-22). `--hint` is the agent's aside (DR-5): no
+   box, a 1px accent rule on the one wash (DR-11). ------------------------ */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-4);
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-left: 2px solid var(--warning);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+.banner__body {
+  flex: 1;
+  margin: 0;
+}
+.banner--bad {
+  border-left-color: var(--danger);
+}
+.banner--info {
+  border-left-color: var(--info);
+}
+.banner--hint {
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  border-left: 1px solid var(--accent);
+  background: var(--accent-wash);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  color: var(--text-2);
+}
+.banner__mark {
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+  color: var(--accent);
+}
+@media print {
+  .banner--info {
+    display: none;
+  }
+}
+.meter {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 6px;
+  background: var(--surface-3);
+}
+.meter__fill {
+  display: block;
+  height: 100%;
+  background: var(--text);
+}
+.meter.is-ok .meter__fill {
+  background: var(--success);
+}
+.meter.is-warn .meter__fill {
+  background: var(--warning);
+}
+.meter.is-bad .meter__fill,
+.meter.is-over .meter__fill {
+  background: var(--danger);
+}
+.meter.is-info .meter__fill {
+  background: var(--info);
+}
+.meter.is-idle .meter__fill {
+  background: var(--text-muted);
+}
+.meter--stat {
+  height: 3px;
+  background: var(--border);
+}
+.meter--stat .meter__fill,
+.meter--time .meter__fill {
+  background: var(--accent);
+}
+.meter--time {
+  height: 4px;
+  background: var(--border);
+}
+.meter__target {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--text);
+}
+.stat {
+  display: grid;
+  gap: 8px;
+  padding: 16px 24px 16px 0;
+}
+.stat__label {
+  color: var(--text-muted);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+.stat__num {
+  font: var(--type-num-lg);
+  letter-spacing: var(--type-num-lg-tracking);
+  text-transform: var(--type-num-lg-case);
+  font-variant-numeric: tabular-nums;
+}
+.stat__of {
+  color: var(--text-muted);
+  font: var(--type-badge);
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+}
+.stat__foot {
+  color: var(--text-muted);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+/* The tile in a stat row (DS-COMP-6): the row's padding, and the number a
+   step down at 640 and under. */
+.stat--row {
+  padding: var(--s-4) var(--s-5) var(--s-4) 0;
+}
+@media (width <= 640px) {
+  .stat--row .stat__num {
+    font: var(--type-num-md);
+    letter-spacing: var(--type-num-md-tracking);
+    text-transform: var(--type-num-md-case);
+  }
+}
+/* DS-PRIM-29 (DR-37): a skeleton at the size of what it stands for. A slow
+   pulse, and none at all under reduced motion. */
+.skel {
+  display: block;
+  background: var(--surface-2);
+  animation: skel-pulse var(--dur-2) ease-in-out infinite alternate;
+}
+.skel--field {
+  width: 100%;
+  height: 38px;
+}
+.skel--line {
+  width: 60%;
+  height: 0.9em;
+}
+.skel--tile {
+  width: 10rem;
+  height: 5rem;
+}
+@keyframes skel-pulse {
+  to {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+  }
+}
+.rownote {
+  margin: 0;
+  color: var(--text-2);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+/* DS-PRIM-33: one accent ring pulse where a link landed. */
+.flash-target {
+  animation: locate-flash var(--dur-flash) var(--ease) 1;
+}
+@keyframes locate-flash {
+  from {
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 75%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .flash-target {
+    animation: none;
+    box-shadow: 0 0 0 3px color-mix(in oklch, var(--accent) 75%, transparent);
+  }
+}
+.popover {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  right: 0;
+  display: grid;
+  gap: 12px;
+  width: 352px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  box-shadow: var(--shadow-overlay);
+}
+
+/* -- Not connected, unavailable and freshness (MP-1-6). No hatch and no pink
+      here: pink is for sample data on a demo install only (R56). -- */
+.notconn {
+  display: grid;
+  gap: var(--s-2);
+  padding: var(--s-5);
+  border: 1px dashed var(--border-strong);
+  color: var(--text-2);
+}
+.notconn > p {
+  margin: 0;
+}
+.notconn__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-3);
+}
+.notconn__word {
+  color: var(--text);
+  font: var(--type-small-strong);
+  letter-spacing: var(--type-small-strong-tracking);
+  text-transform: var(--type-small-strong-case);
+}
+.notconn__source {
+  color: var(--text-muted);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+.notconn__reason {
+  max-width: 60ch;
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.unavail {
+  display: inline-flex;
+  border-bottom: 0;
+  cursor: not-allowed;
+}
+.freshrow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+/* An indicator: the bordered mono look in its one state, no hover, no press. */
+.fresh {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1-5);
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font: var(--type-chip);
+  letter-spacing: var(--type-chip-tracking);
+  text-transform: var(--type-chip-case);
+  cursor: default;
+}
+.fresh__live {
+  width: 6px;
+  height: 6px;
+  border: 1px solid var(--success);
+}
+.fresh--offline,
+.fresh--source-behind {
+  color: var(--warning);
+}
+
+/* -- The stamp (DS-PRIM-25): a timestamp or provenance line. ------------- */
+.stamp {
+  color: var(--text-muted);
+  font: var(--type-chip);
+  letter-spacing: var(--type-chip-tracking);
+  text-transform: var(--type-chip-case);
+}
+
+/* -- Charts (MP-1-5: DS-COMP-27, 28, 29 and 40). Hand-drawn SVG. Colour
+      comes from a tone through currentColor, so no chart names a colour and
+      every one follows the theme; text is set by the type scale. ---------- */
+.chart {
+  min-width: 0;
+  margin: 0;
+  color: var(--text);
+}
+.chart__frame {
+  position: relative;
+  width: 100%;
+}
+.chart--radial .chart__frame {
+  width: max-content;
+}
+.chart svg,
+.spark {
+  display: block;
+  overflow: visible;
+}
+[data-tone='accent'] {
+  color: var(--accent);
+}
+[data-tone='ink'] {
+  color: var(--text);
+}
+[data-tone='muted'] {
+  color: var(--text-muted);
+}
+[data-tone='info'] {
+  color: var(--info);
+}
+[data-tone='ok'] {
+  color: var(--success);
+}
+[data-tone='warn'] {
+  color: var(--warning);
+}
+[data-tone='bad'] {
+  color: var(--danger);
+}
+.chart__plot {
+  fill: none;
+}
+.chart__grid {
+  stroke: currentColor;
+  opacity: 0.09;
+}
+/* Axis labels in mono 10 at 45%. */
+.chart__axis {
+  fill: currentColor;
+  font: var(--type-badge);
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+  opacity: 0.45;
+}
+.chart__axis-title {
+  fill: currentColor;
+  font: var(--type-badge);
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+  opacity: 0.7;
+}
+.chart__line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.spark .chart__line {
+  stroke-width: 1.5;
+}
+.chart__area {
+  fill: currentColor;
+  opacity: 0.1;
+}
+.spark .chart__area {
+  opacity: 0.09;
+}
+.chart__dot,
+.chart__end {
+  fill: currentColor;
+}
+.chart__bar {
+  fill: currentColor;
+  opacity: 0.9;
+}
+.is-active > .chart__bar {
+  opacity: 1;
+}
+.chart__cursor {
+  stroke: currentColor;
+  stroke-dasharray: 2 3;
+  opacity: 0.35;
+}
+/* The hover and focus targets: invisible, with a ring when the keyboard is on one. */
+.chart__hit {
+  fill: transparent;
+  outline: none;
+}
+/* The keyboard's ring is the cursor line, drawn solid while a point has focus. */
+.chart__frame:has(.chart__hit:focus-visible) .chart__cursor {
+  stroke: var(--accent);
+  stroke-dasharray: none;
+  stroke-width: 1.5;
+  opacity: 1;
+}
+/* The donut's slices by index, in the mockup's chart paint order. */
+[data-paint='ink'] {
+  color: var(--ink);
+}
+[data-paint='accent'] {
+  color: var(--accent);
+}
+[data-paint='lilac'] {
+  color: var(--lilac);
+}
+[data-paint='deep'] {
+  color: var(--lilac-deep);
+}
+[data-paint='muted'] {
+  color: var(--ink-muted);
+}
+[data-paint='faint'] {
+  color: var(--ink-faint);
+}
+.chart__slice {
+  fill: currentColor;
+  opacity: 0.92;
+  outline: none;
+}
+.chart__slice:hover,
+.chart__slice:focus-visible {
+  opacity: 1;
+  stroke: var(--text);
+  stroke-width: 1.5;
+}
+.chart__tip {
+  position: absolute;
+  z-index: 40;
+  display: grid;
+  gap: 2px;
+  width: max-content;
+  max-width: 260px;
+  padding: 0.5rem 0.7rem;
+  transform: translate(-50%, calc(-100% - 8px));
+  background: var(--void);
+  color: var(--on-dark);
+  pointer-events: none;
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+}
+.chart__tip-title {
+  color: var(--on-dark-muted);
+}
+.chart__tip-value {
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+.chart__centre {
+  fill: currentColor;
+  font: var(--type-heading);
+  letter-spacing: var(--type-heading-tracking);
+  text-transform: var(--type-heading-case);
+}
+.chart__centre-label {
+  fill: currentColor;
+  opacity: 0.5;
+  font: var(--type-badge);
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+}
+.chart__track {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 9;
+  opacity: 0.12;
+}
+.chart__arc {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 9;
+}
+.chart__target {
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.chart__value {
+  fill: currentColor;
+  font: var(--type-heading);
+  letter-spacing: var(--type-heading-tracking);
+  text-transform: var(--type-heading-case);
+}
+.dials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-5) var(--s-6);
+}
+/* The score dial: the ring takes the band's colour (0 to 49, 50 to 89, 90 up). */
+.dial {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+}
+.dial.is-ok {
+  color: var(--success);
+}
+.dial.is-warn {
+  color: var(--warning);
+}
+.dial.is-bad {
+  color: var(--danger);
+}
+.dial .chart__track {
+  stroke-width: 6;
+  opacity: 0.15;
+}
+.chart__ring {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 6;
+}
+.dial__score {
+  fill: currentColor;
+  font: var(--type-num-md);
+  letter-spacing: var(--type-num-md-tracking);
+  text-transform: var(--type-num-md-case);
+  /* type-exception DS-COMP-28: the score dial's number at the medium weight, as the mockup's scoreDial draws it */
+  font-weight: var(--weight-medium);
+}
+.dial__label {
+  color: var(--text-muted);
+  text-align: center;
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+/* The funnel (DS-COMP-40), to true scale: each stage as wide as its count. */
+.funnel {
+  display: grid;
+}
+.funnel__step {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(0, 1fr) 16rem;
+  gap: var(--s-4);
+  align-items: center;
+  min-height: 3rem;
+  padding: 0 var(--s-4);
+}
+.funnel__label {
+  font: var(--type-small-strong);
+  letter-spacing: var(--type-small-strong-tracking);
+  text-transform: var(--type-small-strong-case);
+}
+.funnel__shape {
+  align-self: stretch;
+  display: flex;
+}
+.funnel__bg {
+  width: var(--w);
+  background: var(--accent);
+  opacity: var(--depth);
+}
+/* The shape look fuses the stages: a centred trapezoid from this width to the next. */
+.funnel--shape .funnel__bg {
+  width: 100%;
+  clip-path: polygon(
+    calc(50% - var(--w) / 2) 0,
+    calc(50% + var(--w) / 2) 0,
+    calc(50% + var(--next) / 2) 100%,
+    calc(50% - var(--next) / 2) 100%
+  );
+}
+.funnel__val {
+  display: flex;
+  gap: var(--s-3);
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+.funnel__pct,
+.funnel__foot {
+  color: var(--text-muted);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+.funnel__foot {
+  margin: var(--s-3) 0 0;
+  padding: 0 var(--s-4);
+}
+/* At phone width a stage takes two rows: its label and value, then its
+   true-scale shape across the full width, never hidden. */
+@media (width <= 640px) {
+  .funnel__step {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'label val'
+      'shape shape';
+    row-gap: var(--s-1);
+    padding-block: var(--s-2);
+  }
+  .funnel__label {
+    grid-area: label;
+  }
+  .funnel__val {
+    grid-area: val;
+  }
+  .funnel__shape {
+    grid-area: shape;
+    min-height: 1.5rem;
+  }
+}
+
+/* -- The component gallery page (MP-1-3). -------------------------------- */
+.gallery {
+  display: grid;
+  gap: var(--s-6);
+  padding: var(--s-5) var(--pad-x);
+}
+.gallery__title {
+  margin: 0;
+  font: var(--type-title);
+  letter-spacing: var(--type-title-tracking);
+  text-transform: var(--type-title-case);
+}
+.gallery__entry {
+  display: grid;
+  gap: var(--s-3);
+  padding-top: var(--s-3);
+  border-top: 1px solid var(--rule);
+}
+.gallery__name {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-3);
+  margin: 0;
+  font: var(--type-card-title);
+  letter-spacing: var(--type-card-title-tracking);
+  text-transform: var(--type-card-title-case);
+}
+.gallery__states {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s-4) var(--s-5);
+  /* A wide table or chart scrolls or fits inside its state; it never widens the page. */
+  min-width: 0;
+}
+/* A state lays its component out in flow, as a page does: an inline control
+   (a button, a chip) keeps its own width and a block fills the state. */
+.gallery__state {
+  display: flow-root;
+  min-width: 0;
+  max-width: 100%;
+  margin: 0;
+}
+.gallery__state > figcaption {
+  margin-bottom: var(--s-2);
+}
+/* An axis chart or the funnel takes its width from its host and has none of
+   its own, so its state is given a basis rather than shrinking to fit. */
+.gallery__state:has(> .chart:not(.chart--radial), > .funnel) {
+  flex: 1 1 min(100%, 36rem);
+}
+.gallery__host {
+  position: relative;
+  display: inline-flex;
+}
+.gallery__icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  max-width: 40rem;
+}
+.gallery__host--popover {
+  min-height: 9rem;
+  min-width: min(352px, 100%);
+}
+.gallery__list {
+  margin: 0;
+  padding: 0;
+  min-width: min(30rem, 100%);
+}
+.gallery__stack,
+.gallery__flash {
+  display: grid;
+  gap: var(--s-3);
+}
+
+/* ===== copied from 2-empty.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   Layer 2, the kit's one empty state. Its own sheet because 2-primitives.css
+   is at the product-source line limit; loads straight after it. */
+
+/* The one empty state (DS-PRIM-28): no icon, no fill, in three looks. */
+.empty {
+  display: grid;
+  gap: 6px;
+  color: var(--text-muted);
+}
+.empty > p {
+  margin: 0;
+}
+.empty--block {
+  display: block;
+  padding: 48px 24px;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  text-align: center;
+}
+/* As the mockup's house empty state: every line at the block's own size, 1em apart. */
+.empty.empty--block > * {
+  max-width: none;
+  margin: 1em 0;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+.empty--inline {
+  max-width: 60ch;
+  padding-block: 16px;
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.empty--row {
+  padding: 0;
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+.empty__title {
+  color: var(--text-muted);
+}
+.empty__desc,
+.empty__hint {
+  max-width: 340px;
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+}
+.empty__action {
+  margin-top: 8px;
+}
+
+/* ===== copied from 2-forms.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   Layer 2, the kit's form layouts beside `.form` (DS-COMP-26). Its own sheet
+   because 2-primitives.css is at the product-source line limit. */
+
+/* DS-COMP-26, the settings rows (AG-X20, AG-X21; mockup app.css:3250-3283):
+   a label and one sentence beside the row's control, in one card capped at a
+   readable measure rather than run to the grid. The derived line sits with
+   the controls; it reports state, so it is mono. */
+.set__card {
+  max-width: 46rem;
+}
+.set {
+  display: grid;
+  margin-top: var(--s-3);
+}
+.setrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--s-4);
+  align-items: start;
+  padding: var(--s-4) 0;
+  border-top: 1px solid var(--border);
+}
+.setrow:first-child {
+  padding-top: 0;
+  border-top: 0;
+}
+.setrow__k {
+  margin: 0;
+  color: var(--text);
+  font: var(--type-body-strong);
+  letter-spacing: var(--type-body-strong-tracking);
+  text-transform: var(--type-body-strong-case);
+}
+.setrow__note {
+  margin: 0.15rem 0 0;
+  color: var(--text-2);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.setrow__ctl {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-2);
+}
+.setrow__state {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+  text-align: right;
+}
+@media (width <= 640px) {
+  .setrow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--s-3);
+  }
+  .setrow__ctl {
+    align-items: flex-start;
+  }
+  .setrow__state {
+    text-align: left;
+  }
+}
+
+/* ===== copied from 3-dock.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   ============================================================================
+   Layer 3 of 4, the shell's third track: the dock (MP-3-1), its sheet tier
+   (MP-3-3) and its phone strip. Split from 3-shell.css, which draws the rail,
+   the chrome and the content column; the shell's grid names this track.
+   ============================================================================ */
+
+/* -- The dock (MP-3-1). The right edge as a place: a 40px rail of permanent
+      tabs floats centred on the right edge, and the open panels sit beside it,
+      the rail riding their left edge. It is fixed, so the grid's third track
+      (--dock-w) only keeps the rail off the content. Which panels are open and
+      how wide they sit is MP-3-2's geometry; this is the frame.
+      Below 900 the rail does not disappear: it ROTATES onto the bottom edge
+      and stays on screen at rest (the mockup's D-1), because a phone holds one
+      thing. The sheet tiers are MP-3-3's. ----------------------------------- */
+.dock {
+  position: fixed;
+  /* Beside the page the dock starts at the app strip's foot (.appbar),
+     and the rail centres on what is left of the edge (DS-SIDE-1, DS-SIDE-7). */
+  top: var(--app-strip);
+  right: 0;
+  bottom: 0;
+  z-index: 50;
+  display: flex;
+  pointer-events: none;
+}
+.dock > * {
+  pointer-events: auto;
+}
+.dock__rail {
+  position: absolute;
+  top: 50%;
+  right: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  width: 40px;
+  padding: var(--s-2) 0;
+  border: 1px solid var(--border);
+  border-right: 0;
+  background: var(--rail-bg);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-50%);
+}
+.dock:not([data-open='0']) .dock__rail {
+  box-shadow: none;
+}
+.dock__tab {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  font: var(--type-badge);
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+  cursor: pointer;
+  /* DS-SIDE-2: ink and ground move over 120 ms on the one ease. */
+  transition:
+    color var(--dur-fast) var(--ease),
+    background-color var(--dur-fast) var(--ease);
+}
+/* The panel's count rides the tab's corner: the kit's `cbadge`, placed. */
+.dock__count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+}
+.dock__tab:hover {
+  color: var(--text);
+  background: var(--surface);
+}
+/* The count chip (DS-SIDE-4): square, never capped, the same in both themes. */
+.dock__n {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 17px;
+  height: 16px;
+  padding: 0 2.4px;
+  background: var(--accent);
+  color: var(--on-dark);
+  font: var(--type-badge);
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+  display: grid;
+  place-items: center;
+}
+/* Open is an OUTLINE and a rule, never a fill. */
+.dock__tab[aria-expanded='true'] {
+  color: var(--accent);
+}
+.dock__tab[aria-expanded='true']::before {
+  content: '';
+  position: absolute;
+  left: -1px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  background: var(--accent);
+}
+/* The callout: a dark chip to the tab's left, the side the panels open on.
+   Display-gated, so it never widens the page or takes a click. In dark its
+   ground is the page's own, so the edge is what shows where it ends; in light
+   the edge sits on the dark chip and cannot be seen. The padding gives back
+   the edge's pixel so the chip keeps its size. */
+.dock__tablabel {
+  display: none;
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 7px);
+  z-index: 80;
+  max-width: 14rem;
+  padding: calc(0.35rem - 1px) calc(0.6rem - 1px);
+  border: 1px solid var(--border-strong);
+  background: var(--void);
+  color: var(--on-dark);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  white-space: nowrap;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.dock__tab:hover .dock__tablabel,
+.dock__tab:focus-visible .dock__tablabel {
+  display: block;
+}
+/* It opens to the right when the rail sits within 150px of the window's left
+   edge (DK-03). */
+.dock--tipflip .dock__tablabel {
+  right: auto;
+  left: calc(100% + 7px);
+}
+/* Close all (DK-06): last, behind its own hairline, only while something is open. */
+.dock__closeall {
+  margin-top: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+.dock__closeall:hover {
+  color: var(--danger);
+}
+/* The higher-ranked panel takes the outer edge (DS-SIDE-7 stacked): the
+   panels come in rank order, so the row runs from the edge inwards. */
+.dock__panels {
+  display: flex;
+  flex-direction: row-reverse;
+  height: 100%;
+  box-shadow: var(--shadow-overlay);
+}
+.dpanel {
+  display: flex;
+  flex-direction: column;
+  width: var(--dock-panel-w, 550px);
+  min-width: 0;
+  border-left: 1px solid var(--border);
+  background: var(--rail-bg);
+}
+.dpanel__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-4) var(--s-4) var(--s-5);
+  border-bottom: 1px solid var(--border);
+}
+.dpanel__name {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font: var(--type-subheading);
+  letter-spacing: var(--type-subheading-tracking);
+  text-transform: var(--type-subheading-case);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.dpanel__extra {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.dpanel__extra:empty {
+  display: none;
+}
+.dpanel__acts {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+.dpanel__btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 1px 6px;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  text-decoration: none;
+  cursor: pointer;
+}
+.dpanel__btn:hover {
+  color: var(--text);
+}
+.dpanel__btn[data-act='door']:hover {
+  color: var(--accent);
+}
+/* Back and forward are disabled, never hidden (DK-11, DK-12). */
+.dpanel__btn[aria-disabled='true'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.dpanel__btn[aria-disabled='true']:hover {
+  color: var(--ink-faint);
+}
+.dpanel__div {
+  flex: none;
+  width: 1px;
+  height: 1.1em;
+  margin: 0 var(--s-1);
+  background: var(--border);
+}
+.dpanel__body {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5);
+}
+/* Seated, the group is a grid track (the shell's --dock-w) and casts no
+   shadow; floating, it lies over the page. The grip is a 6px strip over each
+   panel's left edge, one width for them all (MP-3-2). */
+.dock[data-mode='seated'] .dock__panels {
+  box-shadow: none;
+}
+.dpanel {
+  position: relative;
+}
+.dpanel__grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  z-index: 2;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.dpanel__grip:hover,
+.dpanel__grip:focus-visible,
+.dock[data-dragging] .dpanel__grip {
+  background: color-mix(in oklch, var(--accent) 35%, transparent);
+  outline: none;
+}
+/* R39: one line saying which panel closed to make room. */
+.dock__stamp {
+  position: absolute;
+  right: 0;
+  bottom: var(--s-4);
+  margin: 0;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  background: var(--void);
+  color: var(--on-dark);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+}
+/* Nothing animates on the first layout: the shell and dock mark themselves
+   ready two frames after it. A drag suspends every transition. */
+.shell[data-dock-ready] {
+  transition: grid-template-columns var(--dur-2) var(--ease);
+}
+.dock[data-ready] .dock__rail {
+  transition: right var(--dur-2) var(--ease);
+}
+.dock[data-dragging] *,
+.shell:has(.dock[data-dragging]) {
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell[data-dock-ready],
+  .dock[data-ready] .dock__rail {
+    transition: none;
+  }
+}
+/* -- The sheet tier (MP-3-3), 901 to 1279: the dock is in flow under the
+      content, its tabs on the sheet's top edge; shift stacks panels in one
+      shared height, dragged on the sheet's top edge within [220, window
+      height - 140]. -------------------------------------------------------- */
+.dock[data-mode='sheet'] {
+  position: sticky;
+  inset: auto 0 0;
+  grid-column: 2;
+  grid-row: 2;
+  flex-direction: column;
+  align-items: stretch;
+}
+.dock[data-mode='sheet'] .dock__rail {
+  position: static;
+  order: -1;
+  flex-direction: row;
+  align-self: center;
+  width: auto;
+  padding: var(--s-3) var(--s-3) 0;
+  border-bottom: 0;
+  border-right: 1px solid var(--border);
+  box-shadow: none;
+  transform: none;
+}
+.dock[data-mode='sheet'] .dock__panels {
+  flex-direction: column-reverse;
+  min-height: var(--dock-sheet-h);
+  border-top: 1px solid var(--border);
+  box-shadow: none;
+}
+.dock[data-mode='sheet'] .dpanel,
+.dock[data-mode='phone'] .dpanel {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border-left: 0;
+}
+/* A stacked panel never shrinks below its head and its body's padding, so
+   one panel's body never covers the next one's close: when the dragged
+   height cannot seat every head, the sheet grows to seat them (OW-126). */
+.dock[data-mode='sheet'] .dpanel {
+  flex-basis: 0;
+  min-height: auto;
+}
+.dock[data-mode='sheet'] .dpanel__body {
+  contain: size;
+}
+/* Stacked from the bottom edge up, so the rule falls under the upper panel. */
+.dock[data-mode='sheet'] .dpanel + .dpanel {
+  border-bottom: 1px solid var(--border);
+}
+/* Close all closes the row behind a hairline on its left (DS-SIDE-6). */
+.dock[data-mode='sheet'] .dock__closeall {
+  margin: 0 0 0 0.35rem;
+  border-top: 0;
+  border-left: 1px solid var(--border);
+}
+.dock[data-mode='sheet'] .dpanel__grip,
+.dock[data-mode='phone'] .dpanel__grip {
+  top: -3px;
+  right: 0;
+  bottom: auto;
+  left: 0;
+  width: auto;
+  height: 6px;
+  cursor: row-resize;
+}
+.dock[data-mode='sheet'] .dock__tab[aria-expanded='true']::before {
+  left: 4px;
+  right: 4px;
+  top: auto;
+  bottom: -1px;
+  width: auto;
+  height: 2px;
+}
+
+/* -- The phone strip, 900 and below: the tabs along the bottom edge, on
+      screen at rest (the mockup's D-1), one panel over them, and the page
+      padded so nothing hides under either. Nothing is wider than the
+      window. ---------------------------------------------------------------- */
+@media (width <= 900px) {
+  .dock {
+    top: auto;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    flex-direction: column;
+    background: var(--rail-bg);
+  }
+  .dock__tablabel {
+    top: auto;
+    right: auto;
+    bottom: calc(100% + 7px);
+    left: 50%;
+    transform: translateX(-50%);
+  }
+  .dock__rail {
+    position: static;
+    order: 2;
+    flex-direction: row;
+    justify-content: center;
+    gap: var(--s-4);
+    width: auto;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-top: 1px solid var(--border);
+    box-shadow: none;
+    transform: none;
+  }
+  .dock__closeall {
+    margin: 0;
+    border-top: 0;
+  }
+  .dock__panels {
+    height: var(--dock-sheet-h);
+    max-height: calc(100dvh - 40px);
+  }
+  .dpanel {
+    width: 100%;
+  }
+  .main {
+    padding-bottom: 40px;
+  }
+  .shell:has(.dock[data-mode='phone']:not([data-open='0'])) .main {
+    padding-bottom: calc(var(--dock-sheet-h) + 40px);
+  }
+  .dock__tab[aria-expanded='true']::before {
+    left: 4px;
+    right: 4px;
+    top: -1px;
+    bottom: auto;
+    width: auto;
+    height: 2px;
+  }
+}
+
+/* Print leaves the dock out, and the shell unwinds to the page alone. */
+@media print {
+  .dock {
+    display: none;
+  }
+  .shell {
+    display: block;
+  }
+}
+
+.dpanel__body > .readstate {
+  padding: 0;
+}
+.dpanel__extra .aip__head {
+  padding: 0;
+  border: 0;
+  align-items: center;
+}
+.dpanel__extra .aip__acts {
+  gap: 0.15rem;
+}
+
+.dpanel__extra .styled-select:has(.aip__hmodel) .sel__btn {
+  min-height: 0;
+  padding: 0.2rem 0.4rem;
+  border-color: transparent;
+  background: transparent;
+  font: var(--type-caption);
+  color: var(--text-muted);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  /* type-exception R20261012: reference compact model picker. */
+  font-size: 0.78rem;
+  line-height: 1.2;
+}
+.dpanel__extra .styled-select:has(.aip__hmodel) .sel__btn:is(:hover, :focus) {
+  border-color: var(--border-strong);
+}
+
+/* ===== copied from 5-task.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   ============================================================================
+   Layer 5 of 5: the task page and its tabs (S2, S3, S4), the run hero and the
+   gate.
+
+   Ported from the pinned mockup's `assets/app.css` at 7066bad, geometry exact.
+   ============================================================================ */
+
+/* -- The task page record header (S2; TASK-PAGE S5, DS-TASK-11) --------- */
+.tpr {
+  display: grid;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+.content .readstate[data-outcome='ready']:has(> [data-task]) {
+  padding: 0;
+}
+.stack[data-task] {
+  gap: 0;
+}
+.tpr__facts {
+  margin-bottom: 0;
+}
+.tpr__crumb {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  color: var(--text-muted);
+}
+/* Task addresses share the measured reference type across their three hosts. */
+.tpr__crumb .sb__addr,
+.empty__action .sb__addr,
+.tpr__facts .sb__addr {
+  /* type-exception R20261012: reference task addresses use 13px mono. */
+  font: var(--type-data);
+  font-size: 13px;
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+  color: var(--text);
+  text-decoration: none;
+}
+.tpr__facts .sb__addr--none {
+  color: var(--text-muted);
+}
+.tpr__crumb .sb__addr:hover,
+.tpr__crumb .sb__addr:focus-visible,
+.empty__action .sb__addr:hover,
+.empty__action .sb__addr:focus-visible {
+  color: var(--accent);
+}
+/* TP-06: the canonical display title, measured at 44px and weight 600. */
+.tpr__board {
+  color: inherit;
+  text-decoration: none;
+}
+.tpr__board:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+.tpr__title {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  margin: 0;
+  font: var(--type-display);
+
+  /* A long name wraps at 390 rather than clipping (MP-4-1). */
+  overflow-wrap: anywhere;
+
+  letter-spacing: var(--type-display-tracking);
+  text-transform: var(--type-display-case);
+  font-weight: 600;
+  font-size: var(--text-display);
+  line-height: 1.15;
+}
+/* Refresh sits outside the read (TaskDetail.tsx says why), at the page's end. */
+.tpr__revision {
+  font: var(--type-small);
+  color: var(--text-muted);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.tpr__crumb [data-copy] {
+  min-height: 0;
+  height: auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+.tpr__refresh {
+  display: flex;
+  justify-content: flex-end;
+}
+/* The dock panel's live ticks sit in a strip of their own (MP-4-10). */
+.tpr__strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-4);
+}
+.tpr__fact {
+  display: grid;
+  gap: 0.15rem;
+}
+/* The rank's calculation, under the fact strip (MP-4-2). */
+.tpr__calc {
+  /* type-exception R20261012: the reference rank calculation is 12/1.5. */
+  margin: calc(var(--s-4) * -1) 0 var(--s-4);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  color: var(--ink-faint);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.tpr__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+/* Inert on the task page: the strip's ticks say what the record says and do
+   nothing, so the cursor is the default one, never the pointer (MP-4-2, D-08).
+   They are the kit's tick box otherwise (`.mstrip .check` below). */
+.tpr__mark {
+  cursor: default;
+}
+/* The live ticks (MP-4-10, DP-16, DP-17): the dock panel's, which do turn. */
+.tpr__tick {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 18px;
+  block-size: 18px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--accent);
+  cursor: pointer;
+}
+.tpr__tick:hover,
+.tpr__tick[aria-checked='true'] {
+  border-color: var(--accent);
+}
+.tpr__tick:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tpr__tick[aria-disabled='true'] {
+  cursor: progress;
+}
+/* TP-10: the read-only field grid, DS-COMP-26 inline form (5 / 2 / 1). */
+.taskform {
+  display: grid;
+  gap: var(--s-4);
+  padding: var(--s-4) var(--s-5) var(--s-5);
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.tf__grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--s-3) var(--s-4);
+  margin: 0;
+}
+@media (width <= 1279px) {
+  .tf__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (width <= 640px) {
+  .tf__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.tf__row {
+  display: grid;
+  gap: 0.3rem;
+  align-content: start;
+  min-width: 0;
+}
+.tf__k {
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+  color: var(--text-muted);
+}
+/* A field's value as words (TP-10): DS-TOK-117 in the secondary ink. */
+.sb__state {
+  margin: 0;
+  padding: 0.45rem 0;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+/* The page's ruled sections (DS-COMP-22): a rule above, the 24 gutter. The
+   Agent side column's sit closer under their rule (DS-TASK-15). */
+[data-task] > .sb__sect,
+[data-tp-pane] > .sb__sect,
+.tpg__main > .sb__sect,
+.tpg__side > .sb__sect {
+  gap: var(--s-3);
+  padding: var(--s-5);
+  border-top: 1px solid var(--border);
+}
+.tpg__side > .sb__sect {
+  padding-top: var(--s-2);
+}
+
+/* DS-TASK-1, read-only: the fact strip above the field grid. */
+.mstrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--s-3) var(--s-6);
+  margin: 0 0 var(--s-4);
+  padding: 0 0 var(--s-4);
+  border-bottom: 1px solid var(--border);
+}
+.mstrip__c {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  min-width: 0;
+}
+.mstrip__k {
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+  color: var(--text-muted);
+}
+.mstrip__v {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  color: var(--text);
+}
+.mstrip__bucket {
+  font: var(--type-small-strong);
+  letter-spacing: var(--type-small-strong-tracking);
+  text-transform: var(--type-small-strong-case);
+}
+.mstrip__rank {
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+  font-variant-numeric: tabular-nums;
+}
+.mstrip__v--none {
+  font-style: italic;
+  color: var(--text-muted);
+}
+/* A tick on the page is a picture of a state: nothing to press (D-08). */
+.mstrip .check {
+  cursor: default;
+}
+/* Its state rides on data-on, since a picture takes no aria-checked. */
+.mstrip .check[data-on='yes'] {
+  border-color: var(--accent);
+}
+/* "derived": the calculation-source word after a derived cell's label. */
+.mcalc__src {
+  color: var(--text-2);
+}
+.mcalc__src::before {
+  content: '\00b7';
+  margin: 0 0.35rem;
+}
+
+/* -- The sliding tab set (S3/S4 switch, and the panel's conversations) ---- */
+.cmtabs {
+  position: relative;
+  display: flex;
+  gap: var(--s-4);
+}
+.cmtab {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  padding: 0.3rem 0 0.45rem;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.cmtab:hover,
+.cmtab[aria-selected='true'] {
+  color: var(--text);
+}
+.cmtabs__mark {
+  position: absolute;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  transition:
+    left var(--dur-1) var(--ease),
+    width var(--dur-1) var(--ease);
+}
+/* A tab's count is a plain mono number in the muted ink, not a badge. */
+.cmtab .cbadge--plain {
+  display: inline;
+  min-width: 0;
+  height: auto;
+  padding: 0;
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+  color: var(--text-muted);
+}
+.cmtabs.is-placing .cmtabs__mark {
+  transition: none;
+}
+.cmtabs--set {
+  align-items: center;
+  gap: var(--s-3);
+  min-width: 0;
+}
+
+.sb__sect {
+  display: grid;
+  gap: var(--s-2);
+}
+.sb__sh {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+.sb__k,
+.sb__meta,
+.sb__steplist [data-step-count] {
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+.sb__k {
+  color: var(--text-muted);
+}
+.sb__meta {
+  color: var(--ink-faint);
+}
+.sbact__row {
+  display: grid;
+  gap: 0.15rem;
+  padding: var(--s-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+/* A task key prints as typed (MP-4-14): the data style's case is none. */
+.sbact__meta,
+.tt__more {
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+.sbact__meta {
+  color: var(--ink-faint);
+}
+/* The staged-output rows (DS-TASK-6): a lined box of label-over-value rows. */
+.sout__box {
+  display: grid;
+  gap: var(--s-3);
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+}
+.sout__row {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.sout__v {
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+.sout__t {
+  margin: 0;
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  color: var(--text);
+}
+
+/* -- The run hero. Status is a border-left LINE plus a word. -------------- */
+.tph {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--border-strong);
+}
+.tph[data-tone='gate'] {
+  border-left-color: var(--warning);
+}
+.tph[data-tone='run'] {
+  border-left-color: var(--accent);
+}
+.tph[data-tone='done'] {
+  border-left-color: var(--success);
+}
+.tph[data-tone='bad'] {
+  border-left-color: var(--danger);
+}
+.tph__lead {
+  display: grid;
+  gap: var(--s-2);
+  align-content: start;
+  min-width: 0;
+  padding: var(--s-4);
+}
+.tph__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-start;
+  gap: var(--s-3);
+  flex-wrap: wrap;
+}
+.tph__head {
+  margin: 0;
+  font: var(--type-card-title);
+  letter-spacing: var(--type-card-title-tracking);
+  text-transform: var(--type-card-title-case);
+  color: var(--text);
+}
+/* The pinned sheet fixes two columns with nth-child border rules, so it assumes
+   two cells or four. The port keeps the geometry and lets the column count
+   follow the cells, because a three-cell hero is reachable here (the token
+   figure is absent until a run is priced) and the pinned rules land its borders
+   asymmetrically. Recorded in DECISIONS.tsv. */
+.tph__stats {
+  display: grid;
+  grid-template-columns: repeat(var(--tph-cols, 2), minmax(7.5rem, auto));
+  border-left: 1px solid var(--border);
+}
+.tph__stat {
+  display: grid;
+  gap: 0.2rem;
+  align-content: center;
+  padding: var(--s-3) var(--s-4);
+  border-right: 1px solid var(--border);
+}
+.tph__stat:last-child {
+  border-right: 0;
+}
+.tph__n {
+  /* type-exception DR-6: the run hero's mono 20 number, the one mono figure */
+  font: var(--type-mono);
+  letter-spacing: var(--type-mono-tracking);
+  text-transform: var(--type-mono-case);
+  font-size: var(--text-h2);
+  line-height: var(--leading-none);
+  color: var(--text);
+}
+.tph__of {
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  color: var(--text-muted);
+}
+@media (width <= 640px) {
+  .tph {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tph__stats {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
+}
+
+.gatebox {
+  display: grid;
+  gap: var(--s-2);
+  min-width: 0;
+  padding: var(--s-3);
+  border: 1px solid var(--warning);
+}
+.gatebox--stale {
+  border-color: var(--border-strong);
+}
+.gatebox__acts {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  flex-wrap: wrap;
+}
+.gatebox__note {
+  margin: 0;
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  color: var(--text-muted);
+}
+
+/* The panel doors (TT-06): a centred line of mono text across the pane that
+   sends the edit to the dock task panel. Drawn but not pressable while no
+   panel is there to open, and then it looks inert. */
+.tt__more {
+  display: block;
+  width: 100%;
+  padding: var(--s-2) 0;
+  border: 0;
+  background: none;
+  color: var(--ink-muted);
+  text-align: center;
+  cursor: pointer;
+}
+.tt__more:hover:not(:disabled) {
+  color: var(--accent);
+}
+.tt__more:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.tt__more:disabled {
+  cursor: default;
+}
+
+/* The burn bar (MP-4-6, DT-09): logged time against the estimate, capped at
+   the track's end; the fill turns danger only past the estimate. */
+.sb__burn {
+  height: 4px;
+  margin: var(--s-1) 0;
+  background: var(--border);
+}
+.sb__burn > span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.sb__burn[data-danger='true'] > span {
+  background: var(--danger);
+}
+
+/* A gate step (MP-4-4, DT-04): no tick; the note sits right of the title on
+   one line, and at 640 and below drops to a line of its own (D-17). */
+.sb__step[data-gate] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.sb__gate-note {
+  margin-inline-start: auto;
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+@media (width <= 640px) {
+  .sb__gate-note {
+    flex-basis: 100%;
+    margin-inline-start: 0;
+    white-space: normal;
+  }
+}
+
+/* -- The description and the agent brief (MP-4-7, DP-34, DP-35, TT-01, TA-10).
+   One font rule (R60): the description is sans on every surface, and so is
+   the rendered brief; mono is kept for the brief's markdown field alone. --- */
+.tt__prose {
+  /* type-exception R20261012: reference rendered prose uses 1.6 leading. */
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  line-height: 1.6;
+  color: var(--text-2);
+}
+.md p,
+.md ul,
+.md ol {
+  margin: 0 0 var(--s-2);
+}
+.tf__ta {
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--rule-faint);
+  background: var(--surface);
+  color: var(--text);
+  resize: vertical;
+}
+.tf__ta:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+.tf__ta--md {
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+
+/* MP-4-5 thread: replies one level under their message (R42); the pencil and
+   the × revealed on hover or keyboard focus, and at rest below 900px where
+   there is no hover (DT-17); the client message signal a label (DT-19). */
+.msg__replies {
+  margin: var(--s-3) 0 0;
+  padding-left: var(--s-3);
+  border-left: 1px solid var(--border);
+}
+.msg--deleted > .card__body {
+  color: var(--text-muted);
+  font-style: italic;
+}
+.msg__acts {
+  display: flex;
+  position: absolute;
+  top: calc(var(--s-1) * -1);
+  right: 0;
+  gap: 0.2rem;
+}
+.msg__acts [data-comment-act='edit'],
+.msg__acts [data-comment-act='delete'] {
+  opacity: 0;
+}
+.msg:hover .msg__acts [data-comment-act],
+.msg:focus-within .msg__acts [data-comment-act],
+.msg__acts [data-comment-act]:focus-visible {
+  opacity: 1;
+}
+@media (width < 900px) {
+  .msg__acts [data-comment-act='edit'],
+  .msg__acts [data-comment-act='delete'] {
+    opacity: 1;
+  }
+}
+.msg__signal {
+  color: var(--text-muted);
+}
+.msg__signal[data-signal='owed'] {
+  color: var(--warning);
+}
+
+.dtp__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  text-decoration: none;
+  cursor: pointer;
+}
+.dtp__action:hover,
+.dtp__action:focus-visible {
+  color: var(--accent);
+}
+.dtp__action:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.dtp__action[data-task-pin][aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.dtp .sel__btn {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  background: var(--paper);
+  font-size: 0.9rem;
+}
+.dtp__fields .sel__btn {
+  min-height: 0;
+  padding: 0.55rem var(--s-3);
+}
+.dtp__fields .sel__btn:has(> .av) {
+  height: 41.2px;
+}
+.dtp__fields .sel__native {
+  padding: 0;
+}
+
+/* Conversation, inline recipients and quiet row controls share one task dialect. */
+
+.sb__step-title {
+  /* type-exception R20261012: measured reference child titles use 14px sans with 1.35 leading. */
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  line-height: 1.35;
+}
+
+/* Shared conversation rows for the full task page and drawer (R20261012). */
+.thread {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-5);
+}
+.msg {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr);
+  gap: var(--s-2);
+  position: relative;
+}
+.msg__avatar .av {
+  width: 22px;
+  height: 22px;
+  font: inherit;
+}
+.msg--deleted {
+  display: block;
+}
+.msg__avatar {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font: var(--type-badge);
+  color: var(--text-muted);
+
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+  font-size: 9px;
+}
+.msg__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.msg__body > .card__body {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  margin: 0;
+  white-space: pre-wrap;
+  font: var(--type-body);
+  overflow-wrap: anywhere;
+
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  line-height: 1.45;
+}
+.msg__meta {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  font: var(--type-small);
+  color: var(--text-muted);
+
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  line-height: 1rem;
+}
+.msg__meta b {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  color: var(--text);
+  font-weight: 500;
+}
+.msg__at {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  font-size: 12px;
+}
+.msg__audience {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  font: var(--type-data);
+  font-size: 9px;
+  text-transform: var(--type-data-case);
+  letter-spacing: var(--type-data-tracking);
+}
+.msg__acts .btn {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  padding: 0.2rem;
+  min-height: 20px;
+  height: 20px;
+  font-size: 11px;
+  background: var(--paper);
+}
+
+/* Full-page editing is retained in the toolbar, beside the drawer door. */
+.task-controls {
+  position: relative;
+}
+.task-controls > summary {
+  list-style: none;
+}
+.task-controls > summary::-webkit-details-marker {
+  display: none;
+}
+.task-controls__body {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 55;
+  width: min(360px, calc(100vw - var(--s-6)));
+  max-height: 70vh;
+  overflow-y: auto;
+  padding: var(--s-4);
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+.task-controls[open] > .task-controls__body {
+  display: grid;
+  gap: var(--s-4);
+}
+.task-controls__body .tf__grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+.topbar:has(.task-controls) {
+  position: relative;
+}
+.topbar .task-controls {
+  position: static;
+}
+.topbar:has(.task-controls) .topbar__bar {
+  position: static;
+}
+.topbar .task-controls__body {
+  right: var(--s-6);
+  width: min(360px, calc(100% - var(--s-6) * 2));
+}
+
+[data-step-add] {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  padding: 0.25rem 0;
+  border: 0;
+  border-bottom: 1px solid transparent;
+  background: none;
+  color: var(--text);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+[data-step-add]:focus {
+  outline: none;
+  border-bottom-color: var(--accent);
+}
+[data-writing] > .empty--inline {
+  padding: 0;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+
+.sb__step {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--border);
+  font: var(--type-body);
+
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+[data-step] .sb__step-title {
+  flex: 1;
+  min-width: 0;
+  color: var(--text);
+  text-decoration: none;
+}
+[data-step] .sb__step-title:hover {
+  color: var(--accent);
+}
+.sb__step .av {
+  /* type-exception R20261012: reference row initials use 9px mono with 1.55 leading. */
+  width: 1.35rem;
+  height: 1.35rem;
+  font: var(--type-data);
+  font-size: 0.5625rem;
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+  color: var(--text-2);
+}
+
+.sb__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sb__steps:has(> [data-step]) {
+  display: grid;
+  gap: 0.1rem;
+}
+.sb__steps > [data-step]:last-child {
+  border-bottom: 0;
+}
+
+[data-time-total] {
+  position: absolute;
+  right: 0;
+  top: calc(-1 * (1.05rem + var(--s-3)));
+}
+
+/* ===== copied from 5-task-panel.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   Task drawer fields, comments and hover actions. */
+/* The dock task panel's field grid (DP-18 to DP-25, `.sb__grid`): label and
+   control pairs, two to a line, one below 641; a field that is more than a
+   pair (Assign to AI, the tags, a refusal) takes the whole line. */
+.dtp {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.dtp [data-task] {
+  flex: 1;
+  gap: 0;
+}
+.dtp__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-3);
+  padding: 0 0 var(--s-2);
+}
+.dtp__head .t-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+.dtp__head .ask,
+.dtp__head .dtp__action {
+  width: 32px;
+  height: 32px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+}
+.dtp__head .ask {
+  width: 26.484375px;
+}
+.dtp__head .dtp__doors {
+  display: flex;
+  gap: var(--s-2);
+  flex-basis: 100%;
+}
+.dtp .sb__name {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--s-2) 0.65rem;
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+  color: var(--text);
+  font: var(--type-subheading);
+  text-align: start;
+  cursor: text;
+
+  letter-spacing: var(--type-subheading-tracking);
+  text-transform: var(--type-subheading-case);
+  font-size: 1.05rem;
+  letter-spacing: normal;
+  line-height: 1.3;
+}
+.dtp .sb__name:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.dtp__facts {
+  position: relative;
+}
+.dtp .mstrip {
+  margin: var(--s-4) 0;
+  gap: var(--s-3) var(--s-6);
+}
+.dtp .tpr__strip {
+  display: contents;
+}
+.dtp .tpr__tick {
+  background: var(--paper);
+}
+.dtp .mstrip__k,
+.dtp .tf__k,
+.dtp .sb__k {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  font: var(--type-eyebrow);
+
+  text-transform: var(--type-eyebrow-case);
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 300;
+  letter-spacing: 0.04em;
+}
+.dtp .tpr__fact {
+  gap: 0.35rem;
+}
+.dtp .mstrip__rank {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  font: var(--type-data);
+
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.dtp__fields .tf__k,
+.dtp .field > .tf__k,
+.tpr__facts .tf__k,
+.agent .tf__k,
+.sout .tf__k {
+  /* type-exception R20261012: measured Hub field labels use regular mono at 12px. */
+  font: var(--type-data);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dtp__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 0.4rem var(--s-3);
+}
+.dtp__fields .tf__row {
+  display: grid;
+  grid-template-columns: 4.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: var(--s-2);
+}
+.dtp__fields .readstate {
+  padding: 0;
+  min-width: 0;
+}
+.dtp__fields :is(select.input, [data-panel-field='due'], .dtp__link, .input) {
+  box-sizing: border-box;
+  width: 100%;
+  height: 38.0625px;
+  padding: 0 var(--s-3);
+  border: 1px solid var(--border);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--text);
+  font: var(--type-body);
+  text-align: left;
+
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+.dtp__fields [data-panel-field='due'] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--s-2);
+  font: var(--type-body);
+
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+.dtp__fields > :is(.field, .field__error, p, [data-assignment-recovery]) {
+  grid-column: 1 / -1;
+}
+.dtp__fields .field__error {
+  grid-column: 1 / -1;
+}
+.dtp__client {
+  position: relative;
+  min-width: 0;
+}
+.dtp__client select {
+  padding-right: var(--s-6);
+}
+.dtp__client .field-callout {
+  position: absolute;
+  right: 22px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.field-callout {
+  position: relative;
+}
+.field-callout > summary {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-muted);
+  width: 18px;
+  height: 24px;
+}
+.field-callout > summary::-webkit-details-marker {
+  display: none;
+}
+.field-callout__body {
+  display: none;
+  position: absolute;
+  z-index: 45;
+  top: 100%;
+  right: 0;
+  width: min(280px, 70vw);
+  padding: var(--s-3);
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.field-callout:is([open], :hover, :focus-within) > .field-callout__body {
+  display: grid;
+  gap: var(--s-3);
+}
+.field-callout__body p {
+  margin: 0;
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.dtp__scores {
+  position: absolute;
+  right: -18px;
+  top: 0;
+}
+.dtp__scores > summary {
+  width: 16px;
+  height: 16px;
+}
+.dtp__scores .field-callout__body {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.dtp__scores .field-callout__body > :is(p, button) {
+  grid-column: 1 / -1;
+}
+.dtp__fields .tf__tags {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 0.4rem var(--s-3);
+}
+.dtp__fields .tf__tags > .tf__row {
+  position: relative;
+}
+.dtp__fields .tf__tags .menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 4.9rem;
+  right: 0;
+  z-index: 50;
+  max-height: 17rem;
+  overflow-y: auto;
+}
+.dtp__fields .tf__tag-chips {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.dtp__fields .tf__tag-chips:empty {
+  display: none;
+}
+
+.dtp__fields .dtp__link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  padding-right: var(--s-1);
+  color: var(--text-muted);
+}
+.dtp__link > :is(span, a) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: var(--type-data);
+  text-transform: var(--type-data-case);
+  letter-spacing: var(--type-data-tracking);
+}
+.dtp__link > a {
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+.dtp .sb__k {
+  /* type-exception R20261012: reference task section tracking. */
+  letter-spacing: 0.02em;
+}
+.dtp .cmtabs {
+  border: 0;
+  margin-bottom: 0;
+  padding: 0;
+}
+.dtp .tpr__perspectives {
+  gap: var(--s-2);
+}
+.dtp [data-tp-pane='team'] {
+  gap: 0;
+}
+.dtp .cmtab {
+  padding: 0.3rem 0 0.45rem;
+}
+.dtp [data-tp-pane] > .sb__sect {
+  padding: var(--s-3) 0 var(--s-2);
+  border: 0;
+}
+.dtp [data-tp-pane] > .sb__sect:last-child {
+  padding-bottom: 0;
+}
+.dtp .tf__ta {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  padding: var(--s-2) var(--s-3);
+  background: var(--paper);
+  min-height: 96px;
+  height: 96px;
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+  font-size: 12px;
+  line-height: 1.55;
+}
+.dtp .tf__ta--md {
+  height: 205px;
+  min-height: 205px;
+}
+.dtp .field:has(.tf__ta) {
+  gap: 0.45rem;
+  margin: var(--s-4) 0 0;
+}
+.dtp .sb__steplist {
+  display: grid;
+  gap: var(--s-2);
+}
+.dtp .sb__sect:has([data-step-add]) > .sb__steplist {
+  gap: 0.2rem;
+  margin-top: calc(0.2rem - var(--s-3));
+}
+.dtp .sb__sect:has([data-time-log-section]) > .sb__sh {
+  margin-top: var(--s-2);
+}
+.dtp [data-time-log-section] {
+  gap: 0;
+}
+.dtp [data-time-log-section] > .sb__burn {
+  margin: calc(0.3rem - var(--s-3)) 0 0.2rem;
+}
+.dtp [data-time-log-section] > .sb__steps {
+  margin-top: var(--s-3);
+}
+.dtp [data-time-log-section] > :is([data-time-fold], .field__error) {
+  margin-top: var(--s-2);
+}
+.dtp .empty {
+  padding: var(--s-2) 0;
+}
+.ttime__controls {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+}
+.ttime__timer,
+.ttime__logging {
+  display: grid;
+  gap: 0.4rem;
+  min-width: 0;
+}
+.ttime__label {
+  font: var(--type-data);
+  color: var(--text-muted);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+.ttime__timer > .btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+}
+.ttime__log {
+  display: flex;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.ttime__log > input {
+  width: 100%;
+  min-width: 0;
+  padding: var(--s-2) 0.65rem;
+  border: 1px solid var(--border);
+  background: var(--paper);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+.ttime__log > .btn {
+  flex: none;
+}
+@media (width <= 400px) {
+  .ttime__controls {
+    grid-template-columns: 1fr;
+  }
+}
+@media (width <= 640px) {
+  .dtp__fields,
+  .dtp__fields .tf__tags {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.row-remove {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: var(--type-body);
+  cursor: pointer;
+  opacity: 0;
+
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  font-size: 16px;
+  line-height: 1;
+}
+.sb__step:hover .row-remove,
+.sb__step:focus-within .row-remove {
+  opacity: 1;
+}
+.row-remove:hover {
+  color: var(--danger);
+}
+.sb__step:hover .row-remove:disabled,
+.sb__step:focus-within .row-remove:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+@media (hover: none) {
+  .row-remove {
+    opacity: 1;
+  }
+}
+[data-time-log-section] {
+  position: relative;
+}
+.ttime__controls :is(button, input) {
+  box-sizing: border-box;
+  height: 38.0625px;
+}
+[data-time-entry] {
+  display: grid;
+  grid-template-columns: 1.1rem auto minmax(0, 1fr) auto 1.1rem;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+[data-time-entry]:first-child {
+  border-top: 0;
+}
+[data-time-entry] :is(.sb__step-title, .ttime__duration) {
+  font: var(--type-data);
+  color: var(--text-muted);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+[data-time-entry] .sb__step-title {
+  padding-left: var(--s-1);
+}
+.ttime__duration {
+  white-space: nowrap;
+}
+[data-time-entry] .row-remove {
+  width: 1.1rem;
+  height: calc(0.875rem * 1.55);
+}
+[data-time-entry] [data-time-note-edit] {
+  min-width: 0;
+  width: 100%;
+  padding: 0.1rem 0.35rem;
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  background: var(--paper);
+}
+[data-time-entry] :is([data-time-note], [data-time-note-edit]) {
+  /* type-exception R20261012: reference time notes and their inline editors use 13px sans with 1.45 leading. */
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  line-height: 1.45;
+}
+[data-time-entry] [data-time-note] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: text;
+  color: var(--text-2);
+}
+[data-comments='section'] > .taskform {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--s-2);
+  padding: 0;
+  border: 0;
+  background: none;
+}
+[data-comments='section'] .taskform > p,
+[data-comment='replying'] {
+  grid-column: 1 / -1;
+}
+[data-comments='section'] .taskform :is(textarea, [data-comment='post']) {
+  box-sizing: border-box;
+  min-height: 39.0625px;
+  height: 39.0625px;
+  margin: 0;
+}
+[data-comments='section'] .taskform textarea {
+  /* type-exception R20261012: reference reply fields use 13.6px sans with 1.55 leading. */
+  width: 100%;
+  display: block;
+  padding: var(--s-2) 0.65rem;
+  font: var(--type-body);
+  font-size: 0.85rem;
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  resize: vertical;
+}
+[data-comments='section'] .taskform [data-comment='post'] {
+  min-width: 52px;
+}
+[data-comments='section'] .taskform > .field:has(textarea) {
+  display: block;
+  margin: 0;
+}
+.tf__ta:focus,
+[data-time-entry] [data-time-note-edit]:focus,
+[data-comments='section'] .taskform textarea:focus {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--accent);
+}
+[data-comments='section'] [role='tabpanel'] {
+  min-height: 192px;
+  padding: var(--s-3);
+  border: 1px solid var(--border);
+  background: var(--paper);
+}
+[data-comments='section'] [role='tabpanel'] > .empty {
+  display: flex;
+  align-items: end;
+  min-height: 168px;
+  padding: 0;
+  color: var(--text-muted);
+}
+.dtp [data-comments='section'] > .taskform {
+  gap: var(--s-3);
+  margin-top: calc(0.4rem - var(--s-3));
+}
+.dtp [data-comments='section'] .cmtabs {
+  margin-bottom: -0.1rem;
+}
+.dtp [data-comments='section'] [role='tabpanel']:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  /* The reference floor holds three two-line comments. */
+  min-height: calc(3 * (1.05rem + 2 * (0.85rem * 1.45)) + 2 * var(--s-3));
+  padding: var(--s-4) var(--s-3);
+}
+.dtp [data-comments='section'] [role='tabpanel'] > .empty {
+  flex: 1;
+  min-height: 0;
+}
+.dtp [data-comments='section'] [role='tabpanel'] > .thread {
+  margin-top: auto;
+}
+.comment-editor {
+  position: relative;
+  min-width: 0;
+}
+.mention-menu {
+  position: absolute;
+  z-index: 50;
+  bottom: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+}
+.mention-menu [role='option'] {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  display: flex;
+  padding: 0.55rem 0.65rem;
+  font: var(--type-small);
+  cursor: pointer;
+
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  line-height: 1.3;
+}
+.mention-menu [aria-selected='true'] {
+  background: var(--surface-2);
+  color: var(--accent);
+}
+
+.comment-editor__clear {
+  /* type-exception R20261012: Nathan requires the measured Hub typography; see VISUAL-PARITY.md. */
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: var(--type-caption);
+  color: var(--text-muted);
+  cursor: pointer;
+
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  font-size: 11px;
+  line-height: 1.3;
+}
+.mention-menu > .readstate {
+  padding: 0;
+}
+.mention-menu .menu {
+  position: static;
+  border: 0;
+}
+
+.dtp__scores summary {
+  opacity: 0;
+}
+.dtp__facts:hover .dtp__scores summary,
+.dtp__scores:focus-within summary,
+.dtp__scores[open] summary {
+  opacity: 1;
+}
+
+.dtp .sb__steps:empty {
+  display: none;
+}
+
+/* ===== copied from 6-slice.css ===== */
+/* SPDX-License-Identifier: AGPL-3.0-only
+   ============================================================================
+   Layer 6. THE LOAD ORDER IS THE CONTRACT: this sheet loads last and it is the
+   only one that may. Layers 1-5 are the ported estate and are not edited here.
+
+   What is in it: the controls the working slice adds that the pinned mockup
+   never drew, because it shipped populated demonstration data and had nothing
+   to submit. A sign-in form, a create form, a lifecycle button row and the five
+   read-state containers. Shared tokens supply the design values. Measured
+   control geometry follows the canonical reference where no token represents
+   it (R20261012); those literals describe new controls, not ported overrides.
+
+   What is NOT in it: any override of a ported rule. A change to the drawn
+   estate belongs in the layer that drew it, or it is a divergence from the
+   pinned source that nobody can find later.
+   ========================================================================= */
+
+.readstate {
+  padding: var(--s-4) 0;
+}
+
+/* A read state with nothing to say (the read answered) takes no room. */
+.readstate:empty {
+  display: none;
+}
+
+/* Sign in, signed out and with no shell (B6): the brand mark over one card
+   of kit fields (DS-COMP-26's labels, DS-PRIM-3's input, DS-PRIM-1's primary),
+   centred on the page ground. */
+.signin {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: var(--s-5);
+  min-height: 100vh;
+  padding: var(--s-6) var(--s-4);
+  background: var(--bg);
+  color: var(--text);
+}
+
+.signin__form {
+  width: min(24rem, 100%);
+}
+
+.signin__brand {
+  display: grid;
+  justify-items: start;
+  gap: 0.4rem;
+}
+
+/* The rail's wordmark as it lands: its 176px ceiling in the rail's column. */
+.signin__brand .brand--wordmark {
+  width: 175px;
+  color: var(--text);
+}
+
+.signin .field,
+.setrow .field {
+  margin-block-end: 0;
+}
+
+.signin__build {
+  margin: 0;
+  padding: 0;
+}
+
+.signin__foot {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The settings rows' own parts (B5): the number and its on and off on one
+   line, the provenance under the explanation, and a lost race across the row. */
+.setrow__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+
+.setrow__num {
+  width: 8rem;
+}
+
+.setrow__meta {
+  margin: var(--s-2) 0 0;
+  color: var(--text-muted);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+  overflow-wrap: anywhere;
+}
+
+.setrow__conflict {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: var(--s-2);
+  justify-items: start;
+}
+
+@media (width <= 640px) {
+  .setrow__line {
+    justify-content: flex-start;
+  }
+}
+
+/* The session-ended notice. Bordered rather than coloured: the surface has one
+   interactive signal and this is not it, and a notice that shouts is a notice
+   people learn to look past. */
+.signin__ended {
+  margin-block-end: var(--s-3);
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+
+.signin__ended code {
+  font: var(--type-mono);
+  letter-spacing: var(--type-mono-tracking);
+  text-transform: var(--type-mono-case);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin-block-end: var(--s-3);
+}
+
+.input {
+  width: 100%;
+  padding: var(--s-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+/* No focus rule and no button rule here. Layer 1 draws `--focus-ring` on every
+   `:focus-visible` control and layer 2 owns `.btn`, `.btn--primary` and their
+   disabled states: redrawing either would be the override of a ported rule
+   this sheet exists not to make. */
+
+/* A settings page's sections (SL09: Access, Telemetry), 32px apart, as the
+   placeholder page's `.content` spaces its `.sec` blocks (PAGE-MAP SH-40 to 44). */
+.secs {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-6);
+}
+
+/* Timer recovery uses the strip's on-dark ink and the existing secondary control. */
+[data-task-timer-strip],
+[data-task-timer-strip] [data-task-timer-notice] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+[data-task-timer-strip] [data-task-timer-notice] {
+  --text: var(--on-dark);
+  --btn-outline: var(--on-dark);
+  --bg: var(--app-chrome);
+}
+
+.btnrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+
+/* The Projects page's Board and Work log, drawn as the tab row (DS-COMP-2):
+   43 tall, the tabs 32 apart, the current one in --text at 500 over a 2px
+   accent rule. At 390 the row scrolls sideways with no scrollbar. */
+.routetabs {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-6);
+  min-width: 0;
+  padding: 0 var(--s-6);
+  overflow-x: auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  scrollbar-width: none;
+}
+
+.routetabs::-webkit-scrollbar {
+  display: none;
+}
+
+.routetabs__t {
+  flex: none;
+  padding: 0.65rem 0 0.525rem;
+  border-bottom: 2px solid transparent;
+  color: var(--text-2);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.routetabs__t:hover {
+  color: var(--text);
+}
+
+.routetabs__t[aria-current='page'] {
+  border-bottom-color: var(--accent);
+  color: var(--text);
+  font: var(--type-body-strong);
+  letter-spacing: var(--type-body-strong-tracking);
+  text-transform: var(--type-body-strong-case);
+}
+
+/* `/inbox/` (the kit's InboxPage, `main.inbox`): its head and list sit inside
+   the page's gutter. */
+.inbox > :not(.card__head) {
+  margin: 0;
+  padding: 0 var(--s-5) var(--s-5);
+}
+
+/* The proposal section prints stored values it did not choose the length of: an
+   evidence pack, a payload, a 64-character hash, a digest. Measured at 390 the
+   page and the section both scrolled sideways and the evidence body was wider
+   than the viewport, because a `pre` does not wrap and a hash has nowhere to
+   break. Wrapping is the honest fix: the value stays exactly what was stored
+   and the reader can still see all of it. Breaking anywhere is confined to
+   these blocks, where the content is a digest rather than prose. */
+[data-evidence='body'],
+[data-version='payload'] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+[data-decision='hash'],
+[data-version='digest'],
+[data-evidence='digest'] {
+  overflow-wrap: anywhere;
+}
+
+/* The Projects dock panel's to-dos (MP-7-1), drawn as the mockup's Projects
+   panel list (PJ-02 to PJ-12, `assets/app.css` .tsearch and .tl). The list is
+   its own container, so the priority column yields first when the list is
+   narrower than 380px, wherever the panel is seated. */
+.todos {
+  container-type: inline-size;
+}
+
+.dp__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+}
+
+.todos .tsearch__tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.35rem;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.todos .tsearch__tags:focus-within {
+  border-color: var(--accent);
+}
+
+.todos .tsearch__in {
+  flex: 1;
+  min-width: 7rem;
+  padding: 0.2rem 0.25rem;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+
+/* The box draws the focus: its border turns to the accent. */
+.todos .tsearch__in:focus {
+  outline: none;
+}
+
+/* A chip (PJ-03): its kind in mono capitals above the value, and its cross. */
+.todos .tsearch__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.1rem 0.2rem 0.1rem 0.4rem;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+
+.todos .tsearch__tag:hover {
+  border-color: var(--ink);
+}
+
+.todos .tsearch__kind {
+  color: var(--ink-faint);
+  font: var(--type-chip);
+  letter-spacing: var(--type-chip-tracking);
+  text-transform: var(--type-chip-case);
+}
+
+.todos .tsearch__x {
+  padding: 0 0.2rem;
+  border: 0;
+  background: none;
+  color: var(--ink-faint);
+  cursor: pointer;
+}
+
+.todos .tsearch__read {
+  margin: 0;
+  padding-top: var(--s-2);
+  color: var(--ink-faint);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+
+.todos__acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  padding-top: var(--s-2);
+}
+
+.todos .tl {
+  display: grid;
+  padding: 0.2rem 0.8rem 0.9rem 0;
+}
+
+.todos__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todos .tl__row {
+  display: grid;
+  grid-template-columns: 0.95rem 1.35rem minmax(0, 1fr) 1.5rem 4.2rem 3.4rem;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+/* PJ-05: the column heads are a list row (DS-COMP-13) of the kit's sort
+   buttons, mono and muted; the sorted one in the text colour. */
+.todos .tl__row .table__sort {
+  color: var(--text-muted);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+
+.todos .tl__row .table__sort.is-sort {
+  color: var(--text);
+}
+
+.todos .tl__row {
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--rule-faint);
+}
+.todos .tl__head {
+  padding: 0 0 0.4rem;
+  border-color: var(--border);
+  white-space: nowrap;
+}
+
+.todos .tl__row:hover {
+  background: color-mix(in oklch, var(--ink) 3%, transparent);
+}
+
+/* DS-PRIM-7, the task list's size. */
+.todos .sbbox {
+  display: grid;
+  place-items: center;
+  width: 0.95rem;
+  height: 0.95rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  color: transparent;
+  cursor: pointer;
+}
+
+.todos .sbbox:hover {
+  border-color: var(--accent);
+}
+
+.todos .tl__av {
+  display: grid;
+  place-items: center;
+  width: 1.35rem;
+  height: 1.35rem;
+  overflow: hidden;
+  border-radius: 50%;
+}
+
+.todos .tl__av .av {
+  width: 100%;
+  height: 100%;
+}
+
+.todos .tl__t {
+  min-width: 0;
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+}
+
+.todos .tl__t a {
+  color: var(--text);
+  text-decoration: none;
+}
+
+.todos .tl__t a:hover {
+  color: var(--accent);
+}
+
+.todos .tl__cmt {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.todos .tl__cmtb {
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.todos .tl__due {
+  color: var(--text);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+
+.todos .tl__due.is-now {
+  color: var(--text);
+}
+
+.todos .tl__due.is-bad {
+  color: var(--danger);
+}
+
+.todos .tl__pri {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--text-muted);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+
+.todos .tl__pri .sline {
+  display: inline-block;
+  width: 3px;
+  height: 0.85em;
+  background: currentColor;
+}
+
+@container (max-width: 379px) {
+  .todo__priority {
+    display: none;
+  }
+
+  .todos .tl__row {
+    grid-template-columns: 0.95rem 1.35rem minmax(0, 1fr) 1.5rem 4.2rem;
+  }
+}
+
+/* C2 presence (SH-15, DS-COMP-1): who else is on this page, as the kit's
+   AvatarStack (overlapping circles, each named); hidden at 640 and under. */
+.presence-strip {
+  display: inline-flex;
+  align-items: center;
+  margin-inline-end: 8px;
+}
+
+@media (width <= 640px) {
+  .presence-strip {
+    display: none;
+  }
+}
+
+.presence-task {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-muted);
+}
+
+/* MP-2-11 Settings General: its three settings cards stand a section apart,
+   as the mockup's content spaces its sections (app.css .content, --s-6). */
+.settings__page {
+  gap: var(--s-6);
+}
+
+/* MP-2-11: a chosen appearance crossfades for 500ms; the marker is on only
+   while it does, and a person who asks for less motion gets none. */
+[data-theme-fade],
+[data-theme-fade] * {
+  transition:
+    background-color 500ms ease,
+    color 500ms ease,
+    border-color 500ms ease,
+    fill 500ms ease !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-theme-fade],
+  [data-theme-fade] * {
+    transition: none !important;
+  }
+}
+
+/* The to-dos panel's scope switch (MP-7-2): its controls wrap in a narrow panel. */
+.todos__scope {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+/* Settings ▸ Workflow triggers (C33): the list card's rows run to its edges. */
+.triggers__list {
+  margin: 0;
+  padding: 0;
+}
+
+.triggers__note {
+  margin: 0;
+  padding: var(--s-4) var(--s-5);
+}
+
+/* Child doors, owner and retirement reason share the page and panel layout. */
+[data-step-list] .sb__step {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+[data-step-list] .sb__step-title {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+[data-step-list] [data-step-archived] {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+.projects__views {
+  position: relative;
+  order: 3;
+}
+.projects__views > summary {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.projects__views > summary::-webkit-details-marker {
+  display: none;
+}
+.projects__views > .routetabs {
+  position: absolute;
+  z-index: 30;
+  top: 100%;
+  right: 0;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  min-width: 200px;
+  margin: 0;
+  padding: 0 0.75rem;
+}
+
+.todos {
+  position: relative;
+}
+.todos__filters {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  z-index: 2;
+}
+.todos__tools {
+  margin-bottom: 0.5rem;
+}
+.todos__tools .tsearch__tags {
+  padding-right: 64px;
+}
+.todos__acts {
+  position: absolute;
+  top: 5px;
+  right: 34px;
+}
+.todos__acts > summary {
+  cursor: pointer;
+  width: 24px;
+  height: 24px;
+  list-style: none;
+  text-align: center;
+}
+.todos__acts > summary::-webkit-details-marker {
+  display: none;
+}
+.todos__acts > div {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 30;
+  padding: 0.75rem;
+  background: var(--paper);
+  border: 1px solid var(--border);
+  display: flex;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.todos > .readstate[data-outcome='ready'] {
+  padding: 0;
+}
+
+.todos__searchdrop {
+  position: relative;
+}
+.todos__searchdrop > .field-callout__body {
+  position: absolute;
+  width: min(31rem, 90vw);
+  padding: 0.75rem;
+}
+
+
+/* =====================================================================
+   Mockup D: the split page. Everything above is Ops Astro's own CSS,
+   copied unchanged. Below is only page layout (where things sit), plus
+   the few affordances the brief asked for that the app has no class for
+   (mention highlight, jump-to-message flash, the activity row grid).
+   ===================================================================== */
+body {
+  background: var(--rail-bg);
+}
+/* Lucide's own stroke attributes, which <Icon> sets on each svg. */
+svg.icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The bar: the dock panel head's buttons beside the task page crumb. */
+.dpage__bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding-block: 0;
+  padding-left: max(var(--s-6), env(safe-area-inset-left, 0px));
+  padding-right: max(var(--s-4), env(safe-area-inset-right, 0px));
+  border-bottom: 1px solid var(--border);
+  background: var(--rail-bg);
+}
+.dpage__bar .tpr__crumb {
+  min-width: 0;
+}
+
+/* Two columns: the task takes the rest, the chat is sized by the grip. */
+.dsplit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--chat-w, 380px);
+  align-items: start;
+}
+.dsplit__task {
+  min-height: calc(100vh - 50px);
+  padding: var(--s-6) var(--s-6) var(--s-8);
+}
+.dsplit__chat {
+  position: sticky;
+  top: 50px;
+  height: calc(100vh - 50px);
+  height: calc(100dvh - 50px);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-5);
+  border-left: 1px solid var(--border);
+}
+/* The dock's grip (.dpanel__grip, 3-dock.css) lit while dragging, as `.dock[data-dragging]` does. */
+.dsplit[data-dragging] .dpanel__grip {
+  background: color-mix(in oklch, var(--accent) 35%, transparent);
+}
+.dsplit[data-dragging] {
+  cursor: col-resize;
+  user-select: none;
+}
+.dtp__fields [data-panel-field='due'] {
+  height: 38.0625px;
+}
+
+/* The time row: Start timer, log box, Log, then the burn bar with the total and the entries fold at its end.
+   One line; it wraps to a second line only when the column is too narrow. */
+.dchat__time {
+  flex: none;
+}
+.ttime__controls.dchat__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2) var(--s-3);
+}
+.dchat__line > .ttime__timer,
+.dchat__line > .ttime__log {
+  display: flex;
+  gap: 0.35rem;
+}
+.dchat__line > .ttime__log > input {
+  width: 9.5rem;
+}
+.dchat__sum {
+  flex: 1 1 13rem;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-width: 0;
+}
+.dchat__sum > .sb__burn {
+  flex: 1 1 80px;
+  min-width: 80px;
+  margin: 0;
+}
+.dchat__sum > [data-time-total] {
+  position: static;
+  white-space: nowrap;
+}
+.dchat__sum > .tt__more {
+  display: inline;
+  width: auto;
+  padding: 0;
+  white-space: nowrap;
+}
+.dchat__time > .sb__steps {
+  max-height: 11rem;
+  overflow-y: auto;
+  margin-top: var(--s-2);
+}
+
+/* The conversation fills the rest: the list scrolls, the composer stays at the bottom. */
+.dchat__talk {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.dtp .dchat__talk [role='tabpanel']:not([hidden]) {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.dtp .dchat__talk > .taskform {
+  flex: none;
+  margin-top: var(--s-3);
+}
+.dchat__talk .taskform textarea {
+  max-height: 160px;
+}
+.dchat__talk .msg__meta {
+  padding-right: 2.6rem;
+}
+/* Back-to-back messages from one person show their name once. */
+.msg--cont {
+  margin-top: calc(var(--s-5) * -1 + var(--s-1));
+}
+.msg--cont .msg__avatar {
+  visibility: hidden;
+}
+.msg--cont > .msg__body > .msg__acts {
+  opacity: 0;
+}
+.msg--cont:is(:hover, :focus-within) > .msg__body > .msg__acts {
+  opacity: 1;
+}
+.msg.is-flash {
+  animation: dflash 1.6s var(--ease);
+}
+@keyframes dflash {
+  0%, 40% { background: var(--accent-wash); box-shadow: 0 0 0 6px var(--accent-wash); }
+  100% { background: transparent; box-shadow: 0 0 0 6px transparent; }
+}
+.dmention {
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+}
+
+/* Activity: the History section's rows (.sbact__row), one line per event, grouped by day. */
+.dact .sb__sh {
+  align-items: center;
+}
+.dact__show {
+  display: flex;
+  gap: var(--s-1);
+}
+.dact__day + .dact__day {
+  margin-top: var(--s-3);
+}
+.dact__row {
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--s-2);
+}
+.dact__row .av {
+  align-self: center;
+}
+.dact__row .sb__state {
+  padding: 0;
+  font: var(--type-small);
+}
+.dact__row .sb__state > b:first-child {
+  color: var(--text);
+}
+.dact__row b {
+  font-weight: var(--weight-medium);
+}
+.dact__row[data-kind='chat'] .sb__state {
+  color: var(--text-muted);
+}
+.dact__row.is-fresh {
+  background: var(--accent-wash);
+}
+.dact .tt__more {
+  margin-top: var(--s-2);
+}
+
+/* The due date picker: DatePicker.tsx's markup. The app ships no stylesheet for it, so it borrows the menu's frame. */
+.dpk {
+  position: absolute;
+  z-index: 60;
+  width: 272px;
+  padding: var(--s-3);
+  border: 1px solid var(--accent);
+  background: var(--paper);
+  box-shadow: var(--shadow-overlay);
+}
+.dpk__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.dpk__month {
+  font: var(--type-body-strong);
+}
+.dpk__grid {
+  width: 100%;
+  margin: var(--s-2) 0;
+  border-collapse: collapse;
+  text-align: center;
+}
+.dpk__grid th {
+  padding: 4px 0;
+  font: var(--type-data);
+  color: var(--text-muted);
+  font-weight: 400;
+}
+.dpk__day {
+  padding: 6px 0;
+  font: var(--type-small);
+  cursor: pointer;
+}
+.dpk__day:hover {
+  color: var(--accent);
+}
+.dpk__day[data-today='true'] {
+  box-shadow: inset 0 0 0 1px var(--border-strong);
+}
+.dpk__day[aria-selected='true'] {
+  background: var(--text);
+  color: var(--bg);
+}
+.dpk .btnrow {
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+/* Narrow: stack, conversation below the task, no grip. */
+@media (width <= 900px) {
+  .dsplit {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dsplit .dpanel__grip {
+    display: none;
+  }
+  .dpage__bar {
+    position: static;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(8px, env(safe-area-inset-right, 0px));
+  }
+  .dsplit__task {
+    min-height: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .dsplit__task,
+  .dsplit__chat {
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  .dsplit__chat {
+    position: static;
+    height: auto;
+    border-left: 0;
+    padding-block: var(--s-4) var(--s-6);
+  }
+  .dtp .dchat__talk [role='tabpanel']:not([hidden]) {
+    max-height: 70vh;
+  }
+}
+@media (width <= 480px) {
+  .dchat__line > .ttime__log {
+    flex: 1 1 8rem;
+  }
+  .dchat__line > .ttime__log > input {
+    width: 100%;
+  }
+  .dpanel__acts .dpanel__div,
+  .dpanel__acts [aria-label='Open the board'],
+  .dpanel__acts [aria-label='Open the subtasks'] {
+    display: none;
+  }
+}
+.dchat__time [hidden] {
+  display: none;
+}
+.ttime__controls .dchat__sum > .tt__more {
+  height: auto;
+}
+
+/* The conversation tab strip: the active bar sits on the box's top rule, not under it. */
+.dtp .dchat__talk .cmtabs {
+  margin-bottom: 0;
+}
+.dtp .dchat__talk .cmtabs__mark {
+  bottom: -1px;
+  z-index: 1;
+}
+
+/* Description as rich text: the description field's box, Markdown.tsx's blocks (.md .tt__prose) in body type. */
+.dtp .field.drt {
+  position: relative;
+  gap: 0.45rem;
+  margin: var(--s-4) 0 0;
+}
+.drt__box {
+  min-height: 96px;
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border);
+  background: var(--paper);
+  color: var(--text-2);
+  font: var(--type-body);
+  font-size: 0.9rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+.drt__box:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.drt__box > :first-child {
+  margin-top: 0;
+}
+.drt__box > :last-child {
+  margin-bottom: 0;
+}
+.md p,
+.md ul,
+.md ol,
+.md h3 {
+  margin: 0 0 var(--s-2);
+}
+.md .md__h,
+.md h3 {
+  color: var(--text);
+  font: var(--type-body-strong);
+  font-size: 0.95rem;
+}
+.md strong,
+.md b {
+  color: var(--text);
+  font-weight: var(--weight-semibold, 600);
+}
+.md ul,
+.md ol {
+  padding-left: 1.25rem;
+}
+.md li + li {
+  margin-top: 0.15rem;
+}
+.md a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.drt__bar {
+  position: absolute;
+  top: -0.35rem;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+  visibility: hidden;
+}
+.drt:focus-within .drt__bar {
+  visibility: visible;
+}
+.drt__bar .btn {
+  min-width: 27px;
+  padding: 0 6px;
+}
+.drt__bar .btn[aria-pressed='true'] {
+  background: transparent;
+  color: var(--accent);
+}
+.drt__link .input {
+  height: 27px;
+  width: 12rem;
+  padding: 0 var(--s-2);
+  font: var(--type-small);
+}
+@media (width <= 480px) {
+  .drt__bar {
+    position: static;
+    flex-wrap: wrap;
+  }
+  .drt__link .input {
+    width: 100%;
+  }
+}
+@media (width <= 480px) {
+  .drt__bar { display: none; }
+  .drt:focus-within .drt__bar { display: flex; }
+}
+.dtp .drt__box:is(:focus, :focus-visible) {
+  outline: none;
+  box-shadow: none;
+}
+
+/* T9: room under the conversation tabs (the strip's own s-2 rhythm, as .tpr__perspectives uses). */
+.dtp .dchat__talk .cmtabs {
+  margin-bottom: var(--s-2);
+}
+/* The sum (bar, total, the entries "…" button) never shrinks below its content: the row wraps first. */
+.dchat__sum {
+  flex: 1 0 auto;
+  min-width: max-content;
+}
+.dchat__sum > .ibtn {
+  flex: none;
+}
+/* Roomier description box, reading and editing alike. */
+.drt__box {
+  min-height: 160px;
+  padding: var(--s-4) var(--s-5);
+  line-height: 1.65;
+}
+.md p,
+.md ul,
+.md ol,
+.md h3 {
+  margin-bottom: var(--s-3);
+}
+@media (width <= 480px) {
+  .drt__box {
+    padding: var(--s-3) var(--s-4);
+  }
+}
+
+/* T10: double the description's vertical padding, and more room around the block. */
+.drt__box {
+  padding-block: var(--s-6);
+}
+.dtp .field.drt {
+  margin: var(--s-6) 0 var(--s-4);
+}
+@media (width <= 480px) {
+  .drt__box {
+    padding-block: var(--s-5);
+  }
+}
+
+/* T11: heading levels and quotes in the description, in the app's display face. */
+.md h1,
+.md h2,
+.md h3 {
+  margin: 0 0 var(--s-2);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: var(--weight-medium);
+  line-height: var(--lh-title, 1.2);
+  letter-spacing: normal;
+}
+.md h1 { font-size: 1.6rem; }
+.md h2 { font-size: 1.3rem; }
+.md h3 { font-size: 1.08rem; }
+.md * + :is(h1, h2, h3) {
+  margin-top: var(--s-4);
+}
+.md blockquote {
+  margin: 0 0 var(--s-3);
+  padding: 0.1rem 0 0.1rem var(--s-4);
+  border-left: 2px solid var(--accent);
+  color: var(--text-2);
+}
+.md .drt__cite {
+  display: block;
+  margin-top: var(--s-1);
+  color: var(--text-muted);
+  font: var(--type-data);
+  font-size: 12px;
+}
+.md .drt__cite::before {
+  content: '\2014\00a0';
+}
+.md u {
+  text-underline-offset: 2px;
+}
+.drt__h .btn {
+  gap: 0.35rem;
+}
+.drt__h .sel__caret {
+  border-top-width: 4px;
+  border-right-width: 3px;
+  border-left-width: 3px;
+}
+.drt__styles {
+  top: calc(100% + 2px);
+  left: auto;
+  right: 0;
+  min-width: 11rem;
+  max-height: none;
+}
+.drt__styles .menu__opt {
+  align-items: center;
+}
+.drt__opt--p { font: var(--type-body); }
+.drt__opt--h1 { font: var(--weight-medium) 1.35rem/1.2 var(--font-display); }
+.drt__opt--h2 { font: var(--weight-medium) 1.15rem/1.2 var(--font-display); }
+.drt__opt--h3 { font: var(--weight-medium) 1rem/1.2 var(--font-display); }
+
+/* T13: the task's "…" menu, the delete confirm (the kit's .popover), and the receipt / held line. */
+.dmore {
+  position: relative;
+  flex: none;
+}
+.dmore__menu {
+  top: calc(100% + 4px);
+  left: auto;
+  right: 0;
+  min-width: 14rem;
+  width: max-content;
+  z-index: 50;
+}
+.dmore__danger {
+  color: var(--danger);
+}
+.dmore__danger:hover,
+.dmore__danger:focus {
+  color: var(--danger);
+}
+.dmore__menu .menu__opt:focus {
+  outline: none;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.dmore__menu .dmore__danger:focus {
+  color: var(--danger);
+}
+.dmore .popover {
+  z-index: 50;
+}
+.dmore .popover .card__body {
+  margin: 0;
+}
+.dmore .popover .btnrow {
+  justify-content: flex-end;
+}
+.dmore__delete,
+.dmore__delete:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--accent-ink);
+}
+.dnotice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+  margin: var(--s-2) 0 0;
+}
+.dnotice[data-state='held'] {
+  padding: var(--s-2) var(--s-3);
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+}
+.dnotice .btn {
+  height: auto;
+  padding: 0;
+  color: var(--accent);
+}
+.dsplit:is([data-task-state='archived'], [data-task-state='binned']) .dsplit__task [data-tp-pane],
+.dsplit:is([data-task-state='archived'], [data-task-state='binned']) .dsplit__task :is(.dtp__facts, .dtp__fields) {
+  opacity: 0.55;
+}
+
+[hidden] {
+  display: none !important;
+}
