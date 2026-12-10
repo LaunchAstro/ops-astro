@@ -57,11 +57,8 @@ export async function pickupReservation(
   fields: PickupFields,
   credential?: string,
 ): Promise<JudgedLast> {
-  // An agent's pickup mints a credential, and the credential is derived under
-  // the deployment's delegation key. Without one there is no credential this
-  // deployment could give back after a lost response, so nothing is claimed.
-  // The same answer as a decision with no signing key: not about the caller,
-  // and retrying will not change it.
+  // Without a delegation key no credential can be recovered after a lost response,
+  // so nothing is claimed. Retrying cannot repair deployment configuration.
   const keys = delegationCredentialKeys();
   if (!keys.ok) {
     return refused(

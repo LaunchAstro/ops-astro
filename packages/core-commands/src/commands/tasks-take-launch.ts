@@ -79,9 +79,8 @@ export async function serveTakeLaunch(
   call: AgentCall,
   { launchId, malformed }: TakeOperands,
 ): Promise<JudgedLast> {
-  const presented = presentedCredential(call);
+  const presented = presentedCredential(call) ?? (malformed ? notYours(NOT_YOURS_FIX) : undefined);
   if (presented !== undefined) return presented;
-  if (malformed) return notYours(NOT_YOURS_FIX);
   const taken = await takeLaunch(tx, call.session.actorId, launchId);
   const lastCheck = async () => await takenStillStands(tx, call, taken);
   switch (taken.kind) {
