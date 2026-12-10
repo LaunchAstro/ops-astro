@@ -363,10 +363,23 @@ begin
         from accesses x join pg_roles o on o.oid = x.runas
        where not (o.rolsuper and not o.oid = any (mig))
          and exists (
-           select 1 from pg_policy p join pg_depend d
-             on d.classid = 'pg_policy'::regclass and d.objid = p.oid
+           select 1 from pg_policy p
             where p.polrelid = x.rel
-              and d.refclassid in ('pg_proc'::regclass, 'pg_operator'::regclass, 'pg_type'::regclass))
+              and (exists (
+                select 1 from pg_depend d
+                 where d.classid = 'pg_policy'::regclass and d.objid = p.oid
+                   and d.refclassid in ('pg_proc'::regclass, 'pg_operator'::regclass, 'pg_type'::regclass))
+                -- Dependencies on pinned built-ins are not recorded. A policy
+                -- run as a capability-bearing role cannot be proved safe by
+                -- the absence of a pg_depend row for its routine calls.
+                or exists (select 1 from unnest(unsafe_grantees) g
+                            where g = 0 or pg_has_role(x.runas, g, 'member'))
+                or exists (select 1 from pg_roles s
+                            where (s.rolsuper or s.rolreplication
+                                   or s.rolname in ('pg_read_all_data', 'pg_write_all_data', 'pg_maintain',
+                                                    'pg_execute_server_program', 'pg_read_server_files',
+                                                    'pg_write_server_files', 'pg_monitor', 'pg_read_all_stats'))
+                              and pg_has_role(x.runas, s.oid, 'member'))))
       union
       select w.role, null::oid, w.runas, w.rel::regclass::text, 'cascade'
         from writes w join pg_roles o on o.oid = w.runas
