@@ -73,7 +73,7 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
     [props.storage, client, props.grantKey, clientId, questionnaire.version],
   );
   const [accepted, setAccepted] = useState(sources.read);
-  const answers = { ...questionnaire.answers, ...saves.drafts, ...edits };
+  const answers = { ...questionnaire.answers, ...saves.confirmed, ...saves.drafts, ...edits };
   const [open, setOpen] = useState<number | null>(null);
   const actions = useWebsiteActions({
     client,
