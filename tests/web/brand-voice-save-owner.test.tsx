@@ -25,7 +25,12 @@ afterEach(() => sessionStorage.clear());
 
 it('a same-owner step-up keeps no-storage drafts and moves pending saves to its new client', async () => {
   const sessions = new SessionStore(null);
-  sessions.set({ businessKey: 'alpha', email: 'first@example.test', sessionId: 'old' });
+  sessions.set({
+    portal: null,
+    businessKey: 'alpha',
+    email: 'first@example.test',
+    sessionId: 'old',
+  });
   const sent: { session: string | null; body: unknown }[] = [];
   const fetch: typeof globalThis.fetch = async (_input, init) => {
     sent.push({
@@ -53,7 +58,12 @@ it('a same-owner step-up keeps no-storage drafts and moves pending saves to its 
   await act(async () => {
     saves.edit('name', value('Kept without storage'));
   });
-  sessions.set({ businessKey: 'alpha', email: 'first@example.test', sessionId: 'next' });
+  sessions.set({
+    portal: null,
+    businessKey: 'alpha',
+    email: 'first@example.test',
+    sessionId: 'next',
+  });
   await page.render(<Probe client={next} />);
   expect(saves!.drafts['name']).toEqual(value('Kept without storage'));
   expect(takePendingWrites(old)).toEqual([]);
@@ -80,7 +90,7 @@ it.each(['success', 'failure'] as const)(
   'an old save %s after a new login cannot touch the new draft or message',
   async (outcome) => {
     const sessions = new SessionStore(sessionStorage);
-    sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
+    sessions.set({ portal: null, businessKey: 'alpha', email: 'first@example.test' });
     let finish!: () => void;
     let oldSaves: VoiceSaves;
     let newSaves: VoiceSaves;
@@ -120,7 +130,7 @@ it.each(['success', 'failure'] as const)(
     await act(async () => {
       await Promise.resolve();
     });
-    sessions.set({ businessKey: 'alpha', email: 'second@example.test' });
+    sessions.set({ portal: null, businessKey: 'alpha', email: 'second@example.test' });
     await page.render(<Probe key="new-owner" client={next} />);
     await act(async () => {
       newSaves.edit('name', value('New'));
