@@ -83,7 +83,7 @@ export function ReferencesScreen(props: ReferencesScreenProps): ReactElement {
   const editable = keys?.has('questionnaire:write') === true;
   return (
     <section className="page stack reference-files" data-screen="brand-voice-references">
-      <h1 className="page__title">References</h1>
+      <h1 className="t-title">References</h1>
       <a href={pathTo('portal:brand-voice', { client: props.clientId })}>Back to brand voice</a>
       {keys !== null && !editable ? (
         <Banner tone="info" lead="Preview.">
