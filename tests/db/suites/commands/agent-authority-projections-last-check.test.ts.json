@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A capability projection drops expired grants after its identity wait, and a launch take hands over nothing after its task-read grant expires."
+}

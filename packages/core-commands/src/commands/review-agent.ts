@@ -24,7 +24,8 @@ import {
 } from '../../../core-records/src/index.ts';
 import type { Delegation, TenantQuery } from '../../../core-records/src/index.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
-import type { HandlerOutcome } from './outcome.ts';
+import type { JudgedLast } from './outcome.ts';
+import { serveDelegated } from './agent-last-check.ts';
 import { claimCapture, landCapture } from './review-captures.ts';
 import {
   askReviewCaptureAs,
@@ -49,7 +50,7 @@ export interface ReviewAgentRow {
     call: AgentCall,
     operands: NoOperands,
     delegation: Delegation,
-  ) => Promise<HandlerOutcome>;
+  ) => Promise<JudgedLast>;
 }
 
 /**
@@ -96,22 +97,26 @@ const OPEN: ReviewAgentRow = {
   subjectTask: 'review',
   replay: 'reauthorise',
   operands: () => ({}),
-  serve: async (tx, { session, request }, _operands, delegation) =>
-    await openReviewAs(
-      tx,
-      await agentActing(tx, session.actorId, delegation),
-      request as unknown as ReviewOpen,
-    ),
+  serve: serveDelegated(
+    async (tx, { session, request }, _operands, delegation) =>
+      await openReviewAs(
+        tx,
+        await agentActing(tx, session.actorId, delegation),
+        request as unknown as ReviewOpen,
+      ),
+  ),
 };
 
 const CAPTURE: ReviewAgentRow = {
   ...OPEN,
-  serve: async (tx, { session, request }, _operands, delegation) =>
-    await askReviewCaptureAs(
-      tx,
-      await agentActing(tx, session.actorId, delegation),
-      request as unknown as ReviewCapture,
-    ),
+  serve: serveDelegated(
+    async (tx, { session, request }, _operands, delegation) =>
+      await askReviewCaptureAs(
+        tx,
+        await agentActing(tx, session.actorId, delegation),
+        request as unknown as ReviewCapture,
+      ),
+  ),
 };
 
 /** A worker's row: the lease the body names is the task the check asks of. */
@@ -125,7 +130,7 @@ export interface UnderLease {
     call: AgentCall,
     operands: NoOperands,
     delegation: Delegation,
-  ) => Promise<HandlerOutcome>;
+  ) => Promise<JudgedLast>;
 }
 
 const underLease = (
@@ -135,20 +140,22 @@ const underLease = (
   subjectTask: 'lease',
   replay: 'reauthorise',
   operands: () => ({}),
-  serve: async (tx, { session, request }, _, delegation) =>
-    await serve(
-      tx,
-      {
-        leaseId: request['leaseId'],
-        fence: request['fence'],
-        revisionId: request['revisionId'],
-        width: request['width'],
-        picture: request['picture'],
-        observation: request['observation'],
-        operationId: request['operationId'],
-      },
-      { claimant: 'agent', holderActorId: session.actorId, delegation },
-    ),
+  serve: serveDelegated(
+    async (tx, { session, request }, _, delegation) =>
+      await serve(
+        tx,
+        {
+          leaseId: request['leaseId'],
+          fence: request['fence'],
+          revisionId: request['revisionId'],
+          width: request['width'],
+          picture: request['picture'],
+          observation: request['observation'],
+          operationId: request['operationId'],
+        },
+        { claimant: 'agent', holderActorId: session.actorId, delegation },
+      ),
+  ),
 });
 
 type ReviewAgentName =
@@ -161,14 +168,24 @@ type ReviewAgentName =
   | 'review.propose_change'
   | 'review.make_change_task';
 
+type JudgedRow<R> = Omit<R, 'serve'> & { readonly serve: ReviewAgentRow['serve'] };
+const PIN_ROW: JudgedRow<typeof PIN_COMMENT> = {
+  ...PIN_COMMENT,
+  serve: serveDelegated(PIN_COMMENT.serve),
+};
+const CHANGE_ROW: JudgedRow<typeof PROPOSE_CHANGE> = {
+  ...PROPOSE_CHANGE,
+  serve: serveDelegated(PROPOSE_CHANGE.serve),
+};
+const CHANGE_TASK_ROW: JudgedRow<typeof MAKE_CHANGE_TASK> = {
+  ...MAKE_CHANGE_TASK,
+  serve: serveDelegated(MAKE_CHANGE_TASK.serve),
+};
+
 export const reviewAgentRows = <T>(
   close: (
     typed:
-      | ReviewAgentRow
-      | UnderLease
-      | typeof PIN_COMMENT
-      | typeof PROPOSE_CHANGE
-      | typeof MAKE_CHANGE_TASK,
+      ReviewAgentRow | UnderLease | typeof PIN_ROW | typeof CHANGE_ROW | typeof CHANGE_TASK_ROW,
   ) => T,
 ): readonly (readonly [ReviewAgentName, T])[] => [
   ['review.open', close(OPEN)],
@@ -176,7 +193,7 @@ export const reviewAgentRows = <T>(
   ['review.capture_claim', close(underLease(claimCapture))],
   ['review.capture_land', close(underLease(landCapture))],
   ['review.carry_pins', close(underLease(carryPins))],
-  ['review.pin_comment', close(PIN_COMMENT)],
-  ['review.propose_change', close(PROPOSE_CHANGE)],
-  ['review.make_change_task', close(MAKE_CHANGE_TASK)],
+  ['review.pin_comment', close(PIN_ROW)],
+  ['review.propose_change', close(CHANGE_ROW)],
+  ['review.make_change_task', close(CHANGE_TASK_ROW)],
 ];

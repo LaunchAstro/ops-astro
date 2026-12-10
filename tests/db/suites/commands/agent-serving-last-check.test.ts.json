@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Every serving lease row rechecks its lease after either identity wait; expiry rolls back the handler's writes and never records an applied result."
+}
