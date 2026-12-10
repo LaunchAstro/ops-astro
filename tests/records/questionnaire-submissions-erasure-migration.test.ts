@@ -4,7 +4,8 @@
 // installation where an erasure made under the earlier runbook took a client record and left
 // that client's submission. The migration completes and deletes nothing: the left submission
 // stays, the new key stays unvalidated, and the key still refuses a new submission for the
-// erased client and still takes a client's submissions with its record. Every name is made up.
+// erased client and still takes a client's submissions with its record; the runbook's owner
+// statement then removes the left submission. Every name is made up.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -18,6 +19,7 @@ import {
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
 import { insertActor, insertBusiness, insertPerson } from '../identity/fixture.ts';
+import { OWNER_REMOVES_SUBMISSIONS } from './owner-removes-submissions.ts';
 
 const ALL = readMigrations('migrations');
 const SUBMISSIONS_KEY = '20261210050341';
@@ -104,7 +106,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await db?.drop();
     });
 
-    it('completes, deletes nothing, leaves the key unvalidated, and the key still refuses a new submission for the erased client and still cascades', async () => {
+    it("completes, deletes nothing, leaves the key unvalidated, and the key still refuses a new submission for the erased client and still cascades; the runbook's owner statement removes the left submission", async () => {
       const kept = await addClient('Kept Submitting Clinic');
       const erased = await addClient('Erased Before The Key Clinic');
       await submitFor(kept);
@@ -127,6 +129,9 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await deleteRecord(kept);
       expect(await submissionsOf(kept)).toBe(0);
       expect(await submissionsOf(erased)).toBe(1);
+
+      await db.admin.execute(OWNER_REMOVES_SUBMISSIONS, [alpha, erased]);
+      expect(await submissionsOf(erased)).toBe(0);
     });
   },
 );
