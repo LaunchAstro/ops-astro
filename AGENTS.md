@@ -47,6 +47,8 @@ Code Factory builds run the
 
 ## References
 
+For API schema comments, see [the checked comment baseline](docs/local/DATA.md#api-exposed-comments).
+
 For naming or public copy, read [Product identity](docs/product-identity.md).
 
 [CONTEXT.md](CONTEXT.md) defines terms. [ADRs](docs/adr/README.md) explain
