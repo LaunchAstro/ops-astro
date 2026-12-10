@@ -84,7 +84,7 @@ export const externalAddress = (businessKey) => `ext@${businessKey}.local`;
 export function signInAddresses() {
   return [
     ...PEOPLE.map((person) => person.email),
-    ...Object.values(BUSINESS_KEYS).map(agentAddress),
+    ...Object.values(BUSINESS_KEYS).map((key) => agentAddress(key)),
     externalAddress(BUSINESS_KEYS.A),
   ];
 }

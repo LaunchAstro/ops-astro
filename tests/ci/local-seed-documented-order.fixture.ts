@@ -78,6 +78,13 @@ interface IdentityFailures {
   readonly failedCreate?: 'person' | 'agent';
 }
 
+function failsCreation(email: string, kind: IdentityFailures['failedCreate']): boolean {
+  return (
+    (kind === 'person' && email === 'ada@alpha.local') ||
+    (kind === 'agent' && email.startsWith('agent@'))
+  );
+}
+
 /** The stand-in identity service: each created login is a row in `auth.users`. */
 async function identityService(
   owner: () => FreshDatabase,
@@ -102,10 +109,7 @@ async function identityService(
       user.email,
     ]);
     users.push(user);
-    const failed =
-      (failures.failedCreate === 'person' && user.email === 'ada@alpha.local') ||
-      (failures.failedCreate === 'agent' && user.email.startsWith('agent@'));
-    return [failed ? 503 : 200, { id: user.id }];
+    return [failsCreation(user.email, failures.failedCreate) ? 503 : 200, { id: user.id }];
   };
   const respond = async (request: IncomingMessage, response: ServerResponse, body: string) => {
     let answered: [number, unknown];

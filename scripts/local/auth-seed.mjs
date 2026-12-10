@@ -99,7 +99,17 @@ async function main() {
       const wasCreated =
         created.status >= 200 && created.status <= 299 && typeof created.body?.id === 'string';
       let subject = wasCreated ? created.body.id : undefined;
-      if (!wasCreated) {
+      if (wasCreated) {
+        try {
+          // Only a successful create's returned ID confers creation provenance.
+          // eslint-disable-next-line no-await-in-loop
+          await vouchCreated(subject);
+        } catch {
+          console.error('auth-seed: could not vouch for a new sign-in; rebuild the local database');
+          process.exitCode = 1;
+          return;
+        }
+      } else {
         // Already there: read it back and reset the password to the recorded one.
         // eslint-disable-next-line no-await-in-loop
         const existing = await findByEmail(gotrue, token, person.email);
@@ -118,16 +128,6 @@ async function main() {
           console.error(
             `BLOCKER: ${person.email} exists, but its password could not be reset (${reset.status})`,
           );
-          process.exitCode = 1;
-          return;
-        }
-      } else {
-        try {
-          // Only a successful create's returned ID confers creation provenance.
-          // eslint-disable-next-line no-await-in-loop
-          await vouchCreated(subject);
-        } catch {
-          console.error('auth-seed: could not vouch for a new sign-in; rebuild the local database');
           process.exitCode = 1;
           return;
         }
