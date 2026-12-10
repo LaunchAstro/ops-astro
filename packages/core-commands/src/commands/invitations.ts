@@ -30,8 +30,8 @@
 // **One email, one login** (#1999 D3, `login-address.ts`): a create or a
 // resend takes the address's lock first in its own work and, last, refuses an
 // address another business holds with `LOGIN_HELD_ELSEWHERE`, writing and
-// extending nothing, and keeping its locks to commit so the person's limit
-// counts it. The caller's own input is judged before any other business is
+// extending nothing, and keeping its address and limit locks to commit so the
+// person's limit counts it. The caller's own input is judged before any other business is
 // asked. An administrator's create or resend asks
 // `access:manage` again after the act's last wait (`lastCheck`).
 //
@@ -172,7 +172,8 @@ async function liveNow(tx: TenantQuery, id: string): Promise<boolean> {
 
 /**
  * The team invitation, unlocked or locked (`lock`); another business's, a client's and an unissued
- * id are one answer. Whether it is live is read by a second statement, once any lock is held.
+ * id are one answer. Whether it is live is read on the clock by a second statement, after the
+ * row's lock when locked.
  */
 async function invitation(
   tx: TenantQuery,
@@ -205,7 +206,8 @@ async function resend(
   const seen = await invitation(tx, id, false);
   if (seen === undefined) return notFound();
   await lockLoginAddress(tx, seen.address);
-  if (seen.state !== 'pending' || !seen.live) return notPending();
+  // Judged after the address's lock: a resend queued behind another sees its extension.
+  if (seen.state !== 'pending' || !(await liveNow(tx, seen.id))) return notPending();
   const unmanaged = seen.role_key === ADMIN_ROLE ? await notManager(tx, context) : undefined;
   if (unmanaged !== undefined) return unmanaged;
   const limit = await overLimit(tx, seen.address, context.session.actorId);
