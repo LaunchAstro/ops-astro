@@ -5,8 +5,9 @@
 // A client's sign-in left while its portal read is out: Cancel, unmount or
 // `pagehide`, with the read's answer held on the way back. When the answer is
 // let go it lands nowhere: no session is kept, no address under the portal is
-// drawn, nothing more is read in the business than the sign-in's own two
-// reads, and the attempt's provider session is ended. Over the real API; every name and address is made up.
+// drawn, nothing is read in the business beyond the sign-in's own two reads
+// (the one request after leaving is the cleanup ending the attempt's session
+// in that same business), and the attempt's provider session is ended. Over the real API; every name and address is made up.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
@@ -44,10 +45,9 @@ describe.skipIf(serverUrl === undefined)(
             .slice(from)
             .map((one) => one.path)
             .filter((path) => path.startsWith('/api/b/'));
-        expect(inBusiness(0).map((path) => path.split('/').slice(-2).join('/'))).toStrictEqual([
-          'session/person',
-          'session/portal',
-        ]);
+        // The sign-in's own business, as its two reads name it: `/api/b/<key>`.
+        const own = inBusiness(0)[0]?.split('/').slice(0, 4).join('/') ?? '';
+        expect(inBusiness(0)).toStrictEqual([`${own}/session/person`, `${own}/session/portal`]);
         const before = using.sent.length;
 
         await depart({ view: page.view, landed: [] }, how);
@@ -58,7 +58,8 @@ describe.skipIf(serverUrl === undefined)(
         expect(page.sessions.session).toBeNull();
         expect(window.sessionStorage.getItem(KEPT)).toBeNull();
         expect(page.seen.some((address) => address.startsWith('/portal/'))).toBe(false);
-        expect(inBusiness(before)).toStrictEqual([]);
+        // The one business request after leaving: the cleanup ending the attempt's own session.
+        expect(inBusiness(before)).toStrictEqual([`${own}/account/sessions/sign-out`]);
         if (how !== 'unmount') expect(page.view.find('[data-client-frame]')).toBeNull();
         const attempt = using.grants[0]?.sessionId ?? '';
         await until(async () => await ended(attempt), 'the provider session is ended');
