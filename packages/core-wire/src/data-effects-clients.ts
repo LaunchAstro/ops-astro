@@ -18,6 +18,7 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     client('records', 'record_field_changes', 'people', 'person_identifiers', 'record_links'),
   ),
   'record.get': READ,
+  'client.board': READ,
   // #2644: a client's contact links, brought back, ended and marked main.
   'record.link': writing(client('record_links')),
   'record.unlink': writing(client('record_links')),

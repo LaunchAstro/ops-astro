@@ -116,6 +116,7 @@ if (serverUrl === undefined) {
 /** The reads answered to any grant holder, and the list each answers in (C32, #2703). */
 const LIST_KEYS: ReadonlyMap<string, string> = new Map([
   ['client.list', 'clients'],
+  ['client.board', 'clients'],
   ['service.list', 'services'],
   ['client_tag.list', 'tags'],
 ]);

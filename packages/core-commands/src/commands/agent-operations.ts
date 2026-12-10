@@ -548,6 +548,10 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
   AgentOperation
 >([
   [
+    'client.board',
+    row({ authority: 'business', replay: 'serveAgain', identifiers: [], operands: NONE }),
+  ],
+  [
     'task.queue',
     row({
       authority: 'beforePickup',

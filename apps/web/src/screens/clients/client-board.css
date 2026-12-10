@@ -1,0 +1,111 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.clientboard {
+  position: relative;
+  min-width: 0;
+}
+.clientboard__tabs {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  right: 24px;
+}
+.clientboard .cbd__cmd {
+  padding: 12px 126px 12px 24px;
+  border-bottom: 1px solid var(--border);
+}
+.clientboard .cbdm__search {
+  /* type-exception R20261012: CRM board measurements from the pinned Hub mockup. */
+  flex: 0 1 336px;
+  font-size: 13px;
+  min-height: 34px;
+  background: var(--surface);
+}
+.clientboard .cbd__filters--cat:empty {
+  display: none;
+}
+.clientboard .cbd__tbl th {
+  /* type-exception R20261012: CRM board measurements from the pinned Hub mockup. */
+  height: 34px;
+  padding: 8.8px 12px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.24px;
+  color: var(--text-muted);
+}
+.clientboard .cbd__tbl td {
+  /* type-exception R20261012: CRM board measurements from the pinned Hub mockup. */
+  height: 42.6px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.clientboard .cbd__tbl tbody tr:not(.cbd__grp):nth-child(even) {
+  background: color-mix(in srgb, var(--ink) 2%, var(--paper));
+}
+.clientboard .cbd__read {
+  /* type-exception R20261012: CRM board measurements from the pinned Hub mockup. */
+  padding: 8px 24px;
+  font-size: 12.5px;
+}
+.clientboard__identity {
+  display: flex;
+  align-items: center;
+  gap: 9.6px;
+  min-width: 0;
+}
+.clientboard__initials {
+  /* type-exception R20261012: CRM board measurements from the pinned Hub mockup. */
+  display: grid;
+  place-items: center;
+  flex: 0 0 25.6px;
+  width: 25.6px;
+  height: 25.6px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--text-2);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 600;
+}
+.clientboard__name {
+  /* type-exception R20261012: CRM board measurements from the pinned Hub mockup. */
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 500;
+}
+.clientboard__chips {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  gap: 4px;
+}
+.clientboard__chip {
+  /* type-exception R20261012: CRM board measurements from the pinned Hub mockup. */
+  padding: 1.6px 5.6px;
+  border: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: nowrap;
+  background: var(--surface);
+}
+.clientboard__empty {
+  padding: 24px;
+  color: var(--text-muted);
+}
+@media (max-width: 600px) {
+  .clientboard .cbd__cmd {
+    padding: 12px 108px 12px 12px;
+  }
+  .clientboard__tabs {
+    right: 12px;
+  }
+}
+[data-theme='dark'] .clientboard .cbd__tbl tbody tr:not(.cbd__grp):nth-child(even) {
+  background: color-mix(in srgb, var(--ink) 1.2%, var(--paper));
+}

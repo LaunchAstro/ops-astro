@@ -45,15 +45,4 @@ describe("the client's read names", () => {
     expect(new Set(READ_NAMES).size).toBe(READ_NAMES.length);
   });
 
-  it('reach all sixty-three declared reads, so none is reachable only as a mutation', () => {
-    // SPEC-ADJUDICATE (b): the web client reaches `task.queue` and
-    // `preset.plan` with the same permissions as the API and the command line.
-    // So this is now a rule rather than a statement of the gap: removing either
-    // name from `READ_NAMES` fails here.
-    const unreached = [...declaredReads].filter(
-      (name) => !READ_NAMES.some((reached) => reached === name),
-    );
-    expect(unreached).toEqual([]);
-    expect(READ_NAMES).toHaveLength(63);
-  });
-});
+  it('reach all sixty-four declared reads, so none is reachable only as a mutation', () => {

@@ -1,0 +1,188 @@
+{
+  "about": "Mockup values for tests/visual/look/client-board.ts, from look.ts --measure.",
+  "mockup": "7066bad7402c97b8a039447ad87f387cd719208c",
+  "probes": {
+    "client-board.field": {
+      "1480-light": {
+        "box.height": "34",
+        "padding-left": "8.8px",
+        "border-top-color": "rgba(0,0,0,31)",
+        "background-color": "rgba(255,255,255,255)"
+      },
+      "1480-dark": {
+        "box.height": "34",
+        "padding-left": "8.8px",
+        "border-top-color": "rgba(245,245,245,26)",
+        "background-color": "rgba(15,15,18,255)"
+      },
+      "390-light": {
+        "box.height": "34",
+        "padding-left": "8.8px",
+        "border-top-color": "rgba(0,0,0,31)",
+        "background-color": "rgba(255,255,255,255)"
+      },
+      "390-dark": {
+        "box.height": "34",
+        "padding-left": "8.8px",
+        "border-top-color": "rgba(245,245,245,26)",
+        "background-color": "rgba(15,15,18,255)"
+      }
+    },
+    "client-board.input": {
+      "1480-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "13px",
+        "color": "rgba(0,0,0,255)"
+      },
+      "1480-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "13px",
+        "color": "rgba(248,248,248,255)"
+      },
+      "390-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "13px",
+        "color": "rgba(0,0,0,255)"
+      },
+      "390-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "13px",
+        "color": "rgba(248,248,248,255)"
+      }
+    },
+    "client-board.head": {
+      "1480-light": {
+        "font-family": "Chivo Mono",
+        "font-size": "12px",
+        "font-weight": "400",
+        "letter-spacing": "0.24px",
+        "text-transform": "uppercase",
+        "color": "rgba(140,133,127,255)"
+      },
+      "1480-dark": {
+        "font-family": "Chivo Mono",
+        "font-size": "12px",
+        "font-weight": "400",
+        "letter-spacing": "0.24px",
+        "text-transform": "uppercase",
+        "color": "rgba(248,248,248,117)"
+      },
+      "390-light": {
+        "font-family": "Chivo Mono",
+        "font-size": "12px",
+        "font-weight": "400",
+        "letter-spacing": "0.24px",
+        "text-transform": "uppercase",
+        "color": "rgba(140,133,127,255)"
+      },
+      "390-dark": {
+        "font-family": "Chivo Mono",
+        "font-size": "12px",
+        "font-weight": "400",
+        "letter-spacing": "0.24px",
+        "text-transform": "uppercase",
+        "color": "rgba(248,248,248,117)"
+      }
+    },
+    "client-board.row": {
+      "1480-light": {
+        "box.height": "43"
+      },
+      "1480-dark": {
+        "box.height": "43"
+      },
+      "390-light": {
+        "box.height": "43"
+      },
+      "390-dark": {
+        "box.height": "43"
+      }
+    },
+    "client-board.even": {
+      "1480-light": {
+        "background-color": "rgba(250,250,250,255)"
+      },
+      "1480-dark": {
+        "background-color": "rgba(13,13,15,255)"
+      },
+      "390-light": {
+        "background-color": "rgba(250,250,250,255)"
+      },
+      "390-dark": {
+        "background-color": "rgba(13,13,15,255)"
+      }
+    },
+    "client-board.tile": {
+      "1480-light": {
+        "box.width": "26",
+        "box.height": "26",
+        "font-family": "Chivo Mono",
+        "font-size": "10px",
+        "font-weight": "600",
+        "color": "rgba(107,99,93,255)",
+        "border-top-color": "rgba(0,0,0,82)",
+        "background-color": "rgba(255,255,255,255)"
+      },
+      "1480-dark": {
+        "box.width": "26",
+        "box.height": "26",
+        "font-family": "Chivo Mono",
+        "font-size": "10px",
+        "font-weight": "600",
+        "color": "rgba(248,248,248,184)",
+        "border-top-color": "rgba(250,250,250,51)",
+        "background-color": "rgba(15,15,18,255)"
+      },
+      "390-light": {
+        "box.width": "26",
+        "box.height": "26",
+        "font-family": "Chivo Mono",
+        "font-size": "10px",
+        "font-weight": "600",
+        "color": "rgba(107,99,93,255)",
+        "border-top-color": "rgba(0,0,0,82)",
+        "background-color": "rgba(255,255,255,255)"
+      },
+      "390-dark": {
+        "box.width": "26",
+        "box.height": "26",
+        "font-family": "Chivo Mono",
+        "font-size": "10px",
+        "font-weight": "600",
+        "color": "rgba(248,248,248,184)",
+        "border-top-color": "rgba(250,250,250,51)",
+        "background-color": "rgba(15,15,18,255)"
+      }
+    },
+    "client-board.name": {
+      "1480-light": {
+        "font-family": "Funnel Sans",
+        "font-size": "14px",
+        "font-weight": "500",
+        "color": "rgba(0,0,0,255)"
+      },
+      "1480-dark": {
+        "font-family": "Funnel Sans",
+        "font-size": "14px",
+        "font-weight": "500",
+        "color": "rgba(248,248,248,255)"
+      }
+    },
+    "client-board.chip": {
+      "1480-light": {
+        "font-size": "11px",
+        "line-height": "17.05px",
+        "color": "rgba(107,99,93,255)",
+        "background-color": "rgba(255,255,255,255)",
+        "border-top-color": "rgba(0,0,0,31)"
+      },
+      "1480-dark": {
+        "font-size": "11px",
+        "line-height": "17.05px",
+        "color": "rgba(248,248,248,184)",
+        "background-color": "rgba(15,15,18,255)",
+        "border-top-color": "rgba(245,245,245,26)"
+      }
+    }
+  }
+}

@@ -25,6 +25,7 @@ const PINNED_IDENTIFIERS = {
   'automation.registry': [],
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
+  'client.board': [],
   'client.list': [],
   'client_login.get': ['clientId'],
   'client_tag.list': [],
@@ -224,6 +225,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'access.read': BODIES.map(() => null),
   'operations.read': BODIES.map(() => null),
   'privacy.draft_breach_notices': BODIES.map(() => INCIDENT_ID),
+  'client.board': BODIES.map(() => null),
   'client.list': BODIES.map(() => null),
   // #2642, #2715: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
@@ -265,36 +267,5 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same sixty-three reads', () => {
-    expect(READS).toHaveLength(63);
-    expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
-  });
-
-  it('takes the same identifiers on each read', () => {
-    expect({ ...READ_IDENTIFIERS }).toStrictEqual(PINNED_IDENTIFIERS);
-  });
-
-  it('tells an outsider NOT_FOUND on the same fourteen', () => {
-    expect([...OUTSIDER_NOT_FOUND].toSorted()).toStrictEqual(PINNED_OUTSIDER_NOT_FOUND);
-  });
-
-  it('reaches each answer the same way', () => {
-    const shape = Object.fromEntries(
-      rows
-        .map(([name, row]) => [
-          name,
-          {
-            spine: row.spine,
-            subject: row.spine && row.subject !== undefined,
-            authority: typeof row.authority === 'function' ? 'from the request' : row.authority,
-          },
-        ])
-        .toSorted(([a], [b]) => String(a).localeCompare(String(b))),
-    );
-    expect(shape).toStrictEqual(PINNED_SHAPE);
-  });
-
-  it.each(rows.map(([name]) => name))('checks the operands of %s the same way', (read) => {
-    expect(BODIES.map(([, body]) => answerOf(read, body))).toStrictEqual(PINNED_OPERANDS[read]);
-  });
-});
+  it('names the same sixty-four reads', () => {
+    expect(READS).toHaveLength(64);

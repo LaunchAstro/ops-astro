@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
 // What a caller sends to read, and what comes back.
-//
 // A read is not a small write. It carries no `operation_id`, because there is nothing to
 // replay, and no `expected_revision`, because there is nothing to be stale against. Giving it
 // either would have made the envelope's two strongest rules -- every mutation is identified,
@@ -14,7 +12,6 @@
 // it never comes back as an empty list, because empty and denied are different answers.
 //
 // A read does write an audit event. See `dispatch.ts`.
-//
 // What a read *has* gained is the commands' D06 refusal. A payload naming a fact the server
 // owns -- `actor_id`, `business_id`, `updated_at` and the rest of `prepare.ts`'s
 // `SYSTEM_OWNED_FIELDS` -- is `FIELD_NOT_WRITABLE`, naming the keys. Ignoring it is the answer
@@ -35,6 +32,7 @@ import type {
   ChatMessagesResult,
   BreachNoticesResult,
   ClientListResult,
+  ClientBoardResult,
   CapabilitiesResult,
   SessionPersonResult,
   SessionPortalResult,
@@ -200,6 +198,7 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   /** Who may do what here: Team, Clients and Agents with their previews (C32). */
   readonly 'access.read': NoOperands;
   readonly 'client.list': NoOperands;
+  readonly 'client.board': NoOperands;
   /** What needs the operator's eye (C55), with the runbook a link pins, both or neither. */
   readonly 'operations.read': Partial<Record<'runbookVersion' | 'runbookDigest', string>>;
   /**
@@ -273,6 +272,7 @@ export type ReadResult =
   | AgentMineResult
   | AccessReadResult
   | ClientListResult
+  | ClientBoardResult
   | OperationsReadResult
   | BreachNoticesResult
   | AllowanceResult
