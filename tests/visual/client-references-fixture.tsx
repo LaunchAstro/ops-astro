@@ -3,6 +3,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@launchastro/ui';
+import '../../apps/web/src/screens/brand-voice/references/references.css';
 import '../../apps/web/src/styles/6-slice.css';
 import { ReferencesList } from '../../apps/web/src/screens/brand-voice/references/References.tsx';
 import { UploadPanel } from '../../apps/web/src/screens/brand-voice/references/UploadPanel.tsx';
@@ -58,7 +59,7 @@ const host = document.querySelector('#app');
 if (host !== null)
   createRoot(host).render(
     <StrictMode>
-      <section className="page stack" data-screen="brand-voice-references">
+      <section className="page stack reference-files" data-screen="brand-voice-references">
         <h1>References</h1>
         {editable ? (
           <UploadPanel

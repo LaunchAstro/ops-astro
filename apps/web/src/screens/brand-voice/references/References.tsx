@@ -205,7 +205,7 @@ function ReferenceCard(
 
 export function ReferencesList(props: ReferenceListProps): ReactElement {
   return (
-    <div className="stack" data-reference-list>
+    <div className="stack reference-files" data-reference-list>
       {props.references.length === 0 ? (
         <p>No reference files yet.</p>
       ) : (
