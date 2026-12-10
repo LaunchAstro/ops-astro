@@ -87,6 +87,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
 
     it.each([
       ['the clean migrated catalogue', 'select 1'],
+      ['a non-superuser migrator', 'set local role R'],
       ['an unreachable outside table', TABLE],
       [
         'a dropped formerly granted column',
