@@ -18,6 +18,54 @@ const PARTITION = `create schema R_s; grant usage on schema R_s to public;
   alter table R_s.messages owner to R; alter table R_s.child owner to R;
   alter table R_s.messages enable row level security`;
 
+const PLATFORM_ROLES = `do $$ begin
+  if not exists(select 1 from pg_roles where rolname='supabase_admin') then create role supabase_admin nologin superuser; end if;
+  if not exists(select 1 from pg_roles where rolname='supabase_realtime_admin') then create role supabase_realtime_admin nologin; end if;
+end $$`;
+const VAULT = `${PLATFORM_ROLES}; create schema vault;
+  create table vault.secrets(id int); alter table vault.secrets owner to supabase_admin;
+  set local role supabase_admin; grant select, delete on vault.secrets to service_role; reset role`;
+const SUBSCRIPTIONS = `${PLATFORM_ROLES}; create table realtime.subscription(id int);
+  alter table realtime.subscription owner to supabase_realtime_admin;
+  grant usage on schema realtime to supabase_realtime_admin;
+  set local role supabase_realtime_admin; grant select on realtime.subscription to anon, authenticated, service_role; reset role`;
+const REVIEWED_PLATFORM_CASES = [
+  ['the exact Vault platform grants', VAULT],
+  ['the exact Realtime subscription platform grants', SUBSCRIPTIONS],
+];
+const PLATFORM_DRIFTS = [
+  ['an extra Vault privilege', `${VAULT}; grant insert on vault.secrets to service_role`],
+  ['a partial Vault privilege set', `${VAULT}; revoke delete on vault.secrets from service_role`],
+  ['an extra Vault grantee', `${VAULT}; grant select on vault.secrets to anon`],
+  ['a PUBLIC Vault grant', `${VAULT}; grant select on vault.secrets to public`],
+  ['a column-only extra Vault grant', `${VAULT}; grant select(id) on vault.secrets to anon`],
+  ['a grant option', `${VAULT}; grant select on vault.secrets to service_role with grant option`],
+  ['a changed owner', `${VAULT}; alter table vault.secrets owner to R`],
+  [
+    'a different grantor',
+    `${VAULT}; revoke select, delete on vault.secrets from service_role;
+    create role R_grantor nologin; grant usage on schema vault to R_grantor;
+    grant select, delete on vault.secrets to R_grantor with grant option;
+    set local role R_grantor; grant select, delete on vault.secrets to service_role; reset role`,
+  ],
+  ['a migrator member of the platform owner', `${VAULT}; grant supabase_admin to R`],
+  [
+    'an extra reachable member grant',
+    `${VAULT}; create role R_parent nologin;
+    grant select on vault.secrets to R_parent; grant R_parent to anon with inherit false, set true`,
+  ],
+  [
+    'an extra Realtime privilege',
+    `${SUBSCRIPTIONS}; set local role supabase_realtime_admin;
+    grant insert on realtime.subscription to anon; reset role`,
+  ],
+  [
+    'an incomplete Realtime grantee set',
+    `${SUBSCRIPTIONS}; set local role supabase_realtime_admin;
+    revoke select on realtime.subscription from authenticated; reset role`,
+  ],
+];
+
 const REFUSED_TABLES = [
   ['an anon grant on an outside table', `${TABLE}; grant select on R_s.objects to anon`],
   [
@@ -100,6 +148,18 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
 
     afterAll(async () => {
       await db?.drop();
+    });
+
+    it.each(REVIEWED_PLATFORM_CASES)('preserves %s', async (_, plant) => {
+      await expect(runCheck(db, `${plant}; set local session authorization R`)).rejects.toThrow(
+        /^the migration ran$/u,
+      );
+    });
+
+    it.each(PLATFORM_DRIFTS)('refuses platform exception drift: %s', async (_, plant) => {
+      await expect(runCheck(db, `${plant}; set local session authorization R`)).rejects.toThrow(
+        'an API role may reach public through',
+      );
     });
 
     it.each(REFUSED_TABLES)('refuses %s while row security is disabled', async (_, plant) => {
