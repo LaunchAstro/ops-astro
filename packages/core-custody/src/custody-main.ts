@@ -17,13 +17,15 @@
 // A request on a template route is answered with its declared fields only,
 // or `withheld` whole: `malformed` when it is not JSON or does not fill them,
 // `echoed` when the caller could rebuild the credential from them.
-// A `deadlineAt` gates the write itself (`egress.ts`). The owner's ChatGPT
+// A `deadlineAt` gates the write itself (`egress.ts`). Ordinary dispatch also
+// bounds completion; dispatchBefore retains its write-only deadline for carriage. The owner's ChatGPT
 // plan, where custody's environment names it, is held apart from the
 // credential file (`custody-plan.ts`): `prepare` makes its token ready, and a
 // dispatch to the plan is presented with that token, never filed.
 //
 // Every refusal and fault it writes names a kind, never a value.
 
+import { isRequest, sendGateOf, timeoutLeft } from './custody-request.ts';
 import { readFileSync } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 import { described, parseCredentials, type StoredCredential } from './credentials.ts';
@@ -37,7 +39,7 @@ import {
 import { keptOf } from './egress-answer.ts';
 import { objectReply } from './object-message.ts';
 import { unboundStore } from './object-operands.ts';
-import { METHODS, pathAllowed, templateFilled, type Extras } from './egress-routes.ts';
+import { pathAllowed, templateFilled, type Extras } from './egress-routes.ts';
 import { PLAN_DESTINATION, planDispatch, planHolderOf, prepared } from './custody-plan.ts';
 import { redact, withholds } from './redaction.ts';
 import { openaiSse } from './stream-decode.ts';
@@ -78,40 +80,9 @@ function load(): Loaded {
   return { credentials: credentials.credentials, destinations: destinations.destinations };
 }
 
-/** Exactly these keys: a request naming a header, an origin or anything else is refused whole. */
-const REQUEST_KEYS = 'body,destination,maxResponseBytes,method,path,timeoutMs';
-
-/** The longest delay a timer keeps: past it, or below one, a deadline is no request. */
-const LONGEST_DEADLINE_MS = 2_147_483_647;
-
-function isRequest(value: unknown): value is OutboundRequest {
-  if (typeof value !== 'object' || value === null) return false;
-  const shape = value as Record<string, unknown>;
-  const deadline = shape['timeoutMs'];
-  return (
-    Object.keys(shape).toSorted().join() === REQUEST_KEYS &&
-    typeof shape['destination'] === 'string' &&
-    typeof shape['path'] === 'string' &&
-    (METHODS as readonly unknown[]).includes(shape['method']) &&
-    typeof shape['body'] === 'string' &&
-    typeof deadline === 'number' &&
-    Number.isInteger(deadline) &&
-    deadline >= 1 &&
-    deadline <= LONGEST_DEADLINE_MS &&
-    typeof shape['maxResponseBytes'] === 'number'
-  );
-}
-
 type Message = Record<string, unknown>;
 type Reply = (body: Message) => void;
 type Held = StoredCredential | undefined;
-
-/** A dispatch's deadline as its send gate, noting `written`: none when absent, null when malformed. */
-function sendGateOf(at: unknown, reply: (body: Message) => void) {
-  if (at === undefined) return;
-  if (typeof at !== 'number' || !Number.isSafeInteger(at)) return null;
-  return { deadlineAt: at, onWritten: () => reply({ type: 'written' }) };
-}
 
 const loaded = load();
 
@@ -203,11 +174,18 @@ async function answer(
   request: OutboundRequest,
   credential: StoredCredential,
   gated: boolean,
+  bounded: boolean,
   reply: (body: Message) => void,
-  sendGate?: ReturnType<typeof sendGateOf>,
+  sendGate?: Exclude<ReturnType<typeof sendGateOf>, null>,
 ): Promise<void> {
-  if (gated && !(await gateOf(id, request.timeoutMs))) {
-    reply({ type: 'refused', code: 'CUSTODY_NOT_ADMITTED' });
+  const left = () => timeoutLeft(request, sendGate, bounded);
+  if (gated && !(await gateOf(id, Math.max(1, left())))) {
+    reply({ type: 'refused', code: left() <= 0 ? 'SEND_LAPSED' : 'CUSTODY_NOT_ADMITTED' });
+    return;
+  }
+  const timeoutMs = left();
+  if (timeoutMs <= 0) {
+    reply({ type: 'refused', code: 'SEND_LAPSED' });
     return;
   }
   const streaming = streamingOf(credential, request.destination, (text) =>
@@ -219,7 +197,7 @@ async function answer(
   const onChunk = route === undefined ? streaming.onChunk : undefined;
   let outcome = await send(
     loaded.destinations,
-    request,
+    { ...request, timeoutMs },
     credential,
     undefined,
     onChunk,
@@ -279,6 +257,11 @@ process.on('message', (message: unknown) => {
     reply({ type: 'refused', code: 'CUSTODY_REQUEST_MALFORMED' });
     return;
   }
+  const timeoutMs = timeoutLeft(request, sendGate, shape['bounded'] === true);
+  if (timeoutMs <= 0 || (sendGate !== undefined && sendGate.deadlineAt <= Date.now())) {
+    reply({ type: 'refused', code: 'SEND_LAPSED' });
+    return;
+  }
   if (request.destination === PLAN_DESTINATION) {
     // Never from the credential file, and never held for an admission.
     if (plan === undefined || shape['gated'] === true) {
@@ -286,7 +269,7 @@ process.on('message', (message: unknown) => {
       return;
     }
     reply({ type: 'started' });
-    void planDispatch(plan, loaded.destinations, request, sendGate).then(reply);
+    void planDispatch(plan, loaded.destinations, { ...request, timeoutMs }, sendGate).then(reply);
     return;
   }
   if (credential === undefined || credential.destination !== request.destination) {
@@ -294,7 +277,15 @@ process.on('message', (message: unknown) => {
     return;
   }
   reply({ type: 'started' });
-  void answer(id, request, credential, shape['gated'] === true, reply, sendGate);
+  void answer(
+    id,
+    request,
+    credential,
+    shape['gated'] === true,
+    shape['bounded'] === true,
+    reply,
+    sendGate,
+  );
 });
 
 process.send?.({ type: 'ready' });

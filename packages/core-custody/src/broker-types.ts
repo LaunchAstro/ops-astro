@@ -236,6 +236,7 @@ export type BrokerRefusal =
   | CarryRefusal;
 
 export type ModelCallResult =
+  | { readonly ok: false; readonly code: 'FIELD_VALUE_INVALID'; readonly callId: null }
   | {
       readonly ok: true;
       readonly callId: string;

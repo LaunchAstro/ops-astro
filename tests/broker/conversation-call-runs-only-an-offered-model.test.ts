@@ -11,6 +11,7 @@
 import { beforeAll, expect, it as vitestIt } from 'vitest';
 import {
   catalogue,
+  OLLAMA_MODELS,
   REPLAY_COMPOSE,
   replayAdapter,
 } from '../../packages/core-connectors/src/index.ts';
@@ -19,7 +20,7 @@ import {
   callModelInConversation,
   type Broker,
 } from '../../packages/core-custody/src/index.ts';
-import { noDatabase, s, world } from './broker-world.ts';
+import { LOCAL, noDatabase, s, world } from './broker-world.ts';
 import { ask, local, ownerOf, setCap, usePlanningWorld } from './aw-04-planning-world.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
@@ -109,4 +110,44 @@ it('a conversation call naming the offered model is answered by it', async () =>
     result: { ok: true },
     rows: [{ state: 'settled', model_id: 'replay-1' }],
   });
+});
+
+it.each(CALLS)('%s holds an answer that names no model', async (_case, calling) => {
+  world.provider.mode('unnamed_model');
+  const request = await ask(s);
+  const result = await calling(s.db.app, s.business, ownerOf(s), request, unpriced());
+  expect({ result, rows: await rowsOf(request.conversation.id) }).toMatchObject({
+    result: { ok: false, code: 'LIABILITY_UNKNOWN' },
+    rows: [{ state: 'liability_unknown', model_id: null }],
+  });
+});
+
+it('CS-7.30 conversation call: the chosen model is handed to the adapter and sent, not the default', async () => {
+  world.provider.mode('answer');
+  const handed: (string | undefined)[] = [];
+  const build: typeof replayAdapter = (values, id, model) => {
+    handed.push(model);
+    return replayAdapter(values, id, model);
+  };
+  const sent = world.provider.seen.length;
+  const model = OLLAMA_MODELS[1];
+  if (model === undefined) throw new Error('fixture needs a second offered model');
+  const capturing: Broker = {
+    ...local(s),
+    operations: catalogue([{ ...REPLAY_COMPOSE, provider: 'ollama', maximumMinor: 0 }]),
+    routes: [{ ...LOCAL, provider: 'ollama' }],
+    providers: new Map([['ollama', { build, price: () => 0 }]]),
+  };
+  expect(
+    await callModelInConversation(
+      s.db.app,
+      s.business,
+      ownerOf(s),
+      { ...(await ask(s)), model },
+      capturing,
+    ),
+  ).toMatchObject({ ok: true });
+  expect(handed).toStrictEqual([model]);
+  const asked = world.provider.seen.slice(sent).map((seen) => JSON.parse(seen.body) as object);
+  expect(asked).toMatchObject([{ model }]);
 });

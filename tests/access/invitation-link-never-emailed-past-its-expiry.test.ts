@@ -115,3 +115,38 @@ describe.skipIf(noDatabase)('an invitation link and its lifetime', () => {
     },
   );
 });
+
+it.skipIf(noDatabase)(
+  'an invitation paused after its last broker check reaches real custody after expiry and sends no email',
+  async () => {
+    const id = await invite(c.admin);
+    await w.db.admin.execute(
+      `update public.invitations set expires_at = clock_timestamp() + interval '2 seconds'
+        where id = $1`,
+      [id],
+    );
+    const before = received();
+    const original = w.broker.custody.dispatch.bind(w.broker.custody);
+    const paused = vi.spyOn(w.broker.custody, 'dispatch').mockImplementation(async (...args) => {
+      await expired(id);
+      return await original(...args);
+    });
+    let result: Awaited<ReturnType<typeof sendInvitation>>;
+    try {
+      result = await sendInvitation(w.db.app, w.alpha, id, w.broker, MAIL);
+    } finally {
+      paused.mockRestore();
+    }
+    const accepted = await w.db.admin.execute(
+      `select id from public.invitation_delivery_attempts
+        where invitation_id = $1 and state = 'accepted'`,
+      [id],
+    );
+    expect({ ok: result.ok, emails: received() - before, accepted: accepted.length }).toEqual({
+      ok: false,
+      emails: 0,
+      accepted: 0,
+    });
+  },
+  15_000,
+);

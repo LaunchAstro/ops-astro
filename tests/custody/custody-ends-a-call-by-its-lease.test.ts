@@ -64,7 +64,7 @@ it('a lease that expires while admission waits sends nothing after admission', a
   const deadlineAt = Date.now() + 100;
   const outcome = await dispatch(deadlineAt, world.request(), async () => {
     await delay(Math.max(0, deadlineAt - Date.now()) + 50);
-    return { go: async () => true, end: () => {} };
+    return { go: async () => await Promise.resolve(true), end: () => {} };
   });
   expect(outcome).toMatchObject({ kind: 'refused', code: 'SEND_LAPSED' });
   expect(world.provider.seen.length).toBe(before);
@@ -74,7 +74,34 @@ it.each([
   ['text', '1'],
   ['not a number', Number.NaN],
   ['null', null],
+  ['infinite', Number.POSITIVE_INFINITY],
+  ['fractional', Date.now() + 10000.5],
 ])('a lease end given as %s is refused as malformed', async (_case, deadlineAt) => {
   const outcome = await dispatch(deadlineAt);
   expect(outcome).toEqual({ kind: 'refused', started: false, code: 'CUSTODY_REQUEST_MALFORMED' });
+});
+
+it('custody ends a gated wait at its deadline and sends nothing when go arrives later', async () => {
+  world.provider.mode('answer');
+  const before = world.provider.seen.length;
+  let ended = false;
+  const outcome = await dispatch(
+    Date.now() + 200,
+    world.request(),
+    async () =>
+      await Promise.resolve({
+        go: async () => {
+          await delay(500);
+          return true;
+        },
+        end: () => {
+          ended = true;
+        },
+      }),
+  );
+  expect({ outcome, sent: world.provider.seen.length - before, ended }).toEqual({
+    outcome: { kind: 'refused', started: false, code: 'SEND_LAPSED' },
+    sent: 0,
+    ended: true,
+  });
 });

@@ -25,7 +25,7 @@ async function fixture(
     cli: (step: string) => Promise<Run>;
     loseReply: () => void;
     synchroniseMakes: () => void;
-    hooks: { onDelete?: () => void };
+    hooks: { onDelete?: () => void; wrongId?: boolean };
   }) => Promise<void>,
 ): Promise<void> {
   const db = await createFreshDatabase({ part: 'ow069' });
@@ -35,7 +35,7 @@ async function fixture(
   let lose = false;
   let barrier = false;
   let pending: (() => void) | undefined;
-  const hooks: { onDelete?: () => void } = {};
+  const hooks: { onDelete?: () => void; wrongId?: boolean } = {};
   const server = createServer(async (req, res) => {
     const chunks: Buffer[] = [];
     for await (const chunk of req) chunks.push(Buffer.from(chunk));
@@ -65,7 +65,7 @@ async function fixture(
         }
         pending();
       }
-      answer(200, { id });
+      answer(200, { id: hooks.wrongId ? randomUUID() : id });
     } else if (req.method === 'GET' && req.url?.split('?')[0] === '/admin/users') {
       answer(200, { users: [...users].map(([id, email]) => ({ id, email })) });
     } else if (req.url?.startsWith('/admin/users/')) {
@@ -277,5 +277,18 @@ it('a grant given to the scan person while remove runs is revoked with the rest'
       ),
     );
     expect(live).toEqual([]);
+  });
+});
+
+it('make refuses a provider answer naming a different id and retains the chosen id for removal', async () => {
+  await fixture(async ({ cli, users, loginFile, hooks, db, alpha }) => {
+    hooks.wrongId = true;
+    const made = await cli('make');
+    const record = JSON.parse(readFileSync(loginFile, 'utf8'));
+    const mappings = await db.app.withBusiness(alpha, (tx) => tx.query('select id from public.person_logins'));
+    expect({ code: made.code, known: users.has(record.userId), mappings: mappings.length }).toEqual({ code: 1, known: true, mappings: 0 });
+    const removed = await cli('remove');
+    expect(removed.code, removed.stderr).toBe(0);
+    expect(users.size).toBe(0);
   });
 });

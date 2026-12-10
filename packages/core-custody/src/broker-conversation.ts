@@ -11,6 +11,7 @@
 // against the planning budget (`broker-planning.ts`, AW-04's U10), and a paid
 // chat reply takes the held path (`broker-priced.ts`, #1508).
 
+import { endBy } from './custody.ts';
 import type { BusinessId, Database, TenantQuery } from '../../core-records/src/index.ts';
 import { eligibleRoutes, type ModelOperation } from '../../core-connectors/src/index.ts';
 import { carriesLocally, carriesOnPlan, mayCarry } from './carry-rule.ts';
@@ -18,8 +19,9 @@ import { planHolds, planRoute } from './broker-conversation-plan.ts';
 import { HERMES_PROVIDER_KEY, hermesStanding } from './hermes-standing.ts';
 import { sendingCarrier } from './broker-carrier.ts';
 import { atCeiling, WAIT_SECONDS } from './broker-reserve.ts';
+import { offeredModel } from './broker-conversation-model.ts';
 import { oversized } from './broker-size.ts';
-import { sendAndSettle } from './broker-conversation-send.ts';
+import { CONVERSATION_CALL_LIFE_MS, sendAndSettle } from './broker-conversation-send.ts';
 import { carriedIn } from './broker-carriage.ts';
 import { insertStarted, messageCall } from './broker-message-call.ts';
 import type {
@@ -206,6 +208,8 @@ export async function callModelUnpriced(
   const operation = broker.operations.get(request.operation);
   if (operation === undefined) return refused('OPERATION_NOT_CATALOGUED');
   if (operation.nothingHappened === 'not_reconcilable') return refused('EFFECT_NOT_RECONCILABLE');
+  const model = offeredModel(operation.provider, request.model);
+  if (model === undefined) return { ok: false, code: 'FIELD_VALUE_INVALID', callId: null };
   const chosen = routeFor(operation, request, caller, broker);
   if (!chosen.ok) return refused(chosen.code);
   const { fields } = chosen;
@@ -216,6 +220,7 @@ export async function callModelUnpriced(
   const { route } = chosen;
   const { account, presentsNothing } = await sendingCarrier(broker, route, operation.destination);
   const streamed = presentsNothing && operation.fold !== undefined;
+  const deadlineAt = endBy(Date.now(), CONVERSATION_CALL_LIFE_MS);
   const started = await database.withBusiness(businessId, (tx) =>
     startCall(tx, { request, caller, operation, route, account }, broker),
   );
@@ -227,6 +232,6 @@ export async function callModelUnpriced(
     { callId, operation, route, reservedMinor: 0 },
     fields,
     broker,
-    { ...request, streamed },
+    { ...request, model, streamed, deadlineAt },
   );
 }
