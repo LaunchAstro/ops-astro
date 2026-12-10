@@ -107,14 +107,31 @@ describe.skipIf(serverUrl === undefined)('the live links migration on a cluster'
         await execute(`create role ${migrator} nologin createrole nosuperuser nobypassrls`);
         await execute(`alter schema public owner to ${migrator}`);
         await execute(`grant ${OWNER} to ${migrator} with admin true, set false, inherit false`);
+        // A separate owner, as with the hosted sign-in lookup, grants the migrator nothing.
+        await execute(
+          'create function public.private_lookup(text) returns boolean language sql as $$ select false $$',
+        );
+        await execute('revoke all on function public.private_lookup(text) from public');
         await execute(`set local role ${migrator}`);
         for (const statement of BEFORE.slice(1)) {
           // oxlint-disable-next-line no-await-in-loop -- in order
           await execute(statement);
         }
+        await execute(
+          'create function public."old link helper"(text) returns boolean language sql as $$ select false $$',
+        );
+        await execute('revoke all on function public."old link helper"(text) from public');
+        await execute(`grant execute on function public."old link helper"(text) to ${OWNER}`);
       },
       async (execute) => {
         await execute('reset role');
+        expect(
+          await execute<{ readonly allowed: boolean }>(
+            `select has_function_privilege('${OWNER}', 'public."old link helper"(text)', 'execute') as allowed
+           union all select has_function_privilege($1, 'public.private_lookup(text)', 'execute')`,
+            [migrator],
+          ),
+        ).toEqual([{ allowed: false }, { allowed: false }]);
         return await execute<{ readonly what: string; readonly owner: string }>(
           `select 'view' as what, pg_get_userbyid(c.relowner) as owner from pg_class c
             where c.oid = 'public.live_record_links'::regclass
