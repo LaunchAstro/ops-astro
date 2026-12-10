@@ -200,7 +200,7 @@ export function TaskTimerStrip(props: {
   const { timer, state } = useTimerState();
   const binding = state.binding;
   const canWrite = useContext(CanWrite);
-  const cannotStop = binding !== null && !canWrite;
+  const cannotStop = binding !== null && (!canWrite || state.stopDenied === true);
   return (
     <div data-task-timer-strip>
       {cannotStop ? (

@@ -9,7 +9,7 @@
 // which Stop still files with the exact entry.
 import type { TimeRunningResult } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import type { Settlement } from '../../records/use-command.ts';
+import type { Failure, Settlement } from '../../records/use-command.ts';
 import type { Attempt, TimerBinding, TimerState } from './task-timer-types.ts';
 
 /** The timer `time.running` finds, bound by its ids alone; null when none runs or none is known. */
@@ -36,3 +36,14 @@ export const refusedAsRunning = (attempt: Attempt, outcome: Settlement<unknown>)
   attempt.command === 'time.start' &&
   outcome.kind === 'failed' &&
   outcome.refusal.code === 'TRANSITION_NOT_PERMITTED';
+
+/** A refusal of an uncertain write cannot establish that the first attempt did nothing. */
+export function refusedAttempt(attempt: Attempt, current: Attempt, outcome: Failure): Attempt {
+  return {
+    ...current,
+    status: outcome.kind === 'unknown' || attempt.uncertain ? 'unknown' : 'refused',
+    uncertain: attempt.uncertain || outcome.kind === 'unknown',
+    refusal: outcome.kind !== 'unknown',
+    because: outcome.because,
+  };
+}

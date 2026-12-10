@@ -16,7 +16,13 @@ export function TimerNotice(props: {
           Timer recovery is only in this tab. Reload may show an older recovery.
         </span>
       ) : null}
-      {attempt === null || timer === null ? null : <TimerAttempt timer={timer} attempt={attempt} />}
+      {attempt === null || timer === null ? null : (
+        <TimerAttempt
+          timer={timer}
+          attempt={attempt}
+          retryAllowed={state.stopDenied !== true || attempt.status === 'unknown'}
+        />
+      )}
     </span>
   );
 }
@@ -32,6 +38,7 @@ const TIMER_WORDS = {
 function TimerAttempt(props: {
   readonly timer: TaskTimer;
   readonly attempt: NonNullable<TimerState['attempt']>;
+  readonly retryAllowed: boolean;
 }): ReactElement {
   const { timer, attempt } = props;
   const dismiss =
@@ -46,7 +53,7 @@ function TimerAttempt(props: {
     <>
       {TIMER_WORDS[attempt.status]}
       {attempt.status === 'unknown' || attempt.status === 'refused' ? attempt.because : null}
-      {attempt.status === 'unknown' || attempt.status === 'refused' ? (
+      {props.retryAllowed && (attempt.status === 'unknown' || attempt.status === 'refused') ? (
         <button
           className="btn btn--secondary"
           type="button"

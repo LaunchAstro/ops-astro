@@ -54,7 +54,9 @@ it('an empty tab finds its running timer on an unreadable task and Stop sends th
   expect(app.view.find('.appbar__timer')?.textContent).toContain('Stop');
   expect(app.view.find('[data-task-timer-task]')?.textContent).toBe('Task unavailable');
   expect(app.view.find('a[data-task-timer-task]')).toBeNull();
-  expect(app.view.find('[data-task-timer-elapsed]')?.getAttribute('data-started-at')).toBe(START);
+  expect(
+    (app.view.find('[data-task-timer-elapsed]') as HTMLElement | null)?.dataset['startedAt'],
+  ).toBe(START);
   await app.view.click('.appbar__timer');
   await tick();
   const stops = app.sent.filter((one) => one.path === '/time/stop');
@@ -114,6 +116,7 @@ it('a Stop refused after a live grant loss stays unavailable after dismissing th
   );
   const dismiss = app.view.all('button').find((button) => button.textContent === 'Dismiss refusal');
   expect(dismiss).not.toBeUndefined();
+  expect(app.view.find('[data-task-timer-retry]')).toBeNull();
   await app.view.click('[data-task-timer-notice] button:last-child');
   expect(app.view.find('.appbar__timer')).toBeNull();
   expect(app.view.find('[data-task-timer-elapsed]')).not.toBeNull();
