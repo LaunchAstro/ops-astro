@@ -130,11 +130,14 @@ live(
 );
 
 live(
-  'a delegation without docs (the task’s own) is refused DELEGATION_EXCLUDES_OPERATION for both reads',
+  'a task-only delegation without docs is refused DELEGATION_EXCLUDES_OPERATION for both reads',
   async () => {
+    const taskOnly = await mintDocsDelegation(world, decider, picked.taskId, ['task'], false, [
+      'read',
+    ]);
     for (const name of READS) {
       // eslint-disable-next-line no-await-in-loop -- each refusal checked on its own
-      const answer = await read(name, picked.taskId, picked.credential);
+      const answer = await read(name, picked.taskId, taskOnly.credential);
       expect(codeOf(answer), name).toBe('DELEGATION_EXCLUDES_OPERATION');
       expect(names(answer), name).toBe(false);
     }

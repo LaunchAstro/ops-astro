@@ -10,13 +10,13 @@ import {
 const taskId = '00000000-0000-4000-8000-000000000001';
 const pageId = '00000000-0000-4000-8000-000000000002';
 const valid = [
-  ['docs.tree', { taskId }],
-  ['docs.page', { taskId, pageId }],
-  ['docs.create_folder', { taskId, name: 'Notes' }],
-  ['docs.create_folder', { taskId, name: 'Notes', parentId: null }],
-  ['docs.create_page', { taskId, folderId: pageId, title: 'Note', body: '' }],
-  ['docs.update_page', { taskId, pageId, expectedVersion: 1, body: '' }],
-  ['docs.update_page', { taskId, pageId, expectedVersion: 2, folderId: pageId }],
+  ['docs.tree', {}],
+  ['docs.page', { pageId }],
+  ['docs.create_folder', { name: 'Notes' }],
+  ['docs.create_folder', { name: 'Notes', parentId: null }],
+  ['docs.create_page', { folderId: pageId, title: 'Note', body: '' }],
+  ['docs.update_page', { pageId, expectedVersion: 1, body: '' }],
+  ['docs.update_page', { pageId, expectedVersion: 2, folderId: pageId }],
 ] as const;
 const first = () => {
   const turn = readTurn({
@@ -36,22 +36,24 @@ describe('Docs tool arguments', () => {
     expect(kept(name, args)).toBe(true);
   });
   it.each([
-    ['docs.tree', { taskId, extra: true }],
-    ['docs.page', { taskId, pageId: 2 }],
-    ['docs.create_folder', { taskId, name: '' }],
-    ['docs.create_folder', { taskId, name: 'Notes', parentId: 2 }],
-    ['docs.create_page', { taskId, folderId: pageId, title: 'Note', body: null }],
-    ['docs.create_page', { taskId, folderId: pageId, title: 'Note', body: '界'.repeat(6000) }],
-    ['docs.update_page', { taskId, pageId, expectedVersion: '1', body: 'x' }],
-    ['docs.update_page', { taskId, pageId, expectedVersion: 0, body: 'x' }],
-    ['docs.update_page', { taskId, pageId, expectedVersion: 1.5, body: 'x' }],
-    ['docs.update_page', { taskId, pageId, expectedVersion: 1 }],
-    ['docs.update_page', { taskId, pageId, expectedVersion: 1, title: null }],
+    ['docs.tree', { extra: true }],
+    ['docs.tree', { taskId }],
+    ['docs.tree', { operationId: 'forged-operation' }],
+    ['docs.page', { pageId: 2 }],
+    ['docs.create_folder', { name: '' }],
+    ['docs.create_folder', { name: 'Notes', parentId: 2 }],
+    ['docs.create_page', { folderId: pageId, title: 'Note', body: null }],
+    ['docs.create_page', { folderId: pageId, title: 'Note', body: '界'.repeat(6000) }],
+    ['docs.update_page', { pageId, expectedVersion: '1', body: 'x' }],
+    ['docs.update_page', { pageId, expectedVersion: 0, body: 'x' }],
+    ['docs.update_page', { pageId, expectedVersion: 1.5, body: 'x' }],
+    ['docs.update_page', { pageId, expectedVersion: 1 }],
+    ['docs.update_page', { pageId, expectedVersion: 1, title: null }],
   ])('refuses %s operands outside its schema', (name, args) =>
     expect(kept(name, args)).toBe(false),
   );
   it('carries a Docs receipt only after its own tool call, once, with no worker content', () => {
-    const call = { id: 'c1', name: 'docs.page', args: { taskId, pageId } };
+    const call = { id: 'c1', name: 'docs.page', args: { pageId } };
     const parts = [
       { ref: 'task', taskId, revision: 1 },
       { ref: 'answer', callId: 'a1', text: '', toolCalls: [call] },

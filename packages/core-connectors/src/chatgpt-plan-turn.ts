@@ -15,7 +15,7 @@
 //   then the pinned ones stand.
 //
 // The tools the turn offered go to the plan as strict function tools, under
-// the plan's name for each from one closed table (#2115): `task.read` is
+// the plan's name for each from one closed table: `task.read` is
 // `task_read` and `live_correction.request` is `live_correction_request`. A
 // name outside it, offered or in a call, sends no input. The answer's calls
 // come back under the catalogue's names, each held to its tool's operands
@@ -42,6 +42,7 @@ import type {
   ModelOperationDeclaration,
   ModelToolCall,
 } from './operation.ts';
+import { PLAN_AGENT_TOOLS as TOOLS, planToolOf, planArgumentsOf } from './plan-agent-tools.ts';
 import { AGENT_TURN_KEY } from './replay-adapter.ts';
 
 /** The instructions a turn goes under while no definition part is bound (#1904). */
@@ -51,55 +52,12 @@ export const AGENT_TURN_INSTRUCTIONS: string = [
   'Use only the tools you are offered, and answer in Australian English.',
 ].join('\n');
 
-interface AgentTool {
-  /** The plan's name for it: the Responses route takes no dot in a tool's name. */
-  readonly plan: string;
-  readonly description: string;
-  readonly operands: readonly string[];
-}
-
-/**
- * The closed name table: each catalogue tool the plan may be offered, by the
- * catalogue's name, with its operands, every one a string. They are the
- * catalogue's (`declarationOf`), which connectors may not import; a pin test
- * holds them equal.
- */
-const TOOLS: ReadonlyMap<string, AgentTool> = new Map([
-  [
-    'task.read',
-    { plan: 'task_read', description: 'Read this task as it stands now.', operands: ['taskId'] },
-  ],
-  [
-    'live_correction.request',
-    {
-      plan: 'live_correction_request',
-      description:
-        "Ask for one word on the business's own live page to be replaced by another. A person reviews it.",
-      operands: ['taskId', 'page', 'word', 'replacement'],
-    },
-  ],
-]);
-
-/** A tool as the plan is offered it: strict, every operand a required string and nothing else. */
-const planToolOf = ({ plan, description, operands }: AgentTool): PlanTool => ({
-  name: plan,
-  description,
-  parameters: {
-    type: 'object',
-    properties: Object.fromEntries(operands.map((key) => [key, { type: 'string' }])),
-    required: operands,
-    additionalProperties: false,
-  },
-});
-
 /** The catalogue's name for each of the plan's. */
 const CATALOGUE: ReadonlyMap<string, string> = new Map(
   [...TOOLS].map(([name, { plan }]) => [plan, name]),
 );
 
 /** The broker's bounds on a call's arguments (`broker-turn-read.ts`) and the plan's on its ids. */
-const MOST_OPERAND_UNITS = 4096;
-const MOST_ARGUMENT_BYTES = 16 * 1024;
 const CALL_ID = /^[A-Za-z0-9_-]{1,128}$/u;
 
 type Message =
@@ -189,43 +147,12 @@ export function chatgptPlanTurnAdapter(
   };
 }
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  value !== null && typeof value === 'object' && !Array.isArray(value);
-
-/** Its arguments, a JSON object of exactly the tool's operands, or undefined. */
-function argumentsOf(
-  text: string,
-  operands: readonly string[],
-): Record<string, unknown> | undefined {
-  let args: unknown;
-  try {
-    args = JSON.parse(text);
-  } catch {
-    return undefined;
-  }
-  if (!isObject(args) || Object.keys(args).length !== operands.length) return undefined;
-  const kept = operands.every((key) => {
-    const value = Object.hasOwn(args, key) ? args[key] : undefined;
-    return typeof value === 'string' && value !== '' && value.length <= MOST_OPERAND_UNITS;
-  });
-  return kept && fits(args) ? args : undefined;
-}
-
-/** Whether arguments are within the bytes a turn carries; ones no canonical payload holds are not. */
-function fits(args: Record<string, unknown>): boolean {
-  try {
-    return Buffer.byteLength(canonicalPayload(args), 'utf8') <= MOST_ARGUMENT_BYTES;
-  } catch {
-    return false;
-  }
-}
-
 /** One of the plan's calls as the catalogue's, or undefined when it is out of shape. */
 function callOf(call: PlanToolCall): ModelToolCall | undefined {
   const name = CATALOGUE.get(call.name);
   const tool = name === undefined ? undefined : TOOLS.get(name);
   if (name === undefined || tool === undefined || !CALL_ID.test(call.callId)) return undefined;
-  const args = argumentsOf(call.arguments, tool.operands);
+  const args = planArgumentsOf(call.arguments, tool);
   return args === undefined ? undefined : { id: call.callId, name, args };
 }
 

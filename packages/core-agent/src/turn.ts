@@ -32,7 +32,10 @@ export class RunEnd extends Error {
 }
 
 /** What a tool call read or stored, as the broker binds it: never its content. */
-export type ToolRead = { readonly revision: number } | { readonly correctionId: string };
+export type ToolRead =
+  | { readonly revision: number }
+  | { readonly correctionId: string }
+  | { readonly operationId: string };
 
 /** What one attempt keeps in this process. The model and every binding of it share it. */
 export interface AttemptState {
@@ -104,9 +107,11 @@ export function partsOf(state: AttemptState, messages: readonly BaseMessage[]): 
       if (!asked.has(id) || answered.has(id)) throw end(state, 'TURN_MALFORMED');
       answered.add(id);
       parts.push(
-        'correctionId' in read
-          ? { ref: 'correction', correctionId: read.correctionId, toolCallId: id }
-          : { ref: 'task', taskId: state.taskId, revision: read.revision, toolCallId: id },
+        'operationId' in read
+          ? { ref: 'docs', operationId: read.operationId, toolCallId: id }
+          : 'correctionId' in read
+            ? { ref: 'correction', correctionId: read.correctionId, toolCallId: id }
+            : { ref: 'task', taskId: state.taskId, revision: read.revision, toolCallId: id },
       );
     } else {
       throw end(state, 'TURN_MALFORMED');
