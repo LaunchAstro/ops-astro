@@ -71,6 +71,46 @@ it.skipIf(serverUrl === undefined)(
 );
 
 it.skipIf(serverUrl === undefined)(
+  'the kept tokens are sealed: a reader of the table finds neither, and the table refuses a token not sealed',
+  async () => {
+    const subject = await member();
+    const claims = claimsFor(subject);
+    const sessionId = String(claims['session_id']);
+    const token = await signBearer({ ...claims });
+    const refreshToken = issueRefresh(claims);
+    const answer = await trade(token, { renewable: true, businessKey: 'alpha', refreshToken });
+    expect(answer.status, answer.text).toBe(200);
+
+    const [row] = await world.db.admin.execute<Record<string, unknown>>(
+      'select * from ops.session_renewals where session_id = $1::uuid',
+      [sessionId],
+    );
+    const stored = JSON.stringify(row);
+    expect(stored).not.toContain(refreshToken);
+    expect(stored).not.toContain(token);
+    expect(stored).not.toContain(token.split('.')[1] ?? token);
+    expect(row?.['refresh_sealed']).toMatch(/^v1\.[A-Za-z0-9_-]+$/u);
+    expect(row?.['access_sealed']).toMatch(/^v1\.[A-Za-z0-9_-]+$/u);
+
+    for (const [column, plain] of [
+      ['refresh_sealed', refreshToken],
+      ['access_sealed', token],
+    ] as const) {
+      // oxlint-disable-next-line no-await-in-loop -- one write at a time on the one connection
+      await expect(
+        world.db.app.withBusiness(world.alpha, async (tx) => {
+          await tx.query(
+            `update ops.session_renewals set ${column} = $2 where session_id = $1::uuid`,
+            [sessionId, plain],
+          );
+        }),
+        column,
+      ).rejects.toThrow(/check constraint/u);
+    }
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
   'a trade asking to renew with no refresh token kept or given gets today’s cookie and its 12 hours',
   async () => {
     const subject = await member();
