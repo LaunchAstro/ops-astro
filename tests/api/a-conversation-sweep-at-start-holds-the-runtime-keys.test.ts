@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startProcess } from '../automations/process-firing.ts';
+import { writeWrapUp } from '../../packages/core-commands/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { sweeperWorld, type SweeperWorld } from './r7-sweeper-fixture.ts';
 
@@ -15,15 +16,18 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await world?.w.drop();
     });
 
-    it('writes a quiet conversation wrap-up in a fresh process with no inherited key scope', async () => {
+    it('audits a due conversation purge in a fresh process with no inherited key scope', async () => {
       const id = await world.dueInAlpha('Made-up quiet conversation');
+      await world.db.withBusiness(world.alpha, (tx) =>
+        writeWrapUp(tx, { conversationId: id, codeRevision: 'test' }),
+      );
       const api = await startProcess({ db: world.w.fixture.db });
       try {
-        await expect.poll(() => world.wrapUps(id), { timeout: 10_000 }).toBe(1);
+        await expect.poll(() => world.messages(id), { timeout: 10_000 }).toBe(0);
         const rows = await world.w.fixture.db.admin.execute<{ payload_digest: string }>(
           `select payload_digest from public.audit_events
-         where business_id = $1 and subject_record_id = $2 and command = 'conversation.wrap_up'`,
-          [world.alpha, id],
+         where business_id = $1 and command = 'conversation.purge'`,
+          [world.alpha],
         );
         expect(rows).toHaveLength(1);
         expect(rows[0]?.payload_digest).toMatch(/^[0-9a-f]{64}$/u);

@@ -74,9 +74,20 @@ describe.skipIf(serverUrl === undefined)('agent login deployment audit keys', ()
           world.alpha,
           agent,
           'task.queue',
-          payloadDigest({ read: 'task.queue' }),
+          payloadDigest({ command: 'task.queue' }),
         ),
       },
     ]);
+  });
+
+  it('can still stop an agent when the deployment audit keys are unavailable', async () => {
+    const agent = await agentOf(world);
+    expect((await runAct(world, { args: makeArgs(agent) })).status).toBe(0);
+    const answer = await runAct(world, {
+      args: ['stop', '--agent', agent],
+      env: { DELEGATION_CREDENTIAL_KEY_ID: '', DELEGATION_CREDENTIAL_KEYS: '' },
+    });
+    expect(answer.status).toBe(0);
+    expect(answer.printed).toContain('stopped');
   });
 });

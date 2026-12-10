@@ -102,6 +102,10 @@ agent belongs to), `OPS_ASTRO_DEPLOYMENTS`, `DATABASE_ADMIN_URL`,
 `DATABASE_URL`, `GOTRUE_URL`, `SUPABASE_SERVICE_KEY`, `PRODUCTION_PROJECT_REF`
 and `STAGING_PROJECT_REF`, and add `--production` on production. Every address
 must be on that one project, and each database address must ask for TLS.
+Making or restoring a sign-in also requires the deployment's
+`DELEGATION_CREDENTIAL_KEY_ID` and `DELEGATION_CREDENTIAL_KEYS` for the probe's
+audit fingerprint. Missing or malformed keys refuse before connecting; the tool
+never creates a local keyring. Stopping an agent remains available without them.
 
 To make one, run the custody wrapper, which creates the password in the
 password manager once, reads it back, and hands it to the command on its

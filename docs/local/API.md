@@ -1353,6 +1353,9 @@ including reads, refusals and background work. The writer accepts only the
 keyring handed over by the composition root; it never reads or creates a key
 file. Without a key, successful and replayed writes fail before audit insertion;
 refused or failed attempts retain a value-free zero digest.
+The standalone access-endings loop has a refusal-only audit path for a login
+held elsewhere. It holds no audit keyring and deliberately stores that zero
+digest while retaining the command, actor, login subject and refusal code.
 
 The operation register keeps its existing replay fingerprint. Audit readers and
 chain verification need no key and accept both old and new rows. Historical
