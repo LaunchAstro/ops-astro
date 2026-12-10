@@ -83,17 +83,20 @@ export interface Stand {
 /**
  * A server: one client in the book and its record. `client_login.get` answers the next of
  * `logins` (the last one again once they run out); each write answers the next of `writes`,
- * where `'lost'` is a write whose answer never arrives.
+ * where `'lost'` is a write whose answer never arrives. `record.get` answers the next of
+ * `records` the same way, where `'down'` is a read the API cannot answer.
  */
 export function standIn(options: {
   readonly logins: readonly (() => Response)[];
   readonly writes?: readonly ((() => Response) | 'lost')[];
   readonly archived?: boolean;
   readonly emails?: boolean;
+  readonly records?: readonly ('ok' | 'down')[];
 }): Stand {
   const sent: Sent[] = [];
   const logins = [...options.logins];
   const writes = [...(options.writes ?? [])];
+  const records = [...(options.records ?? ['ok'])];
   const record = recordGet({
     archived: options.archived ?? false,
     emails: options.emails ?? true,
@@ -119,7 +122,9 @@ export function standIn(options: {
       const answer = path.endsWith('/client/list')
         ? json({ ok: true, clients: [CLIENT] })
         : path.endsWith('/record/get')
-          ? json(record)
+          ? (records.length > 1 ? records.shift() : records[0]) === 'down'
+            ? json({}, 503)
+            : json(record)
           : path.endsWith('/team/list')
             ? json({ ok: true, people: [] })
             : path.endsWith('/service/list')

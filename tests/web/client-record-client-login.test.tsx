@@ -200,6 +200,25 @@ describe("a client's login on the client record", () => {
     expect(sent[2]?.body['operationId']).not.toBe(sent[0]?.body['operationId']);
   });
 
+  it('a write whose answer was lost keeps its operation id across a failed read again of the record', async () => {
+    const stand = standIn({
+      logins: [() => json(loginOf('pending'))],
+      writes: ['lost', applied],
+      records: ['ok', 'down', 'ok'],
+    });
+    const page = await opened(stand);
+    await press(page, '[data-login-resend]');
+    // Edit then Cancel reads the record again; that read fails and the record, card and all, goes.
+    await press(page, `[aria-label="${CLIENT.name}'s record"] > button.btn--secondary`);
+    await press(page, '[data-client-edit] .btn--text');
+    expect(card(page)).toBeNull();
+    await press(page, '[data-client-record] [data-outcome="unavailable"] button');
+    await press(page, '[data-login-resend]');
+    const ids = writesOf(stand).map((write) => write.body['operationId']);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
   it('asks for the opened client alone, and draws no email address anywhere in the card', async () => {
     const stand = standIn({ logins: [() => json(loginOf('none'))] });
     const page = await opened(stand);
