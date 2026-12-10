@@ -22,4 +22,8 @@ export const REVIEW_DECLARED: Readonly<
   'review.make_change_task': { carry: 'not carried', plant: 'needs an approved change request' },
   'review.decide': { carry: 'not carried', plant: 'needs a review revision' },
   'review.record_astra_review': { carry: 'not carried', plant: 'needs a review revision' },
+  'media.upload_start': { carry: 'not carried', plant: 'needs a media review and an upload store' },
+  'media.upload_parts': { carry: 'not carried', plant: 'needs a media upload' },
+  'media.upload_complete': { carry: 'not carried', plant: 'needs a media upload' },
+  'media.upload_abandon': { carry: 'not carried', plant: 'needs a media upload' },
 };
