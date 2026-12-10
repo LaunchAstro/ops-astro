@@ -31,10 +31,13 @@ function Proof() {
           value={value}
           surface="description"
           ariaLabel="Description"
-          onSave={(markdown) => {
+          onSave={async (markdown) => {
+            if (new URLSearchParams(window.location.search).has('hold-save'))
+              await new Promise<void>((resolve) => {
+                window.addEventListener('rich-text-save-release', () => resolve(), { once: true });
+              });
             setValue(markdown);
             setEditing(false);
-            return Promise.resolve();
           }}
           onCancel={() => {
             setEditing(false);
