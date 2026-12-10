@@ -4,6 +4,7 @@
 // one collection and action, from the same effective chain `checkAuthority`
 // walks (grants.ts), so a list and a single-record check cannot disagree.
 
+import { clientTaskRead, taskGrantScopes } from './client-task-read.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { mapTicketCondition } from '../tasks/wayfinder.ts';
 import { askedFor, EFFECTIVE, type Action, type ScopeKind, type Subject } from './grants.ts';
@@ -20,7 +21,7 @@ export interface ReadableScope {
  * The records a list read may answer, from the same effective chain the check
  * uses. A list read filters by this inside its query and counts the rest as
  * withheld, never naming them (the withheld count, records and authority,
- * 14 September 2026). Party-scoped grants reach no record here. A subject held
+ * 14 September 2026). Staff party grants project their client's live task ids here. A subject held
  * within ticked keys (an agent credential) is asked only of those, as
  * `checkAuthority` asks it (`askedFor`).
  */
@@ -33,11 +34,10 @@ export async function readableScope(
   const asked = askedFor(subjects, { collection, action });
   const rows = await tx.query<{ readonly scope_kind: ScopeKind; readonly scope_id: string | null }>(
     `${EFFECTIVE}
-     select distinct e.scope_kind, e.scope_id
-       from effective e
+     select distinct reached.scope_kind, reached.scope_id
+       from effective e cross join ${taskGrantScopes('e')} reached
       where e.collection = $1
         and e.action = $2
-        and e.scope_kind in ('business', 'record')
         and exists (select 1 from unnest($3::text[], $4::uuid[]) as s (kind, id)
                      where s.kind = e.subject_kind and s.id = e.subject_id)`,
     [collection, action, asked.map((subject) => subject.kind), asked.map((subject) => subject.id)],
@@ -54,7 +54,7 @@ export async function readableScope(
  * a live grant of the asked subjects (`kinds`, `ids`) on `collection` and
  * `action` that is business-scoped, scoped to the row, or, for `task`/`read`
  * only and when `throughMaps`, scoped to the map the row is a ticket of (W12,
- * `mapTicketCondition`), never a nested map. Party-scoped grants reach nothing here. Expiry is judged
+ * `mapTicketCondition`), never a nested map. Staff party grants also reach their client's live tasks. Expiry is judged
  * by the statement's own clock (`EFFECTIVE`), so a grant that lapses before a
  * later statement reaches nothing in it.
  */
@@ -76,7 +76,8 @@ function reachedBy(
                     where s.kind = e.subject_kind and s.id = e.subject_id)
        and (e.scope_kind = 'business'
             or (e.scope_kind = 'record' and e.scope_id = ${alias}.id)
-            ${throughMap}))`;
+            ${throughMap}
+            or ${clientTaskRead('e', alias)}))`;
 }
 
 /**
@@ -159,8 +160,8 @@ export function readableTaskIds(ids: string, firstParam: number): string {
  * reading every record and checking each afterwards, so a record the subjects
  * hold no grant on never leaves the database. A business grant reaches every
  * record; a record grant, its one record, and for `task`/`read` a map's grant
- * its tickets too (`reachedBy`). A party grant is not read here, as
- * `checkAuthority` does not read it for a record either, so the list is
+ * its tickets too (`reachedBy`). A staff party grant reaches its client's live
+ * tasks, as `checkAuthority` does for a record, so the list is
  * exactly the records a single-record check would admit, a subject held
  * within ticked keys included.
  */

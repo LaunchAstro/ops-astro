@@ -10,6 +10,7 @@ import {
   type Scope,
   type Subject,
 } from '../authority/grants.ts';
+import { INTERNAL_ROLE_KEYS } from '../authority/internal-roles.ts';
 import { grantedScopes } from '../authority/grant-reach.ts';
 import { isWayfinderRecord, wayfinderFacts } from '../tasks/wayfinder.ts';
 import { mapTicketCondition, wayfinderCondition } from '../tasks/wayfinder.ts';
@@ -20,7 +21,7 @@ import type { TenantQuery } from '../tenancy/database.ts';
  * else, an external party first, is shown the client view, which no map or
  * map ticket reaches (WF-1), so their inbox withholds items about one.
  */
-export const INTERNAL_ROLE_KEYS: readonly string[] = ['owner', 'admin', 'member'];
+export { INTERNAL_ROLE_KEYS } from '../authority/internal-roles.ts';
 
 /** Whether person $2 of business $1 holds an internal role, as SQL. */
 const INTERNAL = `exists (select 1 from public.memberships m
@@ -132,7 +133,8 @@ export async function readsThroughMap(
 ): Promise<boolean> {
   const map = (await wayfinderFacts(tx, taskId))?.mapId ?? null;
   if (map === null || map === taskId) return false;
-  if (!(await holdsOnTask(tx, personId, { id: map, clientId: null }, 'read'))) return false;
+  if (!(await holdsOnTask(tx, personId, { id: map, clientId: null }, 'read', 'exact')))
+    return false;
   return (await wayfinderFacts(tx, taskId, true))?.mapId === map;
 }
 
@@ -167,13 +169,20 @@ export async function holdsOnTask(
   personId: string,
   task: { readonly id: string; readonly clientId: string | null },
   action: Action,
+  reach: 'task-client' | 'exact' = 'task-client',
 ): Promise<boolean> {
   const subjects = await recipientSubjects(tx, personId);
   const scopes: Scope[] = [{ kind: 'record', id: task.id }];
-  if (task.clientId !== null) scopes.push({ kind: 'party', id: task.clientId });
+  if (reach !== 'exact' && task.clientId !== null)
+    scopes.push({ kind: 'party', id: task.clientId });
   for (const scope of scopes) {
     // oxlint-disable-next-line no-await-in-loop
-    const grants = await effectiveGrants(tx, subjects, { collection: 'task', action, scope });
+    const grants = await effectiveGrants(
+      tx,
+      subjects,
+      { collection: 'task', action, scope },
+      reach,
+    );
     if (grants.length > 0) return true;
   }
   return false;

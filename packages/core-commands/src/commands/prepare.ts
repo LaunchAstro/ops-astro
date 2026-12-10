@@ -613,10 +613,15 @@ async function askCovered(
   const again =
     map === undefined
       ? authorised
-      : await checkAuthority(tx, subjectsOf(session), {
-          ...asked,
-          scope: { kind: 'record', id: map },
-        });
+      : await checkAuthority(
+          tx,
+          subjectsOf(session),
+          {
+            ...asked,
+            scope: { kind: 'record', id: map },
+          },
+          'exact',
+        );
   if (map === undefined || !again.ok) return refused(authorised.refusal);
   return { viaMap: { id: map, refusal: refused(authorised.refusal) } };
 }
