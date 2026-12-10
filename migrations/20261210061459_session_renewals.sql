@@ -9,9 +9,9 @@
 -- `current_access` is the access token the browser's renewable cookie holds,
 -- `current_digest` its sha256, `previous_digest` the one it replaced (a lost
 -- answer or a second tab gets the current token back, unless `hands_over` is
--- false: a step-up's token the page traded replaced it, and that proof is not
--- handed to a cookie that did not give the code) and `pending_digest` a token a
--- factor verify minted that the page has not yet traded. The provider
+-- false: a step-up's token the page traded replaced it, and that token goes to
+-- no other cookie, so the one before renews at the provider instead) and
+-- `pending_digest` a token a factor verify minted that the page has not yet traded. The provider
 -- keeps the same refresh tokens in its own schema of this database, so the row
 -- holds nothing a reader of the database could not already read there.
 --

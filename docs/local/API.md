@@ -285,9 +285,12 @@ with none, it sets today's cookie. The door serves that cookie by the idle
 rule (`ops.session_refusal`) and keeps it when its token's `exp` passes. A
 session already renewing trades a live token past the 12 hours too (a
 step-up's, late in a long day), judged by the idle rule; any other token past
-them is `AUTH_SESSION_EXPIRED` 401 as before. `/api/session/end` with a
-renewable cookie ends its session in every business, even when its token has
-expired, so no copy of the cookie renews after a sign-out the door refused.
+them is `AUTH_SESSION_EXPIRED` 401 as before. At sign-out the page gives the
+renewable cookie back at `POST /api/b/<key>/account/sessions/renew/end` (the
+cookie is sent only under `/api/b/`, never to `/api/session/end`): its session
+ends in every business, even when its token has expired, so no copy of the
+cookie renews after a sign-out the door refused, and the answer deletes the
+cookie. A token that does not verify ends nothing; the answer is `{ ok: true }`.
 
 `POST /api/b/<key>/account/sessions/renew`, with the renewable cookie, its
 session header and the CSRF header, takes `{}` or `{ inputSecondsAgo }`
@@ -295,8 +298,9 @@ session header and the CSRF header, takes `{}` or `{ inputSecondsAgo }`
 answers `{ ok: true, expiresAt, idleEndsAt }`. The cookie's token must be the
 session's current one or the one before it. The current one is renewed at the
 provider once it has under 15 minutes left, and the new token set as the
-cookie; the one before gets the current token back, or no cookie when a
-step-up's traded token replaced it. Any older token is
+cookie; the one before gets the current token back, or, when a step-up's
+traded token replaced it, a new token of its own from the provider (a late
+answer may have put it back in the browser). Any older token is
 `AUTH_SESSION_EXPIRED` 401 and ends nothing. The renewal resolves the login as
 the door does, before asking the provider and again after; a session idle
 past the limit, or whose refresh token the provider refuses (a 400), is ended

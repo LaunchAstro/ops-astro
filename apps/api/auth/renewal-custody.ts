@@ -246,19 +246,23 @@ export async function lateRenewableTrade(
 const NO_BUSINESS = '00000000-0000-0000-0000-000000000000' as BusinessId;
 
 /**
- * The page gives a renewable cookie back (`/api/session/end`): its session
- * ends for good, in every business, however old its token. A sign-out the door
- * refused for an expired token comes here, and no copy of the cookie may renew
- * after it. A token naming no kept session of its subject ends nothing.
+ * A renewable cookie given back (`renewal.ts` `mountGiveBack`): its session
+ * ends for good, in every business, however old its token. A token that does
+ * not verify, or names no kept session of its subject, ends nothing; the
+ * answer is `'unavailable'` only when the provider's keys cannot be read to tell.
  */
-export async function endGivenBack(options: RenewalRoute, token: string): Promise<void> {
-  if (options.renewal === undefined) return;
+export async function endGivenBack(
+  options: RenewalRoute,
+  token: string,
+): Promise<'given' | 'unavailable'> {
+  if (options.renewal === undefined) return 'given';
   const presented = await options.renewal.verify(token);
-  if (typeof presented !== 'object' || presented.sessionId === undefined) return;
+  if (presented === 'unavailable') return 'unavailable';
+  if (presented?.sessionId === undefined) return 'given';
   const { sessionId, subject } = presented;
   await options.database.withBusiness(NO_BUSINESS, async (tx) => {
     const held = await holdRenewal(tx, sessionId);
-    if (held?.subjectDigest !== digestOf(subject)) return;
-    await endRenewal(tx, sessionId);
+    if (held?.subjectDigest === digestOf(subject)) await endRenewal(tx, sessionId);
   });
+  return 'given';
 }

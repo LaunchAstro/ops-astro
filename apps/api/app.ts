@@ -141,13 +141,8 @@ import {
   unavailable,
 } from './answers.ts';
 import { mountSignInRoutes } from './sign-in-routes.ts';
-import { mountRenewal } from './auth/renewal.ts';
-import {
-  endGivenBack,
-  lateRenewableTrade,
-  renewableTrade,
-  type RenewalOptions,
-} from './auth/renewal-custody.ts';
+import { mountGiveBack, mountRenewal } from './auth/renewal.ts';
+import { lateRenewableTrade, renewableTrade, type RenewalOptions } from './auth/renewal-custody.ts';
 
 /**
  * A read, run under the same tenancy wrapper and the same grant path:
@@ -445,18 +440,12 @@ export function createApi(options: ApiOptions): Hono {
     setCookie(context, cookieNameFor(session), token, { ...SESSION_COOKIE_OPTIONS, maxAge });
     return context.json({ ok: true, session }, 200);
   });
-  api.post(`${SESSION_PATH}/end`, async (context) => {
+  api.post(`${SESSION_PATH}/end`, (context) => {
     if (!fromOwnPages(context.req)) return refuse(context, CROSS_SITE());
     // Only the named sign-in's cookie: a late answer cannot end any other.
     const session = namedSession(context.req);
     if (session !== undefined) {
       deleteCookie(context, cookieNameFor(session), SESSION_COOKIE_OPTIONS);
-      if (carriesRenewable(context.req, session)) {
-        deleteCookie(context, renewableCookieNameFor(session), SESSION_COOKIE_OPTIONS);
-        // A renewable cookie given back ends its session, even one whose token expired.
-        const given = namedCookieOf(context.req);
-        if (given?.renewable === true) await endGivenBack(options, given.token);
-      }
     }
     return context.json({ ok: true }, 200);
   });
@@ -709,8 +698,9 @@ export function createApi(options: ApiOptions): Hono {
     });
   }
   mountPublicLegal(api, options);
-  // A renewable sign-in's next token (`auth/renewal.ts`).
+  // A renewable sign-in's next token, and its cookie given back (`auth/renewal.ts`).
   mountRenewal(api, options);
+  mountGiveBack(api, options);
   // #1999 PR 1: the login's one business found after sign-in, and the installation's legal pages.
   mountSignInRoutes(api, options);
 

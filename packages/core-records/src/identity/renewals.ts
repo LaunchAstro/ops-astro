@@ -28,7 +28,7 @@ export interface Renewal {
   readonly currentDigest: string;
   readonly previousDigest: string | null;
   readonly pendingDigest: string | null;
-  /** The token before the current one is handed the current one (not after a step-up's trade). */
+  /** The token before the current one is handed the current one; after a step-up's trade it rotates. */
   readonly handsOver: boolean;
   readonly adopted: boolean;
   /** When the idle limit ends the session, in whole seconds, by the database's clock. */
@@ -131,10 +131,9 @@ export async function keepVerified(
 /**
  * The page's trade asked to renew (`adopt`): the bearer it traded becomes the
  * cookie's token. A kept session's bearer must be its current or pending one;
- * a pending one hands nothing to the token it replaced, which the renewal then
- * answers with no cookie (a step-up's proof is never handed to a cookie that
- * did not give the code; that tab's browser already holds the new one). With no row, the
- * no-code sign-in's own refresh token starts one. Answers the row adopted, or
+ * a pending one is never handed to the token it replaced, which renews at the
+ * provider instead (a step-up's token goes only to the cookie that gave the
+ * code). With no row, the no-code sign-in's own refresh token starts one. Answers the row adopted, or
  * nothing when there is nothing to renew with.
  */
 export async function adopt(

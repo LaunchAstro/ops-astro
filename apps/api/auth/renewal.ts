@@ -8,7 +8,10 @@
 // **Which cookie renews.** The cookie's token must be the row's current one or
 // the one before it. The current one rotates when it has under
 // `ROTATE_WITHIN_SECONDS` left; the one before gets the current token back
-// (an answer lost, a second tab, a late answer), with no second rotation. Any
+// (an answer lost, a second tab, a late answer), with no second rotation,
+// unless a step-up's trade replaced it: then it rotates at the provider, as a
+// late answer may have put it back in the browser, and is never handed the
+// step-up's token. Any
 // other token of the session is refused for that request and ends nothing: no
 // evidence here tells a copied cookie from a lost answer, and ending on it
 // would sign out a person at work. A copied current cookie follows the session
@@ -29,7 +32,7 @@
 // session's live refresh token.
 
 import type { Context, Hono } from 'hono';
-import { setCookie } from 'hono/cookie';
+import { deleteCookie, setCookie } from 'hono/cookie';
 import {
   digestOf,
   endRenewal,
@@ -61,6 +64,7 @@ import {
   unavailable,
 } from '../answers.ts';
 import {
+  endGivenBack,
   expired,
   expiryOf,
   sameSession,
@@ -81,6 +85,9 @@ export const ROTATE_WITHIN_SECONDS: number = 15 * 60;
 
 /** The path of the renewal, on the person prefix, where the cookie is sent. */
 export const RENEW_PATH: string = '/account/sessions/renew';
+
+/** Where the page gives a renewable cookie back, beside the renewal, where the cookie is sent. */
+export const GIVE_BACK_PATH: string = '/account/sessions/renew/end';
 
 type Renewed =
   | { readonly refused: CommandRefusal }
@@ -134,6 +141,30 @@ export function mountRenewal(api: Hono, options: RenewalRoute): void {
 }
 
 /**
+ * `POST /api/b/<key>/account/sessions/renew/end`: the page gives the renewable
+ * cookie back at sign-out. Its session ends in every business, however old its
+ * token, so a sign-out the door refused for an expired token still ends it and
+ * no copy of the cookie renews after. The cookie goes with the answer. Only a
+ * token that verifies ends anything, and only its own subject's session.
+ */
+export function mountGiveBack(api: Hono, options: RenewalRoute): void {
+  api.post(`${PREFIX.person}:businessKey${GIVE_BACK_PATH}`, async (context) => {
+    context.header('cache-control', 'private, no-store');
+    if (!fromOwnPages(context.req)) return refuse(context, CROSS_SITE());
+    const cookie = namedCookieOf(context.req);
+    if (cookie === undefined) (context as Context).set(NO_CREDENTIAL, true);
+    if (cookie?.renewable === true) {
+      if ((await endGivenBack(options, cookie.token)) === 'unavailable') {
+        return unavailable(context);
+      }
+      const id = renewableIdOf(cookie.token) ?? '';
+      deleteCookie(context, renewableCookieNameFor(id), SESSION_COOKIE_OPTIONS);
+    }
+    return context.json({ ok: true }, 200);
+  });
+}
+
+/**
  * The body: `{}`, or `{ inputSecondsAgo }`, how long ago the person last gave
  * input, a whole number of seconds up to the idle limit. `null` when it is
  * anything else; `undefined` when it reports no input.
@@ -177,7 +208,9 @@ async function renewIn(
   const standing = await standingOf(tx, presented, 'required');
   if (isCommandRefusal(standing)) return { refused: standing };
   if (ago !== undefined) await recordInput(tx, sessionId, ago);
-  if (previous) return await answer(tx, sessionId, handedOver(held));
+  // The token a step-up's trade replaced renews at the provider: it is never handed the step-up's.
+  if (previous)
+    return held.handsOver ? await answer(tx, sessionId, held.currentAccess) : { rotate: held };
   if (expiryOf(held.currentAccess) - (await clock(tx)) > ROTATE_WITHIN_SECONDS) {
     return await answer(tx, sessionId);
   }
@@ -228,7 +261,12 @@ async function settleIn(
     if (isCommandRefusal(standing)) return { refused: standing };
     const digest = digestOf(token);
     if (digest === held.currentDigest) return await answer(tx, held.sessionId);
-    if (digest === held.previousDigest) return await answer(tx, held.sessionId, handedOver(held));
+    // A replaced token whose row moved meanwhile asks again (503): it is never handed the current one.
+    if (digest === held.previousDigest) {
+      return held.handsOver
+        ? await answer(tx, held.sessionId, held.currentAccess)
+        : { rotate: held };
+    }
     return { refused: expired() };
   }
   if (minted === undefined) {
@@ -240,13 +278,6 @@ async function settleIn(
   await rotate(tx, held.sessionId, minted.value);
   return await answer(tx, held.sessionId, minted.value.accessToken);
 }
-
-/**
- * What the token before the current one is handed: the current token, or
- * nothing when a step-up's trade replaced it (that browser holds the new one).
- */
-const handedOver = (held: Renewal): string | undefined =>
-  held.handsOver ? held.currentAccess : undefined;
 
 /** What the renewal answers: the cookie to set, when it changes, and the session's times. */
 async function answer(tx: TenantQuery, sessionId: string, cookie?: string): Promise<Renewed> {
