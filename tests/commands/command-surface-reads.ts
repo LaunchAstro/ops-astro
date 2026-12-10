@@ -8,6 +8,7 @@ export const DECLARED_READS: string[] = [
   'automation.registry',
   'chat.conversations',
   'chat.messages',
+  'client.board',
   'client.list',
   'client_login.get',
   'client_tag.list',

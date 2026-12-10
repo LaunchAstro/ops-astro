@@ -802,6 +802,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'chat.start_group',
   'client.archive',
   'client.bind_site',
+  'client.board',
   'client.create',
   'client.list',
   'client.set_privacy',
@@ -980,6 +981,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
 ];
 
 const PINNED_AGENT_SURFACE = [
+  'client.board',
   // The three Docs writes and two reads, on the task the agent names in taskId (#2519, #2522).
   'docs.create_folder',
   'docs.create_page',

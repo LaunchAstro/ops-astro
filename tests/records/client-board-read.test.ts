@@ -13,11 +13,18 @@ import {
 } from '../authority/c32-clients-world.ts';
 import { grantTo } from '../commands/fixture.ts';
 import { freshClient, update } from './client-record-world.ts';
+import { CONTACT, send } from './client-contacts-commands-world.ts';
 import { linkService, makeService } from './client-services-world.ts';
 
 useClientsWorld();
 
 describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
+  case1();
+  case2();
+  case3();
+});
+
+function case1(): void {
   it('returns live clients, their facts and service names in one answer, including leads for the Leads tab', async () => {
     const client = await freshClient('Board Dental');
     expect(
@@ -32,6 +39,8 @@ describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
     ).toEqual({ status: 200, code: 'ok' });
     const service = await makeService(`Board SEO ${randomUUID().slice(0, 6)}`);
     await linkService(client.id, service);
+    const contact = await send(CONTACT.add(client.id, { name: 'Board main contact' }, true));
+    expect(outcome(contact)).toEqual({ status: 200, code: 'ok' });
     const lead = await freshClient('Board Lead');
     await update(lead.id, lead.revision, { lifecycle: ' Lead ' });
     const answer = await as('/client/board', {});
@@ -43,13 +52,15 @@ describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
       type: 'Business',
       monthlyValue: 2700.5,
       tags: [],
-      mainContact: null,
+      mainContact: 'Board main contact',
       open: 0,
     });
     expect(rows.find((row) => row['clientId'] === client.id)?.['services']).toHaveLength(1);
     expect(rows.find((row) => row['clientId'] === lead.id)?.['lifecycle']).toBe('Lead');
   });
+}
 
+function case2(): void {
   it('withholds foreign businesses and other clients from a person granted one client', async () => {
     const mine = await createClient(`Board scoped ${randomUUID()}`);
     const sibling = await createClient(`Board sibling ${randomUUID()}`);
@@ -71,7 +82,9 @@ describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
       code: 'SCOPE_NOT_GRANTED',
     });
   });
+}
 
+function case3(): void {
   it('serves an agent credential only within its record read key and the authorising person’s current grants', async () => {
     const mine = await createClient(`Agent board ${randomUUID()}`);
     const issued = await as('/credential/issue', {
@@ -93,4 +106,4 @@ describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
     expect(answer.text).not.toContain('sourceId');
     expect(answer.text).not.toContain('externalIds');
   });
-});
+}

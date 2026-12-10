@@ -87,6 +87,7 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['access.read', {}],
   ['operations.read', {}],
   ['client.list', {}],
+  ['client.board', {}],
   // #2703: the business's services name no row.
   ['service.list', {}],
   // The business's client tags name no row.
