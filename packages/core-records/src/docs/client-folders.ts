@@ -73,8 +73,9 @@ export async function openClientDocsFolder(
   );
   const created = made[0]?.id;
   if (created !== undefined) return { kind: 'opened', folderId: created, created: true };
+  // Nothing inserted and no folder found: the client was removed since it was read.
   const folderId = await folderOf(tx, clientId);
-  if (folderId === undefined) throw new Error("a client's Docs folder was neither made nor found");
+  if (folderId === undefined) return { kind: 'no-client' };
   return { kind: 'opened', folderId, created: false };
 }
 

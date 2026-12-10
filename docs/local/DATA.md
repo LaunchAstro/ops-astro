@@ -348,6 +348,11 @@ page and number, never changed). Since 20261115104000 (#2514) a folder is
 renamed or moved and a page moved between folders: a move locks every folder of
 the business in id order before it reads the tree, so no folder lands under
 itself.
+Since 20261211130502 (#2930) a folder may be a client's own, one per client.
+The application deletes no Docs row, but a client removed by hand on the
+owner's connection (an erasure request) takes its folder, every folder under
+it, their pages and their versions in the same statement: each Docs key
+cascades.
 
 A new task ranks after the last of its siblings: the tasks under its parent,
 or for a top-level task the tasks on its board with no parent. Trashed siblings
