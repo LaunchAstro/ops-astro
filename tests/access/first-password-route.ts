@@ -15,7 +15,7 @@ import { join } from 'node:path';
 import { Hono } from 'hono';
 import { afterAll, beforeAll } from 'vitest';
 import { mountPasswordSet, PASSWORD_SET_PATH } from '../../apps/api/password-set.ts';
-import type { Custody } from '../../packages/core-custody/src/index.ts';
+import type { Admit, Custody } from '../../packages/core-custody/src/index.ts';
 import { connect, type Database } from '../../packages/core-records/src/index.ts';
 import { brokerFor } from '../api/c40-password-set-broker.ts';
 import { noDatabase, w } from './c39-c-world.ts';
@@ -30,6 +30,14 @@ let folder = '';
 let route: Hono | undefined;
 /** The route's own connection, so a case holding the world's waits on locks, never on it. */
 let routeDb: Database | undefined;
+/** Run just before custody is asked to set a password, when a case sets it: the admission custody is handed. */
+type Pause = (admit: Admit | undefined) => Promise<Admit | undefined>;
+let beforeDispatch: Pause | undefined;
+
+/** Run `hook` before the route's next asks of custody, until it is cleared by a call without one. */
+export function onDispatch(hook?: Pause): void {
+  beforeDispatch = hook;
+}
 
 /** Mount the route over the world's two businesses for this file. */
 export function usePasswordRoute(): void {
@@ -55,11 +63,18 @@ export function usePasswordRoute(): void {
     const origin = `http://127.0.0.1:${(provider.address() as AddressInfo).port}`;
     const held = await brokerFor(origin, `servicekey-${randomBytes(18).toString('hex')}`, folder);
     custody = held.custody;
+    const paused: Custody = {
+      ...held.custody,
+      dispatch: async (ref, request, onPiece, admit, handoff) => {
+        const handed = beforeDispatch === undefined ? admit : await beforeDispatch(admit);
+        return await held.custody.dispatch(ref, request, onPiece, handed, handoff);
+      },
+    };
     route = new Hono();
     routeDb = connect(w.db.appUrl);
     mountPasswordSet(route, routeDb, {
       businesses: async () => await Promise.resolve([w.alpha, w.bravo]),
-      broker: held.broker,
+      broker: { ...held.broker, custody: paused },
     });
   }, 60_000);
 

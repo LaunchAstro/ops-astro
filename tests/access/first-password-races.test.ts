@@ -49,7 +49,7 @@ import {
   workerOf,
   type Accepted,
 } from './first-password-world.ts';
-import { askedFor, setWith, usePasswordRoute } from './first-password-route.ts';
+import { askedFor, onDispatch, setWith, usePasswordRoute } from './first-password-route.ts';
 
 useClientLoginWorld();
 usePasswordRoute();
@@ -267,7 +267,7 @@ describe.skipIf(noDatabase)('the first-password link under concurrency', () => {
     expect(await tokensOf(team)).toMatchObject([{ spent: false }]);
   });
 
-  it('lets a spend that holds the access lock first set the password before the ending commits', async () => {
+  it('refuses a spend whose ending queued behind it: the ending commits before custody, which asks nothing', async () => {
     const worker = await drained();
     const { team, token } = await mailedTeammate(worker);
     const row = await holding(
@@ -281,7 +281,53 @@ describe.skipIf(noDatabase)('the first-password link under concurrency', () => {
     const ending = ended(team);
     await expect.poll(waitingOnAdvisory).toBeGreaterThan(0);
     await row.release();
-    expect(await spending).toStrictEqual({ status: 200, body: { passwordSet: true } });
+    // The spend commits first; the ending, queued on the access lock, takes it before custody's
+    // admission does, so the password is never set for the ended login.
+    expect(await spending).toStrictEqual({ status: 401, body: { code: 'RESET_LINK_INVALID' } });
+    expect(await ending).toBe('applied');
+    expect(askedFor(team.subject)).toStrictEqual([]);
+  });
+
+  it('Sol proof, criterion 6: asks the provider nothing when an ending commits after the spend and before custody sends', async () => {
+    const worker = await drained();
+    const { team, token } = await mailedTeammate(worker);
+    onDispatch(async (admit) => {
+      expect(await ended(team)).toBe('applied');
+      return admit;
+    });
+    try {
+      expect((await setWith(token)).status).not.toBe(200);
+    } finally {
+      onDispatch();
+    }
+    expect(askedFor(team.subject)).toStrictEqual([]);
+  });
+
+  it('holds an ending that starts while custody is admitting the password until custody has it', async () => {
+    const worker = await drained();
+    const { team, token } = await mailedTeammate(worker);
+    let ending: Promise<string> = Promise.resolve('');
+    onDispatch(
+      async (admit) =>
+        await Promise.resolve(
+          admit === undefined
+            ? undefined
+            : async () => {
+                const admission = await admit();
+                const before = await waitingOnAdvisory();
+                ending = ended(team);
+                // The ending waits on the admission's access lock while the password is not yet sent.
+                await expect.poll(waitingOnAdvisory).toBeGreaterThan(before);
+                expect(askedFor(team.subject)).toStrictEqual([]);
+                return admission;
+              },
+        ),
+    );
+    try {
+      expect(await setWith(token)).toStrictEqual({ status: 200, body: { passwordSet: true } });
+    } finally {
+      onDispatch();
+    }
     expect(await ending).toBe('applied');
     expect(askedFor(team.subject)).toHaveLength(1);
   });

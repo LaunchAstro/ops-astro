@@ -34,11 +34,11 @@
 //    business, ends up to the moment the window settles, and until then up
 //    to its bound. Of any requests carrying the token at once, only the one
 //    that spent it goes on.
-// 5. Set the password at the provider through custody (`setLoginPassword`,
-//    `auth.update_user_password`), never with a key this process holds. A
-//    no to the password itself is `RESET_PASSWORD_REFUSED`; a fault is
-//    `RESET_UNAVAILABLE`. Either way the token is spent, and the person asks
-//    for a new link.
+// 5. Set the password at the provider through custody, once admitted while
+//    no access ending names the login (`whileUnended`), never with a key this
+//    process holds. A no to the password itself is `RESET_PASSWORD_REFUSED`,
+//    an ending that won is `RESET_LINK_INVALID`, a fault `RESET_UNAVAILABLE`.
+//    Either way the token is spent, and the person asks for a new link.
 // 6. Set or not, each business the login is mapped in ends the sessions it
 //    has seen, one transaction each. Last, whatever happened, one transaction
 //    in the token's business ends its own, settles the window (a sign-in
@@ -70,7 +70,7 @@ import {
   type Broker,
   type LoginPasswordSet,
 } from '../../../core-custody/src/index.ts';
-import { audited, endIn } from './account-password-steps.ts';
+import { audited, endIn, UNSET, whileUnended } from './account-password-steps.ts';
 
 export { RESET_COMMAND } from './account-password-steps.ts';
 
@@ -218,13 +218,15 @@ async function setAndEnd(
   broker: Broker,
   { found, mapped, own, window }: Spent,
   password: string,
-): Promise<LoginPasswordSet> {
+): Promise<LoginPasswordSet | 'ended'> {
   let set: LoginPasswordSet = 'fault';
+  const seen: { ended?: boolean } = {};
   let ended = false;
   const unset = () => (set === 'set' ? undefined : found.subject);
   try {
     try {
-      set = await setLoginPassword(broker, found.subject, password);
+      const admit = whileUnended(database, found.business, found.subject, seen);
+      set = await setLoginPassword(broker, found.subject, password, admit);
     } finally {
       // Set or not, the sessions each business saw end there, so its list
       // agrees with its door; the token's business's
@@ -255,7 +257,7 @@ async function setAndEnd(
       ? waitForNextSecond(database, found.business, settle)
       : database.withBusiness(found.business, settle));
   }
-  return set;
+  return seen.ended === true ? 'ended' : set;
 }
 
 /** Set a new password with a reset token, then end every session of its login. */
@@ -294,6 +296,5 @@ export async function setPasswordByToken(
     { found, mapped, own, window: spent.window },
     reset.password,
   );
-  if (set === 'set') return { ok: true };
-  return refused(set === 'refused' ? 'RESET_PASSWORD_REFUSED' : 'RESET_UNAVAILABLE');
+  return set === 'set' ? { ok: true } : refused(UNSET[set]);
 }

@@ -3524,7 +3524,10 @@ again only while every token of it provably never left (each failed with
 nothing sent) and no reset token of the login was spent, at most five
 tokens; the mint holds the login's lock, as a set does, and the database
 keeps one unspent token per link. The spend holds the business's access lock shared before the
-login's, and refuses a token whose login an access ending names. The token is found by `password_reset_token_find`, a
+login's, and refuses a token whose login an access ending names; custody then
+sets the password only once admitted by a transaction that holds that lock
+shared and finds no ending, so an ending that commits after the spend sets
+nothing (401 `RESET_LINK_INVALID`, the token spent). The token is found by `password_reset_token_find`, a
 narrow security definer function the application group alone runs (the
 business and the token's id for a hash exactly one business holds), then
 read in its own business. A login with a live verified second factor in any
