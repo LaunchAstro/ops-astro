@@ -70,15 +70,25 @@ begin
       raise exception 'unsafe catalogue platform state: withheld relation privilege' using detail=hit;
     end if;
 
-    with recursive protected(rel,subid) as (
+    -- PostgreSQL omits pg_depend edges to pinned initdb objects. The stored
+    -- PG17 rewrite tree still records each relation RTE's relid. Include those
+    -- identities conservatively (all subscription columns) without executing
+    -- or parsing user SQL. Version checking above bounds this node format.
+    with recursive rewrite_refs(rule,rel,subid) as (
+      select d.objid,d.refobjid,d.refobjsubid from pg_depend d
+       where d.classid='pg_rewrite'::regclass and d.refclassid='pg_class'::regclass
+      union
+      select w.oid,(m.parts)[1]::oid,0 from pg_rewrite w
+        cross join lateral regexp_matches(w.ev_action::text, ':relid ([0-9]+)', 'g') m(parts)
+    ), protected(rel,subid) as (
       select r, case when r='pg_subscription'::regclass then
         (select attnum::integer from pg_attribute where attrelid=r and attname='subconninfo') else 0 end
         from unnest(roots) r
       union
       select w.ev_class,0
-        from protected p join pg_depend d on d.refclassid='pg_class'::regclass and d.refobjid=p.rel
-         and (p.subid=0 or d.refobjsubid in (0,p.subid))
-        join pg_rewrite w on d.classid='pg_rewrite'::regclass and d.objid=w.oid
+        from protected p join rewrite_refs d on d.rel=p.rel
+         and (p.subid=0 or d.subid in (0,p.subid))
+        join pg_rewrite w on d.rule=w.oid
         join pg_class c on c.oid=w.ev_class
        where c.relnamespace not in ('pg_catalog'::regnamespace,'information_schema'::regnamespace)
          and w.ev_class<>p.rel)
