@@ -14,6 +14,7 @@ import {
   containerId,
   op,
   record,
+  candidateOf,
   opened,
   S1_WALL,
   T0,
@@ -27,6 +28,8 @@ it('a container whose record write failed is swept by the same proxy once the st
   w.crashAfterCreate = true;
   expect(await state.handle(create(C))).toMatchObject({ ok: false, reason: 'internal' });
   expect(w.held.size).toBe(1);
+  expect(await state.handle({ kind: 'ping' })).toEqual(UNAVAILABLE);
+  expect(candidateOf(w)?.createsLeft).toBe(3);
   expect(await state.handle(create(C))).toEqual(UNAVAILABLE);
 
   w.crash = false;
@@ -36,6 +39,11 @@ it('a container whose record write failed is swept by the same proxy once the st
   await state.tick();
 
   expect(w.held.size).toBe(0);
+  expect(record(w).containers.container).toBeNull();
+  expect(await state.handle({ kind: 'ping' })).toMatchObject({ ok: true });
+  expect(candidateOf(w)?.createsLeft).toBe(3);
+  expect(await state.handle(create(C))).toMatchObject({ ok: true });
+  expect(candidateOf(w)?.createsLeft).toBe(2);
 });
 
 it('a failed recovery sweep denies operations and retries after the existing thirty-second interval', async () => {
@@ -81,3 +89,29 @@ it('a sweep whose record write fails stays unavailable until a later durable swe
   await state.tick();
   expect(await state.handle(create(C))).toMatchObject({ ok: true });
 });
+
+it.each(['wait', 'attach note'] as const)(
+  'a dropped %s write leaves the existing run until its deadline without sweeping',
+  async (step) => {
+    const w = world();
+    const state = await opened(w);
+    await state.handle(create(C));
+    const id = containerId(1);
+    await state.handle(op('start', id));
+    w.calls.length = 0;
+    w.crash = true;
+    if (step === 'wait') {
+      expect(await state.handle(op('wait', id))).toMatchObject({ ok: false, reason: 'internal' });
+    } else await state.attachEnded(id);
+    w.crash = false;
+    await state.tick();
+    expect(w.calls).not.toContain('list');
+    expect(w.held).toEqual(new Set([id]));
+    expect(record(w).containers.container?.waitAt).toBeNull();
+    expect(record(w).containers.container?.attachAt).toBeNull();
+    w.now = T0 + S1_WALL + GRACE;
+    await state.tick();
+    expect(w.held.size).toBe(0);
+    expect(w.calls).not.toContain('list');
+  },
+);
