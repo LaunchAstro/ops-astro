@@ -30,6 +30,8 @@ export interface Hostile {
   readonly body?: string | Uint8Array;
   /** Milliseconds to wait before answering. */
   readonly delayMs?: number;
+  /** Stop listening once this answer is sent: any later call cannot connect. */
+  readonly stop?: boolean;
 }
 
 export interface Seen {
@@ -159,6 +161,7 @@ export class ObjectStore {
     setTimeout(() => {
       if (!response.destroyed)
         answer(response, crafted.status, crafted.body ?? '', { ...crafted.headers });
+      if (crafted.stop === true) this.server.close();
     }, crafted.delayMs ?? 0);
   }
 
@@ -195,14 +198,9 @@ export class ObjectStore {
   private bucketCall({ method, url, response }: Call): void {
     if (method === 'GET' && url.searchParams.has('location')) {
       answer(response, 200, xml('LocationConstraint', this.location));
-    } else if (
-      method === 'GET' &&
-      url.searchParams.has('lifecycle') &&
-      this.lifecycle !== undefined
-    ) {
-      answer(response, 200, this.lifecycle);
     } else if (method === 'GET' && url.searchParams.has('lifecycle')) {
-      answer(response, 404, errorDocument('NoSuchLifecycleConfiguration'));
+      const lifecycle = this.lifecycle ?? errorDocument('NoSuchLifecycleConfiguration');
+      answer(response, this.lifecycle === undefined ? 404 : 200, lifecycle);
     } else {
       answer(response, 405);
     }

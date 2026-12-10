@@ -76,8 +76,10 @@ function operandsHold(op: ObjectOp, shape: Message): boolean {
     partNumber: () => isInt(partNumber, 1, MOST_PART_NUMBER),
     lifeSeconds: () => isInt(lifeSeconds, 1, MOST_LIFE_SECONDS),
     parts: () => partsOf(parts),
-    from: () => isInt(from, 0, Number.MAX_SAFE_INTEGER - 2 * MOST_RANGE),
-    length: () => isInt(length, 1, MOST_RANGE),
+    from: () => isInt(from, 0, Number.MAX_SAFE_INTEGER),
+    // The asked range's last byte, `from + length - 1`, is a safe integer too.
+    length: () =>
+      isInt(length, 1, MOST_RANGE) && isInt(from, 0, Number.MAX_SAFE_INTEGER - length + 1),
   };
   return OPERANDS[op].every((name) => checks[name]?.() === true);
 }

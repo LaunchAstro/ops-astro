@@ -4,8 +4,9 @@
 // store echoes it back in the few things custody passes on (an upload id, a
 // bucket location, an object's bytes, an error document), and custody
 // withholds each whole. An object holding the secret split across two
-// ranges a caller could join has each range withheld, while a range clear of
-// it reads as asked. The key pair carries no dispatch and is never described,
+// ranges a caller could join has each range withheld, the secret spelled
+// with some of its characters percent-escaped included, while a range clear
+// of it reads as asked. The key pair carries no dispatch and is never described,
 // and custody's own stderr never holds the secret.
 
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -88,6 +89,31 @@ it('an object holding the secret is withheld by any range near it, split across 
   expect(clear.kind === 'answer' && Buffer.from(String(clear.answer['bytes']), 'base64')).toEqual(
     Buffer.alloc(50, 0x42),
   );
+});
+
+const percent = (text: string): string =>
+  [...Buffer.from(text)].map((byte) => `%${byte.toString(16).toUpperCase()}`).join('');
+
+it.each([
+  ['its last character escaped', `${SECRET.slice(0, -1)}${percent(SECRET.slice(-1))}`],
+  ['its first character escaped', `${percent(SECRET.slice(0, 1))}${SECRET.slice(1)}`],
+  [
+    'one character escaped in lower case',
+    `${SECRET.slice(0, 10)}${percent(SECRET.slice(10, 11)).toLowerCase()}${SECRET.slice(11)}`,
+  ],
+  ['its base64 escaped whole', percent(Buffer.from(SECRET).toString('base64'))],
+])('the secret spelled with %s is withheld by every range that touches it', async (_, spelled) => {
+  const key = uuidKey();
+  const at = 300;
+  const body = [Buffer.alloc(at, 0x41), Buffer.from(spelled), Buffer.alloc(700, 0x42)];
+  world.objects.set(key, new Uint8Array(Buffer.concat(body)));
+  // A short range at each end and one between: joined and decoded, they would spell the secret.
+  const end = Math.min(20, Math.floor(spelled.length / 3));
+  const cuts = [at, at + end, at + spelled.length - end, at + spelled.length];
+  for (const [from = 0, to = 0] of cuts.slice(1).map((cut, i) => [cuts[i], cut])) {
+    // oxlint-disable-next-line no-await-in-loop -- one range at a time
+    expect(await call('range', { key, from, length: to - from })).toEqual(WITHHELD);
+  }
 });
 
 it('an error document holding the secret passes nothing of it on', async () => {

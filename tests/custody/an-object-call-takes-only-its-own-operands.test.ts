@@ -4,7 +4,8 @@
 // each operation's own operands and nothing else. A call naming an origin, a
 // bucket, a method, a header, a query or a URL, or an operand out of its
 // bounds, is refused before anything is signed, and the store sees nothing;
-// the same call well formed is answered. Only a `sigv4` credential carries an
+// the same call well formed is answered, a range ending at the largest safe
+// offset included. Only a `sigv4` credential carries an
 // `object` call. And custody refuses to start with a media store key pair
 // bound to a destination a dispatch could reach, or reached over plain HTTP
 // off this machine.
@@ -12,6 +13,7 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { startCustody } from '../../packages/core-custody/src/custody.ts';
 import type { Destination } from '../../packages/core-custody/src/egress.ts';
+import { rangeMargin } from '../../packages/core-custody/src/redaction.ts';
 import {
   openObjectWorld,
   storeEntry,
@@ -120,7 +122,8 @@ it('upload ids, part numbers, lives, part lists and ranges out of bounds are ref
     [-1, 10],
     [0, 0],
     [0, 1024 * 1024 + 1],
-    [Number.MAX_SAFE_INTEGER, 1],
+    [Number.MAX_SAFE_INTEGER, 2],
+    [Number.MAX_SAFE_INTEGER - 1024 * 1024 + 2, 1024 * 1024],
     [0.5, 10],
   ]) {
     // oxlint-disable-next-line no-await-in-loop -- each refusal alone
@@ -133,6 +136,20 @@ it('upload ids, part numbers, lives, part lists and ranges out of bounds are ref
     expect(outcome).toEqual(MALFORMED);
   }
   expect(world.seen.length).toBe(before);
+});
+
+it('a range whose last byte is the largest safe offset is read as asked', async () => {
+  const from = Number.MAX_SAFE_INTEGER - 1024 * 1024;
+  const margin = rangeMargin({ scheme: 'sigv4', value: world.secret });
+  // The store's object ends at the asked byte, so its answer stops there.
+  world.answerNext((seen) => seen.headers['range'] === `bytes=${from - margin}-${from + margin}`, {
+    status: 206,
+    headers: { 'content-range': `bytes ${from - margin}-${from}/${from + 1}` },
+    body: Buffer.alloc(margin + 1, 0x41),
+  });
+  expect(
+    await world.custody.object('media_store', 'range', { key, from, length: 1 }, within(5_000)),
+  ).toEqual({ kind: 'answer', answer: { bytes: 'QQ==' } });
 });
 
 const storeEntryOf = (destination: string): Record<string, unknown> =>

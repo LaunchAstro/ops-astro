@@ -6,11 +6,20 @@
 // store that holds its answer is cut at the deadline, the call sent and its
 // outcome unknown; and a custody process that is stopped past the deadline
 // leaves its caller answered `expired` a short grace after it, and when
-// custody runs again it sends nothing of the call it was handed late.
+// custody runs again it sends nothing of the call it was handed late. A
+// completion whose second request cannot even connect is still reported
+// sent: its fresh parts list was already written.
 
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { OBJECT_GRACE_MS } from '../../packages/core-custody/src/custody.ts';
-import { openObjectWorld, uuidKey, within, type ObjectWorld } from './object-store-fake.ts';
+import {
+  BUCKET,
+  NAMESPACE,
+  openObjectWorld,
+  uuidKey,
+  within,
+  type ObjectWorld,
+} from './object-store-fake.ts';
 
 let world: ObjectWorld;
 
@@ -64,4 +73,25 @@ it('a store that holds its answer is cut at the deadline: sent, and its outcome 
   const started = Date.now();
   expect(await head(within(500))).toEqual({ kind: 'fault', fault: 'timeout', sent: true });
   expect(Date.now() - started).toBeLessThan(500 + OBJECT_GRACE_MS);
+});
+
+it('a completion whose second request cannot connect is sent, since its fresh list was written', async () => {
+  const own = await openObjectWorld();
+  try {
+    const key = uuidKey();
+    const uploadId = 'up_listed_once';
+    const listed = `<ListPartsResult xmlns="${NAMESPACE}"><Bucket>${BUCKET}</Bucket><Key>${key}</Key><UploadId>${uploadId}</UploadId><IsTruncated>false</IsTruncated><Part><PartNumber>1</PartNumber><ETag>"a"</ETag><Size>5</Size></Part></ListPartsResult>`;
+    // The store answers the fresh list, then stops listening before the completion connects.
+    own.answerNext((seen) => seen.method === 'GET', { status: 200, body: listed, stop: true });
+    const outcome = await own.custody.object(
+      'media_store',
+      'complete',
+      { key, uploadId, parts: [1] },
+      within(5_000),
+    );
+    expect(outcome).toEqual({ kind: 'fault', fault: 'network', sent: true });
+    expect(own.seen.map((seen) => seen.method)).toEqual(['GET']);
+  } finally {
+    await own.close();
+  }
 });

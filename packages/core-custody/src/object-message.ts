@@ -14,10 +14,12 @@
 // What goes back is a few checked fields or a fault's name, never the
 // store's words: no document, header value or error text. A store-supplied
 // string the caller keeps (an upload id, a location) is withheld whole when
-// it spells the secret. A range is read with a margin as long as the longest
-// spelling of the secret on each side and the whole window checked, so a
-// spelling split between two ranges the caller joins lies whole inside one
-// of them, which is withheld; only the asked bytes go back, as base64.
+// it spells the secret. A range is read with a margin on each side as long as
+// the longest spelling of the secret with every character percent-escaped,
+// and the whole window checked, as written and percent-decoded. So a spelling
+// escaped in any mix and split between ranges the caller joins lies whole
+// inside the window of each range that holds any of it, which is withheld;
+// only the asked bytes go back, as base64.
 
 import type { StoredCredential } from './credentials.ts';
 import type { Destination } from './egress.ts';
@@ -44,7 +46,7 @@ import {
   type Message,
 } from './object-call.ts';
 import { signTransfer } from './object-signature.ts';
-import { echoSpellings, secretsOf } from './redaction.ts';
+import { rangeMargin, spelledIn } from './redaction.ts';
 import { isInt, MOST_AHEAD_MS, opOf, type ObjectOp } from './object-operands.ts';
 
 const NAMESPACE = 'http://s3.amazonaws.com/doc/2006-03-01/';
@@ -90,7 +92,8 @@ async function complete(call: Call, key: string, uploadId: string, asked: readon
     headers: { 'content-type': 'application/xml' },
     body: completionOf(chosen as StorePart[]),
   });
-  if (!reply.ok) return fault(reply.fault, reply.sent);
+  // The fresh list was already written, so the completion's call was sent whatever this leg did.
+  if (!reply.ok) return fault(reply.fault, true);
   return replyOf(
     completedUpload(reply, call.credential.store.bucket, key),
     () => ({ completed: true }),
@@ -100,20 +103,13 @@ async function complete(call: Call, key: string, uploadId: string, asked: readon
   );
 }
 
-/** The longest spelling of the secret: the margin a range is read and checked with on each side. */
-const marginOf = (call: Call): number =>
-  Math.max(
-    ...secretsOf(call.credential)
-      .flatMap((secret) => echoSpellings(secret))
-      .map((s) => s.length),
-  );
-
 const RANGE = /^bytes ([0-9]{1,16})-([0-9]{1,16})\/([0-9]{1,16})$/u;
 
 async function range(call: Call, key: string, from: number, length: number) {
-  const margin = marginOf(call);
+  const margin = rangeMargin(call.credential);
   const start = Math.max(0, from - margin);
-  const last = from + length - 1 + margin;
+  // The asked end is a safe integer; the margin past it stops at the largest one.
+  const last = Math.min(Number.MAX_SAFE_INTEGER, from + length - 1 + margin);
   const reply = await signedSend(call, 'GET', key, [], {
     headers: { range: `bytes=${start}-${last}` },
     most: last - start + 1,
@@ -128,9 +124,9 @@ async function range(call: Call, key: string, from: number, length: number) {
     answeredEnd >= from + length - 1 &&
     reply.bytes.byteLength === answeredEnd - start + 1;
   if (!exact) return fault('malformed', true);
-  const window = Buffer.from(reply.bytes).toString('latin1');
-  const spellings = secretsOf(call.credential).flatMap((secret) => echoSpellings(secret));
-  if (spellings.some((spelling) => window.includes(spelling))) return fault('withheld', true);
+  if (spelledIn(Buffer.from(reply.bytes).toString('latin1'), call.credential)) {
+    return fault('withheld', true);
+  }
   const asked = reply.bytes.subarray(from - start, from - start + length);
   return answered({ bytes: Buffer.from(asked).toString('base64') });
 }
