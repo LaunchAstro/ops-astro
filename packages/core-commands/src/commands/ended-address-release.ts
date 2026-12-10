@@ -17,9 +17,12 @@
 //    its answer lost) can never take the old address afterwards: the provider
 //    holds one user per id. A fault, a throw or a provider without the call
 //    leaves the address held and counts a fault.
-// 2. The mapping is switched off, in one statement that reads again
-//    everything that made it owed, so an ending reopened meanwhile (a late
-//    make's answer) keeps it on until a later pass.
+// 2. The mapping's row is taken, then the login's endings are held against a
+//    reopen, and only then is the mapping switched off by a statement that
+//    reads again everything that made it owed. That statement starts after
+//    both waits, so an ending reopened meanwhile (a late make's answer) is
+//    seen and keeps the mapping on until a later pass; one reopened after the
+//    commit finds the provider's user already moved, and is banned again.
 //
 // Owed: a client login (its accepted invitation names a client) with an
 // access ending here, every ending of it settled with the provider and none
@@ -116,7 +119,11 @@ async function owedHere(tx: TenantQuery): Promise<readonly Owed[]> {
   );
 }
 
-/** The mapping off, only while the login still owes its release; whether it was switched off. */
+/**
+ * The mapping off, only while the login still owes its release; whether it was switched off. The
+ * rows are taken first, each in a statement of its own: a statement that waits for a row reads
+ * every other table as it stood before the wait.
+ */
 async function switchedOff(
   database: Database,
   businessId: BusinessId,
@@ -125,6 +132,17 @@ async function switchedOff(
 ): Promise<boolean> {
   return await database.withBusiness(businessId, async (tx) => {
     await tx.query(`select set_config('lock_timeout', $1, true)`, [`${String(lockWaitMs)}ms`]);
+    const mapping = await tx.query(
+      `select 1 from public.person_logins
+        where business_id = $1 and login_id = $2 and active for update`,
+      [businessId, loginId],
+    );
+    if (mapping.length === 0) return false;
+    // A reopen (an update of these rows) waits for this commit, or has committed and is read below.
+    await tx.query(
+      `select 1 from public.access_endings where business_id = $1 and login_id = $2 for share`,
+      [businessId, loginId],
+    );
     const off = await tx.query<{ id: string }>(
       `update public.person_logins m set active = false, deactivated_at = clock_timestamp()
          from public.logins l
