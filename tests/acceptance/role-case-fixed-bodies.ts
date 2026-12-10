@@ -137,6 +137,7 @@ export function probeOperands(name: CommandName): Body {
   // #2642: a well-formed client record id, so what answers is authority.
   if (name === 'record.get') return { recordId: randomUUID() };
   // #2715: a well-formed client id and, for an answer, a well-formed answer.
+  if (name === 'questionnaire.handoff') return { clientId: randomUUID() };
   if (name === 'questionnaire.get') return { clientId: randomUUID() };
   if (name === 'questionnaire.submit') return { clientId: randomUUID() };
   if (name === 'questionnaire.upgrade')

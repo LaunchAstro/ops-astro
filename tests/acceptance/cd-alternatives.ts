@@ -150,6 +150,7 @@ export const IDENTIFIER_BEARING: Readonly<
   // #2715: a client's brand voice answers, saved and read by the client they belong to.
   'questionnaire.answer': ['clientId', 'control'],
   'questionnaire.get': ['clientId', 'control'],
+  'questionnaire.handoff': ['clientId', 'control'],
   'questionnaire.submit': ['clientId', 'control'],
   'questionnaire.upgrade': ['clientId', 'control'],
   // A client's login to its questionnaire: invited, resent, revoked and read by the client.

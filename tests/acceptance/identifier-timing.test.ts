@@ -656,6 +656,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       value: { main: 'A timed answer', followup: '', note: '' },
     }));
     byAda('questionnaire.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('questionnaire.handoff', 'clientId', f.clientId, (clientId) => ({ clientId }));
     // Bravo's client named in an alpha brand voice submit.
     byAda('questionnaire.submit', 'clientId', f.clientId, (clientId) => ({ clientId }));
     // Bravo's client named in an alpha brand voice upgrade.
@@ -872,11 +873,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 175 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 176 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(175);
-    expect(names).toHaveLength(175);
+    expect(new Set(names).size, 'distinct operations').toBe(176);
+    expect(names).toHaveLength(176);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();
