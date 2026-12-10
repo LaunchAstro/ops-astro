@@ -136,6 +136,20 @@ async function runCheck(db: EmptyDatabase, plant: string, check = readFileSync(C
   });
 }
 
+async function checkRestoredPath(db: EmptyDatabase) {
+  await expect(
+    db.admin.transaction(async (execute) => {
+      await execute('set local search_path = public, pg_catalog');
+      await execute(readFileSync(CHECK, 'utf8'));
+      const [row] = await execute<{ path: string }>(
+        `select current_setting('search_path') as path`,
+      );
+      expect(row?.path).toBe('public, pg_catalog');
+      throw new Error('the migration ran');
+    }),
+  ).rejects.toThrow(/^the migration ran$/u);
+}
+
 // eslint-disable-next-line max-lines-per-function -- one isolated hosted database's cases
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'API-accessible platform row security',
@@ -171,17 +185,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
 
     it('restores the caller search path on a clean check', async () => {
-      await expect(
-        db.admin.transaction(async (execute) => {
-          await execute('set local search_path = public, pg_catalog');
-          await execute(readFileSync(CHECK, 'utf8'));
-          const [row] = await execute<{ path: string }>(
-            `select current_setting('search_path') as path`,
-          );
-          expect(row?.path).toBe('public, pg_catalog');
-          throw new Error('the migration ran');
-        }),
-      ).rejects.toThrow(/^the migration ran$/u);
+      await checkRestoredPath(db);
     });
 
     it('leaves a database with no API roles unchanged', async () => {
