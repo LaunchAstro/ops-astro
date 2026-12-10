@@ -18,6 +18,7 @@ import { useId, type ReactElement } from 'react';
 import { Icon, type GlyphName } from '@launchastro/ui';
 import type {
   ClientRecordView,
+  RecordFieldView,
   TeamMemberView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { HistoryOf, ValueOf } from './record-values.tsx';
@@ -46,6 +47,43 @@ function XeroRow(props: { readonly record: ClientRecordView }): ReactElement {
   );
 }
 
+/** One fact under More details: its value and earlier values, or its box while the pencil is on. */
+function DetailRow(props: {
+  readonly field: RecordFieldView;
+  readonly team: readonly TeamMemberView[];
+  readonly edit: FactEdit | null;
+}): ReactElement {
+  const { field, team, edit } = props;
+  return (
+    <div className="clcard__row" data-field={field.key}>
+      <dt className="clcard__fk">{field.label}</dt>
+      <dd className="clbook__fact">
+        {edit === null ? (
+          <ValueOf format={field.format} value={field.value} team={team} />
+        ) : (
+          <FactBox
+            field={field}
+            team={team}
+            disabled={edit.busy}
+            value={edit.drafts[field.key] ?? ''}
+            onChange={(value) => {
+              edit.setDraft(field.key, value);
+            }}
+          />
+        )}
+        {field.history === undefined ? null : (
+          <HistoryOf
+            label={field.label}
+            format={field.format}
+            history={field.history}
+            team={team}
+          />
+        )}
+      </dd>
+    </div>
+  );
+}
+
 export function MoreDetails(props: {
   readonly record: ClientRecordView;
   readonly team: readonly TeamMemberView[];
@@ -55,7 +93,7 @@ export function MoreDetails(props: {
   readonly open: boolean;
   readonly onOpen: (open: boolean) => void;
 }): ReactElement {
-  const { record, edit, team, open } = props;
+  const { record, open } = props;
   const id = useId();
   return (
     <div className="clcard__more">
@@ -73,32 +111,7 @@ export function MoreDetails(props: {
       {open ? (
         <dl className="clcard__details" id={id} data-more-details>
           {moreOf(record).map((field) => (
-            <div className="clcard__row" data-field={field.key} key={field.key}>
-              <dt className="clcard__fk">{field.label}</dt>
-              <dd className="clbook__fact">
-                {edit === null ? (
-                  <ValueOf format={field.format} value={field.value} team={team} />
-                ) : (
-                  <FactBox
-                    field={field}
-                    team={team}
-                    disabled={edit.busy}
-                    value={edit.drafts[field.key] ?? ''}
-                    onChange={(value) => {
-                      edit.setDraft(field.key, value);
-                    }}
-                  />
-                )}
-                {field.history === undefined ? null : (
-                  <HistoryOf
-                    label={field.label}
-                    format={field.format}
-                    history={field.history}
-                    team={team}
-                  />
-                )}
-              </dd>
-            </div>
+            <DetailRow key={field.key} field={field} team={props.team} edit={props.edit} />
           ))}
           {props.showsBilling ? <XeroRow record={record} /> : null}
         </dl>

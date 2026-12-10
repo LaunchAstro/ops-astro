@@ -14,11 +14,15 @@
 //   reader the client is reached by (director, 8 December 2026).
 // - The industries the book's clients already have (`client.list`), offered
 //   as Industry is typed, so one industry is spelt one way.
+// - The team (`team.list`), naming the owner; a reader refused the list sees
+//   ids as "a former team member".
 
 import type {
   CapabilitiesResult,
   ClientListResult,
   TaskTodosResult,
+  TeamListResult,
+  TeamMemberView,
   TodoView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
@@ -75,4 +79,29 @@ export function useIndustries(client: OperationsClient, grantKey: string): reado
   });
   if (state.outcome !== 'ready' || !Array.isArray(state.value.clients)) return [];
   return industriesOf(state.value.clients);
+}
+
+/** The team, for the owner field; a reader refused the list sees ids as "a former team member". */
+export function useTeam(client: OperationsClient, grantKey: string): readonly TeamMemberView[] {
+  const { state } = useRead<TeamListResult>({
+    grantKey,
+    run: async () => await client.read<TeamListResult>('team.list', {}),
+    deps: [client],
+  });
+  return state.outcome === 'ready' ? state.value.people : [];
+}
+
+/** The reads beside the record that the card's head draws from. */
+export function useCardReads(
+  client: OperationsClient,
+  grantKey: string,
+  recordId: string,
+  changes: number,
+) {
+  return {
+    team: useTeam(client, grantKey),
+    work: useClientWork(client, grantKey, recordId, changes),
+    industries: useIndustries(client, grantKey),
+    showsBilling: useShowsBilling(client, grantKey),
+  };
 }
