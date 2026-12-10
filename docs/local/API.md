@@ -270,9 +270,8 @@ and the answer is `{ ok: true }` whatever the provider says. A bearer is read
 first.
 
 **A renewable sign-in** stays signed in while it is used and ends after
-8 hours with no input (`SESSION_IDLE_SECONDS`), or 7 days from its first
-sign-in however much it is used (`SESSION_CAP_SECONDS`), with no 12-hour
-limit; a sign-out, an ending or the person's access ended still end it at
+8 hours with no input (`SESSION_IDLE_SECONDS`), with no fixed end while it
+is used and no 12-hour limit; a sign-out, an ending or the person's access ended still end it at
 once. Only
 a sign-in the page asks to renew is one: the trade's body
 `{ renewable: true, businessKey, refreshToken? }` (any body without
@@ -291,8 +290,8 @@ The refresh token comes from the code step that asked to renew, or, for
 a login with no second factor, from `refreshToken` in that one body. With a
 refresh token kept, the trade sets `ops-astro-session-r-<id>` (`id` a digest
 of the provider session) with no `Max-Age`, so closing the browser drops it,
-and answers `{ ok: true, session, renewable: true, expiresAt, idleEndsAt, capEndsAt }`
-(`capEndsAt` when the 7 days end, so the page can warn before them);
+and answers `{ ok: true, session, renewable: true, expiresAt, idleEndsAt }`
+(`idleEndsAt` when the idle limit ends, so the page can warn before it);
 with none, it sets today's cookie. The door serves that cookie by the idle
 rule (`ops.session_refusal`) and keeps it when its token's `exp` passes. A
 session already renewing trades a live token past the 12 hours too (a
@@ -307,7 +306,7 @@ cookie. A token that does not verify ends nothing; the answer is `{ ok: true }`.
 `POST /api/b/<key>/account/sessions/renew`, with the renewable cookie, its
 session header and the CSRF header, takes `{}` or `{ inputSecondsAgo }`
 (whole seconds, 0 to the idle limit: when the person last gave input) and
-answers `{ ok: true, expiresAt, idleEndsAt, capEndsAt }`. The cookie's token must be the
+answers `{ ok: true, expiresAt, idleEndsAt }`. The cookie's token must be the
 session's current one or the one before it. The current one is renewed at the
 provider once it has under 15 minutes left, and the new token set as the
 cookie; the one before gets the current token back. No renewal raises a
@@ -322,9 +321,8 @@ step-up check. Any older token is
 `renewal-cookie-replayed` security alert, which names no one: the browser
 keeps one cookie for every tab, so such a token is a kept copy. The renewal resolves the login as
 the door does, before asking the provider and again after; a session idle
-past the limit or past its 7 days, or whose refresh token the provider
-refuses (a 400), is ended in every business without a further provider call
-in the first two cases. A provider that does not answer, or answers any other
+past the limit, or whose refresh token the provider refuses (a 400), is
+ended in every business, without a further provider call when idle. A provider that does not answer, or answers any other
 status (a rate limit, a refused project key) or tokens past what the row
 holds, is 503 and changes nothing.
 

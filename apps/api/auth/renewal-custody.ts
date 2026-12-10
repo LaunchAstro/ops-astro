@@ -20,7 +20,6 @@ import {
   isBusinessId,
   keepVerified,
   resolveLogin,
-  sessionCapEndsAt,
   SESSION_IDLE_SECONDS,
   sessionEnded,
   type Database,
@@ -249,7 +248,6 @@ export async function renewableTrade(
       renewable: true,
       expiresAt: adopted.expiresAt,
       idleEndsAt: adopted.idleEndsAt,
-      capEndsAt: sessionCapEndsAt(presented.assurance?.signedInAt),
     },
     200,
   );

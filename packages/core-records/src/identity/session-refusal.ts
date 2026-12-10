@@ -17,8 +17,8 @@ export type SessionRefusal = 'AUTH_SESSION_EXPIRED' | 'AUTH_SECOND_FACTOR_REQUIR
  * verified factor when `factorAsked`. The 12 hours are the verifier's, judged
  * before the database, except for a token from a renewable cookie
  * (`renewable`), whose age the rule judges (20261210192107): the idle limit
- * and the 7 days once the page adopted its session for renewal, the 12 hours
- * otherwise. A
+ * once the page adopted its session for renewal, with no fixed end, the 12
+ * hours otherwise. A
  * session refused while a reset is open is ended for good, as `sessionEnded`
  * records it.
  */

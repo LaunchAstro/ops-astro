@@ -38,8 +38,8 @@
 // **Sealed tokens.** The row keeps both tokens sealed under the API's key
 // (`renewal-sealing.ts`). A row whose tokens do not open under it (the key was
 // changed) cannot renew: refused as expired, the person signs in again. Not
-// opening ends nothing itself; the row ends as any row does (idle, 7 days,
-// sign-out, the sweep).
+// opening ends nothing itself; the row ends as any row does (idle, sign-out,
+// the sweep).
 
 import type { Context, Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
@@ -51,7 +51,6 @@ import {
   NO_MEMBERSHIP_FIXES,
   recordInput,
   rotate,
-  sessionCapEndsAt,
   standingOf,
   type Renewal,
   type RenewalSealer,
@@ -154,8 +153,7 @@ export function mountRenewal(api: Hono, options: RenewalRoute): void {
       setCookie(context, renewableCookieNameFor(id), renewed.cookie, SESSION_COOKIE_OPTIONS);
     }
     const { expiresAt, idleEndsAt } = renewed;
-    const capEndsAt = sessionCapEndsAt(presented.assurance?.signedInAt);
-    return context.json({ ok: true, expiresAt, idleEndsAt, capEndsAt });
+    return context.json({ ok: true, expiresAt, idleEndsAt });
   });
 }
 
@@ -176,9 +174,8 @@ async function renewIn(
   if (held?.adopted !== true || held.subjectDigest !== digestOf(presented.subject)) {
     return { refused: expired() };
   }
-  // Idle 8 hours, or 7 days from the first sign-in: ended for good, the provider not asked.
-  const capEndsAt = sessionCapEndsAt(presented.assurance?.signedInAt);
-  if (held.idle || (await databaseNow(tx)) > capEndsAt) {
+  // Idle 8 hours: ended for good, the provider not asked.
+  if (held.idle) {
     await endRenewal(tx, sessionId);
     return { refused: expired() };
   }
