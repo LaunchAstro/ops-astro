@@ -28,8 +28,8 @@ export interface WebsiteQuestionnaireGetResult {
      * questions, all of which a submit needs, and `missingLinks` the required links unmet.
      */
     readonly progress: VoiceProgressView & { readonly missingLinks: readonly string[] };
-    /** The client's website submissions, newest first. */
-    readonly submissions: readonly VoiceSubmissionView[];
+    /** The client's website submissions, newest first; none is ever copied from the voice app. */
+    readonly submissions: readonly Omit<VoiceSubmissionView, 'copiedFrom' | 'copiedAt'>[];
     readonly history?: Readonly<Record<string, readonly RecordFieldChangeView[]>>;
   };
 }

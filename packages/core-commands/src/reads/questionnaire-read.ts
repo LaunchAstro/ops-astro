@@ -193,7 +193,7 @@ export const QUESTIONNAIRE_READS: {
       // A client's own login reads no teammate's name in its answers' history, only its own.
       const namedOnly = session.roleKey === null ? session.actorId : undefined;
       if (asked.ok && website)
-        return await readWebsiteQuestionnaire(tx, clientId, snapshots, history);
+        return await readWebsiteQuestionnaire(tx, clientId, snapshots, history, namedOnly);
       if (asked.ok)
         return await readQuestionnaire(tx, true, clientId, snapshots, history, namedOnly);
       // Held somewhere else: this client is not theirs, answered as an id naming nothing.

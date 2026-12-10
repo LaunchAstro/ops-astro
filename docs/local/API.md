@@ -4320,7 +4320,8 @@ onboarding, version)`. The website release is `website-2026-11-30-v1`, the
   `questionnaire.get` lists its own submissions only.
 - `questionnaire.get` with `form: website_onboarding` answers `{ questionnaire:
 { clientId, form, version, archived, recordId, answers, shows, followups,
-progress, submissions } }`, `history` with `history: true`. `shows`
+progress, submissions } }`, `history` with `history: true`, naming a client's
+  own login's changes only, as for brand voice. `shows`
   holds a fallback question only while its link question shows and holds no
   valid link; `progress` counts the shown questions and adds `missingLinks`,
   the required link questions still unmet. Reading writes nothing.

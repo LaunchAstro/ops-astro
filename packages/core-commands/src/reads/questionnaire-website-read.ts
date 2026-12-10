@@ -4,9 +4,10 @@
 // questionnaire as it stands, read from the release the answers were given on through the website
 // rules (what shows, a fallback only while its link is unmet, progress of the shown questions and
 // readiness of the shown required ones), the client's website submissions, each with its snapshot
-// only when `snapshots` is sent, and each answer's earlier values with `history`. Who may read
-// which client is asked by `questionnaire-read.ts` first, at that client's party scope; here a
-// client of another business and an id naming nothing are NOT_FOUND alike. Reading writes nothing.
+// only when `snapshots` is sent, and each answer's earlier values with `history` (a client's own
+// login sees only its own name there). Who may read which client is asked by
+// `questionnaire-read.ts` first, at that client's party scope; here a client of another business
+// and an id naming nothing are NOT_FOUND alike. Reading writes nothing.
 
 import {
   WEBSITE_ONBOARDING_FORM,
@@ -48,10 +49,11 @@ async function answerHistory(
   tx: TenantQuery,
   held: WebsiteAnswersRead,
   codes: readonly string[],
+  namedOnly: string | undefined,
 ): Promise<AnswerHistory> {
   const answered = codes.filter((code) => Object.hasOwn(held.answers, code));
   if (held.recordId === null || held.revision === null || answered.length === 0) return {};
-  const changes = await fieldHistoryOf(tx, held.recordId, answered, held.revision);
+  const changes = await fieldHistoryOf(tx, held.recordId, answered, held.revision, namedOnly);
   return Object.fromEntries(answered.map((code) => [code, changes.get(code) ?? []]));
 }
 
@@ -61,6 +63,7 @@ export async function readWebsiteQuestionnaire(
   clientId: string,
   snapshots = false,
   history = false,
+  namedOnly?: string,
 ): Promise<WebsiteQuestionnaireGetResult | ReturnType<typeof refuseNotFound>> {
   const held = await readWebsiteAnswers(tx, clientId);
   if (held === undefined) return refuseNotFound(['clientId']);
@@ -88,7 +91,7 @@ export async function readWebsiteQuestionnaire(
         missingLinks: readiness.missingLinks,
       },
       submissions: await listWebsiteSubmissions(tx, clientId, snapshots),
-      ...(history ? { history: await answerHistory(tx, held, codes) } : {}),
+      ...(history ? { history: await answerHistory(tx, held, codes, namedOnly) } : {}),
     },
   };
 }
