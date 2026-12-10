@@ -52,7 +52,7 @@ const clients: readonly ClientBoardRow[] = [
   },
 ];
 
-async function board() {
+async function board(create?: () => Promise<Response>) {
   const calls: string[] = [];
   const opened: string[] = [];
   const client = new OperationsClient({
@@ -63,7 +63,10 @@ async function board() {
       const path = new URL(String(input)).pathname;
       calls.push(path);
       if (path.endsWith('/client/create'))
-        return Promise.resolve(json({ ok: true, detail: { clientId: clients[0]?.clientId } }));
+        return (
+          create?.() ??
+          Promise.resolve(json({ ok: true, detail: { clientId: clients[0]?.clientId } }))
+        );
       return Promise.resolve(json({ ok: true, clients }));
     },
   });
@@ -96,6 +99,7 @@ describe('the Clients board', () => {
   case3();
   case4();
   case5();
+  case6();
 });
 
 function case1(): void {
@@ -179,7 +183,7 @@ function case4(): void {
 }
 
 function case5(): void {
-  it('does not open a created client after its form has left the current scope', async () => {
+  it('notifies creation without opening a client after its form has unmounted', async () => {
     let answer: ((value: Response) => void) | undefined;
     const opened: string[] = [];
     const client = new OperationsClient({
@@ -211,6 +215,37 @@ function case5(): void {
       answer?.(json({ ok: true, detail: { clientId: clients[0]?.clientId } }));
     });
     await settle();
-    expect(opened).toEqual([]);
+    expect(opened).toEqual(['reload']);
   });
+}
+
+function case6(): void {
+  it.each([false, true])(
+    'refreshes a closed form’s board only while its scope remains mounted (left=%s)',
+    async (left) => {
+      let answer: ((value: Response) => void) | undefined;
+      const { page, calls, opened } = await board(
+        () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve;
+          }),
+      );
+      await page.click('.clientboard__tabs button');
+      await page.type('[aria-label="New client\'s name"]', 'Delayed closed form client');
+      await act(() => {
+        page
+          .find('[data-client-add]')
+          ?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      });
+      await page.click('.clientboard__tabs button');
+      expect(page.find('[data-client-add]')).toBeNull();
+      if (left) await page.render(<p>Another business</p>);
+      await act(() => {
+        answer?.(json({ ok: true, detail: { clientId: clients[0]?.clientId } }));
+      });
+      await settle();
+      expect(calls.filter((path) => path.endsWith('/client/board'))).toHaveLength(left ? 1 : 2);
+      expect(opened).toEqual([]);
+    },
+  );
 }
