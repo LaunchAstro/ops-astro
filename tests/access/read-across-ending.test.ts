@@ -7,7 +7,8 @@
 // access is ended and a task is then shared with their person. A share needs
 // no membership, so the person holds a live read grant again. Let go, the
 // ended login is refused as ended, never served, admitted or joined on the
-// share. Every name is made up.
+// share; a join left with no grant at all is refused as ended too. Every name
+// is made up.
 
 import { randomUUID } from 'node:crypto';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -43,9 +44,10 @@ async function teammate(): Promise<Member> {
   return member;
 }
 
-/** The teammate's access ended by the administrator, then the world's task shared with them. */
-async function endedThenShared(member: Member): Promise<void> {
+/** The teammate's access ended by the administrator, then (unless `share` is false) the world's task shared with them. */
+async function endedThenShared(member: Member, share = true): Promise<void> {
   expect(codeOf(await as(c.admin, 'access.end', { holderId: member.personId }))).toBe('applied');
+  if (!share) return;
   await w.db.app.withBusiness(w.alpha, async (tx) => {
     const shared = await shareRecord(tx, lead, {
       collection: 'task',
@@ -108,21 +110,23 @@ describe.skipIf(noDatabase)(
       });
     }
 
-    it("refuses the board's join", async () => {
-      const member = await teammate();
-      const join = stoppedRead(
-        { text: CAPABILITIES },
-        async (db: Database) => {
-          const joined = await joinLiveBoard(db, w.alpha, member.presented);
-          return isCommandRefusal(joined) ? joined.code : 'applied';
-        },
-        "the board's join",
-      );
-      await join.reached;
-      await endedThenShared(member);
-      join.letGo();
-      expect(await join.answer).toBe('AUTH_ACCESS_ENDED');
-    });
+    for (const share of [true, false]) {
+      it(`refuses the board's join as ended, ${share ? 'a share' : 'nothing'} after the ending`, async () => {
+        const member = await teammate();
+        const join = stoppedRead(
+          { text: CAPABILITIES },
+          async (db: Database) => {
+            const joined = await joinLiveBoard(db, w.alpha, member.presented);
+            return isCommandRefusal(joined) ? joined.code : 'applied';
+          },
+          "the board's join",
+        );
+        await join.reached;
+        await endedThenShared(member, share);
+        join.letGo();
+        expect(await join.answer).toBe('AUTH_ACCESS_ENDED');
+      });
+    }
 
     it('serves the task.execution read stopped and let go with nothing between', async () => {
       const member = await teammate();
