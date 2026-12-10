@@ -132,7 +132,7 @@ function overlappingInstall(): void {
       const paused: OwnerQuery = {
         async execute<Row>(sql: string, parameters?: readonly unknown[]) {
           const rows = await admin.execute<Row>(sql, parameters);
-          if (!overlapped && sql.startsWith('drop event trigger if exists')) {
+          if (!overlapped && sql.includes('event trigger')) {
             overlapped = true;
             expect(await admitBeforeSignIns(other, true, LIST)).toEqual([]);
           }
