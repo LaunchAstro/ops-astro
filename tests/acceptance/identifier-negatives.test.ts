@@ -648,6 +648,7 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
           pair('clientId', f.clientId, (clientId) => ({ clientId, enabled: false })),
         ],
         ['questionnaire.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
+        ['questionnaire.handoff', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         // Bravo's client named in an alpha brand voice submit.
         ['questionnaire.submit', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         // Bravo's client named in an alpha brand voice upgrade.

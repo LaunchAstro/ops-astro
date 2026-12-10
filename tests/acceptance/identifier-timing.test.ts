@@ -177,7 +177,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     await w.h.world.db.app.withBusiness(w.h.world.alpha, async (tx) => {
       await grantTo(tx, w.h.world.ada as Member, 'write', undefined, false, 'run');
     });
-  }, 180_000);
+  }, 181_000);
   afterAll(async () => {
     await w?.close();
   });
@@ -661,6 +661,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       enabled: false,
     }));
     byAda('questionnaire.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('questionnaire.handoff', 'clientId', f.clientId, (clientId) => ({ clientId }));
     // Bravo's client named in an alpha brand voice submit.
     byAda('questionnaire.submit', 'clientId', f.clientId, (clientId) => ({ clientId }));
     // Bravo's client named in an alpha brand voice upgrade.
@@ -877,11 +878,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 180 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 181 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(180);
-    expect(names).toHaveLength(180);
+    expect(new Set(names).size, 'distinct operations').toBe(181);
+    expect(names).toHaveLength(181);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

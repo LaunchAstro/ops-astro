@@ -17,6 +17,7 @@ export const PINNED_SHAPE = {
   'client.ai_permission': { spine: false, subject: false, authority: 'holds-any-grant' },
   'client.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'record.get': { spine: false, subject: false, authority: 'holds-any-grant' },
+  'questionnaire.handoff': { spine: false, subject: false, authority: 'holds-any-grant' },
   'questionnaire.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'client_login.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'service.list': { spine: false, subject: false, authority: 'holds-any-grant' },

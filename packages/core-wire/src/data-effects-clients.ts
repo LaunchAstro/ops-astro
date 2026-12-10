@@ -53,6 +53,7 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...business('record_types', 'field_defs'),
   ]),
   'questionnaire.get': READ,
+  'questionnaire.handoff': READ,
   // #2703: the business's services, read.
   'service.list': READ,
   // #2643: a client's Xero ContactID, each change's old and new id beside it.

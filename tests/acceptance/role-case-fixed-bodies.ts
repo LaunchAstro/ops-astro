@@ -136,7 +136,14 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'record.get') return { recordId: randomUUID() };
   // #2715: a well-formed client id and, for an answer, a well-formed answer.
   if (name === 'client.set_ai_permission') return { clientId: randomUUID(), enabled: false };
-  if (['questionnaire.get', 'questionnaire.submit', 'client.ai_permission'].includes(name))
+  if (
+    [
+      'questionnaire.get',
+      'questionnaire.submit',
+      'client.ai_permission',
+      'questionnaire.handoff',
+    ].includes(name)
+  )
     return { clientId: randomUUID() };
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };

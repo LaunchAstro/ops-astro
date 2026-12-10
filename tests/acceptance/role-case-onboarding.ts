@@ -78,12 +78,18 @@ async function voiceReadyClient(context: BodyContext): Promise<string> {
 async function questionnaireBody(
   name:
     | 'questionnaire.get'
+    | 'questionnaire.handoff'
     | 'questionnaire.answer'
     | 'questionnaire.submit'
     | 'questionnaire.upgrade'
     | 'questionnaire.import',
   context: BodyContext,
 ): Promise<Record<string, unknown>> {
+  if (name === 'questionnaire.handoff') {
+    const clientId = await voiceReadyClient(context);
+    await context.asPerson('questionnaire.submit', { clientId });
+    return { clientId };
+  }
   if (name === 'questionnaire.submit') return { clientId: await voiceReadyClient(context) };
   if (name === 'questionnaire.upgrade')
     return { clientId: await voiceReadyClient(context), toVersion: laterVoiceRelease() };
@@ -189,6 +195,7 @@ export async function onboardingBody(
         body: { recordId: await newClient(context), sourceSystem: 'xero', sourceId: randomUUID() },
       };
     case 'questionnaire.get':
+    case 'questionnaire.handoff':
     case 'questionnaire.answer':
     case 'questionnaire.submit':
     case 'questionnaire.upgrade':

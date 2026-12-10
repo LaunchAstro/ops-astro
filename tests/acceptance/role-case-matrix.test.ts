@@ -149,7 +149,11 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         'a-permitted',
         declaration.name,
         answer,
-        declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
+        declaration.name === 'client.set_ai_permission'
+          ? refusal('SCOPE_NOT_GRANTED')
+          : declaration.name === 'questionnaire.handoff'
+            ? refusal('REFERENCE_READ_UNAVAILABLE')
+            : SUCCESS,
       );
     }
     expect(failures('a-permitted')).toStrictEqual([]);
@@ -703,7 +707,11 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           'e-member-positive',
           declaration.name,
           answer,
-          declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
+          declaration.name === 'client.set_ai_permission'
+            ? refusal('SCOPE_NOT_GRANTED')
+            : declaration.name === 'questionnaire.handoff'
+              ? refusal('REFERENCE_READ_UNAVAILABLE')
+              : SUCCESS,
         );
       }
     }
