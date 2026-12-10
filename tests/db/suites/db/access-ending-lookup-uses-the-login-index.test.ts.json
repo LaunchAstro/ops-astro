@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the real access-ending lookup uses the business and login index with thousands of retained endings in two businesses, and another business's ending is absent here"
+}
