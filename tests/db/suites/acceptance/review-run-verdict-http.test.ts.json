@@ -1,5 +1,5 @@
 {
   "kind": "invariant",
-  "isolation": false,
-  "why": "named in tests/db/named-suites/ before each suite had its own file; its reason is in tests/db/suites-history.json"
+  "isolation": true,
+  "why": "Real HTTP requests record an audited agent verdict and refuse person, foreign and fabricated identifiers without domain changes."
 }

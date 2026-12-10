@@ -1,5 +1,5 @@
 {
   "kind": "invariant",
-  "isolation": false,
-  "why": "A person may record review notes, but only an independent agent review can unlock self-approval through the command or a direct database insert."
+  "isolation": true,
+  "why": "Foreign business and task identifiers, forged provenance, ordinary delegations and revoked grants leave no review evidence."
 }

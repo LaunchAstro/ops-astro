@@ -1,5 +1,5 @@
 {
   "kind": "invariant",
   "isolation": false,
-  "why": "A person may record review notes, but only an independent agent review can unlock self-approval through the command or a direct database insert."
+  "why": "Only an independent agent and delegation unlock the exact reviewed revision; replay and later refusals preserve the boundary."
 }

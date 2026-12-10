@@ -1,5 +1,5 @@
 {
   "kind": "invariant",
   "isolation": false,
-  "why": "A person may record review notes, but only an independent agent review can unlock self-approval through the command or a direct database insert."
+  "why": "A non-superuser schema owner can apply the migration while historical notes and decisions remain unchanged."
 }
