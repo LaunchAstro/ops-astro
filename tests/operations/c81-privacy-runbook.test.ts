@@ -157,8 +157,7 @@ test('C81 manual privacy runbook: dry run: each copy is deleted or kept for a la
     // then the record.
     for (const step of [
       `delete from public.record_unique_values where record_id = any($1::uuid[])`,
-      `delete from public.record_links
-        where from_record_id = any($1::uuid[]) or to_record_id = any($1::uuid[])`,
+      `select public.delete_record_links($1::uuid[])`,
       `delete from public.records where id = any($1::uuid[])`,
     ]) {
       // oxlint-disable-next-line no-await-in-loop

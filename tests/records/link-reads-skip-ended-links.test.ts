@@ -1,40 +1,31 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #2673: every read of record_links leaves ended links out. A contact link
-// can end (#2647), and the schema's check `record_links_only_contact_ends`
-// lets only a contact link end, so a read of `blocks` or `duplicated_from`
-// links never meets an ended one. A read that wants history says so with
-// `-- reads ended links on purpose: <why>` right after it.
-//
-// record-link-reads.ts reads each query of the product source and the
-// migrations with Postgres's own parser and names every read of record_links
-// that can return an ended link. Each query #2673 lists, every one a text
-// scan cleared, is a case below that must be named.
+// Every read of record links leaves ended links out. A contact link can end,
+// and the database keeps an ended one out of the application's reads: the
+// application role holds nothing on `record_links`, and reads and writes
+// links through `live_record_links`, or sees history through
+// `contact_link_history` (tests/records/live-record-links.test.ts proves that
+// at the database). So the check here is plain: no product query names
+// `record_links` itself. And the schema still lets only a contact link end,
+// so the map functions that read `blocks` links as their own role never meet
+// an ended one.
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'libpg-query';
-import { describe, expect, it } from 'vitest';
-import { ASSEMBLED } from './record-link-assembled-cases.ts';
-import { BUILT } from './record-link-built-cases.ts';
-import { FILES, KEEPS, SKIPS, TICKET } from './record-link-reads-cases.ts';
-import { REVIEWED } from './record-link-reviewed-cases.ts';
-import { ENDING_TYPE, readsKeepingEnded } from './record-link-reads.ts';
+import { loadModule, parseSync } from 'libpg-query';
+import { beforeAll, describe, expect, it } from 'vitest';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
-/** A repository file's text, or undefined when there is none. */
-function readFile(path: string): string | undefined {
-  try {
-    return readFileSync(join(root, path), 'utf8');
-  } catch {
-    return undefined;
-  }
-}
+const read = (path: string): string => readFileSync(join(root, path), 'utf8');
 
 const CHECK = 'record_links_only_contact_ends';
+
+/** A SQL keyword, then the table itself, schema-qualified or not, quoted or not. */
+const NAMES_THE_TABLE =
+  /\b(?:from|join|into|update|table|using)\s+(?:"?public"?\s*\.\s*)?"?record_links"?(?![\w$])/giu;
 
 type Tree = Readonly<Record<string, unknown>>;
 const isTree = (value: unknown): value is Tree =>
@@ -60,67 +51,79 @@ function nodes(tree: unknown, kind: string, out: Tree[] = []): Tree[] {
 const strip = (tree: unknown): string =>
   JSON.stringify(tree, (key, value: unknown) => (key === 'location' ? undefined : value));
 
-function sources(): string[] {
-  return execFileSync('git', ['ls-files', 'packages', 'apps', 'migrations'], {
-    cwd: root,
-    encoding: 'utf8',
-  })
+function sources(...folders: string[]): string[] {
+  return execFileSync('git', ['ls-files', ...folders], { cwd: root, encoding: 'utf8' })
     .split('\n')
-    .filter((file) => /\.(?:ts|tsx|mts|cts|sql)$/u.test(file));
+    .filter((file) => /\.(?:ts|tsx|mts|cts|js|mjs|sql)$/u.test(file));
 }
 
-/** Each read in one query, held in a TypeScript template as the product holds them. */
-const named = (query: string): string[] =>
-  readsKeepingEnded('q.ts', `const q = \`${query}\`;`).map((read) => read.at);
+/** Each place a text names the table after a SQL keyword, as `file:line`. */
+function namings(file: string, text: string): string[] {
+  return [...text.matchAll(NAMES_THE_TABLE)].map(
+    (match) => `${file}:${String(text.slice(0, match.index).split('\n').length)}`,
+  );
+}
 
-/** Every whole-file case: the reader's own, built queries, assembled queries and Sol's review findings. */
-const WHOLE_FILES = [...FILES, ...BUILT, ...ASSEMBLED, ...REVIEWED];
+/** The check that only a contact link may end, added once and never changed. */
+function onlyAContactEnds(): void {
+  const touching = sources('migrations')
+    .filter((file) => read(file).includes(CHECK))
+    .flatMap((file) =>
+      statements(read(file))
+        .filter((stmt) => JSON.stringify(stmt).includes(CHECK))
+        .map((stmt) => ({ file, stmt })),
+    );
+  const commands = touching.flatMap(({ file, stmt }) =>
+    nodes(stmt, 'AlterTableCmd')
+      .filter((cmd) => JSON.stringify(cmd).includes(CHECK))
+      .map((cmd) => [file, cmd['subtype']]),
+  );
+  expect(touching.map(({ file, stmt }) => [file, Object.keys(stmt)[0]])).toEqual([
+    ['migrations/20261208090000_contact_links.sql', 'AlterTableStmt'],
+  ]);
+  expect(commands).toEqual([['migrations/20261208090000_contact_links.sql', 'AT_AddConstraint']]);
+  const check = nodes(touching[0]?.stmt, 'Constraint').find((each) => each['conname'] === CHECK);
+  const expected = nodes(
+    statements(`select ended_at is null or link_type = 'contact'`),
+    'ResTarget',
+  )[0];
+  expect(strip(check?.['raw_expr'])).toBe(strip(expected?.['val']));
+}
 
 describe('every read of record links leaves ended links out', () => {
-  it('holds over every query in packages/, apps/ and migrations/', () => {
-    const kept = sources().flatMap((file) =>
-      readsKeepingEnded(file, readFile(file) ?? '', readFile).map(
-        (read) => `${read.at} ${read.why}`,
-      ),
-    );
-    expect(kept).toEqual([]);
-  }, 120_000);
-
-  it('the schema lets only a contact link end, and no later migration changes that', () => {
-    const touching = sources()
-      .filter((file) => file.startsWith('migrations/') && readFile(file)?.includes(CHECK) === true)
-      .flatMap((file) =>
-        statements(readFile(file) ?? '')
-          .filter((stmt) => JSON.stringify(stmt).includes(CHECK))
-          .map((stmt) => ({ file, stmt })),
-      );
-    const commands = touching.flatMap(({ file, stmt }) =>
-      nodes(stmt, 'AlterTableCmd')
-        .filter((cmd) => JSON.stringify(cmd).includes(CHECK))
-        .map((cmd) => [file, cmd['subtype']]),
-    );
-    expect(touching.map(({ file, stmt }) => [file, Object.keys(stmt)[0]])).toEqual([
-      ['migrations/20261208090000_contact_links.sql', 'AlterTableStmt'],
-    ]);
-    expect(commands).toEqual([['migrations/20261208090000_contact_links.sql', 'AT_AddConstraint']]);
-    const check = nodes(touching[0]?.stmt, 'Constraint').find((each) => each['conname'] === CHECK);
-    const expected = nodes(
-      statements(`select ended_at is null or link_type = '${ENDING_TYPE}'`),
-      'ResTarget',
-    )[0];
-    expect(strip(check?.['raw_expr'])).toBe(strip(expected?.['val']));
+  beforeAll(async () => {
+    await loadModule();
   });
 
-  it.each(TICKET)('names %s', (_name, query) => {
-    expect(named(query)).toEqual(['q.ts:1']);
+  it('no product query names record_links itself', () => {
+    const named = sources('packages', 'apps').flatMap((file) => namings(file, read(file)));
+    expect(named).toEqual([]);
   });
-  it.each(KEEPS)('names %s', (_name, query) => {
-    expect(named(query)).toEqual(['q.ts:1']);
+
+  it.each([
+    ['a read', 'const q = `select id from public.record_links where business_id = $1`;'],
+    [
+      'a join',
+      'const q = `select 1 from records r join record_links l on l.from_record_id = r.id`;',
+    ],
+    ['a quoted name', 'const q = `delete from "public"."record_links" where id = $1`;'],
+    ['a write', "const q = 'update public.record_links set role = $2 where id = $1';"],
+    ['an insert', 'const q = `insert into record_links (id) values ($1)`;'],
+  ])('names %s of the table', (_name, text) => {
+    expect(namings('q.ts', text)).toEqual(['q.ts:1']);
   });
-  it.each(SKIPS)('passes %s', (_name, query) => {
-    expect(named(query)).toEqual([]);
+
+  it.each([
+    ['the live view', 'const q = `select id from public.live_record_links where id = $1`;'],
+    ['the history function', 'const q = `select role from public.contact_link_history($1, $2)`;'],
+    ['a constraint name', "const check = 'record_links_only_contact_ends';"],
+    ['a table name in a list', "writing(client('record_links'))"],
+  ])('passes %s', (_name, text) => {
+    expect(namings('q.ts', text)).toEqual([]);
   });
-  it.each(WHOLE_FILES)('reads %s', (_name, file, source, expected) => {
-    expect(readsKeepingEnded(file, source).map((read) => read.at)).toEqual(expected);
-  });
+
+  it(
+    'the schema lets only a contact link end, and no later migration changes that',
+    onlyAContactEnds,
+  );
 });

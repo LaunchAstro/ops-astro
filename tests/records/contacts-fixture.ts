@@ -101,11 +101,10 @@ export async function add(
 
 /** Row counts that any write to contacts would move. */
 export async function footprint(businessId: string = world.alpha): Promise<unknown> {
-  return await world.db.app.withBusiness(
-    businessId,
-    async (tx) =>
-      await tx.query(
-        `select (select count(*)::int from people where business_id = $1) as people,
+  // Read as the owner: ended links count too, and the application sees those
+  // only through the history function.
+  return await world.db.admin.execute(
+    `select (select count(*)::int from people where business_id = $1) as people,
                 (select count(*)::int from records where business_id = $1) as records,
                 (select count(*)::int from record_links where business_id = $1) as links,
                 (select count(*)::int from person_identifiers where business_id = $1) as ids,
@@ -117,7 +116,6 @@ export async function footprint(businessId: string = world.alpha): Promise<unkno
                    from people p left join person_identifiers i
                      on i.business_id = p.business_id and i.person_id = p.id
                   where p.business_id = $1) as words`,
-        [tx.businessId],
-      ),
+    [businessId],
   );
 }

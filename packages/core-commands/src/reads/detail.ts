@@ -121,7 +121,7 @@ export async function readerBlockers(
 /** Every live task blocking this one, oldest link first (tasks only); never answered as is. */
 async function blockersOf(tx: TenantQuery, recordId: string): Promise<readonly string[]> {
   const rows = await tx.query<{ readonly id: string }>(
-    `select l.from_record_id::text as id from public.record_links l
+    `select l.from_record_id::text as id from public.live_record_links l
        join public.records r on r.business_id = l.business_id and r.id = l.from_record_id
       join public.records t on t.business_id = l.business_id and t.id = l.to_record_id
       where l.business_id = $1 and l.to_record_id = $2 and l.link_type = 'blocks'

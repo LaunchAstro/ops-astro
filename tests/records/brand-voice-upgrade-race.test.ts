@@ -234,7 +234,7 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saved while an upg
         businessId: tx.businessId,
         query: async <Row>(text: string, parameters?: readonly unknown[]) => {
           const rows = await tx.query<Row>(text, parameters);
-          if (upgraded === '' && text.includes('public.record_links'))
+          if (upgraded === '' && text.includes('public.live_record_links'))
             upgraded = await own(async (other) => await upgradeIn(other, clientId));
           return rows;
         },
@@ -260,7 +260,7 @@ describe.skipIf(serverUrl === undefined)('brand voice answers saved while an upg
            select $1, gen_random_uuid(), t.id, jsonb_build_object('questionnaire_version', $3::text)
              from public.record_types t where t.business_id = $1 and t.key = 'brand_voice'
            returning id)
-         insert into public.record_links (business_id, id, link_type, from_record_id, to_record_id)
+         insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
          select $1, gen_random_uuid(), 'brand_voice', $2::uuid, made.id from made`,
         [businessId, clientId, later],
       );

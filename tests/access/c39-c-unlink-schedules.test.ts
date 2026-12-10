@@ -54,10 +54,9 @@ const ACCEPT_PERSON_LOCK =
 /** The unlink's own write: the person's row locked, then that one contact link ended as `endContact` ends it. */
 const LINK_ENDED = `with person as (
      select id from people where business_id = $1 and id = $2 for update)
-   update record_links
-      set ended_at = greatest(now(), started_at), ended_by_actor_id = $4, is_main = false
-    where business_id = $1 and link_type = 'contact' and from_record_id = $3
-      and to_record_id = (select id from person) and ended_at is null`;
+   select public.end_contact_link(l.id, $4::uuid) from live_record_links l
+    where l.business_id = $1 and l.link_type = 'contact' and l.from_record_id = $3
+      and l.to_record_id = (select id from person)`;
 
 /** The dead-link answer the enrolment page reads. */
 const DEAD = { status: 401, body: { code: 'ENROLMENT_LINK_INVALID' } };

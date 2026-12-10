@@ -156,7 +156,7 @@ describe.skipIf(serverUrl === undefined)(
       const blocker = await w.create(owner, { title: 'blocker outside map' });
       await w.db.app.withBusiness(w.business, async (tx) => {
         await tx.query(
-          `insert into record_links (business_id, id, link_type, from_record_id, to_record_id)
+          `insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
       values ($1, $2, 'blocks', $3, $4)`,
           [w.business, randomUUID(), blocker.id, ticket.id],
         );

@@ -31,6 +31,7 @@
 // can remove it on purpose, as the owner can write the mark by hand.
 import { createHash, randomBytes } from 'node:crypto';
 import { GUARD, GUARDED, installStatements, LEDGER, STANDS } from './made-up-install.ts';
+import { viewPastTheGuard } from './made-up-live-links.ts';
 
 /** The one call this needs from the owner connection. */
 export interface OwnerQuery {
@@ -66,11 +67,7 @@ const OWNER = '(select datdba from pg_database where datname = current_database(
  * while an object that writes past the guard's judgement of the writer exists.
  */
 const SPECIAL: Readonly<Record<string, string>> = {
-  'a view over a private table runs as a role other than the app role': `exists (select
-      from pg_rewrite w join pg_class v on v.oid = w.ev_class
-      join pg_depend d on d.classid = 'pg_rewrite'::regclass and d.objid = w.oid
-     where d.refobjid in (${GUARDED}) and v.relowner is distinct from
-       (select oid from pg_roles where rolname = 'ops_astro_app'))`,
+  'a view over a private table runs as a role other than the app role': viewPastTheGuard(OWNER),
   // The owner's definer functions are the guard's to judge: their writes are noted. So are
   // hosted Supabase's own: superuser supabase_admin, exact name (supabase/postgres@9b0996e).
   // And #2717's two sign-in definers, by exact name and owner, while they stay SQL reads whose owner writes nothing.

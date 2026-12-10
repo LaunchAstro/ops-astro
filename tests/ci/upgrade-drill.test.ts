@@ -140,10 +140,11 @@ function upgradeDrillCases1() {
 
 function upgradeDrillCases2() {
   it('turns red when a migration deletes a row, and when it drops a table', () => {
+    // cascade: the live links view rests on record_links.
     const planted = withPlanted(
       '9999_planted_loss.sql',
       `delete from public.record_unique_values;
-       drop table public.record_links`,
+       drop table public.record_links cascade`,
     );
     const { status, result } = drill('0023', planted);
     expect(status).toBe(1);

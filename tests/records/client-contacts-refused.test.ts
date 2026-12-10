@@ -158,7 +158,7 @@ async function foreignAndTeam(): Promise<void> {
       [tx.businessId, theWorld().ada.personId],
     );
     await tx.query(
-      `insert into record_links (business_id, id, link_type, from_record_id, to_record_id)
+      `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id)
        values ($1, gen_random_uuid(), 'contact', $2, $3)`,
       [tx.businessId, mine, theWorld().ada.personId],
     );

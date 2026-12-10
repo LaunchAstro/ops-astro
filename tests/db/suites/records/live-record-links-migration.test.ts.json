@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "#2708: the live links migration on a cluster that already holds its role: a membership of ops_astro_link_path an earlier hand granted is taken back, and a migrator that is no superuser runs it to its end and is left unable to act as the role"
+}

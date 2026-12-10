@@ -79,14 +79,14 @@ export async function listContacts(
     `select l.to_record_id::text as person_id, p.display_name as name, l.role, l.is_main,
             ${ADDRESS_OF('email')} as email, ${ADDRESS_OF('phone')} as phone,
             r.data, r.revision::text as revision, l.started_at::text as started_at
-       from public.record_links l
+       from public.live_record_links l
        join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
        join public.records r on r.business_id = l.business_id and r.id = l.to_record_id
         and r.deleted_at is null
        join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
         and t.key = $5
       where l.business_id = $1 and l.link_type = $2 and l.from_record_id = $3::uuid
-        and l.ended_at is null and ${NOT_A_MEMBER}
+        and ${NOT_A_MEMBER}
       order by l.is_main desc, l.started_at, l.id`,
     [tx.businessId, CONTACT_LINK, clientId, BY_HAND, PERSON_TYPE_KEY],
   );

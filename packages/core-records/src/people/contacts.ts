@@ -156,11 +156,7 @@ async function retire(
 
 /** Clear the client's main mark, so the next one can be set under the same lock. */
 async function clearMain(tx: TenantQuery, clientId: string): Promise<void> {
-  await tx.query(
-    `update public.record_links set is_main = false
-      where business_id = $1 and link_type = $2 and from_record_id = $3::uuid and is_main`,
-    [tx.businessId, CONTACT_LINK, clientId],
-  );
+  await tx.query('select public.contact_link_set_main($1::uuid, null)', [clientId]);
 }
 
 export interface ContactAdd extends ContactCall {
@@ -193,7 +189,7 @@ export async function addContact(
   }
   if (add.main) await clearMain(tx, add.clientId);
   await tx.query(
-    `insert into public.record_links
+    `insert into public.live_record_links
        (business_id, id, link_type, from_record_id, to_record_id, role, is_main)
      values ($1, gen_random_uuid(), $2, $3::uuid, $4::uuid, $5, $6)`,
     [
@@ -221,12 +217,11 @@ export async function endContact(
   if (locked !== undefined) return locked;
   const contact = await lockContact(tx, end.clientId, end.personId);
   if (contact === undefined) return noContact();
-  await tx.query(
-    `update public.record_links
-        set ended_at = greatest(now(), started_at), ended_by_actor_id = $3, is_main = false
-      where business_id = $1 and id = $2::uuid`,
-    [tx.businessId, contact.linkId, end.actorId],
-  );
+  // The live view takes no ended row, so a link is ended only through this definer.
+  await tx.query('select public.end_contact_link($1::uuid, $2::uuid)', [
+    contact.linkId,
+    end.actorId,
+  ]);
   return { ok: true, wasMain: contact.isMain };
 }
 
@@ -240,11 +235,10 @@ export async function setMainContact(
   const contact = await lockContact(tx, set.clientId, set.personId);
   if (contact === undefined) return noContact();
   if (contact.isMain) return { ok: true, changed: false };
-  await clearMain(tx, set.clientId);
-  await tx.query(
-    `update public.record_links set is_main = true where business_id = $1 and id = $2::uuid`,
-    [tx.businessId, contact.linkId],
-  );
+  await tx.query('select public.contact_link_set_main($1::uuid, $2::uuid)', [
+    set.clientId,
+    contact.linkId,
+  ]);
   return { ok: true, changed: true };
 }
 

@@ -2,6 +2,8 @@
 //
 // A client's contact linked back (#2644): `record.link` reaches only a person
 // this same client held before, locked as `lockContact` locks a live contact.
+// The ended link is read through `contact_link_history`, the only way the
+// application sees one (#2708).
 
 import type { TenantQuery } from '../tenancy/database.ts';
 import { PERSON_TYPE_KEY } from './person-type.ts';
@@ -31,24 +33,22 @@ export async function relinkContact(
   // membership committed while this waits is seen by the fresh look below, and one begun after
   // waits for this link.
   const [before] = await tx.query<{ readonly role: string | null }>(
-    `select l.role from public.record_links l
-       -- reads ended links on purpose: the ended link this client brings back
-       join public.records r on r.business_id = l.business_id and r.id = l.to_record_id
-        and r.deleted_at is null
-       join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
+    `select h.role from public.contact_link_history($2::uuid, $3::uuid) h
+       join public.records r on r.business_id = $1 and r.id = $3::uuid and r.deleted_at is null
+       join public.people p on p.business_id = $1 and p.id = $3::uuid
        join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
-        and t.key = $5
-      where l.business_id = $1 and l.link_type = $2 and l.from_record_id = $3::uuid
-        and l.to_record_id = $4::uuid and l.ended_at is not null and ${NOT_A_MEMBER}
-      order by l.ended_at desc limit 1
+        and t.key = $4
+      where h.ended_at is not null and ${NOT_A_MEMBER}
+      order by h.ended_at desc limit 1
       for update of r, p`,
-    [tx.businessId, CONTACT_LINK, link.clientId, link.personId, PERSON_TYPE_KEY],
+    [tx.businessId, link.clientId, link.personId, PERSON_TYPE_KEY],
   );
   if (before === undefined || !(await stillOutsideTheTeam(tx, link.personId))) {
     return noContact();
   }
   await tx.query(
-    `insert into public.record_links (business_id, id, link_type, from_record_id, to_record_id, role)
+    `insert into public.live_record_links
+       (business_id, id, link_type, from_record_id, to_record_id, role)
      values ($1, gen_random_uuid(), $2, $3::uuid, $4::uuid, $5)`,
     [
       tx.businessId,

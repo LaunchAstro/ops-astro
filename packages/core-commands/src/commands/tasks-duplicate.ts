@@ -283,7 +283,7 @@ export async function duplicateTask(
     if (isRefused(step)) return step;
   }
   await tx.query(
-    `insert into public.record_links (business_id, id, link_type, from_record_id, to_record_id)
+    `insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
      values ($1, $2, $3, $4, $5)`,
     [tx.businessId, randomUUID(), DUPLICATED_FROM, made.id, oldId],
   );

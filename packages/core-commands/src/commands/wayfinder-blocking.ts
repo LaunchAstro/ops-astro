@@ -79,10 +79,10 @@ async function refuseBlockers(
   }
   const downstream = await tx.query<{ readonly id: string }>(
     `with recursive down(id) as (
-       select to_record_id from record_links
+       select to_record_id from public.live_record_links
         where business_id = $1 and link_type = 'blocks' and from_record_id = $2
        union
-       select l.to_record_id from record_links l join down d on l.from_record_id = d.id
+       select l.to_record_id from public.live_record_links l join down d on l.from_record_id = d.id
         where l.business_id = $1 and l.link_type = 'blocks')
      select id from down where id = any($3::uuid[])`,
     [tx.businessId, targetId, blockers],
@@ -124,7 +124,7 @@ export async function setBlocking(
     if (refusal !== undefined) return refusal;
   }
   await tx.query(
-    `delete from record_links
+    `delete from public.live_record_links
       where business_id = $1 and link_type = 'blocks' and to_record_id = $2`,
     [tx.businessId, target.id],
   );

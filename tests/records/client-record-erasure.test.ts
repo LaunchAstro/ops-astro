@@ -144,17 +144,25 @@ describe.skipIf(serverUrl === undefined)("a client record's erasure", () => {
     expect(has(world.bravo, world.bea.actorId), "another business's history").toBe(true);
 
     // Erasure step 2, a record, as the runbook gives it: lock the record, then
-    // its unique values, its links (either end), then the record.
+    // its unique values, its links (either end, ended ones included, through
+    // delete_record_links: the application holds nothing on record_links),
+    // then the record.
     await world.db.app.withBusiness(world.alpha, async (tx) => {
-      for (const step of [
-        'select 1 from public.records where business_id = $1 and id = $2 for update',
-        'delete from public.record_unique_values where business_id = $1 and record_id = $2',
-        `delete from public.record_links
-          where business_id = $1 and (from_record_id = $2 or to_record_id = $2)`,
-        'delete from public.records where business_id = $1 and id = $2',
-      ]) {
+      const steps: readonly (readonly [string, readonly unknown[]])[] = [
+        [
+          'select 1 from public.records where business_id = $1 and id = $2 for update',
+          [world.alpha, erased],
+        ],
+        [
+          'delete from public.record_unique_values where business_id = $1 and record_id = $2',
+          [world.alpha, erased],
+        ],
+        ['select public.delete_record_links($1::uuid[])', [[erased]]],
+        ['delete from public.records where business_id = $1 and id = $2', [world.alpha, erased]],
+      ];
+      for (const [step, values] of steps) {
         // oxlint-disable-next-line no-await-in-loop
-        await tx.query(step, [world.alpha, erased]);
+        await tx.query(step, values);
       }
     });
 

@@ -30,13 +30,17 @@
 // assigned slot exists and is indexed, and that a slot is never shared.
 // Since #2644 it also reads the contact link rules (`link-conformance.ts`):
 // one live main per client, an ended link final and never main, a link's ends
-// fixed, and a retired identifier naming who retired it. Like
+// fixed, and a retired identifier naming who retired it. Since #2708 it reads
+// how links are read (`live-link-conformance.ts`): the application holds
+// nothing on `record_links`, the live view holds no ended link, and the
+// history function answers the caller's business alone. Like
 // T1a's set it reads the catalogue of a database migrated from empty, because
 // the catalogue is what the server built.
 
 import type { AdminConnection } from '../tenancy/database.ts';
 import type { Finding } from '../tenancy/conformance.ts';
 import { linkConformance } from './link-conformance.ts';
+import { liveLinkConformance } from './live-link-conformance.ts';
 import { readSlotColumns, readSlotTable, SLOT_SQL_TYPE } from './slots.ts';
 
 type Read = AdminConnection['execute'];
@@ -169,6 +173,7 @@ export async function domainModelConformance(read: Read): Promise<readonly Findi
     ...(await schemaRules(read)),
     ...(await slotTableAgrees(read)),
     ...(await linkConformance(read)),
+    ...(await liveLinkConformance(read)),
   ];
   const slots = new Map((await readSlotTable(read)).map((slot) => [slot.slot, slot]));
   const rows = await fields(read);

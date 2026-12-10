@@ -133,7 +133,7 @@ async function readMapTickets(
             -- Its blockers: only live non-map tickets of this same map (a blocks
             -- link from any other record, a nested map included, is never shown).
             coalesce((select array_agg(l.from_record_id::text order by l.from_record_id)
-                        from public.record_links l
+                        from public.live_record_links l
                         join public.records o on o.business_id = l.business_id
                          and o.id = l.from_record_id
                        where l.business_id = c.business_id and l.to_record_id = c.id

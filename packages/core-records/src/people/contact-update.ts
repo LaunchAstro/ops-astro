@@ -116,10 +116,10 @@ async function writeIdentity(
     );
   }
   if (changes.some((each) => each.key === 'role')) {
-    await tx.query(
-      `update public.record_links set role = $3 where business_id = $1 and id = $2::uuid`,
-      [tx.businessId, contact.linkId, change.lines.get('role')?.value ?? null],
-    );
+    await tx.query('select public.contact_link_set_role($1::uuid, $2)', [
+      contact.linkId,
+      change.lines.get('role')?.value ?? null,
+    ]);
   }
 }
 
