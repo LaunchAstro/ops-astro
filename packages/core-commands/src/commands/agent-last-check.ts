@@ -2,13 +2,19 @@
 
 import {
   checkDelegatedAuthority,
+  delegationStandsAt,
   resolveLiveById,
   resolveSettledByLease,
   type Delegation,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import type { AgentCall } from './agent-call.ts';
-import { leaseHeldAt, leaseReason, lockedInstant } from '../../../core-runtime/src/index.ts';
+import {
+  leaseHeldAt,
+  leaseReason,
+  lockedInstant,
+  type LeaseClaimant,
+} from '../../../core-runtime/src/index.ts';
 import { isRefused, type HandlerOutcome, type JudgedLast } from './outcome.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 
@@ -77,7 +83,7 @@ export function serveDelegated<O extends object>(
         ...(scopeKind === 'party' ? { grantScope: { kind: 'party' as const, id: scope.id } } : {}),
       });
       if (!reach.ok) return reach.refusal;
-      return await servingLease(tx, call, held.id);
+      return await servingLease(tx, call, held);
     });
 }
 
@@ -87,15 +93,16 @@ const LEASE_FIX = 'Send this call under the lease and fence your own pickup issu
 async function servingLease(
   tx: TenantQuery,
   call: AgentCall,
-  delegationId: string,
+  delegation: Delegation,
 ): Promise<CommandRefusal | undefined> {
   if (call.declaration.runtimeShaped !== 'leaseId') return undefined;
   const { leaseId, fence } = call.request;
   if (typeof leaseId !== 'string' || typeof fence !== 'number') {
     return refuseCommand('LEASE_NOT_OWNED', [], [leaseReason('not_owned'), LEASE_FIX]);
   }
-  const caller = { claimant: 'agent' as const, actorId: call.session.actorId, delegationId };
+  const delegationId = delegation.id;
   const at = await lockedInstant(tx);
+  const caller = await servingClaimant(tx, call, delegation, leaseId, at);
   if (call.request.command === 'task.handback') {
     const [lease] = await tx.query<{ readonly expired: boolean }>(
       `select expires_at <= $6::timestamptz as expired from public.leases l
@@ -121,4 +128,32 @@ async function servingLease(
     call.request.command !== 'task.observe',
   );
   return owned === undefined || owned.ok ? undefined : owned.refusal;
+}
+
+/** Mirror broker-holds.ts:holdsWork only for helper spend, retaining holder-only lease commands. */
+async function servingClaimant(
+  tx: TenantQuery,
+  call: AgentCall,
+  delegation: Delegation,
+  leaseId: string,
+  at: string,
+): Promise<LeaseClaimant> {
+  const caller = {
+    claimant: 'agent' as const,
+    actorId: call.session.actorId,
+    delegationId: delegation.id,
+  };
+  if (call.request.command !== 'model.call' || delegation.parentDelegationId === null)
+    return caller;
+  const [parent] = await tx.query<{ readonly agent_actor_id: string; readonly id: string }>(
+    `select d.agent_actor_id, d.id from public.delegations d
+       join public.leases l on l.business_id = d.business_id and l.delegation_id = d.id
+         and l.holder_actor_id = d.agent_actor_id
+      where d.business_id = $1 and d.id = $2 and l.id = $3
+        and ${delegationStandsAt('$4::timestamptz')}`,
+    [tx.businessId, delegation.parentDelegationId, leaseId, at],
+  );
+  return parent === undefined
+    ? caller
+    : { claimant: 'agent', actorId: parent.agent_actor_id, delegationId: parent.id };
 }
