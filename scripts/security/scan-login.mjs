@@ -12,15 +12,8 @@
 // printed carries an address, a key, a password or the token.
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import {
-  closeSync,
-  existsSync,
-  fchmodSync,
-  openSync,
-  readFileSync,
-  rmSync,
-  writeSync,
-} from 'node:fs';
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { confirm, keep } from './scan-login-file.mjs';
 import { endPersonAuthority } from '../../packages/core-commands/src/commands/authority-controls.ts';
 import { lockAccess } from '../../packages/core-records/src/index.ts';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
@@ -62,14 +55,21 @@ async function provider(path, method, body, headers = admin) {
   return { status: response.status, body: await response.json().catch(() => ({})) };
 }
 
-/** Owner-only, a file there before included: emptied and narrowed before the text goes in. */
-function keep(file, text, flags = 'w') {
-  const fd = openSync(file, flags, 0o600);
+/** Separate from the subject lock: creation can write its own mapping while held. */
+async function withLifecycle(work) {
+  const business = businessId(await businesses());
+  const db = connect(env.DATABASE_URL, { source: 'scan-login' });
   try {
-    fchmodSync(fd, 0o600);
-    writeSync(fd, text);
+    await db.withBusiness(business, async (tx) => {
+      const [held] = await tx.query(
+        `select pg_try_advisory_xact_lock(hashtextextended('scan-login-lifecycle:' || $1, 0)) as held`,
+        [business],
+      );
+      if (held?.held !== true) stop('another scan login operation is still running');
+      await work(tx);
+    });
   } finally {
-    closeSync(fd);
+    await db.close();
   }
 }
 
@@ -136,13 +136,14 @@ async function member(tx, subject) {
   return personId;
 }
 
-async function make() {
+async function make(tx) {
   if (existsSync(env.SCAN_LOGIN_FILE))
     stop('SCAN_LOGIN_FILE exists: remove the last scan login first');
   const email = scanEmail(randomBytes(6).toString('hex'));
   const password = randomBytes(24).toString('base64url');
   const userId = randomUUID();
-  keep(env.SCAN_LOGIN_FILE, JSON.stringify({ email, userId }), 'wx');
+  const record = { email, userId, creation: 'pending' };
+  keep(env.SCAN_LOGIN_FILE, JSON.stringify(record), 'wx');
   const made = await provider('/admin/users', 'POST', {
     id: userId,
     email,
@@ -151,14 +152,8 @@ async function make() {
   });
   if (made.status >= 300 || made.body?.id !== userId)
     stop(`the admin API did not confirm the chosen sign-in (${made.status})`);
-
-  const business = businessId(await businesses());
-  const db = connect(env.DATABASE_URL, { source: 'scan-login' });
-  try {
-    await db.withBusiness(business, (tx) => member(tx, userId));
-  } finally {
-    await db.close();
-  }
+  confirm(env.SCAN_LOGIN_FILE, record);
+  await member(tx, userId);
 
   const publishable = env.SUPABASE_PUBLISHABLE_KEY;
   const signedIn = await provider(
@@ -170,6 +165,7 @@ async function make() {
   const token = signedIn.body?.access_token;
   if (signedIn.status !== 200 || typeof token !== 'string')
     stop(`the scan login did not sign in (${signedIn.status})`);
+  await tx.query('select 1');
   keep(env.SCAN_TOKEN_FILE, token);
   console.log(`scan-login: made ${email}, a member of ${SCAN_BUSINESS}, signed in`);
 }
@@ -255,6 +251,8 @@ async function remove() {
   const found = await provider(`/admin/users/${record.userId}`, 'GET');
   if (found.status !== 200 && found.status !== 404)
     stop(`the admin API did not read the sign-in (${found.status})`);
+  if (found.status === 404 && record.creation === 'pending')
+    stop('account creation is still unconfirmed; the recovery record was kept');
   const providerEmail = found.status === 404 ? undefined : found.body?.email;
   if (found.status === 200 && typeof providerEmail !== 'string')
     stop('the admin API answered for the sign-in with no address; nothing was removed');
@@ -272,6 +270,7 @@ async function remove() {
       ]);
       await endRows(record, providerEmail, await businesses());
       if (providerEmail === undefined) return;
+      if (record.creation === 'pending') confirm(env.SCAN_LOGIN_FILE, record);
       const gone = await provider(`/admin/users/${record.userId}`, 'DELETE');
       if (gone.status >= 300 && gone.status !== 404)
         stop(`the admin API did not delete the sign-in (${gone.status})`);
@@ -285,8 +284,7 @@ async function remove() {
 }
 
 try {
-  if (args[0] === 'make') await make();
-  else await remove();
+  await withLifecycle(args[0] === 'make' ? make : remove);
 } catch (error) {
   // A driver's message can carry an address, so anything not ours is named by kind and code.
   const code = /^[0-9A-Z]{5}$/u.test(error?.code ?? '') ? ` ${error.code}` : '';

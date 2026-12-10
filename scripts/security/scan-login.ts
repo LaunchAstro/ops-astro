@@ -108,6 +108,7 @@ export function scanLoginRefusal(
 export interface LoginRecord {
   readonly email: string;
   readonly userId: string;
+  readonly creation?: 'pending' | 'confirmed';
 }
 
 /** The login file `make` wrote: the address and the sign-in, nothing else read from it. */
@@ -116,12 +117,14 @@ export function loginRecord(text: string): LoginRecord {
   const record = (typeof parsed === 'object' && parsed !== null ? parsed : {}) as Readonly<
     Record<string, unknown>
   >;
-  const { email, userId } = record;
+  const { email, userId, creation } = record;
   if (typeof email !== 'string' || !SCAN_EMAIL.test(email))
     throw new Refusal('the login file names no scan login');
   if (typeof userId !== 'string' || !UUID.test(userId))
     throw new Refusal('the login file names no sign-in');
-  return { email, userId };
+  if (creation !== undefined && creation !== 'pending' && creation !== 'confirmed')
+    throw new Refusal('the login file has an unknown creation state');
+  return { email, userId, ...(creation === undefined ? {} : { creation }) };
 }
 
 /** Check first: the provider's sign-in and the person must be the scan login's own. */
