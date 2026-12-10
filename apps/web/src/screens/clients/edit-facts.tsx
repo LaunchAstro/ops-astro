@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client card's facts edited in place (#2642, MP-7-8; DOCK.md CR-04): the
+// A client card's facts edited in place (MP-7-8; DOCK.md CR-04): the
 // pencil turns every fact into its box where it stands, drawn by its format;
 // Save sends the lines that changed as one `record.update` against the
 // revision the record was read at, so one save is one version, and Cancel

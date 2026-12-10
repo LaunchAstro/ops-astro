@@ -105,11 +105,18 @@ export function nextUp(todos: readonly TodoView[]): TodoView | null {
   return dated.toSorted((a, b) => (a.due ?? '').localeCompare(b.due ?? ''))[0] ?? null;
 }
 
+/** "Thu 30 Jul": the day as the mockup writes it, with no comma after the weekday. */
+function dayOf(day: Date): string {
+  const part = (type: Intl.DateTimeFormatPartTypes): string =>
+    DAY.formatToParts(day).find((each) => each.type === type)?.value ?? '';
+  return `${part('weekday')} ${part('day')} ${part('month')}`;
+}
+
 /** "Send the July report — Thu 30 Jul": the task's title and its due day. */
 export function nextLine(todo: TodoView): string {
   const title = todo.title ?? todo.key;
   const day = new Date(`${(todo.due ?? '').slice(0, 10)}T00:00:00Z`);
-  return Number.isNaN(day.getTime()) ? title : `${title} — ${DAY.format(day)}`;
+  return Number.isNaN(day.getTime()) ? title : `${title} — ${dayOf(day)}`;
 }
 
 /** The distinct industries the book's clients have, A to Z, ignoring case and spaces. */

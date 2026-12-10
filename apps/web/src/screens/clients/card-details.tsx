@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// More details on the client card (#2933; decision roadmap#987): every fact
+// More details on the client card (DOCK.md section 3): every fact
 // without a place of its own on the card, a field the business adds included,
 // folded away until asked for. Each reads by its format with its earlier
 // values where the record keeps them, and while the pencil is on each is its
 // box in place (`edit-facts.tsx`).
 //
 // For a reader holding `billing:manage`, the client's Xero contact id shows
-// here read only; it is pasted and changed where it was before (#2643). Not
+// here read only; it is pasted and changed where it was before. Not
 // showing it to other readers is how the card looks, not who may read it:
 // `record.get` sends it to every internal reader the client is reached by.
 //

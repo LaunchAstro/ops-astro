@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The client card's head (DOCK.md section 3, CR-01 to CR-15; #2933): the
+// The client card's head (DOCK.md section 3, CR-01 to CR-15): the
 // identity row (initials, name, "industry · package" and the pencil), the
 // website chip, three route cards, Next up, and Type, Package, Services and
 // Client since in two pairs, then More details (`card-details.tsx`).

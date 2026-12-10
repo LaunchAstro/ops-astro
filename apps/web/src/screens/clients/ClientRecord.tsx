@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// ONE CLIENT'S CARD, walked into from the Clients panel (#2642, #2933; DOCK.md
-// section 3, CS-7.7). It reads `record.get` and draws the card in the
+// ONE CLIENT'S CARD, walked into from the Clients panel (DOCK.md section 3,
+// CS-7.7). It reads `record.get` and draws the card in the
 // mockup's shape (`client-card.tsx`): the identity row, the website chip, the
 // route cards, Next up and four facts, then More details holding every other
 // field the client type has, in its layout's order, so a field the business
