@@ -10,6 +10,26 @@ interface Props {
   readonly onChanged: () => void;
 }
 
+/** Opens the business-wide controls only when the parent has read management authority. */
+export function ClientTagManagement(props: Props): ReactElement {
+  const [managing, setManaging] = useState(false);
+  return (
+    <>
+      <button
+        type="button"
+        className="btn"
+        data-manage-client-tags
+        aria-expanded={managing}
+        disabled={props.write.busy}
+        onClick={() => setManaging(!managing)}
+      >
+        Manage tags
+      </button>
+      {managing ? <ClientTagManager {...props} /> : null}
+    </>
+  );
+}
+
 /** Renaming keeps every assignment; deletion requires confirmation of the business-wide effect. */
 export function ClientTagManager({ tags, write, onChanged }: Props): ReactElement {
   const [deleting, setDeleting] = useState<Tag | null>(null);

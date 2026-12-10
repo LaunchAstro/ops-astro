@@ -24,7 +24,7 @@ import {
   type KeyboardEvent,
   type ReactElement,
 } from 'react';
-import { ClientTagManager } from './ClientTagManager.tsx';
+import { ClientTagManagement } from './ClientTagManager.tsx';
 import { Chip } from '@launchastro/ui';
 import type {
   ClientTagListResult,
@@ -189,32 +189,10 @@ export function ClientTags(props: ClientTagsProps): ReactElement {
 function EditableTags(props: ClientTagsProps): ReactElement {
   const box = useTagBox(props);
   const { busy, because } = box.write;
-  const [managing, setManaging] = useState(false);
   return (
     <section className="tf__tags" aria-label="Tags" data-client-tags>
       <h3 className="card__title">Tags</h3>
-      <div className="tf__row">
-        <input
-          id="client-tag-input"
-          className="input"
-          role="combobox"
-          aria-label="Add a tag"
-          aria-expanded={box.menu.rows.length > 0}
-          aria-controls="client-tag-menu"
-          aria-autocomplete="list"
-          placeholder={props.tags.length === 0 ? 'Add a tag…' : 'Add another…'}
-          disabled={busy}
-          value={box.typed}
-          onFocus={box.show}
-          onBlur={box.menu.close}
-          onChange={(event) => {
-            box.type(event.target.value);
-            box.show();
-          }}
-          onKeyDown={(event) => onMenuKey(event, box.menu)}
-        />
-        <TagMenu {...box.menu} />
-      </div>
+      <TagPicker box={box} empty={props.tags.length === 0} />
       <div className="tf__tag-chips">
         {props.tags.map((tag) => (
           <Chip
@@ -228,25 +206,11 @@ function EditableTags(props: ClientTagsProps): ReactElement {
         ))}
       </div>
       {box.business.canManage ? (
-        <>
-          <button
-            type="button"
-            className="btn"
-            data-manage-client-tags
-            aria-expanded={managing}
-            disabled={busy}
-            onClick={() => setManaging(!managing)}
-          >
-            Manage tags
-          </button>
-          {managing ? (
-            <ClientTagManager
-              tags={box.business.tags ?? []}
-              write={box.write}
-              onChanged={box.changed}
-            />
-          ) : null}
-        </>
+        <ClientTagManagement
+          tags={box.business.tags ?? []}
+          write={box.write}
+          onChanged={box.changed}
+        />
       ) : null}
       {because === null ? null : (
         <p className="field__error" role="alert">
@@ -279,5 +243,39 @@ function TagMenu(props: Menu): ReactElement | null {
         </li>
       ))}
     </ul>
+  );
+}
+
+/** The type-ahead input and matching choices share one keyboard interaction. */
+function TagPicker({
+  box,
+  empty,
+}: {
+  readonly box: ReturnType<typeof useTagBox>;
+  readonly empty: boolean;
+}): ReactElement {
+  return (
+    <div className="tf__row">
+      <input
+        id="client-tag-input"
+        className="input"
+        role="combobox"
+        aria-label="Add a tag"
+        aria-expanded={box.menu.rows.length > 0}
+        aria-controls="client-tag-menu"
+        aria-autocomplete="list"
+        placeholder={empty ? 'Add a tag…' : 'Add another…'}
+        disabled={box.write.busy}
+        value={box.typed}
+        onFocus={box.show}
+        onBlur={box.menu.close}
+        onChange={(event) => {
+          box.type(event.target.value);
+          box.show();
+        }}
+        onKeyDown={(event) => onMenuKey(event, box.menu)}
+      />
+      <TagMenu {...box.menu} />
+    </div>
   );
 }

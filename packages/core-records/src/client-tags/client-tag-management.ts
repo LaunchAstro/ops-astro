@@ -39,22 +39,8 @@ export async function changeClientTag(tx: TenantQuery, change: ChangeTag): Promi
         ['Read the tag list again before changing this tag.'],
       ),
     };
-  if (change.name !== null) {
-    const duplicate = await tx.query(
-      `select 1 from public.records where business_id = $1 and record_type_id = $2
-        and id <> $3::uuid and deleted_at is null and lower(btrim(data->>'name')) = lower($4)`,
-      [tx.businessId, typeId, change.tagId, change.name],
-    );
-    if (duplicate.length > 0)
-      return {
-        ok: false,
-        refusal: refuseCommand(
-          'FIELD_VALUE_INVALID',
-          ['name'],
-          ['This business already has a client tag with that name.'],
-        ),
-      };
-  }
+  const duplicate = await duplicateName(tx, typeId, change);
+  if (duplicate !== undefined) return { ok: false, refusal: duplicate };
   const clients = await tx.query<{ readonly id: string }>(
     `select from_record_id::text as id from public.live_record_links
       where business_id = $1 and link_type = 'tag' and to_record_id = $2::uuid order by from_record_id`,
@@ -80,4 +66,25 @@ export async function changeClientTag(tx: TenantQuery, change: ChangeTag): Promi
     newRevision: written.revision,
     clientRecordIds: clients.map((client) => client.id),
   };
+}
+
+/** The type lock prevents a concurrent rename or mint from taking this name. */
+async function duplicateName(
+  tx: TenantQuery,
+  typeId: string,
+  change: ChangeTag,
+): Promise<CommandRefusal | undefined> {
+  if (change.name === null) return undefined;
+  const duplicate = await tx.query(
+    `select 1 from public.records where business_id = $1 and record_type_id = $2
+      and id <> $3::uuid and deleted_at is null and lower(btrim(data->>'name')) = lower($4)`,
+    [tx.businessId, typeId, change.tagId, change.name],
+  );
+  return duplicate.length === 0
+    ? undefined
+    : refuseCommand(
+        'FIELD_VALUE_INVALID',
+        ['name'],
+        ['This business already has a client tag with that name.'],
+      );
 }
