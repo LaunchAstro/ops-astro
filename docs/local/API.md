@@ -893,7 +893,7 @@ every other refusal here and with every success.
 A field the definitions table would refuse is `PRESET_FIELD_INVALID` 422
 naming its keys: a key outside lowercase letters, digits and underscores, a
 blank label, a searchable field that is not text, or an owning operation not
-named as `collection.action`.
+named as `collection.action`, or one that names no write in the command catalogue.
 
 The two settings commands take an optional `expectedRevision`, which migration
 `0020_business_settings_revision.sql` made possible. `business_settings` now
@@ -3321,6 +3321,9 @@ dismissed without an audit event (CS-2.8, MP-2-11a, MP-2-11). A successful
 `preference.save`, `preference.read` or `preference.dismiss_tip` writes none,
 and a refused one is audited like any other. The surface row's `audited: false`
 says so; nothing else skips the chain.
+A preference value containing a NUL or an unpaired surrogate, including in a nested
+key, is refused `FIELD_VALUE_INVALID` naming `value` before it reaches storage.
+Availability reasons refuse the same characters, naming `reason`.
 
 **The layout is four keys of the one store** (MP-2-3, MP-3-2, MP-3-3):
 `rail.width`, `dock.width` and `dock.sheetHeight` take a whole number of pixels
