@@ -128,8 +128,9 @@ it.skipIf(serverUrl === undefined)(
     try {
       await waiterOf(world.db, held);
       await world.db.admin.execute(
-        'update public.records set deleted_at = clock_timestamp() where business_id = $1 and id = $2',
-        [world.alpha, subject.id],
+        `update public.records set deleted_at = clock_timestamp(), deleted_by_actor_id = $3,
+           trash_batch_id = $4 where business_id = $1 and id = $2`,
+        [world.alpha, subject.id, world.ada.actorId, randomUUID()],
       );
     } finally {
       await held.letGo();
