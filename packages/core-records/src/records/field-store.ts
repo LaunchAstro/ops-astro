@@ -39,11 +39,19 @@ export async function readFieldDefinitions(
   tx: TenantQuery,
   recordTypeId: string,
 ): Promise<readonly FieldDefinition[]> {
+  // `kind`, `position` and `tracked` arrive with migration 20261210042244. They
+  // are read from the row's own JSON rather than by name, so a schema from
+  // before it answers null, null and false, which is what they mean there,
+  // instead of refusing the read: upgrade suites set up an earlier schema with
+  // today's commands, and those commands read field definitions.
   const rows = await tx.query<FieldRow>(
     `select id, record_type_id, key, value_type, slot, write_mode, owning_operation,
             escalating_operation, visibility_class, searchable, unique_value, origin,
-            kind, position, tracked, deactivated_at
-       from field_defs
+            to_jsonb(f) ->> 'kind' as kind,
+            (to_jsonb(f) ->> 'position')::integer as position,
+            coalesce((to_jsonb(f) ->> 'tracked')::boolean, false) as tracked,
+            deactivated_at
+       from field_defs f
       where business_id = $1 and record_type_id = $2
       order by key`,
     [tx.businessId, recordTypeId],
