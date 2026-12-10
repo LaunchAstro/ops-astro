@@ -5,6 +5,8 @@ import { storedDigestOf } from '../../packages/core-records/src/review/storage.t
 import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import type { Caller } from './cast.ts';
+import type { World } from './world.ts';
+import { grantTo, type Member } from '../commands/fixture.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 import { madeClient } from './role-case-access-bodies.ts';
 import { MEDIA_STORE } from './media-envelope.ts';
@@ -28,6 +30,15 @@ export const REFERENCE_NAMES: ReadonlySet<string> = new Set([
   'reference.upload_complete',
   'reference.annotate',
 ]);
+
+/** Only the setup maker gains this grant; the external caller retains its read share alone. */
+export async function grantReferenceMaker(
+  world: Pick<World, 'db' | 'alpha' | 'ada'>,
+): Promise<void> {
+  await world.db.app.withBusiness(world.alpha, (tx) =>
+    grantTo(tx, world.ada as Member, 'write', undefined, false, 'questionnaire'),
+  );
+}
 
 export async function referencePositiveBody(
   name: CommandName,
