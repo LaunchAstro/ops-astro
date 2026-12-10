@@ -22,7 +22,7 @@ import {
   databaseUrlFromEnvironment,
   type FreshDatabase,
 } from '../support/fresh-database.ts';
-import { hold, waitingOn } from '../support/lock-waits.ts';
+import { hold, waiterOf } from '../support/lock-wait-race.ts';
 import { enrol, grantTo, installSpine, WHOLE_BUSINESS, type Member } from './fixture.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -114,13 +114,13 @@ async function waitingOnTheChain(
 ): Promise<CommandResult | ReadResult> {
   const writer = connect(db.appUrl);
   try {
-    const chain = await hold(db.appUrl, alpha, async (tx) => {
-      await tx.query('select pg_advisory_xact_lock(hashtextextended($1::text, 0))', [alpha]);
+    const chain = await hold(db, async (execute) => {
+      await execute('select pg_advisory_xact_lock(hashtextextended($1::text, 0))', [alpha]);
     });
     let writing: Promise<CommandResult | ReadResult> | undefined;
     try {
       writing = write(writer);
-      await waitingOn(db.admin, 'advisory', 'audit_events');
+      await waiterOf(db, chain);
       await expired();
     } finally {
       await chain.letGo();

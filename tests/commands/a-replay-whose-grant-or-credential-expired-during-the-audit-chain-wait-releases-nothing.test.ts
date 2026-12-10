@@ -3,10 +3,10 @@
 //
 // A replay is a call, so its stored success goes out only to a caller the door
 // would let in now, judged after the replay's last wait (#2307). A fixture
-// holds the business's audit-chain lock, so the replay's `replayed` audit
-// insert waits on it; while it waits, the grant, credential, delegation or
+// holds the business's audit-chain lock, so the replay's final judgement or
+// audit insert waits on it; while it waits, the grant, credential, delegation or
 // lease the caller stands on expires; then the fixture lets go. The replay is refused
-// as a fresh call would be, the `replayed` event is taken back, and the
+// as a fresh call would be, no `replayed` event remains, and the
 // operation and its record are as the first call left them.
 
 import { randomUUID } from 'node:crypto';

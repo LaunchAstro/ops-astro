@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // An agent's Docs read (#2522) replayed under one operation id is served again, and judged by
-// that serve once more after the replay's `replayed` audit event, whose wait on the business's
-// audit chain is its last. The person's business-scope docs:read can run out in that wait while
+// that serve after acquiring the business's audit-chain lock. The person's business-scope
+// docs:read can run out in that wait while
 // a read on the task alone still stands: the replay is refused SCOPE_NOT_GRANTED and names no
 // folder, page or title. The fixture holds the chain until the grant has expired.
 
