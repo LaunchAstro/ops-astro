@@ -2,7 +2,7 @@
 //
 // Each answer saves on its own through `questionnaire.answer` once the person has paused for
 // 650 ms. Until it lands the value is kept in memory and, where available, tab storage:
-// a failed save keeps the newest value. the question says so, and the save of the newest edit clears it once it lands; an
+// a failed save keeps the newest value and says so. The newest successful save clears it; an
 // older save, landed or lost, says nothing. One question's saves go one after another, the
 // latest value last; different questions save side by side. `flush`
 // sends every waiting save at once and waits for all of them: the screen calls it before a
@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { VoiceAnswer } from '../../../../../packages/core-records/src/voice/rules.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
-import { draftStore, type Drafts } from './drafts.ts';
+import { draftStore, type Drafts, type DraftStore } from './drafts.ts';
 import { VoiceSaveQueue, type Save } from './save-queue.ts';
 import { registerPendingWrites } from '../../session/pending-writes.ts';
 import { sessionGeneration } from '../../session/token.ts';
@@ -47,13 +47,32 @@ interface Options {
 const without = (map: ReadonlyMap<string, string>, code: string): ReadonlyMap<string, string> =>
   new Map([...map].filter(([held]) => held !== code));
 
-export function useVoiceSaves(options: Options): VoiceSaves {
-  const { client, clientId, version, storage, enabled } = options;
+function useQueue(options: Options, store: DraftStore, save: Save): VoiceSaveQueue {
+  const { client, clientId, version } = options;
+  const queue = useMemo(() => new VoiceSaveQueue(save, store.current), [store, clientId, version]);
+  queue.save = save;
+  useEffect(() => {
+    queue.active = true;
+    return () => {
+      queue.active = false;
+      queue.stop();
+    };
+  }, [queue]);
+  useEffect(() => registerPendingWrites(client, () => queue.capture()), [client, queue]);
+  return queue;
+}
+
+function useDraftStore({ storage, client }: Options): DraftStore {
   const generation = sessionGeneration();
-  const store = useMemo(
+  return useMemo(
     () => draftStore(storage, client.businessKey),
     [storage, client.businessKey, generation],
   );
+}
+
+export function useVoiceSaves(options: Options): VoiceSaves {
+  const { client, clientId, version, enabled } = options;
+  const store = useDraftStore(options);
   const [drafts, setDrafts] = useState<Drafts>(() => store.of(clientId));
   const [failed, setFailed] = useState<ReadonlyMap<string, string>>(
     () => new Map(Object.keys(store.of(clientId)).map((code) => [code, KEPT_IN_BROWSER])),
@@ -78,16 +97,7 @@ export function useVoiceSaves(options: Options): VoiceSaves {
     },
     [client, clientId, version, store],
   );
-  const queue = useMemo(() => new VoiceSaveQueue(save, store.current), [store, clientId, version]);
-  queue.save = save;
-  useEffect(() => {
-    queue.active = true;
-    return () => {
-      queue.active = false;
-      queue.stop();
-    };
-  }, [queue]);
-  useEffect(() => registerPendingWrites(client, () => queue.capture()), [client, queue]);
+  const queue = useQueue(options, store, save);
   const edit = useCallback(
     (code: string, answer: VoiceAnswer): void => {
       if (!enabled || !store.current()) return;
