@@ -35,3 +35,28 @@ it.each([
   ).toEqual({ ok: false, fault: 'unsent' });
   expect(paths).toEqual(failure === 'bad-factor' ? [] : ['/factors/factor-one/challenge']);
 });
+
+it.each([
+  ['refused', 'refused'],
+  ['slow', 'slow'],
+  ['unreachable', 'unreachable'],
+  ['malformed', 'malformed'],
+] as const)('a %s verification answer stays counted after dispatch', async (failure, fault) => {
+  const paths: string[] = [];
+  const provider = createGoTrueFactors({
+    baseUrl: 'http://provider.invalid',
+    fetch: async (input) => {
+      const path = new URL(String(input)).pathname;
+      paths.push(path);
+      if (path.endsWith('/challenge')) return Response.json({ id: 'challenge-one' });
+      if (failure === 'slow') throw new DOMException('synthetic timeout', 'TimeoutError');
+      if (failure === 'unreachable') throw new Error('synthetic transport failure');
+      return failure === 'refused' ? Response.json({}, { status: 429 }) : new Response('not json');
+    },
+  });
+  expect(await provider.verify('synthetic-bearer', 'factor-one', '123456')).toEqual({
+    ok: false,
+    fault,
+  });
+  expect(paths).toEqual(['/factors/factor-one/challenge', '/factors/factor-one/verify']);
+});

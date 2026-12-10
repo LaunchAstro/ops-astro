@@ -6,7 +6,7 @@
 // counting, even when the session that sent it ended while it waited. A code
 // the provider's verify step refused still counts.
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createGoTrueFactors } from '../../apps/api/auth/factors.ts';
 import {
@@ -18,7 +18,7 @@ import {
   recordFactorVerified,
 } from '../../packages/core-records/src/identity/second-factor.ts';
 import { endOwnSession } from '../../packages/core-records/src/identity/sessions.ts';
-import type { BusinessId } from '../../packages/core-records/src/tenancy/database.ts';
+import type { BusinessId, Database } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   createFreshDatabase,
   databaseUrlFromEnvironment,
@@ -212,5 +212,47 @@ it.skipIf(!live).each(['refused', 'lost'] as const)(
     }
     const locked = await verifySecondFactor(callerIn(bravo, subject), { code: '123456' }, provider);
     expect(locked).toMatchObject({ code: 'SECOND_FACTOR_LOCKED' });
+  },
+);
+
+it.skipIf(!live)(
+  'a failed unsent settlement keeps its reservation and the refused audit event',
+  async () => {
+    const subject = `unsent-${randomUUID()}`;
+    await member(bravo, subject, `factor-${randomUUID()}`);
+    const caller = callerIn(bravo, subject);
+    let transactions = 0;
+    const database: Database = {
+      ...db.app,
+      async withBusiness(business, run, transaction) {
+        transactions += 1;
+        if (transactions === 3) throw new Error('synthetic settlement outage');
+        return await db.app.withBusiness(business, run, transaction);
+      },
+    };
+    const provider = createGoTrueFactors({
+      baseUrl: 'http://provider.invalid',
+      fetch: async () => tooMany(),
+    });
+    await expect(
+      verifySecondFactor({ ...caller, database }, { code: '123456' }, provider),
+    ).rejects.toThrow('synthetic settlement outage');
+    const digest = createHash('sha256').update(subject).digest('hex');
+    const rows = await db.app.withBusiness(bravo, (tx) =>
+      tx.query<{ state: string }>(
+        'select state from ops.second_factor_codes where subject_digest = $1',
+        [digest],
+      ),
+    );
+    expect(rows).toEqual([{ state: 'sent' }]);
+    const audits = await db.app.withBusiness(bravo, (tx) =>
+      tx.query<{ refusal_code: string }>(
+        `select refusal_code from public.audit_events where business_id = $1
+      and command = 'account.factor_verify' and operation_id in
+      (select attempt::text from ops.second_factor_codes where subject_digest = $2)`,
+        [bravo, digest],
+      ),
+    );
+    expect(audits).toEqual([{ refusal_code: 'PROVIDER_ANSWER_INVALID' }]);
   },
 );
