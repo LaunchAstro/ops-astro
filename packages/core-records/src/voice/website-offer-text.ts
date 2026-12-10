@@ -56,33 +56,40 @@ export function rowsOf(question: VoiceQuestion, main: VoiceAnswer['main']): read
 export const wholeRow = (row: Row): string =>
   row['*'] ?? Object.values(row).filter(Boolean).join(', ');
 
-/** Any answer part as one piece of text: options as their text, rows one per line. */
+/**
+ * Any answer part as one piece of text: options as their text, rows one per line. `asSaved`
+ * keeps what the client typed exactly as saved, its ends untrimmed, for a reader that measures it.
+ */
 export function textOf(
   definition: VoiceDefinition,
   answers: VoiceAnswers,
   question: VoiceQuestion,
   part: string,
+  asSaved = false,
 ): string {
+  const ends = (text: string): string => (asSaved ? text : text.trim());
   const answer = answerOf(answers, question.code);
   if (answer === undefined) return '';
   if (part === 'followup') {
     // A kept follow-up under a changed answer ("No" after "Yes, the ABN is ...") is stale.
     if (!followupShows(definition, answers, question.code)) return '';
-    if (question.control.kind !== 'website-words') return answer.followup.trim();
-    return /^Page URL: ([^\n]*)\n/u.exec(answer.followup)?.[1]?.trim() ?? '';
+    if (question.control.kind !== 'website-words') return ends(answer.followup);
+    return ends(/^Page URL: ([^\n]*)\n/u.exec(answer.followup)?.[1] ?? '');
   }
   if (question.control.kind === 'repeatable-fields')
-    return rowsOf(question, answer.main)
-      .map((row) => wholeRow(row))
-      .filter(Boolean)
-      .join('\n');
+    return asSaved
+      ? listed(answer.main).join('\n')
+      : rowsOf(question, answer.main)
+          .map((row) => wholeRow(row))
+          .filter(Boolean)
+          .join('\n');
   const values = listed(answer.main);
   if (question.kind === 'pick' || question.kind === 'tick')
     return values
       .map((code) => question.options.find((option) => option.code === code)?.text)
       .filter(Boolean)
       .join(', ');
-  return values.map((value) => value.trim()).join('\n');
+  return values.map((value) => ends(value)).join('\n');
 }
 
 export function abnDigits(text: string): string {

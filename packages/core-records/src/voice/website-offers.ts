@@ -61,11 +61,11 @@ function addressRows(entry: WebsitePrefill, target: WebsiteQuestion, source: Sou
   const { question } = source;
   const answer = answerOf(source.answers, question.code);
   const inRows = question.control.kind === 'repeatable-fields' || Array.isArray(answer?.main);
-  // Each row as saved, ends and all: it is measured before its ends are trimmed below.
-  const saved = inRows ? listed(answer?.main) : [];
-  const entries = inRows
-    ? rowsOf(question, answer?.main ?? '').map((row) => wholeRow(row))
-    : textOf(source.definition, source.answers, question, source.part).split('\n');
+  // Each row, or each line of a text, as saved, ends and all: measured before it is trimmed below.
+  const saved = inRows
+    ? listed(answer?.main)
+    : textOf(source.definition, source.answers, question, source.part, true).split('\n');
+  const entries = inRows ? rowsOf(question, answer?.main ?? '').map((row) => wholeRow(row)) : saved;
   const fields = fieldsOf(target);
   const map = entry.map ?? {};
   const rows: string[] = [];
