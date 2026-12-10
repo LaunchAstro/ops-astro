@@ -58,7 +58,7 @@ export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactEleme
           ) : null}
         </div>
       ) : null}
-      {filledFrom !== null ? (
+      {filledFrom === null ? null : (
         <p className="field__hint">
           Filled from your{' '}
           {filledFrom
@@ -66,7 +66,7 @@ export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactEleme
             .join(' and ')}{' '}
           {filledFrom.length === 1 ? 'answer' : 'answers'}.
         </p>
-      ) : null}
+      )}
       <QuestionCard
         {...props}
         onChange={(answer) => {
