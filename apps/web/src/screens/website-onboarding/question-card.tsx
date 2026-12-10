@@ -3,7 +3,7 @@
 // Website questions use the shared questionnaire cards, with immediate link feedback and the
 // released style examples. Show rules and fallback visibility stay in the shared rules module.
 
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
 import { Button } from '@launchastro/ui';
 import type {
   WebsiteDefinition,
@@ -19,17 +19,19 @@ import { StyleExamples } from './style-examples.tsx';
 
 export interface WebsiteQuestionCardProps extends Omit<
   QuestionCardProps,
-  'definition' | 'question'
+  'definition' | 'question' | 'onChange'
 > {
   readonly definition: WebsiteDefinition;
   readonly question: WebsiteQuestion;
   readonly offer?: WebsiteOffer;
+  readonly filledFrom?: WebsiteOffer['from'];
+  readonly onChange: (answer: WebsiteOffer['value'], from?: WebsiteOffer['from']) => void;
 }
 
 // oxlint-disable-next-line max-lines-per-function -- the shared card plus its offer and immediate link feedback
 export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactElement {
   const { question, answers } = props;
-  const [filledFrom, setFilledFrom] = useState<WebsiteOffer['from'] | null>(null);
+  const filledFrom = props.filledFrom;
   const offer = props.offer;
   const offered =
     offer !== undefined && offer.code === question.code && !websiteAnswered(answers[question.code]);
@@ -49,8 +51,7 @@ export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactEleme
               disabled={props.disabled}
               onClick={() => {
                 if (props.disabled) return;
-                setFilledFrom(offer.from);
-                props.onChange(offer.value);
+                props.onChange(offer.value, offer.from);
               }}
             >
               Use this
@@ -58,7 +59,7 @@ export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactEleme
           ) : null}
         </div>
       ) : null}
-      {filledFrom === null ? null : (
+      {filledFrom === undefined ? null : (
         <p className="field__hint">
           Filled from your{' '}
           {filledFrom
@@ -67,13 +68,7 @@ export function WebsiteQuestionCard(props: WebsiteQuestionCardProps): ReactEleme
           {filledFrom.length === 1 ? 'answer' : 'answers'}.
         </p>
       )}
-      <QuestionCard
-        {...props}
-        onChange={(answer) => {
-          setFilledFrom(null);
-          props.onChange(answer);
-        }}
-      />
+      <QuestionCard {...props} />
       {invalid ? (
         <p className="field__error" role="alert">
           Use a Google Drive, Dropbox, OneDrive or SharePoint link.

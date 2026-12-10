@@ -2,7 +2,7 @@
 //
 // The website questionnaire's section navigation and answer form.
 
-import { useState, type ReactElement } from 'react';
+import { useMemo, useState, type ReactElement } from 'react';
 import { Banner } from '@launchastro/ui';
 import { WEBSITE_V1 } from '../../../../../packages/core-records/src/voice/website-definition.ts';
 import type { VoiceAnswers } from '../../../../../packages/core-records/src/voice/rules.ts';
@@ -13,6 +13,7 @@ import { WebsiteSectionPage } from './section-page.tsx';
 import { useWebsiteSaves } from './use-website-saves.ts';
 import { useWebsiteOwner } from './use-website-owner.ts';
 import { useWebsiteActions } from './use-website-actions.ts';
+import { matchingSources, websiteSources } from './accepted-sources.ts';
 
 export interface WebsiteFormProps {
   readonly client: OperationsClient;
@@ -58,6 +59,11 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
     enabled: writable,
   });
   const [edits, setEdits] = useState<VoiceAnswers>({});
+  const sources = useMemo(
+    () => websiteSources(props.storage, client.businessKey, clientId, questionnaire.version),
+    [props.storage, client, clientId, questionnaire.version],
+  );
+  const [accepted, setAccepted] = useState(sources.read);
   const answers = { ...questionnaire.answers, ...saves.drafts, ...edits };
   const [open, setOpen] = useState<number | null>(null);
   const actions = useWebsiteActions({
@@ -98,12 +104,14 @@ function WebsiteAnswering(props: WebsiteFormProps): ReactElement {
           section={section}
           answers={answers}
           offers={questionnaire.offers}
+          filledFrom={matchingSources(accepted, answers)}
           disabled={!writable || actions.busy}
           busy={actions.busy}
           saves={saves}
           go={go}
-          onAnswer={(code, answer) => {
+          onAnswer={(code, answer, from) => {
             if (!writable || !current()) return;
+            setAccepted(sources.change(code, answer, from));
             setEdits((now) => ({ ...now, [code]: answer }));
             saves.edit(code, answer);
           }}

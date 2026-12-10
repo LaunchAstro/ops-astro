@@ -11,6 +11,7 @@ import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-defini
 import { websiteQuestionShows } from '../../packages/core-records/src/voice/website-rules.ts';
 import type { VoiceAnswers } from '../../packages/core-records/src/voice/rules.ts';
 import { WebsiteQuestionCard } from '../../apps/web/src/screens/website-onboarding/question-card.tsx';
+import type { WebsiteOffer } from '../../apps/web/src/screens/website-onboarding/model.ts';
 import { mount } from '../surfaces/mount.tsx';
 
 function Cards(props: {
@@ -19,6 +20,7 @@ function Cards(props: {
   readonly offer?: boolean;
 }): ReactElement {
   const [answers, setAnswers] = useState<VoiceAnswers>({});
+  const [sources, setSources] = useState<Readonly<Record<string, WebsiteOffer['from']>>>({});
   return (
     <>
       {WEBSITE_V1.questions
@@ -32,6 +34,9 @@ function Cards(props: {
             definition={WEBSITE_V1}
             question={question}
             answers={answers}
+            {...(sources[question.code] === undefined
+              ? {}
+              : { filledFrom: sources[question.code] })}
             {...(props.offer
               ? {
                   offer: {
@@ -45,7 +50,13 @@ function Cards(props: {
             disabled={props.disabled === true}
             failure={undefined}
             onRetry={() => {}}
-            onChange={(answer) => setAnswers((now) => ({ ...now, [question.code]: answer }))}
+            onChange={(answer, from) => {
+              setAnswers((now) => ({ ...now, [question.code]: answer }));
+              setSources((now) => {
+                const { [question.code]: _gone, ...others } = now;
+                return from === undefined ? others : { ...others, [question.code]: from };
+              });
+            }}
           />
         ))}
     </>

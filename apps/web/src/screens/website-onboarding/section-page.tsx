@@ -23,10 +23,11 @@ interface SectionProps {
   readonly section: WebsiteSection;
   readonly answers: VoiceAnswers;
   readonly offers: Readonly<Record<string, WebsiteOffer>>;
+  readonly filledFrom: Readonly<Record<string, WebsiteOffer['from']>>;
   readonly disabled: boolean;
   readonly busy: boolean;
   readonly saves: WebsiteSaves;
-  readonly onAnswer: (code: string, value: VoiceAnswer) => void;
+  readonly onAnswer: (code: string, value: VoiceAnswer, from?: WebsiteOffer['from']) => void;
   readonly go: (index: number | null) => void;
 }
 function Questions(props: SectionProps): ReactElement {
@@ -37,6 +38,7 @@ function Questions(props: SectionProps): ReactElement {
         if (question === undefined || !websiteQuestionShows(WEBSITE_V1, props.answers, code))
           return [];
         const offer = props.offers[code];
+        const filledFrom = props.filledFrom[code];
         return [
           <WebsiteQuestionCard
             key={code}
@@ -46,7 +48,8 @@ function Questions(props: SectionProps): ReactElement {
             disabled={props.disabled}
             failure={props.saves.failed.get(code)}
             {...(offer === undefined ? {} : { offer })}
-            onChange={(answer) => props.onAnswer(code, answer)}
+            {...(filledFrom === undefined ? {} : { filledFrom })}
+            onChange={(answer, from) => props.onAnswer(code, answer, from)}
             onRetry={() => props.saves.retry(code)}
           />,
         ];
