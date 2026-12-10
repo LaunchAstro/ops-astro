@@ -72,15 +72,18 @@ export function App(props: AppProps): ReactElement {
   // whole action, not only the storage clear, is gated on it still being the
   // one in hand. Identity is the test: `setSession` is the only way a session
   // gets here, and every sign-in mints a new object.
-  const endedRef = useRef<(from: Session, refusal: WireRefusal) => void>(() => {});
+  const endedRef = useRef<(from: Session, refusal: WireRefusal, renewed?: true) => void>(() => {});
   const hereRef = useRef(here);
   hereRef.current = here;
   const sessionRef = useRef(session);
   sessionRef.current = session;
-  endedRef.current = (from, refusal) => {
+  endedRef.current = (from, refusal, renewed) => {
     if (sessionRef.current !== from) return;
-    // A renewable sign-in's expiry is its idle end: the person's drafts stay in the tab for them.
-    const idle = from.renewable === true && refusal.code === 'AUTH_SESSION_EXPIRED';
+    const expired = from.renewable === true && refusal.code === 'AUTH_SESSION_EXPIRED';
+    // A renewable token runs out every hour: its keeper renews first, and only its refusal ends.
+    if (expired && renewed === undefined && renewing.refused(from)) return;
+    // Refused by the renewal itself, that is the idle end: the drafts stay in the tab.
+    const idle = expired && renewed === true;
     props.sessions.end({
       address: hereRef.current,
       businessKey: from.businessKey,
@@ -140,9 +143,10 @@ export function App(props: AppProps): ReactElement {
   const kept = { session, sessionRef, setSession };
   const { stepUp, signInAgain } = useStepUps(props, kept, client, route);
   // A renewable sign-in is renewed while used, warned before its idle end, and ended by the server.
-  const idleWarning = useRenewal(session, props, (from, refusal) => {
-    endedRef.current(from, refusal);
+  const renewing = useRenewal(session, props, (from, refusal) => {
+    endedRef.current(from, refusal, true);
   });
+  const { idleWarning } = renewing;
 
   const personName = usePersonName(client, team, props.storage);
   const onSwitch = (businessKey: string, address: string): void => {

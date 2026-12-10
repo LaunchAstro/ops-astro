@@ -16,6 +16,9 @@
 //   input in another tab of the same sign-in keeps this one, and only a refusal
 //   ends the tab's session. A server that does not answer ends nothing: the
 //   keeper asks again in 30 seconds.
+// - **A call refused as expired** (the token ran out while the tab slept, or
+//   through a renewal outage) is handed here too: the keeper renews at once,
+//   and the tab ends only if the renewal says the session ended.
 //
 // Times are the page's clock (`Date.now()`), the server's ends moved by its
 // `Date` (`renewal-calls.ts`). The keeper holds one timer and one call at a
@@ -72,6 +75,11 @@ export class IdleKeeper {
     clearTimeout(this.#timer);
     if (this.#warning) this.#hooks.onWarning(null);
     this.#warning = false;
+  }
+
+  /** A call the server refused as expired: renew now; only the renewal's refusal ends the tab. */
+  refused(): void {
+    void this.#ask();
   }
 
   /** A key or the mouse: reported at once while the warning shows, else at most every 10 minutes. */
