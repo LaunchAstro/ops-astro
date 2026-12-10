@@ -103,8 +103,7 @@ export async function moveDocsFolder(
     readonly parent_id: string | null;
     readonly client_id: string | null;
   }>(
-    `select id, parent_id, client_id from public.docs_folders
-      where business_id = $1 order by id for update`,
+    'select id, parent_id, client_id from public.docs_folders where business_id = $1 order by id for update',
     [tx.businessId],
   );
   const parents = new Map(rows.map((row) => [row.id, row.parent_id]));
