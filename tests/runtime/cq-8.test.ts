@@ -129,6 +129,9 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // its grant and page-read re-asks come after every wait.
   'packages/core-commands/src/commands/conversation-context.ts',
   'packages/core-commands/src/commands/conversation-lifecycle.ts',
+  // #2412: replay holds the audit key after access and the credential row,
+  // before session-ending keys and the current scope and expiry checks.
+  'packages/core-commands/src/commands/credential-write.ts',
   // #932: the operation identity's key, first in every identified call.
   'packages/core-commands/src/commands/envelope.ts',
   // C80 (#1002 F3-F6): a correction write takes the audit chain's key after
