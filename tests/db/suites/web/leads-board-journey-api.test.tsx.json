@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The mounted Leads and Clients routes create and convert the same client through the real API and card editor, preserving every other fact."
+}

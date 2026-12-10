@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// A route walk against the real API. Every client name is made up.
+import { useState, type ReactElement } from 'react';
+import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { SCREENS } from '../../apps/web/src/screen-registry.tsx';
+import { harness } from '../authority/c32-clients-world.ts';
+
+export interface LeadCall {
+  readonly path: string;
+  readonly body: Readonly<Record<string, unknown>>;
+}
+
+export function leadBoardApi() {
+  const calls: LeadCall[] = [];
+  const client = new OperationsClient({
+    origin: 'http://api.test',
+    businessKey: 'alpha',
+    signedIn: true,
+    fetch: async (input, init) => {
+      const path = new URL(String(input)).pathname;
+      const body = JSON.parse(String(init?.body ?? '{}')) as LeadCall['body'];
+      calls.push({ path, body });
+      const headers = new Headers(init?.headers);
+      headers.set('authorization', `Bearer ${harness.world.ada.token}`);
+      return await harness.world.api.fetch(new Request(String(input), { ...init, headers }));
+    },
+  });
+  return { client, calls };
+}
+
+/** The screen registry's real page/card fallback, with the address changed by its own links. */
+export function LeadBoardWalk({ client }: { readonly client: OperationsClient }): ReactElement {
+  const [address, navigate] = useState('/clients/#leads');
+  return SCREENS['agency:clients']({
+    client,
+    grantKey: 'alpha:ada',
+    params: {},
+    notice: null,
+    storage: null,
+    address,
+    navigate,
+  });
+}
