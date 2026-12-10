@@ -92,6 +92,11 @@ export interface ClientOptions {
   readonly businessKey: string;
   /** Signed in: the credential is the session cookie, which no script reads. */
   readonly signedIn: boolean;
+  /**
+   * Already answered as standing here: a client's login, whose one business the server named at
+   * sign-in. Its first `AUTH_NO_MEMBERSHIP` is standing lost, and ends the session.
+   */
+  readonly admitted?: boolean;
   /** The id of this tab's sign-in: the API reads that session's cookie only. */
   readonly sessionId?: string;
   /** Injected so a test can drive the client without a network or a global. */
@@ -123,6 +128,7 @@ export class OperationsClient {
 
   constructor(options: ClientOptions) {
     this.#options = options;
+    this.#answered = options.admitted === true;
   }
 
   /** The business this client speaks to. Fixed at construction, as the path is. */

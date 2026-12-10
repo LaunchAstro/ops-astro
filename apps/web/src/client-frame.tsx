@@ -9,7 +9,7 @@ import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import type { SessionPortal } from '../../../packages/core-wire/src/index.ts';
 import { FaceProvider } from './face.tsx';
 import type { HeldKeys } from './data/held-keys.ts';
-import type { ClientAccess } from './manifest.ts';
+import { NO_CLIENT_GRANTS, type ClientAccess } from './manifest.ts';
 import { ClientRefused, clientFrameAt, frameAt, type FrameAt } from './route-views.tsx';
 import { pathTo } from './routes.ts';
 import type { Session } from './session/token.ts';
@@ -35,11 +35,11 @@ export const clientHomeOf = (session: Session | null): string | undefined =>
 export const frameOf = (
   bare: string,
   session: Session | null,
-  access: ClientAccess,
+  access: ClientAccess | undefined,
   held: HeldKeys,
 ): FrameAt =>
   session === null || session.portal === null
-    ? frameAt(bare, session?.businessKey ?? null, access, held)
+    ? frameAt(bare, session?.businessKey ?? null, access ?? NO_CLIENT_GRANTS, held)
     : clientFrameAt(bare, session.portal);
 
 interface FrameProps {

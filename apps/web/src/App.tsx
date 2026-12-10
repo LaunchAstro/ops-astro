@@ -10,7 +10,6 @@ import { Shell } from '@launchastro/ui';
 import { FaceProvider } from './face.tsx';
 import { SearchPalette, useSearch, useSearchKey } from './search.tsx';
 import { pathTo } from './routes.ts';
-import { NO_CLIENT_GRANTS } from './manifest.ts';
 import { ClientFrame, clientHomeOf, frameOf } from './client-frame.tsx';
 import { drawContent, frameCustody } from './app-content.tsx';
 import { buildStamp, useCanonicalAddress, useOfflineSince, usePersonName } from './app-state.ts';
@@ -95,6 +94,7 @@ export function App(props: AppProps): ReactElement {
         origin: props.apiOrigin,
         businessKey: session?.businessKey ?? 'alpha',
         signedIn: session !== null,
+        admitted: (session?.portal ?? null) !== null,
         ...(session?.sessionId === undefined ? {} : { sessionId: session.sessionId }),
         fetch: props.fetch,
         onSessionEnded: (refusal) => {
@@ -110,7 +110,7 @@ export function App(props: AppProps): ReactElement {
   const portal = session?.portal ?? null;
   const team = portal === null ? session : null;
   const held = useFrameKeys(client, team !== null, bare);
-  const frame = frameOf(bare, session, props.clientAccess ?? NO_CLIENT_GRANTS, held);
+  const frame = frameOf(bare, session, props.clientAccess, held);
   const { match, at, refused, rail, tabs, identity, face } = frame;
   const taskDock = useDockPanel({ client, grantKey, session: team, storage: props.storage });
   const agency = face === 'agency';
