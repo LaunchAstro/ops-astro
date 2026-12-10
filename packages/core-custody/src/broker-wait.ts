@@ -4,8 +4,8 @@
 // priced maximum does not fit in what the run's reservation has left, the
 // reserve refuses it and, in the same transaction, the run stops and asks.
 //
-// Under the reserve's locks, in the contract's order: the run's task, the run,
-// the lease, the delegation and the reservation (`broker-facts.ts`). So two
+// Under the reserve's locks, in the contract's order: the envelope, the run's task,
+// the run, the lease, the delegation and the reservation (`broker-reserve.ts`). So two
 // calls on one run reaching the ceiling at once ask once: the second waits on
 // the run and then finds its lease over.
 //
@@ -26,8 +26,8 @@
 //   (`broker-stop.ts`). A waiting run's reservation stays held: the approved ceiling is
 //   reserved for the person's answer, and restart recovery leaves a waiting
 //   run's hold alone (`core-runtime/src/recovery/classifier.ts`). An ended
-//   run's hold is recovery's to settle at its calls' spend, as for any ended
-//   lease and retired delegation.
+//   run returns its unused stopped hold immediately, unless an unresolved
+//   effect needs it kept for observation or a person's outcome.
 // - The run is `waiting_budget`. Migration 0087 lets nothing take it out of
 //   the wait; 0088 lets only a person's answer to the latest ask do so
 //   (`core-runtime/src/budget-answer.ts`).
@@ -36,6 +36,8 @@ import { randomUUID } from 'node:crypto';
 import { raiseAlert, type TenantQuery } from '../../core-records/src/index.ts';
 import type { Facts } from './broker-facts.ts';
 import { retireAttempt } from './broker-stop.ts';
+import { COMMITTED } from './broker-committed.ts';
+import { giveBackReleased } from './broker-give-back.ts';
 
 /** The most asks one run may raise; the last is the consolidated decision. */
 export const MAX_BUDGET_ASKS = 3;
@@ -58,8 +60,8 @@ export type BudgetStopped =
 
 /**
  * The one budget-exhaustion transition, for the reserve and pickup alike. Under
- * the caller's locks on the run's task, the run, the lease, the delegation and
- * the reservation. The lease ends and its delegation is retired; within the
+ * the caller's locks on the envelope, the run's task, the run, the lease,
+ * the delegation and the reservation. The lease ends and its delegation is retired; within the
  * bound the run asks and waits, and past its consolidated ask it ends and a
  * person is told on the task.
  */
@@ -83,6 +85,7 @@ export async function stopAtBudget(tx: TenantQuery, stop: BudgetStop): Promise<B
     );
     return { kind: 'waiting', askNumber, consolidated };
   }
+  await endHold(tx, stop);
   const [run] = await tx.query<{ readonly task_id: string }>(
     `update public.planned_runs set state = 'cancelled'
       where business_id = $1 and id = $2 returning task_id`,
@@ -95,6 +98,43 @@ export async function stopAtBudget(tx: TenantQuery, stop: BudgetStop): Promise<B
     raised: { kind: 'awaiting_person', waitingReason: 'needs_approval' },
   });
   return { kind: 'last_ask_exhausted' };
+}
+
+/**
+ * End the stopped hold after retiring its lease and releasing unsent calls.
+ * A marked, observed or unknown effect keeps its hold for a person's outcome.
+ * Top-up pickups replace their reservation, so this held row has no counted top-up spend.
+ * Open calls count at their maximum and give back the difference when they settle.
+ * The caller holds the envelope before the lease and reservation.
+ */
+async function endHold(tx: TenantQuery, stop: BudgetStop): Promise<void> {
+  const [ended] = await tx.query<{ readonly unsent: string[] | null }>(
+    `with counted as (
+       select coalesce(sum(${COMMITTED}), 0) as spent,
+              array_agg(m.id::text) filter (where m.state = 'reserved') as unsent
+         from public.model_calls m where m.business_id = $1 and m.reservation_id = $2
+     ), ended as (
+       update public.reservations r
+          set state = 'abandoned', classified_cause = 'budget_stop_ended',
+              classified_cause_id = $3, terminal_at = now()
+        where r.business_id = $1 and r.id = $2 and r.state = 'held'
+          and not exists (select 1 from public.attempts a
+                           where a.business_id = r.business_id and a.reservation_id = r.id
+                             and a.state not in ('settled', 'abandoned')
+                             and (a.dispatch_marker or a.observed or a.state = 'liability_unknown'))
+       returning r.envelope_id, r.held_minor
+     ), envelope as (
+       update public.task_envelopes env
+          set held_minor = env.held_minor - ended.held_minor,
+              actual_minor = env.actual_minor + counted.spent
+         from ended, counted
+        where env.business_id = $1 and env.id = ended.envelope_id
+     )
+     select counted.unsent from ended, counted`,
+    [tx.businessId, stop.reservationId, stop.runId],
+  );
+  // A call the sweep released since the count read it is spent no longer.
+  if (ended !== undefined) await giveBackReleased(tx, ended.unsent ?? []);
 }
 
 /**

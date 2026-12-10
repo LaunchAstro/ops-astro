@@ -9,7 +9,8 @@
 import { randomUUID } from 'node:crypto';
 import { expect, it as vitestIt } from 'vitest';
 import { callModel } from '../../packages/core-custody/src/index.ts';
-import type { Work } from '../runtime/schedules-harness.ts';
+import { asPerson, codeOf, type Work } from '../runtime/schedules-harness.ts';
+import { PRICED } from '../runtime/t2d-harness.ts';
 import { broker, noDatabase, requestFor, s, stepOf, useBrokerWorld } from './broker-world.ts';
 import { dispatchedWithOneCall } from './observed-hold-world.ts';
 
@@ -40,36 +41,56 @@ async function lastAsk(work: Work, ceiling: number): Promise<void> {
   }
 }
 
-it('the final stop keeps the hold of an applied effect awaiting observation', async () => {
-  const { w } = await dispatchedWithOneCall(true);
-  const [row] = await s.db.admin.execute<{ reservation_id: string; decision_id: string }>(
-    `select r.id as reservation_id,d.id as decision_id from public.leases l
+it.each(['unobserved', 'observed', 'failed'] as const)(
+  'the final stop keeps an unresolved %s effect hold',
+  async (state) => {
+    const { w, lease } = await dispatchedWithOneCall(state !== 'failed');
+    if (state !== 'unobserved') {
+      const observed = await asPerson(s, {
+        command: 'task.observe',
+        operationId: randomUUID(),
+        ...lease,
+        attemptId: w.attemptId,
+        usage: PRICED,
+        ...(state === 'failed' ? { outcome: 'failed' } : {}),
+      });
+      expect(codeOf(observed)).toBe('BUDGET_UNAVAILABLE');
+      const [attempt] = await s.db.admin.execute(
+        'select state, observed from public.attempts where id=$1',
+        [w.attemptId],
+      );
+      expect(attempt).toEqual({ state: 'liability_unknown', observed: state === 'observed' });
+    }
+    const [row] = await s.db.admin.execute<{ reservation_id: string; decision_id: string }>(
+      `select r.id as reservation_id,d.id as decision_id from public.leases l
       join public.reservations r on r.id=l.reservation_id
       join public.gate_decisions d on d.version_id=r.version_id and d.decision='approve'
       where l.id=$1 order by d.seq desc limit 1`,
-    [w.picked['leaseId']],
-  );
-  if (!row) throw new Error('missing approved work');
-  const work: Work = {
-    ...w,
-    proposal: {},
-    decision: { reservationId: row.reservation_id, decisionId: row.decision_id },
-  };
-  await lastAsk(work, 500);
-  const result = await callModel(
-    s.db.app,
-    s.business,
-    { actorId: s.decider.actorId, delegationId: null, attendedByPersonId: s.decider.personId },
-    requestFor(work),
-    broker,
-  );
-  expect(result).toMatchObject({ ok: false, code: 'BUDGET_UNAVAILABLE' });
-  const [money] = await s.db.admin.execute(
-    `select run.state as run,r.state as reservation,
+      [w.picked['leaseId']],
+    );
+    if (!row) throw new Error('missing approved work');
+    const work: Work = {
+      ...w,
+      proposal: {},
+      decision: { reservationId: row.reservation_id, decisionId: row.decision_id },
+    };
+    await lastAsk(work, 500);
+    const result = await callModel(
+      s.db.app,
+      s.business,
+      { actorId: s.decider.actorId, delegationId: null, attendedByPersonId: s.decider.personId },
+      requestFor(work),
+      broker,
+    );
+    expect(result).toMatchObject({ ok: false, code: 'BUDGET_UNAVAILABLE' });
+    const [money] = await s.db.admin.execute(
+      `select run.state as run,r.state as reservation,
     e.held_minor::int as held,e.actual_minor::int as actual
     from public.reservations r join public.planned_runs run on run.id=r.run_id
     join public.task_envelopes e on e.id=r.envelope_id where r.id=$1`,
-    [row.reservation_id],
-  );
-  expect(money).toEqual({ run: 'cancelled', reservation: 'held', held: 500, actual: 0 });
-}, 60_000);
+      [row.reservation_id],
+    );
+    expect(money).toEqual({ run: 'cancelled', reservation: 'held', held: 500, actual: 0 });
+  },
+  60_000,
+);
