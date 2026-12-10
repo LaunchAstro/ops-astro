@@ -16,7 +16,7 @@ const row = (name: string, days: number, lifecycle: string | null = 'Lead'): Lea
   createdAt: new Date(NOW - days * 86_400_000).toISOString(),
 });
 const ROWS = [
-  row('Fresh Clinic', 2, '  lEaD '),
+  row('Fresh Clinic', 2, '  l E aD '),
   row('Older Clinic', 14),
   row('Stale Clinic', 21),
   row('Active Clinic', 22, 'Active'),
@@ -66,14 +66,17 @@ it('only ages of 21 days or more use the warning style', async () => {
   expect(page.all('.leads__age.is-stale').map((el) => el.textContent)).toEqual(['21d', '33d']);
 });
 
-it('the last-week, stage and sitting facets narrow leads and Clear all resets them', async () => {
+it('age facets narrow leads, Lead stays fixed, and Clear all resets the optional filters', async () => {
   const { page } = await screen();
   await page.click('[data-lead-facet="week"]');
   expect(page.all('tbody tr').length).toBe(1);
   await page.click('[data-lead-clear]');
   await page.click('[data-lead-facet="sitting"]');
   expect(page.all('tbody tr').length).toBe(2);
-  await page.click('[data-lead-facet="stage"]');
+  expect(page.find('[data-lead-facet="stage"]')?.hasAttribute('disabled')).toBe(true);
+  expect(page.find('[data-lead-facet="stage"]')?.getAttribute('title')).toBe(
+    'All rows here have lifecycle Lead',
+  );
   expect(page.find('[data-lead-facet="stage"]')?.getAttribute('aria-pressed')).toBe('true');
   await page.click('[data-lead-clear]');
   expect(page.all('tbody tr').length).toBe(3);
@@ -83,7 +86,7 @@ it('the last-week, stage and sitting facets narrow leads and Clear all resets th
   expect(page.text()).toContain('No lead matches that. Drop a filter to widen the book.');
 });
 
-it('a lead row opens its card, and a converted lead leaves this list with the same id', async () => {
+it('a lead row opens its card and leaves the table when refreshed with lifecycle Active', async () => {
   const { page, onOpen } = await screen();
   await page.click('tbody tr button');
   expect(onOpen).toHaveBeenCalledWith('Fresh Clinic');
