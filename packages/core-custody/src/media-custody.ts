@@ -4,7 +4,7 @@ import type {
   SignedTransfer,
   StoredPart,
   TransferRefusal,
-} from '../../core-records/src/review/storage.ts';
+} from '../../core-records/src/index.ts';
 import type { ObjectCall } from './custody-object.ts';
 
 const UNAVAILABLE: TransferRefusal = { refused: 'STORE_UNAVAILABLE' };

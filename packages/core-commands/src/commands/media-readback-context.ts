@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { AsyncLocalStorage } from 'node:async_hooks';
-import {
-  DATABASE_STORAGE,
-  type ObjectTransfers,
-} from '../../../core-records/src/review/storage.ts';
-import { commandMediaStore } from '../../../core-records/src/review/media-budget.ts';
+import { DATABASE_STORAGE, type ObjectTransfers } from '../../../core-records/src/index.ts';
+import { commandMediaStore } from '../../../core-records/src/index.ts';
 
 export type MediaReadBack = ObjectTransfers['readBack'];
 const observations = new AsyncLocalStorage<MediaReadBack | undefined>();
