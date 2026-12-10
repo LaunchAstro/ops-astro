@@ -953,7 +953,8 @@ business gets the type with its first client tag (`addClientTagNamed`), so
 there is no migration. Client tags are not task tags: the task tag list is the
 `tags` table (0081), and neither is read for the other. Rename retains the
 record id and increments its revision. Delete removes all assignments and
-sets `deleted_at`, also incrementing the revision. Name creation and management
+sets the trash timestamp, deleting actor and batch id together, also incrementing
+the revision. Name creation and management
 share the type row lock. Link and unlink hold the live tag row `FOR SHARE`;
 delete holds it `FOR UPDATE`, so a late link rechecks `deleted_at` after waiting.
 Management locks type then tag, never clients; assignments lock client first.

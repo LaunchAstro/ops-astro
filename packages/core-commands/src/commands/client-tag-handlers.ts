@@ -137,6 +137,7 @@ export const manageClientTag: Handler<'client_tag.rename' | 'client_tag.delete'>
   const tagId = request.tagRecordId.toLowerCase();
   const changed = await changeClientTag(tx, {
     tagId,
+    actorId: context.session.actorId,
     expectedRevision: request.expectedRevision,
     name,
   });

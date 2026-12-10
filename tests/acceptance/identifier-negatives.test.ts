@@ -22,7 +22,7 @@ import { LANDING, seedAskedRevision, seedForeignPicture, seedForeignReview } fro
 import { seedForeignAsset, UPLOAD } from './media-bodies.ts';
 import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
-import { seedForeignTag } from './tag-recipes.ts';
+import { seedForeignTag, freshClientTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -772,6 +772,18 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
         const { operand, forms } = pair('tagId', foreignTag, (tagId) => ({ tagId }));
         // eslint-disable-next-line no-await-in-loop
         await refuses(op, operand, ada, 'NOT_FOUND', forms);
+      }
+      const clientTag = await freshClientTag({
+        asPerson: (name, body) => w.person(w.foreign.admin, name, body, 'bravo'),
+      });
+      for (const op of ['client_tag.rename', 'client_tag.delete'] as const) {
+        const { operand, forms } = pair('tagRecordId', clientTag, (tagRecordId) => ({
+          tagRecordId,
+          expectedRevision: 1,
+          ...(op === 'client_tag.rename' ? { name: 'Renamed foreign' } : {}),
+        }));
+        // eslint-disable-next-line no-await-in-loop -- each refusal has its own audit and state comparison
+        await refuses(op, operand, ada, 'CLIENT_TAG_NOT_FOUND', forms);
       }
     },
     120_000,

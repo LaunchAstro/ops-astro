@@ -5,6 +5,7 @@ import { lockClientTagType, noClientTag } from './client-tags.ts';
 
 interface ChangeTag {
   readonly tagId: string;
+  readonly actorId: string;
   readonly expectedRevision: unknown;
   /** Null deletes; a string renames. The command validates the name. */
   readonly name: string | null;
@@ -53,10 +54,10 @@ export async function changeClientTag(tx: TenantQuery, change: ChangeTag): Promi
     );
   const [written] = await tx.query<{ readonly revision: number }>(
     change.name === null
-      ? `update public.records set deleted_at = clock_timestamp() where business_id = $1 and id = $2::uuid returning revision::int as revision`
+      ? `update public.records set deleted_at = clock_timestamp(), deleted_by_actor_id = $3::uuid, trash_batch_id = gen_random_uuid() where business_id = $1 and id = $2::uuid returning revision::int as revision`
       : `update public.records set data = jsonb_set(data, '{name}', to_jsonb($3::text)) where business_id = $1 and id = $2::uuid returning revision::int as revision`,
     change.name === null
-      ? [tx.businessId, change.tagId]
+      ? [tx.businessId, change.tagId, change.actorId]
       : [tx.businessId, change.tagId, change.name],
   );
   if (written === undefined) throw new Error('The locked tag disappeared');

@@ -2,8 +2,8 @@
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // An agent keeps a client's tags as it keeps its services and contacts: a
-// delegation minted for that client's record adds a new tag by name, adds one
-// the business has and removes one, as the agent; so does a standing
+// delegation minted for that client's record selects an existing tag by name
+// or id and removes one, as the agent; so does a standing
 // credential with `record:write` ticked. A delegation minted for another
 // client, or for a task, is refused. A client with "no agent edits" on
 // refuses every tag write, by delegation or standing credential, and no tag
