@@ -19,6 +19,7 @@ export function UploadPanel(props: {
   const [failure, setFailure] = useState<string | null>(null);
   const attempt = useRef<UploadAttempt | null>(null);
   const controller = useRef<AbortController | null>(null);
+  const input = useRef<HTMLInputElement | null>(null);
   const generation = useRef(tabOwnerGeneration());
   const alive = useRef(true);
   const owned = () => alive.current && generation.current === tabOwnerGeneration();
@@ -72,6 +73,7 @@ export function UploadPanel(props: {
       });
       if (!owned()) return;
       setFile(null);
+      if (input.current !== null) input.current.value = '';
       attempt.current = null;
       setSent(0);
       props.onDone();
@@ -100,6 +102,7 @@ export function UploadPanel(props: {
             {props.resume === null ? 'Choose a file' : 'Choose the same file again'}
           </span>
           <input
+            ref={input}
             className="tf"
             type="file"
             accept={REFERENCE_TYPES.join(',')}
