@@ -159,6 +159,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
 
     it.each([
       ['the clean migrated catalogue', 'select 1'],
+      ['a non-superuser migrator', 'set local role R'],
       ['a policy-backed view with no API access', PLANT],
       [
         'an unrelated API view beside an unreachable policy',
