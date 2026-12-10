@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactElement } from 'react';
-import type { ClientBoardRow } from '../../../../../packages/core-wire/src/views-client-board.ts';
+import type { ClientBoardRow } from '../../../../../packages/core-wire/src/index.ts';
 export type LeadRow = Pick<
   ClientBoardRow,
   'clientId' | 'name' | 'industry' | 'lifecycle' | 'mainContact' | 'createdAt'
