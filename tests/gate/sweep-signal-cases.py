@@ -132,6 +132,8 @@ runpy.run_path(path, run_name="__main__")
         self.assertTrue(stopped, f"owned Git process survives {signal.Signals(signum).name}")
         self.assertTrue(unrelated_running, "cancellation stopped an unrelated process")
         self.assertNotEqual(proc.returncode, 0)
+        if not push and signum == signal.SIGTERM:
+            self.assertEqual(proc.returncode, 143, stdout + stderr)
         self.assertNotIn("gate: clean", stdout + stderr)
         self.assertFalse((self.repo / ".git/gate-passed").exists())
         self.assertFalse((self.repo / ".git/gate-public-passed").exists())

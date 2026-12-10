@@ -53,6 +53,7 @@ import fnmatch
 import hashlib
 import os
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -911,4 +912,10 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    def terminate(signum, _frame):
+        # Further cancellations must not interrupt the owned Git group's cleanup.
+        signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        raise SystemExit(128 + signum)
+
+    signal.signal(signal.SIGTERM, terminate)
     raise SystemExit(main())
