@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- 20261210114457 a client's brand voice submissions go with its client record.
+-- 20261210133305 a client's brand voice submissions go with its client record.
 --
 -- The privacy runbook's erasure of a client record (`docs/local/PRIVACY-RUNBOOK.md`, Erasure
 -- step 2) deletes the `records` row that shares the client's id, on the application's

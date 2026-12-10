@@ -26,7 +26,7 @@ import {
 } from './owner-removes-submissions.ts';
 
 const ALL = readMigrations('migrations');
-const SUBMISSIONS_KEY = '20261210114457';
+const SUBMISSIONS_KEY = '20261210133305';
 const BEFORE = ALL.filter((m) => m.version < SUBMISSIONS_KEY);
 const MIGRATION = ALL.filter((m) => m.version.startsWith(SUBMISSIONS_KEY));
 
