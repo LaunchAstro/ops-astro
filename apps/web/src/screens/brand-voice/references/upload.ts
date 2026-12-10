@@ -67,15 +67,21 @@ export async function uploadReference(options: {
   readonly fetch: typeof globalThis.fetch;
   readonly onProgress: (bytes: number) => void;
   readonly signal: AbortSignal;
+  readonly isCurrent?: () => boolean;
 }): Promise<void> {
   const { file, api, attempt, signal, onProgress } = options;
+  const active = (): void => {
+    signal.throwIfAborted();
+    if (options.isCurrent?.() === false)
+      throw new Error('This upload belongs to an earlier session.');
+  };
   const refused = uploadRefusal(file);
   if (refused !== null) throw new Error(refused);
-  signal.throwIfAborted();
+  active();
   const bytes = await file.arrayBuffer();
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   const digest = `sha256:${[...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
-  signal.throwIfAborted();
+  active();
   if (attempt.handle === undefined) {
     attempt.handle = answer(
       await api.start(
@@ -85,6 +91,7 @@ export async function uploadReference(options: {
     );
   }
   const { referenceId, partBytes } = attempt.handle;
+  active();
   if (!Number.isSafeInteger(partBytes) || partBytes <= 0)
     throw new Error('The upload could not be prepared.');
   const count = Math.ceil(file.size / partBytes);
@@ -93,9 +100,10 @@ export async function uploadReference(options: {
   const validPart = (part: number) => Number.isSafeInteger(part) && part > 0 && part <= count;
   const progress = () => onProgress([...held.values()].reduce((sum, size) => sum + size, 0));
   while (held.size < count) {
-    signal.throwIfAborted();
+    active();
     // oxlint-disable-next-line no-await-in-loop -- re-sign each batch from what the store holds
     const parts = answer(await api.parts(referenceId));
+    active();
     if (parts.partBytes !== partBytes) throw new Error('The upload parts could not be checked.');
     for (const part of parts.held) {
       if (!validPart(part.partNumber) || part.byteCount !== partSize(part.partNumber))
@@ -114,6 +122,7 @@ export async function uploadReference(options: {
     // oxlint-disable-next-line no-await-in-loop -- finish the whole batch before retry can inspect the store
     const sent = await Promise.allSettled(
       next.map(async (part) => {
+        active();
         if (!validPart(part.partNumber)) throw new Error('The upload part could not be checked.');
         const url = new URL(part.url);
         if (
@@ -142,7 +151,7 @@ export async function uploadReference(options: {
     if (sent.some((part) => part.status === 'rejected'))
       throw new Error('The upload was interrupted. Retry to resume.');
   }
-  signal.throwIfAborted();
+  active();
   answer(await api.complete(referenceId, attempt.completeId));
 }
 
