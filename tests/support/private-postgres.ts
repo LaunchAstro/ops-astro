@@ -19,6 +19,22 @@ export interface PrivatePostgres {
   close(): void;
 }
 
+function removeOwnResources(
+  leaks: { leftBehind(): string[] },
+  docker: (args: string[]) => { status: number | null },
+): void {
+  for (const kind of ['container', 'volume']) {
+    for (const resource of leaks.leftBehind().filter((item) => item.startsWith(`${kind} `))) {
+      const id = resource.slice(kind.length + 1);
+      const removed = docker(
+        kind === 'container' ? ['rm', '--force', '--volumes', id] : ['volume', 'rm', id],
+      );
+      if (removed.status !== 0) throw new Error('private Postgres: could not remove its resource');
+    }
+  }
+  if (leaks.leftBehind().length > 0) throw new Error('private Postgres: left Docker resources');
+}
+
 export async function privatePostgres(serverUrl: string): Promise<PrivatePostgres> {
   if (process.env['SUITE_PART'] !== undefined) return { url: serverUrl, close() {} };
   const leaks = leakRun();
@@ -30,19 +46,7 @@ export async function privatePostgres(serverUrl: string): Promise<PrivatePostgre
       timeout: 30_000,
       env: { ...process.env, POSTGRES_PASSWORD: password },
     });
-  const close = (): void => {
-    for (const kind of ['container', 'volume']) {
-      for (const resource of leaks.leftBehind().filter((item: string) => item.startsWith(kind))) {
-        const id = resource.split(' ')[1] as string;
-        const removed = docker(
-          kind === 'container' ? ['rm', '--force', '--volumes', id] : ['volume', 'rm', id],
-        );
-        if (removed.status !== 0)
-          throw new Error('private Postgres: could not remove its resource');
-      }
-    }
-    if (leaks.leftBehind().length > 0) throw new Error('private Postgres: left Docker resources');
-  };
+  const close = (): void => removeOwnResources(leaks, docker);
   try {
     const started = docker([
       'run',
