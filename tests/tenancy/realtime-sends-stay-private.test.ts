@@ -140,7 +140,9 @@ describe('private Realtime sends', () => {
     'refuses unsupported executable language %s even when its body cannot lex as SQL',
     (language) => {
       for (const flag of ['false', 'true']) {
-        const body = `// don't parse this as SQL\n plpy.execute("select ${call(`, ${flag}`)}")`;
+        const comment = language.startsWith('plpython') ? '#' : '//';
+        const execute = language.startsWith('plpython') ? 'plpy.execute' : 'plv8.execute';
+        const body = `${comment} don't parse this as SQL\n${execute}("select ${call(`, ${flag}`)}")`;
         for (const sql of [
           `create function example() returns void language ${language} as $b$${body}$b$;`,
           `create procedure example() as $b$${body}$b$ language '${language}';`,
