@@ -129,9 +129,10 @@ it('a trashed task and a non-task client slot cannot satisfy a party task read',
   if (type === undefined) throw new Error('non-task type missing');
   const other = randomUUID();
   await w.db.admin.execute(
-    'insert into public.records (business_id, id, record_type_id, uuid_7, created_by_actor_id) values ($1, $2, $3, $4, $5)',
-    [w.alpha, other, type.id, w.client, w.ada.actorId],
+    'insert into public.records (business_id, id, record_type_id) values ($1, $2, $3)',
+    [w.alpha, other, type.id],
   );
+  await plantClientSlot(other);
   expect(await reaches(w, personSubjects(member), other)).toBe(false);
   expect(
     await w.db.app.withBusiness(
@@ -149,10 +150,7 @@ it('a trashed task and a non-task client slot cannot satisfy a party task read',
 it('a foreign task with the same client slot is outside the grant business', async () => {
   const { member } = await scopedMember(w);
   const foreign = await w.fresh(w.bravo, w.bravoOwner, 'Foreign client marker');
-  await w.db.admin.execute('update public.records set uuid_7 = $2 where id = $1', [
-    foreign,
-    w.client,
-  ]);
+  await plantClientSlot(foreign);
   expect(await reaches(w, personSubjects(member), foreign)).toBe(false);
 });
 
@@ -216,4 +214,40 @@ it('access ended before a timer start prevents the write', async () => {
     isCommandRefusal(await w.as(w.alpha, member, { command: 'time.start', taskId: w.task })),
   ).toBe(true);
   expect(await w.entries(w.task)).toEqual(before);
+});
+
+/** Plant a hostile slot on the isolated test database, keeping every constraint active. */
+async function plantClientSlot(id: string): Promise<void> {
+  await w.db.admin.transaction(async (execute) => {
+    await execute('alter table public.records disable trigger records_project_slots');
+    await execute('update public.records set uuid_7 = $2 where id = $1', [id, w.client]);
+    await execute('alter table public.records enable trigger records_project_slots');
+  });
+}
+
+it('a party grant on a map never reaches a planted off-client ticket through that map', async () => {
+  const { member } = await scopedMember(w);
+  const map = await clientTask(w, w.client);
+  const ticket = await clientTask(w, w.other);
+  await w.db.admin.execute(
+    "update public.records set data = data || jsonb_build_object('type', 'map') where id = $1",
+    [map],
+  );
+  await w.db.admin.execute(
+    "update public.records set data = jsonb_set(data, '{parent}', to_jsonb($2::text)) where id = $1",
+    [ticket, map],
+  );
+  const read = await executeRead(w.db.app, w.alpha, member.presented, {
+    read: 'task.read',
+    recordId: ticket,
+  });
+  expect(isCommandRefusal(read)).toBe(true);
+  expect(outcomeOf(await w.as(w.alpha, member, { command: 'time.start', taskId: ticket }))).toEqual(
+    { code: 'NOT_FOUND', names: [] },
+  );
+  const board = await executeRead(w.db.app, w.alpha, member.presented, {
+    read: 'task.board',
+    board: null,
+  });
+  expect(JSON.stringify(board)).not.toContain(ticket);
 });
