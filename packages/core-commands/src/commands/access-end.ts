@@ -29,42 +29,14 @@ import {
 import type { BusinessId, Database, TenantQuery } from '../../../core-records/src/index.ts';
 import { claimNextEnding, endingsOwed, lockEnding, type OwedEnding } from './access-end-claim.ts';
 import type { ProviderAnswer, ProviderFault } from './account-factor-provider.ts';
-import type { AddressReleaser } from './ended-address-release.ts';
-import type { LoginMaker } from './login-provision-settle.ts';
+import type { LoginProvider, SettleReport } from './login-provider.ts';
 import { endPersonAuthority, lockAccessAsManager } from './authority-controls.ts';
 import type { CommandContext } from './context.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { refuseCommand } from './refusal.ts';
 import type { CommandRequest } from './requests.ts';
 
-/**
- * The sign-in provider's two calls for a login whose access has ended: end every session it has
- * (which revokes their refresh tokens), and deactivate the login so it cannot sign in again.
- * Each is keyed by the provider's own subject and is safe to ask twice.
- */
-export interface LoginProvider extends LoginMaker, AddressReleaser {
-  endSessions(subject: string): Promise<ProviderAnswer<void>>;
-  deactivate(subject: string): Promise<ProviderAnswer<void>>;
-  /**
-   * C59 (ORCH65-Q3): remove one factor of the login, an owner's reset of a
-   * lost authenticator (`factor-reset.ts`). Absent where no admin key is
-   * held: then nothing is sent and the step stays owed.
-   */
-  deleteFactor?(subject: string, factorId: string): Promise<ProviderAnswer<void>>;
-}
-
-/**
- * What one pass over a business's owed endings (or C59's resets) did, by
- * count only: `owed` is every one still owing a step after it, one another
- * retry holds included, and `faults` the ones this pass left owed on a fault
- * (for an ending, its login's lock not taken in time included).
- */
-export interface SettleReport {
-  readonly attempted: number;
-  readonly settled: number;
-  readonly owed: number;
-  readonly faults: number;
-}
+export type { LoginProvider, SettleReport } from './login-provider.ts';
 
 /**
  * How long a retry's claim on one ending lasts. Each ending is claimed just

@@ -42,21 +42,13 @@
 
 import { payloadDigest } from '../../../core-digest/src/index.ts';
 import type { BusinessId, Database, TenantQuery } from '../../../core-records/src/index.ts';
-import type { LoginProvider, SettleReport } from './access-end.ts';
+import type { LoginProvider, SettleReport } from './login-provider.ts';
 import type { ProviderAnswer } from './account-factor-provider.ts';
 import { workerActor } from './conversation-lifecycle.ts';
 import { writeRefusedAuditEvent } from './envelope.ts';
 import { LOGIN_CREATE_OPERATION } from './invitation-accept.ts';
 
-/** The provider's one call a settle makes; `LoginProvider` carries it beside C58's and C59's. */
-export interface LoginMaker {
-  /**
-   * Make an accepted invitation's login under `subject`, our own id, with `email` confirmed.
-   * `made` when the provider holds that user with that address (asked twice, still made); `taken`
-   * when the address is another user's. Absent where no admin key is held: the row stays owed.
-   */
-  createUser?(subject: string, email: string): Promise<ProviderAnswer<'made' | 'taken'>>;
-}
+export type { LoginMaker } from './login-provider.ts';
 
 /** As C58's and C59's claims: longer than one provider call can take (two 5-second calls). */
 export const LOGIN_PROVISION_CLAIM_SECONDS = 30;
