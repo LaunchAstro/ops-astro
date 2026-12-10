@@ -27,6 +27,8 @@ const ROOT = resolve(import.meta.dirname, '../..');
 const NETWORK_SITES: Readonly<Record<string, string>> = {
   'packages/core-custody/src/egress.ts': 'the one outbound path of a model call',
   'packages/core-custody/src/custody.ts': "starts custody's own process",
+  'packages/core-custody/src/object-send.ts':
+    'the one outbound path of a media store call, on the addresses egress.ts checked and pinned',
   'packages/core-connectors/src/replay.ts':
     'the replay stand-in listens on loopback; it calls nothing',
   'packages/core-connectors/src/replay-faults.ts':
