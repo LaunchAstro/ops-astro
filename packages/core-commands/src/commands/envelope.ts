@@ -123,10 +123,11 @@ export interface Replaying {
   /**
    * A released success's last judgement, asked after the replay's audit
    * event, whose chain wait is its last: what `release` read before that
-   * wait may have changed during it. A refusal takes the event back.
+   * wait may have changed during it. A refusal takes the event back; a fresh
+   * success replaces the released answer without rewriting the receipt.
    */
   readonly lastCheck?:
-    ((request: IdentifiedRequest) => Promise<CommandRefusal | undefined>) | undefined;
+    ((request: IdentifiedRequest) => Promise<CommandResult | undefined>) | undefined;
 }
 
 /**
@@ -463,6 +464,7 @@ async function replay(
   }
   const ended = await replayed(tx, caller, request, digest, { stored, subject }, entry);
   if (ended === undefined) return released ?? stored;
+  if (!isCommandRefusal(ended)) return ended;
   return await settle(tx, caller, request, digest, ended, 'registered');
 }
 
@@ -478,7 +480,7 @@ async function replayed(
   digest: string,
   { stored, subject }: { stored: CommandResult; subject: string | null },
   { lastCheck }: Replaying,
-): Promise<CommandRefusal | undefined> {
+): Promise<CommandResult | undefined> {
   const last = isCommandRefusal(stored) ? undefined : lastCheck;
   if (last !== undefined) await tx.query('savepoint command_replay');
   if (isCommandRefusal(stored) || declarationOf(request.command).audited) {
@@ -495,9 +497,9 @@ async function replayed(
   if (last === undefined) return undefined;
   const ended = await last(request);
   await tx.query(
-    ended === undefined
-      ? 'release savepoint command_replay'
-      : 'rollback to savepoint command_replay',
+    ended !== undefined && isCommandRefusal(ended)
+      ? 'rollback to savepoint command_replay'
+      : 'release savepoint command_replay',
   );
   return ended;
 }
