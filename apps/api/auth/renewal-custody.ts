@@ -25,6 +25,7 @@ import {
   sessionEnded,
   type Database,
   type RenewalSealer,
+  type TenantQuery,
   type VerifiedSubject,
 } from '../../../packages/core-records/src/index.ts';
 import {
@@ -274,4 +275,12 @@ export function inputAgo(body: Readonly<Record<string, unknown>>): number | unde
     (ago as number) <= SESSION_IDLE_SECONDS
     ? (ago as number)
     : null;
+}
+
+/** The database's clock, in whole seconds, read after every wait. */
+export async function databaseNow(tx: TenantQuery): Promise<number> {
+  const [row] = await tx.query<{ readonly now: number }>(
+    'select floor(extract(epoch from clock_timestamp()))::float8 as now',
+  );
+  return row?.now ?? 0;
 }

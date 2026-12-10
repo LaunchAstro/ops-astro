@@ -14,7 +14,9 @@
 -- token's sha256, `previous_digest` the one it replaced (a lost
 -- answer or a second tab gets the current token back, unless `hands_over` is
 -- false: a step-up's token the page traded replaced it, and that token goes to
--- no other cookie, so the one before renews at the provider instead) and
+-- no other cookie, so the one before renews at the provider instead),
+-- `recovering_digest` the token that renewal was for, which gets the current
+-- token back if its answer was lost, until the current one renews, and
 -- `pending_digest` a token a factor verify minted that the page has not yet
 -- traded.
 --
@@ -31,6 +33,7 @@ create table ops.session_renewals (
     check (access_sealed ~ '^v1\.[A-Za-z0-9_-]+$' and length(access_sealed) <= 11000),
   current_digest text not null check (current_digest ~ '^[0-9a-f]{64}$'),
   previous_digest text check (previous_digest ~ '^[0-9a-f]{64}$'),
+  recovering_digest text check (recovering_digest ~ '^[0-9a-f]{64}$'),
   pending_digest text check (pending_digest ~ '^[0-9a-f]{64}$'),
   hands_over boolean not null default true,
   adopted boolean not null default false,

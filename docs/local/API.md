@@ -282,9 +282,11 @@ answers none. The row holds that token and the cookie's access token only
 sealed under `SESSION_RENEWAL_KEY` (32 random bytes, base64; AES-256-GCM
 bound to the session and the column, `renewal-sealing.ts`), so a reader of
 the table finds ciphertext. With no key set no sign-in renews: the trade
-answers today's cookie and the renewal routes answer 503. A key of the wrong
-size stops the server. A row whose tokens do not open under the key (the key
-was changed) is `AUTH_SESSION_EXPIRED` at its next renewal and ends nothing.
+answers today's cookie, the renewal answers 503, and the give-back below
+writes nothing and only deletes the cookie. A key of the wrong size stops the
+server. A row whose tokens do not open under the key (the key was changed) is
+`AUTH_SESSION_EXPIRED` at its next renewal; not opening ends nothing itself,
+and the row still ends as any row does.
 The refresh token comes from the code step that asked to renew, or, for
 a login with no second factor, from `refreshToken` in that one body. With a
 refresh token kept, the trade sets `ops-astro-session-r-<id>` (`id` a digest
@@ -310,15 +312,18 @@ session's current one or the one before it. The current one is renewed at the
 provider once it has under 15 minutes left, and the new token set as the
 cookie; the one before gets the current token back, or, when a step-up's
 traded token replaced it, a new token of its own from the provider (a late
-answer may have put it back in the browser). Any older token is
+answer may have put it back in the browser), never the step-up's; if that
+answer is lost, the same token asks again and gets the token it renewed to,
+until that one renews. Any older token is
 `AUTH_SESSION_EXPIRED` 401 and ends nothing, and raises the
 `renewal-cookie-replayed` security alert, which names no one: the browser
-keeps one cookie for every tab, so a token two renewals old is a kept copy. The renewal resolves the login as
+keeps one cookie for every tab, so such a token is a kept copy. The renewal resolves the login as
 the door does, before asking the provider and again after; a session idle
 past the limit or past its 7 days, or whose refresh token the provider
 refuses (a 400), is ended in every business without a further provider call
 in the first two cases. A provider that does not answer, or answers any other
-status (a rate limit, a refused project key), is 503 and changes nothing.
+status (a rate limit, a refused project key) or tokens past what the row
+holds, is 503 and changes nothing.
 
 Nothing else reaches identity. Not a body field, not a host or forwarded
 header, not an `apikey`, not a query parameter. A request carrying `actorId` or

@@ -8,15 +8,16 @@
 // **Which cookie renews.** The cookie's token must be the row's current one or
 // the one before it. The current one rotates when it has under
 // `ROTATE_WITHIN_SECONDS` left; the one before gets the current token back
-// (an answer lost, a second tab, a late answer), with no second rotation,
-// unless a step-up's trade replaced it: then it rotates at the provider, as a
-// late answer may have put it back in the browser, and is never handed the
-// step-up's token. Any other token of the session is refused for that request
-// and ends nothing: ending on it would sign out the person at work as well as
-// whoever holds the copy. The browser keeps one cookie for every tab, so a
-// token two renewals old is a copy kept and replayed: the refusal raises the
-// `renewal-cookie-replayed` security alert, naming no one. A copied current
-// cookie follows the session until it ends, as any cookie session does.
+// (an answer lost, a second tab, a late answer), unless a step-up's trade
+// replaced it: then it rotates at the provider, as a late answer may have put
+// it back in the browser, is never handed the step-up's token, and, if that
+// answer is lost too, asks again for the token it renewed to until that one
+// renews. Any other token of the session is refused and ends nothing: ending
+// on it would sign out the person at work as well as whoever holds the copy.
+// The browser keeps one cookie for every tab, so such a token is a copy kept
+// and replayed: the refusal raises the `renewal-cookie-replayed` security
+// alert, naming no one. A copied current cookie follows the session until it
+// ends, as any cookie session does.
 //
 // **Endings win.** The renewal judges the login in the path's business as
 // the door does (access ended, no membership, actor inactive, share expired,
@@ -33,9 +34,10 @@
 // session's live refresh token.
 //
 // **Sealed tokens.** The row keeps both tokens sealed under the API's key
-// (`renewal-sealing.ts`). A row whose tokens do not open under this key (the
-// key was changed) cannot renew: the renewal refuses it as expired and ends
-// nothing, and the person signs in again.
+// (`renewal-sealing.ts`). A row whose tokens do not open under it (the key was
+// changed) cannot renew: refused as expired, the person signs in again. Not
+// opening ends nothing itself; the row ends as any row does (idle, 7 days,
+// sign-out, the sweep).
 
 import type { Context, Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
@@ -71,6 +73,7 @@ import {
   unavailable,
 } from '../answers.ts';
 import {
+  databaseNow,
   expired,
   inputAgo,
   expiryOf,
@@ -172,14 +175,17 @@ async function renewIn(
   }
   // Idle 8 hours, or 7 days from the first sign-in: ended for good, the provider not asked.
   const capEndsAt = sessionCapEndsAt(presented.assurance?.signedInAt);
-  if (held.idle || (await clock(tx)) > capEndsAt) {
+  if (held.idle || (await databaseNow(tx)) > capEndsAt) {
     await endRenewal(tx, sessionId);
     return { refused: expired() };
   }
   const digest = digestOf(token);
   const previous = digest === held.previousDigest;
-  // A verified token of this session that is neither: a copy kept two or more renewals.
-  if (digest !== held.currentDigest && !previous) return { refused: expired(), replayed: true };
+  const recovering = digest === held.recoveringDigest;
+  // A verified token of this session that is none of these: a copy kept two or more renewals.
+  if (digest !== held.currentDigest && !previous && !recovering) {
+    return { refused: expired(), replayed: true };
+  }
   const current = sealer.open(held.accessSealed, sessionId, 'access');
   if (current === undefined) return { refused: expired() };
   // Judged as the door judges it, recording nothing: the door records the session it serves.
@@ -187,9 +193,9 @@ async function renewIn(
   if (isCommandRefusal(standing)) return { refused: standing };
   if (ago !== undefined) await recordInput(tx, sessionId, ago);
   // The token a step-up's trade replaced renews at the provider: it is never handed the step-up's.
-  if (previous)
-    return held.handsOver ? await answer(tx, sealer, sessionId, current) : { rotate: held };
-  if (expiryOf(current) - (await clock(tx)) > ROTATE_WITHIN_SECONDS) {
+  if (previous && !held.handsOver) return { rotate: held };
+  if (previous || recovering) return await answer(tx, sealer, sessionId, current);
+  if (expiryOf(current) - (await databaseNow(tx)) > ROTATE_WITHIN_SECONDS) {
     return await answer(tx, sealer, sessionId);
   }
   return { rotate: held };
@@ -247,8 +253,8 @@ async function settleIn(
     const digest = digestOf(token);
     if (digest === held.currentDigest) return await answer(tx, sealer, held.sessionId);
     // A replaced token whose row moved meanwhile asks again (503): it is never handed the current one.
-    if (digest === held.previousDigest) {
-      if (!held.handsOver) return { rotate: held };
+    if (digest === held.previousDigest && !held.handsOver) return { rotate: held };
+    if (digest === held.previousDigest || digest === held.recoveringDigest) {
       const current = sealer.open(held.accessSealed, held.sessionId, 'access');
       return current === undefined
         ? { refused: expired() }
@@ -262,7 +268,14 @@ async function settleIn(
   }
   const after = await standingOf(tx, minted.fresh, 'required');
   if (isCommandRefusal(after)) return { refused: after };
-  await rotate(tx, held.sessionId, minted.value, sealer);
+  const digest = digestOf(token);
+  await rotate(
+    tx,
+    held.sessionId,
+    minted.value,
+    sealer,
+    digest === held.currentDigest ? null : digest,
+  );
   return await answer(tx, sealer, held.sessionId, minted.value.accessToken);
 }
 
@@ -274,15 +287,9 @@ async function answer(
   cookie?: string,
 ): Promise<Renewed> {
   const held = await holdRenewal(tx, sessionId);
-  const kept = held === undefined ? undefined : sealer.open(held.accessSealed, sessionId, 'access');
-  const current = cookie ?? kept ?? '';
-  return { cookie, expiresAt: expiryOf(current), idleEndsAt: held?.idleEndsAt ?? 0 };
-}
-
-/** The database's clock, in whole seconds, read after every wait. */
-async function clock(tx: TenantQuery): Promise<number> {
-  const [row] = await tx.query<{ readonly now: number }>(
-    'select floor(extract(epoch from clock_timestamp()))::float8 as now',
-  );
-  return row?.now ?? 0;
+  if (held === undefined) return { refused: expired() };
+  const current = cookie ?? sealer.open(held.accessSealed, sessionId, 'access');
+  // A kept token that does not open is refused, never answered with a made-up time.
+  if (current === undefined) return { refused: expired() };
+  return { cookie, expiresAt: expiryOf(current), idleEndsAt: held.idleEndsAt };
 }
