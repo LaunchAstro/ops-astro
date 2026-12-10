@@ -146,7 +146,9 @@ describe('C80 dns rebinding', () => {
     expect(isDeniedAddress(PUBLIC_V4)).toBe(false);
     expect(isDeniedAddress('2606:2800:21f:cb07:6820:80da:af6b:8b2c')).toBe(false);
   });
+});
 
+describe('C80 dns rebinding', () => {
   it.each([
     '2000::',
     '3ffe:ffff:ffff:ffff:ffff:ffff:ffff:ffff',
