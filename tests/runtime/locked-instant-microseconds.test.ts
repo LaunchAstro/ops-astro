@@ -27,10 +27,12 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('locked instant micr
   it('a lease expires at its exact microsecond within the locked millisecond', async () => {
     const work = await liveWork(s, 'A lease expiring within a millisecond', 1_000);
     const leaseId = String(work.picked['leaseId']);
-    await s.db.admin.execute(
-      `update public.leases set expires_at = '2026-10-12 07:20:00.123400+00' where id = $1`,
+    const [ends] = await s.db.admin.execute<{ at: string }>(
+      `update public.leases set expires_at = '2026-10-12 07:20:00.123400+00' where id = $1
+       returning to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,
       [leaseId],
     );
+    expect(ends?.at).toBe('2026-10-12T07:20:00.123400Z');
     const expired = await s.db.app.withBusiness(s.business, async (tx) => {
       const before = await readLease(tx, leaseId, '2026-10-12 07:20:00.123399+00');
       const equal = await readLease(tx, leaseId, '2026-10-12 07:20:00.123400+00');
@@ -51,6 +53,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('locked instant micr
       [leaseId],
     );
     if (ends === undefined) throw new Error('the picked lease has no delegation');
+    expect(ends.at.endsWith('.123400Z')).toBe(true);
     const standing = await s.db.app.withBusiness(s.business, async (tx) => {
       const before = await readLease(tx, leaseId, withinMillisecond(ends.at, INSTANTS[0]));
       const equal = await readLease(tx, leaseId, ends.at);
@@ -82,6 +85,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('locked instant micr
         [grant.value],
       );
       if (ends === undefined) throw new Error('the issued grant was not found');
+      expect(ends.at.endsWith('.123400Z')).toBe(true);
       const before = await checkAuthorityAt(
         tx,
         subjects,
