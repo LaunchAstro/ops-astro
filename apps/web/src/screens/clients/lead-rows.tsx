@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import type { ReactElement } from 'react';
-import type { LeadRow } from './Leads.tsx';
+export interface LeadRow {
+  readonly clientId: string;
+  readonly name: string;
+  readonly industry: string | null;
+  readonly lifecycle: string | null;
+  readonly mainContact: string | null;
+  readonly createdAt: string;
+}
 
 export function leadAge(createdAt: string, now: number): number {
   return Math.max(0, Math.floor((now - Date.parse(createdAt)) / 86_400_000));
