@@ -90,6 +90,8 @@ export class CreateServer {
     const shell = shellRead(path);
     if (shell !== null) return shell;
     switch (path) {
+      case '/time/running':
+        return json({ ok: true, running: null });
       case '/preference/read':
         return json({ ok: true, preferences: {} });
       case '/client/list':
