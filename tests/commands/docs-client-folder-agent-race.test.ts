@@ -10,9 +10,8 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
-import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
-import type { TransactionQuery } from '../../packages/core-records/src/tenancy/transaction.ts';
 import { grantTo } from './fixture.ts';
+import { heldAt } from './held-statement.ts';
 import { agentWorld, codeOf, type AgentWorld, type Decider } from './agent-fixture.ts';
 import { WHOLE } from './time-world.ts';
 import { idOf, mintDocsDelegation } from './docs-agent-support.ts';
@@ -100,94 +99,27 @@ afterAll(async () => {
   await world?.drop();
 });
 
-const NOTHING = (): void => undefined;
-
-/** A promise and the call that settles it. */
-function signal(): { readonly fire: () => void; readonly fired: Promise<void> } {
-  let settle = NOTHING;
-  const fired = new Promise<void>((resolve) => {
-    settle = resolve;
-  });
-  return { fire: () => settle(), fired };
-}
-
-/** A transaction whose `occurrence`th statement naming `marker`, once answered, waits for `held`. */
-function holding(
-  tx: TransactionQuery,
-  gate: {
-    marker: string;
-    occurrence: number;
-    seen: { count: number };
-    reached: () => void;
-    held: Promise<void>;
-  },
-) {
-  return new Proxy(tx, {
-    get(target, key) {
-      if (key === 'query')
-        return async (sql: string, args?: readonly unknown[]) => {
-          const rows = await target.query(sql, args as never);
-          if (sql.includes(gate.marker) && ++gate.seen.count === gate.occurrence) {
-            gate.reached();
-            await gate.held;
-          }
-          return rows;
-        };
-      if (key === 'savepoint')
-        return async (work: (inner: TransactionQuery) => Promise<void>) =>
-          await target.savepoint(async (inner) => await work(holding(inner, gate)));
-      const value: unknown = Reflect.get(target, key, target);
-      return typeof value === 'function' ? value.bind(target) : value;
-    },
-  });
-}
-
 /** The agent's `body`, held after its `occurrence`th statement naming `marker` while `meanwhile` runs. */
-async function agentHeldAt(
+const agentHeldAt = async (
   body: Record<string, unknown>,
   marker: string,
   meanwhile: () => Promise<void>,
   occurrence = 1,
-) {
-  const seen = { count: 0 };
-  const at = signal();
-  const release = signal();
-  // Its own connection, as each side of a race has: the shared pool holds one.
-  const own = connect(world.db.appUrl);
-  const database: Database = {
-    log: own.log,
-    close: async () => await own.close(),
-    withBusiness: async (business, run, options) =>
-      await own.withBusiness(
-        business,
-        async (tx) =>
-          await run(
-            holding(tx, { marker, occurrence, seen, reached: at.fire, held: release.fired }),
-          ),
-        options,
+) =>
+  await heldAt(
+    world.db.appUrl,
+    marker,
+    async (database) =>
+      await executeAgentCommand(
+        database,
+        world.business,
+        { provider: 'supabase', subject: world.agentSubject() },
+        credential,
+        { ...body, taskId, operationId: randomUUID() } as never,
       ),
-  };
-  const running = executeAgentCommand(
-    database,
-    world.business,
-    { provider: 'supabase', subject: world.agentSubject() },
-    credential,
-    { ...body, taskId, operationId: randomUUID() } as never,
+    meanwhile,
+    occurrence,
   );
-  // A command that ends without the statement is no race: say so, never wait for ever.
-  await Promise.race([
-    at.fired,
-    running.then(() => {
-      throw new Error(`the agent's command ended before a statement naming ${marker}`);
-    }),
-  ]);
-  try {
-    await meanwhile();
-  } finally {
-    release.fire();
-  }
-  return await running.finally(async () => await own.close());
-}
 
 /** The teammate's command, which must apply. */
 async function teammateDoes(body: Record<string, unknown>) {
