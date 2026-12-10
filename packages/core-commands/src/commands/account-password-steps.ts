@@ -1,16 +1,55 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// C40's reset (account-password.ts), step 6 in each business: the sessions
-// seen there end, and in the token's business the one audit row.
+// C40's reset (account-password.ts): step 5's admission, and step 6 in each
+// business: the sessions seen there end, and in the token's business the one
+// audit row.
 
 import {
   endOtherSeenSessions,
   endSeenSessions,
+  lockAccess,
+  type BusinessId,
+  type Database,
   type Session,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
+import { admittedBy, type Admit } from '../../../core-custody/src/index.ts';
 import { payloadDigest } from '../../../core-digest/src/index.ts';
 import { writeAuditEvent, type WrittenAuditEvent } from './audit.ts';
+
+/**
+ * Step 5's admission: custody sets the password only while, under the access lock shared, no
+ * access ending names the login in the token's business. An ending committed after the spend
+ * sends nothing (`seen.ended`); one started after this waits until custody holds the request.
+ */
+export function whileUnended(
+  database: Database,
+  business: BusinessId,
+  subject: string,
+  seen: { ended?: boolean },
+): Admit {
+  return admittedBy(
+    async (work) => await database.withBusiness(business, work),
+    async (tx) => {
+      await lockAccess(tx, 'shared');
+      const [ended] = await tx.query<{ n: number }>(
+        `select count(*)::int as n from access_endings e
+           join logins l on l.business_id = e.business_id and l.id = e.login_id
+          where e.business_id = $1 and l.subject = $2`,
+        [business, subject],
+      );
+      seen.ended = ended?.n !== 0;
+      return !seen.ended;
+    },
+  );
+}
+
+/** What a password not set answers: refused by the provider, an ending that won, a fault. */
+export const UNSET = {
+  refused: 'RESET_PASSWORD_REFUSED',
+  ended: 'RESET_LINK_INVALID',
+  fault: 'RESET_UNAVAILABLE',
+} as const;
 
 /** The audit command a reset's password set records. */
 export const RESET_COMMAND = 'account.password_changed';

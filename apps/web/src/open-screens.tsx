@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import type { OpenRouteId, ParamsOf, RouteMatch } from './routes.ts';
 import { EnrolScreen } from './screens/Enrol.tsx';
 import { legalPage } from './screens/Legal.tsx';
+import { PasswordSetScreen } from './screens/PasswordSet.tsx';
 
 /** What an open route's screen is handed: the public reads only, never the session's client. */
 export interface OpenContext {
@@ -25,6 +26,15 @@ const OPEN_SCREENS: {
   // new page, which takes its own token and clears its own fragment.
   'agency:enrol': (_, context) => (
     <EnrolScreen
+      key={context.path}
+      path={context.path}
+      apiOrigin={context.apiOrigin}
+      fetch={context.fetch}
+      tab={globalThis.window}
+    />
+  ),
+  'agency:password': (_, context) => (
+    <PasswordSetScreen
       key={context.path}
       path={context.path}
       apiOrigin={context.apiOrigin}

@@ -26,6 +26,12 @@
 // `LOGIN_HELD_ELSEWHERE`, as the business's worker, naming the login alone,
 // written by the envelope's one writer of a refused audit row.
 //
+// A login made with no password owes one link to set its first
+// (`first_password_links`), in the stamp's own transaction and only when that
+// stamp moved the row from owed: one row per provision, so a second settle, a
+// replay or a late answer owes none, and none for a login an ending already
+// names. The mail unit mails it (`broker-password-link.ts`).
+//
 // A login whose access has ended (an access ending names it) is never made
 // afterwards. Each pass first cancels such a login's owed row unless a settle
 // holds its claim, and no claim takes one. The ending may already have been
@@ -94,6 +100,7 @@ export async function settleLoginProvisions(
         [businessId, row.id, state],
       );
       if (stamped !== undefined && state === 'held') await refuseHeld(tx, stamped.login_id);
+      if (stamped !== undefined && state === 'done') await owePasswordLink(tx, row.id);
       if (state === 'done') await reopenEnding(tx, row.id);
     });
     if (state === 'done') settled += 1;
@@ -124,6 +131,20 @@ async function refuseHeld(tx: TenantQuery, loginId: string): Promise<void> {
     subjectRecordId: loginId,
     payloadDigest: payloadDigest({ loginId }),
   });
+}
+
+/** The made login's one first-password link, unless an ending already names it. */
+async function owePasswordLink(tx: TenantQuery, provisionId: string): Promise<void> {
+  await tx.query(
+    `insert into public.first_password_links (business_id, id, provision_id, login_id)
+     select p.business_id, gen_random_uuid(), p.id, p.login_id
+       from public.login_provisions p
+      where p.business_id = $1 and p.id = $2
+        and not exists (select 1 from public.access_endings e
+                         where e.business_id = p.business_id and e.login_id = p.login_id)
+     on conflict (business_id, provision_id) do nothing`,
+    [tx.businessId, provisionId],
+  );
 }
 
 const REOPEN = `update public.access_endings e

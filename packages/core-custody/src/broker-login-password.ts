@@ -18,14 +18,19 @@ import {
   type AdapterRequest,
 } from '../../core-connectors/src/index.ts';
 import type { Broker } from './broker-types.ts';
+import type { Admit } from './custody.ts';
 
 export type LoginPasswordSet = 'set' | 'refused' | 'fault';
 
-/** Set the password of the login whose provider id is `id`: set, refused, or a fault. */
+/**
+ * Set the password of the login whose provider id is `id`: set, refused, or a fault. With
+ * `admit`, custody sends only once it admits; not admitted is a fault with nothing sent.
+ */
 export async function setLoginPassword(
   broker: Broker,
   id: string,
   password: string,
+  admit?: Admit,
 ): Promise<LoginPasswordSet> {
   const operation = broker.operations.get(AUTH_UPDATE_USER_PASSWORD.key);
   const route = broker.routes.find((entry) => entry.provider === operation?.provider);
@@ -37,14 +42,19 @@ export async function setLoginPassword(
   } catch {
     return 'fault';
   }
-  const outcome = await broker.custody.dispatch(route.credentialRef, {
-    destination: operation.destination,
-    path: built.path,
-    method: built.method,
-    body: built.body,
-    timeoutMs: operation.timeoutMs,
-    maxResponseBytes: operation.maxResponseBytes,
-  });
+  const outcome = await broker.custody.dispatch(
+    route.credentialRef,
+    {
+      destination: operation.destination,
+      path: built.path,
+      method: built.method,
+      body: built.body,
+      timeoutMs: operation.timeoutMs,
+      maxResponseBytes: operation.maxResponseBytes,
+    },
+    undefined,
+    admit,
+  );
   if (outcome.kind !== 'answered') return 'fault';
   const { outbound } = outcome;
   if (!outbound.ok) {

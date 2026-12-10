@@ -3507,12 +3507,27 @@ id (`apps/web/src/screens/settings/sessions.tsx`).
 `POST /api/password/set` with `{ token, password }` sets a new
 password with a reset link's one-time token (C40, ORCH77-C40B,
 `setPasswordByToken`, mounted by `mountPasswordSet` with the deployment's
-businesses and the broker; `main()` does not mount it yet). No provider
+businesses and the broker; `main()` mounts it only with `PASSWORD_SET=on`
+and `PASSWORD_SET_CREDENTIALS_FILE`, custody holding the provider's service
+key for the issuer alone, its admin route under the issuer's own path; the
+hosted function refuses the switch, as it never holds that key). No provider
 session is read, trusted, opened or answered: the token is the authority, and
 no cookie or bearer is read or set. A token is 32 random bytes, base64url,
 kept only as its SHA-256 in `password_reset_tokens` (20261005144947), for one
 login of one business, good for 30 minutes and spent once. The reset asks
-for one is C40 P2. The token is found by `password_reset_token_find`, a
+for one is C40 P2. An invited login's first password uses the same route:
+once the endings loop has made the login at the provider, it owes one
+`first_password_links` row (none for a login an access ending names), and the
+mail unit's invitation pass mails it through custody's `email.send` as a
+token good for 72 hours, linked to `/password/#<token>`. A link is mailed
+again only while every token of it provably never left (each failed with
+nothing sent) and no reset token of the login was spent, at most five
+tokens; the mint holds the login's lock, as a set does, and the database
+keeps one unspent token per link. The spend holds the business's access lock shared before the
+login's, and refuses a token whose login an access ending names; custody then
+sets the password only once admitted by a transaction that holds that lock
+shared and finds no ending, so an ending that commits after the spend sets
+nothing (401 `RESET_LINK_INVALID`, the token spent). The token is found by `password_reset_token_find`, a
 narrow security definer function the application group alone runs (the
 business and the token's id for a hash exactly one business holds), then
 read in its own business. A login with a live verified second factor in any
@@ -3522,8 +3537,8 @@ password and every session stay as they were; support resets it. A fault
 reading where the login stands is 503 `RESET_UNAVAILABLE`, never a set, and a
 login the token's own business no longer admits is 401 `RESET_LINK_INVALID`
 (read before the locks and not again, a decided risk: a person deactivated
-there in that moment still resets). Then,
-under C59's login lock (the one a factor's verification takes) and the token's
+there in that moment still resets). Then, under the access lock shared and
+C59's login lock (the one a factor's verification takes) and the token's
 row lock, the token is read again at that moment: spent or past its life is
 401 `RESET_LINK_INVALID`, and a factor verified meanwhile is 403
 `RESET_NEEDS_SUPPORT` with nothing spent. Otherwise every live token of the

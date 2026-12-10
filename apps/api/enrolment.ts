@@ -5,7 +5,8 @@
 // business prefix, with no sign-in, no person grant and no session: the token
 // is the authority. No cookie is read or set, no password is asked for or
 // taken, and nothing is answered but a code: the person sets their password
-// from the link the M5 unit mails once it has made their login.
+// from the one link the mail unit mails once the endings loop has made their
+// login (`first_password_links`, `broker-password-link.ts`), good for 72 hours.
 //
 // Answers carry a code and nothing else, and nothing is logged: 200
 // `{ accepted: true }`, with `for: 'client'` when a client's invitation seated

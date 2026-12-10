@@ -802,6 +802,15 @@ const UNREACHED: Readonly<Record<string, string>> = {
             (select id from public.invitations where business_id = $1 order by id limit 1),
             (select id from public.logins where business_id = $1 order by id limit 1)
      returning 1`,
+  // The first-password link that login's make owes, and an attempt to mail a token.
+  'public.first_password_links': `insert into public.first_password_links
+       (business_id, id, provision_id, login_id)
+     select business_id, gen_random_uuid(), id, login_id
+       from public.login_provisions where business_id = $1 order by id limit 1 returning 1`,
+  'public.first_password_link_attempts': `insert into public.first_password_link_attempts
+       (business_id, id, token_id, state)
+     select business_id, gen_random_uuid(), id, 'asked'
+       from public.password_reset_tokens where business_id = $1 order by id limit 1 returning 1`,
   // AW-08: only the agent login tool writes an act, and the journey never runs it.
   // One reserved make per business, on its first actor and person; the address is
   // unique in every business, so it names the business.

@@ -19,7 +19,9 @@
 // the person's sessions and audited nothing.
 //
 // Mounted by the composition root only when it is given the deployment's
-// businesses and the broker; `main()` does not turn it on yet (C40-plan).
+// businesses and the broker; `main()` gives them when `PASSWORD_SET=on`
+// (`password-set-settings.ts`). The same route sets an invited login's first
+// password from its mailed link (`first_password_links`).
 
 import type { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';

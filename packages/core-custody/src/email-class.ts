@@ -240,14 +240,21 @@ async function inboxInFlight(tx: TenantQuery, boundMs: number): Promise<number> 
 }
 
 /**
- * C39-T's invitation emails in flight, by the same bound: one per enrolment
- * token whose last observation inside it is still `asked`. A sender that died
- * after its `asked` committed stops holding a place once the bound passes.
+ * C39-T's invitation emails, and first-password links', in flight by the same
+ * bound: one per token whose last observation inside it is still `asked`. A
+ * sender that died after its `asked` committed stops holding a place once the
+ * bound passes.
  */
-async function invitationsInFlight(tx: TenantQuery, boundMs: number): Promise<number> {
+async function askedInFlight(
+  tx: TenantQuery,
+  boundMs: number,
+  of: 'invitation' | 'first_password_link',
+): Promise<number> {
+  // Each table spelled out where the query is written, so every reader of the SQL sees it.
   const [flight] = await tx.query<{ readonly n: number }>(
     `select count(*)::int as n
-       from (select distinct on (token_id) state from public.invitation_delivery_attempts
+       from (select distinct on (token_id) state
+               from public.${of === 'invitation' ? 'invitation_delivery_attempts' : 'first_password_link_attempts'}
               where business_id = $1 and ${INSIDE_BOUND}
               order by token_id, observed_seq desc) last
       where last.state = 'asked'`,
@@ -258,9 +265,9 @@ async function invitationsInFlight(tx: TenantQuery, boundMs: number): Promise<nu
 
 /**
  * The catalogued concurrency, as one durable limit over every email the
- * broker sends through the provider, an inbox item's and an invitation's
- * alike: an ask counts until its outcome is kept, or until custody's timeout
- * and the grace have passed. Checked under the limit's lock just before
+ * broker sends through the provider, an inbox item's, an invitation's and a
+ * first-password link's alike: an ask counts until its outcome is kept, or
+ * until custody's timeout and the grace have passed. Checked under the limit's lock just before
  * `asked` is written, so a refusal writes nothing.
  */
 export type Room = () => Promise<boolean>;
@@ -271,7 +278,9 @@ export function roomFor(tx: TenantQuery, operation: ModelOperation): Room {
     name: `email:${operation.key}`,
     limit: operation.concurrency,
     count: async (q: TenantQuery) =>
-      (await inboxInFlight(q, boundMs)) + (await invitationsInFlight(q, boundMs)),
+      (await inboxInFlight(q, boundMs)) +
+      (await askedInFlight(q, boundMs, 'invitation')) +
+      (await askedInFlight(q, boundMs, 'first_password_link')),
   };
   return async () => await hasRoom(tx, [limit]);
 }

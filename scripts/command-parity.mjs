@@ -58,6 +58,16 @@ const TRANSPORTS = new Map([
       'props.fetch(`${props.apiOrigin}${ENROL_API_PATH}`, {',
     ],
   ],
+  // sets an invited login's first password, signed out, on its mailed link: the token is the
+  // authority, no command, as an invitation's accept is
+  [
+    'screens/PasswordSet.tsx',
+    [
+      "PASSWORD_SET_API_PATH = '/api/password/set'",
+      'readonly fetch: typeof globalThis.fetch;',
+      'props.fetch(`${props.apiOrigin}${PASSWORD_SET_API_PATH}`, {',
+    ],
+  ],
 ]);
 // A named call keeps its shape and loses its request: `fetch` and `/api/` read as nothing. Its
 // first occurrence in code counts; one after `//` or a `/*` still open on its line, or on a

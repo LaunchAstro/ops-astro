@@ -35,6 +35,7 @@ import {
 import { performance } from 'node:perf_hooks';
 import { SENDER_FRESH_MS } from '../../core-connectors/src/index.ts';
 import { INVITATION_SEND_ACTS, sendOwedInvitation } from './broker-invitation.ts';
+import { deliverOwedPasswordLinks } from './broker-password-link.ts';
 import { DAY_MS, NOTHING_SENT } from './email-class.ts';
 import { activeWorker } from './worker-standing.ts';
 import { emailAtOnce, emailDailyBatch, type EmailTiming } from './email-timing.ts';
@@ -187,6 +188,23 @@ export async function deliverOwedInvitations(
 }
 
 /**
+ * The access pass: owed invitations, then owed first-password links, each send its own. A worker
+ * no longer active stops the pass before the links.
+ */
+async function deliverOwedAccess(
+  database: Database,
+  businessId: BusinessId,
+  workerActorId: string,
+  timing: PassTiming,
+  stop: AbortSignal,
+): Promise<DeliveryPass> {
+  const invited = await deliverOwedInvitations(database, businessId, workerActorId, timing, stop);
+  if (!invited.ok) return invited;
+  const linked = await deliverOwedPasswordLinks(database, businessId, workerActorId, timing, stop);
+  return linked.ok ? { ok: true, emails: invited.emails + linked.emails } : linked;
+}
+
+/**
  * The pass's timing, read now and then before each send: a sender report half its freshness old
  * is checked again first, so a long pass never sends on a report past `SENDER_FRESH_MS`.
  */
@@ -245,7 +263,7 @@ export function startMailWorker(
         try {
           // oxlint-disable-next-line no-await-in-loop -- one business's sends before the next's
           await (kind === 'invitations'
-            ? deliverOwedInvitations(database, businessId, workerActorId, fresh, stopping.signal)
+            ? deliverOwedAccess(database, businessId, workerActorId, fresh, stopping.signal)
             : deliverDue(database, businessId, workerActorId, fresh, kind, stopping.signal));
         } catch {
           console.error(`mail worker: a ${kind} pass failed for one business`);
