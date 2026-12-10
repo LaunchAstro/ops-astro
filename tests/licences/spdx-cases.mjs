@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
@@ -41,6 +41,37 @@ test('source header check covers tracked, untracked and hook files without relic
       '// SPDX-License-Identifier: MIT\n',
     );
     assert.equal(check(), 0, 'vendored licence stays unchanged');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('only the unchanged applied audit migration is exempt from a source header', () => {
+  const root = mkdtempSync(join(tmpdir(), 'foundation-spdx-migration-'));
+  const migration = 'migrations/20261114140700_audit_served_at.sql';
+  const bytes = readFileSync(resolve(import.meta.dirname, '../..', migration));
+  try {
+    execFileSync('git', ['init', '-q', root]);
+    mkdirSync(join(root, 'migrations'));
+    const source = join(root, migration);
+    writeFileSync(source, bytes);
+    execFileSync('git', ['-C', root, 'add', '.']);
+    const check = () => spawnSync(process.execPath, [checker, root], { encoding: 'utf8' });
+    let run = check();
+    assert.equal(run.status, 0, run.stdout + run.stderr);
+
+    writeFileSync(source, Buffer.concat([bytes, Buffer.from('\n')]));
+    run = check();
+    assert.equal(run.status, 1, 'changed bytes lose the exemption');
+    assert.ok(run.stderr.includes(migration), run.stderr);
+
+    writeFileSync(source, bytes);
+    writeFileSync(join(root, 'migrations/20261114140701_other.sql'), bytes);
+    assert.equal(check().status, 1, 'the same bytes at a different path need a header');
+    rmSync(join(root, 'migrations/20261114140701_other.sql'));
+
+    writeFileSync(source, 'select 1;\n');
+    assert.equal(check().status, 1, 'replacement SQL at the exempt path needs a header');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
