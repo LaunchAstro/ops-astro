@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "carriage admission and the shared immutable guard pin their search paths, and link conformance refuses any other guard configuration"
+}
