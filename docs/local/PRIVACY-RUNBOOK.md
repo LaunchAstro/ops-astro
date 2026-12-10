@@ -167,15 +167,31 @@ ids>)`, since the application holds nothing on `record_links` itself,
      record, with the reason recorded, until C84.
    - a client record (the `records` row sharing the client's id): first lock
      the client (`select 1 from clients where business_id = <business> and
-id = <client> for update`), the lock every brand voice and website answer
-     and submit takes, then the client record as a record above. Before its
-     links go, erase each record it links to by a `brand_voice` or
+id = <client> for update`), the lock every brand voice and website
+     answer and submit takes, then the client record (`select 1 from records
+where business_id = <business> and id = <client> for update`), and check
+     whether it holds or held a Xero contact (a `record_external_ids` or
+     `record_external_id_changes` row with `record_id = <client>`). Either
+     way, erase each record it links to by a `brand_voice` or
      `website_onboarding` link (read from `live_record_links`, from the client
      record), each as a record above: those hold the client's brand voice and
      website onboarding answers, and each takes its answer history
-     (`record_field_changes`) with it. The client record's delete then takes
-     the client's submissions of either form (`questionnaire_submissions`,
-     each a snapshot of the answers, #2842) with it.
+     (`record_field_changes`) with it. Then, with no Xero contact, erase the
+     client record as a record above: its delete takes the client's
+     submissions of either form (`questionnaire_submissions`, each a snapshot
+     of the answers, #2842) with it. A Xero-held client record is kept, with
+     the reason recorded, until C84 (as a record above), and so are its Xero
+     rows; its submissions go by the owner's statement below.
+   - submissions no client-record delete takes: those of a client record kept
+     for its Xero contact, and any an erasure under the earlier runbook left
+     behind (a submission whose client record is gone: `select business_id,
+client_id from questionnaire_submissions s where not exists (select 1
+from records r where r.business_id = s.business_id and r.id =
+s.client_id)`). The application can never delete a submission, so after
+     the transaction above commits, run on the owner's connection (the
+     database owner's login, not the application's), once per client and
+     business: `delete from questionnaire_submissions where business_id = <business> and client_id = <client>`.
+     Record it with the request.
 3. Search every copy again, and a backup restored from before the erasure, for
    the person: the finder with each `--text` of step 1 and its `--id` flags,
    so a row naming the person by id alone is still found once their own rows

@@ -96,9 +96,10 @@ export async function answerRecordIds(clientId: string): Promise<readonly string
 
 /**
  * Erasure step 2 for a client record, as the runbook gives it, in one transaction: lock the
- * client, then the client record; erase each brand voice and website record it links to as a
- * record (lock, unique values, its links through `delete_record_links`, the record); then the
- * client record's unique values, links and row.
+ * client, then the client record; read whether it holds or held a Xero contact; erase each brand
+ * voice and website record it links to as a record (lock, unique values, its links through
+ * `delete_record_links`, the record); then, unless it is Xero-held and kept, the client record's
+ * unique values, links and row.
  */
 export async function eraseIn(
   tx: TenantQuery,
@@ -113,13 +114,21 @@ export async function eraseIn(
     businessId,
     clientId,
   ]);
+  const [xero] = await tx.query<{ readonly held: boolean }>(
+    `select exists (select 1 from public.record_external_ids
+                     where business_id = $1 and record_id = $2)
+         or exists (select 1 from public.record_external_id_changes
+                     where business_id = $1 and record_id = $2) as held`,
+    [businessId, clientId],
+  );
   const voice = await tx.query<{ readonly id: string }>(
     `select to_record_id::text as id from public.live_record_links
       where business_id = $1 and from_record_id = $2
         and link_type in ('brand_voice', 'website_onboarding')`,
     [businessId, clientId],
   );
-  for (const recordId of [...voice.map((row) => row.id), clientId]) {
+  const clientRecord = xero?.held === true ? [] : [clientId];
+  for (const recordId of [...voice.map((row) => row.id), ...clientRecord]) {
     for (const [step, values] of [
       [
         'select 1 from public.records where business_id = $1 and id = $2 for update',

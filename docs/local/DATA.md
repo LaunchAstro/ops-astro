@@ -995,7 +995,10 @@ either form with it, as its brand voice and website onboarding records take
 their answer history; the application
 still never deletes a submission itself. The key is validated as added unless an
 erasure before it left a submission behind, which leaves it unvalidated, still
-checked on new rows and still cascading, and deletes nothing.
+checked on new rows and still cascading, and deletes nothing. A submission no
+client-record delete takes (a client record kept for its Xero contact, or one an
+earlier erasure left) goes by the runbook's one statement on the owner's
+connection; the application role never holds a delete on submissions.
 
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with
