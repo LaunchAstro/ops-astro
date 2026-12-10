@@ -741,8 +741,8 @@ and `task.read` answers it `sharedTask` rather than the task
 
 ## The seed
 
-`scripts/local-seed.mjs` creates businesses `alpha` and `bravo`, the five
-identities the slice contract names, their `logins` on provider `supabase`,
+`scripts/local-seed.mjs` creates businesses `alpha` and `bravo`, the
+synthetic identities listed in [Signing in](README.md#signing-in), their `logins` on provider `supabase`,
 memberships and grants. It also installs each business's task spine and
 business settings, enrols one agent login per business with a budget cap
 (recorded in `.local/synthetic-agents.json`), and creates `.local/gate.env` and
