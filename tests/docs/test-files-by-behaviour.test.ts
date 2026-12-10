@@ -319,9 +319,12 @@ function importsOf(
   const module = parsed.module;
   // Most files need only the native import index, without materialising a
   // whole syntax tree. The index omits empty re-exports and imports inside
-  // TypeScript modules. Any possible occurrence takes the full walk, as do
+  // TypeScript modules and global declarations. Any possible occurrence takes the full walk, as do
   // dynamic imports whose string expression needs to be read.
-  if (module.dynamicImports.length === 0 && !/\b(?:export|module|namespace)\b/u.test(text)) {
+  if (
+    module.dynamicImports.length === 0 &&
+    !/\b(?:declare|export|module|namespace)\b/u.test(text)
+  ) {
     for (const { moduleRequest } of module.staticImports) add(moduleRequest.value);
     return found;
   }
