@@ -42,6 +42,7 @@ import {
   exportFile,
   importAsAgent,
   importFile,
+  importFileLosing,
   importSpace,
   importKept,
   importStored,
@@ -86,6 +87,7 @@ describe.skipIf(serverUrl === undefined)("copying the voice app's answers onto c
       unmapped: 2,
       submissions: 2,
       skipped: 0,
+      copiedEarlier: 0,
     });
     expect(copied.receipt.copied.map((each) => [each.clientId, each.spaceCode])).toEqual(
       spaces.map((each) => [each.clientId, each.spaceCode]),
@@ -160,23 +162,83 @@ describe.skipIf(serverUrl === undefined)("copying the voice app's answers onto c
     }
   });
 
-  it('a second --apply copies nothing and says each client already has answers', async () => {
+  it('a second --apply copies nothing and lists each space as copied by an earlier run, not skipped', async () => {
     const [one, two] = await Promise.all(
       ['Import Twice One', 'Import Twice Two'].map(async (name) => await freshClient(name)),
     );
-    const path = exportFile([space(String(one?.id), 'Twice'), space(String(two?.id), 'Twice')]);
+    const spaces = [space(String(one?.id), 'Twice'), space(String(two?.id), 'Twice')];
+    const path = exportFile(spaces);
     expect((await importFile(path, true)).exit).toBe(0);
     const before = await importStored();
 
     const again = await importFile(path, true);
     expect(await importStored()).toEqual(before);
-    expect(again.exit).toBe(1);
+    expect(again.exit).toBe(0);
     expect(again.receipt.copied).toEqual([]);
-    expect(again.receipt.skipped.map((each) => [each.clientId, each.code])).toEqual([
-      [one?.id, 'VOICE_ALREADY_ANSWERED'],
-      [two?.id, 'VOICE_ALREADY_ANSWERED'],
+    expect(again.receipt.skipped).toEqual([]);
+    expect(again.receipt.copiedEarlier).toEqual(
+      spaces.map((each) => ({ clientId: each.clientId, spaceCode: each.spaceCode })),
+    );
+    expect(again.receipt.totals).toMatchObject({ copied: 0, skipped: 0, copiedEarlier: 2 });
+  });
+
+  it('an answer lost after the server copied a space: sending the file again writes nothing twice, lists that space as copied by an earlier run, and still skips a client who answered in Ops Astro', async () => {
+    const [lost, heard, own] = await Promise.all(
+      ['Import Lost', 'Import Heard', 'Import Own Words'].map(
+        async (name) => await freshClient(name),
+      ),
+    );
+    const person = await clientPerson(String(own?.id));
+    expect(
+      outcome(await answer(own?.id, LINE, said('Own words'), { token: person.token })),
+    ).toEqual(OK);
+    // A space with no submission and no unmapped answer leaves no copy mark of its own.
+    const spaces = [
+      space(String(lost?.id), 'Lost'),
+      space(String(heard?.id), 'Heard', { submittedAt: null }),
+      space(String(own?.id), 'Own'),
+    ];
+    const path = exportFile(spaces);
+
+    const first = await importFileLosing(path, true, String(lost?.id));
+    expect(first.receipt.skipped.map((each) => [each.clientId, each.code])).toEqual([
+      [lost?.id, 'NO_ANSWER'],
+      [own?.id, 'VOICE_ALREADY_ANSWERED'],
     ]);
-    expect(again.receipt.skipped[0]?.why.join(' ')).toMatch(/already has brand voice answers/u);
+    expect(first.receipt.copied.map((each) => each.clientId)).toEqual([heard?.id]);
+    const before = await importStored();
+
+    const resent = await importFile(path, true);
+    expect(await importStored()).toEqual(before);
+    expect(resent.receipt.copiedEarlier).toEqual(
+      spaces.slice(0, 2).map((each) => ({ clientId: each.clientId, spaceCode: each.spaceCode })),
+    );
+    expect(resent.receipt.skipped.map((each) => [each.clientId, each.code])).toEqual([
+      [own?.id, 'VOICE_ALREADY_ANSWERED'],
+    ]);
+    expect(resent.receipt.copied).toEqual([]);
+    expect(resent.exit).toBe(1);
+    expect((await answersOf(String(own?.id)))['answers']).toEqual({ [LINE]: said('Own words') });
+  });
+
+  it('a copied client whose answers then changed in Ops Astro is still copied by an earlier run, and an answer under the operation id an import used, by someone else, never makes a client read as copied', async () => {
+    const copied = await freshClient('Import Then Changed');
+    const answered = await freshClient('Import Same Id');
+    const operationId = randomUUID();
+    expect(
+      outcome(await importSpace(space(copied.id, 'Changed'), { apply: true, operationId })),
+    ).toEqual(OK);
+    expect(outcome(await answer(copied.id, LINE, said('Changed since')))).toEqual(OK);
+    const person = await clientPerson(answered.id);
+    expect(
+      outcome(await answer(answered.id, LINE, said('Mine'), { token: person.token, operationId })),
+    ).toEqual(OK);
+
+    const again = await importSpace(space(copied.id, 'Changed'), { apply: true });
+    expect(outcome(again)).toEqual({ status: 409, code: 'VOICE_ALREADY_COPIED' });
+    expect(String(again.body['fixes'])).toMatch(/earlier/u);
+    const late = await importSpace(space(answered.id, 'Same Id'), { apply: true });
+    expect(outcome(late)).toEqual({ status: 409, code: 'VOICE_ALREADY_ANSWERED' });
   });
 
   it('a client that answered in Ops Astro first is never overwritten: its space is refused and its answer stays', async () => {

@@ -41,11 +41,18 @@ export interface SkippedSpace {
   readonly why: readonly string[];
 }
 
+/** A space whose client an earlier run already copied: nothing is copied twice. */
+export interface CopiedEarlierSpace {
+  readonly clientId: string | null;
+  readonly spaceCode: string | null;
+}
+
 export interface VoiceImportReceipt {
   /** False for a dry run: `copied` then lists what an apply would copy, and nothing is written. */
   readonly applied: boolean;
   readonly copied: readonly CopiedSpace[];
   readonly skipped: readonly SkippedSpace[];
+  readonly copiedEarlier: readonly CopiedEarlierSpace[];
   readonly totals: {
     readonly spaces: number;
     readonly copied: number;
@@ -53,6 +60,7 @@ export interface VoiceImportReceipt {
     readonly unmapped: number;
     readonly submissions: number;
     readonly skipped: number;
+    readonly copiedEarlier: number;
   };
 }
 
@@ -181,6 +189,7 @@ export async function importVoiceExport(
     unmapped: sum((space) => space.unmapped),
     submissions: sum((space) => (space.submission ? 1 : 0)),
     skipped: skipped.length,
+    copiedEarlier: 0,
   };
-  return { exit: worst, receipt: { applied: apply, copied, skipped, totals } };
+  return { exit: worst, receipt: { applied: apply, copied, skipped, copiedEarlier: [], totals } };
 }

@@ -118,6 +118,51 @@ describe('the command line import of a voice app export', () => {
     expect(JSON.stringify(receipt)).not.toContain(CANARY);
   });
 
+  it('a space an earlier run copied is listed as copied earlier, never as skipped, and leaves the exit at 0', async () => {
+    const answers: CliAnswer[] = [
+      {
+        status: 409,
+        body: { refused: true, code: 'VOICE_ALREADY_COPIED', fixes: ['Copied earlier.'] },
+      },
+      {
+        status: 409,
+        body: { refused: true, code: 'VOICE_ALREADY_ANSWERED', fixes: ['Answered here.'] },
+      },
+      ok({ clientId: 'c', spaceCode: 'space-cli' }),
+    ];
+    let at = 0;
+    const run = async () => await Promise.resolve(answers[at++] as CliAnswer);
+    const ids = [randomUUID(), randomUUID(), randomUUID()];
+    const path = written('earlier.json', exportOf(ids.map((id) => spaceOf(id))));
+    const { exit, receipt } = await importVoiceExport(run, path, true);
+    expect(receipt.copiedEarlier).toEqual([{ clientId: ids[0], spaceCode: 'space-cli' }]);
+    expect(receipt.skipped.map((one) => [one.clientId, one.code])).toEqual([
+      [ids[1], 'VOICE_ALREADY_ANSWERED'],
+    ]);
+    expect(receipt.totals).toEqual({
+      spaces: 3,
+      copied: 1,
+      answers: 1,
+      unmapped: 0,
+      submissions: 0,
+      skipped: 1,
+      copiedEarlier: 1,
+    });
+    expect(exit).toBe(1);
+
+    at = 0;
+    answers.splice(1, 1);
+    const alone = await importVoiceExport(
+      run,
+      written(
+        'earlier-only.json',
+        exportOf([spaceOf(ids[0] as string), spaceOf(ids[2] as string)]),
+      ),
+      true,
+    );
+    expect([alone.exit, alone.receipt.skipped]).toEqual([0, []]);
+  });
+
   it.each([
     ['missing', join(folder, 'never-written.json')],
     ['not JSON', 'broken.json'],
