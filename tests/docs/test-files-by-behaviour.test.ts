@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync, Visitor, type ESTree } from 'vite';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, describe, expect, it, vi } from 'vitest';
 import { gitHistory } from '../support/git-history.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -392,6 +392,23 @@ const isTest = (file: string): boolean =>
 const TREE_SCAN = 30_000;
 
 describe('product source holds what the product uses', () => {
+  it('reads ordinary imports without materialising the whole syntax tree', async () => {
+    const file = 'apps/a/main.ts';
+    const source = "import type { A } from './types.ts'; import './setup.ts';";
+    const parsed = parseSync(file, source, { lang: 'ts' });
+    Object.defineProperty(parsed, 'program', {
+      get: () => {
+        throw new Error('ordinary imports must not materialise the whole syntax tree');
+      },
+    });
+    const parser = vi.spyOn(await import('vite'), 'parseSync').mockReturnValueOnce(parsed);
+    try {
+      expect(importsOf(file, source, new Map())).toEqual(['apps/a/types.ts', 'apps/a/setup.ts']);
+    } finally {
+      parser.mockRestore();
+    }
+  });
+
   it('counts an import only where the code makes one', () => {
     const source = [
       "// import { validateView } from './views.ts';",
