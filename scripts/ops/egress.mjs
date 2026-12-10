@@ -70,9 +70,13 @@ export function allowList(env) {
     [host('OPS_EGRESS_SINK_HOST'), 443],
     [host('OPS_EGRESS_AUTH_HOST'), 443],
   ];
-  return (env['OPS_EGRESS_MAIL_HOST'] ?? '') === ''
-    ? five
-    : [...five, [host('OPS_EGRESS_MAIL_HOST'), 443]];
+  const research = env['OPS_EGRESS_RESEARCH'] ?? '';
+  if (research !== '' && research !== 'brave') throw new Error('OPS_EGRESS_RESEARCH is not brave.');
+  const mail =
+    (env['OPS_EGRESS_MAIL_HOST'] ?? '') === ''
+      ? five
+      : [...five, [host('OPS_EGRESS_MAIL_HOST'), 443]];
+  return research === 'brave' ? [...mail, ['api.search.brave.com', 443]] : mail;
 }
 
 const listed = (list, host, port) => list.some(([h, p]) => h === host && p === port);

@@ -140,6 +140,7 @@ const DATA_CLASSES: ReadonlySet<string> = new Set([
   'client_scoped',
   'free_text',
   'personal',
+  'web_text',
 ]);
 
 const positiveWhole = (value: unknown, most: number): boolean =>

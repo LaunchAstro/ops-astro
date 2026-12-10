@@ -18,7 +18,7 @@ export interface StoredCredential {
   readonly account: string | null;
   /** The one destination this credential may be sent to. */
   readonly destination: string;
-  readonly header: 'authorization' | 'x-api-key';
+  readonly header: 'authorization' | 'x-api-key' | 'x-subscription-token';
   /**
    * How an `authorization` value is presented: `bearer` (the default), or
    * `basic` for a `user:secret` pair sent as HTTP Basic, as the trace
@@ -213,7 +213,7 @@ function credentialOf(
     (kind !== 'api_key' && kind !== 'cloud_credential' && kind !== 'replay') ||
     typeof destination !== 'string' ||
     !REF.test(destination) ||
-    (header !== 'authorization' && header !== 'x-api-key') ||
+    (header !== 'authorization' && header !== 'x-api-key' && header !== 'x-subscription-token') ||
     (scheme !== 'bearer' && scheme !== 'basic') ||
     (scheme === 'basic' && header !== 'authorization') ||
     typeof value !== 'string' ||
@@ -253,7 +253,7 @@ export function presented(
   credential: Pick<StoredCredential, 'header' | 'scheme' | 'value'>,
 ): string {
   const { header, scheme, value } = credential;
-  if (header === 'x-api-key') return value;
+  if (header === 'x-api-key' || header === 'x-subscription-token') return value;
   return scheme === 'basic' ? `Basic ${Buffer.from(value).toString('base64')}` : `Bearer ${value}`;
 }
 

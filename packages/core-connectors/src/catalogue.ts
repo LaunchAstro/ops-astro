@@ -77,7 +77,9 @@ export interface ConnectorDefinition {
   readonly maxResponseBytes: number;
   readonly timeoutMs: number;
   /** Which custody entry the call borrows; `none` borrows nothing. */
-  readonly credential: 'source_control' | 'hosting' | 'none';
+  readonly credential: 'source_control' | 'hosting' | 'brave' | 'none';
+  /** The two research dialects are validated whole by custody. */
+  readonly answerShape?: 'brave_web' | 'brave_context';
 }
 
 export interface OperationRegistration {
@@ -97,9 +99,10 @@ export type Registered<T> =
   | { readonly ok: false; readonly code: CatalogueRefusalCode; readonly fields: readonly string[] };
 
 /** Each custody entry belongs to one provider host; a borrowed credential goes there and nowhere else. */
-export const CREDENTIAL_HOSTS: Readonly<Record<'source_control' | 'hosting', string>> = {
+export const CREDENTIAL_HOSTS: Readonly<Record<'source_control' | 'hosting' | 'brave', string>> = {
   source_control: 'api.github.com',
   hosting: 'api.vercel.com',
+  brave: 'api.search.brave.com',
 };
 
 export function credentialHostMatches(connector: ConnectorDefinition): boolean {
@@ -123,7 +126,7 @@ const ONE_OF: Partial<Record<DeclarationName, readonly string[]>> = {
   trust_class: ['audited_in_process', 'isolated_connector'],
 };
 
-const LABELS = new Set(['public_page', 'site_source', 'deployment_state']);
+const LABELS = new Set(['public_page', 'site_source', 'deployment_state', 'web_text']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

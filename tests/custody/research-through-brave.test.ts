@@ -10,6 +10,7 @@ import {
   callResearch,
   type ResearchBroker,
 } from '../../packages/core-custody/src/broker-research.ts';
+import { researchDestination } from '../../packages/core-custody/src/research-destination.ts';
 import { startCustody, type Custody } from '../../packages/core-custody/src/custody.ts';
 
 const canary = `canary-${randomBytes(24).toString('hex')}`;
@@ -78,7 +79,7 @@ beforeAll(async () => {
         kind: 'api_key',
         account: 'research',
         destination: 'brave',
-        header: 'x-api-key',
+        header: 'x-subscription-token',
         value: canary,
       },
     ]),
@@ -88,13 +89,8 @@ beforeAll(async () => {
     credentialsFile: file,
     destinations: [
       {
-        key: 'brave',
+        ...researchDestination(),
         origin: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
-        post: false,
-        routes: [
-          { method: 'GET', path: '/res/v1/web/search' },
-          { method: 'GET', path: '/res/v1/llm/context' },
-        ],
       },
     ],
   });
@@ -143,6 +139,7 @@ it('a search through the broker returns bounded numbered results from the fake a
   expect(result).toEqual({
     ok: true,
     source: 'outside',
+    dataClass: 'web_text',
     results: [
       { number: 1, title: 'Example', url: 'https://example.com/page', text: rows[0]!.description },
     ],
@@ -162,6 +159,7 @@ it('an LLM Context read returns outside text inside its token budget', async () 
   ).toMatchObject({
     ok: true,
     source: 'outside',
+    dataClass: 'web_text',
     results: [{ number: 1, text: 'A passage about the question.' }],
   });
   expect(sends[0]).toContain('maximum_number_of_tokens=1024');

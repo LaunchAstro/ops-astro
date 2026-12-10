@@ -34,7 +34,7 @@ import {
   type Outbound,
   type OutboundRequest,
 } from './egress.ts';
-import { keptOf } from './egress-answer.ts';
+import { keptRouteAnswer } from './brave-answer.ts';
 import { objectReply } from './object-message.ts';
 import { unboundStore } from './object-operands.ts';
 import { METHODS, pathAllowed, templateFilled, type Extras } from './egress-routes.ts';
@@ -226,7 +226,7 @@ async function answer(
     sendGate ?? undefined,
   );
   if (route !== undefined && outcome.ok) {
-    const kept = keptOf(outcome, route.fields);
+    const kept = keptRouteAnswer(outcome, route.fields, request.destination, request.path);
     if (kept === undefined || withholds(kept.values, credential)) {
       reply({ type: 'withheld', reason: kept === undefined ? 'malformed' : 'echoed' });
       return;

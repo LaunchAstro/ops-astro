@@ -25,12 +25,12 @@ import type { LookupAddress } from 'node:dns';
 import { request as httpRequest, type RequestOptions } from 'node:http';
 import { request as httpsRequest } from 'node:https';
 import { BlockList, isIP, type LookupFunction } from 'node:net';
+import { researchExtras } from './research-destination.ts';
 import { presented, type StoredCredential } from './credentials.ts';
 import { answerOf, type OnChunk, type Outbound } from './egress-answer.ts';
-import { parseExtras, pathAllowed, type Extras, type Method } from './egress-routes.ts';
+import { pathAllowed, type Extras, type Method } from './egress-routes.ts';
 
 export type { OnChunk, Outbound, OutboundFault } from './egress-answer.ts';
-
 /** A listed origin, with any fixed headers and non-POST routes of its own (AW-13). */
 export interface Destination extends Extras {
   readonly key: string;
@@ -110,7 +110,7 @@ export function parseDestinations(
     ) {
       return { ok: false, code: 'DESTINATION_FORBIDDEN', at };
     }
-    const extras = parseExtras(shape);
+    const extras = researchExtras(shape);
     if (extras === undefined) return { ok: false, code: 'DESTINATION_MALFORMED', at };
     destinations.set(key, { key, origin: url.origin, ...extras });
   }

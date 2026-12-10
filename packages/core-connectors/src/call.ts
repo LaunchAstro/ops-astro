@@ -162,6 +162,8 @@ async function prepare(
   } catch {
     return { refused: 'PROVIDER_UNREACHABLE' };
   }
+  // Research credentials go through the research broker, never this site's borrowing port.
+  if (connector.credential === 'brave') return { refused: 'DESTINATION_NOT_LISTED' };
   let token: string | undefined;
   let send: Send = deps.transport;
   if (connector.credential !== 'none') {
