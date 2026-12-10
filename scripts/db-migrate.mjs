@@ -19,6 +19,11 @@
 // waits, and this script offers no way round either: no flag, no environment
 // variable, no options. The supported upgrade is the API and GoTrue stopped,
 // this, then both started.
+//
+// On a staging database the made-up guard stands on, the run vouches for its
+// own writes (`vouchForMigrations`), so a migration that backfills a tenant
+// table does not leave staging refusing its next deploy. Anywhere else,
+// production included, that step writes nothing.
 
 import { fileURLToPath } from 'node:url';
 import { readEnvFile } from '../packages/core-records/src/env-file.ts';
@@ -29,6 +34,7 @@ import {
   MigrationRoleCannotSee,
   migrate,
 } from '../packages/core-records/src/tenancy/migrate.ts';
+import { vouchForMigrations } from './ops/made-up-migrate.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 
@@ -46,7 +52,10 @@ if (!url) {
 
 const admin = connectAsAdmin(url, { source: 'migration' });
 try {
-  const { applied, alreadyApplied } = await migrate(admin, `${root}migrations`);
+  const { applied, alreadyApplied } = await migrate(
+    await vouchForMigrations(admin),
+    `${root}migrations`,
+  );
   for (const version of alreadyApplied) console.log(`db-migrate: ${version} already applied`);
   for (const version of applied) console.log(`db-migrate: ${version} applied`);
   console.log(

@@ -7,8 +7,9 @@
 // - The mark: a comment on the database, written by the seed.
 // - The guard: a trigger on every tenant table (each public table with a
 //   `business_id`) and on `auth.users`. A write by the database's owner or a
-//   superuser that the seed did not tag, as a restore or a hand-loaded file
-//   is, lands in the guard's ledger by table name, never by content. So does a
+//   superuser that neither the seed nor the migrate run (made-up-migrate.ts)
+//   tagged, as a restore or a hand-loaded file is, lands in the guard's ledger
+//   by table name, never by content. So does a
 //   sign-in whose address is not a made-up `.local` one, and, while `db:admit`'s
 //   sign-in list stands, one whose address is not on it. Writes through the
 //   application's own role are what people typed on staging, and pass. The
