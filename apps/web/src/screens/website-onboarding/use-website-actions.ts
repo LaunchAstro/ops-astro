@@ -37,6 +37,7 @@ export function useWebsiteActions(options: Options) {
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
   const [failure, setFailure] = useState<string | null>(null);
+  const intent = useRef<{ readonly answers: string; readonly operationId: string } | null>(null);
   const allowed = useRef(options.writable);
   allowed.current = options.writable;
   const run = async (submit: boolean): Promise<void> => {
@@ -55,14 +56,28 @@ export function useWebsiteActions(options: Options) {
       if (!options.current() || (submit && !allowed.current)) return;
       if (submit) {
         if (!websiteReadiness(WEBSITE_V1, options.answers).ready) return;
-        const result = await options.client.mutate('questionnaire.submit', {
-          clientId: options.clientId,
-          form: 'website_onboarding',
-        });
+        const signature = JSON.stringify(
+          Object.entries(options.answers)
+            .toSorted(([a], [b]) => a.localeCompare(b))
+            .map(([code, answer]) => [code, answer.main, answer.followup, answer.note]),
+        );
+        if (intent.current?.answers !== signature)
+          intent.current = { answers: signature, operationId: options.client.newOperationId() };
+        const result = await options.client.mutate(
+          'questionnaire.submit',
+          {
+            clientId: options.clientId,
+            form: 'website_onboarding',
+          },
+          { operationId: intent.current.operationId },
+        );
         if (!options.current() || !allowed.current) return;
         const why = describeFailure(result);
         setFailure(why);
-        if (why === null) options.reload();
+        if (why === null) {
+          intent.current = null;
+          options.reload();
+        }
       } else download(options.version, options.answers);
     } finally {
       running.current = false;

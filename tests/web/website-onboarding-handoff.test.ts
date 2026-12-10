@@ -54,8 +54,8 @@ print(json.dumps({'rows': reader.rows('w-facts-hours-mon'), 'logo': reader.main(
     );
     expect(parsed).toEqual({
       rows: [
-        { Opens: '8:30am', Closes: '12pm' },
-        { Opens: '1pm', Closes: '5pm' },
+        { opens: '8:30am', closes: '12pm' },
+        { opens: '1pm', closes: '5pm' },
       ],
       logo: 'https://harbour.sharepoint.com/logo',
       saved_at: '2026-12-10T08:00:00Z',
