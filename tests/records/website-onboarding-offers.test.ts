@@ -150,6 +150,15 @@ describe("the website form's prefill offers", () => {
     });
   });
 
+  it('measures an address entry as saved: padding at either end does not bring it under the limit', () => {
+    const address = '12 Example Lane, Elm Creek QLD 4999';
+    for (const padded of [`${' '.repeat(410)}${address}`, `${address}${' '.repeat(410)}`]) {
+      const offers = offersOf({ [voiceCode('profile-business-locations-v3')]: said([padded]) });
+      expect(offers[LOCATIONS]?.value).toBeNull();
+      expect(offers[LOCATIONS]?.text).toBe(`as written: "${address}"`);
+    }
+  });
+
   it('offers only values questionnaire.answer takes for that question as they stand', () => {
     const offers = offersOf(VOICE);
     expect(Object.keys(offers).length).toBeGreaterThanOrEqual(6);
