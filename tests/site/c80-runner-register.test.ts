@@ -117,7 +117,7 @@ describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, a s
 });
 
 describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, reconciling', () => {
-  it('reconciles an unknown publish through the register: absent it waits, present it is observed', async () => {
+  it('a reconciled but unconfirmed publish keeps its person ask and is never sent again', async () => {
     const id = await approved();
     const timeout = doubles({
       publish: (input) => {
@@ -130,26 +130,32 @@ describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, rec
       observed: correctionEffectId(id, 'publish'),
     });
     expect(await entries(id)).toEqual([]);
+    const sent = (await receipt(id, 'publish'))['attempt_and_dispatch_token']?.observed;
     expect(await publish(id, timeout)).toEqual({
       kind: 'refused',
       code: 'OUTCOME_UNKNOWN',
       waitsOn: 'person',
     });
 
-    const sent = (await receipt(id, 'publish'))['attempt_and_dispatch_token']?.observed;
+    const asked = await receipt(id, 'publish');
+    const receipts = await w.receiptsOf(id);
     const correction = { id, taskId: lease.taskId };
     const answer = { revision: 'rev-2', deploymentId: 'dep-2', dispatchToken: String(sent) };
     expect(
       await registerCorrectionEffect(w.world.db.app, at(id), correction, 'publish', answer),
     ).toBe(true);
-    // Registered by hand, without the place its live check reads: observed, not confirmed live.
+    // Registered by hand, without the place its live check reads: the person ask still stands.
     const later = doubles();
-    expect(await publish(id, later)).toMatchObject({ kind: 'recorded', state: 'accepted' });
-    expect([timeout.seen.dispatched.length, later.seen.dispatched.length]).toEqual([1, 0]);
-    expect((await receipt(id, 'publish'))['attempt_and_dispatch_token']).toEqual({
-      observed: sent,
+    expect(await publish(id, later)).toEqual({
+      kind: 'refused',
+      code: 'OUTCOME_UNKNOWN',
+      waitsOn: 'person',
     });
-    expect([await w.stateOf(id), await w.receiptsOf(id)]).toEqual(['accepted', 3]);
+    expect([timeout.seen.dispatched.length, later.seen.dispatched.length]).toEqual([1, 0]);
+    expect(await receipt(id, 'publish')).toEqual(asked);
+    expect(asked['waits_on']).toEqual({ observed: 'person' });
+    expect([await w.stateOf(id), await w.receiptsOf(id)]).toEqual(['unknown', receipts]);
+    expect((await entries(id)).map((entry) => entry.detail['dispatchToken'])).toEqual([sent]);
   });
 
   it('writes one entry when the same effect is answered twice', async () => {
