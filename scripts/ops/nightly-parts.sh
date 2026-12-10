@@ -65,8 +65,10 @@ file_issue() {
   return $rc
 }
 
-usage() { echo "usage: nightly-parts.sh [--list <repo> | --file-issue <suite> <log> <sha>]" >&2; exit 2; }
+usage() { echo "usage: nightly-parts.sh [--list <repo> | --history <repo> <sha> | --file-issue <suite> <log> <sha>]" >&2; exit 2; }
 case "${1:-}" in
+  --history) [ $# -eq 3 ] || usage
+    sh "$(dirname "$0")/../gate/full-history.sh" "$2" "$3"; exit ;;
   --list) [ $# -eq 2 ] || usage; parts "$2"; exit ;;
   --file-issue) [ $# -eq 4 ] || usage; file_issue "$2" "$3" "$4"; exit ;;
   '') ;;
@@ -175,6 +177,17 @@ run_suite() {
 }
 
 RED=0
+# Keep the detailed scan log local. Paths or commit metadata rejected by a
+# content scanner must not be copied into a public issue body.
+history_log=$LOGS/$(date +%F)-history.log
+if nice -n 15 sh scripts/gate/full-history.sh "$WT" "$SHA" >"$history_log" 2>&1; then
+  echo "NIGHTLY-HISTORY PASS sha=$SHA"
+else
+  RED=1
+  echo "NIGHTLY-HISTORY FAIL sha=$SHA log=$history_log"
+  echo 'The whole-history content scan failed. Inspect the private history log on the runner.' >"$SCRATCH/history-summary.log"
+  file_issue history "$SCRATCH/history-summary.log" "$SHA" || echo 'nightly-parts: could not report history'
+fi
 while read -r suite; do
   out=$SCRATCH/$(basename "$suite").log
   if ! fresh_db; then

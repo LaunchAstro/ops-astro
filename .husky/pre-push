@@ -27,6 +27,9 @@
 # HUB_GATE_REPO which repository to read. Only a hand run, with no refs on
 # stdin, uses the checkout's own scanners.
 
+# Normal origin pushes use the accepted main baseline. Maintenance and other
+# destinations retain the conservative history checks below.
+destination=${1:-}
 HUB_GATE_REPO=$PWD
 export HUB_GATE_REPO
 # A push sends the objects themselves, never a local `git replace` stand-in,
@@ -67,8 +70,9 @@ file_digest() {
 # scans read or refuse: the scanners are the pushed commit's own (no
 # override), no interpreter or Git start-up setting comes from the
 # environment, and the gitleaks rules are the checkout's own file, extending
-# no other. Only a pinned push narrows its range or adds to the record; any
-# other push scans everything reachable and records nothing.
+# no other. A pinned origin push uses main as its baseline. On the
+# conservative path, only a pinned push narrows through receipts or adds to
+# their record; other first pushes scan everything reachable and record nothing.
 pinned_push() {
   [ -z "${HUB_GATE_CMD:-}" ] && [ -z "${HUB_PUBLIC_CONTENT_CMD:-}" ] || return 1
   for setting in PYTHONPATH PYTHONHOME PYTHONSTARTUP PYTHONUSERBASE PYTHONEXECUTABLE \
@@ -260,10 +264,18 @@ scan() {
       ;;
   esac
 
-  # 3. Public content has its own branch baseline and passed receipts. If
-  #    main cannot be read, inspect everything reachable from this tip.
-  #    Unpinned and manual runs keep the original range selection.
-  if [ -n "${public_fingerprint:-}" ]; then
+  # 3. Normal origin pushes use the pinned main baseline. Other destinations
+  #    retain their receipt selection and conservative full-history fallback.
+  #    An explicit full-history scan never uses a baseline or receipt.
+  if [ -n "${bounded_main:-}" ]; then
+    if public_capability=$(public_content --supports-bounded-branch 2>/dev/null) &&
+      [ "$public_capability" = branch-v2 ]; then
+      set -- --branch "$public_tip" --baseline "$bounded_main"
+    else
+      # Older scanners read the same commits, including their complete trees.
+      set -- --range "$range"
+    fi
+  elif [ -n "${public_fingerprint:-}" ]; then
     if public_capability=$(public_content --supports-branch 2>/dev/null) &&
       [ "$public_capability" = branch-v1 ]; then
       set -- --branch "$public_tip" --main "$public_main" --fingerprint "$public_fingerprint"
@@ -290,7 +302,13 @@ scan() {
   #    .gitleaks.toml cannot narrow it, so every version of the lockfile this
   #    range publishes is read through stdin, where no path is matched.
   if [ -n "$range" ]; then
-    for lock_commit in $(git log --format=%H "$range" -- pnpm-lock.yaml); do
+    if lock_commits=$(git log --format=%H "$range" -- pnpm-lock.yaml); then
+      :
+    else
+      echo "pre-push: cannot enumerate lockfile history. Refusing the push."
+      exit 1
+    fi
+    for lock_commit in $lock_commits; do
       if git show "$lock_commit:pnpm-lock.yaml" |
         gitleaks stdin --no-banner --redact --exit-code 1 --config .gitleaks.toml; then
         :
@@ -340,12 +358,13 @@ scan() {
 # history rewrite is the obvious case.
 #
 # An all-zero remote sha means the remote has no such branch yet: the
-# first-push case, and the one that matters most. Nothing local proves what
-# the receiver holds (a remote-tracking ref can be stale, and a rewritten URL
+# first-push case. Normal pinned origin pushes use the accepted main baseline.
+# For other destinations, nothing local proves what the receiver holds (a remote-tracking ref can be stale, and a rewritten URL
 # or SSH command can reach another receiver), so the range is every commit
 # this machine's gate has not passed, not every commit the remote lacks.
 pushed=""
 had_input=0
+bootstrap_main=1
 while read -r local_ref local_sha remote_ref remote_sha; do
   [ -z "${local_sha:-}" ] && continue
   had_input=1
@@ -353,6 +372,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     *[!0]*) ;;            # a real sha
     *) continue ;;        # all zeros: this is a deletion, nothing to scan
   esac
+  [ "$remote_ref" = refs/heads/main ] || bootstrap_main=0
+  case "$remote_sha" in *[!0]*) bootstrap_main=0 ;; esac
   case "$remote_sha" in
     *[!0]*) pushed="$pushed $local_sha:$remote_sha..$local_sha" ;;
     *) pushed="$pushed $local_sha:first" ;;
@@ -364,6 +385,21 @@ if [ -n "$pushed" ]; then
   if pinned_push; then
     pinned=1
   fi
+  bounded_main=""
+  if [ "$destination" = origin ] && [ "$pinned" -eq 1 ]; then
+    if bounded_main=$(git rev-parse --verify 'refs/remotes/origin/main^{commit}' 2>/dev/null); then
+      if [ "$(git rev-parse --is-shallow-repository)" != false ]; then
+        echo "pre-push: incomplete main baseline; refusing the push. Fetch complete history."
+        exit 1
+      fi
+    elif [ "$bootstrap_main" -eq 1 ]; then
+      # The initial publication of main has no baseline: all its history is new.
+      bounded_main=""
+    else
+      echo "pre-push: main baseline unavailable; refusing the push. Fetch origin main."
+      exit 1
+    fi
+  fi
   # Each ref by its own commit's scanners, over its own range.
   for item in $pushed; do
     sha=${item%%:*}
@@ -372,7 +408,7 @@ if [ -n "$pushed" ]; then
     public_tip=""
     public_main=""
     public_fingerprint=""
-    if [ "$pinned" -eq 1 ]; then
+    if [ "$pinned" -eq 1 ] && [ -z "$bounded_main" ] && [ "$destination" != --full-history ]; then
       fingerprint=$(scan_fingerprint "$sha") || fingerprint=""
       public_tip=$sha
       if [ -n "$fingerprint" ] &&
@@ -382,7 +418,18 @@ if [ -n "$pushed" ]; then
         public_fingerprint=$(printf '%s %s\n' "$fingerprint" "$public_main" | git hash-object --stdin) || public_fingerprint=""
       fi
     fi
-    if [ "$range" = first ]; then
+    if [ -n "$bounded_main" ]; then
+      range="$bounded_main..$sha"
+      public_tip=$sha
+      # A bounded pass does not vouch for the baseline's historical content.
+      fingerprint=""
+      public_fingerprint=""
+    elif [ "$destination" = --full-history ]; then
+      range=$sha
+      public_tip=""
+      fingerprint=""
+      public_fingerprint=""
+    elif [ "$range" = first ]; then
       if [ -n "$fingerprint" ]; then
         range=$(first_push_range "$sha" "$fingerprint")
       else
