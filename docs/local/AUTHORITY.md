@@ -885,6 +885,14 @@ answer at a business key nobody holds. Each one writes a refused
 authentication attempt (owner `delegation`, the digest of the credential's
 digest, never the secret).
 
+If a credential write raises after its retry, its transaction rolls back. A
+fresh transaction resolves the credential again before recording a `failed`
+event as its agent actor. A revoked credential or ended issuer records none;
+an expiry during the audit wait takes the event back. Reads and export-limit
+refusals add no failed-write event. Failure recording preserves the original
+fault and uses the same value-safe digest and fault description as person
+commands.
+
 The call runs through the person's command and read envelopes as the agent
 actor for the issuing person (`Session.credentialScope`). The audit event, the
 register row and anything written carry the agent actor, and the credential row
