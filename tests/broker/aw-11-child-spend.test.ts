@@ -12,7 +12,7 @@ import { expect, it as vitestIt } from 'vitest';
 import { reserveModelCall } from '../../packages/core-custody/src/index.ts';
 import { REPLAY_COMPOSE } from '../../packages/core-connectors/src/index.ts';
 import { asAgent, codeOf, rows } from '../runtime/schedules-harness.ts';
-import { updateRaw } from '../runtime/aw-11-child-world.ts';
+import { child, parentWork, updateRaw } from '../runtime/aw-11-child-world.ts';
 import { delegateBody } from '../runtime/aw-11-child-commands-world.ts';
 import { holdRow, instantOf, waiterOf, waitPast } from '../support/lock-wait-race.ts';
 import {
@@ -185,7 +185,9 @@ it('a helper cannot renew its parent lease', async () => {
 });
 
 it('a helper cannot end its parent run or delegate another helper', async () => {
-  const x = await childSpend(w.s, w.helper, 2_000);
+  const { work, parent } = await parentWork(w.s);
+  const taskChild = await child(w.s, parent, w.helper, { actions: ['read', 'write'] });
+  const runChild = await child(w.s, parent, w.helper, { collections: ['run'], actions: ['write'] });
   const on = { ...w.s, agent: w.helper.presented };
   expect(
     codeOf(
@@ -194,18 +196,18 @@ it('a helper cannot end its parent run or delegate another helper', async () => 
         {
           command: 'run.end',
           operationId: randomUUID(),
-          leaseId: x.work.picked['leaseId'],
-          fence: x.work.picked['fence'],
+          leaseId: work.picked['leaseId'],
+          fence: work.picked['fence'],
           endCode: 'TOOL_REFUSED',
         },
-        x.childCredential,
+        taskChild.credential,
       ),
     ),
   ).toBe('LEASE_NOT_OWNED');
-  expect(codeOf(await asAgent(on, delegateBody(x.work, w.helper), x.childCredential))).toBe(
+  expect(codeOf(await asAgent(on, delegateBody(work, w.helper), runChild.credential))).toBe(
     'LEASE_NOT_OWNED',
   );
-  expect(await callsOn(w.s, x.work)).toStrictEqual([]);
+  expect(await callsOn(w.s, work)).toStrictEqual([]);
 });
 
 it('a helper model call refuses a different fence without holding spend', async () => {
