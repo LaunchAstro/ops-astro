@@ -31,7 +31,7 @@ it("a deleted container's late start reply leaves the next container's run count
   const release = hold(w, 'start-applied');
   const lateStart = state.handle(op('start', first));
   await settle();
-  expect(w.calls).toContain(`started:${first}`);
+  expect(w.started.has(first)).toBe(true);
   // The timer kills and then deletes the first container while its start reply is out.
   w.now = T0 + S1_WALL;
   await state.tick();

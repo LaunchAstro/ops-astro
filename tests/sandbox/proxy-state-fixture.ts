@@ -106,6 +106,8 @@ export const containerId = (n: number): string => String(n).padStart(64, '0');
 export type World = {
   readonly held: Set<string>;
   readonly calls: string[];
+  /** Starts applied before a held or lost response. */
+  readonly started: Set<string>;
   /** The store's bytes; the store dies on its next write while `crash` is set. */
   stored: Uint8Array | null;
   crash: boolean;
@@ -131,6 +133,7 @@ export function world(stored: Uint8Array | null = seeded()): World {
   return {
     held: new Set(),
     calls: [],
+    started: new Set(),
     stored,
     crash: false,
     crashAfterCreate: false,
@@ -153,7 +156,7 @@ function removeAnswer(w: World, id: string): Reply {
 /** Apply a start before holding or losing its response, as a real daemon does. */
 async function startAnswer(w: World, id: string): Promise<Reply> {
   if (!w.held.has(id)) return reply(404);
-  w.calls.push(`started:${id}`);
+  w.started.add(id);
   const applied = w.holds.get('start-applied');
   w.holds.delete('start-applied');
   await applied;
