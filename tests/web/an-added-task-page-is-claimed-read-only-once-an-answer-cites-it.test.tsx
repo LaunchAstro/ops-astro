@@ -92,6 +92,19 @@ it('a task page spelt with an encoded key is claimed read by the cite of that ke
   expect(page.text()).toContain(CLAIM);
 });
 
+it('a task page added by its id is claimed read when its answer cites the task by key', async () => {
+  const cites = [{ label: 'Plan the launch', href: '/task/T-9' }];
+  const { page, ask } = await drawerOn('/task/22222222-2222-4222-8222-222222222222', {
+    answered: true,
+    messageId: 'm1',
+    body: 'It plans the launch.',
+    cites,
+  });
+  expect(page.text()).not.toContain(CLAIM);
+  await ask('What is this task?');
+  expect(page.text()).toContain(CLAIM);
+});
+
 it('an answer that cites no task of the added page claims nothing', async () => {
   const { page, ask } = await drawerOn('/task/T-9', {
     answered: true,
