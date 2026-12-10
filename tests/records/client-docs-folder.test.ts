@@ -94,7 +94,7 @@ describe.skipIf(serverUrl === undefined)("a client's Docs folder", () => {
   it('two first opens at once leave one folder, and both answer it', async () => {
     const clientId = await createClient(made('Coastline Physio'));
     const both = await Promise.all([openFolder(clientId), openFolder(clientId)]);
-    const ids = both.map(folderOf);
+    const ids = both.map((answer) => folderOf(answer));
     expect(ids[0]).toBe(ids[1]);
     expect(both.map((answer) => detailOf(answer)['created']).toSorted()).toEqual([false, true]);
     const rows = await folderRows(harness.world.alpha);
