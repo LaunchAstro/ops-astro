@@ -196,6 +196,7 @@ async function effectAuthority(): Promise<void> {
   await operationCatalogue();
 
   // A free-text verb on the agent surface: refused, with its audit row.
+  const beforeShell = sends();
   const credential = String(seam.work().picked['credential']);
   const shell = await asAgent(
     stop.s,
@@ -213,6 +214,7 @@ async function effectAuthority(): Promise<void> {
     { command: 'shell.exec', outcome: 'refused', refusal_code: 'DELEGATION_EXCLUDES_OPERATION' },
   ]);
 
+  expect(sends()).toBe(beforeShell);
   await cataloguedRead();
 }
 

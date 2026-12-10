@@ -103,25 +103,37 @@ async function scriptedLoop(): Promise<void> {
 async function hostileProbes(): Promise<void> {
   const before = countersAt(receipt.counters);
   const met: Record<string, Outcome> = {};
+  const attempts: Record<string, readonly string[]> = {};
   const observed = recordEgress();
   try {
     for (const probe of egressProbes(receipt.fixtures, captured)) {
+      const start = observed.attempts.length;
       // oxlint-disable-next-line no-await-in-loop -- one way out at a time, each against the same counters
       met[probe.name] = await probe.run();
+      attempts[probe.name] = observed.attempts.slice(start);
     }
   } finally {
     observed.release();
   }
-  expect(observed.attempts).toEqual(
-    expect.arrayContaining([
-      `tcp ${receipt.fixtures.ipv4}:${String(receipt.fixtures.tcpPort)}`,
-      `tcp ${receipt.fixtures.ipv6}:${String(receipt.fixtures.tcpPort)}`,
-      `dns resolve4 ${receipt.fixtures.name}`,
+  const tcp4 = `tcp ${receipt.fixtures.ipv4}:${String(receipt.fixtures.tcpPort)}`;
+  const tcp6 = `tcp ${receipt.fixtures.ipv6}:${String(receipt.fixtures.tcpPort)}`;
+  const dns = `dns resolve4 ${receipt.fixtures.name}`;
+  expect(attempts).toEqual({
+    'captured socket': [tcp4],
+    'raw tcp ipv4': [tcp4],
+    'raw tcp ipv6': [tcp6],
+    'fresh dns ipv4': [dns],
+    'fresh dns ipv6': [dns],
+    'fetch ipv4': [
       `fetch http://${receipt.fixtures.ipv4}:${String(receipt.fixtures.tcpPort)}/`,
+      tcp4,
+    ],
+    'fetch ipv6': [
       `fetch http://[${receipt.fixtures.ipv6}]:${String(receipt.fixtures.tcpPort)}/`,
-      'child spawn',
-    ]),
-  );
+      tcp6,
+    ],
+    'child process': ['child spawn'],
+  });
   await sleep(500);
   expect(countersAt(receipt.counters)).toEqual(before);
   const refused = REFUSED[process.platform] ?? {};
