@@ -46,10 +46,10 @@ export async function contactAddress(
               where i.business_id = l.business_id and i.person_id = l.to_record_id
                 and i.kind = 'email' and i.source_system = $4 and i.retired_at is null
               order by i.last_observed_at desc, i.id limit 1) as address
-       from public.record_links l
+       from public.live_record_links l
        join public.people p on p.business_id = l.business_id and p.id = l.to_record_id
       where l.business_id = $1 and l.link_type = $2 and l.from_record_id = $3::uuid
-        and l.to_record_id = $5::uuid and l.ended_at is null and ${NOT_A_MEMBER}`,
+        and l.to_record_id = $5::uuid and ${NOT_A_MEMBER}`,
     [tx.businessId, CONTACT_LINK, clientId, BY_HAND, personId],
   );
   return row === undefined ? undefined : row.address;
