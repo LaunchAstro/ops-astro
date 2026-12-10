@@ -174,3 +174,11 @@ export {
 export { carriedCustody, type CarriedCustodyOptions } from './carried-custody.ts';
 export { realtimeCarriage, type RealtimeCarriageOptions } from './realtime-carriage.ts';
 export { standsOutside } from './outside-carriage.ts';
+export {
+  callResearch,
+  type ResearchBroker,
+  type ResearchRequest,
+  type ResearchResult,
+  type ResearchRefusal,
+} from './broker-research.ts';
+export { researchDestination } from './research-destination.ts';
