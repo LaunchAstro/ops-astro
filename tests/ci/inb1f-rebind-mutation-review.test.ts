@@ -24,7 +24,7 @@ function runMutated(path: string, before: string, after: string, passed = 1) {
     const run = spawnSync(process.execPath, [
       join(snapshot, 'node_modules/vitest/vitest.mjs'), 'run',
       'tests/api/inb1f-live-board.test.ts', '-t', CASE, '--fileParallelism=false', '--maxWorkers=2',
-    ], { cwd: snapshot, env: process.env, encoding: 'utf8', timeout: CHILD_TIMEOUT });
+    ], { cwd: snapshot, env: { ...process.env, TMPDIR: snapshot }, encoding: 'utf8', timeout: CHILD_TIMEOUT });
     const output = `status=${String(run.status)} signal=${String(run.signal)} ` +
       `error=${String(run.error)}\n${run.stdout}\n${run.stderr}`;
     expect(run.error, output).toBeUndefined();
