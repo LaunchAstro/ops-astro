@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #1467: a tab's page note, the drawer's claim that its page is read into context. Only a task's
-// page is read (as the server parses it); any other page is said not to be. Each question keeps the
-// address of the page in scope when it was asked. A refusal for its page takes the claim back only
-// when it answers a question asked on the page the note still names, so a late refusal for an older
-// page or question leaves the note of a page added since alone. The drawer is given the refusal's
-// words, not its code, so the question it answers (`after`) comes through the store.
+// #1467: a tab's page note, what the drawer says of its page in context. Only a task's page is read
+// (as the server parses it); any other page is said not to be. A task's page is only being added
+// until an answer cites its task: the server cites exactly what that call read, so the cite is the
+// proof, and a client's, unreadable or gone task is never claimed read. Each question keeps the
+// address of the page in scope when it was asked. A refusal for its page says the page couldn't be
+// read only when it answers a question asked on the page the note still names, so a late refusal
+// for an older page or question leaves the note of a page added since alone. The drawer is given
+// the refusal's words, not its code, so the question it answers (`after`) comes through the store.
 
 import type { AssistantMessage, AssistantPage } from '@launchastro/ui';
 
@@ -13,7 +15,18 @@ import type { AssistantMessage, AssistantPage } from '@launchastro/ui';
  * A task's page, the one kind the server reads: `taskPageRef` in `core-records`, which the browser
  * cannot load. The page note's test holds the two equal.
  */
-const TASK_PAGE = /^\/task\/[^/?#]+$/u;
+const TASK_PAGE = /^\/task\/(?<ref>[^/?#]+)$/u;
+
+/** The task a page address or a cite's link names, decoded; null when it names none. */
+const taskOf = (address: string): string | null => {
+  const ref = TASK_PAGE.exec(address)?.groups?.['ref'];
+  if (ref === undefined) return null;
+  try {
+    return decodeURIComponent(ref);
+  } catch {
+    return null;
+  }
+};
 
 export interface Noted {
   readonly page: AssistantPage | null;
@@ -32,7 +45,7 @@ export const noted = <T extends Noted>(chat: T, page: AssistantPage): T => ({
       id: 'page',
       role: 'note',
       body: TASK_PAGE.test(page.address)
-        ? `Read this page into context — every widget on ${page.address}, and nothing else.`
+        ? `Adding ${page.address} to context. It shows as read once an answer cites it.`
         : 'This page can’t be read into context, so nothing on it is sent.',
       cites: [],
     },
@@ -52,17 +65,39 @@ const refuses = (chat: Noted, line: AssistantMessage, after: string | undefined)
 
 const UNREAD = 'This page couldn’t be read into context, so nothing on it was sent.';
 
+const READ = (address: string): string =>
+  `Read this page into context — every widget on ${address}, and nothing else.`;
+
+/** Whether answer `line` cites the task of the page now in scope: that call read it. */
+const reads = (chat: Noted, line: AssistantMessage): boolean => {
+  const task = chat.page === null ? null : taskOf(chat.page.address);
+  return (
+    line.role === 'ai' && task !== null && line.cites.some((cite) => taskOf(cite.href) === task)
+  );
+};
+
+/** The page note's words once `line` lands: unchanged unless it reads or refuses the page. */
+const noteAfter = (chat: Noted, line: AssistantMessage, after: string | undefined) => {
+  if (chat.page !== null && reads(chat, line)) return READ(chat.page.address);
+  return refuses(chat, line, after) ? UNREAD : null;
+};
+
 /** Tab `chat` with `line` added, answering the question `after` when it is an answer. */
-export const told = <T extends Noted>(chat: T, line: AssistantMessage, after?: string): T => ({
-  ...chat,
-  ...(line.role === 'user' && { asked: { ...chat.asked, [line.id]: chat.page?.address ?? null } }),
-  messages: [
-    ...(refuses(chat, line, after)
-      ? chat.messages.map((each) => (each.id === 'page' ? { ...each, body: UNREAD } : each))
-      : chat.messages),
-    line,
-  ],
-});
+export const told = <T extends Noted>(chat: T, line: AssistantMessage, after?: string): T => {
+  const body = noteAfter(chat, line, after);
+  return {
+    ...chat,
+    ...(line.role === 'user' && {
+      asked: { ...chat.asked, [line.id]: chat.page?.address ?? null },
+    }),
+    messages: [
+      ...(body === null
+        ? chat.messages
+        : chat.messages.map((each) => (each.id === 'page' ? { ...each, body } : each))),
+      line,
+    ],
+  };
+};
 
 /** The question lines tab `chat` has so far: a switch chosen now is marked after them. */
 export const askedSoFar = (chat: Noted | undefined): string[] =>
