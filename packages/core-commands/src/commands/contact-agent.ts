@@ -17,6 +17,7 @@
 
 import type { Delegation, TenantQuery } from '../../../core-records/src/index.ts';
 import { CLIENT_TAG_TYPE_KEY, PERSON_TYPE_KEY } from '../../../core-records/src/index.ts';
+import { serveDelegated } from './agent-last-check.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
 import { recordIdOperand } from './agent-operands.ts';
 import {
@@ -28,7 +29,7 @@ import {
 import { linkEither, unlinkEither } from './service-handlers.ts';
 import { createClientTag } from './client-tag-handlers.ts';
 import { refuseNotThisClientsContact } from './contact-door.ts';
-import { refused, type HandlerOutcome, type Refused } from './outcome.ts';
+import { refused, type HandlerOutcome, type JudgedLast, type Refused } from './outcome.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
 
 /** A contact row: a `record` row on the client record the check was made on. */
@@ -43,7 +44,7 @@ export interface ContactAgentRow {
     operands: NoOperands,
     delegation: Delegation,
     clientId: string | undefined,
-  ) => Promise<HandlerOutcome>;
+  ) => Promise<JudgedLast>;
 }
 
 /** The agent writing, under its delegation. */
@@ -68,7 +69,7 @@ const RECORD_CREATE: ContactAgentRow = {
   // Asked after the delegation, as every row's body is: a caller outside it learns nothing of it.
   operands: () => ({}),
   // The client the delegation was checked on is the client written: never the body read again.
-  serve: async (tx, call, _operands, _delegation, clientId) => {
+  serve: serveDelegated(async (tx, call, _operands, _delegation, clientId) => {
     const { request } = call;
     const type = request['type'];
     if (
@@ -89,7 +90,7 @@ const RECORD_CREATE: ContactAgentRow = {
       fields: call.request['fields'],
       main: call.request['main'],
     });
-  },
+  }),
 };
 
 type LinkWrite = typeof linkEither | typeof unlinkEither | typeof makeMainContact;
@@ -100,7 +101,7 @@ const linkRow = (write: LinkWrite): ContactAgentRow => ({
   subjectTask: 'record',
   replay: 'reauthorise',
   operands: recordIdOperand(() => refuseNotFound(['recordId'])),
-  serve: async (tx, call, _operands, _delegation, clientId) => {
+  serve: serveDelegated(async (tx, call, _operands, _delegation, clientId) => {
     if (clientId === undefined) return refused(refuseNotFound(['recordId']));
     const body = { ...call.request, recordId: clientId };
     const notContact = await refuseNotThisClientsContact(tx, call.request.command, body);
@@ -112,7 +113,7 @@ const linkRow = (write: LinkWrite): ContactAgentRow => ({
       tagRecordId: call.request['tagRecordId'],
       role: call.request['role'],
     });
-  },
+  }),
 });
 
 /** A contact's card changed by an agent, through the client record checked. */

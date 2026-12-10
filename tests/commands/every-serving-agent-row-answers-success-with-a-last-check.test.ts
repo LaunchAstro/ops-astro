@@ -45,7 +45,7 @@ describe('every serving agent row is judged last', () => {
   it('every success requires a final check, including newly added rows', () => {
     expect(returns).toHaveLength(4);
     expect(returns).toEqual(Array.from({ length: 4 }, () => 'Promise<JudgedLast>'));
-    expectTypeOf<Answered>().toExtend<Applied | { readonly refusal: unknown }>();
+    expectTypeOf<Answered>().toExtend<JudgedLast>();
     expectTypeOf<Applied>().not.toExtend<JudgedLast>();
   });
 

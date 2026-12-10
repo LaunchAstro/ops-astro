@@ -317,6 +317,18 @@ The pre-pickup pair is not a grant and is not reported. A credential that is
 presented but not live stays `DELEGATION_NOT_LIVE`, or `DELEGATION_NARROWED`
 when it was revoked for `authority_lost` (`resolveDelegation`).
 
+Every serving row in `AGENT_OPERATIONS` returns `JudgedLast`: a success must
+provide `lastCheck`. `workJudged` runs the handler inside a savepoint, holds
+the delegation, actor, login and audit chain, then calls that check. The check
+asks the row's lease, grants and delegation again at the current clock.
+A refusal rolls back the handler's work. Pickup checks the authority it just
+minted, and a launch take checks the authority it hands over. Docs also asks
+the delegating person's business-scope key. Queue and capabilities refresh
+their projections after the waits. A handback may settle its own delegation,
+an observation may settle money after lease expiry, and a helper handback
+checks its credential binding even when that credential has expired or been
+revoked. These exceptions confer no new authority.
+
 The same holds on replay. A bare agent replay of a handback, with no credential,
 answers `DELEGATION_EXCLUDES_OPERATION` without receipt content, and a presented
 credential that is not live stays `DELEGATION_NOT_LIVE` (`replaySettledHandback`,
