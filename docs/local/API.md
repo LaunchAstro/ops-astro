@@ -3521,8 +3521,9 @@ once the endings loop has made the login at the provider, it owes one
 mail unit's invitation pass mails it through custody's `email.send` as a
 token good for 72 hours, linked to `/password/#<token>`. A link is mailed
 again only while every token of it provably never left (each failed with
-nothing sent), at most five tokens, and the database keeps one unspent token
-per link. The spend holds the business's access lock shared before the
+nothing sent) and no reset token of the login was spent, at most five
+tokens; the mint holds the login's lock, as a set does, and the database
+keeps one unspent token per link. The spend holds the business's access lock shared before the
 login's, and refuses a token whose login an access ending names. The token is found by `password_reset_token_find`, a
 narrow security definer function the application group alone runs (the
 business and the token's id for a hash exactly one business holds), then

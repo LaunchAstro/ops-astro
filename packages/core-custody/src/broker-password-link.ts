@@ -28,6 +28,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import {
   isUuid,
   lockAccess,
+  lockLoginFactors,
   type BusinessId,
   type Database,
   type TenantQuery,
@@ -37,17 +38,10 @@ import { admittedBy } from './broker-admission.ts';
 import { observed, reserveFresh, sendRoute, type Routed } from './broker-email-route.ts';
 import type { MailSettings } from './broker-email.ts';
 import type { Broker } from './broker-types.ts';
-import {
-  lapsed,
-  NOTHING_SENT,
-  readClocks,
-  roomFor,
-  type DeliverRefusal,
-  type Reading,
-} from './email-class.ts';
+import { lapsed, readClocks, roomFor, type DeliverRefusal, type Reading } from './email-class.ts';
 import { isLoopbackMock } from './email-mock-custody.ts';
 import type { DeliveryPass, PassTiming } from './email-worker.ts';
-import { GATE_LETS_SEND } from './invitation-rows.ts';
+import { LIVE, OWED, recordAttempt, UNSENT } from './password-link-rows.ts';
 import { activeWorker } from './worker-standing.ts';
 
 /** Where the link lands: the password page, with the token in its fragment, never sent to a server. */
@@ -58,35 +52,6 @@ export const PASSWORD_LINK_TOKENS_MOST = 5;
 
 /** A run of base64url as long as a token: evidence holding one may hold a live link. */
 const TOKEN_SHAPED = /[\w-]{43}/u;
-
-/** Failures that prove nothing went, a send not admitted for its login included. */
-const UNSENT: readonly string[] = [...NOTHING_SENT, 'not_live'];
-
-/**
- * True of a link aliased `f` that may still be mailed: no access ending names its login (done,
- * reopened or skipped alike), its mapping is active, and the gate lets its invitation's mail go.
- */
-const LIVE = `not exists (select 1 from public.access_endings e
-                     where e.business_id = f.business_id and e.login_id = f.login_id)
-  and exists (select 1 from public.person_logins pl
-               where pl.business_id = f.business_id and pl.login_id = f.login_id and pl.active)
-  and exists (select 1 from public.login_provisions p
-                join public.invitations i on i.business_id = p.business_id and i.id = p.invitation_id
-               where p.business_id = f.business_id and p.id = f.provision_id and ${GATE_LETS_SEND})`;
-
-/**
- * True of a link aliased `f` none of whose tokens may have been mailed, with room for one more:
- * each token's last observation is a failure in `$2`. A token with none counts as maybe sent.
- */
-const OWED = `(select count(*) from public.password_reset_tokens t
-               where t.business_id = f.business_id and t.link_id = f.id) < $3
-  and not exists (
-    select 1 from public.password_reset_tokens t
-     where t.business_id = f.business_id and t.link_id = f.id
-       and coalesce((select a.state = 'failed' and a.evidence = any($2::text[])
-                       from public.first_password_link_attempts a
-                      where a.business_id = t.business_id and a.token_id = t.id
-                      order by a.observed_seq desc limit 1), false) is not true)`;
 
 export type PasswordLinkRefusal =
   DeliverRefusal | 'LINK_NOT_OWED' | 'EMAIL_AT_CEILING' | 'WORKER_REQUIRED';
@@ -104,21 +69,6 @@ interface Asked {
   readonly reserved: Reading;
 }
 
-/** One observation, stamped when it is written, as an invitation's are. */
-async function recordAttempt(
-  tx: TenantQuery,
-  tokenId: string,
-  seen: { readonly state: string; readonly evidence?: string | null },
-): Promise<string> {
-  const [row] = await tx.query<{ id: string }>(
-    `insert into public.first_password_link_attempts
-       (business_id, id, token_id, state, evidence, observed_at)
-     values ($1, gen_random_uuid(), $2, $3, $4, clock_timestamp()) returning id`,
-    [tx.businessId, tokenId, seen.state, seen.evidence ?? null],
-  );
-  return row?.id ?? '';
-}
-
 /** Step 1: under the link's provision's lock, every check, then the earlier tokens spent and one minted. */
 async function ask(
   tx: TenantQuery,
@@ -127,9 +77,10 @@ async function ask(
   workerActorId: string,
 ): Promise<Asked | PasswordLinkRefusal> {
   if (!isUuid(linkId)) return 'LINK_NOT_OWED';
-  const [link] = await tx.query<{ login_id: string; address: string }>(
-    `select f.login_id, i.address
+  const [link] = await tx.query<{ login_id: string; subject: string; address: string }>(
+    `select f.login_id, l.subject, i.address
        from public.first_password_links f
+       join public.logins l on l.business_id = f.business_id and l.id = f.login_id
        join public.login_provisions p on p.business_id = f.business_id and p.id = f.provision_id
        join public.invitations i on i.business_id = p.business_id and i.id = p.invitation_id
       where f.business_id = $1 and f.id = $2
@@ -137,7 +88,10 @@ async function ask(
     [tx.businessId, linkId],
   );
   if (link === undefined) return 'LINK_NOT_OWED';
-  // Judged once the lock is held, never from a read before the wait.
+  // The login's lock, which a password set holds through its spend: a set waited on is read
+  // below, and one after this waits until the token is minted, then spends it too.
+  await lockLoginFactors(tx, link.subject);
+  // Judged once the locks are held, never from a read before the wait.
   const [owed] = await tx.query<{ owed: boolean }>(
     `select ${LIVE} and ${OWED} as owed from public.first_password_links f
       where f.business_id = $1 and f.id = $4`,

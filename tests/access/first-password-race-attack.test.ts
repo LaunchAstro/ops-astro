@@ -100,7 +100,7 @@ const waitingOn = async (text: string): Promise<number> =>
   (
     await one<{ n: number }>(
       `select count(*)::int as n from pg_stat_activity
-        where wait_event_type = 'Lock' and query like $1`,
+        where wait_event_type = 'Lock' and datname = current_database() and query like $1`,
       [`%${text}%`],
     )
   ).n;
@@ -109,7 +109,9 @@ const waitingOn = async (text: string): Promise<number> =>
 const waitingOnAdvisory = async (): Promise<number> =>
   (
     await one<{ n: number }>(
-      `select count(*)::int as n from pg_locks where locktype = 'advisory' and not granted`,
+      `select count(*)::int as n from pg_locks
+        where locktype = 'advisory' and not granted
+          and database = (select oid from pg_database where datname = current_database())`,
       [],
     )
   ).n;
@@ -118,7 +120,8 @@ const waitingOnAdvisory = async (): Promise<number> =>
 const waitingAtAll = async (): Promise<number> =>
   (
     await one<{ n: number }>(
-      `select count(*)::int as n from pg_stat_activity where wait_event_type = 'Lock'`,
+      `select count(*)::int as n from pg_stat_activity
+        where wait_event_type = 'Lock' and datname = current_database()`,
       [],
     )
   ).n;
@@ -314,7 +317,8 @@ describe.skipIf(noDatabase)('attacks on the first-password link under concurrenc
       const spending = setWith(reset);
       await expect.poll(async () => await waitingOn('password_reset_tokens')).toBe(1);
       const passing = pass(worker, w.alpha, unit);
-      await expect.poll(async () => await waitingOn('password_reset_tokens')).toBe(2);
+      // The pass waits too: on the login's lock, which the waiting reset holds.
+      await expect.poll(waitingAtAll).toBe(2);
       await old.release();
       expect(await spending).toStrictEqual({ status: 200, body: { passwordSet: true } });
       await passing;
@@ -339,9 +343,8 @@ describe.skipIf(noDatabase)('attacks on the first-password link under concurrenc
         .poll(async () => await waitingOn('insert into public.password_reset_tokens'))
         .toBe(1);
       const spending = setWith(reset);
-      await expect
-        .poll(async () => await waitingOn('update password_reset_tokens set spent_at = now()'))
-        .toBe(1);
+      // The reset waits too: on the login's lock, which the waiting mint holds.
+      await expect.poll(waitingAtAll).toBe(2);
       await login.release();
       await passing;
       expect(await spending).toStrictEqual({ status: 200, body: { passwordSet: true } });
