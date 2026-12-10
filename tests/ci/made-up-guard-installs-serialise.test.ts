@@ -13,68 +13,18 @@ import { serverUrl } from './staging-no-production-data.fixture.ts';
 import {
   admitBeforeSignIns,
   guardMadeUp,
-  markMadeUp,
   productionSigns,
   type OwnerQuery,
 } from '../../scripts/ops/made-up-only.ts';
 import {
-  connectAsAdmin,
-  type AdminConnection,
-} from '../../packages/core-records/src/tenancy/database.ts';
-import { createEmptyDatabase } from '../support/fresh-database.ts';
+  LIST,
+  FOREIGN_SIGN,
+  restricted,
+  stepping,
+  withAuthDatabase,
+  interruptReplacement,
+} from './made-up-guard-installs.fixture.ts';
 import { ADMITTED, GUARD } from '../../scripts/ops/made-up-install.ts';
-
-const LIST = ['ada@alpha.local'];
-const FOREIGN_SIGN = 'it holds a sign-in that is not a made-up address';
-
-/** Ask the installed guard about a real write, then roll back the probe and its ledger note. */
-async function restricted(admin: AdminConnection): Promise<boolean> {
-  return admin.transaction(async (execute) => {
-    await execute('savepoint guard_probe');
-    try {
-      await execute('insert into auth.users (id, email) values ($1, $2)', [
-        randomUUID(),
-        `foreign-${randomUUID()}@company.local`,
-      ]);
-      return (await productionSigns({ execute })).includes(FOREIGN_SIGN);
-    } finally {
-      await execute('rollback to savepoint guard_probe');
-    }
-  });
-}
-
-/** An owner connection that runs `between(n)` after its nth statement. */
-function stepping(admin: OwnerQuery, between: (n: number) => Promise<void>): OwnerQuery {
-  let n = 0;
-  return {
-    async execute<Row>(sql: string, parameters?: readonly unknown[]) {
-      const rows = await admin.execute<Row>(sql, parameters);
-      n += 1;
-      await between(n);
-      return rows;
-    },
-  };
-}
-
-async function withAuthDatabase(
-  part: string,
-  body: (admin: AdminConnection, other: AdminConnection) => Promise<void>,
-  marked = false,
-): Promise<void> {
-  const db = await createEmptyDatabase({ part });
-  const url = new URL(serverUrl!);
-  url.pathname = `/${db.name}`;
-  const other = connectAsAdmin(url.toString(), { source: 'harness' });
-  try {
-    await db.admin.execute('create schema auth');
-    await db.admin.execute('create table auth.users (id uuid primary key, email text)');
-    if (marked) await markMadeUp(db.admin, []);
-    await body(db.admin, other);
-  } finally {
-    await other.close();
-    await db.drop();
-  }
-}
 
 describe.skipIf(serverUrl === undefined)('made-up guard installs at once', () => {
   staleRefresh();
@@ -85,20 +35,6 @@ describe.skipIf(serverUrl === undefined)('made-up guard installs at once', () =>
   eventBinding();
   duplicateAddresses();
 });
-
-async function interruptReplacement(admin: AdminConnection): Promise<void> {
-  await admin.execute(`create function ops_astro_made_up.interrupt_list() returns trigger
-    language plpgsql as $$ begin raise exception 'list replacement interrupted'; end $$`);
-  await admin.execute(`create trigger interrupt_list before delete on ${ADMITTED}
-    for each row execute function ops_astro_made_up.interrupt_list()`);
-  try {
-    await expect(guardMadeUp(admin, ['mia@alpha.local'])).rejects.toThrow(
-      'list replacement interrupted',
-    );
-  } finally {
-    await admin.execute(`drop trigger interrupt_list on ${ADMITTED}`);
-  }
-}
 
 function failedReplacement(): void {
   it('a failed list replacement leaves no partial list for the next refresh', async () => {
