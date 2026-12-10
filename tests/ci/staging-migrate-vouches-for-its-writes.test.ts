@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // S0-1a, staging's migrate window: on a marked made-up database the migrate
 // run vouches for its own writes, so a reviewed migration that backfills a
-// tenant table leaves staging's preflight passing. The guard still notes every
+// tenant table leaves staging's preflight passing. The run is the repository's
+// migrate command, with one made-up backfill pending beside every real
+// migration already applied. The guard still notes every
 // other owner write: one after the run, one on the run's session outside its
 // transactions, and one on another session that sets the tag's settings by
 // hand. The tag never shows in an error, and a database the guard never stood
@@ -9,30 +11,46 @@
 
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { inspect } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import {
-  createEmptyDatabase,
-  createFreshDatabase,
-  type EmptyDatabase,
-  type FreshDatabase,
-} from '../support/fresh-database.ts';
+import { createFreshDatabase, type FreshDatabase } from '../support/fresh-database.ts';
 import {
   connectAsAdmin,
   type AdminConnection,
 } from '../../packages/core-records/src/tenancy/database.ts';
-import {
-  applyMigrations,
-  readMigrations,
-} from '../../packages/core-records/src/tenancy/migrate.ts';
 import { vouchForMigrations } from '../../scripts/ops/made-up-migrate.ts';
 import { madeUpSeedSigns, markMadeUp, productionSigns } from '../../scripts/ops/made-up-only.ts';
 import { stagingSigns } from '../../scripts/ops/deploy.ts';
 import { businessRow, serverUrl } from './staging-no-production-data.fixture.ts';
 
-const MIGRATE = new URL('../../scripts/db-migrate.mjs', import.meta.url).pathname;
-/** A migration that backfills a tenant table for every business that has settings. */
-const BACKFILL = '20261018050000_single_operator_launch';
+const REPO = new URL('../../', import.meta.url).pathname;
+const MIGRATE = join(REPO, 'scripts/db-migrate.mjs');
+/**
+ * A made-up backfill, the shape of 20261018050000_single_operator_launch: one
+ * setting for every business that has settings. It sorts after every real
+ * migration, so on a database that holds them all it is the only one pending.
+ */
+const BACKFILL = '20991231235959_made_up_backfill';
+const BACKFILL_SQL = `insert into public.business_settings
+  (business_id, id, key, label, value_type, value, write_mode, owning_operation,
+   visibility_class, origin)
+select s.business_id, gen_random_uuid(), 'made_up_backfill', 'Made-up backfill',
+       'boolean', 'false'::jsonb, 'operation', array['settings.set_made_up_backfill'],
+       'internal', 'core'
+  from (select distinct business_id from public.business_settings) s
+on conflict do nothing;
+`;
 const RECORD = 'it holds a record the seed cannot vouch for';
 const BUSINESS = 'it holds a business the seed did not make';
 
@@ -44,12 +62,34 @@ function ownerUrl(name: string): string {
 }
 
 /** The real migrate command, as a staging migrate window runs it. */
-function migrateCommand(url: string): { status: number | null; out: string } {
-  const result = spawnSync(process.execPath, [MIGRATE], {
+function migrateCommand(url: string, script = MIGRATE): { status: number | null; out: string } {
+  const result = spawnSync(process.execPath, [script], {
     encoding: 'utf8',
     env: { ...process.env, DATABASE_ADMIN_URL: url },
   });
   return { status: result.status, out: `${result.stdout}${result.stderr}` };
+}
+
+/**
+ * A copy of the repository's migrate command whose migrations are the real
+ * ones plus BACKFILL. The command reads the migrations beside its own folder,
+ * so its two files are copied byte for byte and the code they import is the
+ * repository's own, linked. Run against a database that holds every real
+ * migration, it applies BACKFILL alone, so nothing it does reaches roles the
+ * whole server shares, which other files change while they run.
+ */
+function migrateCommandWithBackfill(): { root: string; script: string } {
+  const root = mkdtempSync(join(tmpdir(), 'staging-migrate-'));
+  mkdirSync(join(root, 'scripts/ops'), { recursive: true });
+  copyFileSync(MIGRATE, join(root, 'scripts/db-migrate.mjs'));
+  const tag = 'scripts/ops/made-up-migrate.ts';
+  copyFileSync(join(REPO, tag), join(root, tag));
+  symlinkSync(join(REPO, 'packages'), join(root, 'packages'));
+  mkdirSync(join(root, 'migrations'));
+  for (const name of readdirSync(join(REPO, 'migrations')))
+    copyFileSync(join(REPO, 'migrations', name), join(root, 'migrations', name));
+  writeFileSync(join(root, 'migrations', `${BACKFILL}.sql`), BACKFILL_SQL);
+  return { root, script: join(root, 'scripts/db-migrate.mjs') };
 }
 
 /** Staging's own preflight, on one database. */
@@ -58,16 +98,9 @@ async function stagingSignsOn(name: string): Promise<string[]> {
   return await stagingSigns();
 }
 
-/**
- * Staging as it stood before the backfill: migrated to the one before it,
- * with a made-up business that has a setting, then marked.
- */
-async function stagingBeforeTheBackfill(): Promise<{ db: EmptyDatabase; businessId: string }> {
-  const db = await createEmptyDatabase({ part: 's01m' });
-  const migrations = readMigrations('migrations');
-  const at = migrations.findIndex((migration) => migration.version === BACKFILL);
-  expect(at).toBeGreaterThan(0);
-  await applyMigrations(db.admin, migrations.slice(0, at));
+/** Staging before the backfill: a made-up business that has a setting, then marked. */
+async function stagingBeforeTheBackfill(): Promise<{ db: FreshDatabase; businessId: string }> {
+  const db = await createFreshDatabase({ part: 's01m' });
   const businessId = await businessRow(db.admin, 'alpha');
   await db.admin.execute(
     `insert into public.business_settings
@@ -82,27 +115,31 @@ async function stagingBeforeTheBackfill(): Promise<{ db: EmptyDatabase; business
 }
 
 describe.skipIf(serverUrl === undefined)('S0-1 staging migrate: the migrate run', () => {
-  let staging: { db: EmptyDatabase; businessId: string };
+  let staging: { db: FreshDatabase; businessId: string };
+  let command: { root: string; script: string };
 
   beforeAll(async () => {
+    command = migrateCommandWithBackfill();
     staging = await stagingBeforeTheBackfill();
-  }, 240_000);
+  }, 120_000);
   afterEach(() => {
     vi.unstubAllEnvs();
   });
   afterAll(async () => {
     await staging?.db.drop();
+    if (command !== undefined) rmSync(command.root, { recursive: true, force: true });
   });
 
   it('a migration that backfills a tenant table on a marked database applies, and staging then passes its preflight', async () => {
     const { db, businessId } = staging;
     await db.closeSessions();
-    const result = migrateCommand(ownerUrl(db.name));
+    const result = migrateCommand(ownerUrl(db.name), command.script);
     expect(result.status, result.out).toBe(0);
     expect(result.out).toContain(`db-migrate: ${BACKFILL} applied`);
+    expect(result.out).toMatch(/db-migrate: 1 applied, /u);
     const [row] = await db.admin.execute<{ n: number }>(
       `select count(*)::int as n from public.business_settings
-        where business_id = $1 and key = 'single_operator_mode'`,
+        where business_id = $1 and key = 'made_up_backfill'`,
       [businessId],
     );
     expect(row?.n).toBe(1);
@@ -113,7 +150,7 @@ describe.skipIf(serverUrl === undefined)('S0-1 staging migrate: the migrate run'
     const { db, businessId } = staging;
     await db.admin.execute(
       `update public.business_settings set label = 'Changed by hand'
-        where business_id = $1 and key = 'single_operator_mode'`,
+        where business_id = $1 and key = 'made_up_backfill'`,
       [businessId],
     );
     expect(await stagingSignsOn(db.name)).toStrictEqual([RECORD]);
