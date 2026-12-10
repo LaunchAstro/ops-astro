@@ -95,7 +95,7 @@ describe('CI-STRUCT structural checks against main as it stands', () => {
     task,
   }) => {
     // Keep twice the observed M5 load-time floor before scanning the real tree.
-    expect(task.timeout).toBeGreaterThanOrEqual(5000 * 2);
+    expect(task.timeout).toBeGreaterThanOrEqual(5_000 * 2);
     const { origin, clone, base } = world();
     const head = pull(clone, { 'apps/x.ts': lines(990, 'a') + lines(8, 'p') });
     // What the pull request's own check saw: 998 lines, green.
@@ -112,7 +112,7 @@ describe('CI-STRUCT structural checks against main as it stands', () => {
     expect(run.status, run.out).toBe(1);
     expect(run.out).toContain('apps/x.ts: 1006 lines, over the 1000-line limit');
     expect(run.out).toMatch(/FAIL {2}lint-ratchet/u);
-  });
+  }, 60_000);
 
   it('a head that stays clean merged into the main that moved passes', () => {
     const { origin, clone } = world();

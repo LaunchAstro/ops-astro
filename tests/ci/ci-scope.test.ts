@@ -85,14 +85,14 @@ describe('a pull request', () => {
 describe('a pull request reaching shared code', () => {
   it('runs every area whose suites import a changed helper, however deep', ({ task }) => {
     // Keep twice the observed M5 load-time floor before scanning the real tree.
-    expect(task.timeout).toBeGreaterThanOrEqual(5537 * 2);
+    expect(task.timeout).toBeGreaterThanOrEqual(5_537 * 2);
     const helper = 'tests/commands/fixture.ts';
     const users = named.filter((s) => dependenciesOf(root, s.split('#')[0] ?? s).includes(helper));
     const result = scope('pull_request', [helper]);
     expect(result.everything).toBe(false);
     expect(new Set(users.map((s) => areaOf(s))).size).toBeGreaterThan(3);
     for (const user of users) expect(result.everything || result.areas).toContain(areaOf(user));
-  });
+  }, 60_000);
 
   it('runs the area of a suite that names a changed document or directory in a string', () => {
     expect(scope('pull_request', ['docs/agents/database-conformance.md'])).toMatchObject({
