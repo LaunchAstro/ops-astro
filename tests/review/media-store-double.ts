@@ -14,7 +14,6 @@ import type {
   ObjectTransfers,
   SignedTransfer,
   StoredPart,
-  TransferCredential,
   TransferRefusal,
 } from '../../packages/core-records/src/index.ts';
 import {
@@ -22,7 +21,8 @@ import {
   SIGNATURE,
   signTransfer,
   transferSignature,
-} from '../../packages/core-records/src/index.ts';
+  type TransferCredential,
+} from '../../packages/core-custody/src/object-signature.ts';
 
 /** Fake, and only ever in this stand-in: a marker a leak check can look for. */
 export const DOUBLE_SECRET = 'media-double-secret-7f3a9c';

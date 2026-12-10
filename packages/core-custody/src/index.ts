@@ -35,6 +35,8 @@ export {
   type Custody,
   type CustodyConfig,
   type CustodyOutcome,
+  type ObjectOutcome,
+  type ProcessCustody,
 } from './custody.ts';
 export { routeTemplate, siteCustody, siteDestination } from './site-custody.ts';
 export { onThisMachine, startLoopbackMockCustody } from './email-mock-custody.ts';

@@ -14,7 +14,6 @@ export * from './pins.ts';
 export * from './carries.ts';
 export * from './media.ts';
 export * from './media-uploads.ts';
-export * from './transfer-signature.ts';
 export * from './change-requests.ts';
 export * from './decisions.ts';
 export * from './upload-contract.ts';
