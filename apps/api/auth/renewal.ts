@@ -30,7 +30,6 @@ import {
   isBusinessId,
   NO_MEMBERSHIP_FIXES,
   recordInput,
-  resolveLogin,
   rotate,
   SESSION_IDLE_SECONDS,
   standingOf,
@@ -168,7 +167,10 @@ async function renewIn(
   const digest = digestOf(token);
   const previous = digest === held.previousDigest;
   if (digest !== held.currentDigest && !previous) return { refused: expired() };
-  const standing = await resolveLogin(tx, presented);
+  // Judged as the door judges it, recording nothing: the door records the
+  // session it serves, and a record here would hold that row across the
+  // provider's call, so an ending's own admission would wait for it.
+  const standing = await standingOf(tx, presented, 'required');
   if (isCommandRefusal(standing)) return { refused: standing };
   if (ago !== undefined) await recordInput(tx, sessionId, ago);
   if (previous) return await answer(tx, sessionId, held.currentAccess);

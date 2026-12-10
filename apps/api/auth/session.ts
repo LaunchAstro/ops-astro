@@ -169,6 +169,10 @@ export function staleSessions(request: Context['req'], now: number): string[] {
   return [...new Set(stale.map(([name]) => name))];
 }
 
+/** Whether the request carries the named sign-in's renewable cookie, so an ending clears it too. */
+export const carriesRenewable = (request: Context['req'], id: string): boolean =>
+  sessionCookies(request).some(([name]) => name === renewableCookieNameFor(id));
+
 /** Whether a session cookie's name is a renewable sign-in's. */
 export const isRenewableName = (name: string): boolean => name.startsWith(`${SESSION_COOKIE}-r-`);
 

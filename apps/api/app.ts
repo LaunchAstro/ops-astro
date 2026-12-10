@@ -117,6 +117,7 @@ import {
   cookieMaxAge,
   cookieNameFor,
   namedCookieOf,
+  carriesRenewable,
   renewableCookieNameFor,
   crossSiteSession,
   fromOwnPages,
@@ -383,7 +384,9 @@ function clearNamedCookie(context: Context, presented: 'expired' | 'absent' | un
   // A renewable cookie's token runs out every hour and is renewed from it.
   if (presented === 'expired' && namedCookieOf(context.req)?.renewable === true) return;
   deleteCookie(context, cookieNameFor(session), SESSION_COOKIE_OPTIONS);
-  deleteCookie(context, renewableCookieNameFor(session), SESSION_COOKIE_OPTIONS);
+  if (carriesRenewable(context.req, session)) {
+    deleteCookie(context, renewableCookieNameFor(session), SESSION_COOKIE_OPTIONS);
+  }
 }
 
 export function createApi(options: ApiOptions): Hono {
@@ -440,7 +443,9 @@ export function createApi(options: ApiOptions): Hono {
     const session = namedSession(context.req);
     if (session !== undefined) {
       deleteCookie(context, cookieNameFor(session), SESSION_COOKIE_OPTIONS);
-      deleteCookie(context, renewableCookieNameFor(session), SESSION_COOKIE_OPTIONS);
+      if (carriesRenewable(context.req, session)) {
+        deleteCookie(context, renewableCookieNameFor(session), SESSION_COOKIE_OPTIONS);
+      }
     }
     return context.json({ ok: true }, 200);
   });
