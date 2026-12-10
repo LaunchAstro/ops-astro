@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /// <reference lib="dom" />
-// Ticket #2932: the real route with made-up answers and the pinned renderer.
+// The real route with made-up answers and the pinned renderer.
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from 'playwright';
