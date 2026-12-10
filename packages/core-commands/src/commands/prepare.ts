@@ -255,8 +255,7 @@ function refuseMalformedIdentifier(
  * unpaired surrogate, which the column refuses with a raise. The owed refusal
  * would be a 503, the audit would read `failed`, and a retry of the same body
  * could never succeed. The rule is `values.ts`'s; this is the one place the
- * person path applies it, so an operand added to a command is covered by
- * adding its name here.
+ * person path applies it. Add an operand's name here to cover it.
  *
  * `fields` is not listed. The field engine refuses a field value with the
  * field's own name and type (`values.ts`, `refuseWrongValueType`), and a
