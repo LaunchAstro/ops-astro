@@ -36,7 +36,6 @@ export interface TemplateRoute {
 }
 
 export type Route = PathRoute | TemplateRoute;
-
 export type Method = 'POST' | Route['method'];
 
 export const METHODS: readonly Method[] = ['POST', 'DELETE', 'GET', 'PUT'];
@@ -50,6 +49,7 @@ const RESERVED = new Set([
   'authorization',
   'proxy-authorization',
   'x-api-key',
+  'x-subscription-token',
   'cookie',
   'host',
   'content-type',
@@ -84,7 +84,7 @@ export interface Extras {
 const TEMPLATE_PATH = /^(?:\/(?:\{[a-z]+\*?\}|(?!\.\.?(?:\/|$))[A-Za-z0-9._~-]{1,256}))+$/u;
 /** A template's query: each parameter a literal value or one slot. */
 const TEMPLATE_QUERY =
-  /^[A-Za-z]+=(?:\{[a-z]+\}|[A-Za-z0-9._~-]+)(?:&[A-Za-z]+=(?:\{[a-z]+\}|[A-Za-z0-9._~-]+))*$/u;
+  /^[A-Za-z_]+=(?:\{[a-z]+\}|[A-Za-z0-9._~-]+)(?:&[A-Za-z_]+=(?:\{[a-z]+\}|[A-Za-z0-9._~-]+))*$/u;
 /** What a path slot stands for: one segment, never `.` or `..`, and no escape. */
 const PATH_SLOT = /^(?!\.\.?$)[A-Za-z0-9._~-]{1,256}$/u;
 /** What a query slot stands for: one value as `URLSearchParams` writes it. */
