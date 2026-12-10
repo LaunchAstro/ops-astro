@@ -6,7 +6,8 @@
 // in code, and the upgrade drill's own comparison finds no row of any table
 // changed in a column it had before: the migration writes only the columns it
 // adds, so it declares no change, and the rows it writes are exactly the
-// client type's preset fields.
+// client type's preset fields. Before it, today's readers still read every
+// field definition, each without a kind, place or tracked mark.
 
 // oxlint-disable no-await-in-loop
 import { randomUUID } from 'node:crypto';
@@ -38,6 +39,7 @@ interface Table {
 
 let db: EmptyDatabase;
 let installed: Map<string, Table>;
+let readBefore: readonly { kind: unknown; position: unknown; tracked: unknown }[] | Error = [];
 const businesses: { id: string; key: string }[] = [];
 
 /**
@@ -100,6 +102,17 @@ async function installedThenUpgraded(): Promise<Map<string, Table>> {
     });
     businesses.push({ id, key });
   }
+  const [first] = businesses;
+  readBefore = await db.app
+    .withBusiness(first?.id ?? '', async (tx) => {
+      const [type] = await tx.query<{ id: string }>(
+        `select id from public.record_types where business_id = $1 and key = 'client'`,
+        [first?.id ?? ''],
+      );
+      const fields = await readFieldDefinitions(tx, type?.id ?? '');
+      return fields.map(({ kind, position, tracked }) => ({ kind, position, tracked }));
+    })
+    .catch((error: unknown) => (error instanceof Error ? error : new Error(String(error))));
   await db.closeSessions();
   const shot = await snapshot(db.admin);
   await applyMigrations(db.admin, ALL);
@@ -157,6 +170,13 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await db?.drop();
     });
 
+    it('field definitions read before the shape migration have no kind, position or tracked mark', () => {
+      if (readBefore instanceof Error) throw readBefore;
+      expect(readBefore).toHaveLength(CLIENT_FIELDS.length);
+      expect(new Set(readBefore.map((field) => JSON.stringify(field)))).toStrictEqual(
+        new Set([JSON.stringify({ kind: null, position: null, tracked: false })]),
+      );
+    });
     it(
       "field definitions carry kind, position and tracked, and the client type's seventeen fields match the preset after the migration",
       presetShapeAfterUpgrade,

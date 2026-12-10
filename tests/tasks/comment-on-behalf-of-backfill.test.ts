@@ -43,6 +43,26 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('the on_behalf_of ba
       [commentTypeId],
     );
 
+  // A field's origin never changes once written (field_defs_immutable), so a
+  // row of another origin is planted whole: read, deleted and inserted again.
+  const plantWithOrigin = async (origin: 'core' | 'preset'): Promise<void> => {
+    const [planted] = await db.admin.execute<{ row: unknown }>(
+      `select to_jsonb(f) as row from public.field_defs f
+        where record_type_id = $1 and key = 'on_behalf_of'`,
+      [commentTypeId],
+    );
+    await db.admin.execute(
+      `delete from public.field_defs where record_type_id = $1 and key = 'on_behalf_of'`,
+      [commentTypeId],
+    );
+    await db.admin.execute(
+      `insert into public.field_defs
+       select * from jsonb_populate_record(null::public.field_defs,
+                                           $1::jsonb || jsonb_build_object('origin', $2::text))`,
+      [JSON.stringify(planted?.row), origin],
+    );
+  };
+
   it('adds the field row an older comment type lacks, once', async () => {
     const installed = await rows();
     await db.admin.execute(
@@ -67,20 +87,12 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('the on_behalf_of ba
   });
 
   it('refuses, by name, a preset field already holding the key, and adds no core row beside it', async () => {
-    await db.admin.execute(
-      `update public.field_defs set origin = 'preset'
-        where record_type_id = $1 and key = 'on_behalf_of'`,
-      [commentTypeId],
-    );
+    await plantWithOrigin('preset');
     await expect(db.admin.execute(MIGRATION)).rejects.toMatchObject({
       code: '23514',
       message: expect.stringMatching(/comment field on_behalf_of is reserved by the core/u),
     });
     expect((await rows()).map((row) => row['origin'])).toStrictEqual(['preset']);
-    await db.admin.execute(
-      `update public.field_defs set origin = 'core'
-        where record_type_id = $1 and key = 'on_behalf_of'`,
-      [commentTypeId],
-    );
+    await plantWithOrigin('core');
   });
 });
