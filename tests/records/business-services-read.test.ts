@@ -137,7 +137,7 @@ describe.skipIf(serverUrl === undefined)("the business's services", () => {
         {},
         bearer(token),
       );
-      expect(agent.status, name).toBeGreaterThanOrEqual(400);
+      expect(outcome(agent), name).toEqual({ status: 403, code: 'DELEGATION_EXCLUDES_OPERATION' });
       expect(agent.status, name).toBeLessThan(500);
       expect(agent.body['services'], name).toBeUndefined();
     }
