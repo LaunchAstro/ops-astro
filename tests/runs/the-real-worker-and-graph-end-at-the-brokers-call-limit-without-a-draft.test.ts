@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Sol's proof for S2098-4 on #2098, copied unchanged but for its name: TEST F2
-// through the real graph and worker reaches the broker's call limit.
+// The real graph and worker reach the broker's call limit without a draft.
 import { expect, it, vi } from 'vitest';
 import { agentRunner } from '../../apps/worker/agent-runner.ts';
 import { REPLAY_TURN } from '../../packages/core-connectors/src/index.ts';

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The ways out A6 aims at the supervisor's fixtures (#1623 R8): a socket
+// The ways out A6 aims at the supervisor's fixtures: a socket
 // method captured before the agent stack is imported, raw IPv4 and IPv6 TCP,
 // a fresh resolver against the fixture's DNS responder on each family, fetch
 // on each family, and a child process. The healthy control runs them

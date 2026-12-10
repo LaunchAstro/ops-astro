@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A6 fails closed (#1623 R8). The confined suite
+// A6 fails closed. The confined suite
 // (`agent-loop-reaches-no-network.confined.ts`) run without its wrapper, or
 // under a broken one that writes a receipt of its own and leaves the suite
 // unconfined, refuses and passes nothing; and the wrapper refuses before

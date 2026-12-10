@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A6, provider independence (#1623 R8), under the kernel: core-agent's real
+// A6, provider independence, under the kernel: core-agent's real
 // loop runs in a network namespace holding only loopback and the labelled
 // broker double and LangSmith recorder, as a uid with every capability and
 // privilege escalation dropped. It ends a scripted `task.read` turn and a
 // final answer in success, through its broker port; then every way out aimed
 // at the supervisor's fixtures meets the kernel's refusal, and no fixture
-// counter rises. Run only by `pnpm run agent:egress:conformance`, which
+// counter rises. Run only by `bash scripts/proofs/agent-egress-conformance.sh`, which
 // writes the receipt this refuses without; `pnpm test` never collects it.
 // No database.
 

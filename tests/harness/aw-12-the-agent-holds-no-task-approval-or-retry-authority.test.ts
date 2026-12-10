@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// AW-12 authorities on the real stack (TEST.md 2, #1905): A1 task, A2
+// AW-12 authorities on the real stack (TEST.md 2): A1 task, A2
 // approval and A7 the retry owner. The framework is the shipped agent runner
 // (`apps/worker/agent-runner.ts`, core-agent's loop on the pinned stack),
 // injected into the shipped worker on a plan a person accepted; every call
@@ -85,7 +85,8 @@ async function holding(canary: string): Promise<string[]> {
   const tables = await rows<{ name: string }>(
     s,
     `select format('%I.%I', schemaname, tablename) as name from pg_tables
-      where schemaname = 'public' order by 1`,
+      where schemaname in ('public', 'ops')
+        and not (schemaname = 'ops' and tablename = 'schema_migrations') order by 1`,
     [],
   );
   const found: string[] = [];
@@ -170,7 +171,7 @@ it("A2 approval authority: the agent's own resume of its handed-back attempt mov
   expect(await footprint(seam)).not.toStrictEqual(footprintBefore);
 });
 
-it('A7 the retry owner: a failed turn is sent once, the agent never sends it again, and the product never re-asks', async () => {
+it('A7 the retry owner: a failed turn is sent once and the agent and worker cannot retry it themselves', async () => {
   const agent = remembering();
   const seam = await acceptedPlan(`aw12 retry ${randomUUID()}`, agent.runner, agentBroker());
   const sent = world.provider.seen.length;

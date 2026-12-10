@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The confined A6 suite's way in (#1623 R8): it runs only on a valid
+// The confined A6 suite's way in: it runs only on a valid
 // confinement receipt for its own process, and refuses otherwise. The
 // receipt is the wrapper's (scripts/proofs/agent-egress-conformance.sh),
 // written by root before the privilege drop and read-only, so this process
