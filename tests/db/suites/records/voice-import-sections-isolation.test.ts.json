@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Voice import isolation for the roadmap and consent sections: two businesses and two clients; a sections call never reaches the other business's client and is refused as an id naming nothing; no other client's answers or consent history change; a planted marker in roadmap answers and receipts never reaches the receipt, a refusal, the audit chain or the console."
+}

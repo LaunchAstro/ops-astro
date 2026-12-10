@@ -15,6 +15,8 @@ export const CLIENT_RECORD_GROUPS: readonly (readonly [string, string])[] = [
   ['si', 'record_field_changes'],
   // A brand voice submission is written once and never changed or removed (20261209002000).
   ['si', 'questionnaire_submissions'],
+  // A consent receipt copied from the voice app is never changed or removed (20261210051710).
+  ['si', 'client_voice_consents'],
 ];
 
 /**
@@ -39,14 +41,26 @@ export const CLIENT_RECORD_SEEDS: Readonly<Record<string, string>> = {
 };
 
 /**
- * One brand voice submission per business, on the client the suite's own seed writes, by
- * the actor who made it, so a copy of the row meets its keys; spread after that seed.
+ * One brand voice submission and one copied consent receipt per business, on the client the
+ * suite's own seed writes, by the actor who made it, so a copy of the row meets its keys;
+ * spread after that seed.
  */
 export const SUBMISSION_SEEDS: Readonly<Record<string, string>> = {
   'public.questionnaire_submissions': `insert into public.questionnaire_submissions
        (business_id, id, client_id, version, answers, record_revision, submitted_by_actor_id,
         operation_id)
      select business_id, gen_random_uuid(), id, 'voice-2026-10-22-v5', '{}'::jsonb, 1,
+            created_by_actor_id, 'restricted-calls-seed'
+       from public.clients where business_id = $1 order by id limit 1 returning 1`,
+  // A consent receipt copied from the voice app onto that client; no journey copies one.
+  'public.client_voice_consents': `insert into public.client_voice_consents
+       (business_id, client_id, voice_revision, notice_version, terms_agreed,
+        privacy_acknowledged, allow_external_ai, accepted_at, recorded_at, privacy_version,
+        privacy_source_url, privacy_source_sha256, terms_source_url, terms_policy_id,
+        terms_snapshot_sha256, copied_by_actor_id, operation_id)
+     select business_id, id, 1, 'restricted-calls-seed', true, true, false, now(), now(),
+            'restricted-calls-seed', 'https://example.test/privacy', repeat('a', 64),
+            'https://example.test/terms', 'restricted-calls-seed', repeat('b', 64),
             created_by_actor_id, 'restricted-calls-seed'
        from public.clients where business_id = $1 order by id limit 1 returning 1`,
 };
@@ -70,6 +84,24 @@ export const CLIENT_RECORD_PREFIX_SEEDS: Readonly<
     answers: {},
     record_revision: 1,
     submitted_by_actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+  },
+  'public.client_voice_consents': {
+    client_id: randomUUID(),
+    voice_revision: 1,
+    notice_version: 'restricted-calls-seed',
+    terms_agreed: true,
+    privacy_acknowledged: true,
+    allow_external_ai: false,
+    accepted_at: '2026-10-11T00:00:00.000Z',
+    recorded_at: '2026-10-11T00:00:00.000Z',
+    privacy_version: 'restricted-calls-seed',
+    privacy_source_url: 'https://example.test/privacy',
+    privacy_source_sha256: 'a'.repeat(64),
+    terms_source_url: 'https://example.test/terms',
+    terms_policy_id: 'restricted-calls-seed',
+    terms_snapshot_sha256: 'b'.repeat(64),
+    copied_by_actor_id: randomUUID(),
     operation_id: 'restricted-calls-seed',
   },
 };
