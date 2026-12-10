@@ -35,6 +35,7 @@ function world() {
   function Form(props: { readonly enabled: boolean }): ReactElement {
     saves = useWebsiteSaves({
       client,
+      grantKey: 'alpha:reader-one',
       clientId: 'client-a',
       version: 'v1',
       storage: sessionStorage,

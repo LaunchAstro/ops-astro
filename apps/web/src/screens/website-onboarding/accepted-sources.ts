@@ -29,11 +29,12 @@ const signature = (answer: VoiceAnswer): string =>
 export function websiteSources(
   storage: Storage | null,
   business: string,
+  grantKey: string,
   clientId: string,
   version: string,
 ) {
   const slot = jsonSlot(storage, voiceDraftKey(business), isRecord);
-  const key = `website-sources/${clientId}/${version}`;
+  const key = `website-sources/${JSON.stringify([grantKey, clientId, version])}`;
   const read = (): Readonly<Record<string, AcceptedSource>> => {
     const value = slot.read()?.[key];
     return Object.fromEntries(
