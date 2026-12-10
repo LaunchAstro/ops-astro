@@ -30,7 +30,7 @@ globalThis.fetch = async (url, init = {}) => {
   if (method === 'POST') {
     const { email } = JSON.parse(init.body);
     users.push({ id: crypto.randomUUID(), email });
-    return Response.json({ code: 422, msg: 'already registered' }, { status: 422 });
+    return Response.json({ code: 422, msg: 'already registered', ...(process.env.FAILED_ID === '1' ? { id: users.at(-1).id } : {}) }, { status: 422 });
   }
   if (method === 'GET') return Response.json({ users });
   const status = Number(process.env.RESET_STATUS);
@@ -39,7 +39,7 @@ globalThis.fetch = async (url, init = {}) => {
 `;
 
 /** One reseed in a fresh scratch checkout, its password resets answered with `status`. */
-function reseed(status: number) {
+function reseed(status: number, failedId = false) {
   const scratch = mkdtempSync(join(tmpdir(), 'auth-seed-reset-'));
   onTestFinished(() => rmSync(scratch, { recursive: true, force: true }));
   for (const path of COPIED) {
@@ -61,7 +61,13 @@ function reseed(status: number) {
     ],
     {
       encoding: 'utf8',
-      env: { ...process.env, GOTRUE_URL: 'http://identity.invalid', RESET_STATUS: String(status) },
+      env: {
+        ...process.env,
+        GOTRUE_URL: 'http://identity.invalid',
+        RESET_STATUS: String(status),
+        FAILED_ID: failedId ? '1' : '',
+        DATABASE_ADMIN_URL: '',
+      },
     },
   );
   const written = existsSync(join(scratch, '.local/synthetic-users.json'));
@@ -82,4 +88,11 @@ it('a reseed whose password reset is refused fails and writes no credentials', (
   expect({ status, written }).toEqual({ status: 1, written: false });
   expect(out).toContain('503');
   expect(out).not.toContain('slice-local-');
+});
+
+it('a failed create carrying an id still resets the existing login without a database', () => {
+  const { status, out, written } = reseed(200, true);
+  expect({ status, written }).toEqual({ status: 0, written: true });
+  expect(out).toContain(' exists ');
+  expect(out).not.toContain(' created ');
 });
