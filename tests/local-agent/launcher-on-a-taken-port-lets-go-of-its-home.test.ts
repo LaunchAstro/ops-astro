@@ -4,11 +4,12 @@
 // name, lets go of the runner's home and files nothing, so the owner's next
 // start, on a port that is free, works.
 
+import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
-import { join } from 'node:path';
+import { join, resolve as resolvePath } from 'node:path';
+import { promisify } from 'node:util';
 import { afterEach, expect, it } from 'vitest';
-import { main } from '../../apps/local-agent/main.ts';
 import { startStack, type Stack } from '../../apps/local-agent/stack.ts';
 import { makeWorld, type World } from './world.ts';
 
@@ -57,10 +58,16 @@ it('the direct runner entry point names a taken port and releases the home', asy
     blocker.listen(0, '127.0.0.1', resolve);
   });
   const { port } = blocker.address() as { port: number };
-  const printed: string[] = [];
-  expect(
-    await main({ ...world.env, OPS_LOCAL_AGENT_PORT: String(port) }, (line) => printed.push(line)),
-  ).toBe(1);
-  expect(printed).toEqual(['PORT_IN_USE: OPS_LOCAL_AGENT_PORT is taken']);
+  await expect(
+    promisify(execFile)(
+      process.execPath,
+      [resolvePath(import.meta.dirname, '../../apps/local-agent/main.ts')],
+      { env: { ...world.env, OPS_LOCAL_AGENT_PORT: String(port) }, timeout: 5_000 },
+    ),
+  ).rejects.toMatchObject({
+    code: 1,
+    stdout: 'PORT_IN_USE: OPS_LOCAL_AGENT_PORT is taken\n',
+    stderr: '',
+  });
   expect(existsSync(join(world.agentHome, 'runner.lock'))).toBe(false);
 });
