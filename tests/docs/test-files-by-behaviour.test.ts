@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseSync, Visitor, type ESTree } from 'vite';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it } from 'vitest';
 import { gitHistory } from '../support/git-history.ts';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -162,9 +162,9 @@ const MODIFIERS: ReadonlySet<string> = new Set([
 ]);
 
 /** The parsed program; a file that does not parse fails the check rather than passing it. */
-function parse(file: string, text: string): ESTree.Program {
+function parse(file: string, text: string, parser = parseSync): ESTree.Program {
   const lang = file.endsWith('.tsx') ? 'tsx' : /\.[cm]?js$/u.test(file) ? 'js' : 'ts';
-  const parsed = parseSync(file, text, { lang });
+  const parsed = parser(file, text, { lang });
   if (parsed.errors.length > 0) throw new Error(`${file} does not parse`);
   return parsed.program;
 }
@@ -300,7 +300,12 @@ function packageEntries(): Map<string, string> {
  * workspace package's name. Read from the parsed program, so a comment or a
  * string that only looks like an import is not one.
  */
-function importsOf(file: string, text: string, packages: ReadonlyMap<string, string>): string[] {
+function importsOf(
+  file: string,
+  text: string,
+  packages: ReadonlyMap<string, string>,
+  parser = parseSync,
+): string[] {
   const found: string[] = [];
   const add = (source: unknown): void => {
     const spec = literalText(source);
@@ -319,7 +324,7 @@ function importsOf(file: string, text: string, packages: ReadonlyMap<string, str
     ExportAllDeclaration: (node) => add(node.source),
     ExportNamedDeclaration: (node) => add(node.source),
     ImportExpression: (node) => add(node.source),
-  }).visit(parse(file, text));
+  }).visit(parse(file, text, parser));
   return found;
 }
 
@@ -392,24 +397,20 @@ const isTest = (file: string): boolean =>
 const TREE_SCAN = 30_000;
 
 describe('product source holds what the product uses', () => {
-  it('reads ordinary imports without materialising the whole syntax tree', async () => {
+  it('counts an import only where the code makes one', () => {
     const file = 'apps/a/main.ts';
-    const source = "import type { A } from './types.ts'; import './setup.ts';";
-    const parsed = parseSync(file, source, { lang: 'ts' });
+    const ordinary = "import type { A } from './types.ts'; import './setup.ts';";
+    const parsed = parseSync(file, ordinary, { lang: 'ts' });
     Object.defineProperty(parsed, 'program', {
       get: () => {
         throw new Error('ordinary imports must not materialise the whole syntax tree');
       },
     });
-    const parser = vi.spyOn(await import('vite'), 'parseSync').mockReturnValueOnce(parsed);
-    try {
-      expect(importsOf(file, source, new Map())).toEqual(['apps/a/types.ts', 'apps/a/setup.ts']);
-    } finally {
-      parser.mockRestore();
-    }
-  });
+    expect(importsOf(file, ordinary, new Map(), () => parsed)).toEqual([
+      'apps/a/types.ts',
+      'apps/a/setup.ts',
+    ]);
 
-  it('counts an import only where the code makes one', () => {
     const source = [
       "// import { validateView } from './views.ts';",
       'const hint = "from \'./hint.ts\'";',
