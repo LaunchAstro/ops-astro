@@ -10,6 +10,7 @@ import { runRead } from '../../packages/core-commands/src/reads/dispatch.ts';
 import { payloadDigest } from '../../packages/core-digest/src/index.ts';
 import {
   credentialKeyring,
+  handedCredentialKeys,
   withCredentialKeys,
 } from '../../packages/core-records/src/authority/credential-keys.ts';
 import type {
@@ -29,6 +30,7 @@ const otherKeys: CredentialKeysDecision = {
   keys: credentialKeyring('audit-test', new Map([['audit-test', randomBytes(32)]])),
 };
 const missing: CredentialKeysDecision = { ok: false, problem: 'made-up keyring failure' };
+const beforeSuite = handedCredentialKeys();
 const body = { command: 'client_login.invite', email: 'ada@alpha.local', clientId: randomUUID() };
 const event: AuditEvent = {
   actorId,
@@ -61,7 +63,27 @@ async function stored(
   return inserts[0]?.[8];
 }
 
+// oxlint-disable-next-line max-lines-per-function -- one audit writer fixture across key scopes and failure outcomes
 describe('audit digests protect guessed private values', () => {
+  it('has no implicit keyring outside a handed scope', () => {
+    expect(beforeSuite.ok).toBe(false);
+  });
+
+  it('keeps concurrent keyring scopes apart across asynchronous writes', async () => {
+    const [left, right] = await Promise.all([
+      withCredentialKeys(keys, async () => {
+        await Promise.resolve();
+        return await stored(event, handedCredentialKeys());
+      }),
+      withCredentialKeys(otherKeys, async () => {
+        await Promise.resolve();
+        return await stored(event, handedCredentialKeys());
+      }),
+    ]);
+    expect(left).toBe(await stored(event, keys));
+    expect(right).toBe(await stored(event, otherKeys));
+    expect(left).not.toBe(right);
+  });
   it.each(['client_login.invite', 'client.create', 'questionnaire.import', 'unknown.command'])(
     '%s cannot be confirmed by hashing a guessed body',
     async (command) => {

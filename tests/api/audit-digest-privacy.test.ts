@@ -32,6 +32,7 @@ const nextKey = ring('next');
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'private audit digests over the API',
+  // oxlint-disable-next-line max-lines-per-function -- one database fixture for privacy, replay and historical chain checks
   () => {
     let fixture: ApiFixture;
     let headers: Record<string, string>;

@@ -76,6 +76,7 @@ const config: ViteUserConfig = defineConfig({
     // The capture chain's longer timeout, file by file (see the file); a second
     // project would label the `vitest list` lines scripts/db-conformance.mjs reads.
     setupFiles: [
+      'tests/support/audit-keys.ts',
       'tests/support/capture-chain-timeout.ts',
       'tests/support/container-proof-timeout.ts',
     ],

@@ -1345,6 +1345,20 @@ the attempted values. The audit event keeps them only for a `made-up-safe` comma
 client-data and invitation commands keep the field names alone, as
 `{ keys: [...] }`, since a value sent to it may be a client's own text.
 
+New audit `payload_digest` values use HMAC-SHA256 under a separate audit subkey
+of the server-held delegation keyring. The fingerprint binds the business,
+actor, command and request digest, so an audit reader cannot confirm a guessed
+email or name by hashing a candidate body. Every writer uses this boundary,
+including reads, refusals and background work. The writer accepts only the
+keyring handed over by the composition root; it never reads or creates a key
+file. Without a key, successful and replayed writes fail before audit insertion;
+refused or failed attempts retain a value-free zero digest.
+
+The operation register keeps its existing replay fingerprint. Audit readers and
+chain verification need no key and accept both old and new rows. Historical
+rows are unchanged. The operation register and historical digests still permit
+dictionary guesses by table or backup readers, tracked in #3073.
+
 A text field value holding a NUL or an unpaired surrogate, and a json field
 value holding either in any string or key, is refused `FIELD_VALUE_INVALID`
 422 naming the field as `key=type`: every field value lands in `records.data`,

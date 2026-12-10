@@ -7,6 +7,10 @@
 // act row's lock, so two runs at once do each step once.
 
 import { randomUUID } from 'node:crypto';
+import {
+  configuredCredentialKeys,
+  withCredentialKeys,
+} from '../../packages/core-records/src/authority/credential-keys.ts';
 import { agentSignIn } from '../../apps/worker/sign-in.ts';
 import { executeAgentCommand, isCommandRefusal } from '../../packages/core-commands/src/index.ts';
 import {
@@ -157,10 +161,12 @@ async function probe(run: Run, act: Act, password: string): Promise<void> {
   if (presented === undefined || presented.subject !== act.provider_subject)
     throw new Refusal(PROBE_FAILED);
   const [clock] = await run.admin.execute<{ since: Date }>('select clock_timestamp() as since');
-  const answer = await executeAgentCommand(run.runtime, run.businessId, presented, undefined, {
-    command: 'task.queue',
-    operationId: randomUUID(),
-  });
+  const answer = await withCredentialKeys(configuredCredentialKeys(run.env), () =>
+    executeAgentCommand(run.runtime, run.businessId, presented, undefined, {
+      command: 'task.queue',
+      operationId: randomUUID(),
+    }),
+  );
   if (isCommandRefusal(answer) && answer.code.startsWith('AUTH_'))
     throw new Refusal(`${PROBE_FAILED} (${answer.code})`);
   const resolved = await run.admin.execute(

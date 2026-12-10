@@ -295,9 +295,11 @@ that is the store's own value for "on the machine", shared by both stores.
 [scheduled occurrence sweep](../staging/README.md#the-scheduled-occurrence-sweep)
 job renamed: `node apps/automations/sweep.ts` every 60 seconds, its env file
 `@PRODUCTION_SWEEP_ENV_FILE@` and its log `@PRODUCTION_SWEEP_LOG@`. The env
-file holds the same four settings: `AUTOMATION_FIRING`,
+file holds `AUTOMATION_FIRING`,
 `AUTOMATION_BUSINESS_KEYS`, `DATABASE_URL` (production's application login)
-and `DATABASE_LOOKUP_URL`. Unset `AUTOMATION_FIRING` means off, and any value
+and `DATABASE_LOOKUP_URL`, plus the deployment's `DELEGATION_CREDENTIAL_KEY_ID`
+and `DELEGATION_CREDENTIAL_KEYS` for audit fingerprints. It refuses firing
+without that keyring; it never creates a worker-local key. Unset `AUTOMATION_FIRING` means off, and any value
 but exactly `on` is off too.
 
 The job ships unloaded, with its env file absent. Loading it is the owner's

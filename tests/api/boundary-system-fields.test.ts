@@ -28,6 +28,7 @@ import {
 } from './fixture.ts';
 import { grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import { SYSTEM_OWNED_FIELDS } from '../../packages/core-commands/src/commands/prepare.ts';
+import { auditPayloadDigest } from '../../packages/core-commands/src/commands/audit-digest.ts';
 import { payloadDigest } from '../../packages/core-digest/src/index.ts';
 import { COMMAND_EFFECTS, classOf, declarationOf } from '../../packages/core-wire/src/index.ts';
 import { pathOf, type CommandName } from '../../packages/core-wire/src/surface.ts';
@@ -73,6 +74,14 @@ describe.skipIf(serverUrl === undefined)('installed system fields at the top lev
       [fixture.business, seq, digest, operationId ?? null],
     )),
   ];
+
+  const readDigest = (name: CommandName, body: Record<string, unknown>) =>
+    auditPayloadDigest(fixture.business, {
+      actorId: fixture.member.actorId,
+      command: name,
+      outcome: 'refused',
+      payloadDigest: payloadDigest({ read: name, ...body }),
+    });
 
   /** The task's revision as it is now, so an update's control is never stale. */
   const refresh = async () => {
@@ -160,7 +169,7 @@ describe.skipIf(serverUrl === undefined)('installed system fields at the top lev
     const namesOnly =
       declarationOf(name).kind === 'read' || classOf(COMMAND_EFFECTS[name]) !== 'made-up-safe';
     expect(
-      await ownAudit(before['seq'], payloadDigest({ read: name, ...body }), body['operationId']),
+      await ownAudit(before['seq'], readDigest(name, body), body['operationId']),
     ).toStrictEqual([
       {
         command: name,

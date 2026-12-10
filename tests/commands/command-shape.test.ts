@@ -23,6 +23,7 @@ import {
 } from '../support/fresh-database.ts';
 import { enrol, grantTo, installSpine, type Member } from './fixture.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
+import { auditPayloadDigest } from '../../packages/core-commands/src/commands/audit-digest.ts';
 import { readAuditEvents } from '../../packages/core-commands/src/commands/audit.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { InstalledTaskSpine } from '../../packages/core-records/src/tasks/install.ts';
@@ -339,9 +340,16 @@ describe.skipIf(serverUrl === undefined)('command_shape', () => {
         ),
       );
       // The two tables are written in one transaction and neither holds the
-      // payload; the digest is what ties an attempt in the register to its
-      // event in the chain.
-      expect(registered[0]?.payload_digest).toBe(event?.payload_digest);
+      // payload; the operation identity ties them together. The audit copy is keyed.
+      expect(event?.payload_digest).toBe(
+        auditPayloadDigest(business, {
+          actorId: worker.actorId,
+          command: 'task.create',
+          outcome: 'applied',
+          payloadDigest: registered[0]?.payload_digest ?? '',
+        }),
+      );
+      expect(event?.payload_digest).not.toBe(registered[0]?.payload_digest);
       expect(registered[0]?.outcome).toBe('applied');
       expect(event?.operation_id).toBe(identity);
     });
