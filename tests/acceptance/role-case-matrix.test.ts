@@ -962,7 +962,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
               ? childProbe(harness.world.agent.actorId)
               : {}),
           }
-        : declaration.name === 'run.child_handback'
+        : declaration.name === 'run.child_handback' || declaration.name === 'client.board'
           ? probe
           : declaration.name === 'live_correction.request'
             ? { ...probe, ...C80_REQUEST, taskId: sibling.id }
