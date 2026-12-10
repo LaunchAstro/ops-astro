@@ -194,7 +194,7 @@ begin
        where n.nspname = 'realtime' and c.relname = 'messages' and not c.relrowsecurity)
     select found.h into hit from found order by 1 limit 1;
     if hit is not null then
-      raise exception 'an API role may reach public through a policy outside public: %', hit;
+      raise exception 'API-role catalogue check failed: %', hit;
     end if;
   end if;
 
