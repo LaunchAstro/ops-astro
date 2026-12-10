@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // oxlint-disable max-lines-per-function -- the suite groups two independent authority races
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { bearer, serverUrl, type Answer } from '../acceptance/world.ts';
-import { blockedBefore, hold, instantOf, waitPast } from '../support/lock-wait-race.ts';
+import { blockedBefore, hold, instantOf, waiterOf, waitPast } from '../support/lock-wait-race.ts';
 import { harness, openWorld } from './api-2-agent-credential-world.ts';
 import { asCredential, issued } from './api-2-agent-credential-use-world.ts';
 
@@ -108,4 +109,39 @@ describe.skipIf(serverUrl === undefined)(
       ]);
     }, 30_000);
   },
+);
+
+it.skipIf(serverUrl === undefined)(
+  'a replayed queue omits work trashed while its audit waits',
+  async () => {
+    const { world } = harness;
+    const { subject } = await harness.approvedReservation();
+    const operationId = randomUUID();
+    const read = async () => await harness.asAgent('task.queue', { operationId });
+    const first = await read();
+    expect(first.code).toBe('ok');
+    expect(first.text).toContain(subject.id);
+    const held = await hold(world.db, async (execute) => {
+      await execute('select pg_advisory_xact_lock(hashtextextended($1::text, 0))', [world.alpha]);
+    });
+    const pending = read();
+    try {
+      await waiterOf(world.db, held);
+      await world.db.admin.execute(
+        'update public.records set deleted_at = clock_timestamp() where business_id = $1 and id = $2',
+        [world.alpha, subject.id],
+      );
+    } finally {
+      await held.letGo();
+    }
+    const answer = await pending;
+    expect(answer.code).toBe('ok');
+    expect(answer.text).not.toContain(subject.id);
+    const audit = await world.db.admin.execute<{ readonly outcome: string }>(
+      'select outcome from public.audit_events where business_id = $1 and operation_id = $2 order by seq',
+      [world.alpha, operationId],
+    );
+    expect(audit).toEqual([{ outcome: 'applied' }, { outcome: 'replayed' }]);
+  },
+  30_000,
 );
