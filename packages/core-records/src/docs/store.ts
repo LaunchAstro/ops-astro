@@ -50,11 +50,12 @@ export async function readStands(tx: TenantQuery, subjects: readonly Subject[]):
 
 async function folderHere(tx: TenantQuery, folderId: string): Promise<boolean> {
   if (!isUuid(folderId)) return false;
-  // No row lock: no folder is ever deleted, and the insert's foreign key key-share locks the
-  // folder it names, so one read here is still there at the insert. A folder moved meanwhile
-  // (#2514) is still the business's, and a new folder or page under it makes no cycle.
+  // Held until the write commits: a client's removal deletes its folder (#2930), so a removal
+  // meanwhile waits and its cascade takes what is filed here, and one before is not found here.
+  // A folder moved meanwhile (#2514) is still the business's, and a new folder or page under it
+  // makes no cycle.
   const rows = await tx.query<{ readonly id: string }>(
-    'select id from public.docs_folders where business_id = $1 and id = $2::uuid',
+    'select id from public.docs_folders where business_id = $1 and id = $2::uuid for key share',
     [tx.businessId, folderId],
   );
   return rows.length > 0;
