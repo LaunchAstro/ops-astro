@@ -6,6 +6,7 @@
 // through a symlink, and writes the API's settings for a `local-gpt` broker
 // that the composition root accepts as they stand.
 
+import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
@@ -68,6 +69,13 @@ describe('what the stack refuses before writing anything', () => {
   });
 
   it.each([
+    ['with no Codex to run', { OPS_LOCAL_AGENT_CODEX_BIN: '/no/codex' }, {}, 'CODEX_NOT_FOUND'],
+    [
+      'a key custody cannot file',
+      { OPS_LOCAL_AGENT_KEY: `a key with spaces ${RUNNER_KEY}` },
+      {},
+      'KEY_REFUSED',
+    ],
     ['off the laptop', { OPS_ENVIRONMENT: 'staging' }, {}, 'LOCAL_ONLY'],
     ['with a Codex home that is not signed in', {}, { login: 'none' }, 'CODEX_NOT_SIGNED_IN'],
     ['on an API-key login, which bills', {}, { login: 'apikey' }, 'CODEX_NOT_SIGNED_IN'],
@@ -96,6 +104,17 @@ describe('what the stack refuses before writing anything', () => {
     expect(await start(w, overrides)).toMatchObject({ ok: false, code });
     expect(tree(w.agentHome)).toEqual(before);
   });
+});
+
+it('names an unfinished takeover file when the home cannot be claimed', async () => {
+  const w = fresh();
+  const { pid } = spawnSync(process.execPath, ['-e', '']);
+  writeFileSync(join(w.agentHome, 'runner.lock'), String(pid));
+  const takeover = join(w.agentHome, 'runner.lock.takeover');
+  writeFileSync(takeover, '1 left');
+  const started = await start(w);
+  expect(started).toMatchObject({ ok: false, code: 'LOCAL_HOME_IN_USE' });
+  expect(started.ok ? '' : started.message).toContain(`remove ${takeover}`);
 });
 
 describe('what the stack refuses once signed in, before it files the key', () => {
