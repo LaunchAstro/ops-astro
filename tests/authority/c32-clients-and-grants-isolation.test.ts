@@ -84,7 +84,10 @@ async function c32IsolationAnotherBusinessAnotherClientAnd(): Promise<void> {
     { status: 404, code: 'NOT_FOUND' },
   ]);
   const beaList = await listClients(harness.world.bea.token, 'bravo');
-  expect(beaList.body['clients']).toEqual([{ clientId: bravoClient, name: bravoName }]);
+  // A team member's book carries each client's industry and open tasks: none set here.
+  expect(beaList.body['clients']).toEqual([
+    { clientId: bravoClient, name: bravoName, industry: null, open: 0 },
+  ]);
   // Bea on alpha's prefix is no member of alpha.
   const onAlpha = await give(
     { holderId: tia.personId, collection: 'task', action: 'read' },
@@ -107,7 +110,7 @@ async function c32IsolationAnotherBusinessAnotherClientAnd(): Promise<void> {
   // shown, told the count of, or given alphaTwo.
   const tiaList = await listClients(tiaToken);
   expect(tiaList.body['clients']).toEqual([
-    { clientId: alphaOne, name: expect.stringContaining('Alpha One') },
+    { clientId: alphaOne, name: expect.stringContaining('Alpha One'), industry: null, open: 0 },
   ]);
   expect(JSON.stringify(tiaList.body)).not.toContain(alphaTwo);
   // A client person stands on a share of one task, which reaches no client.

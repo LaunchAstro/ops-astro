@@ -3749,7 +3749,12 @@ query. A grant of any key over the whole business reaches every client; a grant
 over one client reaches that client and no other, and the answer never counts
 the rest. A caller holding no live grant is `SCOPE_NOT_GRANTED` 403; one whose
 grants reach no client (a client person on a share) is answered an empty list.
-Never an agent's.
+Never an agent's. A team member (owner, admin or member) reads two more facts on
+each live client, `industry` (its record's industry, or null where none is set)
+and `open` (its open tasks: live, neither completed nor cancelled, counted only
+over the tasks that reader may read now, so a grant at the client alone counts
+none). One statement judges the client reach and each task's read reach. Anyone
+else reads `{ clientId, name }` alone.
 
 `access.grant` takes `{ operationId, holderId, collection, action, clientId? }`
 under `access:manage`, never an agent's, and answers `{ grantId }`. `holderId`

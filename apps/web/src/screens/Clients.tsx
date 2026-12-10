@@ -5,9 +5,13 @@
 // form until MP-8-5's CRM board takes the address.
 //
 // The book is the business's own clients as `client.list` (C32) names them:
-// those the reader's grants reach, A to Z. The count counts the book it draws,
-// never a second total, and a search that finds nothing says so in a sentence
-// (D-6). Nothing in it is made up.
+// those the reader's grants reach, A to Z, each with its industry under the
+// name where its record holds one. A search finds a client by name or by
+// industry. The count counts the book it draws, never a second total: the
+// clients shown of the book, and the open tasks across those shown as the read
+// counted them for this reader, said only when the read gave every one its
+// count. A search that finds nothing says so in a sentence (D-6). Nothing in
+// it is made up.
 //
 // **Add client** sends `client.create` with the typed name, under the server's
 // own check (`record:write`, never an agent's); a refusal is quoted in the
@@ -18,14 +22,16 @@
 // The book and the form are keyed on the grant, so an answer from before a
 // business or person switch touches nothing after it.
 //
-// A row's door is Tasks filtered to that client (`/projects/?f=client:"<name>"`,
-// the board's Client facet), by the dock's gesture law when the Tasks panel
-// is registered (plain solos, shift stacks) and as a link when it is not. The
-// board names a row's client only where the reader's grants reach it, as
-// `client.list` does. A press on a client's name walks into its record in the
-// panel (#2642, `clients/ClientRecord.tsx`), and All clients walks back. Not
-// drawn: Portal, Docs, and counts of open work or waiting messages, which no
-// read serves yet.
+// A row (`clients/book-row.tsx`) has the mockup's three doors. Tasks is the
+// board filtered to that client (`/projects/?f=client:"<name>"`, the board's
+// Client facet), by the dock's gesture law when the Tasks panel is registered
+// (plain solos, shift stacks) and as a link when it is not. The board names a row's client only
+// where the reader's grants reach it, as `client.list` does. Portal and Docs
+// are drawn disabled, each with a tooltip naming what brings it (R56): the
+// full client view, and the client's own Docs folder. A press on a client's
+// name walks into its record in the panel (#2642, `clients/ClientRecord.tsx`),
+// and All clients walks back. Not drawn: waiting messages, which no read
+// serves yet.
 //
 // Opened at a client (CS-7.29: an inbox group head's door, `/clients/?client=`),
 // the panel marks that client above the book, by the name the read gives. A
@@ -34,91 +40,17 @@
 // `client.list` again and marks nothing until that read answers.
 
 import { useState, type ReactElement } from 'react';
-import { Icon, clientFacetId } from '@launchastro/ui';
-import type { ClientListResult, ClientView } from '../../../../packages/core-wire/src/index.ts';
+import type { ClientListResult } from '../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
-import { pathTo } from '../routes.ts';
 import { AddClient } from './clients/add-client.tsx';
+import { ClientRow, countLine, search, type BookClient } from './clients/book-row.tsx';
 import { ClientRecord } from './clients/ClientRecord.tsx';
-
-const initials = (name: string): string =>
-  name
-    .replaceAll('&', ' ')
-    .split(/\s+/u)
-    .filter((word) => word !== '')
-    .slice(0, 2)
-    .map((word) => word.slice(0, 1).toUpperCase())
-    .join('');
-
-/** The book's clients A to Z whose name holds the query, whatever the case. */
-function search(clients: readonly ClientView[], query: string): readonly ClientView[] {
-  const wanted = query.trim().toLowerCase();
-  return clients
-    .filter((client) => wanted === '' || client.name.toLowerCase().includes(wanted))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
-}
-
-/** The Tasks door: to `place`, by the dock's gesture law, or as a link without a dock. */
-function ProjectsDoor(props: { readonly place: string; readonly label: string }): ReactElement {
-  return (
-    <span className="clbook__go">
-      <a
-        className="clbook__door"
-        href={props.place}
-        data-dock-open="todos"
-        data-dock-place={props.place}
-        aria-label={props.label}
-        title={props.label}
-      >
-        <Icon name="briefcase" size="sm" />
-      </a>
-    </span>
-  );
-}
-
-/** The board filtered to one client, by the Client facet's key for its name. */
-const boardOf = (name: string): string =>
-  `${pathTo('agency:projects-board')}?${new URLSearchParams({ f: clientFacetId(name) }).toString()}`;
-
-function ClientRow(props: {
-  readonly client: ClientView;
-  readonly onOpen?: ((clientId: string) => void) | undefined;
-}): ReactElement {
-  const { name, clientId } = props.client;
-  const { onOpen } = props;
-  return (
-    <>
-      <div className="clbook__row">
-        <span className="clbook__tile" aria-hidden="true">
-          {initials(name)}
-        </span>
-        <span className="clbook__who">
-          {onOpen === undefined ? (
-            <span className="clbook__name">{name}</span>
-          ) : (
-            <button
-              className="btn btn--text clbook__name"
-              type="button"
-              aria-label={`Open ${name}'s record`}
-              onClick={() => {
-                onOpen(clientId);
-              }}
-            >
-              {name}
-            </button>
-          )}
-        </span>
-      </div>
-      <ProjectsDoor place={boardOf(name)} label={`Open Tasks, ${name}'s work`} />
-    </>
-  );
-}
 
 /** The book as `client.list` answered it: search, the count, and the rows. */
 export function Book(props: {
-  readonly clients: readonly ClientView[];
+  readonly clients: readonly BookClient[];
   readonly onOpen?: (clientId: string) => void;
 }): ReactElement {
   const [query, setQuery] = useState('');
@@ -138,9 +70,7 @@ export function Book(props: {
           }}
         />
       </div>
-      <p className="clbook__count">
-        {`${String(shown.length)} of ${String(props.clients.length)} clients`}
-      </p>
+      <p className="clbook__count">{countLine(props.clients, shown)}</p>
       {shown.length === 0 ? (
         <p className="clbook__empty">
           {asked === ''
@@ -162,7 +92,7 @@ export function Book(props: {
 
 /** The client the panel was opened at, named only where `client.list` names it. */
 function OpenedClient(props: {
-  readonly clients: readonly ClientView[];
+  readonly clients: readonly BookClient[];
   readonly clientId: string;
   readonly onOpen: (clientId: string) => void;
 }): ReactElement {
