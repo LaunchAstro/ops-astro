@@ -23,6 +23,7 @@ export interface WebsiteSaveOptions {
 }
 export interface WebsiteSaves {
   readonly drafts: VoiceAnswers;
+  readonly confirmed: VoiceAnswers;
   readonly failed: ReadonlyMap<string, string>;
   readonly pending: boolean;
   readonly edit: (code: string, answer: VoiceAnswer) => void;
@@ -44,6 +45,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   const [drafts, setDrafts] = useState<VoiceAnswers>(() =>
     Object.fromEntries([...queue].map(([code, held]) => [code, held.answer])),
   );
+  const [confirmed, setConfirmed] = useState<VoiceAnswers>({});
   const [failed, setFailed] = useState<ReadonlyMap<string, string>>(
     () => new Map([...queue.keys()].map((code) => [code, KEPT])),
   );
@@ -97,7 +99,10 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
         if (!current() || epoch.current !== generation) return false;
         if (queue.get(code)?.operationId !== held.operationId) continue;
         const lost = isRefusal(result) || isUnavailable(result);
-        if (!lost) queue.delete(code);
+        if (!lost) {
+          setConfirmed((now) => ({ ...now, [code]: held.answer }));
+          queue.delete(code);
+        }
         refresh();
         setFailed((now) => {
           const nextFailed = new Map(now);
@@ -129,6 +134,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   );
   return {
     drafts: enabled ? drafts : {},
+    confirmed: enabled ? confirmed : {},
     failed: enabled ? failed : new Map(),
     pending: enabled && queue.size > 0,
     edit,
