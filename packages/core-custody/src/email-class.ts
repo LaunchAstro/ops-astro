@@ -248,11 +248,13 @@ async function inboxInFlight(tx: TenantQuery, boundMs: number): Promise<number> 
 async function askedInFlight(
   tx: TenantQuery,
   boundMs: number,
-  attempts: 'invitation_delivery_attempts' | 'first_password_link_attempts',
+  of: 'invitation' | 'first_password_link',
 ): Promise<number> {
+  // Each table spelled out where the query is written, so every reader of the SQL sees it.
   const [flight] = await tx.query<{ readonly n: number }>(
     `select count(*)::int as n
-       from (select distinct on (token_id) state from public.${attempts}
+       from (select distinct on (token_id) state
+               from public.${of === 'invitation' ? 'invitation_delivery_attempts' : 'first_password_link_attempts'}
               where business_id = $1 and ${INSIDE_BOUND}
               order by token_id, observed_seq desc) last
       where last.state = 'asked'`,
@@ -277,8 +279,8 @@ export function roomFor(tx: TenantQuery, operation: ModelOperation): Room {
     limit: operation.concurrency,
     count: async (q: TenantQuery) =>
       (await inboxInFlight(q, boundMs)) +
-      (await askedInFlight(q, boundMs, 'invitation_delivery_attempts')) +
-      (await askedInFlight(q, boundMs, 'first_password_link_attempts')),
+      (await askedInFlight(q, boundMs, 'invitation')) +
+      (await askedInFlight(q, boundMs, 'first_password_link')),
   };
   return async () => await hasRoom(tx, [limit]);
 }

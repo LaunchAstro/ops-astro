@@ -101,6 +101,9 @@ const SETTINGS = [
   'OPS_ERROR_SINK_URL',
   // #2270: who is offered Hermes Agent, businessId:personId pairs; read to refuse it uncarried.
   'OPS_HERMES_PEOPLE',
+  // The API server's password-set switch, read only to refuse it: the function never holds the
+  // provider's service key, nor reads the file that names it.
+  'PASSWORD_SET',
   'RECOVERY_BUSINESS_KEYS',
   'SERVED_HOST',
   'SUPABASE_KEY_SET_URL',
