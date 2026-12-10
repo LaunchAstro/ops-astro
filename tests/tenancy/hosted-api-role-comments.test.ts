@@ -116,6 +116,20 @@ async function proveColumnCommentRefused(db: EmptyDatabase) {
   await expect(attempt).rejects.not.toThrow('short-canary');
 }
 
+async function checkRestoredPath(db: EmptyDatabase) {
+  await expect(
+    db.admin.transaction(async (execute) => {
+      await execute('set local search_path = public, pg_catalog');
+      await execute(readFileSync(CHECK, 'utf8'));
+      const [row] = await execute<{ path: string }>(
+        `select current_setting('search_path') as path`,
+      );
+      expect(row?.path).toBe('public, pg_catalog');
+      throw new Error('the migration ran');
+    }),
+  ).rejects.toThrow(/^the migration ran$/u);
+}
+
 // eslint-disable-next-line max-lines-per-function -- one isolated hosted database's cases
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
   'comments on API-exposed objects',
@@ -151,17 +165,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     });
 
     it('restores the caller search path', async () => {
-      await expect(
-        db.admin.transaction(async (execute) => {
-          await execute('set local search_path = public, pg_catalog');
-          await execute(readFileSync(CHECK, 'utf8'));
-          const [row] = await execute<{ path: string }>(
-            `select current_setting('search_path') as path`,
-          );
-          expect(row?.path).toBe('public, pg_catalog');
-          throw new Error('the migration ran');
-        }),
-      ).rejects.toThrow(/^the migration ran$/u);
+      await checkRestoredPath(db);
     });
 
     it('does nothing without API roles', async () => {
