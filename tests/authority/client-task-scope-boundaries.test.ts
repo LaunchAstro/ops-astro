@@ -231,21 +231,7 @@ async function plantClientSlot(id: string): Promise<void> {
 
 it('a party grant on a map never reaches a planted off-client ticket through that map', async () => {
   const { member } = await scopedMember(w);
-  const map = await clientTask(w, w.client);
-  const ticket = await clientTask(w, w.other);
-  await w.db.admin.execute(
-    "update public.records set data = data || jsonb_build_object('type', 'map') where id = $1",
-    [map],
-  );
-  await w.db.admin.execute(
-    "update public.records set data = jsonb_set(data, '{parent}', to_jsonb($2::text)) where id = $1",
-    [ticket, map],
-  );
-  const [placed] = await w.db.admin.execute<{ readonly uuid_4: string }>(
-    'select uuid_4 from records where id = $1',
-    [ticket],
-  );
-  expect(placed?.uuid_4).toBe(map);
+  const { map, ticket } = await crossedClientMap();
   expect(
     await w.db.app.withBusiness(
       w.alpha,
@@ -289,3 +275,22 @@ it('a party grant on a map never reaches a planted off-client ticket through tha
   });
   expect(JSON.stringify(board)).not.toContain(ticket);
 });
+
+async function crossedClientMap(): Promise<{ readonly map: string; readonly ticket: string }> {
+  const map = await clientTask(w, w.client);
+  const ticket = await clientTask(w, w.other);
+  await w.db.admin.execute(
+    "update public.records set data = data || jsonb_build_object('type', 'map') where id = $1",
+    [map],
+  );
+  await w.db.admin.execute(
+    "update public.records set data = jsonb_set(data, '{parent}', to_jsonb($2::text)) where id = $1",
+    [ticket, map],
+  );
+  const [placed] = await w.db.admin.execute<{ readonly uuid_4: string }>(
+    'select uuid_4 from records where id = $1',
+    [ticket],
+  );
+  expect(placed?.uuid_4).toBe(map);
+  return { map, ticket };
+}
