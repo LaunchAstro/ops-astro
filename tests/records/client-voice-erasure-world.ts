@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// What the client-record erasure proofs add to the brand voice worlds: a client whose own
-// client person answered, changed three answers and submitted; the runbook's Erasure step 2
-// for a client record, on the application's connection; and the reads that say what of a
-// client's brand voice answers is left, what holds a planted marker, and a digest of every
-// other row an erasure must leave alone. Every name and answer is made up.
+// What the client-record erasure proofs add to the brand voice and website worlds: a client
+// whose own client person answered, changed three answers and submitted (and, for a website
+// client, met the website form, changed its phone answer twice and submitted that form too);
+// the runbook's Erasure step 2 for a client record, on the application's connection; and the
+// reads that say what of a client's answers is left, what holds a planted marker, and a digest
+// of every other row an erasure must leave alone. Every name and answer is made up.
 
 import { randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
@@ -15,8 +16,9 @@ import {
 } from '../../packages/core-records/src/tenancy/database.ts';
 import { harness, outcome } from '../authority/c32-clients-world.ts';
 import { freshClient } from './client-record-world.ts';
-import { clientPerson } from './brand-voice-world.ts';
+import { clientPerson, said } from './brand-voice-world.ts';
 import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
+import { PHONE, meetRequired, webAnswer, webSubmit } from './website-onboarding-world.ts';
 
 export type Key = 'alpha' | 'bravo';
 
@@ -27,6 +29,7 @@ export interface VoiceClient {
   readonly key: Key;
   readonly clientId: string;
   readonly actorId: string;
+  readonly token: string;
   readonly marker: string;
 }
 
@@ -43,7 +46,31 @@ export async function voiceClient(name: string, key: Key = 'alpha'): Promise<Voi
   await fill(id, 3, person.actorId, `${marker} changed`, key);
   const submitted = await submit(id, { token: person.token, key });
   expect(outcome(submitted), `${name}'s submit`).toEqual({ status: 200, code: 'ok' });
-  return { key, clientId: id, actorId: person.actorId, marker };
+  return { key, clientId: id, actorId: person.actorId, token: person.token, marker };
+}
+
+/**
+ * A brand voice client whose own client person also meets every required website question,
+ * answers the phone question twice more with the marker (so the website record holds its
+ * history), and submits the website form.
+ */
+export async function websiteClient(name: string, key: Key = 'alpha'): Promise<VoiceClient> {
+  const client = await voiceClient(name, key);
+  const caller = { token: client.token, key };
+  await meetRequired(client.clientId, caller);
+  for (const phone of [
+    `${client.marker} phone, first change`,
+    `${client.marker} phone, second change`,
+  ]) {
+    // oxlint-disable-next-line no-await-in-loop -- one change after another, as a client types
+    const saved = await webAnswer(client.clientId, PHONE, said(phone), caller);
+    expect(outcome(saved), `${name}'s phone`).toEqual({ status: 200, code: 'ok' });
+  }
+  expect(outcome(await webSubmit(client.clientId, caller)), `${name}'s website submit`).toEqual({
+    status: 200,
+    code: 'ok',
+  });
+  return client;
 }
 
 /** The brand voice records a client record links to, by id. */
@@ -56,10 +83,22 @@ export async function voiceRecordIds(clientId: string): Promise<readonly string[
   return rows.map((row) => row.id);
 }
 
+/** Every answer record a client record links to (brand voice and website onboarding), by id. */
+export async function answerRecordIds(clientId: string): Promise<readonly string[]> {
+  const rows = await harness.world.db.admin.execute<{ readonly id: string }>(
+    `select to_record_id::text as id from public.record_links
+      where link_type in ('brand_voice', 'website_onboarding') and from_record_id = $1
+      order by 1`,
+    [clientId],
+  );
+  return rows.map((row) => row.id);
+}
+
 /**
  * Erasure step 2 for a client record, as the runbook gives it, in one transaction: lock the
  * client, then the client record; erase each brand voice record it links to as a record (lock,
- * unique values, links, the record); then the client record's unique values, links and row.
+ * unique values, its links through `delete_record_links`, the record); then the client record's
+ * unique values, links and row.
  */
 export async function eraseIn(
   tx: TenantQuery,
@@ -75,20 +114,25 @@ export async function eraseIn(
     clientId,
   ]);
   const voice = await tx.query<{ readonly id: string }>(
-    `select to_record_id::text as id from public.record_links
+    `select to_record_id::text as id from public.live_record_links
       where business_id = $1 and from_record_id = $2 and link_type = 'brand_voice'`,
     [businessId, clientId],
   );
   for (const recordId of [...voice.map((row) => row.id), clientId]) {
-    for (const step of [
-      'select 1 from public.records where business_id = $1 and id = $2 for update',
-      'delete from public.record_unique_values where business_id = $1 and record_id = $2',
-      `delete from public.record_links
-        where business_id = $1 and (from_record_id = $2 or to_record_id = $2)`,
-      'delete from public.records where business_id = $1 and id = $2',
-    ]) {
+    for (const [step, values] of [
+      [
+        'select 1 from public.records where business_id = $1 and id = $2 for update',
+        [businessId, recordId],
+      ],
+      [
+        'delete from public.record_unique_values where business_id = $1 and record_id = $2',
+        [businessId, recordId],
+      ],
+      ['select public.delete_record_links(array[$1::uuid])', [recordId]],
+      ['delete from public.records where business_id = $1 and id = $2', [businessId, recordId]],
+    ] as const) {
       // oxlint-disable-next-line no-await-in-loop -- the runbook's steps, one after another
-      await tx.query(step, [businessId, recordId]);
+      await tx.query(step, [...values]);
     }
   }
 }

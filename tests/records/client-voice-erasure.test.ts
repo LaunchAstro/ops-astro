@@ -2,10 +2,10 @@
 /* eslint-disable max-lines-per-function -- one suite on one world, its cases in order */
 //
 // The privacy runbook's erasure of a client record (`docs/local/PRIVACY-RUNBOOK.md`, Erasure
-// step 2), run as written on the application's connection, takes the client's brand voice
-// answers with it: each brand voice record the client record links to, with its answer
-// history (`record_field_changes`), and every questionnaire submission of the client, each a
-// snapshot of the answers. Nothing of another client in the same business, of another person's
+// step 2), run as written on the application's connection, takes the client's brand voice and
+// website onboarding answers with it: each answer record the client record links to, with its
+// answer history (`record_field_changes`), and every questionnaire submission of the client
+// (either form), each a snapshot of the answers. Nothing of another client in the same business, of another person's
 // answers or of another business changes. The application still only adds and reads a
 // submission, and once the client record is gone the database refuses a submission for it. A
 // submit holding the client's lock makes the erasure wait, and its snapshot goes with the
@@ -25,13 +25,16 @@ import { READY_AT, submissionCount } from './brand-voice-submit-world.ts';
 import {
   erase,
   eraseIn,
+  answerRecordIds,
   everythingBut,
   failure,
   leftOf,
   markerHits,
   voiceClient,
   voiceRecordIds,
+  websiteClient,
 } from './client-voice-erasure-world.ts';
+import { WEBSITE, formSubmissions, websiteCounts } from './website-onboarding-world.ts';
 
 useClientsWorld();
 
@@ -40,11 +43,12 @@ const RUNBOOK = readFileSync(
   'utf8',
 );
 
-describe("the privacy runbook names a client record's brand voice answers", () => {
-  it('Erasure step 2 erases the brand voice records a client record links to and says its submissions go with it', () => {
+describe("the privacy runbook names a client record's brand voice and website answers", () => {
+  it('Erasure step 2 erases the brand voice and website records a client record links to and says its submissions go with it', () => {
     const erasure = RUNBOOK.slice(RUNBOOK.indexOf('### Erasure'), RUNBOOK.indexOf('### Export'));
     expect(erasure).toContain('select 1 from clients where business_id');
     expect(erasure).toContain('`brand_voice`');
+    expect(erasure).toContain('`website_onboarding`');
     expect(erasure).toContain('`questionnaire_submissions`');
   });
 });
@@ -85,6 +89,43 @@ describe.skipIf(serverUrl === undefined)(
         const hits = await markerHits(other.marker);
         expect(hits, other.marker).toMatchObject({ records: 1, submissions: 1 });
         expect(hits['history'], other.marker).toBeGreaterThanOrEqual(READY_AT + 3);
+      }
+    });
+
+    it("the runbook erasure takes the client's website onboarding record, its answer history and its website submission, and nothing of another client's or business's website answers", async () => {
+      const erased = await websiteClient('Erase Website Clinic');
+      const kept = await websiteClient('Kept Website Clinic');
+      const bravos = await websiteClient('Bravo Kept Website Clinic', 'bravo');
+      const records = await answerRecordIds(erased.clientId);
+      expect(records).toHaveLength(2);
+      expect(await leftOf(erased.clientId, records)).toMatchObject({
+        records: 3,
+        submissions: 2,
+        links: 2,
+      });
+      expect(await markerHits(erased.marker)).toMatchObject({ records: 2, submissions: 2 });
+      const before = await everythingBut(erased.clientId, records);
+
+      await erase(erased);
+
+      expect(await leftOf(erased.clientId, records)).toEqual({
+        records: 0,
+        history: 0,
+        submissions: 0,
+        links: 0,
+      });
+      expect(await markerHits(erased.marker)).toEqual({ records: 0, history: 0, submissions: 0 });
+      expect(await everythingBut(erased.clientId, records)).toEqual(before);
+      for (const other of [kept, bravos]) {
+        // oxlint-disable-next-line no-await-in-loop -- one client after another
+        expect(await websiteCounts(other.clientId), other.marker).toEqual({ records: 1, links: 1 });
+        // oxlint-disable-next-line no-await-in-loop -- one client after another
+        expect(await formSubmissions(other.clientId, WEBSITE), other.marker).toBe(1);
+        // oxlint-disable-next-line no-await-in-loop -- one client after another
+        expect(await markerHits(other.marker), other.marker).toMatchObject({
+          records: 2,
+          submissions: 2,
+        });
       }
     });
 
