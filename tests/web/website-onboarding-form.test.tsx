@@ -104,10 +104,12 @@ it('a different reader inherits neither a pending answer nor its accepted source
   await page.click('[data-website-offer] button');
   await page.click('[data-website-back] button');
   await page.unmount();
-  page = await mount(world(true, {}, false, {}, 'alpha:reader-two').page);
+  const next = world(true, {}, false, {}, 'alpha:reader-two');
+  page = await mount(next.page);
   await page.click('[data-website-section="facts"] button');
   expect((page.find(`[data-question="${phone}"] input`) as HTMLInputElement).value).toBe('');
   expect(page.text()).not.toContain('Filled from your brand voice answer.');
+  expect(next.calls).toEqual([]);
 });
 
 it('retries a lost submit with the same operation identity and website form', async () => {
