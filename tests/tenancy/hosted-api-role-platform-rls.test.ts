@@ -7,7 +7,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261209000000_api_roles_written_reach_check.sql',
+  '../../migrations/20261210205614_api_roles_platform_row_security_check.sql',
   import.meta.url,
 );
 const TABLE = `create schema R_s; grant usage on schema R_s to public;
@@ -89,6 +89,10 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       ['the clean migrated catalogue', 'select 1'],
       ['an unreachable outside table', TABLE],
       [
+        'a dropped formerly granted column',
+        `${TABLE}; alter table R_s.objects add column removed int; grant select (removed) on R_s.objects to anon; alter table R_s.objects drop column removed`,
+      ],
+      [
         'an API-readable relation with row security enabled',
         `${TABLE}; alter table R_s.objects enable row level security;
        grant select on R_s.objects to anon, authenticated, service_role`,
@@ -99,6 +103,20 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       ],
     ])('preserves %s', async (_, plant) => {
       await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
+    });
+
+    it('restores the caller search path on a clean check', async () => {
+      await expect(
+        db.admin.transaction(async (execute) => {
+          await execute('set local search_path = public, pg_catalog');
+          await execute(readFileSync(CHECK, 'utf8'));
+          const [row] = await execute<{ path: string }>(
+            `select current_setting('search_path') as path`,
+          );
+          expect(row?.path).toBe('public, pg_catalog');
+          throw new Error('the migration ran');
+        }),
+      ).rejects.toThrow(/^the migration ran$/u);
     });
 
     it('leaves a database with no API roles unchanged', async () => {
