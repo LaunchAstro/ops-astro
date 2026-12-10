@@ -181,3 +181,19 @@ it('a top-up still out when the decide controls close, after a decision asked fo
     await page.unmount();
   }
 });
+
+it("a decision's own refusal that closes the decide controls is still drawn in the Agent pane", async () => {
+  const api = server([NOT_GRANTED]);
+  const page = await stepUpPage(api);
+  try {
+    await page.click('[data-gate-action="approve"]');
+    await tick();
+    expect(page.find('[data-agent="gate-actions"] [data-gate="closed"]')).not.toBeNull();
+    expect(paneRefusal(page), 'the refusal that closed them says why').toContain(
+      'SCOPE_NOT_GRANTED',
+    );
+    expect(api.decided).toEqual(['g-1']);
+  } finally {
+    await page.unmount();
+  }
+});
