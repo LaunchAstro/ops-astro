@@ -13,21 +13,17 @@
 // on T4b1's fixture). Each picture counts only when the page drew its own
 // screen, never the sign-in form or a gate.
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser, Page } from 'playwright';
-import { createServer } from 'vite';
-import { onTestFinished } from 'vitest';
-import { launchChromium } from '../support/chromium.ts';
 import { load, openSide, shoot, type Catalogue, type Side } from './capture.ts';
 import { scrollMetrics } from './drift.ts';
 import { HARBOUR } from './made-up-access.ts';
 import { CONVERSATION_ID } from './made-up-agent.ts';
 import { REVIEW_ID } from './made-up-review.ts';
 import { answerMadeUp } from './made-up-api.ts';
-import { fetchAssets, MODE, readAssets, readPacket, type Packet, type Theme } from './packet.ts';
+import type { Packet, Theme } from './packet.ts';
 import {
   addressOf,
   builtPages,
@@ -43,75 +39,7 @@ const { ROUTES } = (await import(registry)) as {
   ROUTES: Record<string, { title: string }>;
 };
 
-/** The app served from source by its own Vite config, at a free local port. */
-export async function serveApp(): Promise<{ app: URL; close: () => Promise<void> }> {
-  // No API behind it on any machine: its proxy points at a closed port, never at
-  // an API another run left listening on the default one.
-  const api = process.env['API_ORIGIN'];
-  process.env['API_ORIGIN'] = 'http://127.0.0.1:9';
-  const server = await createServer({
-    configFile: new URL('../../apps/web/vite.config.ts', import.meta.url).pathname,
-    logLevel: 'silent',
-    server: { port: 0, strictPort: false },
-  });
-  if (api === undefined) delete process.env['API_ORIGIN'];
-  else process.env['API_ORIGIN'] = api;
-  try {
-    await server.listen();
-    return { app: new URL(server.resolvedUrls?.local[0] ?? ''), close: () => server.close() };
-  } catch (error) {
-    await server.close();
-    throw error;
-  }
-}
-
-/** The made-up session file, rewritten for the origin the app is served at. */
-export function madeUpSession(app: URL, dir: string): string {
-  mkdirSync(dir, { recursive: true });
-  const file = join(dir, 'session.json');
-  const state = JSON.parse(
-    readFileSync(new URL('made-up-session.json', import.meta.url), 'utf8'),
-  ) as { origins: { origin: string }[] };
-  for (const one of state.origins) one.origin = app.origin;
-  writeFileSync(file, JSON.stringify(state));
-  return file;
-}
-
-/** The pinned browser and the served app, signed in with the made-up session. */
-export type SignedInApp = { browser: Browser; packet: Packet; app: URL; session: string };
-
-/**
- * Starts what every browser leg draws on, in its order: the packet's faces
- * fetched, the pinned browser, the app served from source and the made-up
- * session; hands them to `use` and closes them after. No browser: the launch
- * throws, so a test on what `use` draws fails and never skips.
- */
-export async function withSignedInApp<T>(use: (at: SignedInApp) => Promise<T>): Promise<T> {
-  const packet = readPacket();
-  await fetchAssets(readAssets(), packet);
-  const browser = await launchChromium(MODE);
-  // A test timeout does not cancel its async callback. Close the resources
-  // from the runner's own completion hook as well as the callback's finally.
-  try {
-    onTestFinished(() => browser.close());
-    const { app, close } = await serveApp();
-    onTestFinished(close);
-    try {
-      const dir = mkdtempSync(join(tmpdir(), 'made-up-session-'));
-      const remove = () => rmSync(dir, { recursive: true, force: true });
-      onTestFinished(remove);
-      try {
-        return await use({ browser, packet, app, session: madeUpSession(app, dir) });
-      } finally {
-        remove();
-      }
-    } finally {
-      await close();
-    }
-  } finally {
-    await browser.close();
-  }
-}
+export { serveApp, madeUpSession, withSignedInApp, type SignedInApp } from './signed-in-app.ts';
 
 /**
  * The parameters a page's address is filled with: a made-up task, business,
@@ -190,44 +118,53 @@ export async function eachBuiltPage<T>(
   },
   visit: (built: BuiltPage) => Promise<T>,
 ): Promise<T[]> {
-  const { browser, packet, app, session } = options;
+  const { packet, app } = options;
   const out: T[] = [];
   for (const width of options.widths) {
     for (const theme of options.themes) {
-      const signedOut = await openSide(browser, packet, width, { app, colorScheme: theme });
-      try {
-        const signedIn = await openSide(browser, packet, width, {
-          app,
-          session,
-          colorScheme: theme,
-        });
-        try {
-          await options.route?.({ signedOut, signedIn });
-          await openClients(signedIn);
-          for (const id of options.pages ?? builtPages()) {
-            const side = needsSession(id) ? signedIn : signedOut;
-            const address = addressOf(id, MADE_UP_PARAMS) ?? '/';
-            const name = `${id}@${String(width)}-${theme}`;
+      await withSides(options, width, theme, async (sides) => {
+        await options.route?.(sides);
+        await openClients(sides.signedIn);
+        for (const id of options.pages ?? builtPages()) {
+          const side = needsSession(id) ? sides.signedIn : sides.signedOut;
+          const address = addressOf(id, MADE_UP_PARAMS) ?? '/';
+          const name = `${id}@${String(width)}-${theme}`;
+          try {
+            const page = await loadNamed(side, packet, app, id, address);
             try {
-              const page = await loadNamed(side, packet, app, id, address);
-              try {
-                out.push(await visit({ id, name, address, width, theme, page }));
-              } finally {
-                await page.close();
-              }
-            } catch (error) {
-              throw new Error(`capture ${name} (${address}) failed`, { cause: error });
+              out.push(await visit({ id, name, address, width, theme, page }));
+            } finally {
+              await page.close();
             }
+          } catch (error) {
+            throw new Error(`capture ${name} (${address}) failed`, { cause: error });
           }
-        } finally {
-          await signedIn.context.close();
         }
-      } finally {
-        await signedOut.context.close();
-      }
+      });
     }
   }
   return out;
+}
+
+/** Close each acquired context even if acquiring or closing the other one fails. */
+async function withSides(
+  options: { browser: Browser; packet: Packet; app: URL; session: string },
+  width: number,
+  theme: Theme,
+  use: (sides: Sides) => Promise<void>,
+): Promise<void> {
+  const { browser, packet, app, session } = options;
+  const signedOut = await openSide(browser, packet, width, { app, colorScheme: theme });
+  try {
+    const signedIn = await openSide(browser, packet, width, { app, session, colorScheme: theme });
+    try {
+      await use({ signedOut, signedIn });
+    } finally {
+      await signedIn.context.close();
+    }
+  } finally {
+    await signedOut.context.close();
+  }
 }
 
 export function captureBuiltPages(options: {

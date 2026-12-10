@@ -6,11 +6,11 @@ import { eachBuiltPage, withSignedInApp } from './app-pages.ts';
 import type { Packet } from './packet.ts';
 
 const state = vi.hoisted(() => ({
-  browserClose: vi.fn(async () => {}),
-  serverClose: vi.fn(async () => {}),
-  listen: vi.fn(async () => {}),
-  pageClose: vi.fn(async () => {}),
-  contextClose: vi.fn(async () => {}),
+  browserClose: vi.fn(() => Promise.resolve()),
+  serverClose: vi.fn(() => Promise.resolve()),
+  listen: vi.fn(() => Promise.resolve()),
+  pageClose: vi.fn(() => Promise.resolve()),
+  contextClose: vi.fn(() => Promise.resolve()),
   finished: [] as (() => Promise<void>)[],
 }));
 vi.mock('vitest', async (original) => ({
@@ -18,23 +18,25 @@ vi.mock('vitest', async (original) => ({
   onTestFinished: (close: () => Promise<void>) => state.finished.push(close),
 }));
 vi.mock('../support/chromium.ts', () => ({
-  launchChromium: async () => ({ close: state.browserClose }),
+  launchChromium: () => Promise.resolve({ close: state.browserClose }),
 }));
 vi.mock('vite', () => ({
-  createServer: async () => ({
-    listen: state.listen,
-    close: state.serverClose,
-    resolvedUrls: { local: ['http://127.0.0.1:5391'] },
-  }),
+  createServer: () =>
+    Promise.resolve({
+      listen: state.listen,
+      close: state.serverClose,
+      resolvedUrls: { local: ['http://127.0.0.1:5391'] },
+    }),
 }));
 vi.mock('./capture.ts', () => ({
-  openSide: async () => ({ context: { close: state.contextClose, route: async () => {} } }),
-  load: async () => ({ close: state.pageClose }),
+  openSide: () =>
+    Promise.resolve({ context: { close: state.contextClose, route: () => Promise.resolve() } }),
+  load: () => Promise.resolve({ close: state.pageClose }),
 }));
 vi.mock('./packet.ts', () => ({
   readPacket: () => ({}),
   readAssets: () => ({}),
-  fetchAssets: async () => {},
+  fetchAssets: () => Promise.resolve(),
   MODE: {},
 }));
 afterEach(async () => {
@@ -45,7 +47,7 @@ afterEach(async () => {
 
 it('a failed app startup closes the browser and the server it already created', async () => {
   state.listen.mockRejectedValueOnce(new Error('listen failed'));
-  await expect(withSignedInApp(async () => {})).rejects.toThrow('listen failed');
+  await expect(withSignedInApp(() => Promise.resolve())).rejects.toThrow('listen failed');
   expect(state.browserClose).toHaveBeenCalled();
   expect(state.serverClose).toHaveBeenCalled();
 });
@@ -53,10 +55,10 @@ it('a failed app startup closes the browser and the server it already created', 
 it('a capture failure removes its session and closes its browser and app', async () => {
   let session = '';
   await expect(
-    withSignedInApp(async (at) => {
+    withSignedInApp((at) => {
       session = at.session;
       expect(existsSync(session)).toBe(true);
-      throw new Error('capture failed');
+      return Promise.reject(new Error('capture failed'));
     }),
   ).rejects.toThrow('capture failed');
   expect(existsSync(session)).toBe(false);
@@ -66,7 +68,7 @@ it('a capture failure removes its session and closes its browser and app', async
 
 it('a failing browser close still closes the app', async () => {
   state.browserClose.mockRejectedValueOnce(new Error('browser close failed'));
-  await expect(withSignedInApp(async () => {})).rejects.toThrow('browser close failed');
+  await expect(withSignedInApp(() => Promise.resolve())).rejects.toThrow('browser close failed');
   expect(state.serverClose).toHaveBeenCalled();
 });
 
@@ -109,9 +111,7 @@ it('a failed visit names its page, width and theme and closes the page and both 
       themes: ['dark'],
       pages: ['agency:projects-board'],
     },
-    async () => {
-      throw failure;
-    },
+    () => Promise.reject(failure),
   );
   await expect(capture).rejects.toMatchObject({
     message: expect.stringContaining('agency:projects-board@390-dark'),

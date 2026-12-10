@@ -25,6 +25,16 @@ interface JsonReport {
   }[];
 }
 
+function reportedCapture(report: string) {
+  const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as JsonReport;
+  const assertions = testResults.flatMap((file) => file.assertionResults);
+  const ran = assertions
+    .filter((test) => test.status === 'passed' || test.status === 'failed')
+    .map((test) => [test.title, test.status]);
+  const failures = assertions.flatMap((test) => test.failureMessages ?? []).join('\n');
+  return { ran, failures };
+}
+
 it('MP-1-1 the named page capture passes in a browser, and CI without one fails', async (context) => {
   // Whether the capture's own launcher opens a browser here, decided before
   // the capture runs and never read from its errors. CI installs the browser,
@@ -68,15 +78,7 @@ it('MP-1-1 the named page capture passes in a browser, and CI without one fails'
     expect(run.error, output).toBeUndefined();
     expect(run.signal, output).toBeNull();
     expect(existsSync(report), output).toBe(true);
-    const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as JsonReport;
-    const ran = testResults
-      .flatMap((file) => file.assertionResults)
-      .filter((test) => test.status === 'passed' || test.status === 'failed')
-      .map((test) => [test.title, test.status]);
-    const failures = testResults
-      .flatMap((file) => file.assertionResults)
-      .flatMap((test) => test.failureMessages ?? [])
-      .join('\n');
+    const { ran, failures } = reportedCapture(report);
     expect(ran, `${output}\n${failures}`).toEqual([[capture, 'passed']]);
     expect(run.status, output).toBe(0);
   } finally {
