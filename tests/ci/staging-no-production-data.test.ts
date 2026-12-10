@@ -9,12 +9,30 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { createFreshDatabase, type FreshDatabase } from '../support/fresh-database.ts';
-import { markMadeUp, productionSigns, type OwnerQuery } from '../../scripts/ops/made-up-only.ts';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import {
+  createEmptyDatabase,
+  createFreshDatabase,
+  type EmptyDatabase,
+  type FreshDatabase,
+} from '../support/fresh-database.ts';
+import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
+import {
+  applyMigrations,
+  readMigrations,
+} from '../../packages/core-records/src/tenancy/migrate.ts';
+import {
+  madeUpSeedSigns,
+  markMadeUp,
+  productionSigns,
+  vouchForMigrations,
+  type OwnerQuery,
+} from '../../scripts/ops/made-up-only.ts';
+import { stagingSigns } from '../../scripts/ops/deploy.ts';
 import { businessRow, emptied, serverUrl, USERS_FILE, MADE_UP } from './staging-no-production-data.fixture.ts';
 
 const SEED = new URL('../../scripts/local-seed.mjs', import.meta.url).pathname;
+const MIGRATE = new URL('../../scripts/db-migrate.mjs', import.meta.url).pathname;
 
 it('business-to-business and person-to-person rows are not counted by seed preflight', async () => {
   const statements: string[] = [];
@@ -262,3 +280,139 @@ function noProductionDataCases4() {
     );
   });
 }
+
+/** The owner's URL for one throwaway database on the test server. */
+function ownerUrl(name: string): string {
+  const url = new URL(serverUrl ?? '');
+  url.pathname = `/${name}`;
+  return url.toString();
+}
+
+/** The real migrate command, as a staging migrate window runs it. */
+function migrateCommand(url: string): { status: number | null; out: string } {
+  const result = spawnSync(process.execPath, [MIGRATE], {
+    encoding: 'utf8',
+    env: { ...process.env, DATABASE_ADMIN_URL: url },
+  });
+  return { status: result.status, out: `${result.stdout}${result.stderr}` };
+}
+
+/** A migration that backfills a tenant table for every business that has settings. */
+const BACKFILL = '20261018050000_single_operator_launch';
+
+describe.skipIf(serverUrl === undefined)('S0-1 no production data: the migrate run', () => {
+  let before: EmptyDatabase;
+  let businessId: string;
+
+  beforeAll(async () => {
+    // Staging as it stood before the backfill: migrated to the one before it,
+    // seeded with a made-up business that has a setting, then marked.
+    before = await createEmptyDatabase({ part: 's01m' });
+    const migrations = readMigrations('migrations');
+    const at = migrations.findIndex((migration) => migration.version === BACKFILL);
+    expect(at).toBeGreaterThan(0);
+    await applyMigrations(before.admin, migrations.slice(0, at));
+    businessId = await businessRow(before.admin, 'alpha');
+    await before.admin.execute(
+      `insert into public.business_settings
+         (business_id, id, key, label, value_type, value, write_mode, owning_operation)
+       values ($1, $2, 'made_up_flag', 'Made-up flag', 'boolean', 'true'::jsonb, 'operation',
+               array['settings.set_made_up_flag'])`,
+      [businessId, randomUUID()],
+    );
+    await markMadeUp(before.admin, [businessId]);
+    expect(await productionSigns(before.admin)).toStrictEqual([]);
+  }, 240_000);
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  afterAll(async () => {
+    await before?.drop();
+  });
+
+  it('a migration that backfills a tenant table on a marked database applies, and staging then passes its preflight', async () => {
+    await before.closeSessions();
+    const result = migrateCommand(ownerUrl(before.name));
+    expect(result.status, result.out).toBe(0);
+    expect(result.out).toContain(`db-migrate: ${BACKFILL} applied`);
+    const [row] = await before.admin.execute<{ n: number }>(
+      `select count(*)::int as n from public.business_settings
+        where business_id = $1 and key = 'single_operator_mode'`,
+      [businessId],
+    );
+    expect(row?.n).toBe(1);
+    vi.stubEnv('DATABASE_ADMIN_URL', ownerUrl(before.name));
+    expect(await stagingSigns()).toStrictEqual([]);
+  });
+
+  it('an owner write after the migrate run is still a record the seed cannot vouch for', async () => {
+    await before.admin.execute(
+      `update public.business_settings set label = 'Changed by hand'
+        where business_id = $1 and key = 'single_operator_mode'`,
+      [businessId],
+    );
+    vi.stubEnv('DATABASE_ADMIN_URL', ownerUrl(before.name));
+    expect(await stagingSigns()).toStrictEqual(['it holds a record the seed cannot vouch for']);
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('S0-1 no production data: the migrate tag', () => {
+  let marked: FreshDatabase;
+
+  beforeAll(async () => {
+    marked = await createFreshDatabase({ part: 's01t' });
+  }, 120_000);
+
+  afterAll(async () => {
+    await marked?.drop();
+  });
+
+  it('vouches only inside the migrate run\'s own transactions, on its own session', async () => {
+    const businessId = await businessRow(marked.admin, 'alpha');
+    await markMadeUp(marked.admin, [businessId]);
+    const session = connectAsAdmin(ownerUrl(marked.name), { source: 'migration' });
+    try {
+      const vouched = await vouchForMigrations(session);
+      await vouched.transaction(async (execute) => {
+        await execute('update public.businesses set name = $2 where id = $1', [businessId, 'Alpha']);
+      });
+      expect(await productionSigns(marked.admin)).toStrictEqual([]);
+      // The same session outside a migrate transaction, then another owner
+      // session tagging its transaction by hand, while the run's is still open.
+      await session.execute('update public.businesses set name = $2 where id = $1', [
+        businessId,
+        'Alpha outside',
+      ]);
+      expect(await productionSigns(marked.admin)).toStrictEqual([
+        'it holds a business the seed did not make',
+      ]);
+      await marked.admin.execute('delete from ops_astro_made_up.untrusted');
+      await marked.admin.transaction(async (execute) => {
+        await execute(
+          `select set_config('ops_astro.seeder', 'guess', false),
+                  set_config('ops_astro.writer', 'guess', true)`,
+        );
+        await execute('update public.businesses set name = $2 where id = $1', [businessId, 'Other']);
+      });
+    } finally {
+      await session.close();
+    }
+    expect(await productionSigns(marked.admin)).toStrictEqual([
+      'it holds a business the seed did not make',
+    ]);
+  });
+
+  it('on a database the guard never stood on, the migrate run leaves no trace of the guard', async () => {
+    const plain = await createFreshDatabase({ part: 's01u' });
+    try {
+      await plain.closeSessions();
+      const result = migrateCommand(ownerUrl(plain.name));
+      expect(result.status, result.out).toBe(0);
+      expect(await madeUpSeedSigns(plain.admin)).toStrictEqual([]);
+    } finally {
+      await plain.drop();
+    }
+  });
+});

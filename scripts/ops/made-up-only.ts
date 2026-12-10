@@ -296,3 +296,8 @@ export const SEED_TAG: string = `(select set_config('ops_astro.writer', '${SEED_
 export async function bindSeed(admin: OwnerQuery): Promise<void> {
   await admin.execute(`select set_config('ops_astro.seeder', $1, false)`, [SEED_SECRET]);
 }
+
+/** Placeholder for the red run: today's behaviour, nothing vouched for. */
+export async function vouchForMigrations<C extends OwnerQuery>(admin: C): Promise<C> {
+  return admin;
+}
