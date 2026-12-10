@@ -134,19 +134,41 @@ function failedReplacement(): void {
 
 function eventBinding(): void {
   it.each([
-    { fault: 'function', fn: 'public.unrelated_watch()', tags: "'CREATE TABLE', 'ALTER TABLE'" },
-    { fault: 'tags', fn: 'ops_astro_made_up.watch()', tags: "'ALTER TABLE'" },
+    {
+      fault: 'function',
+      fn: 'public.unrelated_watch()',
+      event: 'ddl_command_end',
+      tags: "'CREATE TABLE', 'ALTER TABLE'",
+    },
+    {
+      fault: 'tags',
+      fn: 'ops_astro_made_up.watch()',
+      event: 'ddl_command_end',
+      tags: "'ALTER TABLE'",
+    },
+    {
+      fault: 'unrestricted tags',
+      fn: 'ops_astro_made_up.watch()',
+      event: 'ddl_command_end',
+      tags: '',
+    },
+    {
+      fault: 'event',
+      fn: 'ops_astro_made_up.watch()',
+      event: 'ddl_command_start',
+      tags: "'CREATE TABLE', 'ALTER TABLE'",
+    },
   ])(
     'an existing event trigger with the wrong $fault is refused',
-    async ({ fn, tags }) => {
+    async ({ fn, event, tags }) => {
       await withAuthDatabase(
         'eventbinding',
         async (admin) => {
           await admin.execute(`create function public.unrelated_watch() returns event_trigger
           language plpgsql as $$ begin return; end $$`);
           await admin.execute(`drop event trigger ${GUARD}`);
-          await admin.execute(`create event trigger ${GUARD} on ddl_command_end
-          when tag in (${tags}) execute function ${fn}`);
+          await admin.execute(`create event trigger ${GUARD} on ${event}
+          ${tags === '' ? '' : `when tag in (${tags})`} execute function ${fn}`);
           await expect(guardMadeUp(admin)).rejects.toThrow('made-up-install:');
         },
         true,
