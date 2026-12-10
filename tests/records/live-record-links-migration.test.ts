@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /* eslint-disable max-lines-per-function -- two cases over one database, in order */
 //
-// The live links migration (20261209170130) on its own, against the two
+// The live links migration (20261210013841) on its own, against the two
 // things a cluster can already hold, since the role it makes is the
 // cluster's. A role some earlier hand made a member of `ops_astro_link_path`
 // would read `record_links` through it, so the migration takes every such
@@ -29,7 +29,7 @@ const ROLLED_BACK = 'rolled back';
 type Execute = AdminConnection['execute'];
 
 const live = readMigrations('migrations').find((each) =>
-  each.version.startsWith('20261209170130_'),
+  each.version.startsWith('20261210013841_'),
 );
 
 /** What the migration needs that earlier migrations made: the function it grants and the table. */
