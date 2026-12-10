@@ -23,10 +23,11 @@ for. Staging has no real model yet.
    and writes `~/.ops-astro-local-agent/api.env` (0600). Each start picks a
    new port and key unless `OPS_LOCAL_AGENT_PORT` and `OPS_LOCAL_AGENT_KEY`
    are set.
-3. In another terminal: `source ~/.ops-astro-local-agent/api.env`, then
-   `pnpm api:up` and `pnpm web:up` as usual. The side panel now answers.
-   The API reads the port and key only when it starts: after every launcher
-   start, re-source `api.env` and restart the API.
+3. In another terminal, start the API with
+   `(. "$HOME/.ops-astro-local-agent/api.env" && pnpm api:up)`, then run
+   `pnpm web:up` as usual. The subshell keeps these settings out of later
+   commands in that terminal. The API reads the port and key only when it
+   starts: after every launcher start, restart the API with that command.
 
 ## What it refuses
 
@@ -38,6 +39,12 @@ for. Staging has no real model yet.
   name holding a quote or line break, or a port that is not a port
   (`SETTING_MALFORMED`), and a second start while a runner holds the home
   (`LOCAL_HOME_IN_USE`).
+- A taken `OPS_LOCAL_AGENT_PORT` (`PORT_IN_USE`). The failed start releases
+  the home and files no key. Pick a free port or unset the setting and retry.
+- An explicit `OPS_LOCAL_AGENT_KEY` that custody cannot carry (`KEY_REFUSED`).
+  Unset it to generate a key. A refusal never prints the supplied key.
+- A missing or non-executable Codex (`CODEX_NOT_FOUND`). Install Codex or
+  correct `OPS_LOCAL_AGENT_CODEX_BIN`.
 - A runner home whose Codex login is not the ChatGPT plan: an API-key login
   would bill per call, so `pnpm local-agent` stops with `CODEX_NOT_SIGNED_IN`.
 - **Chat about a client.** GPT is a cloud model, so the owner's rule on client
@@ -47,6 +54,10 @@ for. Staging has no real model yet.
 - Tools. Each call runs with every Codex tool off, a read-only sandbox, no
   saved session and a minimal environment; a reply in which the model reached
   for a tool is not used.
+
+A non-streamed call ends its Codex process group when it completes or stops,
+including any wrapper's descendants in that group. Closing the runner stops
+the active call and records its token charge before releasing its home.
 
 ## The cap and approvals
 

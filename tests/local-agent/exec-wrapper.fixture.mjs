@@ -11,7 +11,7 @@ if (process.argv[2] === 'login') {
 }
 const home = process.env.CODEX_HOME;
 const { execWrapper: mode = 'wait' } = JSON.parse(readFileSync(join(home, 'fake.json'), 'utf8'));
-const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+const child = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30_000)'], { stdio: 'ignore' });
 writeFileSync(join(home, 'wrapper.pid'), String(process.pid));
 writeFileSync(join(home, 'descendant.pid'), String(child.pid));
 process.stdin.resume();
@@ -29,4 +29,4 @@ process.stdin.on('end', () => {
   }
   if (mode === 'oversized') process.stdout.write('x'.repeat(2 * 1024 * 1024));
 });
-setInterval(() => {}, 1000);
+setTimeout(() => process.exit(0), 30_000);

@@ -69,6 +69,19 @@ describe('what the stack refuses before writing anything', () => {
     expect(existsSync(w.agentHome)).toBe(false);
   });
 
+  it('refuses a Codex file that cannot execute without writing or echoing its path', async () => {
+    const w = fresh();
+    const bin = join(w.userHome, 'not-executable');
+    writeFileSync(bin, '#!/bin/sh\nexit 0\n', { mode: 0o600 });
+    const before = tree(w.agentHome);
+    expect(await start(w, { OPS_LOCAL_AGENT_CODEX_BIN: bin })).toMatchObject({
+      ok: false,
+      code: 'CODEX_NOT_FOUND',
+    });
+    expect(tree(w.agentHome)).toEqual(before);
+    expect(printed.join('\n')).not.toContain(bin);
+  });
+
   it.each([
     ['with no Codex to run', { OPS_LOCAL_AGENT_CODEX_BIN: '/no/codex' }, {}, 'CODEX_NOT_FOUND'],
     [
@@ -102,7 +115,9 @@ describe('what the stack refuses before writing anything', () => {
       expect(printed.join('\n')).not.toContain(overrides.OPS_LOCAL_AGENT_KEY);
     }
   });
+});
 
+describe('invalid home permissions and ports', () => {
   it.each([
     ['a home others can write to', 0o777, {}, 'HOME_NOT_PRIVATE'],
     ['a home its group can write to', 0o770, {}, 'HOME_NOT_PRIVATE'],

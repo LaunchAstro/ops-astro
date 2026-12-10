@@ -67,7 +67,7 @@ it.each(cases)(
     child.kill(signal);
     expect(await exited).toEqual([0, null]);
     await pending;
-    await expect.poll(() => owned.filter(alive), { timeout: 3000 }).toEqual([]);
+    await expect.poll(() => owned.filter((pid) => alive(pid)), { timeout: 3000 }).toEqual([]);
     expect(w.ledger()).toHaveLength(2);
     expect(w.ledger().at(-1)).toMatchObject({ inputTokens: 50_005, outputTokens: 0 });
     expect(existsSync(join(w.agentHome, 'runner.lock'))).toBe(false);

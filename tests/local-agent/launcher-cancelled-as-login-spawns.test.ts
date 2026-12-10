@@ -5,7 +5,7 @@
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, expect, it } from 'vitest';
@@ -14,7 +14,15 @@ import { makeWorld, type World } from './world.ts';
 
 let world: World | undefined;
 const left: number[] = [];
+const connections: (() => void)[] = [];
 afterEach(() => {
+  for (const close of connections.splice(0)) close();
+  if (world !== undefined) {
+    for (const name of ['wrapper.pid', 'descendant.pid']) {
+      const pid = pidIn(join(world.codexHome, name));
+      if (pid !== null) left.push(pid);
+    }
+  }
   for (const pid of left.splice(0)) if (alive(pid)) process.kill(pid, 'SIGKILL');
   world?.remove();
   world = undefined;
@@ -34,7 +42,7 @@ const pidIn = (file: string): number | null =>
 
 const codexFile = resolve('apps/local-agent/codex.ts');
 
-/** The 0-based line codexLogin runs first once its spawn has returned. */
+/** The first statement after the selected call spawns its child, before it holds the PID. */
 function lineAfterSpawn(mode: 'login' | 'exec'): number {
   const lines = readFileSync(codexFile, 'utf8').split('\n');
   const name = mode === 'login' ? 'codexLogin' : 'runCodex';
@@ -95,53 +103,63 @@ function inspector(url: string): {
   };
 }
 
+function launcherEntry(w: World, mode: 'login' | 'exec'): string[] {
+  if (mode === 'login') return ['apps/local-agent/stack.ts'];
+  const read = readSettings(
+    {
+      ...w.env,
+      OPS_LOCAL_AGENT_CODEX_BIN: resolve(import.meta.dirname, 'exec-wrapper.fixture.mjs'),
+    },
+    w.userHome,
+  );
+  if (!read.ok) throw new Error(read.code);
+  const file = join(w.userHome, 'exec-launcher.mjs');
+  writeFileSync(
+    file,
+    `import { runCodex } from ${JSON.stringify(codexFile)};
+await runCodex(${JSON.stringify(read.settings)}, 'gpt-5', 'Hello');`,
+  );
+  return [file];
+}
+
+async function pausedLauncher(w: World, mode: 'login' | 'exec') {
+  const entry = launcherEntry(w, mode);
+  const launcher = spawn(process.execPath, ['--inspect-brk=127.0.0.1:0', ...entry], {
+    env: w.env,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  if (launcher.pid !== undefined) left.push(launcher.pid);
+  const exited = once(launcher, 'exit');
+  let said = '';
+  const url = await new Promise<string>((ok) => {
+    launcher.stderr.on('data', (b: Buffer) => {
+      said += b.toString('utf8');
+      const found = /ws:\/\/\S+/u.exec(said);
+      if (found) ok(found[0]);
+    });
+  });
+  const cdp = inspector(url);
+  connections.push(cdp.close);
+  await cdp.ready;
+  await cdp.send('Debugger.enable');
+  await cdp.send('Debugger.setBreakpointByUrl', {
+    url: pathToFileURL(codexFile).href,
+    lineNumber: lineAfterSpawn(mode),
+  });
+  await cdp.send('Runtime.runIfWaitingForDebugger');
+  // --inspect-brk stops on the first line; the next stop is the breakpoint.
+  await cdp.paused();
+  await cdp.send('Debugger.resume');
+  await cdp.paused();
+  return { launcher, cdp, exited };
+}
+
 it.each(['login', 'exec'] as const)(
   'Ctrl-C just after the %s spawn still stops its group',
   async (mode) => {
     world = makeWorld();
     world.knobs({ login: 'wrapper', execWrapper: 'wait' });
-    const read = readSettings(
-      {
-        ...world.env,
-        OPS_LOCAL_AGENT_CODEX_BIN: resolve(import.meta.dirname, 'exec-wrapper.fixture.mjs'),
-      },
-      world.userHome,
-    );
-    if (!read.ok) throw new Error(read.code);
-    const entry =
-      mode === 'login'
-        ? ['apps/local-agent/stack.ts']
-        : [
-            '--input-type=module',
-            '-e',
-            `import { runCodex } from ${JSON.stringify(codexFile)}; await runCodex(${JSON.stringify(read.settings)}, 'gpt-5', 'Hello');`,
-          ];
-    const launcher = spawn(process.execPath, ['--inspect-brk=127.0.0.1:0', ...entry], {
-      env: world.env,
-      stdio: ['ignore', 'ignore', 'pipe'],
-    });
-    if (launcher.pid !== undefined) left.push(launcher.pid);
-    const exited = once(launcher, 'exit');
-    let said = '';
-    const url = await new Promise<string>((ok) => {
-      launcher.stderr.on('data', (b: Buffer) => {
-        said += b.toString('utf8');
-        const found = /ws:\/\/\S+/u.exec(said);
-        if (found) ok(found[0]);
-      });
-    });
-    const cdp = inspector(url);
-    await cdp.ready;
-    await cdp.send('Debugger.enable');
-    await cdp.send('Debugger.setBreakpointByUrl', {
-      url: pathToFileURL(codexFile).href,
-      lineNumber: lineAfterSpawn(mode),
-    });
-    await cdp.send('Runtime.runIfWaitingForDebugger');
-    // --inspect-brk stops on the first line; the next stop is the breakpoint.
-    await cdp.paused();
-    await cdp.send('Debugger.resume');
-    await cdp.paused();
+    const { launcher, cdp, exited } = await pausedLauncher(world, mode);
 
     const wrapperFile = join(world.codexHome, 'wrapper.pid');
     const descendantFile = join(world.codexHome, 'descendant.pid');

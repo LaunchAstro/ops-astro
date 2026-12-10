@@ -58,7 +58,7 @@ it.each(['deadline', 'abort', 'answer', 'malformed', 'oversized'])(
     expect(await result).toEqual(
       mode === 'answer' ? expect.objectContaining({ text: 'Done.' }) : UNKNOWN,
     );
-    await expect.poll(() => pids().filter(alive), { timeout: 3000 }).toEqual([]);
+    await expect.poll(() => pids().filter((pid) => alive(pid)), { timeout: 3000 }).toEqual([]);
     expect(getEventListeners(controller.signal, 'abort')).toHaveLength(0);
     expect(signals.map((signal) => process.listenerCount(signal))).toEqual(before);
   },
