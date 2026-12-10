@@ -198,10 +198,13 @@ async function renewalAsked(
     return 'invalid';
   }
   if (refreshToken === undefined) return { businessKey };
-  return typeof refreshToken === 'string' && refreshToken !== '' && refreshToken.length <= 512
+  return typeof refreshToken === 'string' && REFRESH_TOKEN.test(refreshToken)
     ? { businessKey, refreshToken }
     : 'invalid';
 }
+
+/** A provider refresh token as the trade takes one: 1 to 512 printable ASCII characters, so bytes. */
+const REFRESH_TOKEN = /^[\u0021-\u007E]{1,512}$/u;
 
 /**
  * The trade, when its body asks to renew: the renewable cookie set and

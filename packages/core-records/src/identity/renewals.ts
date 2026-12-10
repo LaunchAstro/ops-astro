@@ -48,6 +48,10 @@ const HOLD_TIMEOUT = '5s';
 const MAX_ACCESS = 8192;
 const MAX_REFRESH = 512;
 
+/** Whether the tokens fit the row, counted in bytes as their sealed columns are sized. */
+const fits = (access: string, refresh = ''): boolean =>
+  Buffer.byteLength(access) <= MAX_ACCESS && Buffer.byteLength(refresh) <= MAX_REFRESH;
+
 /** How long a code step's kept token waits for the trade to adopt it. */
 const UNADOPTED_SECONDS = 60 * 60;
 
@@ -113,7 +117,7 @@ export async function keepVerified(
   sealer: RenewalSealer,
 ): Promise<void> {
   await sweep(tx);
-  if (minted.accessToken.length > MAX_ACCESS || minted.refreshToken.length > MAX_REFRESH) return;
+  if (!fits(minted.accessToken, minted.refreshToken)) return;
   const access = digestOf(minted.accessToken);
   await tx.query(
     `insert into ops.session_renewals
@@ -156,7 +160,7 @@ export async function adopt(
   sealer: RenewalSealer,
 ): Promise<Renewal | undefined> {
   // A token or refresh token past what the row holds is not kept: today's cookie.
-  if (bearer.length > MAX_ACCESS || (refreshToken?.length ?? 0) > MAX_REFRESH) return undefined;
+  if (!fits(bearer, refreshToken)) return undefined;
   const held = await holdRenewal(tx, sessionId);
   const digest = digestOf(bearer);
   if (held === undefined) {
