@@ -117,6 +117,14 @@ export type Write =
   | { readonly kind: 'set_model'; readonly model: string }
   | { readonly kind: 'set_scope'; readonly page: AssistantPage };
 
+/** A correction uses the tab's current choice after earlier writes have finished. */
+export function currentWrite(chat: Chat, write: Write): Write | null {
+  if (write.kind === 'rename') return { kind: 'rename', title: chat.title };
+  if (write.kind === 'set_model')
+    return chat.model === null ? null : { kind: 'set_model', model: chat.model };
+  return chat.page === null ? null : { kind: 'set_scope', page: chat.page };
+}
+
 export interface Restored {
   readonly state: AssistantState;
   /** The tab and line A's answer goes after, or none when that tab already shows it. */

@@ -29,7 +29,7 @@ import { citesOf } from './cites.ts';
 import type { Outcome } from './models.ts';
 import type { Baseline } from './proposals.ts';
 import type { Asked, Kept, Resends } from './resend.ts';
-import { lost, replayed, started, type Replay, type Write } from './started.ts';
+import { currentWrite, lost, replayed, started, type Replay, type Write } from './started.ts';
 import type { Store } from './store.ts';
 import type { Subject } from './subject.ts';
 import { withPieces } from './writing.ts';
@@ -142,14 +142,6 @@ function replayOf(sent: Attempt, outcome: CommandOutcome, question: string): Rep
   };
 }
 
-/** A correction uses the tab's current choice after earlier writes have finished. */
-function asNow(chat: Chat, write: Write): Write | null {
-  if (write.kind === 'rename') return { kind: 'rename', title: chat.title };
-  if (write.kind === 'set_model')
-    return chat.model === null ? null : { kind: 'set_model', model: chat.model };
-  return chat.page === null ? null : { kind: 'set_scope', page: chat.page };
-}
-
 /** A kept start replayed: its restore, its answer where that puts it, then its writes. */
 async function replayIn(
   sending: Sending,
@@ -170,7 +162,7 @@ async function replayIn(
   const id = String(outcome.detail?.['conversationId']);
   for (const write of restored.writes) {
     const chat = store.chat(key);
-    const current = chat === undefined ? null : asNow(chat, write);
+    const current = chat === undefined ? null : currentWrite(chat, write);
     if (current === null) continue;
     // oxlint-disable-next-line no-await-in-loop -- each write in turn, as the tab made them
     if (current.kind === 'set_model') await sending.model(key, id, current.model);
