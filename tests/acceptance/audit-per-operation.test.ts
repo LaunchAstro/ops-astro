@@ -625,23 +625,19 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     ['applied', appliedAny, 'audits one applied call of every operation, own tenant, digest only'],
     ['refused', refused, 'audits one refused call of every operation with no domain effect'],
   ] as const) {
-    it(
-      title,
-      async () => {
-        const problems: string[] = [];
-        for (const declaration of COMMAND_SURFACE) {
-          // eslint-disable-next-line no-await-in-loop -- one operation at a time; the chain is shared
-          const cell = await cellOf(declaration);
-          // eslint-disable-next-line no-await-in-loop
-          problems.push(...(await check(`${way} ${declaration.name}`, declaration.name, cell)));
-          covered[way].add(declaration.name);
-          if (way === 'refused' && cell.actorId === w.h.world.noah.actorId) {
-            r2.add(declaration.name);
-          }
+    // Each operation gets its own budget; calls stay serial on the shared audit chain.
+    it.each(COMMAND_SURFACE)(
+      `${title}: $name`,
+      { concurrent: false, timeout: 30_000 },
+      async (declaration) => {
+        const cell = await cellOf(declaration);
+        const problems = await check(`${way} ${declaration.name}`, declaration.name, cell);
+        covered[way].add(declaration.name);
+        if (way === 'refused' && cell.actorId === w.h.world.noah.actorId) {
+          r2.add(declaration.name);
         }
         expect(problems).toStrictEqual([]);
       },
-      300_000,
     );
   }
 
