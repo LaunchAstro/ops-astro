@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C unlink against acceptance: a contact unlinked while the acceptance of their invitation waits on the client's row or the person's row is never seated"
+}
