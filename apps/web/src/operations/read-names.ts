@@ -82,6 +82,8 @@ export const READ_NAMES = [
   'task.search',
   // Who is signed in, for the person menu (C23).
   'session.person',
+  // Which face the session is drawn in, asked at sign-in.
+  'session.portal',
   // The caller's own preferences (MP-2-11a); MP-2-11 draws them.
   'preference.read',
   // The caller's own running timer (#636), so the bar can stop it anywhere.

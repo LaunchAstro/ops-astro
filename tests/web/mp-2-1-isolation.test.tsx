@@ -10,6 +10,11 @@
 // - client to client: within the workspace and the portal, an address for a
 //   client the person holds no grant on draws the same refusal, and a portal
 //   address serves only its own client.
+// - MP-11-1 portal isolation: a client's login, signed in, walks every portal
+//   address the manifest and the registry answer, for its own client, a
+//   client of the same business and the other login's client: only its own
+//   brand voice page opens, and every other address draws the refusal and
+//   sends no read.
 //
 // The product has no client records yet (they arrive with MP-10-1), so the
 // grant answer here is the `ClientAccess` seam the application is handed, and
@@ -21,8 +26,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { NO_CLIENT_GRANTS, PAGES } from '../../apps/web/src/manifest.ts';
-import { matchRoute } from '../../apps/web/src/routes.ts';
-import { filled, open } from './mp-2-1-support.tsx';
+import { ROUTES, matchRoute } from '../../apps/web/src/routes.ts';
+import { filled, open, settle } from './mp-2-1-support.tsx';
 import type { Mounted } from '../surfaces/mount.tsx';
 
 const scoped = PAGES.filter((page) => page.path.includes(':client'));
@@ -38,6 +43,10 @@ const PEOPLE = [
 describe('MP-2-1 isolation', () => {
   theOtherClientIsRefused();
   portalAndDefaultGrants();
+});
+
+describe('MP-11-1 portal isolation', () => {
+  clientLoginsWalkThePortal();
 });
 
 function theOtherClientIsRefused(): void {
@@ -98,4 +107,74 @@ function portalAndDefaultGrants(): void {
       await view.unmount();
     }
   });
+}
+
+/** Two clients' logins of two businesses, and a client of the first login's business. */
+const ACME = '0b6c1f4e-2d0a-4c51-9a55-6f1b1d0e7a01';
+const ZENITH = '5e2d9a7c-8b31-4f0e-b6a2-3c4d5e6f7a02';
+const SAME_BUSINESS = '9f8e7d6c-5b4a-4392-8170-6f5e4d3c2b03';
+const LOGINS = [
+  { business: 'alpha', own: ACME, name: 'Acme Dental', others: [SAME_BUSINESS, ZENITH] },
+  { business: 'bravo', own: ZENITH, name: 'Zenith Plumbing', others: [ACME] },
+] as const;
+
+/** Every portal address the application answers: the manifest's and the registry's. */
+const portalPaths = (): readonly string[] => [
+  ...new Set([
+    ...PAGES.filter((page) => page.namespace === 'portal').map((page) => page.path),
+    ...Object.values(ROUTES)
+      .filter((route) => route.namespace === 'portal')
+      .map((route) => route.path),
+  ]),
+];
+
+/** A tab signed in as the client's login, every call it makes noted and never answered. */
+async function asClientLogin(address: string, login: (typeof LOGINS)[number]) {
+  const sent: string[] = [];
+  const kept = {
+    businessKey: login.business,
+    email: `cal@${login.business}.local`,
+    portal: { client: { id: login.own, name: login.name } },
+  };
+  const opened = await open(address, {
+    businessKey: null,
+    seed: { 'ops-astro.session': JSON.stringify(kept) },
+    fetch: (input) => {
+      sent.push(String(input));
+      return new Promise<Response>(() => {});
+    },
+  });
+  await settle();
+  return { ...opened, sent };
+}
+
+function clientLoginsWalkThePortal(): void {
+  it.each(LOGINS)(
+    'the $business client login opens only its own brand voice page across every portal address',
+    async (login) => {
+      const paths = portalPaths();
+      expect(paths.length).toBeGreaterThan(20);
+      expect(paths).toContain(ROUTES['portal:brand-voice'].path);
+      for (const path of paths) {
+        for (const client of [login.own, ...login.others]) {
+          const address = filled(path, client);
+          const { view, sent } = await asClientLogin(address, login);
+          const opens = client === login.own && path === ROUTES['portal:brand-voice'].path;
+          if (opens) {
+            expect(view.find('[data-outcome="denied"]'), address).toBeNull();
+            expect(
+              sent.every((url) => /\/(questionnaire\/get|session\/capabilities)$/u.test(url)),
+              address,
+            ).toBe(true);
+            expect(sent.length, address).toBeGreaterThan(0);
+          } else {
+            expect(view.find('[data-outcome="denied"]'), address).not.toBeNull();
+            expect(sent, address).toStrictEqual([]);
+            expect(view.find('nav.rail'), address).toBeNull();
+          }
+          await view.unmount();
+        }
+      }
+    },
+  );
 }

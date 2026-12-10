@@ -75,6 +75,8 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['map.list', {}],
   // The person menu's two (C23): the caller's own account, naming nobody.
   ['session.person', {}],
+  // The sign-in's face read (`session.portal`): the caller's own, naming nobody.
+  ['session.portal', {}],
   ['session.end', {}],
   // The caller's own preferences (MP-2-11a).
   ['preference.read', {}],

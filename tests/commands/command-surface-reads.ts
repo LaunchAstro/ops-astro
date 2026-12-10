@@ -47,6 +47,7 @@ export const DECLARED_READS: string[] = [
   'service.list',
   'session.capabilities',
   'session.person',
+  'session.portal',
   'settings.read',
   'tag.list',
   'task.bin',

@@ -159,6 +159,7 @@ const READS = {
   } satisfies InboxReadResult,
   'inbox.count': { ok: true, owed: 2 } satisfies InboxCountResult,
   'session.person': { ok: true, person: { name: NATHAN.name } } satisfies SessionPersonResult,
+  'session.portal': { ok: true, portal: null },
   'team.list': {
     ok: true,
     you: NATHAN.personId,

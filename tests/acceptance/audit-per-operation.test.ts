@@ -410,6 +410,7 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     const noah = w.h.world.noah;
     switch (name) {
       case 'session.person':
+      case 'session.portal':
       case 'session.end':
         // His own account (C23) needs no grant, so what he is refused for is
         // aiming it at something: a record id, which neither takes.

@@ -30,6 +30,7 @@ const EMPTY: readonly CommandName[] = [
   'settings.read',
   'session.capabilities',
   'session.person',
+  'session.portal',
   'session.end',
   'preference.read',
   // The caller's own running timer (#636): no operand.

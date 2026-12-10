@@ -51,6 +51,7 @@ export const PINNED_SHAPE = {
   'secret.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'session.capabilities': { spine: false, subject: false, authority: 'holds-any-grant' },
   'session.person': { spine: false, subject: false, authority: 'self' },
+  'session.portal': { spine: false, subject: false, authority: 'self' },
   'settings.read': { spine: false, subject: false, authority: 'declared' },
   'tag.list': { spine: false, subject: false, authority: 'declared' },
   'task.bin': { spine: true, subject: false, authority: 'holds-any-grant' },
