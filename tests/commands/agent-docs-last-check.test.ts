@@ -43,6 +43,18 @@ const CALLS = [
   { command: 'docs.update_page', action: 'write' },
 ] as const;
 
+function fieldsFor(command: (typeof CALLS)[number]['command']) {
+  return command === 'docs.page'
+    ? { pageId }
+    : command === 'docs.create_folder'
+      ? { name: `${MARK}-${randomUUID()}` }
+      : command === 'docs.create_page'
+        ? { folderId, title: MARK, body: MARK }
+        : command === 'docs.update_page'
+          ? { pageId, expectedVersion: 1, body: MARK }
+          : {};
+}
+
 describe.skipIf(serverUrl === undefined)('Docs business authority at the last wait', () => {
   for (const call of CALLS) {
     it(`${call.command} refuses an expired business grant even when its task grant stands`, async () => {
@@ -70,16 +82,7 @@ describe.skipIf(serverUrl === undefined)('Docs business authority at the last wa
         [world.business, world.agentActorId],
       );
       const operationId = randomUUID();
-      const fields =
-        call.command === 'docs.page'
-          ? { pageId }
-          : call.command === 'docs.create_folder'
-            ? { name: `${MARK}-${randomUUID()}` }
-            : call.command === 'docs.create_page'
-              ? { folderId, title: MARK, body: MARK }
-              : call.command === 'docs.update_page'
-                ? { pageId, expectedVersion: 1, body: MARK }
-                : {};
+      const fields = fieldsFor(call.command);
       const pending = world.asAgent(
         { command: call.command, taskId: task.taskId, operationId, ...fields },
         delegation.credential,

@@ -2,10 +2,16 @@
 /* oxlint-disable no-loop-func -- each case closes over its own immutable call and identity hold */
 
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { holdRow, instantOf, waiterOf, waitPast } from '../support/lock-wait-race.ts';
-import { agentWorld, codeOf, type AgentWorld } from './agent-fixture.ts';
+import {
+  agentWorld,
+  codeOf,
+  type AgentWorld,
+  type Decider,
+  type PickedUp,
+} from './agent-fixture.ts';
 import { idOf } from './docs-agent-support.ts';
 
 const serverUrl = databaseUrlFromEnvironment();
@@ -48,51 +54,93 @@ async function state() {
   );
 }
 
-describe.skipIf(serverUrl === undefined)('serving lease rows after the identity waits', () => {
-  for (const held of HOLDS) {
-    for (const call of CALLS) {
-      it(`${call.command} whose lease expires during its ${held.name} wait rolls its work back`, async () => {
+/** Dispatch needs an approved effect step; the other calls use the initial compose lease. */
+async function dispatchPickup(person: Decider, picked: PickedUp): Promise<PickedUp> {
+  const handed = await world.asAgent(
+    {
+      command: 'task.handback',
+      operationId: randomUUID(),
+      leaseId: picked.detail['leaseId'],
+      fence: picked.detail['fence'],
+      outcome: 'completed',
+      successor: {
+        purpose: `effect_${randomUUID().slice(0, 8)}`,
+        maximumMinor: 3000,
+        currency: 'AUD',
+        payload: { change: 'reviewed team comment' },
+        step: { kind: 'synthetic_comment', payload: {} },
+      },
+    },
+    picked.credential,
+  );
+  if (!('detail' in handed)) throw new Error(`handback refused ${codeOf(handed)}`);
+  const approval = await world.asPerson(person, {
+    command: 'task.decide',
+    operationId: randomUUID(),
+    gateId: handed.detail['successorGateId'],
+    versionId: handed.detail['successorVersionId'],
+    decision: 'approve',
+    note: 'launch the reviewed comment',
+  });
+  const effect = await world.asAgent({
+    command: 'task.pickup',
+    operationId: randomUUID(),
+    reservationId: idOf(approval, 'reservationId'),
+  });
+  if (!('detail' in effect)) throw new Error(`effect pickup refused ${codeOf(effect)}`);
+  return {
+    ...picked,
+    detail: { ...effect.detail },
+    credential: String(effect.detail['credential']),
+  };
+}
+
+/** Approve a fresh reservation without issuing its pickup yet. */
+async function reservationFor(person: Decider): Promise<string> {
+  const created = await world.asPerson(person, {
+    command: 'task.create',
+    operationId: randomUUID(),
+    fields: { title: 'pickup authority wait' },
+  });
+  if (!('recordId' in created) || created.recordId === null) {
+    throw new Error(`task refused ${codeOf(created)}`);
+  }
+  const taskId = created.recordId;
+  const [task] = await world.db.admin.execute<{ revision: number }>(
+    'select revision from public.records where business_id = $1 and id = $2',
+    [world.business, taskId],
+  );
+  const proposed = await world.asPerson(person, {
+    command: 'task.propose',
+    operationId: randomUUID(),
+    recordId: taskId,
+    expectedRevision: Number(task?.revision),
+    purpose: `pickup_${randomUUID().slice(0, 8)}`,
+    maximumMinor: 3000,
+    currency: 'AUD',
+    payload: { instruction: 'draft a reply' },
+    step: { kind: 'compose', payload: {} },
+  });
+  if (!('detail' in proposed)) throw new Error(`proposal refused ${codeOf(proposed)}`);
+  const approved = await world.asPerson(person, {
+    command: 'task.decide',
+    operationId: randomUUID(),
+    gateId: proposed.detail['gateId'],
+    versionId: proposed.detail['versionId'],
+    decision: 'approve',
+    note: 'approved for pickup',
+  });
+  return idOf(approved, 'reservationId');
+}
+
+for (const held of HOLDS) {
+  for (const call of CALLS) {
+    it.skipIf(serverUrl === undefined)(
+      `${call.command} whose lease expires during its ${held.name} wait rolls its work back`,
+      async () => {
         const person = await world.decider(`${call.command} ${held.name}`);
         let picked = await world.pickUp(person, `${call.command} ${held.name}`);
-        if (call.command === 'task.dispatch') {
-          const handed = await world.asAgent(
-            {
-              command: 'task.handback',
-              operationId: randomUUID(),
-              leaseId: picked.detail['leaseId'],
-              fence: picked.detail['fence'],
-              outcome: 'completed',
-              successor: {
-                purpose: `effect_${randomUUID().slice(0, 8)}`,
-                maximumMinor: 3000,
-                currency: 'AUD',
-                payload: { change: 'reviewed team comment' },
-                step: { kind: 'synthetic_comment', payload: {} },
-              },
-            },
-            picked.credential,
-          );
-          if (!('detail' in handed)) throw new Error(`handback refused ${codeOf(handed)}`);
-          const approval = await world.asPerson(person, {
-            command: 'task.decide',
-            operationId: randomUUID(),
-            gateId: handed.detail['successorGateId'],
-            versionId: handed.detail['successorVersionId'],
-            decision: 'approve',
-            note: 'launch the reviewed comment',
-          });
-          const effect = await world.asAgent({
-            command: 'task.pickup',
-            operationId: randomUUID(),
-            reservationId: idOf(approval, 'reservationId'),
-          });
-          if (!('detail' in effect)) throw new Error(`effect pickup refused ${codeOf(effect)}`);
-          picked = {
-            ...picked,
-            detail: { ...effect.detail },
-            credential: String(effect.detail['credential']),
-          };
-        }
+        if (call.command === 'task.dispatch') picked = await dispatchPickup(person, picked);
         const leaseId = String(picked.detail['leaseId']);
         const before = await state();
         const deadline = await instantOf(
@@ -135,47 +183,18 @@ describe.skipIf(serverUrl === undefined)('serving lease rows after the identity 
           outcome: 'applied',
           code: null,
         });
-      }, 30_000);
-    }
+      },
+      30_000,
+    );
   }
+}
 
-  for (const expires of ['lease', 'grant'] as const) {
-    it(`pickup whose new ${expires} expires in the login wait hands over nothing and rolls back`, async () => {
+for (const expires of ['lease', 'grant'] as const) {
+  it.skipIf(serverUrl === undefined)(
+    `pickup whose new ${expires} expires in the login wait hands over nothing and rolls back`,
+    async () => {
       const person = await world.decider(`pickup ${expires}`);
-      const created = await world.asPerson(person, {
-        command: 'task.create',
-        operationId: randomUUID(),
-        fields: { title: `pickup ${expires}` },
-      });
-      if (!('recordId' in created) || created.recordId === null) {
-        throw new Error(`task refused ${codeOf(created)}`);
-      }
-      const taskId = created.recordId;
-      const [task] = await world.db.admin.execute<{ revision: number }>(
-        'select revision from public.records where business_id = $1 and id = $2',
-        [world.business, taskId],
-      );
-      const proposed = await world.asPerson(person, {
-        command: 'task.propose',
-        operationId: randomUUID(),
-        recordId: taskId,
-        expectedRevision: Number(task?.revision),
-        purpose: `pickup_${randomUUID().slice(0, 8)}`,
-        maximumMinor: 3000,
-        currency: 'AUD',
-        payload: { instruction: 'draft a reply' },
-        step: { kind: 'compose', payload: {} },
-      });
-      if (!('detail' in proposed)) throw new Error(`proposal refused ${codeOf(proposed)}`);
-      const approved = await world.asPerson(person, {
-        command: 'task.decide',
-        operationId: randomUUID(),
-        gateId: proposed.detail['gateId'],
-        versionId: proposed.detail['versionId'],
-        decision: 'approve',
-        note: 'approved for pickup',
-      });
-      const reservationId = idOf(approved, 'reservationId');
+      const reservationId = await reservationFor(person);
       const before = await state();
       const deadline = await instantOf(
         world.db,
@@ -208,6 +227,7 @@ describe.skipIf(serverUrl === undefined)('serving lease rows after the identity 
         outcome: 'applied',
         code: null,
       });
-    }, 30_000);
-  }
-});
+    },
+    30_000,
+  );
+}

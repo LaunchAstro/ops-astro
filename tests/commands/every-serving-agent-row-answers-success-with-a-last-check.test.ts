@@ -37,7 +37,7 @@ const visit = (node: unknown): void => {
       }
     }
   }
-  Object.values(node).forEach(visit);
+  Object.values(node).forEach((value) => visit(value));
 };
 visit(contract);
 
