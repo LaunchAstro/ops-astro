@@ -7,8 +7,10 @@
 // - The mark: a comment on the database, written by the seed.
 // - The guard: a trigger on every tenant table (each public table with a
 //   `business_id`) and on `auth.users`. A write by the database's owner or a
-//   superuser that the seed did not tag, as a restore or a hand-loaded file
-//   is, lands in the guard's ledger by table name, never by content. So does a
+//   superuser that neither the seed nor the migrate run tagged, as a restore
+//   or a hand-loaded file is, lands in the guard's ledger by table name, never
+//   by content. The migrate run tags its own transactions the same way
+//   (`vouchForMigrations`). So does a
 //   sign-in whose address is not a made-up `.local` one, and, while `db:admit`'s
 //   sign-in list stands, one whose address is not on it. Writes through the
 //   application's own role are what people typed on staging, and pass. The
@@ -29,6 +31,7 @@
 // held a row, judged by its storage size. The guard stops a mistake; the owner
 // can remove it on purpose, as the owner can write the mark by hand.
 import { createHash, randomBytes } from 'node:crypto';
+import type { AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import { GUARD, GUARDED, installStatements, LEDGER, STANDS } from './made-up-install.ts';
 
 /** The one call this needs from the owner connection. */
@@ -297,7 +300,36 @@ export async function bindSeed(admin: OwnerQuery): Promise<void> {
   await admin.execute(`select set_config('ops_astro.seeder', $1, false)`, [SEED_SECRET]);
 }
 
-/** Placeholder for the red run: today's behaviour, nothing vouched for. */
-export async function vouchForMigrations<C extends OwnerQuery>(admin: C): Promise<C> {
-  return admin;
+/** The guard's table of admitted sessions' tag digests (made-up-install.ts). */
+const SEEDS = 'ops_astro_made_up.seeds';
+
+/**
+ * The migrate run's admission, on a database the made-up guard stands on: a
+ * reviewed migration's writes, a backfill of a tenant table included, are the
+ * run's own and pass the guard, as the seed's do. The tag is a secret this
+ * call makes and never stores; the guard holds only its digest, for this one
+ * backend (`connectAsAdmin` opens one), so it ends with the session. It is set
+ * only inside each of the run's transactions, so a write on the same session
+ * outside one, or on any other session, is still noted. Where no guard was
+ * ever installed, production among them, it writes nothing and returns the
+ * connection as it came.
+ */
+export async function vouchForMigrations(admin: AdminConnection): Promise<AdminConnection> {
+  if (!(await yes(admin, `to_regclass('${SEEDS}') is not null`))) return admin;
+  const secret = randomBytes(32).toString('hex');
+  await admin.execute(`delete from ${SEEDS} where pid not in (select pid from pg_stat_activity)`);
+  await admin.execute(
+    `insert into ${SEEDS} select pid, backend_start, $1 from pg_stat_activity
+      where pid = pg_backend_pid() on conflict do nothing`,
+    [digest(secret)],
+  );
+  await admin.execute(`select set_config('ops_astro.seeder', $1, false)`, [secret]);
+  return {
+    ...admin,
+    transaction: async (run, options) =>
+      await admin.transaction(async (execute) => {
+        await execute(`select set_config('ops_astro.writer', $1, true)`, [secret]);
+        return await run(execute);
+      }, options),
+  };
 }
