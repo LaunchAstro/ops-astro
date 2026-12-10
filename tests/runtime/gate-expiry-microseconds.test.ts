@@ -17,6 +17,18 @@ function withClock(tx: TenantQuery, at: string): TenantQuery {
   };
 }
 
+async function setGateExpiry(s: Schedules, gateId: string): Promise<string> {
+  const [ends] = await s.db.admin.execute<{ at: string }>(
+    `update public.gates set expires_at = date_trunc('second', clock_timestamp())
+          + interval '1 hour 0.1234 seconds' where id = $1
+     returning to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,
+    [gateId],
+  );
+  if (ends === undefined) throw new Error('the proposal has no gate');
+  expect(ends.at.endsWith('.123400Z')).toBe(true);
+  return ends.at;
+}
+
 describe.skipIf(databaseUrlFromEnvironment() === undefined)('gate expiry microseconds', () => {
   let s: Schedules;
   beforeAll(async () => {
@@ -35,15 +47,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('gate expiry microse
     async (micros, expected) => {
       const taskId = await createTask(s, 'A gate expiring within a millisecond');
       const proposal = await propose(s, taskId, { maximumMinor: 1_000 });
-      const [ends] = await s.db.admin.execute<{ at: string }>(
-        `update public.gates set expires_at = date_trunc('second', clock_timestamp())
-              + interval '1 hour 0.1234 seconds' where id = $1
-       returning to_char(expires_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at`,
-        [proposal['gateId']],
-      );
-      if (ends === undefined) throw new Error('the proposal has no gate');
-      expect(ends.at.endsWith('.123400Z')).toBe(true);
-      const at = ends.at.replace('.123400Z', `.${micros}Z`);
+      const expiresAt = await setGateExpiry(s, String(proposal['gateId']));
+      const at = expiresAt.replace('.123400Z', `.${micros}Z`);
       const answer = await s.db.app.withBusiness(
         s.business,
         async (tx) =>
