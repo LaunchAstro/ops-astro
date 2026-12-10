@@ -23,8 +23,8 @@
 -- then validated; where such a submission is left, validation is undone, the key stays
 -- unvalidated (still checked on every new row and still cascading) and the migration goes on
 -- without deleting anything: that submission is a missed copy of an erasure. The runbook's
--- Erasure step 2 finds it (a submission whose client record is gone) and removes it with its
--- one statement on the owner's connection. Its lookups use `questionnaire_submissions_client_idx`.
+-- Erasure step 2 lists it (a submission whose client record is gone) and removes it on the
+-- owner's connection. Its lookups use `questionnaire_submissions_client_idx`.
 
 alter table public.questionnaire_submissions
   add constraint questionnaire_submissions_client_record_fkey foreign key (business_id, client_id)

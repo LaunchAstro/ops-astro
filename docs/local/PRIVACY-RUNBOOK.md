@@ -184,14 +184,18 @@ where business_id = <business> and id = <client> for update`), and check
      rows; its submissions go by the owner's statement below.
    - submissions no client-record delete takes: those of a client record kept
      for its Xero contact, and any an erasure under the earlier runbook left
-     behind (a submission whose client record is gone: `select business_id,
-client_id from questionnaire_submissions s where not exists (select 1
-from records r where r.business_id = s.business_id and r.id =
-s.client_id)`). The application can never delete a submission, so after
-     the transaction above commits, run on the owner's connection (the
-     database owner's login, not the application's), once per client and
-     business: `delete from questionnaire_submissions where business_id = <business> and client_id = <client>`.
-     Record it with the request.
+     behind in this business (a submission whose client record is gone). The
+     application can never delete a submission, so after the transaction above
+     commits, open one transaction on the owner's connection
+     (`DATABASE_ADMIN_URL`, the finder's login, not the application's) and run
+     `set local row_security = off` first, so a login that cannot pass row
+     security errors instead of seeing no rows. List the business's left-over
+     clients with `select distinct client_id from questionnaire_submissions s where s.business_id = <business> and not exists (select 1 from records r where r.business_id = s.business_id and r.id = s.client_id)`,
+     then for the kept client and each client listed run
+     `delete from questionnaire_submissions where business_id = <business> and client_id = <client> returning client_id`.
+     Each delete returns at least one row (none means the wrong business or
+     client: stop and look), and the list run again is empty. Record the
+     clients and the counts with the request.
 3. Search every copy again, and a backup restored from before the erasure, for
    the person: the finder with each `--text` of step 1 and its `--id` flags,
    so a row naming the person by id alone is still found once their own rows
