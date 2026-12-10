@@ -3038,7 +3038,10 @@ when two first opens race. A client not of this business is `NOT_FOUND` naming
 `clientId`; a `name` or `parentId` beside it is `COMMAND_BODY_INVALID` naming that
 field, and so is an agent's `clientId`: a person opens a client's folder. A
 client's folder is neither renamed nor moved (`FIELD_VALUE_INVALID` naming
-`folderId`); the folders and pages inside it are, as any others.
+`folderId`); the folders and pages inside it are, as any others. An agent reaches
+no client's folder yet: its `docs.tree` leaves out every client's folder and
+everything under one, a page there is `NOT_FOUND` to it, and its write naming such a
+folder or page is `NOT_FOUND` naming that field.
 
 `docs.rename_folder` (`folderId`, `name`) and `docs.move_folder` (`folderId`,
 `parentId?`; none moves it to the top) take `docs:write` the same way (#2514),

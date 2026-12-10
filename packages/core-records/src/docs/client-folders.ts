@@ -13,12 +13,16 @@
 // once insert once, and the second's insert does nothing and reads the first's folder. The
 // folder sits at the top of the tree; its stored name is the client's, cut to a folder name's
 // shape, and the tree reads the client's own name in its place (`readDocsTree`).
+//
+// An agent reaches none of it yet: `clientFolderTree` names every client's folder and every folder
+// under one, which the agent's Docs reads and writes leave out (`docs-agent.ts`), so a client's
+// material filed there never reaches an agent before its reach honours that client's privacy.
 
 import { randomUUID } from 'node:crypto';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { isUuid } from '../tenancy/ids.ts';
 import { DOCS_NAME_LIMIT } from './text.ts';
-import { writeStands, type DocsWriter } from './store.ts';
+import { writeStands, type DocsFolderRow, type DocsPageEntry, type DocsWriter } from './store.ts';
 
 /** The client's folder, or none yet. */
 async function folderOf(tx: TenantQuery, clientId: string): Promise<string | undefined> {
@@ -64,4 +68,37 @@ export async function openClientDocsFolder(
   const folderId = await folderOf(tx, clientId);
   if (folderId === undefined) throw new Error("a client's Docs folder was neither made nor found");
   return { kind: 'opened', folderId, created: false };
+}
+
+/**
+ * Every folder that is a client's own or sits anywhere under one, read by the session's business:
+ * what an agent's Docs reads and writes leave out until an agent's reach into a client's folder
+ * honours that client's privacy.
+ */
+export async function clientFolderTree(tx: TenantQuery): Promise<ReadonlySet<string>> {
+  const rows = await tx.query<{ readonly id: string }>(
+    `with recursive held as (
+       select id from public.docs_folders where business_id = $1 and client_id is not null
+       union
+       select f.id from public.docs_folders f join held h on f.parent_id = h.id
+        where f.business_id = $1
+     )
+     select id::text as "id" from held`,
+    [tx.businessId],
+  );
+  return new Set(rows.map((row) => row.id));
+}
+
+/** A tree with the folders in `held`, and the pages in them, left out. */
+export function treeWithout<
+  T extends {
+    readonly folders: readonly DocsFolderRow[];
+    readonly pages: readonly DocsPageEntry[];
+  },
+>(tree: T, held: ReadonlySet<string>): T {
+  return {
+    ...tree,
+    folders: tree.folders.filter((folder) => !held.has(folder.id)),
+    pages: tree.pages.filter((page) => !held.has(page.folderId)),
+  };
 }
