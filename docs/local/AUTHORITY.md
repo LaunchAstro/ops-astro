@@ -470,6 +470,9 @@ fields and client-audience comments only".
   identity. Any live business grant disqualifies. A scoped `comment` or
   `write` row alone is no standing, and the login answers
   `AUTH_NO_MEMBERSHIP`.
+  An access expiry between the envelope's last ask, `askedAtCommit` in
+  `commands/prepare.ts` using `statement_timestamp()`, and `COMMIT` is not
+  caught, and no check before commit can catch an expiry in that remaining interval.
 - **The one write on business records is a client comment.** A session with
   no membership reaches no write except those in `EXTERNAL_WRITES`
   (core-wire `surface.ts`, checked in `commands/prepare.ts` before the
