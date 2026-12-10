@@ -2184,10 +2184,10 @@ and codes, never a sentence, to a trace target an operator reads.
   an unconfirmed run is due again next pass. The store applies a delete
   whenever it likes, even after a timeout or after the pass failed, so an
   ask is owed until a batch confirms its run at its place or later, and
-  while the run has an event after that place inside the window: a
+  while the run has a nonterminal event after that place inside the window: a
   confirmation proves one delete landed, never that no other is still
   queued. Each pass reads back every owed ask it did not just make, page
-  after page; a run the export has sent events of since its place (ones
+  after page; a run the export has sent nonterminal events of since its place (ones
   the window still holds) is read by each such event's span, newest first,
   until one is not there. A delete that landed between two bodies of a
   resend, or before a stale body landed (one a stalled export sent after a
@@ -2216,13 +2216,13 @@ and codes, never a sentence, to a trace target an operator reads.
   twice that when other owed runs are read. Reads the pass made before its
   owed read-back (its own asks') can still spend the allowance unseen
   (#994). A run found gone has
-  its events after its place sent again, in the transaction that confirms
+  its nonterminal events after its place sent again, in the transaction that confirms
   it, and a run that has such events is held back with its ask still owed
   (`expiry_unconfirmed`): the cursor steps back to just before the earliest such event (or
   stays, if already behind it) under its row lock, the lock the export's
   advance takes, and its version changes, so an export that read before
   the step never advances. While a run's ask is owed, an export that sends
-  one of its events sends all of them since the place inside the window,
+  one of its events sends all nonterminal events since the place inside the window,
   earliest first, in bodies of at most 100 owed events with the export's own
   (up to 100 more) in the last, a body over 100 that the target refuses as
   too large (413) going again as two halves in order, so a delete landing between two exports leaves the trace whole
