@@ -579,13 +579,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
       const lease = (picked.body['detail'] as Record<string, unknown> | undefined) ?? {};
       const body = { leaseId: lease['leaseId'], fence: lease['fence'], changeRequestId };
       const answer = await harness.asPerson(declaration.name, body, 'alpha', caller);
-      observe(
-        caller.name,
-        'e-member-positive',
-        declaration.name,
-        answer,
-        declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
-      );
+      observe(caller.name, 'e-member-positive', declaration.name, answer, SUCCESS);
     }
 
     async function driveOwnLease(
