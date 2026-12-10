@@ -40,6 +40,21 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('catalogue platform 
 
   it.each([
     [
+      'a new information-schema relay over withheld statistics',
+      `create view information_schema.R_leak as select starelid from pg_catalog.pg_statistic;
+       grant select on information_schema.R_leak to anon`,
+    ],
+    [
+      'an outside view above a new catalogue-schema relay',
+      `create view pg_catalog.R_leak as select starelid from pg_catalog.pg_statistic;
+       create schema R_s; create view R_s.exposed as select starelid from pg_catalog.R_leak;
+       grant select on R_s.exposed to anon`,
+    ],
+    [
+      'authenticator authority to enable large-object compatibility',
+      `${AUTHENTICATOR}; grant set on parameter lo_compat_privileges to authenticator`,
+    ],
+    [
       'a platform-owned outside view over withheld statistics',
       `create schema R_s;
       create view R_s.exposed as select starelid from pg_catalog.pg_statistic;
