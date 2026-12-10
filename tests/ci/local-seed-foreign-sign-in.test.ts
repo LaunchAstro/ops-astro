@@ -31,6 +31,7 @@ describe.skipIf(serverUrl === undefined)(
     refusedBeforeAuthSeed();
     refusedBetweenRuns();
     admitsTheSeedsOwn();
+    refusesAReplacedSignInId();
   },
 );
 
@@ -116,5 +117,17 @@ function admitsTheSeedsOwn(): void {
       ),
     );
     expect(await productionSigns(world.db!.admin)).toEqual([]);
+  }, 600_000);
+}
+
+function refusesAReplacedSignInId(): void {
+  it('replacing a vouched sign-in id requires new creation provenance', async () => {
+    world = await openWorld();
+    expect(failed(await startAsDocumented(world))).toBeUndefined();
+    await world.db!.admin.execute('update auth.users set id = $1 where email = $2', [
+      randomUUID(),
+      'ada@alpha.local',
+    ]);
+    expect(await productionSigns(world.db!.admin)).not.toEqual([]);
   }, 600_000);
 }
