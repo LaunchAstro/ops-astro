@@ -9,17 +9,17 @@
 // never reads it. Every name is made up.
 
 import { describe, expect, it } from 'vitest';
+import { DELEGATION_HEADER } from '../../packages/core-wire/src/surface.ts';
 import { agentPath, bearer, call, serverUrl } from '../acceptance/world.ts';
 import {
   clientToken,
-  credential,
   harness,
   outcome,
   tiaToken,
   useClientsWorld,
 } from '../authority/c32-clients-world.ts';
-import { freshClient, standingCredential } from './client-record-world.ts';
-import { send } from './client-contacts-commands-world.ts';
+import { delegationFor, freshClient, standingCredential } from './client-record-world.ts';
+import { send, sendWithCredential } from './client-contacts-commands-world.ts';
 import { addTag, listClientTags, unique } from './client-tags-world.ts';
 
 useClientsWorld();
@@ -77,21 +77,34 @@ describe.skipIf(serverUrl === undefined)("the business's client tags", () => {
     const outsider = await listClientTags(clientToken);
     expect(outcome(outsider)).toEqual({ status: 404, code: 'NOT_FOUND' });
     expect(JSON.stringify(outsider.body)).not.toContain(hidden);
+    // The agent signed in, its live delegation for this client's record sent
+    // alongside: the read is not one a delegation carries.
+    const live = await delegationFor(client.id, 'tags_read');
+    const read = agentPath('alpha', '/client_tag/list');
+    const { api, agent: login } = harness.world;
+    const delegated = await call(
+      api,
+      read,
+      {},
+      { ...bearer(login.token), [DELEGATION_HEADER]: live },
+    );
+    expect(outcome(delegated)).toEqual({ status: 403, code: 'DELEGATION_EXCLUDES_OPERATION' });
+    expect(delegated.body['tags']).toBeUndefined();
+    // A standing credential that signs in, as its tag write shows, never reads it either.
     const secret = await standingCredential();
-    for (const [name, token] of [
-      ['delegation', credential],
-      ['standing credential', secret],
-    ] as const) {
-      // oxlint-disable-next-line no-await-in-loop -- each refusal measured alone
-      const agent = await call(
-        harness.world.api,
-        agentPath('alpha', '/client_tag/list'),
-        {},
-        bearer(token),
-      );
-      expect(agent.status, name).toBeGreaterThanOrEqual(400);
-      expect(agent.status, name).toBeLessThan(500);
-      expect(agent.body['tags'], name).toBeUndefined();
-    }
+    const wrote = await sendWithCredential(secret, [
+      '/record/create',
+      {
+        type: 'client_tag',
+        clientRecordId: client.id,
+        fields: { name: unique('Standing Tag') },
+      },
+    ]);
+    expect(outcome(wrote)).toEqual(OK);
+    const standing = await call(api, read, {}, bearer(secret));
+    expect(standing.status).toBeGreaterThan(401);
+    expect(standing.status).toBeLessThan(500);
+    expect(standing.body['tags']).toBeUndefined();
+    expect(JSON.stringify(standing.body)).not.toContain(hidden);
   });
 });
