@@ -4,7 +4,9 @@
 // (the refresh token spent, revoked or unknown) is a refusal, which ends the
 // session. A rate limit, a refused project key or any other status is a fault
 // with no answer to judge: the renewal answers 503 and ends nothing, so a
-// provider outage never signs people out in bulk.
+// provider outage never signs people out in bulk. An answer whose tokens are
+// not printable ASCII within the kept row's limits is malformed, so nothing
+// tries to keep it.
 
 import { expect, it } from 'vitest';
 import { createGoTrueRefresh } from '../../apps/api/auth/refresh.ts';
@@ -35,3 +37,26 @@ it.each([401, 403, 404, 408, 422, 429, 500, 502, 503])(
     });
   },
 );
+
+/** A 200 answer carrying `access` and `refresh`. */
+const answerWith = (access: string, refresh: string): string =>
+  JSON.stringify({ access_token: access, refresh_token: refresh, expires_in: 3600 });
+
+it.each([
+  ['a refresh token of 512 euro signs', 'head.body.sig', '€'.repeat(512)],
+  ['a refresh token with a space', 'head.body.sig', 'next refresh'],
+  ['an access token past 8192 bytes', `head.body.${'é'.repeat(4097)}`, 'next-refresh'],
+])('an answer with %s is malformed', async (_name, access, refresh) => {
+  expect(await grantAnswering(200, answerWith(access, refresh))('kept-refresh')).toEqual({
+    ok: false,
+    fault: 'malformed',
+  });
+});
+
+it('an answer of printable ASCII tokens within the limits is the next pair', async () => {
+  const refresh = 'r'.repeat(512);
+  expect(await grantAnswering(200, answerWith('head.body.sig', refresh))('kept-refresh')).toEqual({
+    ok: true,
+    value: { accessToken: 'head.body.sig', refreshToken: refresh, expiresIn: 3600 },
+  });
+});
