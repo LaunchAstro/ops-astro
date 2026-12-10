@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Client task authority is re-evaluated after grant expiry, membership ending or a client move."
+}
