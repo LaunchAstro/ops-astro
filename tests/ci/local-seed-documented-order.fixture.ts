@@ -77,6 +77,7 @@ export interface World {
 /** The stand-in identity service: each created login is a row in `auth.users`. */
 async function identityService(
   owner: () => FreshDatabase,
+  loseFirstCreateResponse = false,
 ): Promise<{ server: Server; url: string }> {
   const users: { id: string; email: string }[] = [];
   /** One admin call's answer, and the sign-in row it writes. */
@@ -105,6 +106,11 @@ async function identityService(
     } catch (error) {
       answered = [500, { msg: String(error) }];
     }
+    if (loseFirstCreateResponse && request.method === 'POST' && answered[0] === 200) {
+      loseFirstCreateResponse = false;
+      response.destroy();
+      return;
+    }
     response.writeHead(answered[0], { 'content-type': 'application/json' });
     response.end(JSON.stringify(answered[1]));
   };
@@ -120,7 +126,7 @@ async function identityService(
 }
 
 /** A scratch checkout holding the seed steps' scripts, and the local signing key. */
-export async function openWorld(): Promise<World> {
+export async function openWorld(loseFirstCreateResponse = false): Promise<World> {
   const root = mkdtempSync(join(tmpdir(), 'local-seed-order-'));
   const seedSteps = documentedSteps()
     .map((step) => step.script)
@@ -143,7 +149,7 @@ export async function openWorld(): Promise<World> {
   });
   writeFileSync(join(root, '.local/auth-signing-key.json'), key.stdout, { mode: 0o600 });
   const opened: Partial<World> = { root };
-  const identity = await identityService(() => opened.db!);
+  const identity = await identityService(() => opened.db!, loseFirstCreateResponse);
   return Object.assign(opened, { identity: identity.server, identityUrl: identity.url }) as World;
 }
 

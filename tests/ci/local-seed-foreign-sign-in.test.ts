@@ -32,6 +32,9 @@ describe.skipIf(serverUrl === undefined)(
     refusedBetweenRuns();
     admitsTheSeedsOwn();
     refusesAReplacedSignInId();
+    refusesAnInterruptedCreate();
+    refusesAChangedAddress();
+    refusesAnExtraHarnessLogin();
   },
 );
 
@@ -82,6 +85,8 @@ function refusedBetweenRuns(): void {
     ]);
     const ran = await startAsDocumented(w);
     expect(failed(ran)?.script).toBe('db:admit');
+    expect(failed(ran)?.out).toContain('rebuild the local database');
+    expect(failed(ran)?.out).not.toContain('@');
   }, 600_000);
 
   it('an owner-inserted person stays foreign after seeding', async () => {
@@ -129,5 +134,48 @@ function refusesAReplacedSignInId(): void {
       'ada@alpha.local',
     ]);
     expect(await productionSigns(world.db!.admin)).not.toEqual([]);
+  }, 600_000);
+}
+
+function refusesAnInterruptedCreate(): void {
+  it('a create whose response is lost stays refused on the next seed run', async () => {
+    world = await openWorld(true);
+    expect(failed(await startAsDocumented(world))?.script).toBe('auth:seed');
+    const retry = failed(await startAsDocumented(world));
+    expect(retry?.script).toBe('db:admit');
+    expect(retry?.out).toContain('rebuild the local database');
+    expect(retry?.out).not.toContain('@');
+    expect(retry?.out).not.toMatch(/[0-9a-f]{8}-[0-9a-f-]{27}/u);
+  }, 600_000);
+}
+
+function refusesAChangedAddress(): void {
+  it('changing a vouched sign-in to another seed address requires provenance', async () => {
+    world = await openWorld();
+    expect(failed(await startAsDocumented(world))).toBeUndefined();
+    await world.db!.admin.execute('delete from auth.users where email = $1', ['mia@alpha.local']);
+    await world.db!.admin.execute('update auth.users set email = $1 where email = $2', [
+      'mia@alpha.local',
+      'ada@alpha.local',
+    ]);
+    expect(await productionSigns(world.db!.admin)).not.toEqual([]);
+  }, 600_000);
+}
+
+function refusesAnExtraHarnessLogin(): void {
+  it('an extra local browser-harness login makes the next seed refuse with recovery text', async () => {
+    world = await openWorld();
+    expect(failed(await startAsDocumented(world))).toBeUndefined();
+    const subject = randomUUID();
+    const address = `nd1-${randomUUID()}@alpha.local`;
+    await world.db!.admin.execute('insert into auth.users (id, email) values ($1, $2)', [
+      subject,
+      address,
+    ]);
+    const refusal = failed(await startAsDocumented(world));
+    expect(refusal?.script).toBe('db:admit');
+    expect(refusal?.out).toContain('rebuild the local database');
+    expect(refusal?.out).not.toContain(subject);
+    expect(refusal?.out).not.toContain(address);
   }, 600_000);
 }
