@@ -187,6 +187,7 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
     });
 
     it('lists exactly the operations whose positive body carries record fields', async () => {
+      const before = await durable();
       const carrying: CommandName[] = [];
       for (const cell of TOP_LEVEL_CELLS) {
         if (cell.key !== SYSTEM_OWNED_FIELDS[0] || cell.surface !== 'api') continue;
@@ -209,6 +210,10 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
         }
       }
       expect(carrying.toSorted()).toStrictEqual([...FIELDS_PAYLOAD_OPERATIONS]);
+      expect(
+        await durable(),
+        'inventory recipes leave the refusal fixture unchanged',
+      ).toStrictEqual(before);
     }, 60_000);
   }
 
