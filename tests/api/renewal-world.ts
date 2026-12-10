@@ -263,7 +263,7 @@ export async function asOwner(
   return await executeCommand(world.db.app, world.alpha as BusinessId, world.ada.presented, 'api', {
     command,
     operationId: `renewal-${randomUUID()}`,
-    fields,
+    ...fields,
   });
 }
 

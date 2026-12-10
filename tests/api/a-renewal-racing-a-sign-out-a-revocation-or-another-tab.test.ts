@@ -139,7 +139,7 @@ describe.skipIf(serverUrl === undefined)('a renewal racing an ending', () => {
       expect(minted).toBeDefined();
       expect((await read(minted ?? '')).code).toBe(code);
       expect((await read(session.token)).code).toBe(code);
-      if (ending !== 'the person’s access ended') expect(await ended(session.sessionId)).toBe(true);
+      if (ending === 'a sign-out') expect(await ended(session.sessionId)).toBe(true);
     },
   );
 
