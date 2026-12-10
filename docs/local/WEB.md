@@ -43,9 +43,10 @@ business no longer admits. The page then trades the token for the cookie and
 reads `session.person` in that business, then `session.portal`, the face the
 session is drawn in. Only admitted reads land. A teammate lands as before; a
 client's login lands on its own brand voice questionnaire in the client's
-frame (its name and Sign out, no rail, tabs, switch, search, timer or dock),
-and every other address draws the shared refusal and reads nothing
-(`client-frame.tsx`, `clientFrameAt` in `route-views.tsx`). The face is kept
+frame (its name and Sign out, no rail, tabs, switch, search, timer or dock).
+Only that page and the public pages (the legal pages, the installation's legal
+pages and enrolment) open for it; every other address draws the shared refusal
+and reads nothing (`client-frame.tsx`, `clientFrameAt` in `route-views.tsx`). The face is kept
 with the session; a session kept without it, from before the mark, is dropped
 when the tab loads. Every
 refusal before landing shows GoTrue's words for a wrong password, "Invalid
