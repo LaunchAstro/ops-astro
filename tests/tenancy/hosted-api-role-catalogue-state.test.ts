@@ -46,7 +46,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('catalogue platform 
     ],
     [
       'an outside view above a new catalogue-schema relay',
-      `create view pg_catalog.R_leak as select starelid from pg_catalog.pg_statistic;
+      `set local allow_system_table_mods=on; create view pg_catalog.R_leak as select starelid from pg_catalog.pg_statistic;
        create schema R_s; create view R_s.exposed as select starelid from pg_catalog.R_leak;
        grant select on R_s.exposed to anon`,
     ],
