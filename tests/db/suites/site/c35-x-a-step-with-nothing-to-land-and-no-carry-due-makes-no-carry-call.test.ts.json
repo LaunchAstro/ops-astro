@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "C35-X: a pickup that finds no width left to land on a first revision, or on a revision whose pins its own pass already carried, makes no review.carry_pins call, writes no carry and ends NO_CAPTURE_ASKED."
+}

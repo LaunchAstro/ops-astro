@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "C35-X: a carry refused after every width landed is retried on the task's next pickup: once the API's recovery pass (sweepLostWorkers) reserves the step again, the runner finds no width to land, sees the newest revision's carry still due, and calls review.carry_pins once under the new lease; the pin is carried once and client B's due carry and the beta business are untouched."
+}
