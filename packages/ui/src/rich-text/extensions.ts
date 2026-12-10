@@ -20,6 +20,8 @@ function depthAllowed(node: Node, depth = 0): boolean {
 const kit = StarterKit.extend({
   addExtensions() {
     return (this.parent?.() ?? []).map((extension) => {
+      if (extension.name === 'listItem')
+        return (extension as TiptapNode).extend({ content: 'block+' });
       if (extension.name === 'code')
         return extension.extend({
           addInputRules: () => [],
