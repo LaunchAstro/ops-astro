@@ -87,7 +87,9 @@ async function mayRead(
   if ((await checkAuthority(tx, subjects, asked)).ok) return true;
   const map = (await wayfinderFacts(tx, id))?.mapId ?? null;
   if (map === null || map === id) return false;
-  return (await checkAuthority(tx, subjects, { ...asked, scope: { kind: 'record', id: map } })).ok;
+  return (
+    await checkAuthority(tx, subjects, { ...asked, scope: { kind: 'record', id: map } }, 'exact')
+  ).ok;
 }
 
 /** The blockers `subjects` may read, and a count of the rest, never their ids (gate 9). */
