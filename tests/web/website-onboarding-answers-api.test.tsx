@@ -8,7 +8,7 @@
 // database. Reloading reads the link, fallback, two opening days, split shift and style back.
 
 import { afterEach, describe, expect, it } from 'vitest';
-import { WebsiteForm } from '../../apps/web/src/screens/website-onboarding/WebsiteForm.tsx';
+import { WebsiteScreen } from '../../apps/web/src/screens/website-onboarding/WebsiteScreen.tsx';
 import type { WebsiteData } from '../../apps/web/src/screens/website-onboarding/model.ts';
 import type { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-definition.ts';
@@ -43,17 +43,17 @@ async function read(client: OperationsClient, clientId: string): Promise<Website
   return result.value.questionnaire;
 }
 async function open(client: OperationsClient, clientId: string): Promise<Mounted> {
-  const questionnaire = await read(client, clientId);
-  return await mount(
-    <WebsiteForm
+  await read(client, clientId);
+  const mounted = await mount(
+    <WebsiteScreen
       client={client}
       clientId={clientId}
       storage={sessionStorage}
-      questionnaire={questionnaire}
-      writes
-      reload={() => {}}
+      grantKey={`alpha:${clientId}`}
     />,
   );
+  await until('the website form is drawn', () => mounted.find('[data-website-mode]') !== null);
+  return mounted;
 }
 async function section(at: Mounted, source: string): Promise<void> {
   const group = WEBSITE_V1.sections.find((item) => item.questionCodes.includes(q(source).code))!;
@@ -71,7 +71,7 @@ describe.skipIf(serverUrl === undefined)('website answers on the real API', () =
     const client = voiceClient(person.token, wire());
     const target = q('w-search-areas');
     const data = await read(client, owner.id);
-    expect(data.offers[target.code]?.from).toContain('brand_voice');
+    expect(data.offers?.[target.code]?.from).toContain('brand_voice');
     page = await open(client, owner.id);
     await section(page, target.sourceId);
     await page.click(`[data-website-question="${target.code}"] [data-website-offer] button`);
