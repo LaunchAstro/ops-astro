@@ -8,6 +8,7 @@ import react from '@vitejs/plugin-react';
 import { launchChromium } from '../support/chromium.ts';
 
 const output = resolve(process.argv[2] ?? '.local/client-references-shots');
+const edge = process.argv[3] === 'edge';
 mkdirSync(output, { recursive: true });
 const server = await createServer({
   configFile: false,
@@ -39,7 +40,9 @@ async function capture(
       body: `<!doctype html><html data-theme="${theme}" lang="en-AU"><head><meta name="viewport" content="width=device-width,initial-scale=1"><script type="module">import RefreshRuntime from '/@react-refresh';RefreshRuntime.injectIntoGlobalHook(window);window.$RefreshReg$=()=>{};window.$RefreshSig$=()=>type=>type;window.__vite_plugin_react_preamble_installed__=true;</script></head><body><div id="app"></div><script type="module" src="/tests/visual/client-references-fixture.tsx"></script></body></html>`,
     }),
   );
-  await page.goto(`${origin}reference-fixture.html?preview=${mode === 'preview' ? '1' : '0'}`);
+  await page.goto(
+    `${origin}reference-fixture.html?preview=${mode === 'preview' ? '1' : '0'}&edge=${edge ? '1' : '0'}`,
+  );
   await page.waitForSelector('[data-reference="example-a"]');
   if (mode === 'client') {
     await page.locator('[data-reference="example-a"] [data-reference-remove] button').click();
@@ -50,7 +53,7 @@ async function capture(
     path: resolve(output, `${mode}-${String(width)}-${theme}.png`),
     fullPage: true,
   });
-  report.push({ width, theme, mode, overflow, errors });
+  report.push({ width, theme, mode, edge, overflow, errors });
   if (overflow > 0 || errors.length > 0)
     throw new Error(`Fixture failed at ${String(width)} ${theme} ${mode}.`);
   await page.close();
