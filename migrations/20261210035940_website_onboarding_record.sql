@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- 20261209221726 website onboarding record.
+-- 20261210035940 website onboarding record.
 --
 -- A client's website onboarding answers live on the client's record, beside
 -- the brand voice ones: a record of the `agency` preset's
