@@ -386,6 +386,10 @@ const NO_PRODUCT_IMPORTER_YET = new Map([
     'apps/web/src/screens/review/ChangeRequests.tsx',
     "C57's change-request panel (#2119); #2150 places it on the review workspace once #2105 lands",
   ],
+  [
+    'packages/core-custody/src/object-answers.ts',
+    "the media store's per-call answer readers; custody's `object` message, in custody's process, calls them",
+  ],
 ]);
 
 const isCode = (file: string): boolean => /\.(?:ts|tsx|mts|mjs|js)$/u.test(file);
