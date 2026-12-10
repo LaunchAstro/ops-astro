@@ -17,17 +17,18 @@ afterAll(async () => {
   await world?.drop();
 });
 
-async function setup(missing?: 'read' | 'manage') {
+async function setup(missing?: 'read' | 'write' | 'manage', action: 'read' | 'write' = 'read') {
   const owner = await world.decider(`owner_${randomUUID()}`);
   const manager = await world.decider(`manager_${randomUUID()}`);
   let target = '';
   const grants: Record<string, string> = {};
   await world.db.app.withBusiness(world.business, async (tx) => {
-    target = await grantTo(tx, owner, 'read', WHOLE_BUSINESS, false, 'docs');
-    await grantTo(tx, owner, 'write', WHOLE_BUSINESS, false, 'docs');
+    const read = await grantTo(tx, owner, 'read', WHOLE_BUSINESS, false, 'docs');
+    const write = await grantTo(tx, owner, 'write', WHOLE_BUSINESS, false, 'docs');
+    target = action === 'read' ? read : write;
     await grantTo(tx, manager, 'manage');
-    if (missing !== 'read') {
-      grants['read'] = await grantTo(tx, manager, 'read', WHOLE_BUSINESS, false, 'docs');
+    if (missing !== action) {
+      grants[action] = await grantTo(tx, manager, action, WHOLE_BUSINESS, false, 'docs');
     }
     if (missing !== 'manage') {
       grants['manage'] = await grantTo(tx, manager, 'manage', WHOLE_BUSINESS, false, 'access');
@@ -90,10 +91,11 @@ live('refuses task-scoped access management for a Docs grant revoke', async () =
   expect(await revoked(target)).toBe(false);
 });
 
-live.each(['read', 'manage'] as const)(
+live.each(['write', 'manage'] as const)(
   'refuses a Docs grant revoke when %s expires during its task lock wait',
   async (lost) => {
-    const { manager, grants, target, picked } = await setup();
+    // Write grants carry the dependent work whose task lock revocation must take.
+    const { manager, grants, target, picked } = await setup(undefined, 'write');
     const held = await hold(world.db.appUrl, world.business, async (tx) => {
       await tx.query(
         'select id from public.records where business_id = $1 and id = $2 for update',
