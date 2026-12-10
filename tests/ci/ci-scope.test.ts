@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Checks by scope (code-factory METHOD Phase 2 step 8): a pull request runs
-// the checks its change touches, and the merge queue runs everything. Scoping
-// is how a suite stops running quietly, so this proves: the queue and main
-// always run everything; a change in each area runs exactly that area's named
-// suites, and every area that imports or names a changed helper runs too; an
-// Shared tooling runs everything; every in-scope suite lands in one shard.
+// A pull request runs the checks its change touches; main and the queue run
+// everything. Every in-scope suite lands in one shard, and every area that
+// imports or names a changed helper runs too.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
