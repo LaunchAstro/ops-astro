@@ -92,18 +92,8 @@ beforeAll(async () => {
         origin: `http://127.0.0.1:${String((server.address() as AddressInfo).port)}`,
         post: false,
         routes: [
-          {
-            method: 'GET',
-            template:
-              '/res/v1/web/search?q={q}&count=10&text_decorations=false&extra_snippets=false',
-            fields: {},
-          },
-          {
-            method: 'GET',
-            template:
-              '/res/v1/llm/context?q={q}&maximum_number_of_tokens={tokens}&maximum_number_of_urls=10&enable_local=false',
-            fields: {},
-          },
+          { method: 'GET', path: '/res/v1/web/search' },
+          { method: 'GET', path: '/res/v1/llm/context' },
         ],
       },
     ],
