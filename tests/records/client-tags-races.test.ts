@@ -87,10 +87,11 @@ describe.skipIf(serverUrl === undefined)('client tag vocabulary under concurrent
         );
       },
       async (execute) => {
-        await execute(
-          "delete from public.live_record_links where business_id = $1 and link_type = 'tag' and to_record_id = $2",
+        const removed = await execute(
+          "delete from public.record_links where business_id = $1 and link_type = 'tag' and to_record_id = $2 returning id",
           [harness.world.alpha, tag],
         );
+        expect(removed).toHaveLength(1);
         await execute(
           'update public.records set deleted_at = clock_timestamp(), deleted_by_actor_id = $3, trash_batch_id = gen_random_uuid() where business_id = $1 and id = $2',
           [harness.world.alpha, tag, harness.world.ada.actorId],
