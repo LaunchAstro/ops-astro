@@ -136,6 +136,60 @@ describe('private Realtime sends', () => {
     expect(() => nonPrivateRealtimeSends(sql)).toThrow(/standard_conforming_strings/u);
   });
 
+  it.each([
+    "'{standard_conforming_strings=off,x=don''t}'",
+    "'{STANDARD_CONFORMING_STRINGS=off,x=don''t}'",
+    String.raw`'{standard\_conforming_strings=off,x=don''t}'`,
+    `'{"standard_conforming_strings=off","x=don''t"}'`,
+    String.raw`E'{standard_conforming_string\163=off,x=don''t}'`,
+    String.raw`U&'{standard_conforming_string!0073=off,x=don''t}' UESCAPE '!'`,
+    "'{standard_conforming_'\n 'strings=off,x=don''t}'",
+  ])('refuses stored setting text before trying to lex it as SQL: %s', (literal) => {
+    expect(() => nonPrivateRealtimeSends(`select ${literal}::text[];`)).toThrow(
+      /standard_conforming_strings/u,
+    );
+  });
+
+  it.each([
+    'pg_db_role_setting',
+    'pg_settings',
+    'proconfig',
+    'setconfig',
+    '"pg_db_role_setting"',
+    'PG_SETTINGS',
+    String.raw`U&"pg_db_role_settin!0067" UESCAPE '!'`,
+    String.raw`U&"proconfi\0067"`,
+  ])('refuses direct setting-store references even without a literal setting: %s', (name) => {
+    expect(() => nonPrivateRealtimeSends(`select ${name};`)).toThrow(/setting storage/u);
+  });
+
+  it.each([
+    `insert into pg_catalog.pg_db_role_setting values (1, 2, source());`,
+    `update only pg_db_role_setting set setconfig = source();`,
+    `copy pg_db_role_setting from stdin;`,
+    `with changed as (update pg_settings set setting = source() returning *) select * from changed;`,
+    `update pg_proc set proconfig = source();`,
+    `do $$ begin update pg_db_role_setting set setconfig = source(); end $$;`,
+    `do $$ begin execute $sql$update pg_db_role_setting set setconfig = source()$sql$; end $$;`,
+    `do $$ begin execute 'update pg_db_role_setting set setconfig = ''{'
+      || 'value}'' where true'; end $$;`,
+    `do $$ begin execute format('%s%s', 'update PG_SETTINGS set setting = ''', 'off'''); end $$;`,
+    `select 'update pg_proc set proconfig = ''{';`,
+    `select 'setconfig = ''{';`,
+  ])('refuses catalog writes and non-lexing dynamic fragments: %s', (sql) => {
+    expect(() => nonPrivateRealtimeSends(sql)).toThrow(/setting storage/u);
+  });
+
+  it('keeps unrelated catalog reads, data and commented setting stores supported', () => {
+    expect(
+      nonPrivateRealtimeSends(`select proname from pg_catalog.pg_proc;
+        select '{x=don''t}'::text[];
+        -- pg_db_role_setting standard_conforming_strings
+        /* proconfig pg_settings /* setconfig */ */
+        select ${call(', true')};`),
+    ).toStrictEqual([]);
+  });
+
   it.each(['plpython3u', 'plpythonu', 'plv8', 'plperl', 'c', 'internal'])(
     'refuses unsupported executable language %s even when its body cannot lex as SQL',
     (language) => {

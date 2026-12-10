@@ -115,6 +115,22 @@ function bodyTokens(body: string): ScanToken[] {
   }
 }
 
+function assertNoStoredSettings(value: string): void {
+  // Array input removes backslash escapes and accepts quoted elements. Check
+  // before lexing: an array or a dynamic fragment need not itself be SQL.
+  const normalised = value.toLowerCase().replaceAll(/[\\"]/gu, '');
+  if (normalised.includes('standard_conforming_strings')) {
+    throw new Error('Realtime guard forbids references to standard_conforming_strings');
+  }
+  if (
+    ['pg_db_role_setting', 'pg_settings', 'proconfig', 'setconfig'].some((name) =>
+      normalised.includes(name),
+    )
+  ) {
+    throw new Error('Realtime guard forbids direct setting storage references');
+  }
+}
+
 function assertSupportedEnvironment(tokens: readonly ScanToken[]): void {
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index];
@@ -128,9 +144,7 @@ function assertSupportedEnvironment(tokens: readonly ScanToken[]): void {
     }
     // Refuse even resets and explicit "on": a file cannot establish the
     // string environment inherited by another migration or dynamic command.
-    if (name.toLowerCase() === 'standard_conforming_strings') {
-      throw new Error('Realtime guard forbids references to standard_conforming_strings');
-    }
+    assertNoStoredSettings(name);
     if (token.tokenType !== languageKeyword) continue;
     const declaration = text(tokens, index + 1, afterEscape(tokens, index + 1));
     const tree = parseSync(`create function f() returns void language ${declaration} as ''`);
@@ -172,8 +186,11 @@ function inspect(input: readonly ScanToken[]): string[] {
  * Unqualified send calls and SQL-like data literals are conservatively checked.
  * Migrations must retain default string rules: references to
  * standard_conforming_strings and LANGUAGE other than sql/plpgsql throw,
- * including in decoded literals. SQL assembled from fragments or obtained at
- * runtime remains a separate review responsibility.
+ * including in decoded literals. Direct setting stores (pg_db_role_setting,
+ * pg_settings, proconfig and setconfig) are refused, including reads and
+ * non-SQL string fragments. These conservative text checks ignore case,
+ * backslashes and double quotes. Computed names, OID-based access, hex-decoded
+ * SQL and SQL obtained at runtime remain a separate review responsibility.
  */
 export function nonPrivateRealtimeSends(sql: string): string[] {
   return inspect(scanSync(sql).tokens);
