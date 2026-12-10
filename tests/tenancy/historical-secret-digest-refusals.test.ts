@@ -23,13 +23,17 @@ async function setup() {
   return w;
 }
 
-test.each(['trigger', 'publication', 'disabled guard'] as const)(
+test.each(['trigger', 'publication', 'disabled guard', 'rule'] as const)(
   'refuses an unexpected %s without changing rows',
   async (kind) => {
     const { db, owner } = await setup();
     if (kind === 'trigger')
       await db.admin.execute(
         'create trigger extra_evidence before update on operations for each row execute function public.refuse_append_only()',
+      );
+    if (kind === 'rule')
+      await db.admin.execute(
+        'create rule extra_copy as on update to operations do also notify secret_digest_fixture',
       );
     if (kind === 'publication')
       await db.admin.execute('create publication secret_digest_copy for table public.operations');
