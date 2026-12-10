@@ -79,6 +79,8 @@ agency | Connections & signal
 agency | Docs
   docs | Docs | @agency:docs | 2493
   ?snippets | Snippets | docs/snippets/ | MP-2-10
+agency | Chat
+  chat | Chat | @agency:chat | 2965
 agency | Settings
   general | General | @agency:settings | MP-2-11
   ?keys | Keys | settings/keys/ | MP-2-10

@@ -29,6 +29,7 @@ import { hubOf } from '../../data/live.ts';
 import { commandOf } from './commands.ts';
 import { useChatCommands, type ChatRun } from './chat-commands.ts';
 import type { Talk } from './outbox.ts';
+import { useChatList } from './chat-list.tsx';
 
 const FOLLOWED = 16;
 
@@ -110,12 +111,13 @@ function useReads(
   grantKey: string,
   setList: (update: (was: Listed) => Listed) => void,
   setHeld: (update: (was: Held) => Held) => void,
+  sharedReload: (() => void) | undefined,
 ): Reads | null {
   const [reads, setReads] = useState<Reads | null>(null);
   useEffect(() => {
     let current = true;
     const asked = new Map<string, number>();
-    const list = newestList(client, setList, () => current);
+    const list = sharedReload ?? newestList(client, setList, () => current);
     const messages = (id: string, left: boolean): void => {
       const generation = (asked.get(id) ?? 0) + 1;
       asked.set(id, generation);
@@ -133,8 +135,8 @@ function useReads(
         });
     };
     setReads({ list, messages });
-    list();
-    const stop = hubOf(client).follow(BOARD, list);
+    if (sharedReload === undefined) list();
+    const stop = sharedReload === undefined ? hubOf(client).follow(BOARD, list) : () => {};
     return () => {
       current = false;
       stop();
@@ -142,7 +144,7 @@ function useReads(
       setList(() => null);
       setHeld(() => ({}));
     };
-  }, [client, grantKey, setList, setHeld]);
+  }, [client, grantKey, setList, setHeld, sharedReload]);
   return reads;
 }
 
@@ -186,9 +188,11 @@ export function useChat(
   grantKey: string,
   say: (because: string | null) => void,
 ): ChatModel {
-  const [list, setList] = useState<Listed>(null);
+  const shared = useChatList();
+  const [ownList, setList] = useState<Listed>(null);
+  const list: Listed = shared === null ? ownList : shared.listed;
   const [held, setHeld] = useState<Held>({});
-  const reads = useReads(client, grantKey, setList, setHeld);
+  const reads = useReads(client, grantKey, setList, setHeld, shared?.reload);
   useMessageReads(reads, list, held);
   useTopics(client, reads, list);
 
