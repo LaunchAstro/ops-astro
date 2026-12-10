@@ -41,6 +41,8 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
     "threads that fetch to the held-address offer, the product's own API",
   'apps/web/src/screens/SignIn.tsx': "threads that fetch to the product's own sign-in route",
   'apps/web/src/screens/Enrol.tsx': "sends a link's token to the product's own enrol route",
+  'apps/web/src/screens/PasswordSet.tsx':
+    "sends a first-password link's token and the new password to the product's own password route",
   'apps/web/src/screens/Legal.tsx':
     "threads the open route's fetch to the product's own public legal read; it calls nothing",
   'apps/web/src/session/sign-in-route.ts':
