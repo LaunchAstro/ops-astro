@@ -37,7 +37,7 @@ async function switchingDiscardsDraft(): Promise<void> {
   await view.type(`#contact-${RUTH}-name`, 'Discard me');
   await view.click(`[data-contact-chip="${LEE}"]`);
   expect(view.all('[data-contact]')).toHaveLength(1);
-  expect(view.find('#contact-' + RUTH + '-name')).toBeNull();
+  expect(view.find(`#contact-${RUTH}-name`)).toBeNull();
   await view.click(`[data-contact-chip="${RUTH}"]`);
   expect(view.text()).not.toContain('Discard me');
   expect(sent).toEqual([]);
