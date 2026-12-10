@@ -20,7 +20,7 @@ export interface EditorControl {
 
 export function editorOf(mounted: Mounted): EditorControl {
   // Tiptap deliberately exposes the actual editor on its DOM node for tests.
-  const element = mounted.find('[contenteditable="true"]') as
+  const element = mounted.find('[role="textbox"][contenteditable]') as
     (HTMLElement & { editor: EditorControl }) | null;
   if (element === null) throw new Error('The real editable document did not mount.');
   return element.editor;
