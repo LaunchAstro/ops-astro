@@ -4265,7 +4265,9 @@ state: 'ended', endingIds, grantsRevoked }`; the person's next request is
 - `client_login.get` takes `{ clientId }` and answers `{ login: { clientId,
 state, personId, name, expiresAt } }`, `state` one of `none`, `pending` (with
   when it lapses) or `active`; never an address or a link. A person with a
-  login is not in the client's contacts list, so this names them.
+  live login is not in the client's contacts list, so this names them; once
+  their login is revoked they are listed again, and can be invited again
+  under an address no login holds.
 - The link is accepted on the enrolment page (`POST /api/enrol`), which
   answers `{ accepted: true, for: 'client' }` for a client's invitation. The
   team's `invitation.resend` and `invitation.revoke` answer `NOT_FOUND` for a
@@ -4288,8 +4290,8 @@ business-wide `access:manage` of a person who can sign in is
 `ACCESS_LAST_MANAGER` 409.
 
 From the commit the person's next call is `AUTH_ACCESS_ENDED` 403 (a login
-this business ended; a login it never knew stays `AUTH_NO_MEMBERSHIP`), whatever
-the sign-in provider has done. Each ending owes the provider two steps, never
+this business ended, whatever its person is given later; a login it never knew
+stays `AUTH_NO_MEMBERSHIP`), whatever the sign-in provider has done. Each ending owes the provider two steps, never
 taken inside the act's transaction: end every session of the login, then deactivate
 the login. Both are a 100-year ban through GoTrue's admin API
 (`PUT /admin/users/<id>`), each done once the ban holds: GoTrue has no admin
