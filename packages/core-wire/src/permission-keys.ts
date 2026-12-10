@@ -11,7 +11,8 @@
 // `questionnaire:write` is not grantable here: a client login's acceptance
 // issues it at that client alone (#2723), so no teammate is ever given it.
 // `questionnaire:manage` moves a client's answers to a later questionnaire
-// release and imports them: a person's, never an agent's.
+// release and copies the voice app's answers onto clients: a person's, never
+// an agent's.
 // A key added to the catalogue is added here in the same change.
 //
 // Three keys are self-scoped, so they are never granted. Every signed-in person

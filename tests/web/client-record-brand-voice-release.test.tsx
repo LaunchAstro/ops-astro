@@ -37,6 +37,7 @@ async function drawn(version: string, answers: Record<string, unknown>): Promise
     revision: 1,
     answers: answers as never,
     earlier: [],
+    unmapped: [],
   });
   const client = { read: () => Promise.resolve({ ok: true, value: answer }) };
   const page = await mount(

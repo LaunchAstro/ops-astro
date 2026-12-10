@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The section pairs the acceptance administrator holds, spread into `ADMIN_EXTRA_PAIRS`
+// The section and copy pairs the acceptance administrator holds, spread into `ADMIN_EXTRA_PAIRS`
 // (`cast.ts`, at its line cap), one each, as the seed's admin holds them.
 
 import type { Action } from '../../packages/core-records/src/index.ts';

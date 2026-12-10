@@ -77,7 +77,11 @@ async function voiceReadyClient(context: BodyContext): Promise<string> {
  */
 async function questionnaireBody(
   name:
-    'questionnaire.get' | 'questionnaire.answer' | 'questionnaire.submit' | 'questionnaire.upgrade',
+    | 'questionnaire.get'
+    | 'questionnaire.answer'
+    | 'questionnaire.submit'
+    | 'questionnaire.upgrade'
+    | 'questionnaire.import',
   context: BodyContext,
 ): Promise<Record<string, unknown>> {
   if (name === 'questionnaire.submit') return { clientId: await voiceReadyClient(context) };
@@ -85,6 +89,18 @@ async function questionnaireBody(
     return { clientId: await voiceReadyClient(context), toVersion: laterVoiceRelease() };
   const clientId = await newClient(context);
   if (name === 'questionnaire.get') return { clientId };
+  // A fresh client's voice app space copied onto it.
+  if (name === 'questionnaire.import') {
+    return {
+      clientId,
+      spaceCode: 'space-matrix',
+      version: VOICE_V5.version,
+      answers: { q_9b3091711feb: { main: 'Made-up Matrix Co', followup: '', note: '' } },
+      submittedAt: null,
+      referenceCount: 0,
+      apply: true,
+    };
+  }
   return {
     clientId,
     version: VOICE_V5.version,
@@ -165,6 +181,7 @@ export async function onboardingBody(
     case 'questionnaire.answer':
     case 'questionnaire.submit':
     case 'questionnaire.upgrade':
+    case 'questionnaire.import':
       return { body: await questionnaireBody(name, context) };
     case 'onboarding.step_result':
       return {

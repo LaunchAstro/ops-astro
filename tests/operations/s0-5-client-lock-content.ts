@@ -41,6 +41,7 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'client_login.invite': "a client's login invited, not a task",
   'client_login.resend': "a client's login invitation sent again, not a task",
   'client_login.revoke': "a client's login ended, not a task",
+  'questionnaire.import': "a client's brand voice answers copied from the voice app, not a task",
   'secret.set': 'a key held for a client or the business, not a task (C31)',
   // MP-14-10a: a client's standing mandates and graduation rows, not a task.
   'mandate.file': "a client's standing mandate, not a task",

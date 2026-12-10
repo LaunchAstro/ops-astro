@@ -38,6 +38,7 @@ import {
 } from './client.ts';
 import { handoffOf } from '../../packages/core-wire/src/index.ts';
 import { DEFAULT_WEB, handOff, handoffHelp } from './handoff.ts';
+import { importVoiceExport, VoiceExportUnreadable } from './voice-import.ts';
 import {
   createVerbCli,
   operationBody as body,
@@ -83,8 +84,18 @@ interface Parsed {
 }
 
 /** Flags that take a value; every other `--name` is a switch. */
-const VALUED = new Set(['json', 'body-file', 'business', 'api', 'email', 'gotrue', 'web', 'env']);
-const SWITCHES = new Set(['help', 'agent', 'second-factor']);
+const VALUED = new Set([
+  'json',
+  'body-file',
+  'business',
+  'api',
+  'email',
+  'gotrue',
+  'web',
+  'env',
+  'file',
+]);
+const SWITCHES = new Set(['help', 'agent', 'second-factor', 'apply']);
 
 const REPLAY = 'send it again with this operationId to replay';
 
@@ -211,6 +222,8 @@ const HELP = [
   '       ops-astro login --email <address> --second-factor   (then the authenticator',
   '         code: the next stdin line, or a hidden prompt)',
   '       ops-astro logout [--business <key>]   (ends the session at the server too)',
+  '       ops-astro questionnaire.import --file <voice export> [--apply]   (each space sent',
+  '         once; a dry run that writes no client data unless --apply; prints the receipt)',
   '       (from a checkout without the link, pnpm cli in place of ops-astro)',
   '',
   'environment: OPS_ASTRO_ENV, OPS_ASTRO_API_URL, OPS_ASTRO_BUSINESS, OPS_ASTRO_TOKEN, OPS_ASTRO_TOKEN_FILE,',
@@ -478,6 +491,41 @@ async function verbLine(argv: readonly string[], env: Environment, io: Shown): P
   return answer.exit;
 }
 
+/**
+ * `questionnaire.import --file`: the voice app's export read (never written) and each space sent
+ * once (`voice-import.ts`). The receipt goes to stdout; the file's own text never does.
+ */
+async function importFile(
+  parsed: Parsed,
+  env: Environment,
+  io: Shown,
+  file: string,
+): Promise<number> {
+  const agent = parsed.flags['agent'] === true || env['OPS_ASTRO_AGENT'] === '1';
+  const connection = connectionOf(parsed.flags, env);
+  const businessKey = businessOf(parsed.flags, env);
+  const { credential, delegation } = credentialsOf(connection, env, agent, io);
+  const cli = createCli({
+    businessKey: encodeURIComponent(businessKey),
+    credential,
+    entry: agent ? 'agent' : 'person',
+    ...(delegation === undefined ? {} : { delegation }),
+    transport: httpTransport(connection.api),
+  });
+  try {
+    const { exit, receipt } = await importVoiceExport(
+      cli.run,
+      file,
+      parsed.flags['apply'] === true,
+    );
+    io.out(JSON.stringify(receipt));
+    return exit;
+  } catch (cause) {
+    if (!(cause instanceof VoiceExportUnreadable)) throw cause;
+    throw new UsageError(cause.message);
+  }
+}
+
 // eslint-disable-next-line max-lines-per-function, max-statements -- one entry, read top to bottom
 export async function main(argv: readonly string[], env: Environment, given: Io): Promise<number> {
   const io = scrubbed(given);
@@ -533,6 +581,21 @@ export async function main(argv: readonly string[], env: Environment, given: Io)
       const handed = handOff(handoff, body(parsed.flags), web);
       io.out(handed.line);
       return handed.exit;
+    }
+    const exportPath = text(parsed.flags, 'file');
+    if (
+      (exportPath !== undefined || parsed.flags['apply'] === true) &&
+      verb !== 'questionnaire.import'
+    ) {
+      throw new UsageError("--file and --apply are questionnaire.import's");
+    }
+    if (verb === 'questionnaire.import' && exportPath !== undefined) {
+      return await importFile(parsed, env, io, exportPath);
+    }
+    if (verb === 'questionnaire.import' && parsed.flags['apply'] === true) {
+      throw new UsageError(
+        '--apply goes with --file; one space sent with --json carries apply itself',
+      );
     }
     if (!accepts(verb)) {
       // Answered here, before any configuration is read or any request sent.

@@ -113,6 +113,9 @@
 // `clientId` (the invite its contact in `contactRecordId` too), which no agent reaches, each to
 // `clientLoginAct` with its request, and the `client_login.get` read. One row each where every
 // write, every untargeted one or every operation with no expected revision is listed.
+// The twenty-eighth is the copy of the voice app's answers: `questionnaire.import`, an
+// untargeted, audited write under `questionnaire:manage` naming the client in `clientId`, which
+// no agent reaches, to `importQuestionnaire` with its request.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -440,6 +443,10 @@ vi.mock('../../packages/core-commands/src/commands/client-login.ts', async (orig
   ...(await original<object>()),
   clientLoginAct: recorder('clientLoginAct'),
 }));
+vi.mock('../../packages/core-commands/src/commands/questionnaire-import.ts', async (original) => ({
+  ...(await original<object>()),
+  importQuestionnaire: recorder('importQuestionnaire'),
+}));
 vi.mock('../../packages/core-commands/src/commands/access-end.ts', async (original) => ({
   ...(await original<object>()),
   endAccessOnSettings: recorder('endAccessOnSettings'),
@@ -652,6 +659,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'client_login.invite': ['clientId', 'contactRecordId'],
   'client_login.resend': ['clientId'],
   'client_login.revoke': ['clientId'],
+  'questionnaire.import': ['clientId'],
   'conversation.message': ['conversationId'],
   'conversation.archive': ['conversationId'],
   'conversation.rename': ['conversationId'],
@@ -881,6 +889,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'privacy.set_overseas_service',
   'questionnaire.answer',
   'questionnaire.get',
+  'questionnaire.import',
   'questionnaire.submit',
   'questionnaire.upgrade',
   'record.create',
@@ -1210,6 +1219,16 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'client_login.invite', operationId: 'op', clientId: 'c', contactRecordId: 'p' },
   { command: 'client_login.resend', operationId: 'op', clientId: 'c' },
   { command: 'client_login.revoke', operationId: 'op', clientId: 'c' },
+  {
+    command: 'questionnaire.import',
+    operationId: 'op',
+    clientId: 'c',
+    spaceCode: 's-import',
+    version: 'v-import',
+    answers: {},
+    submittedAt: null,
+    referenceCount: 0,
+  },
   {
     command: 'client.set_privacy',
     operationId: 'op',
@@ -1583,6 +1602,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'client_login.invite': ['clientLoginAct', 'request'],
   'client_login.resend': ['clientLoginAct', 'request'],
   'client_login.revoke': ['clientLoginAct', 'request'],
+  'questionnaire.import': ['importQuestionnaire', 'request'],
   'access.grant': ['grantOnAccess', 'request'],
   'access.grant_preset': ['grantPresetOnAccess', 'request'],
   'access.revoke': ['revokeGrantOnAccess', 'grant'],

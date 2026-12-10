@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // A client's own writes (C60 privacy, #2316 site, #2209 archive, #2642 facts, #2644 contact
-// links, #2646 service links, #2643 Xero id, #2715 brand voice answers, #2716 their submit, and the move to a later release),
+// links, #2646 service links, #2643 Xero id, #2715 brand voice answers, #2716 their submit, the move
+// to a later release, and the voice app's answers copied),
 // spread into `handlers.ts`'s table, which is at its line cap.
 
 import type { Handler } from './handler-types.ts';
@@ -16,6 +17,7 @@ import { answerQuestionnaire } from './questionnaire-answer.ts';
 import { submitQuestionnaire } from './questionnaire-submit.ts';
 import { upgradeQuestionnaire } from './questionnaire-upgrade.ts';
 import { clientLoginAct } from './client-login.ts';
+import { importQuestionnaire } from './questionnaire-import.ts';
 
 export const CLIENT_HANDLERS: {
   readonly [
@@ -35,6 +37,7 @@ export const CLIENT_HANDLERS: {
       | 'client_login.invite'
       | 'client_login.resend'
       | 'client_login.revoke'
+      | 'questionnaire.import'
   ]: Handler<K>;
 } = {
   'client.set_privacy': setClientPrivacy,
@@ -52,4 +55,5 @@ export const CLIENT_HANDLERS: {
   'client_login.invite': clientLoginAct,
   'client_login.resend': clientLoginAct,
   'client_login.revoke': clientLoginAct,
+  'questionnaire.import': importQuestionnaire,
 };

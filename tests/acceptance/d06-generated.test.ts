@@ -16,6 +16,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { SYSTEM_OWNED_FIELDS } from '../../packages/core-commands/src/commands/prepare.ts';
+import { UNKEPT_ATTEMPTS } from '../../packages/core-commands/src/commands/payload.ts';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { grantTo } from '../commands/fixture.ts';
 import {
@@ -149,8 +150,8 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
     const attempt = declarationFor(cell.operation).kind !== 'read';
     expectUnchanged(before, after, audit, { operation: cell.operation, code, attempt });
     if (inject(body, value)[cell.key] !== undefined) {
-      // secret.set's body carries the value, so its refusals keep no attempted values.
-      const kept = cell.operation === 'secret.set' ? null : { [cell.key]: value };
+      // A secret and a voice app copy keep no attempted values in their refusals.
+      const kept = UNKEPT_ATTEMPTS.has(cell.operation) ? null : { [cell.key]: value };
       expect(audit['attempted']).toStrictEqual(kept);
     }
 

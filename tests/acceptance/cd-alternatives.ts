@@ -157,6 +157,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'client_login.resend': ['clientId', 'control'],
   'client_login.revoke': ['clientId', 'control'],
   'client_login.get': ['clientId', 'control'],
+  // The voice app's answers copied onto a client of this business.
+  'questionnaire.import': ['clientId', 'control'],
   'task.duplicate': ['recordId', 'duplicate'],
   'inbox.seen': ['itemId', 'control'],
   // C33: a version and an activation, and a definition to release on.

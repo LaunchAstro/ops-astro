@@ -2004,6 +2004,7 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `record.unlink`                            | `recordUnlink` (`commands/service-handlers.ts`)                                           | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.set_main_contact`                  | `recordSetMainContact` (`commands/contact-handlers.ts`)                                   | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `questionnaire.answer`                     | `answerQuestionnaire` (`commands/questionnaire-answer.ts`)                                | refused `DELEGATION_EXCLUDES_OPERATION`: a client person's only, never an agent's                                                                                                      |
+| `questionnaire.import`                     | `importQuestionnaire` (`commands/questionnaire-import.ts`)                                | refused `DELEGATION_EXCLUDES_OPERATION`: a person's under `questionnaire:manage`, never an agent's                                                                                     |
 | `onboarding.start`                         | `startOnboarding` (`commands/onboarding.ts`)                                              | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `onboarding.step_result`                   | `recordStepResult` (`commands/onboarding.ts`)                                             | served under a live delegation on the step's task (the row's `serve`, `writeStepResult`)                                                                                               |
 | `task.reparent`                            | `reparentTask` (`commands/tasks-place.ts`)                                                | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
@@ -4115,7 +4116,9 @@ version)` and classed `client-data`, so the first-client gate stands in
 - `questionnaire.get` also answers `submissions`, newest first: `{
 submissionId, version, submittedBy, submittedAt }` per submit, the actor who
   submitted and the instant. Each carries the snapshot as `answers` only when
-  the body sends `snapshots: true`.
+  the body sends `snapshots: true`. A submission copied from the voice app
+  says so: `copiedFrom: "voice_app"` with `copiedAt`, the instant it was
+  copied, and `submittedAt` the voice app's own time; any other has both null.
 - `questionnaire.get` with `history: true` also answers `history`: for each
   held answer, by question code, its earlier values newest first, each `{
 from, to, by, byKind, at }` (the person's name, or null for an agent or the
@@ -4154,6 +4157,79 @@ notCarried }`, the counts of answers moved and left behind, never an answer.
 - `questionnaire.get` also answers `earlier`, latest first: `{ version,
 recordId, answers }` for each release the client's answers were moved on from,
   as they stood when moved.
+- `questionnaire.get` also answers `unmapped`: the copied voice app answers
+  with no question here, read only, empty for none.
+
+### The voice app's export
+
+`questionnaire.import` copies the voice app's answers onto Ops Astro clients,
+one voice space at a time. The command line reads the voice app's operator
+export and sends each space as one call:
+
+```sh
+ops-astro questionnaire.import --file <export.json>            # a dry run
+ops-astro questionnaire.import --file <export.json> --apply    # the copy
+```
+
+The file is opened read only and never written, and nothing here reads or
+writes the voice app's database or storage: every voice answer stays there,
+untouched, until Nathan says otherwise. The export is one JSON object:
+
+```json
+{
+  "format": "ops-astro-voice-export-1",
+  "exportedAt": "2026-12-01T00:00:00.000Z",
+  "spaces": [
+    {
+      "clientId": "<the Ops Astro client's id>",
+      "spaceCode": "<the voice space's code>",
+      "version": "voice-2026-08-14-v4",
+      "answers": { "<v5 question code>": { "main": "", "followup": "", "note": "" } },
+      "unmapped": [{ "code": "<old code>", "question": "<its text>", "answer": "<the answer>" }],
+      "submittedAt": "2026-10-30T03:04:05.000Z",
+      "referenceCount": 2
+    }
+  ]
+}
+```
+
+- `version` is the voice questionnaire the space was answered on; `answers`
+  are already keyed by v5 question code, mapped by the voice app's own upgrade
+  mapping. Answers with no v5 question go in `unmapped` with their old code,
+  question and answer as text (at most 500). `submittedAt` is the space's
+  latest submission in the voice app, or null for none. `referenceCount` is
+  the space's reference file count, kept as a cross-check for the file copy.
+- Each call takes one space plus `operationId` and `apply`, and runs in its own
+  transaction. Without `apply: true` it is a dry run: every check below runs
+  and no client data is written; like every call it adds its one audit event
+  and its operation record, which name no answer. With it, the client's brand voice record is made,
+  the answers are written (each change kept in `record_field_changes`), the
+  unmapped answers are kept read only on the record (`voice_app_unmapped`,
+  owned by this command alone), and, when `submittedAt` is set, one submission
+  is written at that time marked `copiedFrom: "voice_app"`.
+- It is `questionnaire:manage` asked business-wide: the owner's and
+  administrators', never a teammate's without it, a client person's or an
+  agent's (`DELEGATION_EXCLUDES_OPERATION`). Classed `client-data`, so the
+  first-client gate stands in front of it, a dry run included.
+- A client of another business and an id naming nothing are `NOT_FOUND` 404,
+  alike; an archived client is `CLIENT_ARCHIVED` 409; a client that already
+  has brand voice answers here, given or copied, is `VOICE_ALREADY_ANSWERED`
+  409, so a copy never overwrites and a second run copies nothing. An answer
+  its question cannot take is `VOICE_ANSWER_REFUSED` 422 naming the question,
+  and nothing is written for that space; an answer keyed by a code that names
+  no question is the same refusal naming `answers`, never the code. A malformed
+  field is
+  `FIELD_VALUE_INVALID` 422 naming it. No refusal repeats a value sent.
+- It answers `{ clientId, spaceCode, version, applied, answers, unmapped,
+submission, referenceCount }`: counts, never an answer.
+- The command line sends only the space's fields named above, so no other
+  field of the file reaches the server or its audit. It prints one receipt:
+  `{ applied, copied, skipped, totals }`,
+  each copied space with its counts and each skipped one with the refusal's
+  code and fixes. It exits 0 when no space was skipped, 1 when any was refused,
+  3 when the server did not answer and 4 on a fault; a file it cannot read is
+  2, named by its fault alone. Running it on production is a switch-on step on
+  Nathan's go, after the first-client gate.
 
 ### A client's login (C39-C)
 

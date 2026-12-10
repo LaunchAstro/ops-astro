@@ -12,6 +12,15 @@ import type { UncheckedRequest } from './requests.ts';
 export const SEALED_BODIES: ReadonlySet<string> = new Set(['secret.set']);
 
 /**
+ * A command whose refused audit row keeps no attempted value: a sealed body, and a voice app
+ * copy, whose every field may hold a client's answer text. Its digest is as any other body's.
+ */
+export const UNKEPT_ATTEMPTS: ReadonlySet<string> = new Set([
+  ...SEALED_BODIES,
+  'questionnaire.import',
+]);
+
+/**
  * The part of a request the register compares, which is everything except the
  * identity itself. Two requests differing only in their `operation_id` are two
  * attempts, not a conflict; two differing anywhere else under one identity are

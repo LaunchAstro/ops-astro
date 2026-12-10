@@ -661,6 +661,19 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
         ['client_login.resend', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         ['client_login.revoke', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         ['client_login.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
+        // Bravo's client named in an alpha copy of the voice app's answers.
+        [
+          'questionnaire.import',
+          pair('clientId', f.clientId, (clientId) => ({
+            clientId,
+            spaceCode: 'space-probe',
+            version: 'voice-2026-10-22-v5',
+            answers: { q_9b3091711feb: { main: 'A copy never made', followup: '', note: '' } },
+            submittedAt: null,
+            referenceCount: 0,
+            apply: true,
+          })),
+        ],
         ...automationCells(f),
       );
       // AW-05's answers name the task and the run on it. Bravo's run is the

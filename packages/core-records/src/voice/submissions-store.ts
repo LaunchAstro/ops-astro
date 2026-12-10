@@ -110,6 +110,9 @@ export interface VoiceSubmissionRead {
   readonly version: string;
   readonly submittedBy: string;
   readonly submittedAt: string;
+  /** Where a copied submission came from (`voice_app`), and when it was copied; else null. */
+  readonly copiedFrom: string | null;
+  readonly copiedAt: string | null;
   readonly answers?: VoiceAnswers;
 }
 
@@ -124,10 +127,14 @@ export async function listVoiceSubmissions(
     readonly version: string;
     readonly actor: string;
     readonly at: string;
+    readonly copied_from: string | null;
+    readonly copied_at: string | null;
     readonly answers: VoiceAnswers | null;
   }>(
     `select s.id::text as id, s.version, s.submitted_by_actor_id::text as actor,
             to_char(s.submitted_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at,
+            s.copied_from,
+            to_char(s.copied_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as copied_at,
             case when $3 then s.answers end as answers
        from public.questionnaire_submissions s
       where s.business_id = $1 and s.client_id = $2::uuid
@@ -140,6 +147,8 @@ export async function listVoiceSubmissions(
       version: row.version,
       submittedBy: row.actor,
       submittedAt: row.at,
+      copiedFrom: row.copied_from,
+      copiedAt: row.copied_at,
     };
     return withAnswers ? Object.assign(listed, { answers: row.answers ?? {} }) : listed;
   });

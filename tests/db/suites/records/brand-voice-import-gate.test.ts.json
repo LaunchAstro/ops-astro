@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The voice answer copy behind the first-client gate: questionnaire.import is classed client-data, and with the gate shut on a real-data installation a dry run and an apply are each refused GATE_SHUT and nothing is written."
+}

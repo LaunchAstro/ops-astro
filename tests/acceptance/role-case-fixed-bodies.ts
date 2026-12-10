@@ -107,6 +107,15 @@ const clientLoginOperands = (name: CommandName): Body =>
     ? { clientId: randomUUID(), contactRecordId: randomUUID() }
     : { clientId: randomUUID() };
 
+/** A well-formed voice app space with no client named: the copy's probe body. */
+const IMPORT_PROBE = {
+  spaceCode: 'space-probe',
+  version: 'voice-2026-10-22-v5',
+  answers: { q_9b3091711feb: { main: 'A probe', followup: '', note: '' } },
+  submittedAt: null,
+  referenceCount: 0,
+} as const;
+
 /**
  * The operands the probe body (`role-case-harness.ts`) adds beyond its record
  * and revision, so a refusal it measures is authority's and not the body's.
@@ -125,6 +134,7 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
   if (name.startsWith('client_login.')) return clientLoginOperands(name);
+  if (name === 'questionnaire.import') return { clientId: randomUUID(), ...IMPORT_PROBE };
   if (name === 'questionnaire.answer') {
     return {
       clientId: randomUUID(),

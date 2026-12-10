@@ -35,6 +35,17 @@ export const CLIENT_OPERANDS = {
   'questionnaire.submit': { clientId: 'id' },
   // The client's answers moved to a later release, named by its version.
   'questionnaire.upgrade': { clientId: 'id', toVersion: 'any' },
+  // One space of the voice app's export; its shape is checked by the handler, the rest by the store.
+  'questionnaire.import': {
+    clientId: 'id',
+    spaceCode: 'any',
+    version: 'any',
+    answers: 'any',
+    unmapped: 'any?',
+    submittedAt: 'any',
+    referenceCount: 'any',
+    apply: 'flag?',
+  },
   'client.set_privacy': {
     clientId: 'id',
     modelEgress: 'any',
