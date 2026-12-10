@@ -7,6 +7,7 @@ import { mount } from '../surfaces/mount.tsx';
 it('draws the allowed prose with headings one level below the page title', async () => {
   const mounted = await mount(
     <RichTextView
+      audience="team"
       source={
         '# Plan\n\n**Bold** *italic* ++underline++ `code`\nnext\n\n> Quote\n\n- First\n- Second\n\n1. One\n2. Two'
       }
@@ -26,8 +27,8 @@ it('draws the allowed prose with headings one level below the page title', async
 it('keeps allowed external links isolated and hides internal addresses from clients', async () => {
   const source =
     '[Site](https://example.com) [Email](mailto:hello@example.com) [Private](/b/other/tasks/task-1)';
-  const team = await mount(<RichTextView source={source} />);
-  const client = await mount(<RichTextView source={source} audience="client" />);
+  const team = await mount(<RichTextView audience="team" source={source} />);
+  const client = await mount(<RichTextView audience="client" source={source} />);
   try {
     expect(team.all('a')).toHaveLength(3);
     expect(team.all('a')[0]?.getAttribute('rel')).toBe('noopener noreferrer nofollow');
@@ -50,11 +51,11 @@ it.each([
   '[x](//evil.example)',
   '<iframe src="https://example.com"></iframe>',
 ])('renders hostile source as inert words: %s', async (source) => {
-  const mounted = await mount(<RichTextView source={source} />);
+  const mounted = await mount(<RichTextView audience="team" source={source} />);
   try {
     expect(mounted.all('script,img,iframe,style')).toHaveLength(0);
     for (const element of mounted.all('*')) {
-      expect([...element.attributes].filter((attr) => /^on/i.test(attr.name))).toHaveLength(0);
+      expect([...element.attributes].filter((attr) => /^on/iu.test(attr.name))).toHaveLength(0);
     }
     expect(mounted.all('a')).toHaveLength(0);
     expect(mounted.host.textContent).not.toBe('');
