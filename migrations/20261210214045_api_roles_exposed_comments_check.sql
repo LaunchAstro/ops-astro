@@ -16,8 +16,8 @@ declare
   declaration pg_catalog.text;
   token pg_catalog.text;
   identifiers pg_catalog.text[];
-  quoted pg_catalog.boolean;
-  i pg_catalog.integer;
+  quoted pg_catalog.bool;
+  i pg_catalog.int4;
   ch pg_catalog.text;
   hit pg_catalog.text;
 begin
@@ -28,7 +28,7 @@ begin
     for declaration in
       select current_setting('pgrst.db_schemas',true)
       union select caller_path
-      union select boot_val from pg_settings where name='search_path'
+      union select boot_val from pg_show_all_settings() where name='search_path'
       union select substring(v from position('=' in v)+1)
         from pg_db_role_setting s cross join lateral unnest(s.setconfig) v
        where s.setdatabase in (0,(select oid from pg_database where datname=current_database()))
