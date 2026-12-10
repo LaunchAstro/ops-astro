@@ -83,7 +83,14 @@ describe.skipIf(serverUrl === undefined)('client tag vocabulary under concurrent
     let linking: ReturnType<typeof send> | undefined;
     try {
       await waiterOf(harness.world.db, chain);
+      const [deletingBackend] = await harness.world.db.admin.execute<{ readonly pid: number }>(
+        `select pid from pg_stat_activity where datname = current_database()
+          and $1::int = any(pg_blocking_pids(pid))`,
+        [chain.pid],
+      );
+      if (deletingBackend === undefined) throw new Error('delete backend was not waiting');
       linking = send(TAG.link(b.id, tag));
+      await waiterOf(harness.world.db, { pid: deletingBackend.pid, letGo: chain.letGo });
     } finally {
       await chain.letGo();
     }

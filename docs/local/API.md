@@ -4076,7 +4076,9 @@ client tag for a task.
 
 - `record.create` with `{ operationId, type: 'client_tag', clientRecordId,
 fields: { name } }` adds the business's tag of that name to the client,
-  making it first when the business has none of that name in any letter case.
+  making it first when the business has none of that name in any letter case
+  only for a person holding business-wide `record:write`. A client-scoped person
+  or agent may select an existing name; a new name is `SCOPE_NOT_GRANTED`.
   It is asked at the client, as a contact is, and an agent's under its
   delegation. The name is 1 to 40 characters, trimmed, on one line; anything
   else is `FIELD_VALUE_INVALID` naming `fields`. It answers `{ recordId,
@@ -4099,12 +4101,22 @@ delegation or standing credential) make no tag. Each change is audited
 against the client. `record.get` of a client answers `tags`, `{ recordId,
 name }` by name.
 
-`client_tag.list` takes `{}` and answers `{ tags }`, the business's client
-tags as `{ recordId, name }` by name: the list a client's tag box offers as a
+`client_tag.list` takes `{}` and answers `{ tags, canManage }`, the business's client
+tags as `{ recordId, name, revision }` by name: the list a client's tag box offers as a
 teammate types, this business's alone. It is read as `service.list` is: a team
 member whose grants can reach a client reads it; a caller holding none is
 refused `SCOPE_NOT_GRANTED`, a client login `NOT_FOUND`, and an agent never
 reads it.
+
+`canManage` is true only for a person with business-wide `record:write`.
+`client_tag.rename` takes `{ operationId, tagRecordId, name, expectedRevision }`;
+`client_tag.delete` takes `{ operationId, tagRecordId, expectedRevision }`.
+Both require that authority. Rename keeps assignments and rejects another live
+tag's name in any letter case. Delete removes all assignments and soft-deletes
+the tag. Both compare the list's revision (`VERSION_STALE` on a mismatch) and
+return `{ tagRecordId, oldRevision, newRevision, clientRecordIds }` as detail.
+The tag and affected clients receive audit events without the name. A link
+waiting behind deletion rechecks that the tag is live before it can be added.
 
 ### A client's Xero contact (#2643)
 
