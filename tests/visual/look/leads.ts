@@ -24,6 +24,7 @@ export const LEADS: LookScreen = {
       'font-weight',
       'box.height',
       'color',
+      'background-color',
     ]),
     probe('head', '.cbd__th', '.leads__head', [
       'font-family',
@@ -35,6 +36,9 @@ export const LEADS: LookScreen = {
       'box.height',
     ]),
     probe('row', '.cbd tbody tr', '.leads__table tbody tr', ['box.height', 'cursor']),
+    probe('stripe', '.cbd tbody tr:nth-child(even)', '.leads__table tbody tr:nth-child(even)', [
+      'background-color',
+    ]),
     probe('tile', '.cbd__av', '.leads__initials', [
       'box.width',
       'box.height',
@@ -43,6 +47,7 @@ export const LEADS: LookScreen = {
       'font-weight',
       'color',
       'border-top-color',
+      'background-color',
     ]),
     probe('name', '.cbd__nm', '.leads__name', ['font-family', 'font-size', 'font-weight', 'color']),
     probe('age', '.cbd__quiet:not(.is-stale)', '.leads__age:not(.is-stale)', [
