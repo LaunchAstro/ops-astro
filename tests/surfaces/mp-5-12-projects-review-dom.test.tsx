@@ -141,29 +141,29 @@ describe('MP-5-12 category chips are flagged by an unanswered client signal or o
     expect(board.text()).toContain('No task matches that.');
   });
 
-  it('uses the reference icon for each service', async () => {
-    const board = await open();
-    expect(
-      board.all('.cbd__preset--cat .cbd__presi').map((icon) => icon.getAttribute('data-icon')),
-    ).toStrictEqual([
-      'folder',
-      'palette',
-      'document',
-      'code-simple',
-      'megaphone',
-      'stats',
-      'search',
-      'video-camera-alt',
-      'browser',
-    ]);
-    expect(board.all('.cbd__preset--cat svg')).toHaveLength(9);
-  });
-
   it('pressing a chip narrows to the category', async () => {
     const board = await open();
     await board.click('.cbd__preset--cat[data-preset="cat-seo"]');
     expect(drawn(board)).toStrictEqual(['m1', 'a2']);
   });
+});
+
+it('uses the reference icon for each service', async () => {
+  const board = await open();
+  expect(
+    board.all('.cbd__preset--cat .cbd__presi').map((icon) => (icon as HTMLElement).dataset['icon']),
+  ).toStrictEqual([
+    'folder',
+    'palette',
+    'document',
+    'code-simple',
+    'megaphone',
+    'stats',
+    'search',
+    'video-camera-alt',
+    'browser',
+  ]);
+  expect(board.all('.cbd__preset--cat svg')).toHaveLength(9);
 });
 
 describe('MP-5-12 Review mode drops assignee filters', () => {

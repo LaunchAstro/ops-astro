@@ -4,8 +4,8 @@
 // mode, pure. The viewer preset narrows to the signed-in person's own tasks,
 // one click away (off at load, #2347); the nine categories are always
 // offered, flagged (never counted) when a client or a mention waits there.
-// The Review mode counts rows waiting on the viewer's decision, and opening it drops every assignee filter (P-10,
-// `gateRule`). Synthetic rows only.
+// The Review mode counts rows waiting on the viewer's decision, and opening
+// it drops every assignee filter (P-10, `gateRule`). Synthetic rows only.
 
 import { describe, expect, it } from 'vitest';
 import { initialMachine, reduceBoard } from '../../packages/ui/src/board/machine.ts';

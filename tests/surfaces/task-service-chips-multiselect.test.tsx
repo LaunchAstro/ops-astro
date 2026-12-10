@@ -29,7 +29,7 @@ const task = (id: string, category: string | null): ProjectRow => ({
 const ROWS = [task('seo', 'SEO'), task('brand', 'Branding'), task('bare', null)];
 const chip = (id: string) => `[data-preset="cat-${id}"]`;
 const drawn = (view: Mounted) =>
-  view.all('tbody tr[data-row]').map((row) => row.getAttribute('data-row'));
+  view.all('tbody tr[data-row]').map((row) => (row as HTMLElement).dataset['row']);
 const selected = (view: Mounted) =>
   view.all('.cbd__preset--cat[aria-pressed="true"]').map((row) => row.getAttribute('aria-label'));
 
