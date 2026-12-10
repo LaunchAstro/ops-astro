@@ -443,6 +443,9 @@ describe('product source holds what the product uses', () => {
 
 describe('product source holds what the product uses', () => {
   it('counts re-exports, type imports and nested dynamic imports in source order', () => {
+    expect(
+      importsOf('apps/a/main.ts', "declare global { import { A } from './global.ts'; }", new Map()),
+    ).toEqual(['apps/a/global.ts']);
     const source = [
       "export { a, b } from './exports.ts';",
       "import type { A } from './types.ts';",
