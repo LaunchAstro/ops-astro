@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A Docs folder for each client (#2930): docs.create_folder with a clientId makes the client's folder once and reuses it after, one per client even when two first opens race; its pages show in docs.tree under the client by name; the business's own folders answer as before; a client's folder is neither renamed nor moved; a client of another business or a made-up one is NOT_FOUND and writes nothing."
+}

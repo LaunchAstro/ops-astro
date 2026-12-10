@@ -116,6 +116,8 @@
 // The twenty-eighth is the copy of the voice app's answers: `questionnaire.import`, an
 // untargeted, audited write under `questionnaire:manage` naming the client in `clientId`, which
 // no agent reaches, to `importQuestionnaire` with its request.
+// The twenty-ninth is a client's own Docs folder: `docs.create_folder` names the client in
+// `clientId` beside `parentId`, one identifier added to its row; nothing else moved.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -765,7 +767,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'tag.create': [],
   'tag.archive': ['tagId'],
   'tag.unarchive': ['tagId'],
-  'docs.create_folder': ['parentId', 'taskId'],
+  'docs.create_folder': ['parentId', 'clientId', 'taskId'],
   'docs.create_page': ['folderId', 'taskId'],
   'docs.update_page': ['pageId', 'folderId', 'taskId'],
   'docs.rename_folder': ['folderId'],

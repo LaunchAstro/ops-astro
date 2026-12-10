@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A client's Docs folder (#2930) is opened by a person: an agent under a docs:write delegation naming a clientId in docs.create_folder is refused COMMAND_BODY_INVALID on clientId and writes nothing; its ordinary folder filing still applies."
+}
