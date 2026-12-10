@@ -175,8 +175,11 @@ export function TaskTimerButton(props: {
   readonly busy: boolean;
 }): ReactElement {
   const { timer, state } = useTimerState();
+  const canWrite = useContext(CanWrite);
   const running = state.binding?.task.id === props.task.id;
   const blocked = timer === null || state.attempt !== null || (state.binding !== null && !running);
+  if (running && (!canWrite || state.stopDenied === true))
+    return <span role="status">You no longer have permission to stop this timer.</span>;
   return (
     <button
       className="btn"
