@@ -122,6 +122,9 @@ function admitsTheSeedsOwn(): void {
         ['agent@alpha', 'agent@bravo', 'ext@alpha'].map((at) => `${at}.local`),
       ),
     );
+    const moduleUrl = new URL('../../scripts/local/synthetic-logins.mjs', import.meta.url);
+    const { signInAddresses }: { signInAddresses: () => string[] } = await import(moduleUrl.href);
+    expect(rows.map((row) => row.email)).toEqual(signInAddresses().toSorted());
     expect(await productionSigns(world.db!.admin)).toEqual([]);
   }, 600_000);
 }

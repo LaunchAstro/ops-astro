@@ -71,47 +71,75 @@ async function main() {
     process.exit(1);
   }
   const seeded = [];
+  let admin;
+  async function vouchCreated(subject) {
+    if (admin === undefined) {
+      const url =
+        process.env['DATABASE_ADMIN_URL'] ||
+        readEnvFile(join(LOCAL, 'db.env'))['DATABASE_ADMIN_URL'];
+      if (!url) throw new Error('auth-seed: no database owner connection for creation provenance');
+      const { connectAsAdmin } =
+        await import('../../packages/core-records/src/tenancy/database.ts');
+      admin = connectAsAdmin(url, { source: 'seed' });
+    }
+    const { vouchSignIns } = await import('../ops/made-up-sign-ins.ts');
+    await vouchSignIns(admin, [subject]);
+  }
 
-  for (const person of PEOPLE) {
-    const password = passwordFor(person.email);
-    // eslint-disable-next-line no-await-in-loop -- users in order, so the log reads as a list
-    let created = await call(`${gotrue}/admin/users`, token, 'POST', {
-      email: person.email,
-      password,
-      email_confirm: true,
-    });
-
-    let subject = created.body?.id;
-    if (subject === undefined) {
-      // Already there: read it back and reset the password to the recorded one.
-      // eslint-disable-next-line no-await-in-loop
-      const existing = await findByEmail(gotrue, token, person.email);
-      if (existing === undefined) {
-        console.error(
-          `BLOCKER: ${person.email} could not be created (${created.status})`,
-          created.body,
-        );
-        process.exit(1);
-      }
-      subject = existing.id;
-      // eslint-disable-next-line no-await-in-loop
-      const reset = await call(`${gotrue}/admin/users/${subject}`, token, 'PUT', {
+  try {
+    for (const person of PEOPLE) {
+      const password = passwordFor(person.email);
+      // eslint-disable-next-line no-await-in-loop -- users in order, so the log reads as a list
+      const created = await call(`${gotrue}/admin/users`, token, 'POST', {
+        email: person.email,
         password,
         email_confirm: true,
       });
-      if (reset.status < 200 || reset.status > 299) {
-        console.error(
-          `BLOCKER: ${person.email} exists, but its password could not be reset (${reset.status})`,
-        );
-        process.exit(1);
-      }
-      created = { status: 200, body: existing };
-    }
 
-    seeded.push({ ...person, password, subject, provider: 'supabase' });
-    console.log(
-      `auth-seed: ${person.email} ${created.status === 200 ? 'exists' : 'created'} subject=${subject}`,
-    );
+      const wasCreated =
+        created.status >= 200 && created.status <= 299 && typeof created.body?.id === 'string';
+      let subject = wasCreated ? created.body.id : undefined;
+      if (!wasCreated) {
+        // Already there: read it back and reset the password to the recorded one.
+        // eslint-disable-next-line no-await-in-loop
+        const existing = await findByEmail(gotrue, token, person.email);
+        if (typeof existing?.id !== 'string') {
+          console.error(`BLOCKER: ${person.email} could not be created (${created.status})`);
+          process.exitCode = 1;
+          return;
+        }
+        subject = existing.id;
+        // eslint-disable-next-line no-await-in-loop
+        const reset = await call(`${gotrue}/admin/users/${subject}`, token, 'PUT', {
+          password,
+          email_confirm: true,
+        });
+        if (reset.status < 200 || reset.status > 299) {
+          console.error(
+            `BLOCKER: ${person.email} exists, but its password could not be reset (${reset.status})`,
+          );
+          process.exitCode = 1;
+          return;
+        }
+      } else {
+        try {
+          // Only a successful create's returned ID confers creation provenance.
+          // eslint-disable-next-line no-await-in-loop
+          await vouchCreated(subject);
+        } catch {
+          console.error('auth-seed: could not vouch for a new sign-in; rebuild the local database');
+          process.exitCode = 1;
+          return;
+        }
+      }
+
+      seeded.push({ ...person, password, subject, provider: 'supabase' });
+      console.log(
+        `auth-seed: ${person.email} ${wasCreated ? 'created' : 'exists'} subject=${subject}`,
+      );
+    }
+  } finally {
+    await admin?.close();
   }
 
   mkdirSync(LOCAL, { recursive: true });
