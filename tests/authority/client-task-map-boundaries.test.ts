@@ -159,6 +159,7 @@ it('a client-readable task withholds an off-client blocker reached only through 
   const read = await executeRead(w.db.app, w.alpha, member.presented, {
     read: 'task.read',
     recordId: own,
+    detail: 'full',
   });
   expect(isCommandRefusal(read)).toBe(false);
   expect(JSON.stringify(read)).not.toContain(ticket);
