@@ -39,7 +39,7 @@ export async function readFieldDefinitions(
   tx: TenantQuery,
   recordTypeId: string,
 ): Promise<readonly FieldDefinition[]> {
-  // `kind`, `position` and `tracked` arrive with migration 20261210042244. They
+  // `kind`, `position` and `tracked` arrive with migration 20261210164800. They
   // are read from the row's own JSON rather than by name, so a schema from
   // before it answers null, null and false, which is what they mean there,
   // instead of refusing the read: upgrade suites set up an earlier schema with

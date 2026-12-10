@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The domain-model conformance rules for a record type's shape (migration
-// 20261210042244): each field's kind, tracked mark and origin, a choice
+// 20261210164800): each field's kind, tracked mark and origin, a choice
 // field's options, and the shape history. Like `link-conformance.ts` beside
 // it, each rule the schema holds is read whole from the catalogue, the check
 // and foreign key exactly as Postgres prints them, so a constraint that keeps

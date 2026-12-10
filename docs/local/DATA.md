@@ -913,7 +913,7 @@ grants, privacy and archive name. `client_record_type(business)` installs the
 type and its seventeen `field_defs` once (trading name, legal name, ABN,
 industry, address, website, phone, billing email, type, package, client since,
 onboarded, owner, tier, lifecycle, source, monthly value), each a generic write
-with no slot, so every value lives in `records.data`; since 20261210042244
+with no slot, so every value lives in `records.data`; since 20261210164800
 each field's definition carries its kind, place and tracked mark, which
 `packages/core-records/src/clients/client-fields.ts` still holds for the
 client record to draw. The trigger `clients_record_made` makes the record in
@@ -1047,7 +1047,7 @@ its receipts. The standalone Scaling Roadmap's answers are not a table of
 their own: `questionnaire.import` writes them as the client's answers to the
 brand voice questionnaire's Scaling Roadmap section.
 
-### A record type's shape (20261210042244)
+### A record type's shape (20261210164800)
 
 A field's own properties live on its `field_defs` row. `kind` says how it is
 drawn and checked (`text`, `long_text`, `email`, `url`, `phone`, `abn`,
