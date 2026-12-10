@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/* eslint-disable no-await-in-loop, max-lines-per-function -- a wait polls the database in turn; the schedule keeps its interleaving in one place */
+/* eslint-disable max-lines, no-await-in-loop, max-lines-per-function -- a wait polls the database in turn; the schedule keeps its interleaving in one place */
 //
 // The worker's expiry sweep meets a lapsed client invitation an act holds. It
 // skips that row (`skip locked`), ends the other lapsed one, and waits on the
@@ -9,6 +9,7 @@
 // event, and a pass after that finds nothing. Every name and address is made
 // up.
 
+import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { expireInvitations } from '../../packages/core-commands/src/commands/invitations.ts';
@@ -71,6 +72,26 @@ async function holder(sql: string, values: unknown[]): Promise<Holder> {
         }
       })()),
   };
+}
+
+/**
+ * Every clean-up step, in order, whichever of them fails: a holder whose backend died still lets
+ * the next one go and the connections close. The first failure is thrown after the last step,
+ * unless the case already failed, whose own failure is the one to read.
+ */
+async function cleanUp(
+  steps: readonly (() => Promise<unknown>)[],
+  caseFailed = false,
+): Promise<void> {
+  const failures: unknown[] = [];
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (failed) {
+      failures.push(failed);
+    }
+  }
+  if (failures.length > 0 && !caseFailed) throw failures[0];
 }
 
 /**
@@ -139,6 +160,15 @@ async function sessionsBackTo(count: number): Promise<number> {
   return now;
 }
 
+/** Whether nobody holds `key`'s lock now (a try that is let go at once). */
+const keyFree = async (key: string): Promise<boolean> =>
+  (
+    await one<{ got: boolean }>(
+      'select pg_try_advisory_xact_lock(hashtextextended($1::text, 0)) as got',
+      [key],
+    )
+  ).got;
+
 /** The look once a backend waits. */
 async function blocked(): Promise<readonly Wait[]> {
   for (let tries = 0; tries < 400; tries += 1) {
@@ -193,6 +223,7 @@ describe.skipIf(noDatabase)('the expiry sweep beside an act holding a lapsed inv
       let acting: Holder | undefined;
       let chain: Holder | undefined;
       let pass: Promise<PromiseSettledResult<readonly string[]>> | undefined;
+      let caseFailed = false;
       try {
         const sweep = await sweeper(opened);
         // An act's lock on the invitation's row: it ends nothing, and holds the row to its commit.
@@ -230,11 +261,21 @@ describe.skipIf(noDatabase)('the expiry sweep beside an act holding a lapsed inv
         expect(await within(expireInvitations(sweep.db, w.alpha), 'a pass after')).toStrictEqual(
           [],
         );
+      } catch (failed) {
+        caseFailed = true;
+        throw failed;
       } finally {
-        await chain?.release();
-        await acting?.release();
-        if (pass !== undefined) await within(pass, 'the pass, drained').catch(() => null);
-        await Promise.all(opened.map(async (db) => await db.close()));
+        await cleanUp(
+          [
+            async () => await chain?.release(),
+            async () => await acting?.release(),
+            async () => {
+              if (pass !== undefined) await within(pass, 'the pass, drained');
+            },
+            ...opened.map((db) => async () => await db.close()),
+          ],
+          caseFailed,
+        );
       }
       expect(await expiryOf(held)).toStrictEqual({
         state: 'expired',
@@ -250,5 +291,30 @@ describe.skipIf(noDatabase)('the expiry sweep beside an act holding a lapsed inv
     const before = await sessions();
     await expect(holder('select 1 / 0', [])).rejects.toThrow(/division by zero/u);
     expect(await sessionsBackTo(before), 'client backends after the failed hold').toBe(before);
+  });
+
+  it('the clean-up runs every step when a holder dies before its release, so no lock or connection is left', async () => {
+    const before = await sessions();
+    const key = `clean-up:${randomUUID()}`;
+    const other = await holder(CHAIN, [key]);
+    const chain = await holder(CHAIN, [w.alpha]);
+    const spare = connect(w.db.appUrl, { max: 1 });
+    try {
+      await spare.withBusiness(w.alpha, async (tx) => await tx.query('select 1'));
+      await w.db.admin.execute('select pg_terminate_backend($1)', [chain.pid]);
+      await expect(
+        cleanUp([
+          async () => await chain.release(),
+          async () => await other.release(),
+          async () => await spare.close(),
+        ]),
+        'the dead holder fails its release',
+      ).rejects.toThrow();
+      expect(await keyFree(key), 'the next holder let go of its lock').toBe(true);
+      expect(await sessionsBackTo(before), 'client backends after the clean-up').toBe(before);
+    } finally {
+      await other.release().catch(() => null);
+      await spare.close();
+    }
   });
 });
