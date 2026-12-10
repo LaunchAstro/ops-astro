@@ -167,7 +167,7 @@ describe('MP-7-11 drawer state', () => {
     expect(second.chats[0]?.page).toStrictEqual({ address: '/task/T-2', shows: 'Task' });
     expect(second.chats[0]?.messages.filter((message) => message.id === 'page')).toHaveLength(1);
     expect(second.chats[0]?.messages.at(-1)?.body).toBe(
-      'Read this page into context — every widget on /task/T-2, and nothing else.',
+      'Adding /task/T-2 to context. It shows as read once an answer cites it.',
     );
   });
 });

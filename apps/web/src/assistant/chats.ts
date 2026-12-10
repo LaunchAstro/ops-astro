@@ -22,7 +22,7 @@ import type {
   AssistantPage,
   PlanCardState,
 } from '@launchastro/ui';
-import { noted, switched, told, type Noted } from './page-note.ts';
+import { carried, noted, switched, told, type Noted } from './page-note.ts';
 import type { ScopeInput } from './subject.ts';
 
 export type StandingScope = Pick<ScopeInput, 'client' | 'task'>;
@@ -230,7 +230,7 @@ export function started(
   const chosen =
     twin !== undefined && state.selected === twin.key ? selecting(single, key) : single;
   return change(chosen, key, (chat) => ({
-    ...chat,
+    ...carried(chat, twin),
     conversationId,
     asked: { ...twin?.asked, ...chat.asked },
     messages: since.reduce<readonly AssistantMessage[]>(

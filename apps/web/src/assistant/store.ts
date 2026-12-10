@@ -106,7 +106,7 @@ export function useStore(start: () => AssistantState = initial): Store {
           ? `ai-${String(count.current)}`
           : `${PROPOSAL_LINE}${reply.messageId}`;
       update((current) =>
-        placed(said(current, into, { id, role: 'ai', cites, ...line }), into, after),
+        placed(said(current, into, { id, role: 'ai', cites, ...line }, after), into, after),
       );
     },
     plan: (key, body, offer, after) => {
