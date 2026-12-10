@@ -25,3 +25,10 @@ it('API-2 reach: an agent credential never reaches the Docs reads', () => {
     [],
   );
 });
+
+// The Docs writes, likewise (#2930): their client-folder guards stand on the task's delegation, which
+// a standing credential does not have, so ticking docs:write on one reaches none of them.
+it('API-2 reach: an agent credential never reaches the Docs writes', () => {
+  const writes = ['docs.create_folder', 'docs.create_page', 'docs.update_page'];
+  expect(writes.filter((name) => CREDENTIAL_REACH.has(name as never))).toEqual([]);
+});
