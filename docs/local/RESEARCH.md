@@ -68,3 +68,11 @@ They use a fake on loopback and custody's real child process. They cover
 numbering, header custody, strict schemas, byte and token limits, redirects,
 secret echoes, reservation order, refusals before reservation, local routing,
 the owner-only load and the M5 allow-list opt-in. They do not start a model.
+
+The research echo check searches a finite set of credential-prefix states.
+Unlike custody's four-field checker, it never enumerates permutations of the
+result fields. It checks raw, base64 and percent-decoded readings, including
+percent escapes split across fields. It conservatively allows a field to be
+reused while checking reconstruction, so it may withhold an answer whose
+pieces cannot actually be used that many times. This keeps the full ten-row
+answer bounded without releasing a reconstructable key.

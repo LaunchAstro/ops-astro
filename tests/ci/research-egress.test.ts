@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, it } from 'vitest';
 const EGRESS = '../../scripts/ops/egress.mjs';
-const { allowList } = (await import(/* @vite-ignore */ EGRESS)) as {
+const { allowList } = (await import(EGRESS)) as {
   allowList: (env: Readonly<Record<string, string>>) => readonly (readonly [string, number])[];
 };
 const env = {

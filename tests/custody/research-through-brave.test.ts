@@ -41,7 +41,12 @@ function respond(request: IncomingMessage, response: ServerResponse): void {
   if (mode === 'oversized') return void response.writeHead(200).end('x'.repeat(300_000));
   response.writeHead(200, { 'content-type': 'application/json' });
   if (mode === 'malformed') return void response.end('{bad');
-  const results = mode === 'echo' ? [{ ...rows[0], description: canary }] : rows;
+  const results =
+    mode === 'echo'
+      ? [{ ...rows[0], description: canary }]
+      : mode === 'many'
+        ? Array.from({ length: 10 }, (_, at) => ({ ...rows[0], title: `Source ${String(at)}` }))
+        : rows;
   if ((request.url ?? '').startsWith('/res/v1/web/search')) {
     response.end(
       JSON.stringify({ web: { results }, ...(mode === 'unknown' ? { unexpected: canary } : {}) }),
@@ -148,6 +153,17 @@ it('a search through the broker returns bounded numbered results from the fake a
   expect(ordering).toEqual(['reserved', 'sent']);
   expect(sends[0]).toContain('q=a+question+%26+nothing+else&count=10');
   expect(headerCorrect).toBe(true);
+});
+it('a full ten-result search returns promptly through custody', async () => {
+  const b = broker();
+  mode = 'many';
+  const result = await callResearch(
+    { operation: 'research.search', query: 'a question' },
+    b.broker,
+  );
+  expect(result.ok).toBe(true);
+  if (result.ok)
+    expect(result.results.map((row) => row.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
 });
 it('an LLM Context read returns outside text inside its token budget', async () => {
   const b = broker();
