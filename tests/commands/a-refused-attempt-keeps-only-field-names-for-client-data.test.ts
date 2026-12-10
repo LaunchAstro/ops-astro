@@ -37,9 +37,9 @@ function recording(): { readonly tx: TenantQuery; readonly inserted: unknown[] }
   const inserted: unknown[] = [];
   const tx = {
     businessId: '11111111-1111-4111-8111-111111111111',
-    query: async (text: string, parameters: readonly unknown[] = []) => {
+    query: (text: string, parameters: readonly unknown[] = []) => {
       if (text.includes('insert into audit_events')) inserted.push(parameters[9]);
-      return [{ id: randomUUID(), seq: '1', hash: '0'.repeat(64) }];
+      return Promise.resolve([{ id: randomUUID(), seq: '1', hash: '0'.repeat(64) }]);
     },
   } as unknown as TenantQuery;
   return { tx, inserted };
@@ -77,6 +77,23 @@ describe('a refused attempt keeps only field names for client-data commands', ()
     expect(JSON.stringify(row)).not.toContain(canary);
   });
 
+  it('keeps only names for a command the catalogue does not know', async () => {
+    const canary = `canary-${randomUUID()}`;
+    const row = await refusedRow('made.up_command', spoof(canary));
+    expect(row).toStrictEqual({ keys: ['actorId', 'createdAt'] });
+  });
+
+  it.each(OTHER)('%s keeps the field names with their values', async (name) => {
+    const attempted = spoof(`canary-${randomUUID()}`);
+    expect(await refusedRow(name, attempted)).toStrictEqual(attempted);
+  });
+
+  it.each([...UNKEPT_ATTEMPTS])('%s keeps nothing of the attempt', async (name) => {
+    expect(await refusedRow(name, spoof(`canary-${randomUUID()}`))).toBeNull();
+  });
+});
+
+describe('a client-data refusal keeps a server fact only where its value can hold no text', () => {
   it('keeps a server fact beside the names where the value can hold no text', async () => {
     const delegationId = randomUUID();
     expect(await refusedRow('task.decide', { delegationId })).toStrictEqual({
@@ -100,21 +117,6 @@ describe('a refused attempt keeps only field names for client-data commands', ()
       observedMinor: make(canary),
     });
     expect(row).toStrictEqual({ keys: ['delegationId', 'observedMinor'] });
-  });
-
-  it('keeps only names for a command the catalogue does not know', async () => {
-    const canary = `canary-${randomUUID()}`;
-    const row = await refusedRow('made.up_command', spoof(canary));
-    expect(row).toStrictEqual({ keys: ['actorId', 'createdAt'] });
-  });
-
-  it.each(OTHER)('%s keeps the field names with their values', async (name) => {
-    const attempted = spoof(`canary-${randomUUID()}`);
-    expect(await refusedRow(name, attempted)).toStrictEqual(attempted);
-  });
-
-  it.each([...UNKEPT_ATTEMPTS])('%s keeps nothing of the attempt', async (name) => {
-    expect(await refusedRow(name, spoof(`canary-${randomUUID()}`))).toBeNull();
   });
 });
 

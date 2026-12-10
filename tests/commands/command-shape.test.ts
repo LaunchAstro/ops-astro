@@ -319,11 +319,9 @@ describe.skipIf(serverUrl === undefined)('command_shape', () => {
         operationId: randomUUID(),
         fields: { title: 'spoofed', source: spoofed },
       });
-      expect(JSON.stringify(refusal)).not.toContain(spoofed);
       const events = await auditEvents();
-      // `task.create` writes a client's rows, so its refused row never holds the value.
       expect(events.at(-1)?.attempted).toStrictEqual({ keys: ['source'] });
-      expect(JSON.stringify(events)).not.toContain(spoofed);
+      expect(JSON.stringify([refusal, events])).not.toContain(spoofed);
     });
   });
 
