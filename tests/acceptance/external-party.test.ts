@@ -199,9 +199,9 @@ describe.skipIf(serverUrl === undefined)('R4: the external party over HTTP', () 
     }
   });
 
-  // Timeout only (TEST-TIMEOUTS): every write in the surface is sent one at a
-  // time over HTTP, which takes about 5 s alone and ran past the 5 s default
-  // while the machine was busy. The assertions are unchanged.
+  // Timeout only (TEST-TIMEOUTS): every write is sent sequentially over HTTP.
+  // This inventory took 67.5 s alone and passed with a 600 s limit; keep that
+  // headroom for the growing inventory under load. Assertions unchanged.
   it('item 3: every write is refused on authority, nothing moves, and every attempt is audited', async () => {
     const REVOCATION_BODIES = revocationBodies();
     // The matrix's own valid bodies, so a refusal is authority's and not the
@@ -293,5 +293,5 @@ describe.skipIf(serverUrl === undefined)('R4: the external party over HTTP', () 
     const signOut = await as(ext, 'session.end', { operationId: randomUUID() });
     expect(signOut.code).toBe('ok');
     expect(await revisionOf(shared)).toBe(revision);
-  }, 30_000);
+  }, 600_000);
 });
