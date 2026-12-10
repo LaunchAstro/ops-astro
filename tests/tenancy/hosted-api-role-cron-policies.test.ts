@@ -19,7 +19,7 @@ const REFUSAL = 'API-role catalogue check failed:';
 const CRON = `
   create role supabase_admin superuser nologin;
   create schema cron authorization supabase_admin;
-  create extension hstore schema cron;
+  create extension hstore schema public;
   update pg_extension set extname = 'pg_cron', extowner = 'supabase_admin'::regrole
     where extname = 'hstore';
   alter extension pg_cron add schema cron;
@@ -81,6 +81,16 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('API-role cron polic
        create policy cron_job_policy on cron.job for select using (username = current_user)`,
     ],
     ['disabled row security', 'alter table cron.job disable row level security'],
+    [
+      'disabled row security after the policy was removed',
+      'drop policy cron_job_policy on cron.job; alter table cron.job disable row level security',
+    ],
+    [
+      'a username column with a different type',
+      `drop policy cron_job_policy on cron.job;
+       alter table cron.job alter column username type name;
+       create policy cron_job_policy on cron.job using (username = current_user)`,
+    ],
     ['a non-extension table', 'alter extension pg_cron drop table cron.job'],
     [
       'another extension',
