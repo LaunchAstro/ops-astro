@@ -27,20 +27,34 @@
 // a client's task is refused before anything is read (director, round events 13:56:52Z): the
 // business's Docs can hold other clients' material, which an agent on a client's work must not
 // carry in.
+//
+// A client's own folder (#2930), and every folder and page under it, is left out of all of it:
+// the agent's tree names none of them (nor the client's name or id), a page in one is the same
+// NOT_FOUND a missing page is, and a write naming one as its folder, parent or page is refused
+// NOT_FOUND on that field. A client's material filed there reaches no agent until an agent's reach
+// honours that client's privacy.
 
 import {
+  clientFolderTree,
   delegatingSubjects,
   coveredAt,
   isUuid,
   readDocsPage,
   readDocsTree,
   readStands,
+  treeWithout,
 } from '../../../core-records/src/index.ts';
 import type { Delegation, DocsWriter, TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandName } from '../../../core-wire/src/index.ts';
 import { judged, serveDelegated } from './agent-last-check.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
-import { NOT_GRANTED, fileDocsFolderAs, fileDocsPageAs, reviseDocsPageAs } from './docs.ts';
+import {
+  NOT_GRANTED,
+  fileDocsFolderAs,
+  fileDocsPageAs,
+  notFound,
+  reviseDocsPageAs,
+} from './docs.ts';
 import { invalid } from './operands.ts';
 import { applied, isRefused, refused, type HandlerOutcome, type JudgedLast } from './outcome.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
@@ -163,6 +177,49 @@ const readRow = (read: (tx: TenantQuery, request: AgentRequest) => Promise<Handl
     'serveAgain',
   );
 
+/** The field of a write that names a folder under a client's, or undefined for none. */
+async function namesClientFolder(
+  tx: TenantQuery,
+  request: AgentRequest,
+): Promise<{ readonly field: string; readonly what: string } | undefined> {
+  const held = await clientFolderTree(tx);
+  for (const field of ['parentId', 'folderId'] as const) {
+    const named = request[field];
+    if (typeof named === 'string' && held.has(named.toLowerCase()))
+      return { field, what: 'folder' };
+  }
+  const pageId = request['pageId'];
+  if (typeof pageId !== 'string') return undefined;
+  const page = await readDocsPage(tx, pageId);
+  return page !== undefined && held.has(page.folderId)
+    ? { field: 'pageId', what: 'page' }
+    : undefined;
+}
+
+/** A write that never reaches into a client's folder: one naming it is the fabricated id's answer. */
+const outsideClientFolders =
+  (write: Write): Write =>
+  async (tx, writer, request) => {
+    const named = await namesClientFolder(tx, request);
+    return named === undefined
+      ? await write(tx, writer, request)
+      : notFound(named.field, named.what);
+  };
+
+/** The business's tree, every client's folder and what is under it left out. */
+const TREE_READ = readRow(async (tx) =>
+  applied(null, null, { ...treeWithout(await readDocsTree(tx), await clientFolderTree(tx)) }),
+);
+
+/** One page, the NOT_FOUND a made-up page gets when it is missing or under a client's folder. */
+const PAGE_READ = readRow(async (tx, request) => {
+  const pageId = request['pageId'];
+  const document = typeof pageId === 'string' ? await readDocsPage(tx, pageId) : undefined;
+  return document === undefined || (await clientFolderTree(tx)).has(document.folderId)
+    ? refused(refuseNotFound())
+    : applied(null, null, { document });
+});
+
 export const docsAgentRows = <T>(
   close: (typed: DocsAgentRow) => T,
 ): readonly (readonly [DocsAgentName, T])[] => [
@@ -171,8 +228,10 @@ export const docsAgentRows = <T>(
     'docs.create_folder',
     close(
       writeRow(
-        async (tx, writer, request) =>
-          await fileDocsFolderAs(tx, writer, request as unknown as Of<'docs.create_folder'>),
+        outsideClientFolders(
+          async (tx, writer, request) =>
+            await fileDocsFolderAs(tx, writer, request as unknown as Of<'docs.create_folder'>),
+        ),
       ),
     ),
   ],
@@ -180,8 +239,10 @@ export const docsAgentRows = <T>(
     'docs.create_page',
     close(
       writeRow(
-        async (tx, writer, request) =>
-          await fileDocsPageAs(tx, writer, request as unknown as Of<'docs.create_page'>),
+        outsideClientFolders(
+          async (tx, writer, request) =>
+            await fileDocsPageAs(tx, writer, request as unknown as Of<'docs.create_page'>),
+        ),
       ),
     ),
   ],
@@ -189,22 +250,13 @@ export const docsAgentRows = <T>(
     'docs.update_page',
     close(
       writeRow(
-        async (tx, writer, request) =>
-          await reviseDocsPageAs(tx, writer, request as unknown as Of<'docs.update_page'>),
+        outsideClientFolders(
+          async (tx, writer, request) =>
+            await reviseDocsPageAs(tx, writer, request as unknown as Of<'docs.update_page'>),
+        ),
       ),
     ),
   ],
-  ['docs.tree', close(readRow(async (tx) => applied(null, null, { ...(await readDocsTree(tx)) })))],
-  [
-    'docs.page',
-    close(
-      readRow(async (tx, request) => {
-        const pageId = request['pageId'];
-        const document = typeof pageId === 'string' ? await readDocsPage(tx, pageId) : undefined;
-        return document === undefined
-          ? refused(refuseNotFound())
-          : applied(null, null, { document });
-      }),
-    ),
-  ],
+  ['docs.tree', close(TREE_READ)],
+  ['docs.page', close(PAGE_READ)],
 ];
