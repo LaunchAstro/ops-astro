@@ -108,8 +108,8 @@ export interface AuditExpectation {
 /**
  * The applied commands that also write one event per record they create, carry or affect
  * (`Applied.carried`): `onboarding.start` names the client, then each step task
- * it lays out; `review.carry_pins` names the revision, then each comment it carried (#2075);
- * client tag management names the tag, then each client carrying it (#3065).
+ * it lays out; `review.carry_pins` names the revision, then each comment it carried;
+ * client tag management names the tag, then each client carrying it.
  */
 const CARRIES_RECORDS: ReadonlySet<string> = new Set([
   'onboarding.start',
