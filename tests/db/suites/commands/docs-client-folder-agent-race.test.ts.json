@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "An agent's Docs tree never shows a client's folder as a parent (#2930): a person moving a folder out of a client's folder while an agent's tree read is held after its tree statement leaves the moved folder out of what the agent gets, because what to leave out is worked out from the same rows the tree was read from."
+}
