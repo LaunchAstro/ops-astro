@@ -107,10 +107,11 @@ describe("Clients panel row doors are the mockup's three", () => {
   it("the Docs door opens that client's own folder, and only that client's", async () => {
     const page = await book(TEAM);
     const docs = page.all('.clbook__item .clbook__door:last-child');
-    expect(docs.map((door) => door.getAttribute('href'))).toEqual([
-      '/docs/?client=c-harbour',
-      '/docs/?client=c-tide',
-      '/docs/?client=c-quiet',
+    const rows = names(page).map((name, at) => [name, docs[at]?.getAttribute('href')]);
+    expect(rows).toEqual([
+      ['Harbour Smiles', '/docs/?client=c-harbour'],
+      ['Quiet Plumbing', '/docs/?client=c-quiet'],
+      ['Tide Physio', '/docs/?client=c-tide'],
     ]);
     expect(docs[0]?.hasAttribute('disabled')).toBe(false);
     expect(docs[0]?.getAttribute('aria-label')).toBe("Open Docs, Harbour Smiles's folder");
