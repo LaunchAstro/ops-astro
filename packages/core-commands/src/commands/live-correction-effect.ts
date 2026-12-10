@@ -53,7 +53,7 @@ const COMMAND: Readonly<Record<EffectStep, string>> = {
 /** What the provider answered for the effect, as the register keeps it. */
 export interface EffectAnswer {
   readonly revision: string;
-  /** Absent only for a publish accepted before its deployment was found (not published yet). */
+  /** Absent while no deployment is found for the revision: not published, or reverted, yet. */
   readonly deploymentId?: string;
   /** The publish's idempotency key at the provider. */
   readonly dispatchToken?: string;
@@ -72,20 +72,7 @@ export function correctionEffectId(correctionId: string, step: EffectStep): stri
   return effectOperationId(`${correctionId}.${step}`);
 }
 
-/** A registered revert: always with its deployment, found before it was registered. */
-export type RegisteredRevert = RegisteredEffect & { readonly deploymentId: string };
-
 /** Did the step's effect happen? The register's answer, or nothing. */
-export async function readCorrectionEffect(
-  tx: TenantQuery,
-  correction: Pick<LiveCorrection, 'id' | 'taskId'>,
-  step: 'revert',
-): Promise<RegisteredRevert | undefined>;
-export async function readCorrectionEffect(
-  tx: TenantQuery,
-  correction: Pick<LiveCorrection, 'id' | 'taskId'>,
-  step: EffectStep,
-): Promise<RegisteredEffect | undefined>;
 export async function readCorrectionEffect(
   tx: TenantQuery,
   correction: Pick<LiveCorrection, 'id' | 'taskId'>,
@@ -107,7 +94,7 @@ export async function readCorrectionEffect(
   const detail = rows[0]?.detail;
   const revision = text(detail?.['revision']);
   const deploymentId = text(detail?.['deploymentId']);
-  if (revision === undefined || (deploymentId === undefined && step === 'revert')) return undefined;
+  if (revision === undefined) return undefined;
   const token = text(detail?.['dispatchToken']);
   const decidedAt = text(detail?.['decidedAt']);
   const occurrence = occurrenceFrom(detail?.['occurrence']);

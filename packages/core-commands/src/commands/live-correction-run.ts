@@ -20,7 +20,7 @@ import type {
 } from '../../../core-connectors/src/index.ts';
 import { observedIn, type Observations } from './live-correction-observations.ts';
 import { pageNotCatalogued } from './live-correction-capture.ts';
-import { askOnce, settleAsk } from './live-correction-effect.ts';
+import { askOnce, latestRevert, settleAsk } from './live-correction-effect.ts';
 
 /** Where the worker stands: the correction, the lease and fence it holds, and its own actor. */
 export interface CorrectionRun {
@@ -33,7 +33,8 @@ export interface CorrectionRun {
 }
 
 type Seamed = { readonly seam: string; readonly dispatchToken: string };
-type Deployed = { revision: string; deploymentId: string };
+/** A revert the provider accepted: its deployment absent while none is found (not reverted yet). */
+type Reverted = { revision: string; deploymentId?: string };
 
 /** The provider calls, each a catalogued operation through the guarded call or the fence. */
 export interface RunnerPorts {
@@ -49,9 +50,9 @@ export interface RunnerPorts {
   /** `site.capture`: the C18-1 fence's own inputs, never a function handed in. */
   readonly capture: CaptureOptions;
   /** `site.source.read` of the default branch head, for a revert. */
-  readonly revertReadBack: (input: Seamed) => Promise<ReadBack<Deployed>>;
+  readonly revertReadBack: (input: Seamed) => Promise<ReadBack<Reverted>>;
   /** `site.source.revert`, under the token derived from the published revision. */
-  readonly revert: (input: Seamed) => Promise<ProviderResult<Deployed>>;
+  readonly revert: (input: Seamed) => Promise<ProviderResult<Reverted>>;
   readonly raiseTask: (reason: string) => Promise<void>;
   readonly now: () => number;
   /** Every refusal and unknown the guarded calls recorded on this run, by code. */
@@ -100,9 +101,9 @@ export async function unknownWaits(
 
 /**
  * Step 3: the observed result and its receipt, or a raised task when it cannot be written. With
- * `unlessAsked`, the publish's latest receipt is read under the correction's lock in the write's
+ * `unlessAsked`, the step's latest receipt is read under the correction's lock in the write's
  * transaction: one a last pass asked (or is asking) a person about stays, and the run waits on
- * that person under the reason, its task already raised once (#1761).
+ * that person under the reason, its task already raised once.
  */
 export async function record(
   db: Database,
@@ -113,7 +114,13 @@ export async function record(
 ): Promise<RunResult> {
   const written = await db.withBusiness(run.business, async (tx) => {
     const read = unlessAsked === undefined ? undefined : await readCorrectionForRun(tx, run);
-    const asked = read?.ok === true ? observedIn(read.lastPublish, 'waits_on') : undefined;
+    const last =
+      read?.ok !== true
+        ? undefined
+        : result.step === 'publish'
+          ? read.lastPublish
+          : (await latestRevert(tx, run.correctionId))?.observations;
+    const asked = observedIn(last, 'waits_on');
     if (unlessAsked !== undefined && (asked === 'person' || asked === 'asking')) return unlessAsked;
     return await recordObservedResult(tx, { ...run, ...result });
   });

@@ -16,6 +16,12 @@
 // revert the register does not hold waits on a person, asked once. So
 // that a revert whose answer never reached the register is never sent blind
 // again, its receipt says unknown under the lease before it is sent.
+//
+// A revert whose deployment the provider shows no record of yet is not reverted
+// yet: it is registered and stays accepted, and each later pass looks the
+// deployment up again by the revert's commit until the host's last pass asks a
+// person once. A pass whose lookup ends after that ask leaves it standing. One
+// found for another commit is unknown, asked once.
 
 import {
   readCorrectionForRun,
@@ -25,7 +31,11 @@ import {
   type ReceiptOutcome,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
-import { revertCorrection, type RevertOutcome } from '../../../core-connectors/src/index.ts';
+import {
+  revertCorrection,
+  type ProviderResult,
+  type RevertOutcome,
+} from '../../../core-connectors/src/index.ts';
 import {
   observedIn,
   occurrenceFrom,
@@ -39,7 +49,7 @@ import {
   readCorrectionEffect,
   registerCorrectionEffect,
   latestRevert,
-  type RegisteredRevert,
+  type RegisteredEffect,
 } from './live-correction-effect.ts';
 import {
   leaseRefused,
@@ -51,8 +61,12 @@ import {
   type RunnerPorts,
   type RunResult,
 } from './live-correction-run.ts';
+import type { PassOptions } from './live-correction-runner.ts';
 
 type RevertPorts = Parameters<typeof revertCorrection>[1];
+
+/** What a revert nothing settled asks a person about, once. */
+const REVERT_ASK = { step: 'revert', outcome: 'unknown' } as const;
 
 const REVERT_OUTCOME: Readonly<Record<RevertOutcome['state'], ReceiptOutcome>> = {
   reverted: 'reverted',
@@ -73,7 +87,7 @@ function revertObservations(outcome: RevertOutcome, operationId: string): Observ
   const common = {
     effect_operation_id: seen(operationId),
     published_revision: seen(outcome.revision),
-    deployment_id: seen(outcome.deploymentId),
+    deployment_id: seen(outcome.deploymentId ?? 'not found yet'),
     decided_at: seen(outcome.decidedAt),
   };
   if (outcome.state === 'revert_accepted') return common;
@@ -115,7 +129,7 @@ function parsed(text: string): unknown {
 function revertPorts(
   db: Database,
   run: CorrectionRun,
-  held: { readonly correction: LiveCorrection; readonly reverted: RegisteredRevert | undefined },
+  held: { readonly correction: LiveCorrection; readonly reverted: RegisteredEffect | undefined },
   decidedAt: string,
   ports: RunnerPorts,
 ): RevertPorts {
@@ -127,7 +141,8 @@ function revertPorts(
     now: ports.now,
   };
   if (reverted !== undefined) {
-    const value = { revision: reverted.revision, deploymentId: reverted.deploymentId };
+    const { revision, deploymentId } = reverted;
+    const value = deploymentId === undefined ? { revision } : { revision, deploymentId };
     const landed = { state: 'landed', value } as const;
     return {
       ...common,
@@ -135,7 +150,7 @@ function revertPorts(
       revert: () => Promise.resolve({ kind: 'ok', value }),
     };
   }
-  const register = async (value: { revision: string; deploymentId: string }) => {
+  const register = async (value: { revision: string; deploymentId?: string }) => {
     if (!(await registerCorrectionEffect(db, run, correction, 'revert', { ...value, decidedAt })))
       await ports.raiseTask('EFFECT_NOT_REGISTERED');
   };
@@ -179,25 +194,44 @@ async function takeRevert(db: Database, run: CorrectionRun, correctionId: string
   });
 }
 
+/** A registered revert's deployment: as registered, else looked up again by its revision. */
+async function withDeployment(
+  reverted: RegisteredEffect | undefined,
+  ports: RunnerPorts,
+): Promise<ProviderResult<RegisteredEffect | undefined>> {
+  if (reverted === undefined || reverted.deploymentId !== undefined)
+    return { kind: 'ok', value: reverted };
+  const found = await ports.findDeployment(reverted.revision);
+  if (found.kind !== 'ok') return found;
+  const deploymentId = found.value;
+  const value = deploymentId === undefined ? reverted : { ...reverted, deploymentId };
+  return { kind: 'ok', value };
+}
+
 /** Revert a live correction forward, observed and timed (case 8). */
 export async function runLiveRevert(
   db: Database,
   run: CorrectionRun,
   ports: RunnerPorts,
+  options: PassOptions = {},
 ): Promise<RunResult> {
   const held = await db.withBusiness(run.business, async (tx) => await readForRevert(tx, run));
   if (!held.ok) return await leaseRefused(held.code, ports);
-  const { correction, published, reverted } = held;
+  const { correction, published } = held;
   if (correction.state !== 'live' || published === undefined) return refused('GATE_NOT_APPROVED');
   const unfenced = await pageRefused(correction, ports);
   if (unfenced !== undefined) return unfenced;
-  if (reverted === undefined && held.last?.outcome === 'unknown') {
-    return await unknownWaits(db, run, { step: 'revert', outcome: 'unknown' }, ports);
+  if (held.reverted === undefined && held.last?.outcome === 'unknown') {
+    return await unknownWaits(db, run, REVERT_ASK, ports);
   }
-  if (reverted === undefined) {
+  if (held.reverted === undefined) {
     const marked = await takeRevert(db, run, correction.id);
     if (!marked.ok) return await leaseRefused(marked.code, ports);
   }
+  const found = await withDeployment(held.reverted, ports);
+  // A deployment found for another commit is never the revert's: a person is asked, once.
+  if (found.kind !== 'ok') return await unknownWaits(db, run, REVERT_ASK, ports, found.code);
+  const reverted = found.value;
   const decided = Date.parse(reverted?.decidedAt ?? '');
   const decidedAt = Number.isFinite(decided) ? decided : ports.now();
   const input = {
@@ -212,6 +246,10 @@ export async function runLiveRevert(
     input,
     revertPorts(db, run, { correction, reverted }, iso, ports),
   );
+  // Accepted with no deployment found yet is not reverted yet, until the host's last pass asks.
+  const notYet = outcome.state === 'revert_accepted' && outcome.deploymentId === undefined;
+  if (notYet && options.lastPass === true)
+    return await unknownWaits(db, run, REVERT_ASK, ports, 'DEPLOYMENT_NOT_FOUND');
   if (outcome.state === 'unknown') await ports.raiseTask(outcome.code);
   return await record(
     db,
@@ -222,5 +260,6 @@ export async function runLiveRevert(
       observations: revertObservations(outcome, correctionEffectId(correction.id, 'revert')),
     },
     ports,
+    notYet ? 'DEPLOYMENT_NOT_FOUND' : undefined,
   );
 }

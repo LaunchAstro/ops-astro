@@ -16,7 +16,7 @@
 //   published yet, accepted without it and looked up again when observed.
 // - The revert writes the pre-image back on the default branch, only over the
 //   published change and at the blob just read, and finds its deployment the
-//   same way.
+//   same way: not found yet is not reverted yet, accepted without it.
 //
 // A publish or revert for any seam but the proposal's branch sends nothing.
 //
@@ -29,7 +29,7 @@
 
 import { callConnector, type CallDependencies, type ProviderResult } from '../call.ts';
 import { siteOperation } from './operations.ts';
-import type { Published, PublishPorts } from './publish.ts';
+import type { Published, PublishPorts, Reverted } from './publish.ts';
 import { checkEnvelope } from './envelope.ts';
 import { findDeployment } from './serving.ts';
 import { contentDigest, versionDigestOf, type VersionPin } from './version.ts';
@@ -154,8 +154,6 @@ export function bindingRefuses(
 const LOOKUP_ATTEMPTS = 6;
 const LOOKUP_WAIT_MS = 5_000;
 
-type Deployed = { readonly revision: string; readonly deploymentId: string };
-
 const call = async (
   name: string,
   params: Readonly<Record<string, string>>,
@@ -265,7 +263,7 @@ export async function revertForward(
   binding: SiteBinding,
   input: { readonly seam: string },
   deps: BindingDependencies,
-): Promise<ProviderResult<Deployed>> {
+): Promise<ProviderResult<Reverted>> {
   if (input.seam !== binding.proposal.branch) return stop('refused', 'SEAM_MISMATCH', deps);
   const current = await readSiteSource(binding, deps);
   if (current.kind !== 'ok') return current;
@@ -287,6 +285,7 @@ export async function revertForward(
   const revision = String(written.value['commit.sha']);
   const deployed = await deploymentOf(binding, revision, deps);
   if (deployed.kind !== 'ok') return deployed;
-  if (deployed.value === undefined) return stop('unknown', 'DEPLOYMENT_NOT_FOUND', deps);
-  return ok({ revision, deploymentId: deployed.value });
+  // None found yet is not reverted yet: accepted, its deployment looked up again when observed.
+  const deploymentId = deployed.value;
+  return ok(deploymentId === undefined ? { revision } : { revision, deploymentId });
 }
