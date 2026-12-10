@@ -193,4 +193,27 @@ describe.skipIf(serverUrl === undefined)("the client book's industry and open co
     // The world's own client login, sharing one task, still reads an empty book.
     expect(await bookOf(clientToken)).toEqual([]);
   });
+
+  it('an archived client is in no book: not its name, industry or count, for a teammate or a person granted at it', async () => {
+    const { world } = harness;
+    const client = await freshClient('Archived Clinic');
+    const saved = await update(client.id, client.revision, { industry: 'CANARY-archived-2929' });
+    expect(outcome(saved), 'industry').toEqual(OK);
+    await complete(await taskFor(client.id, 'Archived clinic hand-over'));
+    const archived = await as('/client/archive', {
+      operationId: randomUUID(),
+      clientId: client.id,
+    });
+    expect(outcome(archived), 'archive').toEqual(OK);
+
+    const uma = await enrol(world.db.app, world.alpha, `uma-${randomUUID().slice(0, 8)}`);
+    await world.db.app.withBusiness(world.alpha, async (tx) => {
+      await grantTo(tx, member(uma), 'write', { kind: 'party', id: client.id }, false, 'record');
+    });
+    const team = await bookOf(world.ada.token);
+    expect(entry(team, client.id)).toBeUndefined();
+    expect(JSON.stringify(team)).not.toContain('CANARY-archived-2929');
+    // Her one grant is at the archived client: a book with nothing in it.
+    expect(await bookOf(await tokenFor(uma.presented.subject))).toEqual([]);
+  });
 });
