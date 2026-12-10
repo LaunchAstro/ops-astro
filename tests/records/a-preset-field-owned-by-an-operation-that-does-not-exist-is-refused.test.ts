@@ -57,11 +57,14 @@ describe.skipIf(serverUrl === undefined)('preset field owning operations', () =>
     expect(await planWith(['task.update'])).toMatchObject({ ok: true });
   });
 
-  it('a field owned by a well-formed operation name nothing answers to is refused by name', async () => {
-    expect(await planWith(['task.teleport'])).toMatchObject({
-      refused: true,
-      code: 'PRESET_FIELD_INVALID',
-      names: ['owned_note'],
-    });
-  });
+  it.each(['task.teleport', 'task.read'])(
+    'a field owned by %s is refused because it names no catalogue write',
+    async (operation) => {
+      expect(await planWith([operation])).toMatchObject({
+        refused: true,
+        code: 'PRESET_FIELD_INVALID',
+        names: ['owned_note'],
+      });
+    },
+  );
 });
