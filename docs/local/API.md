@@ -4944,3 +4944,42 @@ Without `detail`, `limit` or `page`, the established `tasks`, `viewer`, `owed`,
 only. Todo evidence is batched over admitted tasks, with team-owed reply counts
 kept separate from reader-specific inbox counts. Reads write their normal I13
 audit event and authentication attempt, and change no task record.
+
+### Private client references
+
+Reference writes require `questionnaire:write` at the client. The uploader alone can
+resume, complete or annotate their reference, even when another person can write at
+the same client. Agents cannot call these commands. All four are `client-data` and
+pass the first-client gate. An archived client refuses writes with `CLIENT_ARCHIVED`.
+The client-login write allowlist is a separate change in #2742.
+
+- `reference.upload_start { operationId, clientId, originalName, type, byteCount, digest }`
+  admits PDF, JPEG, PNG, WebP, UTF-8 plain text, Markdown, Word and PowerPoint, at most
+  25 MiB per file. `digest` is `sha256:` followed by 64 lowercase hex characters.
+  It creates a pending reference and returns `{ referenceId, status: "pending",
+partBytes, parts: [{ partNumber, url, method: "PUT", expiresAt }] }`. Object keys
+  contain business, client, reference and object UUIDs only. Part URLs last five minutes.
+- `reference.upload_parts { operationId, referenceId }` returns `{ referenceId,
+partBytes, held: [{ partNumber, byteCount }], signed: [{ partNumber, url,
+method: "PUT", expiresAt }] }`. Explicit resume uses a new operation ID. A transport
+  retry can reuse its operation ID. Both start and resume retries renew URLs after
+  checking current uploader authority. Durable receipts never contain signed URLs.
+- `reference.upload_complete { operationId, referenceId }` compares the stored size
+  and SHA-256 digest with the declaration, checks the stored type through the upload
+  contract, then scans every byte. It returns `{ referenceId, status: "ready" }` only
+  after a passing scan. Missing scanner configuration refuses
+  `REFERENCE_SCAN_UNAVAILABLE`; this build deliberately has no production scanner
+  wiring pending #2127. A mismatch or failed scan removes the object and keeps the
+  reference pending. Remove that pending reference before starting again.
+- `reference.annotate { operationId, referenceId, field, value }` updates one field.
+  `kind` takes `writing`, `visual`, `brand_asset` or `other`; `direction` takes `keep`,
+  `partly`, `move_away` or `unsure`; `currentFit` takes `current`, `dated`, `moved_on`
+  or `unsure`. `likes`, `dislikes` and `desiredChanges` take up to 10,000 characters.
+  Each field uses last-write-wins. Responses contain the reference ID, field name
+  and whether it changed, never the note value.
+
+Brand voice submission refuses `REFERENCES_PENDING` while any reference on that
+client is pending. It names a pending ID only when the submitter uploaded it.
+List, signed read (`reference.sign_read`) and remove remain #2736's typed read/removal
+seam. There is no fingerprint dependency on #2739. Storage activation remains the
+operator's #2045 step; these commands do not provision a bucket or scanner.

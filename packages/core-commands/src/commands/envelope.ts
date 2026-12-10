@@ -27,6 +27,7 @@
 // asks and reports. No authority check lives only here, and none lives only in
 // the transport above it.
 
+import { keepReferenceReceipt, replayReferenceUpload } from './reference-replay.ts';
 import { createHash } from 'node:crypto';
 import {
   advisoryLock,
@@ -573,6 +574,12 @@ async function withheldNow(
   const shut = await firstClientGate(tx, declaration.name);
   if (shut !== undefined) return { released: refused(shut) };
   const { asked } = prepared;
+  if (
+    declaration.name === 'reference.upload_start' ||
+    declaration.name === 'reference.upload_parts'
+  ) {
+    return { released: await replayReferenceUpload(tx, session, stored, declaration.name), asked };
+  }
   if (declaration.name === 'credential.issue') {
     return { released: await replayIssue(tx, session, stored), asked };
   }
@@ -734,8 +741,8 @@ async function answerOf(
   const { auditSubjectId } = outcome;
   const kept: KeptHandle =
     auditSubjectId === undefined
-      ? withoutSecret(handle)
-      : { ...withoutSecret(handle), auditSubjectId };
+      ? withoutSecret(keepReferenceReceipt(request.command, handle))
+      : { ...withoutSecret(keepReferenceReceipt(request.command, handle)), auditSubjectId };
   await register(tx, session, request, digest, kept, outcome.recordId);
   if (!declaration.audited) return handle;
   await writeAppliedEvents(

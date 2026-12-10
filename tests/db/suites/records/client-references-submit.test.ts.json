@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Pending references block submission with only the submitter\u2019s own identifier disclosed; ready or removed references permit submission."
+}
