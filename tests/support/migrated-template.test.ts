@@ -30,8 +30,11 @@ import {
 } from './fresh-database.ts';
 import { besideUrl } from './global-setup.ts';
 import { ensureMigratedTemplate, TEMPLATE_SWITCH, templateName } from './migrated-template.ts';
+import { migrationTestServer } from './migration-test-server.ts';
+import { migrationRoleContention } from './migration-role-contention.ts';
 
-const serverUrl = databaseUrlFromEnvironment();
+const configuredUrl = databaseUrlFromEnvironment();
+const serverUrl = await migrationTestServer();
 if (serverUrl === undefined) {
   console.warn('migrated template: DATABASE_URL is unset, so nothing below ran.');
 }
@@ -95,6 +98,8 @@ const keep = (db: FreshDatabase) => {
   made.push(db);
   return db;
 };
+
+migrationRoleContention(serverUrl, configuredUrl);
 
 describe('the template name', () => {
   it('follows the code that applies the migrations: a change to any of it names a new template', () => {
