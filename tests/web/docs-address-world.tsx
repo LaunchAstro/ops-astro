@@ -24,7 +24,8 @@ export async function docsWorld(address = '/docs/', signedIn = true) {
       return Response.json({ access_token: 'made-up-provider-token' });
     if (at === '/api/session') return Response.json({ session: sessionIdFor('docs-reader') });
     if (at.endsWith('/session/person')) return Response.json({ person: { name: 'Reader' } });
-    if (at.endsWith('/session/capabilities')) return Response.json({ ok: true, grants: [] });
+    if (at.endsWith('/session/capabilities'))
+      return Response.json({ ok: true, grants: [{ collection: 'docs', action: 'read' }] });
     if (at.endsWith('/docs/tree'))
       return Response.json({
         ok: true,
