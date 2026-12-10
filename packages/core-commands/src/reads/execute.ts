@@ -79,7 +79,8 @@ async function snapshotRead(
     const session = await standingOf(tx, presented, 'required');
     if ('refused' in session) return session;
     const served = await serveUnaudited(tx, session, request);
-    // The snapshot transaction's own time, which its audit row names (#2370).
+    if (request.read !== 'task.read') return { session, served };
+    // The snapshot transaction's own time, which only a task read's audit row may name.
     const [at] = await tx.query<{ readonly served_at: Date }>('select now() as served_at');
     return { session, served: { ...served, servedAt: at?.served_at } };
   };
