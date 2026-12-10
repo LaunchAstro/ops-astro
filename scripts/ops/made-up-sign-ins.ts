@@ -15,13 +15,6 @@ async function exists(admin: OwnerQuery, table: string): Promise<boolean> {
   return row?.present === true;
 }
 
-/** The address digests the installed guard admits, or none when it holds no list. */
-export async function installedList(admin: OwnerQuery): Promise<string[]> {
-  if (!(await exists(admin, ADMITTED))) return [];
-  const rows = await admin.execute<{ digest: string }>(`select digest from ${ADMITTED} order by 1`);
-  return rows.map((row) => row.digest);
-}
-
 /** A provenance-capable guard cannot silently lose either of its metadata tables. */
 export async function signInMetadataMissing(admin: OwnerQuery): Promise<boolean> {
   const [row] = await admin.execute<{ missing: boolean }>(
