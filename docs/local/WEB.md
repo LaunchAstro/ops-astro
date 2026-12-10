@@ -40,7 +40,14 @@ person lands. With the provider's token, it asks `POST /api/session/business`
 login's one business, or that the login needs its code first, or one refusal.
 That refusal covers a login in no business, a login in two, and one its
 business no longer admits. The page then trades the token for the cookie and
-reads `session.person` in that business. Only an admitted read lands. Every
+reads `session.person` in that business, then `session.portal`, the face the
+session is drawn in. Only admitted reads land. A teammate lands as before; a
+client's login lands on its own brand voice questionnaire in the client's
+frame (its name and Sign out, no rail, tabs, switch, search, timer or dock),
+and every other address draws the shared refusal and reads nothing
+(`client-frame.tsx`, `clientFrameAt` in `route-views.tsx`). The face is kept
+with the session; a session kept without it, from before the mark, is dropped
+when the tab loads. Every
 refusal before landing shows GoTrue's words for a wrong password, "Invalid
 login credentials", whatever the cause and whatever the provider said
 (`session/sign-in-steps.ts`).

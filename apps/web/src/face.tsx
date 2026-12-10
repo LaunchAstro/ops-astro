@@ -3,14 +3,15 @@
 // Which face a page is drawn for (MP-2-4). On the client face an agency
 // member sees a labelled "view as client" preview: copy speaks to the client
 // in the second person, channel links print as plain text, and no client
-// write is offered. Surfaces read the face from here rather than hiding parts
+// write is offered. The client's own login sees the same face as its own,
+// not a preview. Surfaces read the face from here rather than hiding parts
 // of themselves after drawing them.
 
 import { createContext, useContext, type ReactElement, type ReactNode } from 'react';
 
 export interface FaceState {
   readonly face: 'agency' | 'client';
-  /** The client face, seen by an agency member: always a preview until MP-11-1's portal login. */
+  /** The client face seen by an agency member; false for the client's own login. */
   readonly preview: boolean;
   /** Whether a surface may offer a write. */
   readonly writes: boolean;
@@ -18,15 +19,20 @@ export interface FaceState {
 
 const AGENCY: FaceState = { face: 'agency', preview: false, writes: true };
 const CLIENT: FaceState = { face: 'client', preview: true, writes: false };
+/** The client face drawn for the client's own login: theirs, not a preview. */
+const OWN: FaceState = { face: 'client', preview: false, writes: true };
 
 const FaceContext = createContext<FaceState>(AGENCY);
 
 export function FaceProvider(props: {
   readonly face: FaceState['face'];
+  /** Signed in as the client's own login (`session.portal`), not an agency member. */
+  readonly own?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
+  const client = props.own === true ? OWN : CLIENT;
   return (
-    <FaceContext.Provider value={props.face === 'client' ? CLIENT : AGENCY}>
+    <FaceContext.Provider value={props.face === 'client' ? client : AGENCY}>
       {props.children}
     </FaceContext.Provider>
   );
