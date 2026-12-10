@@ -141,6 +141,7 @@ try {
       'tests/access/login-provision-provider.test.ts',
       'tests/access/first-password-owner.test.ts',
       'tests/access/first-password-ban.test.ts',
+      'tests/access/address-release-provider.test.ts',
     ],
     {
       stdio: 'inherit',

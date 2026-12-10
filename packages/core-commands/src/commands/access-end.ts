@@ -29,6 +29,7 @@ import {
 import type { BusinessId, Database, TenantQuery } from '../../../core-records/src/index.ts';
 import { claimNextEnding, endingsOwed, lockEnding, type OwedEnding } from './access-end-claim.ts';
 import type { ProviderAnswer, ProviderFault } from './account-factor-provider.ts';
+import type { AddressReleaser } from './ended-address-release.ts';
 import type { LoginMaker } from './login-provision-settle.ts';
 import { endPersonAuthority, lockAccessAsManager } from './authority-controls.ts';
 import type { CommandContext } from './context.ts';
@@ -37,12 +38,11 @@ import { refuseCommand } from './refusal.ts';
 import type { CommandRequest } from './requests.ts';
 
 /**
- * The sign-in provider's two calls for a login whose access has ended: end
- * every session it has (which revokes their refresh tokens), and deactivate
- * the login so it cannot sign in again. Each is keyed by the provider's own
- * subject and is safe to ask twice.
+ * The sign-in provider's two calls for a login whose access has ended: end every session it has
+ * (which revokes their refresh tokens), and deactivate the login so it cannot sign in again.
+ * Each is keyed by the provider's own subject and is safe to ask twice.
  */
-export interface LoginProvider extends LoginMaker {
+export interface LoginProvider extends LoginMaker, AddressReleaser {
   endSessions(subject: string): Promise<ProviderAnswer<void>>;
   deactivate(subject: string): Promise<ProviderAnswer<void>>;
   /**

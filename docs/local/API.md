@@ -4290,7 +4290,9 @@ state, personId, name, expiresAt } }`, `state` one of `none`, `pending` (with
   when it lapses) or `active`; never an address or a link. A person with a
   live login is not in the client's contacts list, so this names them; once
   their login is revoked they are listed again, and can be invited again
-  under an address no login holds.
+  under an address no login holds. The revoked login's own address is let go
+  by the endings loop once its ending has settled (the provider's user kept,
+  banned, at a reserved address), and can then be invited again.
 - The link is accepted on the enrolment page (`POST /api/enrol`), which
   answers `{ accepted: true, for: 'client' }` for a client's invitation. The
   team's `invitation.resend` and `invitation.revoke` answer `NOT_FOUND` for a

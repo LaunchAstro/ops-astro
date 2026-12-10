@@ -9,6 +9,8 @@
 // it. A repeat after a lost answer meets GoTrue's 422 `email_exists`; the user
 // read back by our id (`GET /admin/users/<id>`) with the same address is made.
 // The address under another id is `taken`: never ours, so never mailed.
+// And an ended client login's address given up once its ending has settled,
+// the user kept and banned at a reserved address (`logins-release.ts`).
 //
 // Both are GoTrue's `PUT /admin/users/<id>` with a ban of 100 years, under the
 // admin API's key (`SUPABASE_SERVICE_KEY`, sent as the bearer and as
@@ -29,12 +31,9 @@
 // is a fault by its kind, never a partial success, and never the provider's
 // own words.
 
-import type {
-  LoginProvider,
-  ProviderAnswer,
-  ProviderFault,
-} from '../../../packages/core-commands/src/index.ts';
+import type { LoginProvider, ProviderAnswer } from '../../../packages/core-commands/src/index.ts';
 import { isTimeout, readBounded } from './factors.ts';
+import { BAN_DURATION, bannedAnswer, release, type Ask, type Sent } from './logins-release.ts';
 
 export interface GoTrueLoginOptions {
   /** GoTrue's own URL, `GOTRUE_URL`. The only destination this adapter calls. */
@@ -54,13 +53,6 @@ const DEFAULT_MAX_BYTES = 16 * 1024;
 // Admin user responses include the person's metadata. Only the user update
 // reads up to one megabyte; factor deletion keeps the smaller bound.
 const USER_MAX_BYTES = 1024 * 1024;
-/** GoTrue takes a Go duration; this is 100 years. */
-const BAN_DURATION = '876000h';
-const YEAR_MS = 365 * 24 * 60 * 60 * 1000;
-
-type Sent =
-  | { readonly status: number; readonly text: string }
-  | { readonly fault: ProviderFault; readonly gone?: 'user' | 'factor'; readonly exists?: true };
 
 interface Destination {
   readonly base: URL;
@@ -113,7 +105,11 @@ export function createGoTrueLogins(options: GoTrueLoginOptions): LoginProvider {
     isUserId(subject) && isAddress(email)
       ? await makeUser(userTo, await options.adminKey(), subject, email)
       : ({ ok: false, fault: 'refused' } as const);
-  return { endSessions: ban, deactivate: ban, deleteFactor, createUser };
+  const releaseAddress = async (subject: string): Promise<ProviderAnswer<void>> =>
+    isUserId(subject)
+      ? await release(asking(userTo, await options.adminKey()), subject)
+      : { ok: false, fault: 'refused' };
+  return { endSessions: ban, deactivate: ban, deleteFactor, createUser, releaseAddress };
 }
 
 /** Make the user under `subject`; on `email_exists`, read our id back to tell a repeat from another's. */
@@ -133,6 +129,11 @@ async function makeUser(
     return read.gone === 'user' ? { ok: true, value: 'taken' } : { ok: false, fault: read.fault };
   }
   return userAnswer(read.text, subject, email, 'taken');
+}
+
+/** The transport bound to one destination and key, as the release asks it. */
+function asking(to: Destination, key: string): Ask {
+  return async (method, path, body) => await call(to, method, path, key, body);
 }
 
 async function call(
@@ -181,24 +182,6 @@ async function call(
   if (response.status >= 400 && response.status < 500) return { fault: 'refused' };
   if (!response.ok) return { fault: 'unreachable' };
   return { status: response.status, text: read.text };
-}
-
-/** The user named back, banned for at least a year from now. */
-function bannedAnswer(text: string, subject: string): ProviderAnswer<void> {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { ok: false, fault: 'malformed' };
-  }
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return { ok: false, fault: 'malformed' };
-  }
-  const { id, banned_until: until } = parsed as Readonly<Record<string, unknown>>;
-  const ends = typeof until === 'string' && until.length <= 64 ? Date.parse(until) : Number.NaN;
-  return id === subject && Number.isFinite(ends) && ends > Date.now() + YEAR_MS
-    ? { ok: true, value: undefined }
-    : { ok: false, fault: 'malformed' };
 }
 
 /** The factor named back by its id, as GoTrue answers a removal. */

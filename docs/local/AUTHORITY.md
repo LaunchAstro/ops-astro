@@ -953,8 +953,14 @@ it takes the access lock exclusively and asks the caller's key again after its
 last wait. An ended login stays refused (`AUTH_ACCESS_ENDED`) whatever its
 person holds later: login resolution reads the login's own ending first. Once
 every login a person has here has ended, they are the client's contact again,
-listed, corrected and invited; the address an ended login signs in with stays
-held, so their new login goes out under another address on their card. A client's services
+listed, corrected and invited. The address an ended login signs in with stays
+held, here and in every other business, until the endings loop has settled its
+ending and the sign-in provider has let the address go: the provider's user is
+kept, banned, at a reserved address of its own (or made there, banned, when the
+provider has none), and only then is the login's mapping switched off. Until then
+their new login goes out under another address on their card; after, the same
+address can be invited again, unless another business's login or invitation
+holds it. A teammate's ended login keeps its address. A client's services
 (#2646: `record.link` and `record.unlink` naming the service in
 `serviceRecordId`) are asked at the client the same way, and then the service
 must be one of this business's or the write is `SERVICE_NOT_FOUND`; making a
