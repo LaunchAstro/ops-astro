@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "The revoke ends a client login whose mapping is already off only while no one else stands on it: a login now mapped, active, to another member or an agent is not ended or banned and still resolves for its holder, and two switched-off mappings of one login make one ending"
+}
