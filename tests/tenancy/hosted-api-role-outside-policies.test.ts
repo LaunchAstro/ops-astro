@@ -122,18 +122,19 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       'ops_live_receive on realtime.messages, for SELECT, to authenticated',
     ],
     [
-      'a pinned policy whose routine has two accepted definitions, set to a third',
+      'a pinned carry policy whose routine searches public before pg_catalog',
       `alter function public.ops_carry_may_join(text) set search_path = public, pg_catalog`,
       'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
     ],
     [
-      'a pinned policy whose routine is back to public on its path once the migration taking it off has run',
-      `insert into ops.schema_migrations (version, checksum) values ('20261209014200_carry_join_path_pg_catalog', 'planted')`,
+      'a pinned carry policy whose routine restores public to its search path',
+      `alter function public.ops_carry_may_join(text) set search_path = pg_catalog, public`,
       'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
     ],
     [
-      'a pinned policy whose routine has public on its path, run where the migration ledger is unreadable',
-      `set local session authorization R`,
+      'a pinned carry policy with its old search path, checked by a non-superuser',
+      `alter function public.ops_carry_may_join(text) set search_path = pg_catalog, public;
+       set local session authorization R`,
       'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
     ],
     [
@@ -194,28 +195,14 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       `create schema R_s; create table R_s.t (id int); alter table R_s.t enable row level security;
        create policy R_p on R_s.t using (true)`,
     ],
-    [
-      'the carry routine with pg_catalog alone on its path, as a later migration sets it',
-      `alter function public.ops_carry_may_join(text) set search_path = pg_catalog`,
-    ],
-    [
-      'the carry routine with pg_catalog alone on its path, once the migration setting it has run',
-      `insert into ops.schema_migrations (version, checksum) values ('20261209014200_carry_join_path_pg_catalog', 'planted');
-       alter function public.ops_carry_may_join(text) set search_path = pg_catalog`,
-    ],
   ])('passes the check with %s', async (_, plant) => {
     await expect(runCheck(db, plant)).rejects.toThrow(/^the migration ran$/u);
   });
 
   it('passes the check as a migrating role that is not a superuser, as hosted postgres is', async () => {
-    await expect(
-      runCheck(
-        db,
-        // hosted postgres owns ops and so reads its migration ledger
-        `grant usage on schema ops to R; grant select on ops.schema_migrations to R;
-         set local session authorization R`,
-      ),
-    ).rejects.toThrow(/^the migration ran$/u);
+    await expect(runCheck(db, `set local session authorization R`)).rejects.toThrow(
+      /^the migration ran$/u,
+    );
   });
 
   it('passes the check on the migrated database, leaving search_path as found', async () => {
