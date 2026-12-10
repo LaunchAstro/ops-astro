@@ -2,7 +2,7 @@
 //
 // Row security policies outside `public`, on a hosted-shaped database
 // (`hosted-shaped-database.ts`), that
-// `20261210183134_api_roles_outside_public_policies_check.sql` refuses. The
+// `20261210210126_api_roles_outside_public_policies_check.sql` refuses. The
 // API roles hold the platform's own privileges on some tables outside
 // `public` (Realtime's messages, Storage's objects), guarded only by row
 // security, and a migration may write `public`'s rows there and add a policy
@@ -19,7 +19,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261210183134_api_roles_outside_public_policies_check.sql',
+  '../../migrations/20261210210126_api_roles_outside_public_policies_check.sql',
   import.meta.url,
 );
 
