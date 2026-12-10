@@ -22,7 +22,7 @@
 // leak that makes a wrong-business read return NOT_FOUND. One refusal, one message, one shape.
 
 import type { BusinessId, Database, TenantQuery } from '../tenancy/database.ts';
-import { refuse, noMembership, NO_MEMBERSHIP_FIXES, type Refusal } from './access-ended.ts';
+import { accessEnded, refuse, NO_MEMBERSHIP_FIXES, type Refusal } from './access-ended.ts';
 import { recordAuthenticationAttempt } from './authentication-attempts.ts';
 import { admitQuota, type QuotaRefusal } from './quota.ts';
 import { sessionRefusal } from './session-refusal.ts';
@@ -66,6 +66,8 @@ export type SecondFactorRule = 'required' | 'enrolling';
 
 interface ResolutionRow {
   readonly login_id: string;
+  /** Whether this login's access here was ended (C58): by `access.end` or a client login's revoke. */
+  readonly ended: boolean;
   readonly person_id: string | null;
   readonly membership_id: string | null;
   readonly role_key: string | null;
@@ -86,6 +88,8 @@ const SECOND_FACTOR_FIXES = [
 // a policy is in place is a join that stops working the day one is not.
 const RESOLUTION = `
   select l.id as login_id,
+         exists (select 1 from public.access_endings e
+                  where e.business_id = l.business_id and e.login_id = l.id) as ended,
          pl.person_id,
          m.id as membership_id,
          m.role_key,
@@ -104,10 +108,12 @@ const RESOLUTION = `
 /**
  * Steps 2 to 4, inside an open transaction whose business is already set.
  *
- * Order matters and is the contract's: membership before actor. A login with
- * no active mapping, or a mapping to a person who is no longer a member, is
- * `AUTH_NO_MEMBERSHIP` — a refusal, not an empty projection — or, for a login
- * whose access here was ended (C58), `AUTH_ACCESS_ENDED`. The one mapped
+ * Order matters and is the contract's: membership before actor. A login whose
+ * access here was ended (C58) is `AUTH_ACCESS_ENDED` before anything else is
+ * asked, whatever its person holds since: an ending belongs to the login, and
+ * a person given a login again stands only on the new one. A login with no
+ * active mapping, or a mapping to a person who is no longer a member, is
+ * `AUTH_NO_MEMBERSHIP` — a refusal, not an empty projection. The one mapped
  * non-member who is not refused there is an external party standing on a live
  * share and holding no business grant, whose `roleKey` is null. A person with
  * standing but no active acting identity is `ACTOR_INACTIVE`, which says more
@@ -134,9 +140,13 @@ export async function standingOf(
   const found = rows[0];
 
   if (found === undefined) return refuse('AUTH_NO_MEMBERSHIP', NO_MEMBERSHIP_FIXES);
-  if (found.person_id === null) return await noMembership(tx, found.login_id);
+  // An ended login stays ended (C58). Its person may hold standing again,
+  // through a new login, a new acting identity and new grants; this login
+  // never borrows it, while the provider's own ending is late or failing.
+  if (found.ended) return accessEnded();
+  if (found.person_id === null) return refuse('AUTH_NO_MEMBERSHIP', NO_MEMBERSHIP_FIXES);
   if (found.membership_id === null && !(await standsOnShares(tx, found.person_id))) {
-    return await noMembership(tx, found.login_id);
+    return refuse('AUTH_NO_MEMBERSHIP', NO_MEMBERSHIP_FIXES);
   }
   if (found.actor_id === null) return refuse('ACTOR_INACTIVE', INACTIVE_FIXES);
 

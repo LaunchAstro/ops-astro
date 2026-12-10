@@ -7,9 +7,9 @@
 // A client's invitation (`client-login.ts`) at its accept: its client's row
 // is locked after the address and before the invitation's, as the client's
 // acts take it; under that lock the client must not be archived, and the
-// person must still be a live contact of it, with no login, membership or
-// acting identity of their own (judged before the seat, which writes them),
-// whose card still carries the invited address. Its seat is no membership but
+// person must still be a live contact of it, never a member, with no active
+// acting identity and no login here that has not ended (judged before the
+// seat, which writes them), whose card still carries the invited address. Its seat is no membership but
 // two root grants at that client's party scope, `questionnaire:read` and
 // `questionnaire:write`, not delegable, given by the inviter, on which the
 // person stands as an external party (R4). The inviter's `access:share` is

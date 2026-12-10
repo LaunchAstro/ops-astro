@@ -58,7 +58,7 @@ export interface ClientLoginView {
   /** The contact the live login or invitation is for; null when there is none. */
   readonly personId: string | null;
   /**
-   * That contact's name. A person with a login leaves the client's contacts list (it lists
+   * That contact's name. A person with a live login leaves the client's contacts list (it lists
    * people outside the team only), so this is where the client's login is named.
    */
   readonly name: string | null;

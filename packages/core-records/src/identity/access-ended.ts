@@ -21,6 +21,9 @@ const ACCESS_ENDED_FIXES = [
   'ask an administrator of this business to restore your access',
 ] as const;
 
+/** A login whose access here was ended (C58): refused, whatever its person holds now. */
+export const accessEnded = (): Refusal => refuse('AUTH_ACCESS_ENDED', ACCESS_ENDED_FIXES);
+
 /**
  * A login here with no standing: `AUTH_ACCESS_ENDED` when its access was ended
  * here (C58), so a client that never saw it served (a reload) still signs the
@@ -32,7 +35,5 @@ export async function noMembership(tx: TenantQuery, loginId: string): Promise<Re
     `select 1 from public.access_endings where business_id = $1 and login_id = $2 limit 1`,
     [tx.businessId, loginId],
   );
-  return ended.length > 0
-    ? refuse('AUTH_ACCESS_ENDED', ACCESS_ENDED_FIXES)
-    : refuse('AUTH_NO_MEMBERSHIP', NO_MEMBERSHIP_FIXES);
+  return ended.length > 0 ? accessEnded() : refuse('AUTH_NO_MEMBERSHIP', NO_MEMBERSHIP_FIXES);
 }

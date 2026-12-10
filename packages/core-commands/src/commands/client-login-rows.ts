@@ -33,8 +33,8 @@ export async function lockedClient(
 
 /**
  * The address on a live contact's card, as the contacts list reads it; undefined when the person
- * is not a live contact of the client (or holds a login, membership or acting identity), null
- * when the card has no address.
+ * is not a live contact of the client (or was ever a member, or holds an active acting identity
+ * or a login here that has not ended), null when the card has no address.
  */
 export async function contactAddress(
   tx: TenantQuery,
