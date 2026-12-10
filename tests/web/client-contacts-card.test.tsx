@@ -98,6 +98,7 @@ async function cancelSendsNothing(): Promise<void> {
 async function mainAndRemove(): Promise<void> {
   const { sent, send } = server();
   const view = await show(send);
+  await view.click(`[data-contact-chip="${RUTH}"]`);
   expect(pick(view, `${rowOf(RUTH)} [data-contact-make-main]`)).toBeNull();
   await view.click(`[data-contact-chip="${LEE}"]`);
   await view.click(`${rowOf(LEE)} [data-contact-make-main]`);
