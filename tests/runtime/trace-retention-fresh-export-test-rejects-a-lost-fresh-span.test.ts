@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { expect, it as vitestIt } from 'vitest';
+import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import { exportDeployment, retainDeployment } from '../../apps/api/trace-exporter.ts';
 import { derivedId, TRACE_WINDOW_DAYS } from '../../packages/core-runtime/src/index.ts';
 import {
@@ -51,13 +52,14 @@ it('the retention regression test must reject a replay that restores only an old
     expect(spanIds([oldBody])).toHaveLength(1);
   };
   let exports = 0;
+  const older = connect(t.alpha.db.appUrl, { max: 1, source: 'trace-horizon-blocker' });
   const releaseHorizon = latch();
   let horizon: Promise<void> | undefined;
   const handbackBehindHorizon: typeof asAgent = async (...args) => {
     const started = latch();
     // A real older transaction makes the committed handback ineligible for
     // export, as another suite's transaction can on the shared cluster.
-    horizon = t.alpha.db.app.withBusiness(t.alpha.business, async (tx) => {
+    horizon = older.withBusiness(t.alpha.business, async (tx) => {
       await tx.query('select pg_current_xact_id()');
       started.resolve();
       await releaseHorizon.promise;
@@ -127,6 +129,7 @@ it('the retention regression test must reject a replay that restores only an old
   } finally {
     releaseHorizon.resolve();
     await horizon;
+    await older.close();
   }
   expect(exports).toBe(2);
   const [fresh] = await t.alpha.db.app.withBusiness(
