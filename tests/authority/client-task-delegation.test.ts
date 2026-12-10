@@ -42,7 +42,7 @@ it.each(['revoked grant', 'ended membership', 'moved client'] as const)(
           agentActorId: agent,
           delegatePersonId: member.personId,
           mintedByActorId: member.actorId,
-          purpose: `client-proof-${randomUUID()}`,
+          purpose: 'client_scope_read',
           collections: ['task'],
           actions: ['read'],
           purposeScope: { kind: 'record', id: task },
