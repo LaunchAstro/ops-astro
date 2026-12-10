@@ -142,6 +142,14 @@ function replayOf(sent: Attempt, outcome: CommandOutcome, question: string): Rep
   };
 }
 
+/** A correction uses the tab's current choice after earlier writes have finished. */
+function asNow(chat: Chat, write: Write): Write | null {
+  if (write.kind === 'rename') return { kind: 'rename', title: chat.title };
+  if (write.kind === 'set_model')
+    return chat.model === null ? null : { kind: 'set_model', model: chat.model };
+  return chat.page === null ? null : { kind: 'set_scope', page: chat.page };
+}
+
 /** A kept start replayed: its restore, its answer where that puts it, then its writes. */
 async function replayIn(
   sending: Sending,
@@ -161,10 +169,13 @@ async function replayIn(
   }
   const id = String(outcome.detail?.['conversationId']);
   for (const write of restored.writes) {
+    const chat = store.chat(key);
+    const current = chat === undefined ? null : asNow(chat, write);
+    if (current === null) continue;
     // oxlint-disable-next-line no-await-in-loop -- each write in turn, as the tab made them
-    if (write.kind === 'set_model') await sending.model(key, id, write.model);
+    if (current.kind === 'set_model') await sending.model(key, id, current.model);
     // oxlint-disable-next-line no-await-in-loop -- corrections follow the restored fields in order
-    else await report(key, written(client, id, write));
+    else await report(key, written(client, id, current));
   }
 }
 
