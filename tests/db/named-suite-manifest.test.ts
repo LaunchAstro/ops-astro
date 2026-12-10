@@ -19,7 +19,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readNamedSuites } from '../../scripts/named-suites.ts';
-import { readProviderSuites } from '../../scripts/suite-files.ts';
+import { readProviderSuites } from '../../scripts/provider-suites.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const HARNESS = 'tests/support/fresh-database.ts';

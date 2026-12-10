@@ -8,111 +8,28 @@
 // named-suites-kept-wiring.test.ts, reads ci.yml.
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
-
-const ROOT = join(import.meta.dirname, '..', '..');
-const SCRIPT = join(ROOT, 'scripts/named-suites.ts');
-const dir = mkdtempSync(join(tmpdir(), 'named-suites-kept-'));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
-
-// Git without the machine's own settings (signing, hooks, URL rewrites).
-const GIT_ENV = {
-  PATH: process.env['PATH'],
-  HOME: dir,
-  GIT_CONFIG_GLOBAL: '/dev/null',
-  GIT_CONFIG_NOSYSTEM: '1',
-  GIT_AUTHOR_NAME: 'Test',
-  GIT_AUTHOR_EMAIL: 'test@example.invalid',
-  GIT_COMMITTER_NAME: 'Test',
-  GIT_COMMITTER_EMAIL: 'test@example.invalid',
-};
-const git = (cwd: string, ...args: string[]): string => {
-  const r = spawnSync('git', args, { cwd, encoding: 'utf8', env: GIT_ENV });
-  if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`);
-  return r.stdout.trim();
-};
-
-/** Files by path: a string is written as is, anything else as JSON; null removes the file. */
-type Files = Record<string, unknown>;
-
-function write(repo: string, files: Files): void {
-  for (const [path, body] of Object.entries(files)) {
-    const file = join(repo, path);
-    rmSync(file, { recursive: true, force: true });
-    if (body === null) continue;
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, typeof body === 'string' ? body : JSON.stringify(body));
-  }
-}
-
-const commit = (repo: string, message: string): string => {
-  git(repo, 'add', '-A');
-  git(repo, 'commit', '-q', '--allow-empty', '-m', message);
-  return git(repo, 'rev-parse', 'HEAD');
-};
-
-/** A new repository whose first commit, the base, holds `files`. */
-function repoWith(files: Files): { repo: string; base: string } {
-  const repo = mkdtempSync(join(dir, 'repo-'));
-  git(repo, 'init', '-q', '-b', 'main');
-  write(repo, files);
-  return { repo, base: commit(repo, 'base') };
-}
-
-/** Commits `files` over the base as the head. */
-const head = (repo: string, files: Files): string => {
-  write(repo, files);
-  return commit(repo, 'head');
-};
-
-/** Runs the check as the gate does, in `repo`, on `event`. */
-function kept(repo: string, base?: string, event = 'pull_request') {
-  const args = base === undefined ? [SCRIPT, 'kept'] : [SCRIPT, 'kept', base];
-  const run = spawnSync(process.execPath, args, {
-    cwd: repo,
-    env: { ...GIT_ENV, GITHUB_EVENT_NAME: event },
-    encoding: 'utf8',
-  });
-  return { status: run.status, out: run.stdout + run.stderr };
-}
-
-const A = 'tests/api/a.test.ts';
-const B = 'tests/api/b.test.ts';
-const C = 'tests/api/c.test.ts';
-const suite = (kind: string, isolation: boolean) => ({ kind, isolation, why: 'w' });
-const fileOf = (path: string) => `tests/db/suites/${path.slice('tests/'.length)}.json`;
-const TESTS: Files = { [A]: 'test a', [B]: 'test b', [C]: 'test c' };
-
-/** A named invariant and isolation, B named conformance, each in a file of its own. */
-const PER_SUITE: Files = {
-  ...TESTS,
-  [fileOf(A)]: suite('invariant', true),
-  [fileOf(B)]: suite('conformance', false),
-};
-/** The same suites in the per-area folder and the isolation list. */
-const PER_AREA: Files = {
-  ...TESTS,
-  'tests/db/named-suites/_history.json': { comment: ['why the suites are named'] },
-  'tests/db/named-suites/tests-api.json': { invariant: [A], conformance: [B] },
-  'tests/db/isolation-suites.json': { invariant: [A] },
-};
-/** The same suites in the single file and the isolation list. */
-const SINGLE: Files = {
-  ...TESTS,
-  'tests/db/named-suites.json': { comment: [], invariant: [A], conformance: [B] },
-  'tests/db/isolation-suites.json': { invariant: [A] },
-};
-/** The head's switch from an older layout to one file per suite. */
-const TO_PER_SUITE: Files = {
-  'tests/db/named-suites': null,
-  'tests/db/named-suites.json': null,
-  'tests/db/isolation-suites.json': null,
-  [fileOf(A)]: suite('invariant', true),
-  [fileOf(B)]: suite('conformance', false),
-};
+import { mkdtempSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import {
+  A,
+  B,
+  C,
+  dir,
+  GIT_ENV,
+  git,
+  head,
+  kept,
+  repoWith,
+  fileOf,
+  suite,
+  PER_SUITE,
+  PER_AREA,
+  SINGLE,
+  TO_PER_SUITE,
+  TESTS,
+  type Files,
+} from './named-suites-kept-fixture.ts';
 
 describe('a suite named at the base stays named at the head', () => {
   it('passes a head that names every suite the base named, printing the counts', () => {
@@ -151,95 +68,16 @@ describe('a suite named at the base stays named at the head', () => {
   });
 });
 
-const PROVIDERS = 'tests/api/c40-provider-suites.json';
-const RUNNER = 'tests/api/c40-password-set-provider-containers.mjs';
-const PROVIDER_SOURCE = `
-import { readProviderSuites } from '../../scripts/suite-files.ts';
-try {
-  const result = spawnSync('corepack', [
-    'pnpm', 'exec', 'vitest', 'run', '--maxWorkers=2', ...readProviderSuites(process.cwd()),
-  ]);
-} finally {}
-`;
-const PROVIDER_FILES: Files = {
-  [PROVIDERS]: { suites: [A] },
-  [RUNNER]: PROVIDER_SOURCE,
-};
-
-describe('explicit provider coverage retains database suites', () => {
-  it('passes a named and isolation suite moved to the provider runner', () => {
-    const { repo, base } = repoWith(PER_SUITE);
-    head(repo, { [fileOf(A)]: null, ...PROVIDER_FILES });
-    const run = kept(repo, base);
-    expect(run.status, run.out).toBe(0);
-    expect(run.out).toContain('named 2 -> 1, isolation 1 -> 0');
-  });
-
-  it('passes an isolation suite retained by the provider runner while still named', () => {
-    const { repo, base } = repoWith(PER_SUITE);
-    head(repo, { [fileOf(A)]: suite('invariant', false), ...PROVIDER_FILES });
-    const run = kept(repo, base);
-    expect(run.status, run.out).toBe(0);
-  });
-
-  it('refuses a removal when the provider runner covers only another suite', () => {
-    const { repo, base } = repoWith(PER_SUITE);
-    head(repo, { [fileOf(A)]: null, ...PROVIDER_FILES, [PROVIDERS]: { suites: [B] } });
-    const run = kept(repo, base);
-    expect(run.status, run.out).toBe(1);
-    expect(run.out).toContain(`no longer named: ${A}`);
-    expect(run.out).toContain(`no longer marked isolation: ${A}`);
-  });
-
-  it('refuses a provider inventory whose runner is missing', () => {
-    const { repo, base } = repoWith(PER_SUITE);
-    head(repo, { [fileOf(A)]: null, [PROVIDERS]: { suites: [A] } });
-    const run = kept(repo, base);
-    expect(run.status, run.out).toBe(1);
-    expect(run.out).toContain(RUNNER);
-  });
-
-  it.each([
-    ['only mentions the call in a comment', `// ${PROVIDER_SOURCE.replaceAll('\n', '\n// ')}`],
-    [
-      'runs a different list',
-      PROVIDER_SOURCE.replace('...readProviderSuites(process.cwd())', `'${B}'`),
-    ],
-    ['runs without the worker limit', PROVIDER_SOURCE.replace("'--maxWorkers=2', ", '')],
-    ['imports a different reader', PROVIDER_SOURCE.replace('suite-files.ts', 'unrelated.ts')],
-  ])('refuses replacement coverage when the runner %s', (_, source) => {
-    const { repo, base } = repoWith(PER_SUITE);
-    head(repo, { [fileOf(A)]: null, ...PROVIDER_FILES, [RUNNER]: source });
-    const run = kept(repo, base);
-    expect(run.status, run.out).toBe(1);
-    expect(run.out).toContain(RUNNER);
-  });
-
-  it.each([null, { suites: [B] }])('refuses later loss of provider coverage: %j', (inventory) => {
-    const { repo, base } = repoWith({ ...PER_SUITE, [fileOf(A)]: null, ...PROVIDER_FILES });
-    head(repo, { [PROVIDERS]: inventory });
-    const run = kept(repo, base);
-    expect(run.status, run.out).toBe(1);
-    expect(run.out).toContain(`no longer covered by provider runner: ${A}`);
-  });
-
-  it('allows provider coverage to end when its test file is deleted', () => {
-    const { repo, base } = repoWith({ ...PER_SUITE, [fileOf(A)]: null, ...PROVIDER_FILES });
-    head(repo, { [A]: null, [PROVIDERS]: { suites: [B] } });
-    const run = kept(repo, base);
-    expect(run.status, run.out).toBe(0);
-  });
-});
+/** Renames A's test file to `to` in the head, removing A's suite file and writing `named`. */
+function renamed(to: string, named: Files) {
+  const { repo, base } = repoWith(PER_SUITE);
+  git(repo, 'mv', A, to);
+  head(repo, { [fileOf(A)]: null, ...named });
+  return kept(repo, base);
+}
 
 describe('a renamed test file keeps its suite at the new path', () => {
   const MOVED = 'tests/api/moved.test.ts';
-  /** Renames A's test file to `to` in the head, removing A's suite file and writing `named`. */
-  function renamed(to: string, named: Files) {
-    const { repo, base } = repoWith(PER_SUITE);
-    git(repo, 'mv', A, to);
-    head(repo, { [fileOf(A)]: null, ...named });
-    return kept(repo, base);
-  }
 
   it('passes a rename that takes the suite, its kind and its isolation to the new path', () => {
     const run = renamed(MOVED, { [fileOf(MOVED)]: suite('invariant', true) });

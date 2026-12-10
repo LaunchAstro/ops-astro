@@ -13,7 +13,8 @@
 //
 // keptSuites runs `named-suites.ts kept <base>`: deleting a file here drops a
 // suite with no list diff, so it fails on a suite the base commit named or
-// marked isolation that the head does not, unless its test file was deleted.
+// marked isolation that the head does not, unless its test file was deleted or
+// the pinned provider runner covers it through its shared explicit inventory.
 // A renamed test file takes its suite, kind and isolation to the new path.
 // It reads the base from git in any layout it has had; what it cannot, fails.
 
@@ -29,6 +30,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { PROVIDER_SUITES, PROVIDER_RUNNER, readProviderSuites } from './provider-suites.ts';
 
 export const SINGLE = 'tests/db/named-suites.json';
 export const FOLDER = 'tests/db/named-suites';
@@ -150,7 +152,15 @@ export function droppedSuites(
 }
 
 /** Everything the manifest has been held in, in any layout. */
-const MANIFEST = [SINGLE, FOLDER, ISOLATION, SUITES, SUITES_HISTORY];
+const MANIFEST = [
+  SINGLE,
+  FOLDER,
+  ISOLATION,
+  SUITES,
+  SUITES_HISTORY,
+  PROVIDER_SUITES,
+  PROVIDER_RUNNER,
+];
 const COMMIT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/u;
 
 /** Git's output in `cwd`; a failure names the command and its exit, not what git printed. */
@@ -235,6 +245,7 @@ function suitesIn(root: string, read: Readers) {
     invariant: new Set(invariant),
     named: [...new Set([...invariant, ...conformance])],
     isolation: [...new Set(read.readIsolationSuites(root).invariant)],
+    provider: existsSync(join(root, PROVIDER_SUITES)) ? readProviderSuites(root) : [],
   };
 }
 
@@ -253,48 +264,63 @@ function changesSince(root: string, base: string) {
   return { deleted, renamed };
 }
 
-/**
- * Throws naming each suite the base named, or marked isolation, that the checkout does not at its
- * path, or with its kind at its renamed test file's, unless that was deleted; else says the counts.
- */
-export function keptSuites(value: string | undefined, event = 'local', read: Readers): string {
-  const base = baseOf(value, event);
-  const root = gitIn(process.cwd(), ['rev-parse', '--show-toplevel']).toString().trim();
-  fetchBase(root, base);
+/** Reads the base without checking it out, and always removes its temporary files. */
+function suitesAtBase(root: string, base: string, read: Readers): ReturnType<typeof suitesIn> {
   const into = mkdtempSync(join(tmpdir(), 'named-suites-base-'));
-  let before: ReturnType<typeof suitesIn>;
   try {
     materialise(root, base, into);
-    before = suitesIn(into, read);
+    return suitesIn(into, read);
   } catch (error) {
     const why = message(error).replaceAll(`${into}/`, '');
     throw new Error(`at the base ${base}, ${why}`, { cause: error });
   } finally {
     rmSync(into, { recursive: true, force: true });
   }
+}
+
+/**
+ * Throws naming each suite the base named, or marked isolation, that the checkout does not at its
+ * path, or with its kind at its renamed test file's, unless that was deleted or provider-covered.
+ * Provider coverage is retained too, so un-naming a suite never lets its later removal go unchecked.
+ */
+export function keptSuites(value: string | undefined, event = 'local', read: Readers): string {
+  const base = baseOf(value, event);
+  const root = gitIn(process.cwd(), ['rev-parse', '--show-toplevel']).toString().trim();
+  fetchBase(root, base);
+  const before = suitesAtBase(root, base, read);
   const after = suitesIn(root, read);
   const { deleted, renamed } = changesSince(root, base);
   const moved = (suites: string[]) => suites.map((suite) => renamed.get(suite) ?? suite);
-  const named = droppedSuites(moved(before.named), after.named, deleted);
-  const isolation = droppedSuites(moved(before.isolation), after.isolation, deleted);
+  const named = droppedSuites(moved(before.named), [...after.named, ...after.provider], deleted);
+  const isolation = droppedSuites(
+    moved(before.isolation),
+    [...after.isolation, ...after.provider],
+    deleted,
+  );
+  const provider = droppedSuites(
+    moved(before.provider),
+    [...after.named, ...after.provider],
+    deleted,
+  );
   const kind = [...renamed]
     .filter(([from, to]) => before.named.includes(from) && after.named.includes(to))
     .filter(([from, to]) => before.invariant.has(from) !== after.invariant.has(to))
     .map(([, to]) => to);
   const from = new Map([...renamed].map(([old, to]) => [to, old]));
   const shown = (suite: string) => (from.has(suite) ? `${from.get(suite)} -> ${suite}` : suite);
-  if (named.length + isolation.length + kind.length > 0) {
+  if (named.length + isolation.length + provider.length + kind.length > 0) {
     throw new Error(
       [
         `the head drops suites the base ${base} kept, and their test files are still here:`,
         ...named.map((suite) => `  no longer named: ${shown(suite)}`),
         ...isolation.map((suite) => `  no longer marked isolation: ${shown(suite)}`),
+        ...provider.map((suite) => `  no longer covered by provider runner: ${shown(suite)}`),
         ...kind.map((suite) => `  named as another kind: ${shown(suite)}`),
-        `Name each again under ${SUITES}/, or delete its test file in the same change.`,
+        `Name each again under ${SUITES}/, retain it in ${PROVIDER_SUITES}, or delete its test file in the same change.`,
       ].join('\n'),
     );
   }
-  const counts = (of: 'named' | 'isolation') =>
-    `${of} ${String(before[of].length)} -> ${String(after[of].length)}`;
-  return `every suite the base kept is kept: ${counts('named')}, ${counts('isolation')}.`;
+  const counts = (of: 'named' | 'isolation' | 'provider') =>
+    `${of} ${before[of].length} -> ${after[of].length}`;
+  return `every suite the base kept is kept: ${counts('named')}, ${counts('isolation')}, ${counts('provider')}.`;
 }
