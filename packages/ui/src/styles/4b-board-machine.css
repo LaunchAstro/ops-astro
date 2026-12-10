@@ -486,6 +486,8 @@ td[data-tight] {
    keeps its name as its label. */
 
 .cbd__filters[data-tier]:not([data-tier='words'], [data-tier='icons']) .cbd__presetw {
+  /* The fit ladder measures each width immediately, including with reduced motion. */
+  transition-property: none;
   display: inline-block;
   max-width: var(--catw);
   overflow: hidden;
