@@ -5335,3 +5335,9 @@ pnpm cli questionnaire.handoff --json '{"clientId":"<client-id>","form":"brand_v
 
 No model runs and no provider or AI-permission choice is part of this
 operator-only operation.
+
+## Media storage read-back
+
+The operator command `media.store_read_back` records the configured bucket's
+location and lifecycle under `settings:manage`. Read-back can run while
+uploads stay off. See [Media storage read-back](MEDIA-STORE.md).

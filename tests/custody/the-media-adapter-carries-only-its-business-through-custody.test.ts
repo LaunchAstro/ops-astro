@@ -31,6 +31,10 @@ it('uploads and reads binary bytes through custody, reporting an unverified dige
     digest: null,
   });
   expect(await store.readRange(key, 0, 6, deadline)).toEqual(body);
+  const playback = await store.signRead(key, 30, deadline);
+  expect(playback).toMatchObject({ method: 'GET' });
+  if ('refused' in playback) throw new Error('store refused');
+  expect((await world.sendSigned('GET', playback.url)).status).toBe(200);
   expect(await store.abort(key, opened.uploadId, deadline)).toBe(false);
   expect(await store.remove(key, deadline)).toBe(true);
   expect(world.objects.has(key)).toBe(false);
@@ -40,9 +44,9 @@ it('refuses every other business key before asking custody', async () => {
   const asked: string[] = [];
   const store = custodyObjectStore(
     {
-      object: async (_ref, op) => {
+      object: (_ref, op) => {
         asked.push(op);
-        return { kind: 'answer', answer: {} };
+        return Promise.resolve({ kind: 'answer', answer: {} });
       },
     },
     'media_store',
@@ -61,4 +65,33 @@ it('refuses every other business key before asking custody', async () => {
   ];
   expect(await Promise.all(calls)).toEqual(calls.map(() => ({ refused: 'STORE_UNAVAILABLE' })));
   expect(asked).toEqual([]);
+});
+
+it('reads the bucket from its binding with its location and enabled unfiltered lifecycle', async () => {
+  const store = custodyObjectStore(world.custody, 'media_store', uuidKey().split('/')[0]!);
+  expect(await store.readBack()).toEqual({ bucket: 'review-media', location: 'oc', abortDays: 7 });
+});
+
+it.each([
+  { kind: 'refused', code: 'SEND_LAPSED' },
+  { kind: 'fault', fault: 'timeout', sent: true },
+  { kind: 'fault', fault: 'withheld', sent: true },
+  { kind: 'expired' },
+  { kind: 'lost' },
+  { kind: 'answer', answer: {} },
+])('never reports an unknown upload or removal from an unavailable answer %j', async (answer) => {
+  const key = uuidKey();
+  const store = custodyObjectStore(
+    {
+      object: () =>
+        Promise.resolve(
+          answer as import('../../packages/core-custody/src/custody-object.ts').ObjectOutcome,
+        ),
+    },
+    'media_store',
+    key.split('/')[0]!,
+  );
+  expect(await store.abort(key, 'up')).toEqual({ refused: 'STORE_UNAVAILABLE' });
+  expect(await store.remove(key)).toEqual({ refused: 'STORE_UNAVAILABLE' });
+  expect(await store.listParts(key, 'up')).toEqual({ refused: 'STORE_UNAVAILABLE' });
 });

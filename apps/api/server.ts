@@ -35,6 +35,7 @@
 // statement after it runs through `withBusiness` like everything else in the
 // slice.
 
+import { mediaStoreSettings, startMediaStore, type MediaReadBack } from './media-store.ts';
 import { withLive, type LiveMinting } from './live-realtime-settings.ts';
 
 export { withLive };
@@ -59,7 +60,6 @@ import type {
   AdminConnection,
   BusinessId,
   Database,
-  ObjectTransfers,
   QuotaOptions,
 } from '../../packages/core-records/src/index.ts';
 import { createApi, type LiveOptions, type ReadAdmitter, type ReadExecutor } from './app.ts';
@@ -74,6 +74,8 @@ import {
   admitReads,
   withCarrier,
   withMediaStore,
+  withMediaReadBack,
+  type MediaStoreSource,
   type LoginProvider,
 } from '../../packages/core-commands/src/index.ts';
 import type { Carrier } from '../../packages/core-custody/src/index.ts';
@@ -261,7 +263,8 @@ export interface ApiConfig {
   /** The model agent that carries this deployment's conversations (#1531); absent, none joins. */
   readonly carrier?: Carrier;
   /** The media store the upload commands use (#2123); absent, they answer `MEDIA_STORE_OFF`. */
-  readonly mediaStore?: ObjectTransfers;
+  readonly mediaStore?: MediaStoreSource;
+  readonly mediaReadBack?: MediaReadBack;
   /** The error sink and the security detections (ticket S0-2); absent without a sink. */
   readonly alerts?: Alerts;
   /** The agent credential's limits in this process (API-2); absent, the defaults. */
@@ -321,6 +324,7 @@ export function composeApi(config: ApiConfig): ComposedApi {
   server.use(async (_context, next) => await withCarrier(config.carrier, next));
   // And its media store (#2123), none until custody carries one (#2773).
   server.use(async (_context, next) => await withMediaStore(config.mediaStore, next));
+  server.use(async (_context, next) => await withMediaReadBack(config.mediaReadBack, next));
   // Each request charged once to its quotas, after login resolution admits it.
   const quota = createQuotaGate(config.quota);
   server.use(async (_context, next) => await withQuotaScope(quota, next));
@@ -636,6 +640,11 @@ async function main(): Promise<void> {
     console.error(`api: ${brokerConfig.problem}`);
     process.exit(1);
   }
+  const mediaConfig = mediaStoreSettings(environment);
+  if (mediaConfig.kind === 'invalid') {
+    console.error(`api: ${mediaConfig.problem}`);
+    process.exit(1);
+  }
   // The diagnostic trace export (AW-13): off until `TRACE_EXPORT=on`; on with
   // a staged setting missing or malformed, the server stops before it listens.
   const traceConfig = traceExportSettings(environment);
@@ -697,12 +706,14 @@ async function main(): Promise<void> {
       : undefined;
   console.log(`api: password set ${passwords === undefined ? 'not mounted' : 'mounted'}`);
 
+  const media = mediaConfig.kind === 'readback' ? await startMediaStore(mediaConfig) : undefined;
   // Wiring only: nothing here runs a statement or binds a port, so building it
   // before recovery changes nothing recovery sees, and recovery resolves its
   // keys through the same resolver the requests will.
   const identity = readIdentity(ROOT);
   const { app, resolveBusiness } = composeApi({
     identity,
+    ...(media === undefined ? {} : { mediaReadBack: media.readBack }),
     database,
     admin,
     // Locally the owner's connection takes the sign-in role by name, as it takes the lookup's.
@@ -752,6 +763,7 @@ async function main(): Promise<void> {
       database.close(),
       admin.close(),
       topics.close(),
+      media?.stop(),
       broker?.stop(),
       passwords?.stop(),
     ]);
@@ -835,7 +847,7 @@ async function main(): Promise<void> {
       database: async () => await database.close(),
       admin: async () => await admin.close(),
       broker: async () => {
-        await Promise.all([broker?.stop(), passwords?.stop()]);
+        await Promise.all([media?.stop(), broker?.stop(), passwords?.stop()]);
       },
     });
     void shutDown(...stages).then(() => process.exit(0));
