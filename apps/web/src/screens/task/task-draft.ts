@@ -229,6 +229,29 @@ export function discardDraft(storage: Storage | null, person: string): void {
 }
 
 /**
+ * An idle end keeps the person's draft for their next sign-in (`kept-drafts.ts`):
+ * it moves to the session generation the ending began, so that sign-in reads it.
+ * Any other ending's drafts stay fenced off by their generation.
+ */
+export function carryDraft(storage: Storage | null, person: string): void {
+  const now = sessionGeneration();
+  // Only a draft of the session the idle end closed: an older one stays fenced off.
+  const carried = (stored: Stored): Stored | null =>
+    stored.sessionGeneration === now - 1 ? { ...stored, sessionGeneration: now } : null;
+  const fallback = unstored.get(person);
+  const moved = fallback === undefined ? null : carried(fallback);
+  if (moved !== null) unstored.set(person, moved);
+  try {
+    const held = storage?.getItem(keyOf(person)) ?? null;
+    const parsed: unknown = held === null ? null : JSON.parse(held);
+    const kept = storage !== null && draftStored(parsed) ? carried(parsed) : null;
+    if (kept !== null) storage?.setItem(keyOf(person), JSON.stringify(kept));
+  } catch {
+    // Browser storage is unavailable or the copy unreadable: nothing comes back.
+  }
+}
+
+/**
  * Remove every kept draft but `person`'s own (none when signed out): a draft
  * key of another person or business is removed unread.
  */

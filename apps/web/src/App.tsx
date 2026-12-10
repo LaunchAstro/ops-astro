@@ -21,10 +21,10 @@ import { useAskOpensAgent } from './dock/agent-dock.ts';
 import { useDockPanel } from './screens/task/DockPanel.tsx';
 import { TaskPinsProvider } from './screens/task/task-pins-context.tsx';
 import { OperationsClient, type WireRefusal } from './operations/client.ts';
-import { grantKeyOf, sessionGeneration, type Session } from './session/token.ts';
+import { grantKeyOf, type Session } from './session/token.ts';
 import { useSignedIn, type HeldNotice } from './session/use-signed-in.ts';
-import { stepUpSession, type StepUpResult } from './session/step-up.ts';
-import { signInAgainSession } from './session/sign-in-again.ts';
+import { useStepUps } from './session/use-step-ups.ts';
+import { useRenewal } from './session/use-renewal.tsx';
 import { StepUpProviders } from './records/step-up-providers.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 import { endThenSignOut } from './sign-out.ts';
@@ -79,10 +79,13 @@ export function App(props: AppProps): ReactElement {
   sessionRef.current = session;
   endedRef.current = (from, refusal) => {
     if (sessionRef.current !== from) return;
+    // A renewable sign-in's expiry is its idle end: the person's drafts stay in the tab for them.
+    const idle = from.renewable === true && refusal.code === 'AUTH_SESSION_EXPIRED';
     props.sessions.end({
       address: hereRef.current,
       businessKey: from.businessKey,
       code: refusal.code,
+      ...(idle ? { idle } : {}),
     });
     setSession(null);
     props.navigate(pathTo('agency:sign-in'));
@@ -132,39 +135,12 @@ export function App(props: AppProps): ReactElement {
     void endThenSignOut(() => client.mutate('session.end', {}), props, ended);
   };
 
-  // The money step-up (C59): the tab moves to the new sign-in without going anywhere, and only
-  // while the session that asked is still the one in hand. A password sign-in (a client's, or a
-  // set-up's) is a new provider session, so the old one is signed out once the tab has moved.
-  const route = { apiOrigin: props.apiOrigin, fetch: props.fetch };
-  const heldFrom = (from: Session) => {
-    const generation = sessionGeneration();
-    return {
-      from: from.sessionId,
-      current: () => generation === sessionGeneration() && sessionRef.current === from,
-      adopt: (sessionId: string) => {
-        const next = { ...from, sessionId };
-        props.sessions.set(next);
-        sessionRef.current = next;
-        setSession(next);
-      },
-    };
-  };
-  const signInFirst: StepUpResult = { ok: false, because: 'Sign in first.' };
-  const stepUp = async (code: string): Promise<StepUpResult> =>
-    session === null
-      ? signInFirst
-      : await stepUpSession({ code, client, route, ...heldFrom(session) });
-  const signInAgain = async (password: string): Promise<StepUpResult> =>
-    session === null
-      ? signInFirst
-      : await signInAgainSession({
-          ...heldFrom(session),
-          gotrueUrl: props.gotrueUrl,
-          email: session.email,
-          password,
-          route,
-          businessKey: session.businessKey,
-        });
+  // The money step-up and signing in again (C59): `use-step-ups.ts`.
+  const { stepUp, signInAgain } = useStepUps(props, session, sessionRef, setSession, client);
+  // A renewable sign-in is renewed while used, warned before its idle end, and ended by the server.
+  const idleWarning = useRenewal(session, props, (from, refusal) => {
+    endedRef.current(from, refusal);
+  });
 
   const personName = usePersonName(client, team, props.storage);
   const onSwitch = (businessKey: string, address: string): void => {
@@ -219,7 +195,14 @@ export function App(props: AppProps): ReactElement {
   if (content === signIn) return signIn;
   const title = refused ? 'Not available' : (match?.route.title ?? at?.page.label ?? 'Not found');
   const shown = { title, navigate, onSignOut, refused };
-  if (portal !== null) return <ClientFrame portal={portal} page={content} {...shown} />;
+  if (portal !== null) {
+    return (
+      <>
+        {idleWarning}
+        <ClientFrame portal={portal} page={content} {...shown} />
+      </>
+    );
+  }
   // The client face has no dock (R17), and nobody signed out has one.
   const dockScreen = session === null || face === 'client' ? null : { ...screen, notice: null };
   // The Agent drawer (MP-7-11): a dock panel with no address, carrying this
@@ -238,6 +221,7 @@ export function App(props: AppProps): ReactElement {
     );
   const framed = (
     <StepUpProviders on={session !== null} stepUp={stepUp} signInAgain={signInAgain}>
+      {idleWarning}
       <TaskPinsProvider client={client} grantKey={grantKey} active={session !== null && agency}>
         <SignedInName value={personName}>
           <PageFreshnessProvider>
