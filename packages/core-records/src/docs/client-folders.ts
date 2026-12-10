@@ -89,6 +89,29 @@ export async function clientFolderTree(tx: TenantQuery): Promise<ReadonlySet<str
   return new Set(rows.map((row) => row.id));
 }
 
+/**
+ * The folders of one tree read that are a client's own or sit anywhere under one, worked out from
+ * that read's own rows: a folder a person moves into or out of a client's folder while the tree is
+ * read is judged where the read found it, so a client's folder never shows as another's parent.
+ */
+export function clientFoldersIn(tree: {
+  readonly folders: readonly DocsFolderRow[];
+}): ReadonlySet<string> {
+  const children = new Map<string, string[]>();
+  for (const folder of tree.folders) {
+    if (folder.parentId === null) continue;
+    children.set(folder.parentId, [...(children.get(folder.parentId) ?? []), folder.id]);
+  }
+  const held = new Set<string>();
+  const waiting = tree.folders.filter((folder) => folder.clientId !== undefined).map((f) => f.id);
+  for (let next = waiting.pop(); next !== undefined; next = waiting.pop()) {
+    if (held.has(next)) continue;
+    held.add(next);
+    waiting.push(...(children.get(next) ?? []));
+  }
+  return held;
+}
+
 /** A tree with the folders in `held`, and the pages in them, left out. */
 export function treeWithout<
   T extends {
