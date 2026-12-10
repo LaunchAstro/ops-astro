@@ -10,10 +10,14 @@
 // takes the session's renewal key first (`holdRenewal`), so the provider's
 // rotations and their records are made in one order. It is not an ending key:
 // an ending never waits for a renewal, and a token a renewal mints while an
-// ending commits is refused at every door (`ops.session_refusal`).
+// ending commits is refused at every door (`ops.session_refusal`). A renewal
+// that ends a session (idle, given back, a refused refresh token) and the idle
+// sweep take the session-ending keys after it, as every ending does
+// (`ending-keys.ts`), so a write's last ask of the session is waited for.
 
 import { createHash } from 'node:crypto';
 import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
+import { holdEnding } from './ending-keys.ts';
 import type { RenewalSealer } from './renewal-sealing.ts';
 import { END_PROVIDER_SESSIONS } from './sessions.ts';
 import { SESSION_IDLE_SECONDS } from './verified-subject.ts';
@@ -242,11 +246,13 @@ export async function recordInput(
 }
 
 /**
- * End the session for good (idle, or the provider refused its token) and forget
- * its row: the row first, then the ending, in the sweep's order, so the two
- * never wait on each other.
+ * End the session for good (idle, given back, or the provider refused its
+ * token) and forget its row: the session's ending keys first, so a write's
+ * last ask of it is waited for, then the row, then the ending. The sweep takes
+ * the same keys before the same rows, so the two never wait on each other.
  */
 export async function endRenewal(tx: TenantQuery, sessionId: string): Promise<void> {
+  await holdEnding(tx, undefined, [sessionId]);
   await tx.query('delete from ops.session_renewals where session_id = $1::uuid', [sessionId]);
   await tx.query(END_PROVIDER_SESSIONS, [[sessionId]]);
 }
@@ -262,16 +268,28 @@ export async function forgetRenewal(tx: TenantQuery, sessionId: string): Promise
  * is dropped.
  */
 async function sweep(tx: TenantQuery): Promise<void> {
-  await tx.query(
-    `with idle as (
-       delete from ops.session_renewals
-        where adopted and active_at + make_interval(secs => $1) <= clock_timestamp()
-        returning session_id)
-     insert into ops.ended_provider_sessions (session_id)
-     select session_id from idle order by session_id
-     on conflict (session_id) do nothing`,
+  const idle = await tx.query<{ readonly session_id: string }>(
+    `select session_id::text from ops.session_renewals
+      where adopted and active_at + make_interval(secs => $1) <= clock_timestamp()
+      order by session_id`,
     [SESSION_IDLE_SECONDS],
   );
+  if (idle.length > 0) {
+    const ids = idle.map((row) => row.session_id);
+    // Each one's ending keys first; a row used again while they were awaited stays.
+    await holdEnding(tx, undefined, ids);
+    await tx.query(
+      `with idle as (
+         delete from ops.session_renewals
+          where session_id = any ($2::uuid[]) and adopted
+            and active_at + make_interval(secs => $1) <= clock_timestamp()
+          returning session_id)
+       insert into ops.ended_provider_sessions (session_id)
+       select session_id from idle order by session_id
+       on conflict (session_id) do nothing`,
+      [SESSION_IDLE_SECONDS, ids],
+    );
+  }
   await tx.query(
     `delete from ops.session_renewals
       where not adopted and created_at + make_interval(secs => $1) <= clock_timestamp()`,
