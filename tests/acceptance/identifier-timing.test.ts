@@ -660,6 +660,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       value: { main: 'A timed answer', followup: '', note: '' },
     }));
     byAda('questionnaire.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('questionnaire.handoff', 'clientId', f.clientId, (clientId) => ({ clientId }));
     // Bravo's client named in an alpha brand voice submit.
     byAda('questionnaire.submit', 'clientId', f.clientId, (clientId) => ({ clientId }));
     // Bravo's client named in an alpha brand voice upgrade.

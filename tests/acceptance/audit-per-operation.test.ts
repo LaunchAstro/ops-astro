@@ -378,6 +378,12 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
    * AW-11's two, the take and the stop on an agent's own login, and C57's task making on a
    * review's task; every other operation as `applied` builds it.
    */
+  async function handoffCell(declaration: CommandDeclaration): Promise<Cell> {
+    const prepared = await w.h.positiveBody(declaration);
+    if ('exception' in prepared) throw new Error('audit: no body for questionnaire.handoff');
+    return personCell(w.h.world.ada, declaration.name, prepared.body, 'REFERENCE_READ_UNAVAILABLE');
+  }
+
   const appliedAny = async (declaration: CommandDeclaration): Promise<Cell> =>
     declaration.name === 'run.delegate_child' || declaration.name === 'run.child_handback'
       ? await childCell(declaration.name)
@@ -387,7 +393,9 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
           ? await endedCell()
           : declaration.name === 'review.make_change_task'
             ? await changeTaskCell()
-            : await applied(declaration);
+            : declaration.name === 'questionnaire.handoff'
+              ? await handoffCell(declaration)
+              : await applied(declaration);
 
   /** A live lease ada holds as herself (EX-01), on work she proposed and approved. */
   async function adaLease(
