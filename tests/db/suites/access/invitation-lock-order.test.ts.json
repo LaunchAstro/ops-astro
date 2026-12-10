@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "One lock order for invitation acts across addresses, on separate connections: a resend waiting on its address or account limit lock holds no invitation row; a create of x, the worker's expiry sweep (or any two-row locker) and a resend of y sharing the account limit all end with no deadlock counted, and the sweep ends the lapsed invitation the waiting resend names"
+}
