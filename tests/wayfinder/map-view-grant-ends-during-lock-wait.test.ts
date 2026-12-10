@@ -8,6 +8,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { readableTaskCondition } from '../../packages/core-records/src/authority/readable-scope.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import type { Member } from '../commands/fixture.ts';
@@ -16,7 +17,8 @@ import { codeOf, must, wayfinderWorld, type Made, type WayfinderWorld } from './
 
 const FOG = 'FOG-SEEN-ONLY-UNDER-A-LIVE-GRANT';
 const CONTENT = /map_components|map_versions|uuid_4 = \$2|client/u;
-const CONTENT_QUERY = /map_components|map_versions|uuid_4 = \$2|public\.clients/u;
+const AUTHORITY_RECHECK = `select 1 from public.records r where r.business_id = $1 and r.id = $2
+        and ${readableTaskCondition('r', 3)}`;
 
 interface Statement {
   readonly sql: string;
@@ -160,7 +162,12 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect(codeOf(answer)).toBe('NOT_FOUND');
       expect(JSON.stringify(answer)).not.toContain(FOG);
       // An authority predicate may mention the client's task type without fetching content.
-      expect(afterLock.filter(({ sql }) => CONTENT_QUERY.test(sql))).toEqual([]);
+      const rechecks = afterLock.filter(({ sql }) => sql === AUTHORITY_RECHECK);
+      expect(rechecks).toHaveLength(1);
+      expect(rechecks[0]?.rows).toEqual([]);
+      expect(afterLock.filter(({ sql }) => sql !== AUTHORITY_RECHECK && CONTENT.test(sql))).toEqual(
+        [],
+      );
       expect(afterLock.filter(({ sql }) => CONTENT.test(sql)).flatMap(({ rows }) => rows)).toEqual(
         [],
       );
