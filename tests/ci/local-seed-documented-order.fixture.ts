@@ -74,11 +74,17 @@ export interface World {
   readonly identityUrl: string;
 }
 
+interface IdentityFailures {
+  readonly loseFirstCreateResponse?: boolean;
+  readonly failedCreate?: 'person' | 'agent';
+}
+
 /** The stand-in identity service: each created login is a row in `auth.users`. */
 async function identityService(
   owner: () => FreshDatabase,
-  loseFirstCreateResponse = false,
+  failures: IdentityFailures,
 ): Promise<{ server: Server; url: string }> {
+  let loseFirstCreateResponse = failures.loseFirstCreateResponse === true;
   const users: { id: string; email: string }[] = [];
   /** One admin call's answer, and the sign-in row it writes. */
   const answer = async (method: string, path: string, body: string): Promise<[number, unknown]> => {
@@ -97,7 +103,10 @@ async function identityService(
       user.email,
     ]);
     users.push(user);
-    return [200, { id: user.id }];
+    const failed =
+      (failures.failedCreate === 'person' && user.email === 'ada@alpha.local') ||
+      (failures.failedCreate === 'agent' && user.email.startsWith('agent@'));
+    return [failed ? 503 : 200, { id: user.id }];
   };
   const respond = async (request: IncomingMessage, response: ServerResponse, body: string) => {
     let answered: [number, unknown];
@@ -126,7 +135,7 @@ async function identityService(
 }
 
 /** A scratch checkout holding the seed steps' scripts, and the local signing key. */
-export async function openWorld(loseFirstCreateResponse = false): Promise<World> {
+export async function openWorld(failures: IdentityFailures = {}): Promise<World> {
   const root = mkdtempSync(join(tmpdir(), 'local-seed-order-'));
   const seedSteps = documentedSteps()
     .map((step) => step.script)
@@ -149,7 +158,7 @@ export async function openWorld(loseFirstCreateResponse = false): Promise<World>
   });
   writeFileSync(join(root, '.local/auth-signing-key.json'), key.stdout, { mode: 0o600 });
   const opened: Partial<World> = { root };
-  const identity = await identityService(() => opened.db!, loseFirstCreateResponse);
+  const identity = await identityService(() => opened.db!, failures);
   return Object.assign(opened, { identity: identity.server, identityUrl: identity.url }) as World;
 }
 
