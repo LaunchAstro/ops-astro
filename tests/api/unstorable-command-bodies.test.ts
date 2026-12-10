@@ -191,9 +191,8 @@ describe.skipIf(serverUrl === undefined)('unstorable bodies', () => {
           { operationId: randomUUID(), author: value, fields: { title: 'x' } },
           { status: 422, code: 'FIELD_NOT_WRITABLE' },
         );
-        expect(audit?.['attempted']).toStrictEqual({
-          author: JSON.stringify(value).slice(1, -1),
-        });
+        // `task.create` writes a client's rows, so its refused row keeps the name alone.
+        expect(audit?.['attempted']).toStrictEqual({ keys: ['author'] });
       });
 
       it(`person task.create, fields.source holding ${label}: SOURCE_SPOOFED, kept`, async () => {

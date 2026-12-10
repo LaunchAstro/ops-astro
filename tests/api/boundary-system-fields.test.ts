@@ -28,6 +28,7 @@ import {
 } from './fixture.ts';
 import { grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import { SYSTEM_OWNED_FIELDS } from '../../packages/core-commands/src/commands/prepare.ts';
+import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts';
 import { pathOf, type CommandName } from '../../packages/core-wire/src/surface.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { INSTALLED_SYSTEM_FIELDS } from '../acceptance/d06-cases.ts';
@@ -154,12 +155,15 @@ describe.skipIf(serverUrl === undefined)('installed system fields at the top lev
     const after = await state();
     expect(after['records']).toBe(before['records']);
     expect(after['xmin']).toBe(before['xmin']);
+    // A client-data command's refused row keeps the field's name and never its value; a read
+    // and any other command keep both.
+    const namesOnly = classOf(COMMAND_EFFECTS[name]) === 'client-data';
     expect(await ownAudit(before['seq'], { [key]: value }, body['operationId'])).toStrictEqual([
       {
         command: name,
         outcome: 'refused',
         refusal_code: 'FIELD_NOT_WRITABLE',
-        attempted: { [key]: value },
+        attempted: namesOnly ? { keys: [key] } : { [key]: value },
       },
     ]);
   };

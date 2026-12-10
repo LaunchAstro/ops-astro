@@ -54,9 +54,11 @@ async function refusedRow(command: string, attempted: Record<string, unknown>): 
 }
 
 describe('a refused attempt keeps only field names for client-data commands', () => {
-  it('reads its classes from the catalogue, the voice answer and the task update among client data', () => {
+  it('reads its classes from the catalogue, the voice answer and the task writes among client data', () => {
     expect(CLIENT_DATA).toContain('questionnaire.answer');
     expect(CLIENT_DATA).toContain('task.update');
+    expect(CLIENT_DATA).toContain('task.decide');
+    expect(CLIENT_DATA).toContain('task.observe');
     expect(OTHER.length).toBeGreaterThan(0);
   });
 
@@ -65,6 +67,31 @@ describe('a refused attempt keeps only field names for client-data commands', ()
     const row = await refusedRow(name, spoof(canary));
     expect(row).toStrictEqual({ keys: ['actorId', 'createdAt'] });
     expect(JSON.stringify(row)).not.toContain(canary);
+  });
+
+  it('keeps a server fact beside the names where the value can hold no text', async () => {
+    const delegationId = randomUUID();
+    expect(await refusedRow('task.decide', { delegationId })).toStrictEqual({
+      delegationId,
+      keys: ['delegationId'],
+    });
+    expect(
+      await refusedRow('task.observe', { observedMinor: 3_200, costMinor: 700 }),
+    ).toStrictEqual({ observedMinor: 3_200, costMinor: 700, keys: ['costMinor', 'observedMinor'] });
+  });
+
+  it.each([
+    ['text', (canary: string) => `${canary} Pty Ltd`],
+    ['a number in text', () => '3200'],
+    ['an identifier with text after it', (canary: string) => `${randomUUID()} ${canary}`],
+    ['an object', (canary: string) => ({ main: canary })],
+  ])('keeps only the name of a server fact holding %s', async (_case, make) => {
+    const canary = `canary-${randomUUID()}`;
+    const row = await refusedRow('task.decide', {
+      delegationId: make(canary),
+      observedMinor: make(canary),
+    });
+    expect(row).toStrictEqual({ keys: ['delegationId', 'observedMinor'] });
   });
 
   it('keeps only names for a command the catalogue does not know', async () => {
