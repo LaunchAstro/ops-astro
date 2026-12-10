@@ -18,7 +18,7 @@
 // parse error quotes the text it stopped at).
 
 import { readFileSync } from 'node:fs';
-import type { CliAnswer } from './client.ts';
+import type { Run, SkippedSpace } from './voice-import-types.ts';
 import {
   SectionsTally,
   count,
@@ -32,9 +32,9 @@ import {
   type SectionsReceipt,
 } from './voice-import-sections.ts';
 
-export const VOICE_EXPORT_FORMAT = 'ops-astro-voice-export-1';
+export type { Run, SkippedSpace } from './voice-import-types.ts';
 
-export type Run = (verb: string, payload: Readonly<Record<string, unknown>>) => Promise<CliAnswer>;
+export const VOICE_EXPORT_FORMAT = 'ops-astro-voice-export-1';
 
 /** A file the import cannot read, by its fault only. */
 export class VoiceExportUnreadable extends Error {}
@@ -46,14 +46,6 @@ export interface CopiedSpace {
   readonly unmapped: number;
   readonly submission: boolean;
   readonly referenceCount: number;
-}
-
-export interface SkippedSpace {
-  /** The space's client id and code as the file gives them, when they have their shape. */
-  readonly clientId: string | null;
-  readonly spaceCode: string | null;
-  readonly code: string;
-  readonly why: readonly string[];
 }
 
 /** A space whose client an earlier run already copied: nothing is copied twice. */

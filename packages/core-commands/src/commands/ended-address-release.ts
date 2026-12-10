@@ -36,18 +36,10 @@
 // `active`, so nothing changes there.
 
 import type { BusinessId, Database, TenantQuery } from '../../../core-records/src/index.ts';
-import type { LoginProvider, SettleReport } from './access-end.ts';
+import type { LoginProvider, SettleReport } from './login-provider.ts';
 import type { ProviderAnswer } from './account-factor-provider.ts';
 
-/** The provider's call a release makes; `LoginProvider` carries it beside the others. */
-export interface AddressReleaser {
-  /**
-   * Give an ended login's address up: the provider's user under `subject` is kept, banned, at an
-   * address of its own that no one can hold. Absent where no admin key is held: then nothing is
-   * sent and the address stays held.
-   */
-  releaseAddress?(subject: string): Promise<ProviderAnswer<void>>;
-}
+export type { AddressReleaser } from './login-provider.ts';
 
 /** How long the mapping's update waits for its row before it gives up, a fault, still owed. */
 export const ADDRESS_RELEASE_LOCK_WAIT_MS = 5000;
