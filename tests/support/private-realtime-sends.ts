@@ -54,7 +54,10 @@ function calls(sql: string): Tree[] {
 
 function isRealtimeSend(call: Tree | undefined): boolean {
   const name = nodes(call?.['funcname'], 'String').map((part) => part['sval']);
-  return name.length === 2 && name[0] === 'realtime' && name[1] === 'send';
+  return (
+    (name.length === 1 && name[0] === 'send') ||
+    (name.length === 2 && name[0] === 'realtime' && name[1] === 'send')
+  );
 }
 
 function isPrivate(call: Tree): boolean {
@@ -70,6 +73,11 @@ function callOpening(tokens: readonly ScanToken[], start: number): number | unde
   const first = tokens[start];
   if (first === undefined || !identifierTypes.has(first.tokenType)) return undefined;
   const separator = afterEscape(tokens, start);
+  // An unqualified send may resolve through the session or function search_path.
+  // Do not mistake the final name in other.send for an unqualified call.
+  if (tokens[separator]?.tokenType === openParen && tokens[start - 1]?.tokenType !== dot) {
+    return isRealtimeSend(calls(`${text(tokens, start, separator)}()`)[0]) ? separator : undefined;
+  }
   if (tokens[separator]?.tokenType !== dot) return undefined;
   const second = tokens[separator + 1];
   if (second === undefined || !identifierTypes.has(second.tokenType)) return undefined;
@@ -127,7 +135,8 @@ function inspect(input: readonly ScanToken[]): string[] {
 /**
  * Check migration calls, including SQL/PL/pgSQL bodies and literal dynamic SQL.
  * PostgreSQL decodes names and strings and decides the fourth argument's kind.
- * SQL-like data literals are conservatively checked too. SQL assembled from
+ * Unqualified send calls and SQL-like data literals are conservatively checked.
+ * SQL assembled from
  * fragments or obtained at runtime remains a separate review responsibility.
  */
 export function nonPrivateRealtimeSends(sql: string): string[] {
