@@ -73,6 +73,18 @@ describe.skipIf(serverUrl === undefined)('handoff client and agent boundaries', 
   });
 });
 
+describe.skipIf(serverUrl === undefined)('handoff business boundaries', () => {
+  it('a business-wide manager sees a foreign client exactly as a fabricated id', async () => {
+    const client = await freshClient('Handoff Other Business', harness.world.bea.token, 'bravo');
+    const foreign = await as('/questionnaire/handoff', { clientId: client.id });
+    const missing = await as('/questionnaire/handoff', { clientId: randomUUID() });
+    expect(outcome(foreign)).toEqual({ status: 404, code: 'NOT_FOUND' });
+    expect(missing.body).toEqual(foreign.body);
+    expect(foreign.text).not.toContain(client.id);
+    expect(foreign.body).not.toHaveProperty('handoff');
+  });
+});
+
 describe.skipIf(serverUrl === undefined)('handoff without a signed References reader', () => {
   it('refuses a submitted snapshot without disclosing any of its content', async () => {
     const client = await freshClient('Handoff Reader Unavailable');
