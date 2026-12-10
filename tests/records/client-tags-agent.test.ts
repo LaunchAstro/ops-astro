@@ -33,12 +33,13 @@ const OUT_OF_PURPOSE = { status: 403, code: 'DELEGATION_OUT_OF_PURPOSE' };
 const NO_AGENT_EDITS = { status: 403, code: 'CLIENT_NO_AGENT_EDITS' };
 
 describe.skipIf(serverUrl === undefined)("a client's tags kept by an agent", () => {
-  it('an agent inside its delegation for the client record adds a new tag, adds an existing one and removes one, as itself', async () => {
+  it('an agent inside its delegation for the client record picks an existing tag by name, adds another and removes one, as itself', async () => {
     const client = await freshClient('Delegated Tags');
     const other = await freshClient('Delegated Tags Elsewhere');
     const existing = await addTag(other.id, unique('Dental'));
     const credential = await delegationFor(client.id, 'tags_inside');
     const fresh = unique('Agent Nonprofit');
+    await addTag(other.id, fresh);
     const made = await sendAsAgent(credential, TAG.add(client.id, fresh));
     expect(outcome(made)).toEqual(OK);
     const freshId = tagIdOf(made);
@@ -108,7 +109,9 @@ describe.skipIf(serverUrl === undefined)("a client's tags kept by an agent", () 
     const { world } = harness;
     const open = await freshClient('Standing Open Tags');
     const secret = await standingCredential();
-    const made = await sendWithCredential(secret, TAG.add(open.id, unique('Standing Trades')));
+    const name = unique('Standing Trades');
+    await addTag((await freshClient('Standing Source')).id, name);
+    const made = await sendWithCredential(secret, TAG.add(open.id, name));
     expect(outcome(made)).toEqual(OK);
     const tagId = tagIdOf(made);
     expect(outcome(await sendWithCredential(secret, TAG.unlink(open.id, tagId)))).toEqual(OK);
