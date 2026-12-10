@@ -15,179 +15,30 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  connect,
-  type BusinessId,
-  type TenantQuery,
-} from '../../packages/core-records/src/tenancy/database.ts';
+import { connect, type BusinessId } from '../../packages/core-records/src/tenancy/database.ts';
 import { submitVoiceQuestionnaire } from '../../packages/core-records/src/voice/submissions-store.ts';
 import { serverUrl } from '../acceptance/world.ts';
-import { harness, outcome, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { harness, useClientsWorld } from '../authority/c32-clients-world.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
-import { freshClient } from './client-record-world.ts';
-import { clientPerson, voiceCounts } from './brand-voice-world.ts';
-import { READY_AT, fill, submissionCount, submit } from './brand-voice-submit-world.ts';
+import { voiceCounts } from './brand-voice-world.ts';
+import { READY_AT, submissionCount } from './brand-voice-submit-world.ts';
+import {
+  erase,
+  eraseIn,
+  everythingBut,
+  failure,
+  leftOf,
+  markerHits,
+  voiceClient,
+  voiceRecordIds,
+} from './client-voice-erasure-world.ts';
 
 useClientsWorld();
-
-type Key = 'alpha' | 'bravo';
 
 const RUNBOOK = readFileSync(
   new URL('../../docs/local/PRIVACY-RUNBOOK.md', import.meta.url),
   'utf8',
 );
-
-const businessOf = (key: Key): string =>
-  key === 'alpha' ? harness.world.alpha : harness.world.bravo;
-
-interface VoiceClient {
-  readonly key: Key;
-  readonly clientId: string;
-  readonly actorId: string;
-  readonly marker: string;
-}
-
-/**
- * A fresh client whose own client person answers the questions a submit needs, changes three
- * of those answers (so the history holds an old and a new value), and submits once.
- */
-async function voiceClient(name: string, key: Key = 'alpha'): Promise<VoiceClient> {
-  const token = key === 'alpha' ? harness.world.ada.token : harness.world.bea.token;
-  const { id } = await freshClient(name, token, key);
-  const person = await clientPerson(id, ['read', 'write'], key);
-  const marker = `CANARY-erase-${randomUUID().slice(0, 8)}`;
-  await fill(id, READY_AT, person.actorId, marker, key);
-  await fill(id, 3, person.actorId, `${marker} changed`, key);
-  const submitted = await submit(id, { token: person.token, key });
-  expect(outcome(submitted), `${name}'s submit`).toEqual({ status: 200, code: 'ok' });
-  return { key, clientId: id, actorId: person.actorId, marker };
-}
-
-/** The brand voice records a client record links to, by id. */
-async function voiceRecordIds(clientId: string): Promise<readonly string[]> {
-  const rows = await harness.world.db.admin.execute<{ readonly id: string }>(
-    `select to_record_id::text as id from public.record_links
-      where link_type = 'brand_voice' and from_record_id = $1 order by 1`,
-    [clientId],
-  );
-  return rows.map((row) => row.id);
-}
-
-/**
- * Erasure step 2 for a client record, as the runbook gives it, in one transaction: lock the
- * client, then the client record; erase each brand voice record it links to as a record (lock,
- * unique values, links, the record); then the client record's unique values, links and row.
- */
-async function eraseIn(tx: TenantQuery, businessId: string, clientId: string): Promise<void> {
-  await tx.query('select 1 from public.clients where business_id = $1 and id = $2 for update', [
-    businessId,
-    clientId,
-  ]);
-  await tx.query('select 1 from public.records where business_id = $1 and id = $2 for update', [
-    businessId,
-    clientId,
-  ]);
-  const voice = await tx.query<{ readonly id: string }>(
-    `select to_record_id::text as id from public.record_links
-      where business_id = $1 and from_record_id = $2 and link_type = 'brand_voice'`,
-    [businessId, clientId],
-  );
-  for (const recordId of [...voice.map((row) => row.id), clientId]) {
-    for (const step of [
-      'select 1 from public.records where business_id = $1 and id = $2 for update',
-      'delete from public.record_unique_values where business_id = $1 and record_id = $2',
-      `delete from public.record_links
-        where business_id = $1 and (from_record_id = $2 or to_record_id = $2)`,
-      'delete from public.records where business_id = $1 and id = $2',
-    ]) {
-      // oxlint-disable-next-line no-await-in-loop -- the runbook's steps, one after another
-      await tx.query(step, [businessId, recordId]);
-    }
-  }
-}
-
-/** The erasure on a connection of its own, closed after. */
-async function erase(client: VoiceClient): Promise<void> {
-  const connection = connect(harness.world.db.appUrl, { source: 'erasure' });
-  try {
-    await connection.withBusiness(businessOf(client.key) as BusinessId, async (tx) => {
-      await eraseIn(tx, businessOf(client.key), client.clientId);
-    });
-  } finally {
-    await connection.close();
-  }
-}
-
-/**
- * Every stored row an erasure of `erased` must leave alone, as one digest: the records, field
- * changes and submissions of every business, the erased client's own taken out.
- */
-async function everythingBut(clientId: string, recordIds: readonly string[]): Promise<string> {
-  const gone = [clientId, ...recordIds];
-  const [row] = await harness.world.db.admin.execute<{ readonly digest: string }>(
-    `select md5(
-       (select coalesce(string_agg(t::text, '|' order by t::text), '')
-          from public.records t where t.id <> all($1::uuid[]))
-       || '#' ||
-       (select coalesce(string_agg(t::text, '|' order by t::text), '')
-          from public.record_field_changes t where t.record_id <> all($1::uuid[]))
-       || '#' ||
-       (select coalesce(string_agg(t::text, '|' order by t::text), '')
-          from public.questionnaire_submissions t where t.client_id <> $2::uuid)
-     ) as digest`,
-    [gone, clientId],
-  );
-  return String(row?.digest);
-}
-
-/** What the database still holds of a client's brand voice answers, counted. */
-async function leftOf(
-  clientId: string,
-  recordIds: readonly string[],
-): Promise<Record<string, number>> {
-  const [row] = await harness.world.db.admin.execute<Record<string, number>>(
-    `select (select count(*)::int from public.records where id = any($1::uuid[])) as records,
-            (select count(*)::int from public.record_field_changes
-              where record_id = any($1::uuid[])) as history,
-            (select count(*)::int from public.questionnaire_submissions
-              where client_id = $2::uuid) as submissions,
-            (select count(*)::int from public.record_links
-              where from_record_id = $2::uuid or to_record_id = any($1::uuid[])) as links`,
-    [[clientId, ...recordIds], clientId],
-  );
-  return row ?? {};
-}
-
-/** Every stored row holding `marker` in its text, by table. */
-async function markerHits(marker: string): Promise<Record<string, number>> {
-  const [row] = await harness.world.db.admin.execute<Record<string, number>>(
-    `select (select count(*)::int from public.records t
-              where strpos(t.data::text, $1) > 0) as records,
-            (select count(*)::int from public.record_field_changes t
-              where strpos(t::text, $1) > 0) as history,
-            (select count(*)::int from public.questionnaire_submissions t
-              where strpos(t.answers::text, $1) > 0) as submissions`,
-    [marker],
-  );
-  return row ?? {};
-}
-
-/** The error code and constraint a statement on the application's connection raises. */
-async function failure(
-  key: Key,
-  statement: string,
-  params: unknown[],
-): Promise<Record<string, unknown>> {
-  try {
-    await harness.world.db.app.withBusiness(businessOf(key), async (tx) => {
-      await tx.query(statement, params);
-    });
-  } catch (error) {
-    const { code, constraint_name: constraint } = error as Record<string, unknown>;
-    return { code, constraint };
-  }
-  return { code: 'none' };
-}
 
 describe("the privacy runbook names a client record's brand voice answers", () => {
   it('Erasure step 2 erases the brand voice records a client record links to and says its submissions go with it', () => {
