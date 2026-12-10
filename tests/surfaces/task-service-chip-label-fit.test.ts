@@ -8,7 +8,7 @@ import { load, openSide } from '../visual/capture.ts';
 import { NATHAN } from '../visual/made-up-access.ts';
 import { answerMadeUp, TASKS } from '../visual/made-up-api.ts';
 
-it('keeps all nine service labels visible on desktop with reduced motion', async () => {
+it('keeps service labels visible and keyboard focus clear after selecting a chip', async () => {
   await withSignedInApp(async ({ browser, packet, app, session }) => {
     const side = await openSide(browser, packet, 1480, { app, session });
     try {
@@ -37,6 +37,15 @@ it('keeps all nine service labels visible on desktop with reduced motion', async
       expect(labels).toHaveLength(9);
       for (const label of labels) expect(label.width, String(label.name)).toBeGreaterThan(0);
       expect(await page.locator('.cbd__filters').getAttribute('data-tier')).not.toBe('icons');
+      const chip = page.locator('[data-preset="cat-seo"]');
+      await chip.focus();
+      await settled(page);
+      const focusRing = await chip.evaluate((el) => getComputedStyle(el).boxShadow);
+      await page.keyboard.press('Space');
+      await settled(page);
+      expect(await chip.getAttribute('aria-pressed')).toBe('true');
+      expect(await chip.evaluate((el) => el.matches(':focus-visible'))).toBe(true);
+      expect(await chip.evaluate((el) => getComputedStyle(el).boxShadow)).toContain(focusRing);
     } finally {
       await side.context.close();
     }
