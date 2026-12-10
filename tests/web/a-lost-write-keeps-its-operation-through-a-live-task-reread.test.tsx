@@ -56,7 +56,12 @@ it.skipIf(serverUrl === undefined).each([
     let finishRead: (() => void) | undefined;
     let reads = 0;
     let answeredWrites = 0;
-    const fetch: typeof globalThis.fetch = async (input, init) => {
+    let unmounted: (() => void) | undefined;
+    const afterUnmount = new Promise<void>((resolve) => {
+      unmounted = resolve;
+    });
+    const pending = new Set<Promise<Response>>();
+    const answer: typeof globalThis.fetch = async (input, init) => {
       const url = String(input);
       if (url.includes('/live?')) {
         return new Response(
@@ -76,6 +81,8 @@ it.skipIf(serverUrl === undefined).each([
           await new Promise<void>((resolve) => {
             finishRead = resolve;
           });
+        // The final reread crosses unmount, as a slow database read can.
+        if (reads === 3) await afterUnmount;
         const read = await executeRead(world.db.app, world.alpha, world.ada.presented, {
           read: 'task.read',
           recordId: taskId,
@@ -97,6 +104,15 @@ it.skipIf(serverUrl === undefined).each([
         return Response.json(result);
       }
       return Response.json({ persons: [], preferences: {}, items: [] });
+    };
+    const fetch: typeof globalThis.fetch = (...args) => {
+      const request = answer(...args);
+      pending.add(request);
+      void request.then(
+        () => pending.delete(request),
+        () => pending.delete(request),
+      );
+      return request;
     };
     const client = new OperationsClient({
       origin: '',
@@ -137,9 +153,20 @@ it.skipIf(serverUrl === undefined).each([
         'The live reread discarded an unresolved operation and the retry made a second effect',
       ).toBe(1);
       expect(identities[1]).toBe(identities[0]);
+      await act(async () => {
+        invalidate?.();
+        await Promise.resolve();
+      });
+      expect(reads).toBe(3);
     } finally {
       finishRead?.();
       await page.unmount();
+      unmounted?.();
+    }
+    try {
+      expect(pending.size, 'no database-backed fetch remains after unmount cleanup').toBe(0);
+    } finally {
+      await Promise.allSettled(pending);
     }
   },
   30_000,
