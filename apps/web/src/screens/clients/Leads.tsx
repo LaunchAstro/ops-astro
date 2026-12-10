@@ -3,7 +3,6 @@ import { useEffect, useState, type ReactElement } from 'react';
 import type { OperationsClient } from '../../operations/client.ts';
 import { isLead, leadAge, LeadRows } from './lead-rows.tsx';
 import { EMPTY_LEAD_FACETS, LeadFilters, leadReading, type LeadFacets } from './lead-filters.tsx';
-import './leads.css';
 
 export interface LeadRow {
   readonly clientId: string;
