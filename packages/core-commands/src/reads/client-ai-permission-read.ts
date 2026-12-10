@@ -5,6 +5,7 @@ import {
   clientsReached,
   isClientPermissionOwner,
   isUuid,
+  lockAccess,
   readClientAiPermission,
   subjectsOf,
 } from '../../../core-records/src/index.ts';
@@ -35,6 +36,7 @@ export const CLIENT_AI_PERMISSION_READS: {
     disclosed: (answer) => ('permission' in answer ? answer.permission.clientId : undefined),
     async serve(tx, session, { clientId }) {
       if (session.credentialScope !== undefined) return refuseNotFound();
+      await lockAccess(tx, 'shared');
       const subjects = subjectsOf(session);
       const internal = isInternalReader(session.roleKey);
       if (internal) {
