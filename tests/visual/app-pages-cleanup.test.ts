@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { existsSync } from 'node:fs';
 import { afterEach, expect, it, vi } from 'vitest';
-import { withSignedInApp } from './app-pages.ts';
+import type { Browser } from 'playwright';
+import { eachBuiltPage, withSignedInApp } from './app-pages.ts';
+import type { Packet } from './packet.ts';
 
 const state = vi.hoisted(() => ({
   browserClose: vi.fn(async () => {}),
   serverClose: vi.fn(async () => {}),
   listen: vi.fn(async () => {}),
+  pageClose: vi.fn(async () => {}),
+  contextClose: vi.fn(async () => {}),
   finished: [] as (() => Promise<void>)[],
 }));
 vi.mock('vitest', async (original) => ({
@@ -22,6 +26,10 @@ vi.mock('vite', () => ({
     close: state.serverClose,
     resolvedUrls: { local: ['http://127.0.0.1:5391'] },
   }),
+}));
+vi.mock('./capture.ts', () => ({
+  openSide: async () => ({ context: { close: state.contextClose, route: async () => {} } }),
+  load: async () => ({ close: state.pageClose }),
 }));
 vi.mock('./packet.ts', () => ({
   readPacket: () => ({}),
@@ -87,4 +95,28 @@ it('test completion closes resources while the capture callback is still pending
     release?.();
     await capture;
   }
+});
+
+it('a failed visit names its page, width and theme and closes the page and both contexts', async () => {
+  const failure = new Error('screenshot failed');
+  const capture = eachBuiltPage(
+    {
+      browser: {} as Browser,
+      packet: {} as Packet,
+      app: new URL('http://127.0.0.1:5391'),
+      session: 'unused',
+      widths: [390],
+      themes: ['dark'],
+      pages: ['agency:projects-board'],
+    },
+    async () => {
+      throw failure;
+    },
+  );
+  await expect(capture).rejects.toMatchObject({
+    message: expect.stringContaining('agency:projects-board@390-dark'),
+    cause: failure,
+  });
+  expect(state.pageClose).toHaveBeenCalledOnce();
+  expect(state.contextClose).toHaveBeenCalledTimes(2);
 });
