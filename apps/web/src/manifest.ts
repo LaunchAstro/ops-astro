@@ -140,6 +140,7 @@ portal | Home
   ~brand-voice | Brand voice | @portal:brand-voice | 2720
   ~brand-voice-roadmap | Scaling Roadmap | @portal:brand-voice-roadmap | 2731
   ~website | Your website | @portal:website | 2734
+  ~brand-voice-references | References | @portal:brand-voice-references | 2737
 portal | Reports
   weekly-report | Weekly report | reports/weekly/ | MP-11-3
   monthly-report | Monthly report | reports/monthly/ | MP-11-3
