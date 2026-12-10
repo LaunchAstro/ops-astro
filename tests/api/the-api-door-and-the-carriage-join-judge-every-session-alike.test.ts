@@ -135,6 +135,23 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       await alike(world, claimsOf(owner, randomUUID(), nowSeconds() - 43_200 - 600), false, true);
     });
 
+    it('a session adopted for renewal and in use: served inside its 7 days, refused past them', async () => {
+      const world = await carriageBusiness(db.app, 'paritycap');
+      const owner = world.owner.sub;
+      const adoptedAt = async (signedIn: number): Promise<Record<string, unknown>> => {
+        const sessionId = randomUUID();
+        const claims = claimsOf(owner, sessionId, signedIn);
+        const token = await signBearer(claims);
+        const sealer = createRenewalSealer(randomBytes(32));
+        await db.app.withBusiness(world.id, async (tx) => {
+          await adopt(tx, sessionId, owner, token, 'refresh-kept', sealer);
+        });
+        return claims;
+      };
+      await alike(world, await adoptedAt(nowSeconds() - 604_800 + 600), true, true);
+      await alike(world, await adoptedAt(nowSeconds() - 604_800 - 1), false, true);
+    });
+
     it('fresh, the 12 hours, and the minute of clock skew', async () => {
       const world = await carriageBusiness(db.app, 'paritylimit');
       const now = nowSeconds();

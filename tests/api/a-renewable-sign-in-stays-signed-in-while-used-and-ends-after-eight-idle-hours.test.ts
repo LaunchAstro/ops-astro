@@ -50,7 +50,7 @@ it.skipIf(serverUrl === undefined)(
 
     expect(answer.status, answer.text).toBe(200);
     expect(Object.keys(answer.body).toSorted()).toEqual(
-      ['expiresAt', 'idleEndsAt', 'ok', 'renewable', 'session'].toSorted(),
+      ['capEndsAt', 'expiresAt', 'idleEndsAt', 'ok', 'renewable', 'session'].toSorted(),
     );
     expect(answer.text).not.toContain(refreshToken);
     expect(answer.body['idleEndsAt']).toBeGreaterThanOrEqual(now() + SESSION_IDLE_SECONDS - 5);
