@@ -12,8 +12,8 @@
 // payload that names a fact the server owns; a read payload carrying the same
 // key was silently ignored, which is the weaker of the two answers the ledger
 // rules out. The cases below require the refusal, require the offending keys
-// to be named, and require the attempted *values* to be in the audit row and
-// absent from the response.
+// to be named, and require the audit row to keep only their names. Attempted
+// values are absent from both the audit row and the response.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
