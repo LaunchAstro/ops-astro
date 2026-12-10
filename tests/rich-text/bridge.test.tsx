@@ -61,6 +61,11 @@ it('round trips generated v1 documents through the real Tiptap schema without ch
       '![picture](https://example.com/x)',
       '| table |',
       '```js\nconst x = 1\n```',
+      'Issue \\#',
+      '## Issue \\#',
+      '\\+ literal',
+      'two \\\\#',
+      'C# end',
     ];
     let checked = 0;
     for (const [index, text] of inlines.entries()) {
@@ -84,7 +89,7 @@ it('round trips generated v1 documents through the real Tiptap schema without ch
         checked++;
       }
     }
-    expect(checked).toBe(75);
+    expect(checked).toBe(100);
   } finally {
     await mounted.unmount();
   }

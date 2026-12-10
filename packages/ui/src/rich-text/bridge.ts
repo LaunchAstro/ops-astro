@@ -79,7 +79,7 @@ const serializer = new MarkdownSerializer(
     link: defaultMarkdownSerializer.marks['link']!,
     code: defaultMarkdownSerializer.marks['code']!,
   },
-  { hardBreakNodeName: 'hardBreak', escapeExtraCharacters: /[+|#]/gu },
+  { hardBreakNodeName: 'hardBreak', escapeExtraCharacters: /(?<!\\)[+|#]/gu },
 );
 
 export function serialiseEditorMarkdown(
