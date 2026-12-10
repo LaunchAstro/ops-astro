@@ -17,7 +17,9 @@
 // Below them, the client's brand voice, read only (`brand-voice-section.tsx`),
 // on its own read: absent for a reader not granted it. Between the contacts and
 // the services, the client's one login (`client-login.tsx`), on its own read
-// and drawn only for a teammate who may share the client.
+// and drawn only for a teammate who may share the client. Below the services,
+// its tags (#2928, `tags/ClientTags.tsx`), one type-ahead box over the
+// business's client tags.
 //
 // An archived client's record reads and offers no Edit. The panel is keyed on
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
@@ -44,6 +46,7 @@ import {
   type ServiceWrites,
 } from '../services/ClientServices.tsx';
 import { useServiceCatalogue, type ServiceCatalogue } from '../services/service-catalogue.ts';
+import { ClientTags } from '../tags/ClientTags.tsx';
 import { BrandVoiceSection } from './brand-voice-section.tsx';
 import { useLoginIds, type LoginIds } from './client-login-acts.ts';
 import { ClientLogin } from './client-login.tsx';
@@ -51,9 +54,10 @@ import { ClientLogin } from './client-login.tsx';
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
   if (!('ok' in answer)) return answer;
-  const { record, contacts, services } = answer.value as Partial<RecordGetResult>;
+  const { record, contacts, services, tags } = answer.value as Partial<RecordGetResult>;
   if (Array.isArray(record?.fields) && Array.isArray(contacts) && Array.isArray(services)) {
-    return answer;
+    // An answer from before client tags (#2928) carries none: drawn as no tags.
+    return Array.isArray(tags) ? answer : { ok: true, value: { ...answer.value, tags: [] } };
   }
   return {
     unavailable: true,
@@ -105,6 +109,7 @@ interface BodyProps {
   readonly record: ClientRecordView;
   readonly contacts: readonly RecordContactView[];
   readonly services: readonly RecordServiceView[];
+  readonly tags: RecordGetResult['tags'];
   readonly catalogue: ServiceCatalogue | null;
   readonly serviceWrites: ServiceWrites;
   readonly loginIds: LoginIds;
@@ -154,7 +159,7 @@ function FactsOrEdit(props: BodyProps): ReactElement {
   );
 }
 
-/** The record's name, facts, contacts, services and brand voice; an archived client's read only. */
+/** The record's name, facts, contacts, services, tags and brand voice; an archived client's read only. */
 function RecordBody(props: BodyProps): ReactElement {
   const { record, client } = props;
   return (
@@ -186,6 +191,13 @@ function RecordBody(props: BodyProps): ReactElement {
         catalogue={props.catalogue}
         archived={record.archived}
         writes={props.serviceWrites}
+        onChanged={props.onReload}
+      />
+      <ClientTags
+        client={client}
+        clientId={record.recordId}
+        tags={props.tags}
+        archived={record.archived}
         onChanged={props.onReload}
       />
       <BrandVoiceSection client={client} grantKey={props.grantKey} clientId={record.recordId} />
@@ -225,13 +237,14 @@ export function ClientRecord(props: {
         All clients
       </button>
       <RecordState state={state} subject="client record" onRetry={reload} keep>
-        {({ record, contacts, services: taken }) => (
+        {({ record, contacts, services: taken, tags }) => (
           <RecordBody
             client={client}
             grantKey={props.grantKey}
             record={record}
             contacts={contacts}
             services={taken}
+            tags={tags}
             catalogue={services.catalogue}
             serviceWrites={serviceWrites}
             loginIds={loginIds}

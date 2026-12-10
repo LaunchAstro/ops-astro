@@ -22,9 +22,21 @@ export const CLIENT_OPERANDS = {
     fields: 'map',
   },
   // #2644: a client's contact links, the client record as `recordId`. #2646: or its service
-  // links, the service as `serviceRecordId`; the door takes one of the two, never both.
-  'record.link': { recordId: 'id', contactRecordId: 'id?', serviceRecordId: 'id?', role: 'any?' },
-  'record.unlink': { recordId: 'id', contactRecordId: 'id?', serviceRecordId: 'id?' },
+  // links, the service as `serviceRecordId`; #2928: or its tags, the tag as `tagRecordId`. The
+  // door takes exactly one of the three.
+  'record.link': {
+    recordId: 'id',
+    contactRecordId: 'id?',
+    serviceRecordId: 'id?',
+    tagRecordId: 'id?',
+    role: 'any?',
+  },
+  'record.unlink': {
+    recordId: 'id',
+    contactRecordId: 'id?',
+    serviceRecordId: 'id?',
+    tagRecordId: 'id?',
+  },
   'record.set_main_contact': { recordId: 'id', contactRecordId: 'id' },
   // #2643: the client record's id (checked by the handler, as record.update's is), the outside
   // system and its id (null clears it).

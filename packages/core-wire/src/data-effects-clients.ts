@@ -31,6 +31,8 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'questionnaire.get': READ,
   // #2703: the business's services, read.
   'service.list': READ,
+  // #2928: the business's client tags, read.
+  'client_tag.list': READ,
   // #2643: a client's Xero ContactID, each change's old and new id beside it.
   'record.set_external_id': writing(client('record_external_ids', 'record_external_id_changes')),
   // #2716: one submission of the client's answers, a snapshot beside them, never changed.

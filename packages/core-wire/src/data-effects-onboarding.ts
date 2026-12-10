@@ -3,7 +3,7 @@
 // S0-5: C41-A's data effects, set_party's and restore's included, spread into `COMMAND_EFFECTS` (moved whole for the line cap).
 
 import type { CommandName } from './command-names.ts';
-import { client, writing, type DataEffects } from './data-effects-types.ts';
+import { business, client, writing, type DataEffects } from './data-effects-types.ts';
 import { TASK } from './data-effects-shapes.ts';
 
 type OnboardingCommand = Extract<
@@ -13,10 +13,12 @@ type OnboardingCommand = Extract<
 
 export const ONBOARDING_EFFECTS: { readonly [Name in OnboardingCommand]: DataEffects } = {
   // C41-A: the client row, its step tasks, a result comment, and the inbox item parking a step with its owner.
-  // #2644: or a client's contact, their person, addresses and link.
-  'record.create': writing(
-    client('clients', 'records', 'people', 'person_identifiers', 'record_links'),
-  ),
+  // #2644: or a client's contact, their person, addresses and link. #2646, #2928: or a service
+  // or a client's tag, the preset's type coming with the business's first.
+  'record.create': writing([
+    ...client('clients', 'records', 'people', 'person_identifiers', 'record_links'),
+    ...business('record_types', 'field_defs'),
+  ]),
   // A step task moved to another client is no longer anyone's move.
   'task.set_party': writing([...TASK.writes, ...client('inbox_items')]),
   // A step that opened while its task was in the trash is parked with its owner on restore.

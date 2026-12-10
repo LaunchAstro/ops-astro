@@ -5,7 +5,8 @@
 // #2316's site and pages bound by an operator, #2209's archive, #2642's
 // client record (its facts changed and read), #2644's contact links,
 // #2715's brand voice questionnaire (`surface-questionnaire.ts`), #2703's
-// read of the business's services and #2643's Xero contact id.
+// read of the business's services, #2928's of its client tags and #2643's
+// Xero contact id.
 // A client's login to its questionnaire: `surface-client-login.ts`.
 
 import type { ClientLoginCommandName } from './surface-client-login.ts';
@@ -24,4 +25,5 @@ export type ClientCommandName =
   | 'record.unlink'
   | 'record.set_main_contact'
   | 'service.list'
+  | 'client_tag.list'
   | 'record.set_external_id';

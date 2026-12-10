@@ -2003,7 +2003,7 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `task.set_category`                        | `setCategory` (`commands/tasks-category.ts`)                                              | served under a live delegation, on its own task (`serve`)                                                                                                                              |
 | `task.share_with_client`                   | `shareWithClient` (`commands/tasks-client-access.ts`)                                     | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `task.revoke_client_share`                 | `revokeClientShare` (`commands/tasks-client-access.ts`)                                   | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
-| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, under a live delegation for that client record; never a client                                                                  |
+| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, or a tag on that client (#2928), under a live delegation for that client record; never a client                                 |
 | `record.link`                              | `recordLink` (`commands/service-handlers.ts`)                                             | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.unlink`                            | `recordUnlink` (`commands/service-handlers.ts`)                                           | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.set_main_contact`                  | `recordSetMainContact` (`commands/contact-handlers.ts`)                                   | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
@@ -4050,8 +4050,8 @@ linked from the client's record:
 serviceRecordId }`, the client record and the service, add the service to the
   client and remove it (the link is deleted; the service stays). A second add
   or removal answers `linked: false` or `removed: false` and writes nothing.
-  A link command names `contactRecordId` or `serviceRecordId`, never both or
-  neither (`FIELD_VALUE_INVALID`).
+  A link command names exactly one of `contactRecordId`, `serviceRecordId` and
+  `tagRecordId` (`FIELD_VALUE_INVALID`, all three named, otherwise).
 
 The grant (or an agent's delegation) is asked at the client first, as for a
 contact; then the service must be a live service record of this business, or
@@ -4068,6 +4068,43 @@ reach a client (as `client.list` reaches them: the whole business, or a live
 client) reads it; a caller holding none,
 or whose grants reach no client, is refused `SCOPE_NOT_GRANTED`, a client
 login is refused `NOT_FOUND`, and an agent never reads it.
+
+A client's tags (#2928) are records of the `client_tag` type linked from the
+client's record by `tag` links. They are their own list: task tags
+(`tag.create`, `tag.list`) are never offered or taken for a client, nor a
+client tag for a task.
+
+- `record.create` with `{ operationId, type: 'client_tag', clientRecordId,
+fields: { name } }` adds the business's tag of that name to the client,
+  making it first when the business has none of that name in any letter case.
+  It is asked at the client, as a contact is, and an agent's under its
+  delegation. The name is 1 to 40 characters, trimmed, on one line; anything
+  else is `FIELD_VALUE_INVALID` naming `fields`. It answers `{ recordId,
+clientRecordId, made, linked }`: the tag's id, whether the tag was made, and
+  whether the client did not carry it already. Two adds of one name at once
+  leave one tag. A business without the `agency` preset's client tag type
+  gets it with its first tag.
+- `record.link` and `record.unlink` with `{ operationId, recordId,
+tagRecordId }` add a tag the business has to the client and remove it (the
+  link is deleted; the tag stays). A second add or removal answers `linked:
+false` or `removed: false` and writes nothing.
+
+The grant (or an agent's delegation) is asked at the client first; then a
+named tag must be a live client tag of this business, or the write is
+`CLIENT_TAG_NOT_FOUND` 404 with nothing written: another business's tag, a
+task tag, a service, a person, a client and a made-up id alike. The client's
+archive and "no agent edits" switches are read under its lock before anything
+is written, so `CLIENT_ARCHIVED` and `CLIENT_NO_AGENT_EDITS` (an agent, by
+delegation or standing credential) make no tag. Each change is audited
+against the client. `record.get` of a client answers `tags`, `{ recordId,
+name }` by name.
+
+`client_tag.list` takes `{}` and answers `{ tags }`, the business's client
+tags as `{ recordId, name }` by name: the list a client's tag box offers as a
+teammate types, this business's alone. It is read as `service.list` is: a team
+member whose grants can reach a client reads it; a caller holding none is
+refused `SCOPE_NOT_GRANTED`, a client login `NOT_FOUND`, and an agent never
+reads it.
 
 ### A client's Xero contact (#2643)
 
