@@ -5,8 +5,9 @@
 -- The privacy runbook's erasure of a client record (`docs/local/PRIVACY-RUNBOOK.md`, Erasure
 -- step 2) deletes the `records` row that shares the client's id, on the application's
 -- connection. Each `questionnaire_submissions` row (20261209002000) is a snapshot of that
--- client's brand voice answers, keyed only to the `clients` row, which the erasure keeps, and
--- the application role may only select and insert, so the snapshots outlived the erasure.
+-- client's brand voice or website onboarding answers (its `form`, 20261210035940), keyed only
+-- to the `clients` row, which the erasure keeps, and the application role may only select and
+-- insert, so the snapshots outlived the erasure.
 --
 -- A second key now ties each submission to its client's record and cascades, so deleting the
 -- client record removes its submissions in the same statement. Postgres runs the cascade as

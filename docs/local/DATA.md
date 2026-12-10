@@ -990,8 +990,9 @@ holds `select` and `insert` only, so a submission is never changed or removed;
 the table carries the tenancy policy and composite keys to its business, client
 and actor. A second key ties it to the client's record and cascades
 (`questionnaire_submissions_client_record_fkey`, 20261210050341, #2842), so the
-privacy runbook's erasure of a client record takes the client's submissions
-with it, as its brand voice records take their answer history; the application
+privacy runbook's erasure of a client record takes the client's submissions of
+either form with it, as its brand voice and website onboarding records take
+their answer history; the application
 still never deletes a submission itself. The key is validated as added unless an
 erasure before it left a submission behind, which leaves it unvalidated, still
 checked on new rows and still cascading, and deletes nothing.

@@ -96,9 +96,9 @@ export async function answerRecordIds(clientId: string): Promise<readonly string
 
 /**
  * Erasure step 2 for a client record, as the runbook gives it, in one transaction: lock the
- * client, then the client record; erase each brand voice record it links to as a record (lock,
- * unique values, its links through `delete_record_links`, the record); then the client record's
- * unique values, links and row.
+ * client, then the client record; erase each brand voice and website record it links to as a
+ * record (lock, unique values, its links through `delete_record_links`, the record); then the
+ * client record's unique values, links and row.
  */
 export async function eraseIn(
   tx: TenantQuery,
@@ -115,7 +115,8 @@ export async function eraseIn(
   ]);
   const voice = await tx.query<{ readonly id: string }>(
     `select to_record_id::text as id from public.live_record_links
-      where business_id = $1 and from_record_id = $2 and link_type = 'brand_voice'`,
+      where business_id = $1 and from_record_id = $2
+        and link_type in ('brand_voice', 'website_onboarding')`,
     [businessId, clientId],
   );
   for (const recordId of [...voice.map((row) => row.id), clientId]) {

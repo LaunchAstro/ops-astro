@@ -154,7 +154,7 @@ by kind. A copy not on the list is a copy the reply missed.
 <business> and id = <record> for update`), so no command writes under it
      while it goes; then its `record_unique_values` rows, its links (either
      end, ended ones included) with `select public.delete_record_links(<record
-     ids>)`, since the application holds nothing on `record_links` itself,
+ids>)`, since the application holds nothing on `record_links` itself,
      then the `records` row, which takes its search column with it, and its
      field history (`record_field_changes`, each edited fact's old and new
      value, #2681). A record other rows still reference (a run's proposals,
@@ -167,14 +167,15 @@ by kind. A copy not on the list is a copy the reply missed.
      record, with the reason recorded, until C84.
    - a client record (the `records` row sharing the client's id): first lock
      the client (`select 1 from clients where business_id = <business> and
-id = <client> for update`), the lock every brand voice answer and submit
-     takes, then the client record as a record above. Before its links go,
-     erase each record it links to by a `brand_voice` link (`record_links`
-     from the client record), each as a record above: those hold the client's
-     brand voice answers, and each takes its answer history
+id = <client> for update`), the lock every brand voice and website answer
+     and submit takes, then the client record as a record above. Before its
+     links go, erase each record it links to by a `brand_voice` or
+     `website_onboarding` link (read from `live_record_links`, from the client
+     record), each as a record above: those hold the client's brand voice and
+     website onboarding answers, and each takes its answer history
      (`record_field_changes`) with it. The client record's delete then takes
-     the client's brand voice submissions (`questionnaire_submissions`, each a
-     snapshot of the answers, #2842) with it.
+     the client's submissions of either form (`questionnaire_submissions`,
+     each a snapshot of the answers, #2842) with it.
 3. Search every copy again, and a backup restored from before the erasure, for
    the person: the finder with each `--text` of step 1 and its `--id` flags,
    so a row naming the person by id alone is still found once their own rows
