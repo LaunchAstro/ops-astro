@@ -54,6 +54,9 @@ const isEntry = (value: unknown): value is Entry =>
   typeof value['to'] === 'string' &&
   typeof value['body'] === 'string' &&
   STATES.has(value['state']) &&
+  (value['mentions'] === undefined ||
+    (Array.isArray(value['mentions']) &&
+      value['mentions'].every((id) => typeof id === 'string'))) &&
   (value['kind'] === 'direct' || value['kind'] === 'group');
 
 const withState = (entry: Entry, state: Entry['state']): Entry => ({ ...entry, state });
@@ -191,8 +194,24 @@ function sendThrough(outbox: ChatOutbox, run: Run, entry: Entry): void {
   const options = { operationId: entry.id };
   const sent =
     entry.kind === 'direct'
-      ? run('chat.send_direct', { teammateId: entry.to, body: entry.body }, options)
-      : run('chat.send_group', { conversationId: entry.to, body: entry.body }, options);
+      ? run(
+          'chat.send_direct',
+          {
+            teammateId: entry.to,
+            body: entry.body,
+            ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
+          },
+          options,
+        )
+      : run(
+          'chat.send_group',
+          {
+            conversationId: entry.to,
+            body: entry.body,
+            ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
+          },
+          options,
+        );
   void sent.then((answer) => {
     outbox.answered(entry.id, sentOf(answer));
     return answer;
@@ -231,4 +250,31 @@ export function useOutboxed(
             outbox.discard(id);
           },
         };
+}
+
+export function useChatOutbox(
+  client: OperationsClient,
+  grantKey: string,
+  storage: StorageLike | null,
+  run: Run,
+) {
+  const [outbox, unsent] = useOutbox(grantKey, storage);
+  return {
+    unsent,
+    onSend: (kind: Entry['kind'], to: string, body: string, mentions: readonly string[]) => {
+      sendThrough(outbox, run, {
+        id: client.newOperationId(),
+        kind,
+        to,
+        body,
+        mentions,
+        state: 'sending',
+      });
+    },
+    onResend: (id: string) => {
+      const entry = outbox.entry(id);
+      if (entry?.state === 'unanswered') sendThrough(outbox, run, entry);
+    },
+    onDiscard: (id: string) => outbox.discard(id),
+  };
 }
