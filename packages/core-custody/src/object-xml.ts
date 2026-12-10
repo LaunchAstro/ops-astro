@@ -22,15 +22,20 @@ const NAMESPACE = 'http://s3.amazonaws.com/doc/2006-03-01/';
 const MOST_DEPTH = 4;
 const MOST_ELEMENTS = 8_192;
 
+/** XML's own white space: four characters, never JavaScript's wider set. */
+const SPACE = /^[ \t\r\n]*/u;
+const BLANK = /^[ \t\r\n]*$/u;
+/** Lower-case `xml`, as XML reserves it; only the encoding's name may vary in case. */
 const DECLARATION =
-  /^<\?xml\s+version\s*=\s*(["'])1\.0\1(?:\s+encoding\s*=\s*(["'])utf-8\2)?\s*\?>/iu;
+  /^<\?xml[ \t\r\n]+version[ \t\r\n]*=[ \t\r\n]*(["'])1\.0\1(?:[ \t\r\n]+encoding[ \t\r\n]*=[ \t\r\n]*(["'])[Uu][Tt][Ff]-8\2)?[ \t\r\n]*\?>/u;
 const START =
-  /^<([A-Za-z][A-Za-z0-9]{0,63})((?:\s+[A-Za-z][A-Za-z0-9]{0,63}\s*=\s*(?:"[^"<&]*"|'[^'<&]*'))*)\s*(\/?)>/u;
-const ATTRIBUTE = /([A-Za-z][A-Za-z0-9]{0,63})\s*=\s*(?:"([^"<&]*)"|'([^'<&]*)')/gu;
-const END = /^<\/([A-Za-z][A-Za-z0-9]{0,63})\s*>/u;
+  /^<([A-Za-z][A-Za-z0-9]{0,63})((?:[ \t\r\n]+[A-Za-z][A-Za-z0-9]{0,63}[ \t\r\n]*=[ \t\r\n]*(?:"[^"<&]*"|'[^'<&]*'))*)[ \t\r\n]*(\/?)>/u;
+const ATTRIBUTE = /([A-Za-z][A-Za-z0-9]{0,63})[ \t\r\n]*=[ \t\r\n]*(?:"([^"<&]*)"|'([^'<&]*)')/gu;
+const END = /^<\/([A-Za-z][A-Za-z0-9]{0,63})[ \t\r\n]*>/u;
 /** Characters XML 1.0 forbids anywhere in a document. */
 const FORBIDDEN = /[^\t\n\r\u{20}-\u{D7FF}\u{E000}-\u{FFFD}\u{10000}-\u{10FFFF}]/u;
-const REFERENCE = /&(?:(lt|gt|amp|quot|apos)|#([0-9]{1,7})|#x([0-9A-Fa-f]{1,6}));/gu;
+/** A reference: leading zeros are allowed, as XML allows them, before at most seven digits. */
+const REFERENCE = /&(?:(lt|gt|amp|quot|apos)|#0*([0-9]{1,7})|#x0*([0-9A-Fa-f]{1,6}));/gu;
 const NAMED: Readonly<Record<string, string>> = {
   lt: '<',
   gt: '>',
@@ -39,10 +44,15 @@ const NAMED: Readonly<Record<string, string>> = {
   apos: "'",
 };
 
-/** One element as read: its name, its decoded text, and its child elements in order. */
+/**
+ * One element as read: its name, its decoded text, and its child elements in
+ * order. `blank` is whether its text as written was only XML white space, as
+ * an element holding fields must be (a reference is text, never white space).
+ */
 export interface XmlElement {
   readonly name: string;
   readonly text: string;
+  readonly blank: boolean;
   readonly children: readonly XmlElement[];
 }
 
@@ -84,15 +94,16 @@ function attributesAllowed(raw: string, root: boolean): boolean {
 interface Open {
   readonly name: string;
   text: string;
+  blank: boolean;
   readonly children: XmlElement[];
 }
 
-/** The document as text: within its limit, strict UTF-8 and no character XML forbids. */
+/** The document as text: within its limit, strict UTF-8, no character XML forbids, line ends made `\n` as XML makes them. */
 function sourceOf(bytes: Uint8Array, mostBytes: number): string | undefined {
   if (bytes.byteLength > mostBytes) return undefined;
   try {
     const source = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
-    return FORBIDDEN.test(source) ? undefined : source;
+    return FORBIDDEN.test(source) ? undefined : source.replaceAll(/\r\n?/gu, '\n');
   } catch {
     return undefined;
   }
@@ -111,19 +122,22 @@ export function readXml(bytes: Uint8Array, mostBytes: number): XmlElement | unde
   const source = sourceOf(bytes, mostBytes);
   if (source === undefined) return undefined;
   const declared = DECLARATION.exec(source);
-  let rest = (declared === null ? source : source.slice(declared[0].length)).trimStart();
+  const body = declared === null ? source : source.slice(declared[0].length);
+  let rest = body.slice(SPACE.exec(body)?.[0].length ?? 0);
   const stack: Open[] = [];
   let root: XmlElement | undefined;
   let count = 0;
   while (rest !== '') {
-    if (root !== undefined) return rest.trim() === '' ? root : undefined;
+    if (root !== undefined) return BLANK.test(rest) ? root : undefined;
     const at = rest.indexOf('<');
     if (at !== 0) {
       const open = stack.at(-1);
       const raw = at === -1 ? rest : rest.slice(0, at);
-      const text = open === undefined ? undefined : decoded(raw);
+      // A literal `]]>` is never character data.
+      const text = open === undefined || raw.includes(']]>') ? undefined : decoded(raw);
       if (open === undefined || text === undefined) return undefined;
       open.text += text;
+      open.blank &&= BLANK.test(raw);
       rest = at === -1 ? '' : rest.slice(at);
       continue;
     }
@@ -141,20 +155,19 @@ export function readXml(bytes: Uint8Array, mostBytes: number): XmlElement | unde
     count += 1;
     if (start === null || count > MOST_ELEMENTS || stack.length >= MOST_DEPTH) return undefined;
     if (!attributesAllowed(start[2] ?? '', stack.length === 0)) return undefined;
-    const opened: Open = { name: start[1] ?? '', text: '', children: [] };
+    const opened: Open = { name: start[1] ?? '', text: '', blank: true, children: [] };
     rest = rest.slice(start[0].length);
-    if (start[3] === '/') root = placed(stack, { name: opened.name, text: '', children: [] });
+    if (start[3] === '/') root = placed(stack, { ...opened, children: [] });
     else stack.push(opened);
   }
   return stack.length === 0 ? root : undefined;
 }
 
-/** An element whose text is only white space beside its children, which is then dropped. */
+/** An element whose text is only XML white space beside its children, which is then dropped. */
 function closedElement(open: Open): XmlElement | undefined {
-  if (open.children.length === 0) return { name: open.name, text: open.text, children: [] };
-  return open.text.trim() === ''
-    ? { name: open.name, text: '', children: open.children }
-    : undefined;
+  const { name, text, blank, children } = open;
+  if (children.length === 0) return { name, text, blank, children: [] };
+  return blank ? { name, text: '', blank, children } : undefined;
 }
 
 /** A leaf's text by its pattern, or a nested element by its own schema. */
@@ -172,6 +185,7 @@ export interface Shaped {
 
 /** An element read by its schema, or undefined when a child is unknown, missing, repeated or malformed. */
 export function shapedBy(element: XmlElement, schema: Schema): Shaped | undefined {
+  if (!element.blank) return undefined;
   const out: Record<string, string | Shaped | (string | Shaped)[]> = Object.create(null) as Record<
     string,
     string | Shaped | (string | Shaped)[]
@@ -179,7 +193,7 @@ export function shapedBy(element: XmlElement, schema: Schema): Shaped | undefine
   for (const child of element.children) {
     if (!Object.hasOwn(schema, child.name)) return undefined;
     const field = schema[child.name] as Field;
-    const value = 'text' in field ? leafOf(child, field.text) : nodeOf(child, field.node);
+    const value = 'text' in field ? leafOf(child, field.text) : shapedBy(child, field.node);
     if (value === undefined) return undefined;
     const most = field.most ?? 1;
     const held = out[child.name];
@@ -202,9 +216,6 @@ export function shapedBy(element: XmlElement, schema: Schema): Shaped | undefine
 const leafOf = (element: XmlElement, pattern: RegExp): string | undefined =>
   element.children.length === 0 && pattern.test(element.text) ? element.text : undefined;
 
-const nodeOf = (element: XmlElement, schema: Schema): Shaped | undefined =>
-  element.text === '' ? shapedBy(element, schema) : undefined;
-
 /** A root of this name read by its schema; any other root, `Error` included, is undefined. */
 export function rootShaped(
   bytes: Uint8Array,
@@ -219,7 +230,7 @@ export function rootShaped(
 /** An S3 error document's code, or undefined when the answer is not one. */
 export function errorCode(bytes: Uint8Array, mostBytes: number): string | undefined {
   const root = readXml(bytes, mostBytes);
-  if (root?.name !== 'Error' || root.text !== '') return undefined;
+  if (root?.name !== 'Error' || !root.blank) return undefined;
   const codes = root.children.filter((child) => child.name === 'Code');
   const leaves = root.children.every((child) => child.children.length === 0);
   const code = codes[0]?.text ?? '';

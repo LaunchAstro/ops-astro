@@ -8,6 +8,8 @@
 
 import { expect, it } from 'vitest';
 import {
+  abortDays,
+  abortedUpload,
   MOST_CONTROL_BYTES,
   openedUpload,
   type StoreAnswer,
@@ -132,4 +134,65 @@ it("an error document's code is read only from a well-formed error of leaves", (
   expect(codeOf('<Error><Code><b>NoSuchUpload</b></Code></Error>')).toBeUndefined();
   expect(codeOf('<Error><Code>No Such</Code></Error>')).toBeUndefined();
   expect(codeOf('<Result><Code>NoSuchUpload</Code></Result>')).toBeUndefined();
+});
+
+it('only XML white space separates markup, never a wider space', () => {
+  expect(opened(initiated(`\t\r\n ${FIELDS}\n`))).toEqual({ value: 'up_one' });
+  expect(opened(initiated(` ${FIELDS}`))).toBe('malformed');
+  expect(opened(`${initiated()} `)).toBe('malformed');
+  expect(readXml(encoded('<a />'), 1_024)).toBeUndefined();
+  expect(readXml(encoded(' <a/>'), 1_024)).toBeUndefined();
+});
+
+it('the declaration names xml in lower case; only the encoding may vary', () => {
+  const declared = (declaration: string): string =>
+    initiated().replace('<?xml version="1.0" encoding="UTF-8"?>', declaration);
+  expect(opened(declared('<?xml version="1.0" encoding="utf-8"?>'))).toEqual({ value: 'up_one' });
+  expect(opened(declared("<?xml version='1.0'?>"))).toEqual({ value: 'up_one' });
+  expect(opened(declared('<?XML version="1.0"?>'))).toBe('malformed');
+  expect(opened(declared('<?xml VERSION="1.0"?>'))).toBe('malformed');
+  const none = '<?XML version="1.0"?><Error><Code>NoSuchUpload</Code></Error>';
+  expect(abortedUpload(answer(none, 404))).toBe('status');
+});
+
+it('a literal ]]> in text is refused', () => {
+  expect(textOf(encoded('<a>x]]>y</a>'))).toBeUndefined();
+  expect(textOf(encoded('<a>x]]&gt;y</a>'))).toBe('x]]>y');
+});
+
+it('line ends are made line feeds before references are read', () => {
+  expect(textOf(encoded('<a>x\r\ny\rz&#13;</a>'))).toBe('x\ny\nz\r');
+});
+
+it('character references with leading zeros read as XML reads them', () => {
+  expect(textOf(encoded('<a>&#00000065;&#x0000042;</a>'))).toBe('AB');
+  expect(textOf(encoded('<a>&#0000;</a>'))).toBeUndefined();
+});
+
+it('an element read by its schema holds no text of its own', () => {
+  const lifecycle = (inner: string): StoreAnswer =>
+    answer(`<LifecycleConfiguration xmlns="${NAMESPACE}">${inner}</LifecycleConfiguration>`);
+  expect(abortDays(lifecycle('\n  '))).toEqual({ value: null });
+  expect(abortDays(lifecycle('unlisted-store-text'))).toBe('malformed');
+  expect(abortDays(lifecycle('&#32;'))).toBe('malformed');
+  expect(
+    opened(
+      initiated(`${FIELDS}`).replace(
+        '</InitiateMultipartUploadResult>',
+        'x</InitiateMultipartUploadResult>',
+      ),
+    ),
+  ).toBe('malformed');
+});
+
+it('a document past the element count is refused', () => {
+  const children = (count: number): Uint8Array => encoded(`<a>${'<b/>'.repeat(count)}</a>`);
+  expect(readXml(children(8_191), 65_536)?.children).toHaveLength(8_191);
+  expect(readXml(children(8_192), 65_536)).toBeUndefined();
+});
+
+it('the reader itself refuses text beside child elements, whatever schema reads it', () => {
+  expect(readXml(encoded('<a>\n <b/>\t</a>'), 1_024)?.children).toHaveLength(1);
+  expect(readXml(encoded('<a>x<b/></a>'), 1_024)).toBeUndefined();
+  expect(readXml(encoded('<a><b/>&#32;</a>'), 1_024)).toBeUndefined();
 });

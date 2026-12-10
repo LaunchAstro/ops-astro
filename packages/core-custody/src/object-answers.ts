@@ -209,6 +209,7 @@ export function abortDays(reply: Ok): Read<number | null> {
     )
     .filter((value): value is string => typeof value === 'string')
     .map(Number);
+  if (!days.every((day) => Number.isSafeInteger(day))) return 'malformed';
   return { value: days.length === 0 ? null : Math.min(...days) };
 }
 

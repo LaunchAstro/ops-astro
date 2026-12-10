@@ -116,7 +116,7 @@ it("the bucket's location is one short name or none", () => {
 
 const rule = (inner: string, status = 'Enabled'): string =>
   `<Rule><ID>r</ID><Status>${status}</Status>${inner}</Rule>`;
-const aborts = (days: number): string =>
+const aborts = (days: number | string): string =>
   `<AbortIncompleteMultipartUpload><DaysAfterInitiation>${days}</DaysAfterInitiation></AbortIncompleteMultipartUpload>`;
 const lifecycle = (rules: string): StoreAnswer =>
   answer(200, document('LifecycleConfiguration', rules));
@@ -146,4 +146,21 @@ it('a lifecycle outside its schema, or failed, is no success', () => {
   expect(abortDays(lifecycle(rule(aborts(1), 'Maybe')))).toBe('malformed');
   expect(abortDays(answer(404, error('NoSuchBucket')))).toBe('status');
   expect(abortDays(answer(200, error('InternalError')))).toBe('malformed');
+});
+
+/** Sixteen digits, so the digit pattern admits it, and one past the largest safe integer. */
+const UNSAFE = '9007199254740993';
+
+it('a size, length or day count past the safe integers is malformed, never rounded', () => {
+  expect(listedParts(listed(part(1, UNSAFE)), UPLOAD)).toBe('malformed');
+  expect(headLength(answer(200, '', UNSAFE))).toBe('malformed');
+  expect(headLength(answer(200, '', '9007199254740991'))).toEqual({ value: 9_007_199_254_740_991 });
+  expect(abortDays(lifecycle(rule(aborts(UNSAFE))))).toBe('malformed');
+});
+
+it('a parts list past a thousand parts is refused', () => {
+  const parts = (count: number): string =>
+    Array.from({ length: count }, (_, at) => part(at + 1)).join('');
+  expect(listedParts(listed(parts(1_000)), UPLOAD)).toEqual({ value: expect.any(Array) });
+  expect(listedParts(listed(parts(1_001)), UPLOAD)).toBe('malformed');
 });
