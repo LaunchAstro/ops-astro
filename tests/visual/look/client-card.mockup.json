@@ -98,6 +98,34 @@
         "color": "rgba(248,248,248,140)"
       }
     },
+    "client-card.rec": {
+      "1480-light": {
+        "row-gap": "12px"
+      },
+      "1480-dark": {
+        "row-gap": "12px"
+      },
+      "390-light": {
+        "row-gap": "12px"
+      },
+      "390-dark": {
+        "row-gap": "12px"
+      }
+    },
+    "client-card.pencil": {
+      "1480-light": {
+        "opacity": "0"
+      },
+      "1480-dark": {
+        "opacity": "0"
+      },
+      "390-light": {
+        "opacity": "0"
+      },
+      "390-dark": {
+        "opacity": "0"
+      }
+    },
     "client-card.chip": {
       "1480-light": {
         "font-size": "12px",
@@ -122,6 +150,20 @@
         "color": "rgba(248,248,248,184)",
         "border-top-color": "rgba(245,245,245,26)",
         "background-color": "rgba(15,15,18,255)"
+      }
+    },
+    "client-card.chip-mark": {
+      "1480-light": {
+        "color": "rgba(140,133,127,255)"
+      },
+      "1480-dark": {
+        "color": "rgba(248,248,248,117)"
+      },
+      "390-light": {
+        "color": "rgba(140,133,127,255)"
+      },
+      "390-dark": {
+        "color": "rgba(248,248,248,117)"
       }
     },
     "client-card.route": {

@@ -98,7 +98,7 @@ export function MoreDetails(props: {
   return (
     <div className="clcard__more">
       <button
-        className="btn btn--text btn--sm"
+        className="clcard__morebtn"
         type="button"
         aria-expanded={open}
         aria-controls={id}

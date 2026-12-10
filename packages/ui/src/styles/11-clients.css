@@ -241,15 +241,16 @@ button.clbook__door {
   text-transform: var(--type-small-case);
 }
 
-/* The client card (#2933; DOCK.md section 3, CR-01 to CR-15): the pinned
+/* The client card (DOCK.md section 3, CR-01 to CR-15): the pinned
    mockup's `crm__` and `cbk__` rules under `clcard__`, each text on its
-   canonical style (R53). Radius is 0. The two pairs of facts stack below
-   about 34rem, as the mockup's do. Unbuilt route cards and the activity
-   kinds are drawn, legible, and not pressable (R56). */
+   canonical style (R53). Radius is 0. Each pair of facts is two across at
+   every width; the pairs sit side by side where two fit, as the mockup's do.
+   Unbuilt route cards and the activity kinds are drawn, legible, and not
+   pressable (R56). */
 .clcard {
   display: flex;
   flex-direction: column;
-  gap: var(--s-4);
+  gap: var(--s-3);
   margin: 0;
 }
 .clcard__back {
@@ -343,6 +344,23 @@ button.clbook__door {
   gap: var(--s-2);
   align-items: center;
 }
+/* The pencil shows on hover of the identity row, and on focus within it, so
+   the keyboard reaches it; it keeps its room at rest, so nothing moves. Save
+   and Cancel never hide, and a screen with no hover shows the pencil. */
+.clcard__id .clcard__acts {
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease);
+}
+.clcard__id:hover .clcard__acts,
+.clcard__id:focus-within .clcard__acts,
+.clcard__id .clcard__acts[data-editing] {
+  opacity: 1;
+}
+@media (hover: none) {
+  .clcard__id .clcard__acts {
+    opacity: 1;
+  }
+}
 .clcard__chips {
   display: flex;
   flex-wrap: wrap;
@@ -362,6 +380,9 @@ button.clbook__door {
   letter-spacing: var(--type-caption-tracking);
   text-transform: var(--type-caption-case);
   text-decoration: none;
+}
+.clcard__chip .icon {
+  color: var(--ink-faint);
 }
 .clcard__site {
   overflow: hidden;
@@ -451,16 +472,14 @@ button.clbook__door {
 }
 .clcard__facts {
   display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
+  gap: 0 var(--s-4);
 }
 .clcard__pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 var(--s-4);
-}
-@media (width < 34rem) {
-  .clcard__pair {
-    grid-template-columns: minmax(0, 1fr);
-  }
+  min-width: 0;
 }
 .clcard__fact {
   display: grid;
@@ -477,8 +496,20 @@ button.clbook__door {
   text-transform: var(--type-small-case);
   overflow-wrap: anywhere;
 }
-.clcard__more > .btn {
-  align-self: flex-start;
+/* The toggle is quiet text, the mockup's fold control (`crm__more`). */
+.clcard__morebtn {
+  padding: 0.3rem 0.15rem;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  cursor: pointer;
+}
+.clcard__morebtn:hover,
+.clcard__morebtn:focus-visible {
+  color: var(--accent);
 }
 .clcard__details {
   display: grid;
