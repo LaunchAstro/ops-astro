@@ -240,3 +240,266 @@ button.clbook__door {
   letter-spacing: var(--type-small-tracking);
   text-transform: var(--type-small-case);
 }
+
+/* The client card (#2933; DOCK.md section 3, CR-01 to CR-15): the pinned
+   mockup's `crm__` and `cbk__` rules under `clcard__`, each text on its
+   canonical style (R53). Radius is 0. The two pairs of facts stack below
+   about 34rem, as the mockup's do. Unbuilt route cards and the activity
+   kinds are drawn, legible, and not pressable (R56). */
+.clcard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-4);
+  margin: 0;
+}
+.clcard__back {
+  display: flex;
+  gap: 0.3rem;
+  align-items: center;
+  margin-bottom: var(--s-3);
+}
+.clcard__backbtn {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.clcard__backbtn:hover,
+.clcard__backbtn:focus-visible {
+  color: var(--text);
+}
+.clcard__backt {
+  overflow: hidden;
+  color: var(--text);
+  font: var(--type-body-strong);
+  letter-spacing: var(--type-body-strong-tracking);
+  text-transform: var(--type-body-strong-case);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clcard__id {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.2rem 0.7rem;
+  align-items: center;
+}
+.clcard__av {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+  color: var(--text);
+  font: var(--type-data);
+  letter-spacing: var(--type-data-tracking);
+  text-transform: var(--type-data-case);
+}
+.clcard__who {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.clcard__nm {
+  margin: 0;
+  overflow: hidden;
+  color: var(--text);
+  font: var(--type-subheading);
+  letter-spacing: var(--type-subheading-tracking);
+  text-transform: var(--type-subheading-case);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clcard__ind {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+}
+.clcard__ic {
+  display: inline-grid;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.clcard__ic:hover,
+.clcard__ic:focus-visible {
+  color: var(--accent);
+}
+.clcard__acts {
+  display: inline-flex;
+  gap: var(--s-2);
+  align-items: center;
+}
+.clcard__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem 0.35rem;
+  align-items: center;
+}
+.clcard__chip {
+  display: inline-flex;
+  gap: 0.35rem;
+  align-items: center;
+  min-width: 0;
+  padding: 0.22rem var(--s-2);
+  border: 1px solid var(--border);
+  background: var(--paper);
+  color: var(--text-2);
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  text-decoration: none;
+}
+.clcard__site {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clcard__go {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+.clcard__route {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  align-items: flex-start;
+  padding: var(--s-2) 0.55rem;
+  border: 1px solid var(--border-strong);
+  background: var(--paper);
+  color: var(--text);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+.clcard__route:hover,
+.clcard__route:focus-visible {
+  border-color: var(--text);
+}
+.clcard__route:disabled {
+  border-color: var(--border);
+  color: var(--text-2);
+  cursor: not-allowed;
+}
+.clcard__rl {
+  overflow: hidden;
+  max-width: 100%;
+  font: var(--type-small-strong);
+  letter-spacing: var(--type-small-strong-tracking);
+  text-transform: var(--type-small-strong-case);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clcard__n {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  display: grid;
+  place-items: center;
+  min-width: 1.05rem;
+  height: 1rem;
+  padding: 0 0.15rem;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font: var(--type-badge);
+  letter-spacing: var(--type-badge-tracking);
+  text-transform: var(--type-badge-case);
+  font-variant-numeric: tabular-nums;
+}
+.clcard__next {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) 0.6rem;
+  align-items: center;
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--border);
+  background: var(--paper);
+}
+.clcard__nextw {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+.clcard__nextk,
+.clcard__fk {
+  margin: 0;
+  color: var(--text-muted);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+.clcard__nextv {
+  margin: 0;
+  color: var(--text);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.clcard__facts {
+  display: grid;
+}
+.clcard__pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 var(--s-4);
+}
+@media (width < 34rem) {
+  .clcard__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.clcard__fact {
+  display: grid;
+  gap: 0.1rem;
+  align-content: start;
+  padding: 0.45rem 0;
+  border-bottom: 1px dotted var(--border-strong);
+}
+.clcard__fv {
+  min-width: 0;
+  color: var(--text);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  overflow-wrap: anywhere;
+}
+.clcard__more > .btn {
+  align-self: flex-start;
+}
+.clcard__details {
+  display: grid;
+  margin: var(--s-2) 0 0;
+}
+.clcard__row {
+  display: grid;
+  grid-template-columns: minmax(7rem, 2fr) minmax(0, 3fr);
+  gap: var(--s-3);
+  align-items: baseline;
+  padding: 0.45rem 0;
+  border-bottom: 1px dotted var(--border-strong);
+}
+.clcard__row > dd {
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+}
+.clcard__kinds {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.3rem;
+  margin-top: var(--s-4);
+}

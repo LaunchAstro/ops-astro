@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// The client card's reads beside `record.get`, each on its own, so one that is
+// refused leaves the rest of the card drawn:
+//
+// - The client's open work: `task.todos` scoped to the client (MP-7-2), every
+//   open task under it, whoever holds it, soonest due first. Its length is the
+//   Tasks route card's count and its first dated task is Next up. A reader
+//   held to some records is refused it, and the card then shows no count and
+//   no Next up, never a made-up zero.
+// - Whether the reader holds `billing:manage` (`session.capabilities`), which
+//   draws the Xero contact id under More details. This is what the card
+//   shows, not who may read: `record.get` sends the id to every internal
+//   reader the client is reached by (director, 8 December 2026).
+// - The industries the book's clients already have (`client.list`), offered
+//   as Industry is typed, so one industry is spelt one way.
+
+import type {
+  CapabilitiesResult,
+  ClientListResult,
+  TaskTodosResult,
+  TodoView,
+} from '../../../../../packages/core-wire/src/index.ts';
+import { useRead } from '../../data/use-read.ts';
+import type { OperationsClient } from '../../operations/client.ts';
+import { industriesOf, nextUp } from './card-facts.ts';
+
+export interface ClientWork {
+  /** How many open tasks are under the client; null while unread or refused. */
+  readonly open: number | null;
+  /** The open task due soonest, or null for none dated (or unread). */
+  readonly next: TodoView | null;
+  /** The read answered: an empty Next up then means no dated task. */
+  readonly known: boolean;
+}
+
+export function useClientWork(
+  client: OperationsClient,
+  grantKey: string,
+  clientId: string,
+  changes: number,
+): ClientWork {
+  const { state } = useRead<TaskTodosResult>({
+    grantKey,
+    run: async () => await client.read<TaskTodosResult>('task.todos', { client: clientId }),
+    deps: [client, clientId, changes],
+  });
+  if (state.outcome !== 'ready' && state.outcome !== 'empty') {
+    return { open: null, next: null, known: false };
+  }
+  const todos = Array.isArray(state.value.todos) ? state.value.todos : [];
+  return { open: todos.length, next: nextUp(todos), known: true };
+}
+
+/** Whether the session holds `billing:manage`: what the card shows, never an access check. */
+export function useShowsBilling(client: OperationsClient, grantKey: string): boolean {
+  const { state } = useRead<CapabilitiesResult>({
+    grantKey,
+    run: async () => await client.read<CapabilitiesResult>('session.capabilities', {}),
+    deps: [client],
+  });
+  return (
+    (state.outcome === 'ready' || state.outcome === 'empty') &&
+    Array.isArray(state.value.grants) &&
+    state.value.grants.some((grant) => grant.collection === 'billing' && grant.action === 'manage')
+  );
+}
+
+/** The book's industries, A to Z; none while unread or refused. */
+export function useIndustries(client: OperationsClient, grantKey: string): readonly string[] {
+  const { state } = useRead<ClientListResult>({
+    grantKey,
+    run: async () => await client.read<ClientListResult>('client.list', {}),
+    deps: [client],
+  });
+  if (state.outcome !== 'ready' || !Array.isArray(state.value.clients)) return [];
+  return industriesOf(state.value.clients);
+}
