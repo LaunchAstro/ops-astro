@@ -78,7 +78,9 @@ describe('the model agent install check', () => {
       expect(result.output).not.toContain('passed');
     },
   );
+});
 
+describe('the model agent install check rejects unsafe credential files', () => {
   it.each([
     ['an empty list', []],
     ['a non-list', OLLAMA],

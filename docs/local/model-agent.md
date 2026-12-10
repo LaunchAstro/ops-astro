@@ -7,8 +7,9 @@ half.
 
 It connects out only, to Supabase. It holds no database privilege and no
 provider secret. Custody, its child process, holds Ollama's credential filed
-as `none` and any optional provider keys. It runs only a request the hosted API sealed for a call it
-accepted, once, and only a streamed chat with an offered model. Custody writes
+as `none` and any optional provider keys. It runs only a request the hosted
+API sealed for a call it accepted, once, and only a streamed chat with an
+offered model. Custody writes
 it to Ollama within 3 seconds of the accept on the M5's clock, or not at all
 (`SEND_LAPSED`). Above a one-minute load of 45 it refuses
 `MODEL_MACHINE_BUSY`. Its log names steps, never ids or chat text.
