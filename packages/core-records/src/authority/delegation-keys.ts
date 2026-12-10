@@ -32,13 +32,9 @@ export type DelegableAction = Exclude<Action, 'decide'>;
  * every action. A delegation's reach is its collections times its actions, so
  * `run` is held to `write` (MP-6-2's `state revised`, ORCH34): an agent whose
  * person holds `run:write` may revise its run's state, and reaches nothing
- * else on `run`, since no other `run` key exists. Docs carries read and
- * write; the pickup’s comment action remains on its existing collections.
+ * else on `run`, since no other `run` key exists.
  */
-const CEILING: Readonly<Record<string, readonly DelegableAction[]>> = {
-  run: ['write'],
-  docs: ['read', 'write'],
-};
+const CEILING: Readonly<Record<string, readonly DelegableAction[]>> = { run: ['write'] };
 
 /** A collection's own ceiling: never one it inherits, as `constructor` would from Object. */
 const ceilingOf = (collection: string): readonly DelegableAction[] | undefined =>
