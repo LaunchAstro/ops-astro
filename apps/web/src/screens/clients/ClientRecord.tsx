@@ -45,6 +45,7 @@ import {
 } from '../services/ClientServices.tsx';
 import { useServiceCatalogue, type ServiceCatalogue } from '../services/service-catalogue.ts';
 import { BrandVoiceSection } from './brand-voice-section.tsx';
+import { useLoginIds, type LoginIds } from './client-login-acts.ts';
 import { ClientLogin } from './client-login.tsx';
 
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
@@ -106,6 +107,7 @@ interface BodyProps {
   readonly services: readonly RecordServiceView[];
   readonly catalogue: ServiceCatalogue | null;
   readonly serviceWrites: ServiceWrites;
+  readonly loginIds: LoginIds;
   readonly team: readonly TeamMemberView[];
   readonly editing: boolean;
   readonly onEditing: (editing: boolean) => void;
@@ -176,6 +178,7 @@ function RecordBody(props: BodyProps): ReactElement {
         clientId={record.recordId}
         contacts={props.contacts}
         archived={record.archived}
+        ids={props.loginIds}
       />
       <ClientServices
         clientId={record.recordId}
@@ -190,6 +193,15 @@ function RecordBody(props: BodyProps): ReactElement {
   );
 }
 
+/** The service writes and login ids held above the record's read, so a failed read again keeps them. */
+function useHeldWrites(client: OperationsClient) {
+  const serviceWrites = useServiceWrites(
+    async (name, body, options) => await client.mutate(name, body, options),
+    () => client.newOperationId(),
+  );
+  return { serviceWrites, loginIds: useLoginIds() };
+}
+
 export function ClientRecord(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
@@ -200,11 +212,7 @@ export function ClientRecord(props: {
   const [editing, setEditing] = useState(false);
   const team = useTeam(client, props.grantKey);
   const services = useServiceCatalogue(client, props.grantKey);
-  // Held above the record's read, so a failed read again keeps them (#2703).
-  const serviceWrites = useServiceWrites(
-    async (name, body, options) => await client.mutate(name, body, options),
-    () => client.newOperationId(),
-  );
+  const { serviceWrites, loginIds } = useHeldWrites(client);
   const { state, reload } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
@@ -226,6 +234,7 @@ export function ClientRecord(props: {
             services={taken}
             catalogue={services.catalogue}
             serviceWrites={serviceWrites}
+            loginIds={loginIds}
             team={team}
             editing={editing}
             onEditing={setEditing}

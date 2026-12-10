@@ -10,27 +10,20 @@
 // `access:share` at this client: anyone else is refused, and the card is not
 // drawn. The read names the contact, never the address, and so does the card:
 // a contact given a login leaves the contacts list above, so this is where that
-// person is named. Its writes go one at a time, each with an operation id kept
-// until an answer comes; an answered one reads the login again. An archived
-// client is given no new login or link, and its login can still be ended.
+// person is named. Its writes (`client-login-acts.ts`) go one at a time; an
+// answered one reads the login again. An archived client is given no new login
+// or link, and its login can still be ended.
 
-import { useRef, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import type {
   ClientLoginGetResult,
   ClientLoginView,
   RecordContactView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
-import {
-  isRefusal,
-  isUnavailable,
-  type CallResult,
-  type OperationsClient,
-} from '../../operations/client.ts';
-import { describeRefusal } from '../../records/submit.ts';
+import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
-
-type LoginAct = 'client_login.invite' | 'client_login.resend' | 'client_login.revoke';
+import { useLoginActs, type LoginIds } from './client-login-acts.ts';
 
 const DAY = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
 const STATES: ReadonlySet<string> = new Set(['none', 'pending', 'active']);
@@ -45,47 +38,6 @@ function loginOrUnavailable(
   return {
     unavailable: true,
     because: 'The API answered with something this screen could not read.',
-  };
-}
-
-/** One act at a time, its operation id kept per intent until any answer comes. */
-function useLoginActs(client: OperationsClient, clientId: string, onAnswered: () => void) {
-  const [busy, setBusy] = useState(false);
-  const [because, setBecause] = useState<string | null>(null);
-  const unanswered = useRef(new Map<string, string>());
-  const send = async (name: LoginAct, body: object, operationId: string) => {
-    const answer = await client.mutate(name, { ...body }, { operationId });
-    setBusy(false);
-    if (isUnavailable(answer)) return setBecause(answer.because);
-    // Any answer means the login may have moved: replay no earlier write, and read it again.
-    unanswered.current.clear();
-    if (isRefusal(answer)) setBecause(describeRefusal(answer));
-    onAnswered();
-  };
-  const act = (name: LoginAct, body: object): void => {
-    const intent = JSON.stringify([name, body]);
-    const operationId = unanswered.current.get(intent) ?? client.newOperationId();
-    unanswered.current.set(intent, operationId);
-    setBusy(true);
-    setBecause(null);
-    // A throw is no answer either: the id stays for the next press of the same intent.
-    void send(name, body, operationId).catch(() => {
-      setBusy(false);
-      setBecause('The write did not get an answer. Try again.');
-    });
-  };
-  return {
-    busy,
-    because,
-    onGive: (contactRecordId: string) => {
-      act('client_login.invite', { clientId, contactRecordId });
-    },
-    onResend: () => {
-      act('client_login.resend', { clientId });
-    },
-    onEnd: () => {
-      act('client_login.revoke', { clientId });
-    },
   };
 }
 
@@ -264,6 +216,7 @@ export function ClientLogin(props: {
   readonly clientId: string;
   readonly contacts: readonly RecordContactView[];
   readonly archived: boolean;
+  readonly ids: LoginIds;
 }): ReactElement | null {
   const { client, clientId } = props;
   const { state, reload } = useRead<ClientLoginGetResult>({
@@ -272,7 +225,7 @@ export function ClientLogin(props: {
       loginOrUnavailable(await client.read<ClientLoginGetResult>('client_login.get', { clientId })),
     deps: [client, clientId],
   });
-  const { because, ...acts } = useLoginActs(client, clientId, reload);
+  const { because, ...acts } = useLoginActs(client, clientId, props.ids, reload);
   if (state.outcome === 'denied') return null;
   if (state.outcome === 'loading' && state.previous === null) return null;
   // The state drawn: the answer, or while it is read again the one kept on screen.
