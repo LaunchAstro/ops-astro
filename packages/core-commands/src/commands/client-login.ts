@@ -206,13 +206,21 @@ async function endLogin(
       where business_id = $1 and person_id = $2::uuid and kind = 'person' and active`,
     [tx.businessId, personId],
   );
-  // Every login of theirs here without an ending, its mapping on or off: one the provider refused
-  // as taken is already off, and with no ending it would keep its person out of the contacts.
+  // Every login of theirs here without an ending, each once, its mapping on or off: one the
+  // provider refused as taken is already off, and with no ending it would keep its person out of
+  // the contacts. A switched-off mapping counts only while no one else stands on its login.
   const endings = await tx.query<{ id: string }>(
     `insert into public.access_endings (business_id, person_id, login_id, ended_by_actor_id)
-     select pl.business_id, pl.person_id, pl.login_id, $3::uuid
+     select distinct pl.business_id, pl.person_id, pl.login_id, $3::uuid
        from public.person_logins pl
       where pl.business_id = $1 and pl.person_id = $2::uuid
+        and (pl.active
+             or (not exists (select 1 from public.person_logins o
+                              where o.business_id = pl.business_id and o.login_id = pl.login_id
+                                and o.active)
+                 and not exists (select 1 from public.actor_logins a
+                                  where a.business_id = pl.business_id
+                                    and a.login_id = pl.login_id and a.active)))
         and not exists (select 1 from public.access_endings e
                          where e.business_id = pl.business_id and e.login_id = pl.login_id)
      returning id`,
