@@ -70,6 +70,8 @@ describe("the privacy runbook keeps a Xero-held client record but not its client
     expect(erasure).toContain('`set local row_security = off`');
     expect(erasure).toContain(inRunbook(LEFT_OVER_SUBMISSIONS));
     expect(erasure).toContain(inRunbook(OWNER_REMOVES_SUBMISSIONS));
+    expect(erasure).toContain('as many rows as that count');
+    expect(erasure).toContain('Then commit, and run the list again after the commit');
   });
 });
 
