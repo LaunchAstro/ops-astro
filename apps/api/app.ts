@@ -116,6 +116,8 @@ import {
   sessionCookieOf,
   cookieMaxAge,
   cookieNameFor,
+  namedCookieOf,
+  renewableCookieNameFor,
   crossSiteSession,
   fromOwnPages,
   namedSession,
@@ -138,6 +140,8 @@ import {
   unavailable,
 } from './answers.ts';
 import { mountSignInRoutes } from './sign-in-routes.ts';
+import { mountRenewal } from './auth/renewal.ts';
+import { renewableTrade, type RenewalOptions } from './auth/renewal-custody.ts';
 
 /**
  * A read, run under the same tenancy wrapper and the same grant path:
@@ -204,6 +208,8 @@ export interface ApiOptions extends AgentAnswerOptions {
    * and no agent holds `account:write`.
    */
   readonly factors?: FactorProvider;
+  /** The renewal of a sign-in the page asked to renew; absent, none renews. */
+  readonly renewal?: RenewalOptions;
   /**
    * The installation's service-health sources (C34): the watcher, the error
    * sink and, where switched on, tracing. Read for `operations.read` after its
@@ -331,7 +337,7 @@ async function admit(
   const { presented, credential } = await presentedBy(options.verify, context.req, entry === AGENT);
   if (presented === 'unavailable') return unavailable(context);
   if (typeof presented === 'object') context.set(PRESENTED, presented);
-  else clearNamedCookie(context);
+  else clearNamedCookie(context, presented);
   if (presented === undefined || presented === 'absent') {
     // A tab that names no sign-in of its own reads nothing on the cookies of
     // others: not them, their business or their clients.
@@ -371,10 +377,13 @@ async function admit(
  * left behind rides beside every later sign-in's until the headers are too
  * large to answer. So the named sign-in's cookie goes with the refusal.
  */
-function clearNamedCookie(context: Context): void {
+function clearNamedCookie(context: Context, presented: 'expired' | 'absent' | undefined): void {
   const session = namedSession(context.req);
   if (bearerOf(context.req) !== undefined || session === undefined) return;
+  // A renewable cookie's token runs out every hour and is renewed from it.
+  if (presented === 'expired' && namedCookieOf(context.req)?.renewable === true) return;
   deleteCookie(context, cookieNameFor(session), SESSION_COOKIE_OPTIONS);
+  deleteCookie(context, renewableCookieNameFor(session), SESSION_COOKIE_OPTIONS);
 }
 
 export function createApi(options: ApiOptions): Hono {
@@ -414,6 +423,9 @@ export function createApi(options: ApiOptions): Hono {
       return refuse(context, refuseCommand('AUTH_UNKNOWN_LOGIN', [], [SIGN_IN]));
     }
     (context as Context).set(PRESENTED, presented);
+    // A trade that asks to renew gets a renewable cookie (`auth/renewal.ts`).
+    const renewable = await renewableTrade(context, options, presented, token);
+    if (renewable !== undefined) return renewable;
     // The cookie lives what is left of the 12-hour limit (C58); the verifier
     // has refused a token past it. Each sign-in its own cookie, named by the tab.
     const session = sessionIdOf(token);
@@ -428,6 +440,7 @@ export function createApi(options: ApiOptions): Hono {
     const session = namedSession(context.req);
     if (session !== undefined) {
       deleteCookie(context, cookieNameFor(session), SESSION_COOKIE_OPTIONS);
+      deleteCookie(context, renewableCookieNameFor(session), SESSION_COOKIE_OPTIONS);
     }
     return context.json({ ok: true }, 200);
   });
@@ -680,6 +693,8 @@ export function createApi(options: ApiOptions): Hono {
     });
   }
   mountPublicLegal(api, options);
+  // A renewable sign-in's next token (`auth/renewal.ts`).
+  mountRenewal(api, options);
   // #1999 PR 1: the login's one business found after sign-in, and the installation's legal pages.
   mountSignInRoutes(api, options);
 

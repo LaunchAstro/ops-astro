@@ -36,6 +36,7 @@ import { SIGN_IN_PATHS } from '../../packages/core-wire/src/index.ts';
 import type { SecuritySignal } from './alerts/detect.ts';
 import type { Verifier } from './auth/supabase.ts';
 import { bearerOf, fromOwnPages } from './auth/session.ts';
+import { keepingRefresh, type RenewalOptions } from './auth/renewal-custody.ts';
 import {
   CROSS_SITE,
   NO_CREDENTIAL,
@@ -54,6 +55,8 @@ export interface SignInRouteOptions {
   readonly signInLookup?: SignInLookup;
   readonly factors?: FactorProvider;
   readonly observe?: (signal: SecuritySignal) => void;
+  /** A code step that asks to renew keeps the provider's refresh token. */
+  readonly renewal?: RenewalOptions;
 }
 
 /** A sign-in the steps may go on with: its verified subject, its token and the sign-in login. */
@@ -106,9 +109,10 @@ async function businessStep(context: Context, options: SignInRouteOptions): Prom
 async function factorStep(context: Context, options: SignInRouteOptions): Promise<Response> {
   const attempt = await attemptOf(context, options);
   if (attempt instanceof Response) return attempt;
-  const body = await readObject(context);
-  if (body === undefined)
+  const asked = codeAsked(await readObject(context));
+  if (asked === undefined)
     return refuse(context, refuseCommand('COMMAND_BODY_INVALID', [], [OBJECT]));
+  const { renewable, body } = asked;
   const { factors } = options;
   if (factors === undefined) return unavailable(context);
   const found = await findSignInBusiness(
@@ -119,6 +123,13 @@ async function factorStep(context: Context, options: SignInRouteOptions): Promis
   );
   if (found.found !== 'business') return await notFound(context, options, attempt, found);
   // The existing act, unchanged, in the one business: its locks, code rows and audit.
+  const kept = keepingRefresh(factors, {
+    database: options.database,
+    businessId: found.businessId,
+    presented: attempt.presented,
+    ...(options.renewal === undefined ? {} : { renewal: options.renewal }),
+    startsRenewal: renewable,
+  });
   const verified = await verifySecondFactor(
     {
       database: options.database,
@@ -127,7 +138,7 @@ async function factorStep(context: Context, options: SignInRouteOptions): Promis
       accessToken: attempt.token,
     },
     body,
-    factors,
+    kept,
   );
   if (isCommandRefusal(verified)) {
     if (!STANDING_CODES.has(verified.code)) {
@@ -144,6 +155,19 @@ async function factorStep(context: Context, options: SignInRouteOptions): Promis
   }
   // The upgraded token alone: no business, factor or session field leaves.
   return context.json({ accessToken: verified.accessToken });
+}
+
+/**
+ * The code step's body: `renewable: true` asks it to keep the session's refresh
+ * token for a renewable sign-in; the code act reads the rest as before.
+ */
+function codeAsked(
+  read: Readonly<Record<string, unknown>> | undefined,
+): { readonly renewable: boolean; readonly body: Readonly<Record<string, unknown>> } | undefined {
+  if (read === undefined) return undefined;
+  const { renewable, ...body } = read;
+  if (renewable !== undefined && renewable !== true) return undefined;
+  return { renewable: renewable === true, body };
 }
 
 /** `abandon`: the page's cleanup, ending the verified token's half-made session. */

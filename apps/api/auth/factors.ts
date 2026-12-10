@@ -249,7 +249,7 @@ function isFactorId(value: unknown): value is string {
   return typeof value === 'string' && /^[A-Za-z0-9_-]{1,64}$/u.test(value);
 }
 
-function isBoundedText(value: unknown, limit: number): value is string {
+export function isBoundedText(value: unknown, limit: number): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= limit;
 }
 

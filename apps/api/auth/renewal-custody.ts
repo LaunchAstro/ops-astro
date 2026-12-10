@@ -1,0 +1,234 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// Where a renewable sign-in's refresh token comes from, apart from the
+// renewal itself (`renewal.ts`): the trade that starts a renewable cookie, and
+// the factor verify that keeps the kept token current. Nothing here runs unless
+// the page asks: a sign-in is renewable only when its code step and its trade
+// say `renewable: true`; every other keeps today's cookie, `Max-Age` and 12 hours.
+//
+// The refresh token never leaves the server. It is taken from the code step's
+// verify, or, for a login with no second factor, from the trade's body once
+// (the password grant gave it to the page, which holds it in memory for the
+// sign-in alone). No answer carries one.
+
+import type { Context } from 'hono';
+import { setCookie } from 'hono/cookie';
+import {
+  adopt,
+  EXPIRED_FIXES,
+  holdRenewal,
+  isBusinessId,
+  keepVerified,
+  resolveLogin,
+  sessionEnded,
+  type Database,
+  type VerifiedSubject,
+} from '../../../packages/core-records/src/index.ts';
+import {
+  isCommandRefusal,
+  refuseCommand,
+  type CommandRefusal,
+  type FactorProvider,
+  type FactorSession,
+  type ProviderAnswer,
+} from '../../../packages/core-commands/src/index.ts';
+import { MAX_BODY_BYTES, OBJECT, readLimited, refuse, SIGN_IN } from '../answers.ts';
+import { renewableCookieNameFor, renewableIdOf, SESSION_COOKIE_OPTIONS } from './session.ts';
+import type { RenewalVerifier } from './supabase.ts';
+
+/** What the renewal needs beyond the API's options. Absent, no sign-in renews. */
+export interface RenewalOptions {
+  readonly verify: RenewalVerifier;
+  /** The provider's refresh grant (`createGoTrueRefresh`). */
+  readonly refresh: (refreshToken: string) => Promise<ProviderAnswer<FactorSession>>;
+}
+
+export interface RenewalRoute {
+  readonly database: Database;
+  readonly resolveBusiness: (key: string) => Promise<string | undefined>;
+  readonly renewal?: RenewalOptions;
+}
+
+/** The renewal's own refusal: the session cannot renew, sign in again. */
+export const expired = (): CommandRefusal =>
+  refuseCommand('AUTH_SESSION_EXPIRED', [], EXPIRED_FIXES);
+export const unknownLogin = (): CommandRefusal =>
+  refuseCommand('AUTH_UNKNOWN_LOGIN', [], [SIGN_IN]);
+
+/**
+ * A minted token is the presented session's: verified, the same subject,
+ * provider session and first sign-in. Its factor time may move only as the
+ * session's own factors did (a step-up, a removal), which a refresh carries.
+ */
+export function sameSession(
+  fresh: VerifiedSubject | undefined,
+  presented: VerifiedSubject,
+): fresh is VerifiedSubject {
+  return (
+    fresh !== undefined &&
+    fresh.subject === presented.subject &&
+    fresh.sessionId === presented.sessionId &&
+    fresh.assurance?.signedInAt === presented.assurance?.signedInAt
+  );
+}
+
+/** A token's `exp`, of a token the server verified when it kept it; 0 when it has none. */
+export function expiryOf(token: string): number {
+  try {
+    const payload = Buffer.from(token.split('.')[1] ?? '', 'base64url').toString('utf8');
+    const exp: unknown = (JSON.parse(payload) as { exp?: unknown } | null)?.exp;
+    return typeof exp === 'number' ? exp : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/**
+ * The trade's renewal (`POST /api/session` with `renewable: true`): the bearer
+ * becomes a renewable cookie's token when the person stands in the business
+ * the body names and the session has a refresh token kept, or brings the
+ * no-code sign-in's own. Answers what to set, or undefined for today's cookie.
+ */
+export async function adoptAtTrade(
+  options: RenewalRoute,
+  presented: VerifiedSubject,
+  bearer: string,
+  asked: { readonly businessKey: string; readonly refreshToken?: string },
+): Promise<
+  | { readonly id: string; readonly expiresAt: number; readonly idleEndsAt: number }
+  | CommandRefusal
+  | undefined
+> {
+  const sessionId = presented.sessionId;
+  const id = renewableIdOf(bearer);
+  if (options.renewal === undefined || sessionId === undefined || id === undefined) return;
+  const businessId = await options.resolveBusiness(asked.businessKey);
+  if (businessId === undefined || !isBusinessId(businessId)) return unknownLogin();
+  return await options.database.withBusiness(businessId, async (tx) => {
+    const standing = await resolveLogin(tx, presented);
+    if (isCommandRefusal(standing)) return standing;
+    const adopted = await adopt(tx, sessionId, presented.subject, bearer, asked.refreshToken);
+    if (adopted === undefined) return;
+    return { id, expiresAt: expiryOf(bearer), idleEndsAt: adopted.idleEndsAt };
+  });
+}
+
+/**
+ * The factor provider, keeping a session's refresh token current through a
+ * verify (sign-in's code step, a step-up, a factor change): the provider swaps
+ * the session's refresh token on every verify, so the kept one is replaced in
+ * the same order as a renewal's (`holdRenewal`). Only a session already kept
+ * is followed, and a new one kept only when `startsRenewal` (the code step the
+ * page asked to renew); every other verify passes straight through. The
+ * provider's answer goes back as it came: the route shapes what leaves.
+ */
+export function keepingRefresh(
+  provider: FactorProvider,
+  kept: {
+    readonly database: Database;
+    readonly businessId: string;
+    readonly presented: VerifiedSubject;
+    readonly renewal?: RenewalOptions;
+    readonly startsRenewal: boolean;
+  },
+): FactorProvider {
+  const { database, businessId, presented, renewal } = kept;
+  const sessionId = presented.sessionId;
+  if (renewal === undefined || sessionId === undefined || !isBusinessId(businessId)) {
+    return provider;
+  }
+  return {
+    ...provider,
+    verify: async (accessToken, factorId, code) => {
+      const follows = kept.startsRenewal || (await isKept(database, businessId, sessionId));
+      if (!follows) return await provider.verify(accessToken, factorId, code);
+      return await database.withBusiness(businessId, async (tx) => {
+        const held = await holdRenewal(tx, sessionId);
+        const verified = await provider.verify(accessToken, factorId, code);
+        if (!verified.ok) return verified;
+        if (held === undefined && !kept.startsRenewal) return verified;
+        if (await sessionEnded(tx, presented)) return verified;
+        const fresh = await renewal.verify(verified.value.accessToken);
+        if (typeof fresh === 'object' && sameSession(fresh, presented)) {
+          await keepVerified(tx, sessionId, presented.subject, verified.value);
+        }
+        return verified;
+      });
+    },
+  };
+}
+
+/** Whether a session is kept for renewal at all, read without its key. */
+async function isKept(database: Database, businessId: string, sessionId: string): Promise<boolean> {
+  if (!isBusinessId(businessId)) return false;
+  const [row] = await database.withBusiness(
+    businessId,
+    async (tx) =>
+      await tx.query<{ readonly kept: boolean }>(
+        'select exists (select 1 from ops.session_renewals where session_id = $1::uuid) as kept',
+        [sessionId],
+      ),
+  );
+  return row?.kept === true;
+}
+
+/**
+ * The trade's body (`POST /api/session`): `{ renewable: true, businessKey,
+ * refreshToken? }` asks for a renewable cookie, the refresh token only from a
+ * sign-in with no code step; a malformed ask is `'invalid'`. Any body that
+ * does not say `renewable` is read as today's trade read it, not at all.
+ */
+async function renewalAsked(
+  context: Context,
+): Promise<
+  { readonly businessKey: string; readonly refreshToken?: string } | 'invalid' | undefined
+> {
+  const text = await readLimited(context.req.raw, MAX_BODY_BYTES);
+  let body: unknown;
+  try {
+    body = JSON.parse(text ?? '');
+  } catch {
+    return undefined;
+  }
+  if (typeof body !== 'object' || body === null || !('renewable' in body)) return undefined;
+  const { renewable, businessKey, refreshToken, ...rest } = body as Record<string, unknown>;
+  if (Object.keys(rest).length > 0 || renewable !== true) return 'invalid';
+  if (typeof businessKey !== 'string' || businessKey === '' || businessKey.length > 64) {
+    return 'invalid';
+  }
+  if (refreshToken === undefined) return { businessKey };
+  return typeof refreshToken === 'string' && refreshToken !== '' && refreshToken.length <= 512
+    ? { businessKey, refreshToken }
+    : 'invalid';
+}
+
+/**
+ * The trade, when its body asks to renew: the renewable cookie set and
+ * answered, a refusal, or undefined for today's cookie (nothing asked, or
+ * nothing to renew with). The bearer is already verified and live.
+ */
+export async function renewableTrade(
+  context: Context,
+  options: RenewalRoute,
+  presented: VerifiedSubject,
+  bearer: string,
+): Promise<Response | undefined> {
+  const asked = await renewalAsked(context);
+  if (asked === 'invalid')
+    return refuse(context, refuseCommand('COMMAND_BODY_INVALID', [], [OBJECT]));
+  if (asked === undefined) return undefined;
+  const adopted = await adoptAtTrade(options, presented, bearer, asked);
+  if (adopted === undefined) return undefined;
+  if (isCommandRefusal(adopted)) return refuse(context, adopted);
+  setCookie(context, renewableCookieNameFor(adopted.id), bearer, SESSION_COOKIE_OPTIONS);
+  return context.json(
+    {
+      ok: true,
+      session: adopted.id,
+      renewable: true,
+      expiresAt: adopted.expiresAt,
+      idleEndsAt: adopted.idleEndsAt,
+    },
+    200,
+  );
+}

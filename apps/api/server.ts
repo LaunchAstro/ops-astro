@@ -87,12 +87,13 @@ import type { RuntimeKeys } from '../../packages/core-runtime/src/index.ts';
 import { siteCatalogue } from '../../packages/core-connectors/src/index.ts';
 import type { AgentLimits } from './auth/agent-quota.ts';
 import { createGoTrueFactors } from './auth/factors.ts';
+import { createGoTrueRefresh } from './auth/refresh.ts';
 import { publishableKey } from './auth/publishable-key.ts';
 import { errorSinkLink, type ErrorSinkLink } from './health/error-sink-link.ts';
 import { createLangfuseHealth } from './health/tracing.ts';
 import { goTrueLogins, providerAdminKey } from './auth/provider-logins.ts';
 import {
-  createSupabaseVerifier,
+  createSupabaseVerifiers,
   keySetUrlFor,
   type SupabaseVerifierOptions,
 } from './auth/supabase.ts';
@@ -402,6 +403,13 @@ export function composeApi(config: ApiConfig): ComposedApi {
   // C40: a reset token's password set, mounted when given; `main()` does not yet.
   if (config.passwordSet !== undefined) mountPasswordSet(server, database, config.passwordSet);
 
+  const verifiers = createSupabaseVerifiers({
+    ...config.signIn,
+    // The reason alone: an answer the provider sent is never repeated.
+    onRefusal: ({ reason }) => {
+      console.error(`api: the sign-in key set answer was refused (${reason})`);
+    },
+  });
   server.route(
     '/',
     createApi({
@@ -409,13 +417,15 @@ export function composeApi(config: ApiConfig): ComposedApi {
       ...(config.agentLimits === undefined
         ? {}
         : { agentCredentials: { limits: config.agentLimits } }),
-      verify: createSupabaseVerifier({
-        ...config.signIn,
-        // The reason alone: an answer the provider sent is never repeated.
-        onRefusal: ({ reason }) => {
-          console.error(`api: the sign-in key set answer was refused (${reason})`);
-        },
-      }),
+      verify: verifiers.verify,
+      // A sign-in the page asks to renew, renewed through the provider's refresh grant.
+      renewal: {
+        verify: verifiers.renewal,
+        refresh: createGoTrueRefresh({
+          baseUrl: config.signIn.issuer,
+          ...(key === '' ? {} : { projectKey: key }),
+        }),
+      },
       resolveBusiness,
       executeRead,
       executeCommand,

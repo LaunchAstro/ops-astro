@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// A browser session that renews while it is used (the owner's ruling of
+// 10 December 2026): the renewal of a renewable cookie. Where its refresh token
+// comes from is `renewal-custody.ts`; nothing renews that the page did not ask
+// to renew.
+//
+// **Which cookie renews.** The cookie's token must be the row's current one or
+// the one before it. The current one rotates when it has under
+// `ROTATE_WITHIN_SECONDS` left; the one before gets the current token back
+// (an answer lost, a second tab, a late answer), with no second rotation. Any
+// other token of the session is refused for that request and ends nothing: no
+// evidence here tells a copied cookie from a lost answer, and ending on it
+// would sign out a person at work. A copied current cookie follows the session
+// until it ends, as any cookie session does.
+//
+// **Endings win.** The renewal resolves the login in the path's business as
+// the door does (access ended, no membership, actor inactive, share expired,
+// session ended, reset, idle), before it rotates and again after the
+// provider's answer. It takes no ending key, so no ending waits for it; a
+// token it mints while an ending commits is refused at every door, which asks
+// the same session rule.
+
+import type { Context, Hono } from 'hono';
+import { setCookie } from 'hono/cookie';
+import {
+  digestOf,
+  endRenewal,
+  holdRenewal,
+  isBusinessId,
+  NO_MEMBERSHIP_FIXES,
+  recordInput,
+  resolveLogin,
+  rotate,
+  SESSION_IDLE_SECONDS,
+  standingOf,
+  type Renewal,
+  type TenantQuery,
+  type VerifiedSubject,
+} from '../../../packages/core-records/src/index.ts';
+import {
+  isCommandRefusal,
+  refuseCommand,
+  type CommandRefusal,
+} from '../../../packages/core-commands/src/index.ts';
+import { PREFIX } from '../../../packages/core-wire/src/index.ts';
+import {
+  CROSS_SITE,
+  NO_CREDENTIAL,
+  OBJECT,
+  PRESENTED,
+  readObject,
+  refuse,
+  unavailable,
+} from '../answers.ts';
+import {
+  expired,
+  expiryOf,
+  sameSession,
+  unknownLogin,
+  type RenewalOptions,
+  type RenewalRoute,
+} from './renewal-custody.ts';
+import {
+  fromOwnPages,
+  namedCookieOf,
+  renewableCookieNameFor,
+  renewableIdOf,
+  SESSION_COOKIE_OPTIONS,
+} from './session.ts';
+
+/** The current token rotates once it has less than this left. */
+export const ROTATE_WITHIN_SECONDS: number = 15 * 60;
+
+/** The path of the renewal, on the person prefix, where the cookie is sent. */
+export const RENEW_PATH: string = '/account/sessions/renew';
+
+/** The longest a renewal's transaction may run: the key wait, the provider call and the writes. */
+const RENEWAL_DEADLINE_MS = 15_000;
+
+/** The provider could not be asked, or its answer was lost: nothing kept changed. */
+class Unanswered extends Error {}
+
+type Renewed =
+  | { readonly refused: CommandRefusal }
+  | {
+      readonly cookie: string | undefined;
+      readonly expiresAt: number;
+      readonly idleEndsAt: number;
+    };
+
+/** `POST /api/b/<key>/account/sessions/renew`: the renewable cookie's next token, and input kept. */
+export function mountRenewal(api: Hono, options: RenewalRoute): void {
+  api.post(`${PREFIX.person}:businessKey${RENEW_PATH}`, async (context) => {
+    context.header('cache-control', 'private, no-store');
+    if (!fromOwnPages(context.req)) return refuse(context, CROSS_SITE());
+    const { renewal } = options;
+    if (renewal === undefined) return unavailable(context);
+    const cookie = namedCookieOf(context.req);
+    if (cookie?.renewable !== true) {
+      if (cookie === undefined) (context as Context).set(NO_CREDENTIAL, true);
+      return refuse(context, unknownLogin());
+    }
+    const presented = await renewal.verify(cookie.token);
+    if (presented === 'unavailable') return unavailable(context);
+    if (presented?.sessionId === undefined) return refuse(context, unknownLogin());
+    (context as Context).set(PRESENTED, presented);
+    const body = await readObject(context);
+    const ago = body === undefined ? null : inputAgo(body);
+    if (ago === null) return refuse(context, refuseCommand('COMMAND_BODY_INVALID', [], [OBJECT]));
+    const businessId = await options.resolveBusiness(context.req.param('businessKey') ?? '');
+    if (businessId === undefined || !isBusinessId(businessId)) {
+      return refuse(context, refuseCommand('AUTH_NO_MEMBERSHIP', [], NO_MEMBERSHIP_FIXES));
+    }
+    let renewed: Renewed;
+    try {
+      renewed = await options.database.withBusiness(
+        businessId,
+        async (tx) => await renewIn(tx, renewal, presented, cookie.token, ago),
+        { deadline: Date.now() + RENEWAL_DEADLINE_MS },
+      );
+    } catch (cause) {
+      if (cause instanceof Unanswered) return unavailable(context);
+      throw cause;
+    }
+    if ('refused' in renewed) return refuse(context, renewed.refused);
+    if (renewed.cookie !== undefined) {
+      const id = renewableIdOf(renewed.cookie) ?? '';
+      setCookie(context, renewableCookieNameFor(id), renewed.cookie, SESSION_COOKIE_OPTIONS);
+    }
+    return context.json({ ok: true, expiresAt: renewed.expiresAt, idleEndsAt: renewed.idleEndsAt });
+  });
+}
+
+/**
+ * The body: `{}`, or `{ inputSecondsAgo }`, how long ago the person last gave
+ * input, a whole number of seconds up to the idle limit. `null` when it is
+ * anything else; `undefined` when it reports no input.
+ */
+function inputAgo(body: Readonly<Record<string, unknown>>): number | undefined | null {
+  const keys = Object.keys(body);
+  if (keys.length === 0) return undefined;
+  const ago = body['inputSecondsAgo'];
+  return keys.length === 1 &&
+    Number.isSafeInteger(ago) &&
+    (ago as number) >= 0 &&
+    (ago as number) <= SESSION_IDLE_SECONDS
+    ? (ago as number)
+    : null;
+}
+
+async function renewIn(
+  tx: TenantQuery,
+  renewal: RenewalOptions,
+  presented: VerifiedSubject,
+  token: string,
+  ago: number | undefined,
+): Promise<Renewed> {
+  const sessionId = presented.sessionId ?? '';
+  const held = await holdRenewal(tx, sessionId);
+  if (held?.adopted !== true || held.subjectDigest !== digestOf(presented.subject)) {
+    return { refused: expired() };
+  }
+  if (held.idle) {
+    await endRenewal(tx, sessionId);
+    return { refused: expired() };
+  }
+  const digest = digestOf(token);
+  const previous = digest === held.previousDigest;
+  if (digest !== held.currentDigest && !previous) return { refused: expired() };
+  const standing = await resolveLogin(tx, presented);
+  if (isCommandRefusal(standing)) return { refused: standing };
+  if (ago !== undefined) await recordInput(tx, sessionId, ago);
+  if (previous) return await answer(tx, sessionId, held.currentAccess);
+  if (expiryOf(held.currentAccess) - (await clock(tx)) > ROTATE_WITHIN_SECONDS) {
+    return await answer(tx, sessionId);
+  }
+  return await rotateIn(tx, renewal, presented, held);
+}
+
+/**
+ * The provider's refresh grant for the kept token, and the new pair kept once
+ * it is the presented session's and the person still stands. The provider
+ * refusing the token is its session over there; anything else is no answer,
+ * and the kept token stays (the provider answers its parent with the live one,
+ * so a lost rotation costs nothing).
+ */
+async function rotateIn(
+  tx: TenantQuery,
+  renewal: RenewalOptions,
+  presented: VerifiedSubject,
+  held: Renewal,
+): Promise<Renewed> {
+  const minted = await renewal.refresh(held.refreshToken);
+  if (!minted.ok && minted.fault !== 'refused') throw new Unanswered();
+  const fresh = minted.ok ? await renewal.verify(minted.value.accessToken) : undefined;
+  if (fresh === 'unavailable') throw new Unanswered();
+  if (!minted.ok || !sameSession(fresh, presented)) {
+    await endRenewal(tx, held.sessionId);
+    return { refused: expired() };
+  }
+  // The person's standing again, after the provider's wait, as the door will ask it.
+  const after = await standingOf(tx, fresh, 'required');
+  if (isCommandRefusal(after)) return { refused: after };
+  await rotate(tx, held.sessionId, minted.value);
+  return await answer(tx, held.sessionId, minted.value.accessToken);
+}
+
+/** What the renewal answers: the cookie to set, when it changes, and the session's times. */
+async function answer(tx: TenantQuery, sessionId: string, cookie?: string): Promise<Renewed> {
+  const held = await holdRenewal(tx, sessionId);
+  const current = cookie ?? held?.currentAccess ?? '';
+  return { cookie, expiresAt: expiryOf(current), idleEndsAt: held?.idleEndsAt ?? 0 };
+}
+
+/** The database's clock, in whole seconds, read after every wait. */
+async function clock(tx: TenantQuery): Promise<number> {
+  const [row] = await tx.query<{ readonly now: number }>(
+    'select floor(extract(epoch from clock_timestamp()))::float8 as now',
+  );
+  return row?.now ?? 0;
+}
