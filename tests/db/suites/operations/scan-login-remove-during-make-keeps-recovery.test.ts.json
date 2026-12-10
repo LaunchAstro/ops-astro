@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Separate make and remove CLI processes overlap before provider creation; removal must preserve recovery or wait so a retry ends all authority."
+}
