@@ -72,3 +72,15 @@ create or replace function ops.session_refusal(
         then 'AUTH_SECOND_FACTOR_REQUIRED'
     end
   $$;
+
+-- The API's outbox takes the `renewal-cookie-replayed` signal: a renewable
+-- cookie two or more renewals old, presented to the renewal (a copy kept and
+-- replayed). 20261208235000's check lists the kinds of its day, so the outbox
+-- would refuse it and no alert would be raised. Like every signal it carries
+-- only a keyed digest as its scope. Constraints only: no row changes.
+alter table ops.api_events drop constraint api_events_kind_check;
+alter table ops.api_events add constraint api_events_kind_check check (kind in ('error',
+  'sign-in-failed', 'authority-changed', 'secret-scan-failed', 'cross-scope-refusal',
+  'webhook-signature-failed', 'export', 'login-in-two-businesses',
+  'renewal-cookie-replayed')) not valid;
+alter table ops.api_events validate constraint api_events_kind_check;

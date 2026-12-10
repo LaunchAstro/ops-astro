@@ -12,9 +12,11 @@
 // unless a step-up's trade replaced it: then it rotates at the provider, as a
 // late answer may have put it back in the browser, and is never handed the
 // step-up's token. Any other token of the session is refused for that request
-// and ends nothing: no evidence here tells a copied cookie from a lost answer,
-// and ending on it would sign out a person at work. A copied current cookie
-// follows the session until it ends, as any cookie session does.
+// and ends nothing: ending on it would sign out the person at work as well as
+// whoever holds the copy. The browser keeps one cookie for every tab, so a
+// token two renewals old is a copy kept and replayed: the refusal raises the
+// `renewal-cookie-replayed` security alert, naming no one. A copied current
+// cookie follows the session until it ends, as any cookie session does.
 //
 // **Endings win.** The renewal judges the login in the path's business as
 // the door does (access ended, no membership, actor inactive, share expired,
@@ -91,7 +93,7 @@ export const ROTATE_WITHIN_SECONDS: number = 15 * 60;
 export const RENEW_PATH: string = '/account/sessions/renew';
 
 type Renewed =
-  | { readonly refused: CommandRefusal }
+  | { readonly refused: CommandRefusal; readonly replayed?: true }
   | { readonly rotate: Renewal }
   | {
       readonly cookie: string | undefined;
@@ -136,7 +138,10 @@ export function mountRenewal(api: Hono, options: RenewalRoute): void {
       );
     }
     if ('rotate' in renewed) return unavailable(context);
-    if ('refused' in renewed) return refuse(context, renewed.refused);
+    if ('refused' in renewed) {
+      if (renewed.replayed === true) options.observe?.({ kind: 'renewal-cookie-replayed' });
+      return refuse(context, renewed.refused);
+    }
     if (renewed.cookie !== undefined) {
       const id = renewableIdOf(renewed.cookie) ?? '';
       setCookie(context, renewableCookieNameFor(id), renewed.cookie, SESSION_COOKIE_OPTIONS);
@@ -185,7 +190,8 @@ async function renewIn(
   }
   const digest = digestOf(token);
   const previous = digest === held.previousDigest;
-  if (digest !== held.currentDigest && !previous) return { refused: expired() };
+  // A verified token of this session that is neither: a copy kept two or more renewals.
+  if (digest !== held.currentDigest && !previous) return { refused: expired(), replayed: true };
   const current = sealer.open(held.accessSealed, sessionId, 'access');
   if (current === undefined) return { refused: expired() };
   // Judged as the door judges it, recording nothing: the door records the session it serves.

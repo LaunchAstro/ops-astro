@@ -35,6 +35,7 @@ import {
 } from '../../../packages/core-commands/src/index.ts';
 import { MAX_BODY_BYTES, OBJECT, readLimited, refuse, SIGN_IN } from '../answers.ts';
 import { renewableCookieNameFor, renewableIdOf, SESSION_COOKIE_OPTIONS } from './session.ts';
+import type { SecuritySignal } from '../alerts/detect.ts';
 import type { RenewalVerifier } from './supabase.ts';
 
 /** What the renewal needs beyond the API's options. Absent, no sign-in renews. */
@@ -50,6 +51,8 @@ export interface RenewalRoute {
   readonly database: Database;
   readonly resolveBusiness: (key: string) => Promise<string | undefined>;
   readonly renewal?: RenewalOptions;
+  /** The security detections (`alerts/detect.ts`): a replayed renewable cookie is counted. */
+  readonly observe?: (signal: SecuritySignal) => void;
 }
 
 /** The renewal's own refusal: the session cannot renew, sign in again. */

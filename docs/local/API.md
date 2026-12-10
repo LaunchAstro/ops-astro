@@ -308,7 +308,9 @@ provider once it has under 15 minutes left, and the new token set as the
 cookie; the one before gets the current token back, or, when a step-up's
 traded token replaced it, a new token of its own from the provider (a late
 answer may have put it back in the browser). Any older token is
-`AUTH_SESSION_EXPIRED` 401 and ends nothing. The renewal resolves the login as
+`AUTH_SESSION_EXPIRED` 401 and ends nothing, and raises the
+`renewal-cookie-replayed` security alert, which names no one: the browser
+keeps one cookie for every tab, so a token two renewals old is a kept copy. The renewal resolves the login as
 the door does, before asking the provider and again after; a session idle
 past the limit, or whose refresh token the provider refuses (a 400), is ended
 in every business. A provider that does not answer, or answers any other
