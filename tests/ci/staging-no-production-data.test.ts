@@ -9,6 +9,7 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
+import { inspect } from 'node:util';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   createEmptyDatabase,
@@ -16,7 +17,10 @@ import {
   type EmptyDatabase,
   type FreshDatabase,
 } from '../support/fresh-database.ts';
-import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
+import {
+  connectAsAdmin,
+  type AdminConnection,
+} from '../../packages/core-records/src/tenancy/database.ts';
 import {
   applyMigrations,
   readMigrations,
@@ -402,6 +406,46 @@ describe.skipIf(serverUrl === undefined)('S0-1 no production data: the migrate t
     expect(await productionSigns(marked.admin)).toStrictEqual([
       'it holds a business the seed did not make',
     ]);
+  });
+
+  it('a failure while setting the migrate tag never carries the tag in its error', async () => {
+    await markMadeUp(marked.admin, []);
+    for (const failing of ["set_config('ops_astro.seeder'", "set_config('ops_astro.writer'"]) {
+      const session = connectAsAdmin(ownerUrl(marked.name), { source: 'migration' });
+      const sent: unknown[] = [];
+      // The real driver and server, with the tag's statement made to fail after
+      // the tag was sent, so the error is the one the driver really gives.
+      const failOn =
+        (execute: AdminConnection['execute']): AdminConnection['execute'] =>
+        async (text, parameters) => {
+          if (!text.includes(failing)) return await execute(text, parameters);
+          sent.push(...(parameters ?? []));
+          return await execute(`${text}, 1 / 0`, parameters);
+        };
+      const failingSession: AdminConnection = {
+        ...session,
+        execute: failOn(session.execute),
+        transaction: async (run, options) =>
+          await session.transaction(async (execute) => await run(failOn(execute)), options),
+      };
+      let caught: unknown;
+      try {
+        // oxlint-disable-next-line no-await-in-loop -- one failing statement at a time
+        const vouched = await vouchForMigrations(failingSession);
+        // oxlint-disable-next-line no-await-in-loop
+        await vouched.transaction(async () => {});
+      } catch (error) {
+        caught = error;
+      } finally {
+        // oxlint-disable-next-line no-await-in-loop
+        await session.close();
+      }
+      expect(caught, failing).toBeInstanceOf(Error);
+      expect(sent, failing).toHaveLength(1);
+      // A yes or no, so a failure here never prints the tag either.
+      const printed = inspect(caught, { depth: null, showHidden: true });
+      expect(printed.includes(String(sent[0])), `${failing}: the error carries the tag`).toBe(false);
+    }
   });
 
   it('on a database the guard never stood on, the migrate run leaves no trace of the guard', async () => {
