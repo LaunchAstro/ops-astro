@@ -33,6 +33,7 @@ describe.skipIf(serverUrl === undefined)(
     admitsTheSeedsOwn();
     refusesAReplacedSignInId();
     refusesAnInterruptedCreate();
+    refusesAnIdFromAFailedCreate();
     refusesAChangedAddress();
     refusesAnExtraHarnessLogin();
   },
@@ -139,7 +140,7 @@ function refusesAReplacedSignInId(): void {
 
 function refusesAnInterruptedCreate(): void {
   it('a create whose response is lost stays refused on the next seed run', async () => {
-    world = await openWorld(true);
+    world = await openWorld({ loseFirstCreateResponse: true });
     expect(failed(await startAsDocumented(world))?.script).toBe('auth:seed');
     const retry = failed(await startAsDocumented(world));
     expect(retry?.script).toBe('db:admit');
@@ -176,6 +177,25 @@ function refusesAnExtraHarnessLogin(): void {
     expect(refusal?.script).toBe('db:admit');
     expect(refusal?.out).toContain('rebuild the local database');
     expect(refusal?.out).not.toContain(subject);
-    expect(refusal?.out).not.toContain(address);
+    expect(refusal?.out).not.toContain('@');
   }, 600_000);
+}
+
+function refusesAnIdFromAFailedCreate(): void {
+  it.each(['person', 'agent'] as const)(
+    'an unsuccessful %s create returning an id cannot vouch for it',
+    async (kind) => {
+      world = await openWorld({ failedCreate: kind });
+      await startAsDocumented(world);
+      // Finding the user and successfully resetting its password gives no
+      // creation authority, even when the failed response carried its ID.
+      expect(await productionSigns(world.db!.admin)).not.toEqual([]);
+      const refusal = failed(await startAsDocumented(world));
+      expect(refusal?.script).toBe('db:admit');
+      expect(refusal?.out).toContain('rebuild the local database');
+      expect(refusal?.out).not.toContain('@');
+      expect(refusal?.out).not.toMatch(/[0-9a-f]{8}-[0-9a-f-]{27}/u);
+    },
+    600_000,
+  );
 }
