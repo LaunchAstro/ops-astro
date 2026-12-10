@@ -24,8 +24,9 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('the access-ending l
       const actor = await insertActor(tx, person);
       await tx.query(
         `with noise as (
-           insert into public.logins (business_id, provider, subject)
-           select $1, 'supabase', 'index-noise-' || n from generate_series(1, 3000) n
+           insert into public.logins (business_id, id, provider, subject)
+           select $1, gen_random_uuid(), 'supabase', 'index-noise-' || n
+             from generate_series(1, 3000) n
            returning id
          )
          insert into public.access_endings
