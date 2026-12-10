@@ -232,12 +232,13 @@ export async function writeWebsiteImport(
     }
   }
   if (plan.submission !== null) {
+    // Bind the instant as text: the driver's timestamp serializer truncates it to milliseconds.
     await tx.query(
       `insert into public.questionnaire_submissions
          (business_id, client_id, form, version, answers, record_revision,
           submitted_by_actor_id, operation_id, submitted_at, copied_from, copied_at)
        values ($1, $2::uuid, 'website_onboarding', $3, $4::text::jsonb, $5, $6, $7,
-               $8::timestamptz, 'voice_app', clock_timestamp())`,
+               $8::text::timestamptz, 'voice_app', clock_timestamp())`,
       [
         tx.businessId,
         plan.clientId,
