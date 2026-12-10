@@ -235,7 +235,8 @@ export const failed = (ran: readonly Ran[]): Ran | undefined =>
 
 /** The startup assertion shared by the documented-order and owner proofs. */
 export function expectSuccessfulSteps(ran: readonly Ran[]): void {
-  expect(failed(ran)?.out ?? '').toBe('');
+  const failure = failed(ran);
+  expect(failure, failure?.out).toBeUndefined();
 }
 
 export const keys = async (w: World): Promise<string[]> =>
