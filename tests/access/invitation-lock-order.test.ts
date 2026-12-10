@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/* eslint-disable max-lines-per-function, no-await-in-loop -- each schedule keeps its interleaving in one place; a wait polls the database in turn */
+/* eslint-disable max-lines, max-lines-per-function, no-await-in-loop -- each schedule keeps its interleaving in one place; a wait polls the database in turn */
 //
 // One lock order for invitation acts across addresses: every act takes its
 // address's lock, then the limit locks, then invitation rows. A resend that
 // waits on a limit lock holds no invitation row, so nothing that holds a row
-// and then wants another (the worker's expiry sweep, or any two-row locker)
-// can close a cycle through the account's limit lock with a create of
-// another address.
+// and then wants another can close a cycle through the account's limit lock
+// with a create of another address.
 //
-// The schedule: one inviter, two addresses x and y. A create of x holds the
-// account's limit lock and waits on x's lapsed invitation, which a two-row
-// locker holds while it wants y's; a resend of y waits on the account's limit
-// lock. All of them end, and the database counts no deadlock. Every name and
-// address is made up.
+// The deadlock proof: one inviter, two addresses x and y. A create of x holds
+// the account's limit lock and waits on x's lapsed invitation, which a
+// two-row locker holds while it wants y's; a resend of y waits on the
+// account's limit lock. All of them end, and the database counts no
+// deadlock. Beside the same create, the worker's expiry sweep ends the lapsed
+// invitation a waiting resend names, since the resend holds no row. A resend
+// judges its invitation's lifetime after its address lock, so one queued
+// behind another resend of the same invitation sees that extension. Every
+// name and address is made up.
 
 import { setTimeout as delay } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
@@ -183,7 +186,7 @@ describe.skipIf(noDatabase)('one lock order for invitation acts across addresses
   );
 
   it(
-    "a create of x, the worker's expiry sweep and a resend of y all end with no deadlock, and the sweep ends the lapsed invitation the waiting resend names",
+    "the worker's expiry sweep ends the lapsed invitation a resend waiting on its limit names, beside a create of x holding the account limit, and all three end",
     async () => {
       await expireInvitations(w.db.app, w.alpha);
       const [x, y] = [addressFor('created'), addressFor('resent')];
@@ -196,7 +199,7 @@ describe.skipIf(noDatabase)('one lock order for invitation acts across addresses
         held.push(await hold(addressLimit(y)));
         // Live when the resend judges it; lapsed while the resend waits for its limit.
         await w.db.admin.execute(
-          "update invitations set expires_at = clock_timestamp() + interval '1500 milliseconds' where id = $1",
+          "update invitations set expires_at = clock_timestamp() + interval '3 seconds' where id = $1",
           [iy],
         );
         const resend = settle(resendOn(own.open(), iy));
@@ -287,6 +290,42 @@ describe.skipIf(noDatabase)('one lock order for invitation acts across addresses
       } finally {
         gate.open();
         await limit.release();
+        await own.closeAll();
+      }
+    },
+    BUDGET,
+  );
+
+  it(
+    'a resend queued on the address behind a resend of the same invitation judges its lifetime after that wait, so it sees the extension',
+    async () => {
+      const address = addressFor('twice');
+      const id = await invite(c.admin, address);
+      const before = await stateOf(id);
+      const own = connections();
+      const chain = await holdChain();
+      try {
+        await w.db.admin.execute(
+          "update invitations set expires_at = clock_timestamp() + interval '3 seconds' where id = $1",
+          [id],
+        );
+        // The first resend extends the invitation and waits on the chain, holding the address.
+        const first = settle(resendOn(own.open(), id));
+        await untilWaiting(w.alpha, 'the first resend at the audit chain');
+        // The old lifetime passes before the second reads it.
+        await w.db.admin.execute(
+          `select pg_sleep(greatest(0, extract(epoch from expires_at - clock_timestamp())) + 0.05)
+             from invitations where id = $1`,
+          [id],
+        );
+        const second = settle(resendOn(own.open(), id));
+        await untilWaiting(`login-address:${address}`, 'the second resend at the address');
+        await chain.release();
+        expect(outcome(await within(first, 'the first resend'))).toBe('applied');
+        expect(outcome(await within(second, 'the second resend'))).toBe('applied');
+        expect((await stateOf(id)).revision).toBe(before.revision + 2);
+      } finally {
+        await chain.release();
         await own.closeAll();
       }
     },
