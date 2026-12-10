@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// An agent's standing credential (API-2) names no task, so it carries none of the Docs writes: with
-// docs:write ticked it still cannot open a client's folder, file a page into one, or move a page out
-// of one into the business's Docs (#2930). Each is refused DELEGATION_EXCLUDES_OPERATION before
-// anything is read, and nothing is written. Every name is made up.
+// An agent's standing credential (API-2) writes Docs as its person, within the keys it carries,
+// as it did before client folders (#2930): a folder, a page and a save in the business's own Docs
+// apply. Like an agent's, its write never reaches into a client's folder: it cannot open one
+// (COMMAND_BODY_INVALID), file a page or a folder into one, or move a page out of one (NOT_FOUND on
+// that field), and nothing is written. Every name is made up.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -79,22 +80,52 @@ afterAll(async () => {
   await world?.drop();
 });
 
+live("a standing credential still writes the business's own Docs", async () => {
+  const folderId = idOf(
+    (await byCredential({ command: 'docs.create_folder', name: 'Credential handbook' })) as never,
+    'folderId',
+  );
+  const pageId = idOf(
+    (await byCredential({
+      command: 'docs.create_page',
+      folderId,
+      title: 'Notes',
+      body: 'First',
+    })) as never,
+    'pageId',
+  );
+  const saved = await byCredential({
+    command: 'docs.update_page',
+    pageId,
+    expectedVersion: 1,
+    body: 'Second',
+  });
+  expect(codeOf(saved as never)).toBe('not-a-refusal');
+  expect(await stored()).toContainEqual({ id: pageId, folder: folderId });
+});
+
 live("a standing credential cannot open a client's Docs folder", async () => {
   const before = await stored();
   const answer = await byCredential({ command: 'docs.create_folder', clientId });
-  expect(codeOf(answer as never)).toBe('DELEGATION_EXCLUDES_OPERATION');
+  expect(codeOf(answer as never)).toBe('COMMAND_BODY_INVALID');
   expect(await stored()).toEqual(before);
 });
 
-live("a standing credential cannot file a page into a client's folder", async () => {
+live("a standing credential cannot file a page or a folder into a client's folder", async () => {
   const before = await stored();
-  const answer = await byCredential({
+  const page = await byCredential({
     command: 'docs.create_page',
     folderId: clientFolder,
     title: 'Notes',
     body: 'Filed by a credential',
   });
-  expect(codeOf(answer as never)).toBe('DELEGATION_EXCLUDES_OPERATION');
+  expect(codeOf(page as never)).toBe('NOT_FOUND');
+  const folder = await byCredential({
+    command: 'docs.create_folder',
+    name: 'Filed by a credential',
+    parentId: clientFolder,
+  });
+  expect(codeOf(folder as never)).toBe('NOT_FOUND');
   expect(await stored()).toEqual(before);
 });
 
@@ -119,6 +150,6 @@ live("a standing credential cannot move a page out of a client's folder", async 
     expectedVersion: 1,
     folderId: business,
   });
-  expect(codeOf(answer as never)).toBe('DELEGATION_EXCLUDES_OPERATION');
+  expect(codeOf(answer as never)).toBe('NOT_FOUND');
   expect(await stored()).toEqual(before);
 });

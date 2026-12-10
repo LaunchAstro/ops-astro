@@ -7,11 +7,14 @@
 // made up.
 
 import { randomUUID } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
+import {
+  connectAsAdmin,
+  type AdminConnection,
+} from '../../packages/core-records/src/tenancy/database.ts';
 import { grantTo } from './fixture.ts';
-import { heldAt } from './held-statement.ts';
 import { agentWorld, codeOf, type AgentWorld, type Decider } from './agent-fixture.ts';
 import { WHOLE } from './time-world.ts';
 import { idOf } from './docs-agent-support.ts';
@@ -25,9 +28,6 @@ if (serverUrl === undefined) {
 
 let world: AgentWorld;
 let decider: Decider;
-
-/** The open's own read of the client, before it writes. */
-const CLIENT_STATEMENT = 'select id from public.clients';
 
 const person = async (body: Record<string, unknown>) =>
   await world.asPerson(decider, { ...body, operationId: randomUUID() });
@@ -123,24 +123,57 @@ it.skipIf(serverUrl === undefined)(
   },
 );
 
+/** An owner's connection of its own to the world's database. */
+const ownerConnection = (): AdminConnection => {
+  const url = new URL(serverUrl ?? '');
+  url.pathname = `/${world.db.name}`;
+  return connectAsAdmin(url.toString());
+};
+
+/** Until some statement of the world's database waits on a lock; fails after five seconds. */
+async function untilOneWaits(observer: AdminConnection): Promise<void> {
+  for (let tries = 0; tries < 200; tries += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- one look at a time, until a statement waits
+    const [row] = await observer.execute<{ readonly waiting: number }>(
+      `select count(*)::int as waiting from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock'`,
+    );
+    if ((row?.waiting ?? 0) > 0) return;
+    // oxlint-disable-next-line no-await-in-loop -- the pause between looks
+    await delay(25);
+  }
+  throw new Error('no statement came to wait on the client');
+}
+
 it.skipIf(serverUrl === undefined)(
-  'a client removed while a person opens its folder answers NOT_FOUND and leaves no folder',
+  "a client the owner removes while a person's open waits on it answers NOT_FOUND and leaves no folder",
   async () => {
     const clientId = await clientNamed('Banksia Vets');
-    const opened = await heldAt(
-      world.db.appUrl,
-      CLIENT_STATEMENT,
-      async (database) =>
-        await executeCommand(database, world.business, decider.presented, 'api', {
-          command: 'docs.create_folder',
+    const locker = ownerConnection();
+    const observer = ownerConnection();
+    try {
+      let opening: Promise<string> = Promise.resolve('never sent');
+      await locker.transaction(async (execute) => {
+        await execute(
+          'select 1 from public.clients where business_id = $1 and id = $2 for update',
+          [world.business, clientId],
+        );
+        // Settled to its code, or the database error it threw, so nothing is left unhandled.
+        opening = person({ command: 'docs.create_folder', clientId }).then(
+          codeOf,
+          (error: unknown) => String((error as { readonly code?: string }).code ?? error),
+        );
+        await untilOneWaits(observer);
+        await execute('delete from public.clients where business_id = $1 and id = $2', [
+          world.business,
           clientId,
-          operationId: randomUUID(),
-        } as never),
-      async () => {
-        expect(await remove(clientId)).toEqual([{ id: clientId }]);
-      },
-    );
-    expect(codeOf(opened)).toBe('NOT_FOUND');
+        ]);
+      });
+      expect(await opening).toBe('NOT_FOUND');
+    } finally {
+      await locker.close();
+      await observer.close();
+    }
     const left = await world.db.admin.execute(
       'select id from public.docs_folders where business_id = $1 and client_id = $2',
       [world.business, clientId],
