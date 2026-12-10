@@ -19,6 +19,7 @@ function world(
   answers: VoiceAnswers = {},
   offline = false,
   offers: Readonly<Record<string, WebsiteOffer>> = {},
+  grantKey = 'alpha:reader-one',
 ) {
   const calls: unknown[] = [];
   const client = new OperationsClient({
@@ -35,6 +36,7 @@ function world(
     calls,
     page: (
       <WebsiteForm
+        {...{ grantKey }}
         client={client}
         clientId="client-a"
         storage={sessionStorage}
@@ -88,6 +90,23 @@ it('keeps an accepted source through section navigation and browser reload until
   await page.click('[data-website-section="facts"] button');
   expect(page.text()).toContain('Filled from your brand voice answer.');
   await page.type(`[data-question="${phone}"] input`, '07 5555 0102');
+  expect(page.text()).not.toContain('Filled from your brand voice answer.');
+});
+
+it('a different reader inherits neither a pending answer nor its accepted source', async () => {
+  const phone = q('w-facts-phone').code;
+  const value = { main: '07 5555 0101', followup: '', note: '' };
+  const w = world(true, {}, true, {
+    [phone]: { code: phone, value, text: value.main, from: ['brand_voice'] },
+  });
+  let page = await mount(w.page);
+  await page.click('[data-website-section="facts"] button');
+  await page.click('[data-website-offer] button');
+  await page.click('[data-website-back] button');
+  await page.unmount();
+  page = await mount(world(true, {}, false, {}, 'alpha:reader-two').page);
+  await page.click('[data-website-section="facts"] button');
+  expect((page.find(`[data-question="${phone}"] input`) as HTMLInputElement).value).toBe('');
   expect(page.text()).not.toContain('Filled from your brand voice answer.');
 });
 
