@@ -2,7 +2,7 @@
 //
 // A call past the ceiling after a run's third ask reads the ask count, then
 // ends the run, its lease and delegation, and tells a person once
-// (`raiseBudgetWait`). Two such calls on one lease, each on a connection of
+// (`stopAtBudget`). Two such calls on one lease, each on a connection of
 // its own, meet behind a third holding the lease row; and one call's commit
 // is cut at a named point, then the call is made again. Either way the run
 // ends once, no fourth ask is raised, one alert is raised and nothing is sent.
@@ -82,19 +82,31 @@ async function spentWork(title: string): Promise<Work> {
 async function endOf(work: Work) {
   const [after] = await s.db.admin.execute(
     `select run.state as run, l.state as lease, d.revocation_cause as cause,
+            r.state as reservation, env.held_minor::int as held, env.actual_minor::int as actual,
             (select count(*)::int from public.budget_asks k where k.run_id = run.id) as asks,
             (select count(*)::int from public.alerts a
               where a.task_id = run.task_id and a.cause_id = l.reservation_id) as alerts
        from public.leases l
        join public.planned_runs run on run.id = l.run_id
        join public.delegations d on d.id = l.delegation_id
+       join public.reservations r on r.id = l.reservation_id
+       join public.task_envelopes env on env.id = r.envelope_id
       where l.id = $1`,
     [work.picked['leaseId']],
   );
   return after;
 }
 
-const ENDED = { run: 'cancelled', lease: 'released', cause: 'work_retired', asks: 3, alerts: 1 };
+const ENDED = {
+  run: 'cancelled',
+  lease: 'released',
+  cause: 'work_retired',
+  asks: 3,
+  alerts: 1,
+  reservation: 'abandoned',
+  held: 0,
+  actual: 0,
+};
 
 /** The backend of each racer's one connection. */
 async function pidsOf(...databases: readonly Database[]): Promise<readonly number[]> {
