@@ -60,3 +60,25 @@ it('an answer of printable ASCII tokens within the limits is the next pair', asy
     value: { accessToken: 'head.body.sig', refreshToken: refresh, expiresIn: 3600 },
   });
 });
+
+it('the grant sends the refresh token in the body alone, with no bearer, to the token address', async () => {
+  const sent: { readonly url: string; readonly init: RequestInit | undefined }[] = [];
+  const grant = createGoTrueRefresh({
+    baseUrl: 'https://provider.example.test/auth/v1/',
+    projectKey: 'project-key',
+    fetch: async (url, init) => {
+      sent.push({ url: String(url), init });
+      return await Promise.resolve(new Response(REFUSAL, { status: 400 }));
+    },
+  });
+  expect(await grant('kept-refresh')).toEqual({ ok: false, fault: 'refused' });
+  expect(sent).toHaveLength(1);
+  const [{ url, init } = { url: '', init: undefined }] = sent;
+  expect(url).toBe('https://provider.example.test/auth/v1/token?grant_type=refresh_token');
+  expect(init?.method).toBe('POST');
+  expect(init?.redirect).toBe('error');
+  expect(init?.body).toBe(JSON.stringify({ refresh_token: 'kept-refresh' }));
+  const headers = new Headers(init?.headers);
+  expect(headers.has('authorization')).toBe(false);
+  expect(headers.get('apikey')).toBe('project-key');
+});

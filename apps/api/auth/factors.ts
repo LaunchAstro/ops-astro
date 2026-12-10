@@ -47,6 +47,7 @@ type Json = Readonly<Record<string, unknown>>;
 
 /**
  * One request to the provider: its answer unread, or a fault if none came.
+ * With no access token it carries no bearer (the refresh grant, `refresh.ts`).
  * Told apart by `fault`, never by `instanceof Response`: the local server's
  * `@hono/node-server` replaces the global `Response` once it serves, and the
  * platform `fetch` still answers with the native one (#2291).
@@ -54,7 +55,7 @@ type Json = Readonly<Record<string, unknown>>;
 type Request = (
   method: 'GET' | 'POST' | 'DELETE',
   path: string,
-  accessToken: string,
+  accessToken: string | undefined,
   body?: Json,
 ) => Promise<Response | { readonly fault: ProviderFault }>;
 
@@ -90,7 +91,7 @@ export function createGoTrueFactors(options: GoTrueFactorOptions): FactorProvide
   };
 }
 
-function requestGoTrue(options: GoTrueFactorOptions, timeoutMs: number): Request {
+export function requestGoTrue(options: GoTrueFactorOptions, timeoutMs: number): Request {
   const base = new URL(options.baseUrl);
   const send = options.fetch ?? fetch;
 
@@ -107,7 +108,7 @@ function requestGoTrue(options: GoTrueFactorOptions, timeoutMs: number): Request
         redirect: 'error',
         signal: AbortSignal.timeout(timeoutMs),
         headers: {
-          authorization: `Bearer ${accessToken}`,
+          ...(accessToken === undefined ? {} : { authorization: `Bearer ${accessToken}` }),
           'content-type': 'application/json',
           accept: 'application/json',
           ...(options.projectKey === undefined ? {} : { apikey: options.projectKey }),

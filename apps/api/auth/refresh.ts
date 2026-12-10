@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The sign-in provider's refresh grant: the session renewal's one
-// call, apart from the factor calls (`factors.ts`) whose limits it shares.
+// call, made through the factor calls' one request to the provider
+// (`factors.ts` requestGoTrue), whose address, limits and refusals it shares.
 
 import type { FactorSession, ProviderAnswer } from '../../../packages/core-commands/src/index.ts';
-import { isBoundedText, isTimeout, readBounded, type GoTrueFactorOptions } from './factors.ts';
+import { isBoundedText, readBounded, requestGoTrue, type GoTrueFactorOptions } from './factors.ts';
 
 const DEFAULT_TIMEOUT_MS = 5000;
 const DEFAULT_MAX_BYTES = 16 * 1024;
@@ -24,29 +25,13 @@ export function createGoTrueRefresh(
 ): (refreshToken: string) => Promise<ProviderAnswer<FactorSession>> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
-  const base = new URL(options.baseUrl);
-  const send = options.fetch ?? fetch;
+  const request = requestGoTrue(options, timeoutMs);
   return async (refreshToken) => {
     if (!isBoundedText(refreshToken, 512)) return { ok: false, fault: 'refused' };
-    const url = new URL(`${base.pathname.replace(/\/+$/u, '')}/token`, base);
-    url.searchParams.set('grant_type', 'refresh_token');
-    if (url.origin !== base.origin) return { ok: false, fault: 'refused' };
-    let response: Response;
-    try {
-      response = await send(url, {
-        method: 'POST',
-        redirect: 'error',
-        signal: AbortSignal.timeout(timeoutMs),
-        headers: {
-          'content-type': 'application/json',
-          accept: 'application/json',
-          ...(options.projectKey === undefined ? {} : { apikey: options.projectKey }),
-        },
-        body: JSON.stringify({ refresh_token: refreshToken }),
-      });
-    } catch (cause) {
-      return { ok: false, fault: isTimeout(cause) ? 'slow' : 'unreachable' };
-    }
+    const response = await request('POST', '/token?grant_type=refresh_token', undefined, {
+      refresh_token: refreshToken,
+    });
+    if ('fault' in response) return { ok: false, fault: response.fault };
     const read = await readBounded(response, maxBytes, timeoutMs);
     if ('fault' in read) return { ok: false, fault: read.fault };
     // Only 400 says the refresh token is spent or unknown; a rate limit or a
