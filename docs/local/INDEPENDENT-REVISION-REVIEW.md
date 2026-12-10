@@ -17,6 +17,8 @@ Astra here means an authenticated agent using a dedicated `astra_review` delegat
 
 An expired lease, stale fence, revoked delegation or lost review authority refuses the write, including expiry while waiting for the final audit lock. Replays check current review authority and do not create another verdict row.
 
+At decision time, a revoked reviewer delegation makes its approval ineligible. Normal settlement or expiry after the review run preserves the verdict. The decision holds the qualifying delegation against concurrent revocation until the transaction ends. Decisions already recorded remain unchanged.
+
 Built-in generation and scheduling are tracked in [#3105](https://github.com/LaunchAstro/ops-astro/issues/3105). Until then the operator arranges an authenticated external reviewer. `live_correction.record_review` retains its existing policy and is outside #2532.
 
 ## Rollout check

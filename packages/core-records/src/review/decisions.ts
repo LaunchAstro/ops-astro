@@ -56,6 +56,8 @@ export async function latestRevision(
 /**
  * An independent agent approval of this exact digest, with no later refusal from any writer.
  * Personal approvals do not unlock the gate or override a refusal.
+ * Hold the reviewer's delegation against revocation until the decision commits.
+ * Normal settlement or expiry preserves the verdict of a completed run.
  */
 export async function astraApproves(
   tx: TenantQuery,
@@ -64,14 +66,16 @@ export async function astraApproves(
   const [row] = await tx.query<{ readonly approved: boolean }>(
     `select exists (
        select 1 from public.review_astra_reviews r
+        join public.delegations d on d.business_id = r.business_id and d.id = r.delegation_id
         where r.business_id = $1 and r.revision_id = $2 and r.digest = $3
-          and r.delegation_id is not null and r.verdict = 'approve'
+          and d.revoked_at is null and r.verdict = 'approve'
           and not exists (
             select 1 from public.review_astra_reviews later
              where later.business_id = r.business_id and later.revision_id = r.revision_id
                and later.digest = r.digest and later.verdict = 'changes_requested'
                and (later.created_at, later.id) > (r.created_at, r.id)
           )
+        for share of d
      ) as approved`,
     [tx.businessId, revision.id, revision.digest],
   );

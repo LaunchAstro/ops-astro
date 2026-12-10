@@ -106,14 +106,16 @@ begin
   end if;
   if not exists (
     select 1 from public.review_astra_reviews r
+      join public.delegations d on d.business_id = r.business_id and d.id = r.delegation_id
       where r.business_id = new.business_id and r.revision_id = new.revision_id
-        and r.digest = new.digest and r.delegation_id is not null and r.verdict = 'approve'
+        and r.digest = new.digest and d.revoked_at is null and r.verdict = 'approve'
         and not exists (
           select 1 from public.review_astra_reviews later
             where later.business_id = r.business_id and later.revision_id = r.revision_id
               and later.digest = r.digest and later.verdict = 'changes_requested'
               and (later.created_at, later.id) > (r.created_at, r.id)
         )
+      for share of d
   ) then
     raise exception 'review_decisions_decider_and_mark: no approving Astra review of this digest'
       using errcode = 'check_violation';
