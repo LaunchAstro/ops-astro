@@ -190,7 +190,7 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'mandate.revoke': writing(client('standing_mandates', 'graduation_classes')),
   'graduation.promote': writing(client('standing_mandates', 'graduation_classes')),
   'graduation.demote': writing(client('standing_mandates', 'graduation_classes')),
-  'client.create': writing(client('clients', 'records')),
+  'client.create': writing(client('clients', 'records', 'record_field_changes')),
   ...ONBOARDING_EFFECTS,
   ...CLIENT_EFFECTS,
   // SL12 (batch 3a join, BATCH3-INTEG): a conversation can hold a task's
