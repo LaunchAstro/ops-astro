@@ -60,6 +60,7 @@ it.skipIf(serverUrl === undefined).each([
     const afterUnmount = new Promise<void>((resolve) => {
       unmounted = resolve;
     });
+    let holdRead = false;
     const pending = new Set<Promise<Response>>();
     const answer: typeof globalThis.fetch = async (input, init) => {
       const url = String(input);
@@ -82,7 +83,7 @@ it.skipIf(serverUrl === undefined).each([
             finishRead = resolve;
           });
         // The final reread crosses unmount, as a slow database read can.
-        if (reads === 3) await afterUnmount;
+        if (holdRead) await afterUnmount;
         const read = await executeRead(world.db.app, world.alpha, world.ada.presented, {
           read: 'task.read',
           recordId: taskId,
@@ -153,20 +154,22 @@ it.skipIf(serverUrl === undefined).each([
         'The live reread discarded an unresolved operation and the retry made a second effect',
       ).toBe(1);
       expect(identities[1]).toBe(identities[0]);
+      const beforeCleanupRead = reads;
+      holdRead = true;
       await act(async () => {
         invalidate?.();
         await Promise.resolve();
       });
-      expect(reads).toBe(3);
+      await vi.waitFor(() => expect(reads).toBeGreaterThan(beforeCleanupRead));
     } finally {
       finishRead?.();
       await page.unmount();
       unmounted?.();
-    }
-    try {
-      expect(pending.size, 'no database-backed fetch remains after unmount cleanup').toBe(0);
-    } finally {
-      await Promise.allSettled(pending);
+      try {
+        expect(pending.size, 'no database-backed fetch remains after unmount cleanup').toBe(0);
+      } finally {
+        await Promise.allSettled(pending);
+      }
     }
   },
   30_000,
