@@ -154,7 +154,7 @@ The pre-push hook refuses a push when that happens: its message names
 `HUB_GATE_TERMS`, never the list or its path. Every machine that pushes needs
 the list; `HUSKY=0` still skips every hook, deliberately.
 
-Every scanner Git read has a 120-second limit. `HUB_GATE_GIT_TIMEOUT` sets
+Every Git read in the Python gate sweep has a 120-second limit. `HUB_GATE_GIT_TIMEOUT` sets
 another finite, positive limit in seconds. A read that exceeds it stops the
 sweep with exit 3 and names the Git operation. Its process group is stopped,
 including helpers holding output pipes after Git exits. The push is refused.
