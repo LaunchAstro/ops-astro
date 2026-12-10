@@ -137,6 +137,7 @@ async function people(tx: TenantQuery, operatorSubject: string) {
   return { operator, owner, ownerActor: await insertActor(tx, owner) };
 }
 
+// oxlint-disable-next-line max-lines-per-function -- one provider and database fixture with explicit deployment key settings
 export async function makeWorld(
   serverUrl: string,
   handle: Handler = async () => await Promise.resolve([404, {}]),
