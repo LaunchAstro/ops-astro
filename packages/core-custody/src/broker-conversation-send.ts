@@ -7,11 +7,15 @@
 // that file for its line cap.
 
 import type { BusinessId, Database, TenantQuery } from '../../core-records/src/index.ts';
+import { fromModel } from './broker-conversation-model.ts';
 import { WORKER_LOST } from './broker-fault.ts';
 import type { ReservedCall } from './broker-reserve.ts';
 import { hold, release, settlementOf, settlePriced, type Settlement } from './broker-settle.ts';
 import type { Broker, ModelCallResult, ResolvedField } from './broker-types.ts';
 import type { Handoff } from './carriage.ts';
+
+/** The same ten-minute life used by the conversation-call sweep. */
+export const CONVERSATION_CALL_LIFE_MS: number = 10 * 60 * 1000;
 
 /** Through custody, then the answer settles at nothing or is held (never settled above nothing). */
 export async function sendAndSettle(
@@ -21,7 +25,8 @@ export async function sendAndSettle(
   fields: readonly ResolvedField[],
   broker: Broker,
   asked: {
-    readonly model?: string;
+    readonly model: string;
+    readonly deadlineAt: number;
     readonly onPiece?: (text: string) => void;
     readonly carry?: (callId: string) => Handoff;
     readonly streamed: boolean;
@@ -54,8 +59,9 @@ export async function sendAndSettle(
         },
     undefined,
     handoff,
+    handoff === undefined ? asked.deadlineAt : undefined,
   );
-  const settlement = settlementOf(outcome, operation, adapter, streamed);
+  const settlement = fromModel(settlementOf(outcome, operation, adapter, streamed), model);
   return await database.withBusiness(
     businessId,
     async (tx) => await settledFor(tx, called, settlement, broker),

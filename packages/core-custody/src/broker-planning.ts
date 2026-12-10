@@ -15,7 +15,10 @@
 // The cap, its envelopes and the hold are `broker-hold.ts`'s, shared with the
 // paid chat's held path.
 
+import { endBy } from './custody.ts';
 import type { BusinessId, Database, TenantQuery } from '../../core-records/src/index.ts';
+import { CONVERSATION_CALL_LIFE_MS } from './broker-conversation-send.ts';
+import { offeredModel, fromModel } from './broker-conversation-model.ts';
 import type { ConversationCallRequest } from './broker-conversation-types.ts';
 import { localRoute, outsideFields, ownsConversation, refused } from './broker-conversation.ts';
 import {
@@ -27,7 +30,7 @@ import {
 } from './broker-hold.ts';
 import type { ReservedCall } from './broker-reserve.ts';
 import { sendingAccount } from './broker-carrier.ts';
-import { hold, release, settlementOf, settlePriced } from './broker-settle.ts';
+import { hold, release, settlementOf, settlePriced, type Settlement } from './broker-settle.ts';
 import type { Broker, ModelCaller, ModelCallResult, ResolvedField } from './broker-types.ts';
 
 /** The business's planning cap as a person is shown it: `set` false is the default. */
@@ -63,41 +66,63 @@ async function sendPlanning(
   reserved: ReservedCall,
   fields: readonly ResolvedField[],
   broker: Broker,
+  model: string,
+  deadlineAt: number,
 ): Promise<ModelCallResult> {
-  const { callId, operation, route, reservedMinor } = reserved;
+  const { callId, operation, route } = reserved;
   const adapter = broker.providers.get(operation.provider);
   if (adapter === undefined) throw new Error(`no adapter for ${operation.provider}`);
   const values = Object.fromEntries(fields.map((field) => [field.name, field.value]));
   // AW-10: the call names itself to the provider, so a lookup can ask about it.
-  const built = adapter.build(values, callId);
-  const outcome = await broker.custody.dispatch(route.credentialRef, {
-    destination: operation.destination,
-    path: built.path,
-    method: built.method,
-    body: built.body,
-    timeoutMs: operation.timeoutMs,
-    maxResponseBytes: operation.maxResponseBytes,
-  });
-  const settlement = settlementOf(outcome, operation, adapter);
-  return await database.withBusiness(businessId, async (tx) => {
-    if (settlement.kind === 'unknown') return await hold(tx, reserved, null, settlement, broker);
-    if (settlement.kind === 'nothing')
-      return await release(tx, reserved, settlement.reason, broker);
-    const { costMinor } = settlement;
-    if (!Number.isSafeInteger(costMinor) || costMinor < 0 || costMinor > reservedMinor) {
-      const observed = Number.isSafeInteger(costMinor) ? costMinor : null;
-      return await hold(tx, reserved, observed, null, broker);
-    }
-    await settlePriced(tx, reserved, settlement, broker);
-    return {
-      ok: true,
-      callId,
-      text: settlement.answer.text,
-      reservedMinor,
-      actualMinor: costMinor,
-      releasedMinor: reservedMinor - costMinor,
-    };
-  });
+  const built = adapter.build(values, callId, model);
+  const outcome = await broker.custody.dispatch(
+    route.credentialRef,
+    {
+      destination: operation.destination,
+      path: built.path,
+      method: built.method,
+      body: built.body,
+      timeoutMs: operation.timeoutMs,
+      maxResponseBytes: operation.maxResponseBytes,
+    },
+    undefined,
+    undefined,
+    undefined,
+    deadlineAt,
+  );
+  const settlement = fromModel(settlementOf(outcome, operation, adapter), model);
+  return await database.withBusiness(
+    businessId,
+    async (tx) => await settlePlanning(tx, reserved, settlement, broker),
+  );
+}
+
+/** A planning answer closes once, preserving a person's earlier decision. */
+async function settlePlanning(
+  tx: TenantQuery,
+  reserved: ReservedCall,
+  settlement: Settlement,
+  broker: Broker,
+): Promise<ModelCallResult> {
+  const { callId, reservedMinor } = reserved;
+  if (settlement.kind === 'unknown') return await hold(tx, reserved, null, settlement, broker);
+  if (settlement.kind === 'nothing') return await release(tx, reserved, settlement.reason, broker);
+  const { costMinor } = settlement;
+  if (!Number.isSafeInteger(costMinor) || costMinor < 0 || costMinor > reservedMinor) {
+    const observed = Number.isSafeInteger(costMinor) ? costMinor : null;
+    return await hold(tx, reserved, observed, null, broker);
+  }
+  if (!(await settlePriced(tx, reserved, settlement, broker))) {
+    return { ok: false, code: 'DECISION_STALE', callId };
+  }
+  return {
+    ok: true,
+    callId,
+    text: settlement.answer.text,
+    reservedMinor,
+    actualMinor: costMinor,
+    releasedMinor: reservedMinor - costMinor,
+  };
 }
 
 /**
@@ -116,17 +141,20 @@ export async function callModelForPlanning(
   const operation = broker.operations.get(request.operation);
   if (operation === undefined) return refused('OPERATION_NOT_CATALOGUED');
   if (operation.nothingHappened === 'not_reconcilable') return refused('EFFECT_NOT_RECONCILABLE');
+  const model = offeredModel(operation.provider, request.model);
+  if (model === undefined) return { ok: false, code: 'FIELD_VALUE_INVALID', callId: null };
   const fields = outsideFields(request.fields);
   const chosen = localRoute(operation, fields, caller, broker);
   if (!chosen.ok) return refused(chosen.code);
   const { route } = chosen;
   const account = await sendingAccount(broker, route, operation.destination);
+  const deadlineAt = endBy(Date.now(), CONVERSATION_CALL_LIFE_MS);
   const held = await database.withBusiness(
     businessId,
     async (tx) => await holdPriced(tx, request, operation, route, { account }),
   );
   if (!('reserved' in held)) return held;
-  return await sendPlanning(database, businessId, held.reserved, fields, broker);
+  return await sendPlanning(database, businessId, held.reserved, fields, broker, model, deadlineAt);
 }
 
 /**

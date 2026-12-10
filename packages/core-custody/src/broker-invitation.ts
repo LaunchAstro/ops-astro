@@ -21,8 +21,7 @@
 //    paused past the fence since its ask (`lapsed`) calls nothing and records
 //    `failed`, evidence `expired`, as the inbox send does.
 // 3. Record what came back as the attempt's next observation, read as the
-//    inbox send reads it; an answer holding anything token-shaped is
-//    malformed. Nothing returned or written holds a token.
+//    inbox send reads it; a token-shaped provider id is kept only as its digest. Nothing returned or written holds a token.
 //
 // The concurrency ceiling is the catalogued one, and the inbox send's own
 // (`roomFor`): one limit, under one lock, counts every email in flight
@@ -48,13 +47,12 @@ import {
   type TenantQuery,
 } from '../../core-records/src/index.ts';
 import type { ModelOperation } from '../../core-connectors/src/index.ts';
-import { observed, reserveFresh, sendRoute, type Routed } from './broker-email-route.ts';
+import { sendOnce, reserveFresh, sendRoute, type Routed } from './broker-email-route.ts';
 import type { MailSettings } from './broker-email.ts';
 import type { Broker } from './broker-types.ts';
 import { readClocks, roomFor, type DeliverRefusal, type Reading } from './email-class.ts';
 import { GATE_LETS_SEND, liveNow, recordAttempt, undispatchable } from './invitation-rows.ts';
 import { activeWorker } from './worker-standing.ts';
-import { isLoopbackMock } from './email-mock-custody.ts';
 
 /** The acts an invitation's send answers, one email each. */
 export const INVITATION_SEND_ACTS: readonly string[] = [
@@ -71,7 +69,7 @@ export const ENROL_PATH = '/enrol/';
  * A run of base64url as long as an enrolment token (32 random bytes, 43 characters): evidence
  * holding one may hold a live link, whichever send or business minted it.
  */
-const TOKEN_SHAPED = /[\w-]{43}/u;
+const TOKEN_SHAPED = /[\w-]{43,}/gu;
 
 export type InvitationSendRefusal =
   | DeliverRefusal
@@ -100,8 +98,9 @@ interface Asked {
   readonly tokenId: string;
   readonly to: string;
   readonly token: string;
-  /** The host's clocks just before the `asked` attempt was written: the fence counts from here. */
+  /** The host's clocks before the token lifetime is read on the database clock. */
   readonly reserved: Reading;
+  readonly lifeMs: number;
 }
 
 /** The act checks under the invitation's lock: its address, or why nothing may send. */
@@ -184,13 +183,21 @@ async function ask(
   const worker = asker !== undefined && 'workerActorId' in asker ? asker.workerActorId : undefined;
   if (worker !== undefined && !(await activeWorker(tx, worker))) return 'WORKER_REQUIRED';
   const token = randomBytes(32).toString('base64url');
-  const [minted] = await tx.query<{ id: string }>(
+  const reserved = readClocks();
+  const [minted] = await tx.query<{ id: string; life_ms: number }>(
     `insert into enrolment_tokens (business_id, id, invitation_id, token_hash, expires_at)
-     values ($1, gen_random_uuid(), $2, $3, $4) returning id`,
+     values ($1, gen_random_uuid(), $2, $3, $4) returning id,
+       (extract(epoch from expires_at - clock_timestamp()) * 1000)::float8 as life_ms`,
     [tx.businessId, invitationId, createHash('sha256').update(token).digest('hex'), act.expires],
   );
-  const reserved = readClocks();
-  const asked = { invitationId, tokenId: minted?.id ?? '', to: act.address, token, reserved };
+  const asked = {
+    invitationId,
+    tokenId: minted?.id ?? '',
+    to: act.address,
+    token,
+    reserved,
+    lifeMs: minted?.life_ms ?? 0,
+  };
   const evidence = hookId === undefined ? null : `hook:${hookId}`;
   await recordAttempt(tx, asked, { state: 'asked', evidence });
   return asked;
@@ -201,33 +208,33 @@ async function deliver(
   database: Database,
   businessId: BusinessId,
   broker: Broker,
-  { operation, route, adapter }: Routed,
+  routed: Routed,
   sent: { readonly mail: MailSettings; readonly asked: Asked },
 ): Promise<InvitationSendResult> {
   const { mail, asked } = sent;
+  const { adapter } = routed;
   const link = new URL(`${ENROL_PATH}#${asked.token}`, mail.appOrigin).href;
   const built = adapter.build({ to: asked.to, from: mail.from, address: link });
   const ended = await undispatchable(database, businessId, asked.invitationId, asked.reserved);
+  const now = readClocks();
+  const elapsed = Math.max(
+    now.wall - asked.reserved.wall,
+    now.monotonic - asked.reserved.monotonic,
+  );
+  const expired = elapsed >= asked.lifeMs;
   const read =
-    ended === undefined
-      ? observed(
-          await broker.custody.dispatch(route.credentialRef, {
-            destination: operation.destination,
-            path: built.path,
-            method: built.method,
-            body: built.body,
-            timeoutMs: operation.timeoutMs,
-            maxResponseBytes: operation.maxResponseBytes,
-          }),
-          operation,
-          isLoopbackMock(broker.custody) ? 'mock' : 'provider',
-        )
-      : ({ state: 'failed', evidence: ended } as const);
-  // An answer is evidence about the message, never a place a link's token is kept: this
-  // send's, an earlier send's or any other business's, all of one shape.
-  const seen = TOKEN_SHAPED.test(read.evidence)
-    ? ({ state: 'failed', evidence: 'malformed' } as const)
-    : read;
+    ended === undefined && !expired
+      ? await sendOnce(broker, routed, built, asked.reserved, asked.reserved.wall + asked.lifeMs)
+      : ({ state: 'failed', evidence: ended ?? 'expired' } as const);
+  // Long provider identifiers remain evidence, but never retain a possible token.
+  const seen = {
+    ...read,
+    evidence: read.evidence.replaceAll(
+      TOKEN_SHAPED,
+      (run) => `sha256:${createHash('sha256').update(run).digest('hex')}`,
+    ),
+  };
+
   const attemptId = await database.withBusiness(
     businessId,
     async (tx) => await recordAttempt(tx, asked, seen),

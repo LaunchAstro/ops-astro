@@ -4,17 +4,18 @@
 // C39-T's invitation in `broker-invitation.ts`): the sender check, the
 // catalogued `email.send` and its route, the reservation judged against a
 // fresh sender report, and the one reading of what the provider answered.
-// Nothing here sends.
+// The shared send passes its reservation deadline through custody.
 
 import {
   senderFresh,
+  type AdapterRequest,
   type ModelOperation,
   type SenderReport,
 } from '../../core-connectors/src/index.ts';
 import type { BusinessId, Database, TenantQuery } from '../../core-records/src/index.ts';
 import type { BrokerRoute, Broker, ProviderAdapter } from './broker-types.ts';
-import type { Custody, CustodyOutcome } from './custody.ts';
-import type { DeliverRefusal } from './email-class.ts';
+import { endBy, type Custody, type CustodyOutcome } from './custody.ts';
+import { IN_FLIGHT_GRACE_MS, type DeliverRefusal, type Reading } from './email-class.ts';
 import { isLoopbackMock } from './email-mock-custody.ts';
 
 /** RFC 5322's dot-atom in ASCII: a from's local part, never a display name, space or line break. */
@@ -136,4 +137,32 @@ export function observed(
   const answer = operation.answer(body);
   if (answer === undefined) return { state: 'failed', evidence: 'malformed' };
   return { state: 'accepted', evidence: `${source}:${answer.text}` };
+}
+
+/** A reserved email finishes inside its ceiling slot and, when given, its token's life. */
+export async function sendOnce(
+  broker: Broker,
+  { operation, route }: Routed,
+  built: AdapterRequest,
+  reserved: Reading,
+  tokenDeadline?: number,
+): Promise<ReturnType<typeof observed>> {
+  const slotDeadline = endBy(reserved.wall, operation.timeoutMs + IN_FLIGHT_GRACE_MS);
+  const deadlineAt = Math.floor(Math.min(slotDeadline, tokenDeadline ?? slotDeadline));
+  const outcome = await broker.custody.dispatch(
+    route.credentialRef,
+    {
+      destination: operation.destination,
+      path: built.path,
+      method: built.method,
+      body: built.body,
+      timeoutMs: operation.timeoutMs,
+      maxResponseBytes: operation.maxResponseBytes,
+    },
+    undefined,
+    undefined,
+    undefined,
+    deadlineAt,
+  );
+  return observed(outcome, operation, isLoopbackMock(broker.custody) ? 'mock' : 'provider');
 }

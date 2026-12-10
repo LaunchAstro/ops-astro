@@ -8,6 +8,7 @@ import {
   endOtherSeenSessions,
   endSeenSessions,
   lockAccess,
+  openResetWindow,
   type BusinessId,
   type Database,
   type Session,
@@ -73,3 +74,18 @@ export const audited = async (tx: TenantQuery, session: Session): Promise<Writte
     refusalCode: null,
     payloadDigest: payloadDigest({ command: RESET_COMMAND, person: session.personId }),
   });
+
+/** The reset window and its conservative deadline on this host. */
+export async function openPasswordWindow(
+  tx: TenantQuery,
+  subject: string,
+): Promise<{ readonly window: string; readonly deadlineAt: number }> {
+  const window = await openResetWindow(tx, subject);
+  const at = Date.now();
+  const [open] = await tx.query<{ left_ms: number }>(
+    `select (extract(epoch from open_until - clock_timestamp()) * 1000)::float8 as left_ms
+       from ops.subject_resets where id = $1`,
+    [window],
+  );
+  return { window, deadlineAt: Math.floor(at + (open?.left_ms ?? 0)) };
+}

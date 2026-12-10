@@ -129,6 +129,7 @@ export function endCodeOfRefusal(code: BrokerRefusal): EndCode {
  */
 const CUSTODY_UNSENT: ReadonlySet<string> = new Set([
   'SEND_LAPSED',
+  'SEND_LAPSED',
   'CUSTODY_NOT_ADMITTED',
   'CUSTODY_UNKNOWN_REQUEST',
   'CUSTODY_REQUEST_MALFORMED',

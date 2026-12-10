@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The paid exchange reaches real custody after its sweep window and sends nothing, releases its hold and keeps no reply; the inside-window control settles and keeps the reply."
+}

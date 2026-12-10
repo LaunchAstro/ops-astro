@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// C40, link use (ORCH77-C40B): a person who followed a reset link sets their
-// new password with the link's one-time token, and every session of theirs
-// ends. No provider session is trusted, opened or handed out: the token is
-// the authority, and the answer carries no credential.
+// C40 (ORCH77-C40B): a one-time reset token authorises a new password and ends
+// the login's sessions. No provider session is trusted, opened or handed out;
+// the token is the authority and the answer carries no credential.
 //
 // 1. Find the token. Its SHA-256 is looked up once, by one narrow security
 //    definer function that answers the business and the token's id, and only
@@ -12,8 +10,7 @@
 //    inside its life (a reset link's 30 minutes, an invited login's first
 //    link's 72 hours, `first_password_links`). Every other token, an unknown
 //    one among them, is one answer: `RESET_LINK_INVALID`.
-// 2. Where the token's login stands, business by business. A login mapped in
-//    none of the deployment's businesses is `RESET_LINK_INVALID` too.
+// 2. A login mapped in none of the deployment's businesses is `RESET_LINK_INVALID`.
 // 3. A login with a live verified second factor, in any business, cannot
 //    reset by link (ORCH77-C40MFA): `RESET_NEEDS_SUPPORT`, before anything is
 //    spent, whatever code is sent, so the token stays live, the password and
@@ -38,14 +35,11 @@
 //    no access ending names the login (`whileUnended`), never with a key this
 //    process holds. A no to the password itself is `RESET_PASSWORD_REFUSED`,
 //    an ending that won is `RESET_LINK_INVALID`, a fault `RESET_UNAVAILABLE`.
-//    Either way the token is spent, and the person asks for a new link.
-// 6. Set or not, each business the login is mapped in ends the sessions it
-//    has seen, one transaction each. Last, whatever happened, one transaction
-//    in the token's business ends its own, settles the window (a sign-in
-//    after it is served) and, only when the password was set and every
-//    business's ending committed, audits `account.password_changed` there,
-//    once, with no password and no token in it. The other businesses keep
-//    their ended sessions alone, and a failure anywhere audits nothing
+//    Custody also enforces the reset window deadline. The token stays spent.
+// 6. Each mapped business ends its sessions in its own transaction. The token's
+//    business then ends its own and settles the window. Only a successful set
+//    with every ending committed audits `account.password_changed`, once,
+//    without a password or token. A failure anywhere audits nothing
 //    anywhere.
 
 import { createHash } from 'node:crypto';
@@ -55,7 +49,6 @@ import {
   lockLoginFactors,
   loginHasVerifiedFactor,
   NO_ASSURANCE,
-  openResetWindow,
   settleResetWindow,
   standingOf,
   waitForNextSecond,
@@ -70,7 +63,13 @@ import {
   type Broker,
   type LoginPasswordSet,
 } from '../../../core-custody/src/index.ts';
-import { audited, endIn, UNSET, whileUnended } from './account-password-steps.ts';
+import {
+  audited,
+  endIn,
+  openPasswordWindow,
+  UNSET,
+  whileUnended,
+} from './account-password-steps.ts';
 
 export { RESET_COMMAND } from './account-password-steps.ts';
 
@@ -175,7 +174,7 @@ async function mappedIn(
 async function spend(
   tx: TenantQuery,
   found: Found,
-): Promise<{ readonly window: string } | 'invalid' | 'factored'> {
+): Promise<{ readonly window: string; readonly deadlineAt: number } | 'invalid' | 'factored'> {
   // The access lock first, shared, as every write judging who may act: an ending holds it
   // exclusive, so one committed before this read refuses the token and one after it waits.
   await lockAccess(tx, 'shared');
@@ -201,7 +200,7 @@ async function spend(
       where business_id = $1 and login_id = $2 and spent_at is null`,
     [tx.businessId, held.login_id],
   );
-  return { window: await openResetWindow(tx, found.subject) };
+  return await openPasswordWindow(tx, found.subject);
 }
 
 /** What steps 5 and 6 need once the token is spent. */
@@ -210,13 +209,14 @@ interface Spent {
   readonly mapped: readonly Mapped[];
   readonly own: Mapped;
   readonly window: string;
+  readonly deadlineAt: number;
 }
 
 /** Steps 5 and 6: the provider's answer, the sessions ended, the window settled. */
 async function setAndEnd(
   database: Database,
   broker: Broker,
-  { found, mapped, own, window }: Spent,
+  { found, mapped, own, window, deadlineAt }: Spent,
   password: string,
 ): Promise<LoginPasswordSet | 'ended'> {
   let set: LoginPasswordSet = 'fault';
@@ -226,7 +226,7 @@ async function setAndEnd(
   try {
     try {
       const admit = whileUnended(database, found.business, found.subject, seen);
-      set = await setLoginPassword(broker, found.subject, password, admit);
+      set = await setLoginPassword(broker, found.subject, password, admit, deadlineAt);
     } finally {
       // Set or not, the sessions each business saw end there, so its list
       // agrees with its door; the token's business's
@@ -293,7 +293,7 @@ export async function setPasswordByToken(
   const set = await setAndEnd(
     database,
     dependencies.broker,
-    { found, mapped, own, window: spent.window },
+    { found, mapped, own, ...spent },
     reset.password,
   );
   return set === 'set' ? { ok: true } : refused(UNSET[set]);
