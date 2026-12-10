@@ -15,7 +15,9 @@
 // `service.list` to pick from. Their writes go through this view's operations
 // client, and an applied one reads the record (and the services) again.
 // Below them, the client's brand voice, read only (`brand-voice-section.tsx`),
-// on its own read: absent for a reader not granted it.
+// on its own read: absent for a reader not granted it. Between the contacts and
+// the services, the client's one login (`client-login.tsx`), on its own read
+// and drawn only for a teammate who may share the client.
 //
 // An archived client's record reads and offers no Edit. The panel is keyed on
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
@@ -43,6 +45,8 @@ import {
 } from '../services/ClientServices.tsx';
 import { useServiceCatalogue, type ServiceCatalogue } from '../services/service-catalogue.ts';
 import { BrandVoiceSection } from './brand-voice-section.tsx';
+import { useLoginIds, type LoginIds } from './client-login-acts.ts';
+import { ClientLogin } from './client-login.tsx';
 
 /** An answer with no record, or no contacts or services list, in it is not drawn as one. */
 function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<RecordGetResult> {
@@ -103,6 +107,7 @@ interface BodyProps {
   readonly services: readonly RecordServiceView[];
   readonly catalogue: ServiceCatalogue | null;
   readonly serviceWrites: ServiceWrites;
+  readonly loginIds: LoginIds;
   readonly team: readonly TeamMemberView[];
   readonly editing: boolean;
   readonly onEditing: (editing: boolean) => void;
@@ -167,6 +172,14 @@ function RecordBody(props: BodyProps): ReactElement {
         newOperationId={() => client.newOperationId()}
         onChanged={props.onReload}
       />
+      <ClientLogin
+        client={client}
+        grantKey={props.grantKey}
+        clientId={record.recordId}
+        contacts={props.contacts}
+        archived={record.archived}
+        ids={props.loginIds}
+      />
       <ClientServices
         clientId={record.recordId}
         services={props.services}
@@ -180,6 +193,15 @@ function RecordBody(props: BodyProps): ReactElement {
   );
 }
 
+/** The service writes and login ids held above the record's read, so a failed read again keeps them. */
+function useHeldWrites(client: OperationsClient) {
+  const serviceWrites = useServiceWrites(
+    async (name, body, options) => await client.mutate(name, body, options),
+    () => client.newOperationId(),
+  );
+  return { serviceWrites, loginIds: useLoginIds() };
+}
+
 export function ClientRecord(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
@@ -190,11 +212,7 @@ export function ClientRecord(props: {
   const [editing, setEditing] = useState(false);
   const team = useTeam(client, props.grantKey);
   const services = useServiceCatalogue(client, props.grantKey);
-  // Held above the record's read, so a failed read again keeps them (#2703).
-  const serviceWrites = useServiceWrites(
-    async (name, body, options) => await client.mutate(name, body, options),
-    () => client.newOperationId(),
-  );
+  const { serviceWrites, loginIds } = useHeldWrites(client);
   const { state, reload } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
@@ -216,6 +234,7 @@ export function ClientRecord(props: {
             services={taken}
             catalogue={services.catalogue}
             serviceWrites={serviceWrites}
+            loginIds={loginIds}
             team={team}
             editing={editing}
             onEditing={setEditing}

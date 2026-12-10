@@ -278,6 +278,7 @@ describe("a client's brand voice on the client record", () => {
       '/team/list',
       '/service/list',
       '/questionnaire/get',
+      '/client_login/get',
     ];
     expect(stand.sent.filter((each) => !reads.some((read) => each.path.endsWith(read)))).toEqual(
       [],

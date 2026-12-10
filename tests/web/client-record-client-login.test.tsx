@@ -1,0 +1,229 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// @vitest-environment jsdom
+/* eslint-disable max-lines-per-function -- one suite on one stand-in, its cases in order */
+//
+// A client's record on the Clients panel shows who has the client's one login, from
+// `client_login.get`: with none, Give login to one contact with an email address; an invitation
+// waiting names its contact and when the link lapses, with Send again and End login; a login in
+// use names its contact, with End login. End login sends nothing until it is confirmed. An
+// archived client is given no new login and no new link, and its login can still be ended. A
+// reader refused the read sees no card at all. A refusal shows in the server's words, and a
+// write whose answer was lost keeps its operation id when it is sent again. A server stand-in
+// answers; every name and address is made up.
+
+import { describe, expect, it } from 'vitest';
+import {
+  CLIENT,
+  DAY,
+  LAPSES,
+  RUTH,
+  RUTH_EMAIL,
+  applied,
+  button,
+  card,
+  loginOf,
+  loginReads,
+  opened,
+  press,
+  refused,
+  standIn,
+  stateOf,
+  writesOf,
+} from './client-login-world.tsx';
+import { json } from './mp-2-1-support.tsx';
+
+describe("a client's login on the client record", () => {
+  it('with no login, Give login offers only contacts with an email address and invites the one chosen', async () => {
+    const stand = standIn({
+      logins: [() => json(loginOf('none')), () => json(loginOf('pending'))],
+    });
+    const page = await opened(stand);
+    expect(stateOf(page)).toBe('none');
+    const offered = page
+      .all('#client-login-pick option')
+      .map((option) => (option as HTMLOptionElement).value)
+      .filter((value) => value !== '');
+    expect(offered).toEqual([RUTH]);
+    expect(button(page, '[data-login-give]')?.disabled).toBe(true);
+    await page.choose('#client-login-pick', RUTH);
+    await press(page, '[data-login-give]');
+    expect(writesOf(stand)).toEqual([
+      {
+        act: 'client_login.invite',
+        body: {
+          clientId: CLIENT.clientId,
+          contactRecordId: RUTH,
+          operationId: expect.any(String) as string,
+        },
+      },
+    ]);
+    // Read again once applied: the card now shows the invitation waiting.
+    expect(loginReads(stand)).toBe(2);
+    expect(stateOf(page)).toBe('pending');
+  });
+
+  it('with no contact holding an email address, it says to add one and offers no Give login', async () => {
+    const page = await opened(standIn({ logins: [() => json(loginOf('none'))], emails: false }));
+    expect(card(page)?.textContent).toContain('Add an email address to a contact');
+    expect(button(page, '[data-login-give]')).toBeNull();
+  });
+
+  it('an invitation waiting names its contact, never the address, says when the link lapses, and Send again resends it', async () => {
+    const stand = standIn({ logins: [() => json(loginOf('pending'))] });
+    const page = await opened(stand);
+    const text = card(page)?.textContent ?? '';
+    expect(text).toContain('Ruth Park');
+    expect(text).toContain(DAY.format(new Date(LAPSES)));
+    expect(text).not.toContain(RUTH_EMAIL);
+    expect(button(page, '[data-login-give]')).toBeNull();
+    await press(page, '[data-login-resend]');
+    expect(writesOf(stand)).toEqual([
+      {
+        act: 'client_login.resend',
+        body: { clientId: CLIENT.clientId, operationId: expect.any(String) as string },
+      },
+    ]);
+    expect(loginReads(stand)).toBe(2);
+  });
+
+  it('a login in use names its contact and offers End login alone', async () => {
+    const page = await opened(standIn({ logins: [() => json(loginOf('active'))] }));
+    expect(stateOf(page)).toBe('active');
+    expect(card(page)?.textContent).toContain('Ruth Park');
+    expect(card(page)?.textContent).not.toContain(RUTH_EMAIL);
+    expect(button(page, '[data-login-end]')).not.toBeNull();
+    expect(button(page, '[data-login-resend]')).toBeNull();
+    expect(button(page, '[data-login-give]')).toBeNull();
+  });
+
+  it.each(['pending', 'active'] as const)(
+    'End login (%s) sends nothing until confirmed, Keep it sends nothing, and the confirmation ends it',
+    async (state) => {
+      const stand = standIn({ logins: [() => json(loginOf(state)), () => json(loginOf('none'))] });
+      const page = await opened(stand);
+      await press(page, '[data-login-end]');
+      expect(writesOf(stand)).toEqual([]);
+      if (state === 'active') {
+        expect(card(page)?.textContent).toContain('Anyone signed in with it is signed out');
+      }
+      await press(page, '[data-login-keep]');
+      expect(button(page, '[data-login-confirm]')).toBeNull();
+      expect(writesOf(stand)).toEqual([]);
+      await press(page, '[data-login-end]');
+      await press(page, '[data-login-confirm]');
+      expect(writesOf(stand)).toEqual([
+        {
+          act: 'client_login.revoke',
+          body: { clientId: CLIENT.clientId, operationId: expect.any(String) as string },
+        },
+      ]);
+      expect(stateOf(page)).toBe('none');
+    },
+  );
+
+  it('an archived client is given no login and no new link, and its login can still be ended', async () => {
+    const none = await opened(standIn({ logins: [() => json(loginOf('none'))], archived: true }));
+    expect(card(none)).not.toBeNull();
+    expect(button(none, '[data-login-give]')).toBeNull();
+    expect(none.find('#client-login-pick')).toBeNull();
+    const stand = standIn({ logins: [() => json(loginOf('pending'))], archived: true });
+    const pending = await opened(stand);
+    expect(button(pending, '[data-login-resend]')).toBeNull();
+    await press(pending, '[data-login-end]');
+    await press(pending, '[data-login-confirm]');
+    expect(writesOf(stand).map((write) => write.act)).toEqual(['client_login.revoke']);
+  });
+
+  it.each([
+    ['SCOPE_NOT_GRANTED', 403, []],
+    ['NOT_FOUND', 404, ['clientId']],
+  ])(
+    'a reader refused the read (%s) sees no Client login card, while the rest of the record draws',
+    async (code, status, names) => {
+      const page = await opened(standIn({ logins: [() => refused(code, names, [], status)] }));
+      expect(page.find('[data-client-record] h2')?.textContent).toBe(CLIENT.name);
+      expect(card(page)).toBeNull();
+      expect(page.text()).not.toContain('Client login');
+    },
+  );
+
+  it("a refused write shows the server's words", async () => {
+    const fix =
+      'This address already has an Ops Astro login or invitation. Give the login to a contact with a different address.';
+    const stand = standIn({
+      logins: [() => json(loginOf('none'))],
+      writes: [() => refused('LOGIN_HELD_ELSEWHERE', ['contactRecordId'], [fix])],
+    });
+    const page = await opened(stand);
+    await page.choose('#client-login-pick', RUTH);
+    await press(page, '[data-login-give]');
+    const alert = page.find('[data-client-login] [role="alert"]');
+    expect(alert?.textContent).toBe(`LOGIN_HELD_ELSEWHERE (contactRecordId). ${fix}`);
+  });
+
+  it('a write whose answer was lost is sent again with the same operation id; an answered one is not', async () => {
+    const stand = standIn({
+      logins: [() => json(loginOf('pending'))],
+      writes: ['lost', () => refused('CLIENT_ARCHIVED', ['clientId'], []), applied],
+    });
+    const page = await opened(stand);
+    await press(page, '[data-login-resend]');
+    expect(page.find('[data-client-login] [role="alert"]')).not.toBeNull();
+    await press(page, '[data-login-resend]');
+    await press(page, '[data-login-resend]');
+    const ids = writesOf(stand).map((write) => write.body['operationId']);
+    expect(ids).toHaveLength(3);
+    // The lost answer's retry carries its id; after an answer, the next press is a new intent.
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[1]);
+  });
+
+  it('once any write is answered, an End login whose answer was lost earlier is sent with a new operation id', async () => {
+    const stand = standIn({
+      logins: [() => json(loginOf('pending'))],
+      writes: ['lost', () => refused('TRANSITION_NOT_PERMITTED', ['clientId'], []), applied],
+    });
+    const page = await opened(stand);
+    await press(page, '[data-login-end]');
+    await press(page, '[data-login-confirm]');
+    await press(page, '[data-login-keep]');
+    await press(page, '[data-login-resend]');
+    await press(page, '[data-login-end]');
+    await press(page, '[data-login-confirm]');
+    const sent = writesOf(stand);
+    expect(sent.map((write) => write.act)).toEqual([
+      'client_login.revoke',
+      'client_login.resend',
+      'client_login.revoke',
+    ]);
+    // The login may have moved since the lost one: a replay of its answer would end nothing now.
+    expect(sent[2]?.body['operationId']).not.toBe(sent[0]?.body['operationId']);
+  });
+
+  it('a write whose answer was lost keeps its operation id across a failed read again of the record', async () => {
+    const stand = standIn({
+      logins: [() => json(loginOf('pending'))],
+      writes: ['lost', applied],
+      records: ['ok', 'down', 'ok'],
+    });
+    const page = await opened(stand);
+    await press(page, '[data-login-resend]');
+    // Edit then Cancel reads the record again; that read fails and the record, card and all, goes.
+    await press(page, `[aria-label="${CLIENT.name}'s record"] > button.btn--secondary`);
+    await press(page, '[data-client-edit] .btn--text');
+    expect(card(page)).toBeNull();
+    await press(page, '[data-client-record] [data-outcome="unavailable"] button');
+    await press(page, '[data-login-resend]');
+    const ids = writesOf(stand).map((write) => write.body['operationId']);
+    expect(ids).toHaveLength(2);
+    expect(ids[1]).toBe(ids[0]);
+  });
+
+  it('asks for the opened client alone, and draws no email address anywhere in the card', async () => {
+    const stand = standIn({ logins: [() => json(loginOf('none'))] });
+    const page = await opened(stand);
+    const asked = stand.sent.filter((each) => each.path.endsWith('/client_login/get'));
+    expect(asked.map((each) => each.body)).toEqual([{ clientId: CLIENT.clientId }]);
+    expect(card(page)?.textContent).not.toContain(RUTH_EMAIL);
+  });
+});
