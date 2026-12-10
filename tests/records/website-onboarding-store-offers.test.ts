@@ -59,7 +59,9 @@ describe.skipIf(serverUrl === undefined)("a client's website prefill offers", ()
     const cleared = await websiteOf(client.id, { token: person.token });
     expect(cleared['offers'] as Record<string, unknown>).not.toHaveProperty(WEB_ABN);
   });
+});
 
+describe.skipIf(serverUrl === undefined)("an archived client's website prefill offers", () => {
   it('an archived client is offered nothing, as no answer of theirs can be saved', async () => {
     const client = await freshClient('Website Prefill Archived');
     const person = await clientPerson(client.id);
