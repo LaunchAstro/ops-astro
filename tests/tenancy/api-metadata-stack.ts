@@ -11,6 +11,7 @@ import { migrate } from '../../packages/core-records/src/tenancy/migrate.ts';
 
 const PG_IMAGE = 'public.ecr.aws/supabase/postgres:17.6.1.134';
 const REST_IMAGE = 'postgrest/postgrest:v14.18';
+const PSQL = ['psql', '-X', '-U', 'supabase_admin', '-v', 'ON_ERROR_STOP=1'];
 export const API_ROLES = ['anon', 'authenticated', 'service_role'] as const;
 export type ApiRole = (typeof API_ROLES)[number];
 
@@ -31,6 +32,7 @@ const docker = (args: string[], input?: string, env: NodeJS.ProcessEnv = process
 
 export interface MetadataStack {
   readonly name: string;
+  readonly migrations: readonly string[];
   readonly sql: ReturnType<typeof postgres>;
   http(role: ApiRole, path: string, query?: string): Promise<{ status: number; body: unknown }>;
   asRole(role: ApiRole, query: string): Promise<readonly Record<string, unknown>[]>;
@@ -105,19 +107,7 @@ export async function metadataStack(): Promise<MetadataStack> {
     }
     if (!ready) throw new Error('metadata fixture: database NON-RUN, startup timed out');
     docker(
-      [
-        'exec',
-        '-i',
-        pgContainer,
-        'psql',
-        '-X',
-        '-U',
-        'supabase_admin',
-        '-d',
-        'postgres',
-        '-v',
-        'ON_ERROR_STOP=1',
-      ],
+      ['exec', '-i', pgContainer, ...PSQL, '-d', 'postgres'],
       `alter role postgres password '${password}'; create database ${name} owner postgres;\n`,
     );
     const ports = JSON.parse(
@@ -145,8 +135,9 @@ export async function metadataStack(): Promise<MetadataStack> {
       alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
     `);
     const admin = connectAsAdmin(url);
+    let migrations: readonly string[];
     try {
-      await migrate(admin, 'migrations');
+      migrations = (await migrate(admin, 'migrations')).applied;
     } finally {
       await admin.close();
     }
@@ -202,19 +193,7 @@ export async function metadataStack(): Promise<MetadataStack> {
     // The extension belongs to supabase_admin on this image. Only the fixture's
     // superuser prepares its USAGE grant; plants and all observations use postgres/API roles.
     docker(
-      [
-        'exec',
-        '-i',
-        pgContainer,
-        'psql',
-        '-X',
-        '-U',
-        'supabase_admin',
-        '-d',
-        name,
-        '-v',
-        'ON_ERROR_STOP=1',
-      ],
+      ['exec', '-i', pgContainer, ...PSQL, '-d', name],
       'grant usage on schema graphql to anon, authenticated, service_role; grant execute on function graphql.resolve(text, jsonb, text, jsonb) to anon, authenticated, service_role;\n',
     );
     docker(
@@ -270,7 +249,13 @@ export async function metadataStack(): Promise<MetadataStack> {
       });
       return { status: response.status, body: (await response.json()) as unknown };
     };
-    await waitUntil(async () => (await http('anon', '/')).status === 200);
+    await waitUntil(async () => {
+      try {
+        return (await http('anon', '/')).status === 200;
+      } catch {
+        return false;
+      }
+    });
     const asRole = (role: ApiRole, query: string) =>
       reader.begin(async (tx) => {
         await tx.unsafe(`set local role ${role}`);
@@ -281,7 +266,7 @@ export async function metadataStack(): Promise<MetadataStack> {
           throw new Error('metadata fixture: API role identity mismatch');
         return await tx.unsafe(query);
       });
-    return { name, sql: reader, http, asRole, stop };
+    return { name, migrations, sql: reader, http, asRole, stop };
   } catch (error) {
     await stop();
     throw error;

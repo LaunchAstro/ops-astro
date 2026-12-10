@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { API_ROLES, metadataStack, waitUntil } from './api-metadata-stack.ts';
 
 // Characterisation is green when the gap is reproduced. The separate refusal
-// command demands absence and must remain red until each channel has a fix.
+// command asks for marker absence; guard controls need their own refusal tests.
 const requireClosed = process.env['API_METADATA_REQUIRE_CLOSED'] === '1';
 const GRAPHQL = '{__schema{types{name fields{name args{name defaultValue}} enumValues{name}}}}';
 const includes = (body: unknown, marker: string) => JSON.stringify(body).includes(marker);
@@ -95,10 +95,16 @@ describe('API schema metadata disclosure inventory', () => {
   });
 
   it('installs the complete migration chain as a non-superuser before planting metadata', async () => {
-    const [row] = await stack.sql<{ rolsuper: boolean; extversion: string }[]>`
-      select r.rolsuper,e.extversion from pg_roles r cross join pg_extension e
+    const [row] = await stack.sql<
+      { rolsuper: boolean; extversion: string; migrations: string[] }[]
+    >`
+      select r.rolsuper,e.extversion,(select array_agg(version order by version) from ops.schema_migrations) as migrations from pg_roles r cross join pg_extension e
       where r.rolname=current_user and e.extname='pg_graphql'`;
-    expect(row).toEqual({ rolsuper: false, extversion: '1.5.11' });
+    expect(row).toEqual({
+      rolsuper: false,
+      extversion: '1.5.11',
+      migrations: stack.migrations,
+    });
   });
 
   it.each(API_ROLES)(
@@ -115,6 +121,12 @@ describe('API schema metadata disclosure inventory', () => {
       expect(rows).toMatchObject([
         { table_read: false, hidden_usage: false, schema_create: false, routine_execute: false },
       ]);
+      await expect(
+        stack.asRole(role, 'select * from metadata_probe.object_synthetic_marker'),
+      ).rejects.toMatchObject({ code: '42501' });
+      await expect(
+        stack.asRole(role, 'select metadata_probe.routine_synthetic_marker()'),
+      ).rejects.toMatchObject({ code: '42501' });
     },
   );
 
@@ -125,12 +137,6 @@ describe('API schema metadata disclosure inventory', () => {
     expect(rows).toHaveLength(1);
     expect(typeof rows[0]?.['exposed']).toBe('boolean');
     checkDisclosure(rows[0]?.['exposed'] === true, `${role} SQL ${channel}`);
-    await expect(
-      stack.asRole(role, 'select * from metadata_probe.object_synthetic_marker'),
-    ).rejects.toMatchObject({ code: '42501' });
-    await expect(
-      stack.asRole(role, 'select metadata_probe.routine_synthetic_marker()'),
-    ).rejects.toMatchObject({ code: '42501' });
   });
 
   it.each(
@@ -214,14 +220,11 @@ describe('API schema metadata disclosure inventory', () => {
           'column_synthetic_marker',
         ].map((marker) => ({ role, marker })),
       ),
-    )(
-      '$role OpenAPI publishes $marker with SELECT and no visible rows',
-      async ({ role, marker }) => {
-        const response = await stack.http(role, '/');
-        expect(response.status).toBe(200);
-        checkDisclosure(includes(response.body, marker), `${role} OpenAPI ${marker}`);
-      },
-    );
+    )('$role OpenAPI publishes $marker when the table has SELECT', async ({ role, marker }) => {
+      const response = await stack.http(role, '/');
+      expect(response.status).toBe(200);
+      checkDisclosure(includes(response.body, marker), `${role} OpenAPI ${marker}`);
+    });
     it.each(API_ROLES)(
       '%s OpenAPI does not include shared descriptions or a routine body',
       async (role) => {
