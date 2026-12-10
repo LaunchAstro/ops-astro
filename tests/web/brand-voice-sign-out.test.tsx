@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
+/* oxlint-disable require-await, max-lines-per-function -- act flushes asynchronous work; the mounted setup follows one session */
 
 import { act, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -121,5 +122,22 @@ it('with no pending answer sign-out sends session.end in the same tick', async (
     '/api/b/alpha/session/end',
     `${SESSION_PATH}/end`,
   ]);
+  await on.page.unmount();
+});
+
+it('revocation followed by a click before the next render cannot take pending writes', async () => {
+  vi.useFakeTimers();
+  const on = await open();
+  await on.page.type(BOX, 'Unsent answer');
+  const button = on.page.find('.who__menu button[role="menuitem"]') as HTMLButtonElement;
+  await act(async () => {
+    on.sessions.end({
+      address: `/portal/${CLIENT}/brand-voice/`,
+      businessKey: 'alpha',
+      code: 'AUTH_ACCESS_ENDED',
+    });
+    button.click();
+  });
+  expect(on.sent.some((call) => call.path.endsWith('/questionnaire/answer'))).toBe(false);
   await on.page.unmount();
 });
