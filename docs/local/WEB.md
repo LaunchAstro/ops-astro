@@ -1159,3 +1159,23 @@ places this build does not yet reach it.
     words are kept for a screen reader.
 
   Recorded, not fixed.
+
+## Docs page addresses
+
+Choosing a Docs page in the tab opens `/docs/?page=<id>`. Reloading or pasting
+that address opens the named page through the existing `docs.page` read.
+Choosing another page preserves any client query beside it. A Docs dock keeps
+its own page choice without changing the tab's address.
+
+Tab history tags each entry with the current business, person and session
+generation. Switching business or person opens the destination's bare path.
+Back and Forward strip the query and fragment from entries held under an older
+generation before drawing them. This rule also covers Clients' `?client=`
+choice. Old untagged history entries are cleared on traversal; an untagged
+initial link is admitted under the current session. A new fragment on the same
+page keeps its selection.
+
+Signing in after an expired session starts a new generation, even for the same
+person, so its held address also opens without a query. An in-session step-up
+keeps the generation and the page choice. These are screen reset rules. The
+server still checks the business and `docs:read` on every `docs.page` request.
