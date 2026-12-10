@@ -46,6 +46,8 @@ const OTHERS = [
   'POST /api/b/:businessKey/account/factor/verify',
   'POST /api/b/:businessKey/account/sessions/end-others',
   'POST /api/b/:businessKey/account/sessions/list',
+  // A renewable sign-in's next token, admitted by its own renewable cookie.
+  'POST /api/b/:businessKey/account/sessions/renew',
   'POST /api/b/:businessKey/account/sessions/sign-out',
   // C39-T: an invitation accepted, signed out, on its one-time link's token alone.
   'POST /api/enrol',

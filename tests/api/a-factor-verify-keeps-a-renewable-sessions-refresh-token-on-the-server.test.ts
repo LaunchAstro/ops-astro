@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// A factor verify swaps the session's refresh token at the provider. For a
+// session kept for renewal the server keeps the new one, and the verify's new
+// access token waits as pending until the page trades it for the cookie; a
+// verify on a session nobody kept keeps nothing, unless it is the code step
+// that asked to renew. No answer that leaves carries a refresh token: the
+// account verify's answer is shaped without it.
+
+import { randomUUID } from 'node:crypto';
+import { expect, it } from 'vitest';
+import { keepingRefresh } from '../../apps/api/auth/renewal-custody.ts';
+import type { FactorProvider } from '../../packages/core-commands/src/index.ts';
+import { digestOf, type VerifiedSubject } from '../../packages/core-records/src/index.ts';
+import { serverUrl } from '../acceptance/world.ts';
+import { signBearer } from '../support/sign-in.ts';
+import {
+  adopted,
+  claimsFor,
+  issueRefresh,
+  member,
+  now,
+  read,
+  renewal,
+  rowOf,
+  trade,
+  useRenewalWorld,
+  world,
+} from './renewal-world.ts';
+
+useRenewalWorld('renewald');
+
+const refused = async () =>
+  await Promise.resolve({ ok: false as const, fault: 'refused' as const });
+
+/** The provider's verify as GoTrue answers it: the presented claims at aal2, and a new refresh token. */
+function upgrading(): FactorProvider & { readonly issued: string[] } {
+  const issued: string[] = [];
+  return {
+    issued,
+    verifiedFactors: async () => await Promise.resolve({ ok: true, value: ['factor-one'] }),
+    enrol: refused,
+    remove: refused,
+    signOut: refused,
+    verify: async (accessToken) => {
+      const claims = JSON.parse(
+        Buffer.from(accessToken.split('.')[1] ?? '', 'base64url').toString('utf8'),
+      ) as Record<string, unknown>;
+      const up = {
+        ...claims,
+        iat: now(),
+        exp: now() + 3600,
+        aal: 'aal2',
+        amr: [...((claims['amr'] as unknown[]) ?? []), { method: 'totp', timestamp: now() }],
+      };
+      const refreshToken = issueRefresh(up);
+      issued.push(refreshToken);
+      return {
+        ok: true,
+        value: { accessToken: await signBearer(up), refreshToken, expiresIn: 3600 },
+      };
+    },
+  };
+}
+
+const presentedOf = (subject: string, sessionId: string, signedInAt: number): VerifiedSubject =>
+  ({
+    provider: 'supabase',
+    subject,
+    sessionId,
+    assurance: { level: 'aal1', signedInAt },
+  }) as VerifiedSubject;
+
+it.skipIf(serverUrl === undefined)(
+  'a step-up on a kept session keeps the new refresh token, and its token is pending until the page trades it',
+  async () => {
+    const session = await adopted();
+    const signedInAt = Number((session.claims['amr'] as { timestamp: number }[])[0]?.timestamp);
+    const provider = upgrading();
+    const kept = keepingRefresh(provider, {
+      database: world.db.app,
+      businessId: world.alpha,
+      presented: presentedOf(session.subject, session.sessionId, signedInAt),
+      renewal,
+      startsRenewal: false,
+    });
+    const verified = await kept.verify(session.token, 'factor-one', '123456');
+    expect(verified.ok).toBe(true);
+    const stepped = verified.ok ? verified.value.accessToken : '';
+
+    const row = await rowOf(session.sessionId);
+    expect(row?.refresh_token).toBe(provider.issued[0]);
+    expect(row?.current_digest).toBe(digestOf(session.token));
+
+    // The page trades the stepped-up token: it becomes the cookie's, renewable.
+    const traded = await trade(stepped, { renewable: true, businessKey: 'alpha' });
+    expect(traded.status, traded.text).toBe(200);
+    expect(traded.body['renewable']).toBe(true);
+    expect((await rowOf(session.sessionId))?.current_digest).toBe(digestOf(stepped));
+    expect((await read(stepped)).status).toBe(200);
+  },
+);
+
+it.skipIf(serverUrl === undefined)('a verify on a session nobody kept keeps nothing', async () => {
+  const subject = await member();
+  const sessionId = randomUUID();
+  const claims = claimsFor(subject, { sessionId });
+  const token = await signBearer({ ...claims });
+  const kept = keepingRefresh(upgrading(), {
+    database: world.db.app,
+    businessId: world.alpha,
+    presented: presentedOf(
+      subject,
+      sessionId,
+      Number((claims['amr'] as { timestamp: number }[])[0]?.timestamp),
+    ),
+    renewal,
+    startsRenewal: false,
+  });
+  expect((await kept.verify(token, 'factor-one', '123456')).ok).toBe(true);
+  expect(await rowOf(sessionId)).toBeUndefined();
+});
+
+it.skipIf(serverUrl === undefined)(
+  'the code step that asked to renew keeps the token for the trade, which adopts it with no refresh token from the page',
+  async () => {
+    const subject = await member();
+    const sessionId = randomUUID();
+    const claims = claimsFor(subject, { sessionId });
+    const token = await signBearer({ ...claims });
+    const provider = upgrading();
+    const kept = keepingRefresh(provider, {
+      database: world.db.app,
+      businessId: world.alpha,
+      presented: presentedOf(
+        subject,
+        sessionId,
+        Number((claims['amr'] as { timestamp: number }[])[0]?.timestamp),
+      ),
+      renewal,
+      startsRenewal: true,
+    });
+    const verified = await kept.verify(token, 'factor-one', '123456');
+    const stepped = verified.ok ? verified.value.accessToken : '';
+    expect(await rowOf(sessionId)).toMatchObject({
+      adopted: false,
+      refresh_token: provider.issued[0],
+    });
+
+    // A token that is not the kept one is not adopted: today's cookie.
+    const other = await trade(token, { renewable: true, businessKey: 'alpha' });
+    expect(other.body).not.toHaveProperty('renewable');
+
+    const traded = await trade(stepped, { renewable: true, businessKey: 'alpha' });
+    expect(traded.status, traded.text).toBe(200);
+    expect(traded.body['renewable']).toBe(true);
+    expect(traded.text).not.toContain(provider.issued[0] ?? 'none');
+    expect(await rowOf(sessionId)).toMatchObject({ adopted: true });
+  },
+);
