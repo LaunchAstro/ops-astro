@@ -57,7 +57,7 @@ describe('A6: the shipped runner attempts no egress', () => {
 
   it('records a dependency call home even when its failure is swallowed and the run succeeds', async () => {
     const run = await computed(async () => {
-      await fetch(CALL_HOME).catch(() => undefined);
+      await fetch(CALL_HOME).catch(() => null);
     });
     expect(run.end).toEqual({ outcome: 'success', endCode: 'COMPLETED' });
     expect(run.attempts).toEqual([`fetch ${CALL_HOME}`, `fetch ${CALL_HOME}`]);

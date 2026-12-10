@@ -13,7 +13,7 @@ it('records a swallowed fetch refusal before any packet can arrive and restores 
   const original = globalThis.fetch;
   const observed = recordEgress();
   try {
-    await fetch('http://127.0.0.1:9/collect').catch(() => undefined);
+    await fetch('http://127.0.0.1:9/collect').catch(() => null);
   } finally {
     observed.release();
   }
@@ -35,7 +35,7 @@ it('records a socket method captured before observation, a fresh resolver and a 
     });
     const resolver = new dns.promises.Resolver({ timeout: 100, tries: 1 });
     resolver.setServers(['127.0.0.1:9']);
-    await resolver.resolve4('telemetry.example.invalid').catch(() => undefined);
+    await resolver.resolve4('telemetry.example.invalid').catch(() => null);
     expect(childProcess.spawnSync(process.execPath, ['-e', 'process.exit(0)']).status).toBe(0);
   } finally {
     observed.release();
