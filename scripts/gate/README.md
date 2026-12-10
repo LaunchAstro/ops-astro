@@ -90,6 +90,23 @@ The hook uses branch selection only when the pushed scanner's
 full tip through their existing `--range` interface and create no public
 branch receipt.
 
+The JavaScript public-content history reader runs each Git read under a
+supervisor with a 30-second deadline and a 64 MiB combined stdout/stderr limit.
+`HISTORY_GIT_TIMEOUT_MS` accepts whole milliseconds from 1 to 600000;
+`HISTORY_GIT_MAX_BYTES` accepts whole bytes from 1 to 67108864. An unset value
+uses its default. Empty, malformed, zero, negative or larger values refuse the
+scan. Deadline and output-limit failures identify only a fixed Git operation,
+kill that read's owned process group, and refuse publication, including when
+Git has exited but a descendant retains its output pipes. They never fall back
+to a successful scan or write a receipt. Ordinary unavailable legacy baseline
+state still falls back to scanning full history as described above.
+
+These limits cover reads through `scripts/history-objects.mjs`, including its
+branch and pinned-baseline reads. They do not bound the hook's shell Git calls,
+index/candidate reads or other scanners. Killing the supervisor with SIGKILL
+cannot run its cleanup; a descendant that creates a separate session is outside
+its process group. The supervisor keeps its deadline if its caller exits.
+
 These rules apply to all four:
 
 - **Path rules run first, on every path, with no exclusions.** A directory the
@@ -137,7 +154,7 @@ The pre-push hook refuses a push when that happens: its message names
 `HUB_GATE_TERMS`, never the list or its path. Every machine that pushes needs
 the list; `HUSKY=0` still skips every hook, deliberately.
 
-Every scanner Git read has a 120-second limit. `HUB_GATE_GIT_TIMEOUT` sets
+Every Git read in the Python gate sweep has a 120-second limit. `HUB_GATE_GIT_TIMEOUT` sets
 another finite, positive limit in seconds. A read that exceeds it stops the
 sweep with exit 3 and names the Git operation. Its process group is stopped,
 including helpers holding output pipes after Git exits. The push is refused.
