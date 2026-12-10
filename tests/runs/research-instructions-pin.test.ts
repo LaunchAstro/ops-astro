@@ -5,9 +5,9 @@ import { researchDigest, type ResearchParts } from '../../packages/core-agent/sr
 
 const parts: ResearchParts = {
   upstream: readFileSync(
-    new URL('../../packages/core-agent/research/upstream.md', import.meta.url),
+    new URL('../../packages/core-agent/research/upstream.txt', import.meta.url),
   ),
-  prompt: readFileSync(new URL('../../packages/core-agent/research/run.md', import.meta.url)),
+  prompt: readFileSync(new URL('../../packages/core-agent/research/run.txt', import.meta.url)),
   tools: readFileSync(new URL('../../packages/core-agent/research/tools.json', import.meta.url)),
 };
 it('the pinned upstream research file is byte for byte the vendored skill', () => {

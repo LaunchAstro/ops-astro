@@ -1,8 +1,8 @@
 # Research instruction pin
 
 The reviewed release pin in `packages/core-agent/research/pin.json` covers
-three files in that directory. `upstream.md` is a byte-for-byte copy of the
-vendored `.claude/skills/research/SKILL.md`. `run.md` maps that skill onto one
+three files in that directory. `upstream.txt` is a byte-for-byte copy of the
+vendored `.claude/skills/research/SKILL.md`. `run.txt` maps that skill onto one
 run and its task. `tools.json` declares search, read and post_summary.
 
 The digest is SHA-256 over a versioned domain, then each part's name, zero

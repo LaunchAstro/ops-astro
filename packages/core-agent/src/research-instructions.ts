@@ -62,8 +62,8 @@ export function loadResearchInstructions(): ResearchInstructionResult {
     if (pin.version !== 1) return MISMATCH;
     return checkResearchInstructions(
       {
-        upstream: readFileSync(new URL('../research/upstream.md', import.meta.url)),
-        prompt: readFileSync(new URL('../research/run.md', import.meta.url)),
+        upstream: readFileSync(new URL('../research/upstream.txt', import.meta.url)),
+        prompt: readFileSync(new URL('../research/run.txt', import.meta.url)),
         tools: readFileSync(new URL('../research/tools.json', import.meta.url)),
       },
       RESEARCH_INSTRUCTION_PIN,
