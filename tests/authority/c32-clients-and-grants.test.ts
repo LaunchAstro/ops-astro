@@ -86,7 +86,7 @@ async function c32GrantChangedATeammateGivenOne(): Promise<void> {
   const listed = await listClients(tiaToken);
   expect(listed.status).toBe(200);
   expect(listed.body['clients']).toEqual([
-    { clientId: one, name: expect.stringContaining('Harbour Physio') },
+    { clientId: one, name: expect.stringContaining('Harbour Physio'), industry: null, open: 0 },
   ]);
 
   // The same grant given again is the same grant.
