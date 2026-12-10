@@ -15,6 +15,7 @@ import { mount } from '../surfaces/mount.tsx';
 function Cards(props: {
   readonly sources: readonly string[];
   readonly disabled?: boolean;
+  readonly offer?: boolean;
 }): ReactElement {
   const [answers, setAnswers] = useState<VoiceAnswers>({});
   return (
@@ -30,6 +31,16 @@ function Cards(props: {
             definition={WEBSITE_V1}
             question={question}
             answers={answers}
+            {...(props.offer
+              ? {
+                  offer: {
+                    code: question.code,
+                    value: { main: '07 5555 0101', followup: '', note: '' },
+                    text: '07 5555 0101',
+                    from: ['brand_voice' as const],
+                  },
+                }
+              : {})}
             disabled={props.disabled === true}
             failure={undefined}
             onRetry={() => undefined}
@@ -69,5 +80,15 @@ describe('website answer controls', () => {
         (control as HTMLInputElement).disabled || control.getAttribute('aria-disabled') === 'true',
       ).toBe(true);
     }
+  });
+  it('Use this fills the brand voice offer and a later edit removes its source note', async () => {
+    const page = await mount(<Cards sources={['w-facts-phone']} offer />);
+    const use = page.all('button').find((button) => button.textContent === 'Use this');
+    expect(use).toBeDefined();
+    await page.click('[data-website-offer] button');
+    expect((page.find(field('w-facts-phone')) as HTMLInputElement).value).toBe('07 5555 0101');
+    expect(page.text()).toContain('Filled from your brand voice answer.');
+    await page.type(field('w-facts-phone'), '07 5555 0102');
+    expect(page.text()).not.toContain('Filled from your brand voice answer.');
   });
 });
