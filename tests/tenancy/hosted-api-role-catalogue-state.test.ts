@@ -1,0 +1,131 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh-database.ts';
+import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
+
+const CHECK = new URL(
+  '../../migrations/20261209000000_api_roles_written_reach_check.sql',
+  import.meta.url,
+);
+const INITIAL = `delete from pg_init_privs where classoid = 'pg_class'::regclass
+  and objoid = 'pg_catalog.pg_statistic'::regclass and objsubid = 0;
+  insert into pg_init_privs (objoid, classoid, objsubid, privtype, initprivs)
+  values ('pg_catalog.pg_statistic'::regclass, 'pg_class'::regclass, 0, 'i',
+    array[format('=r/%s', current_user)::aclitem])`;
+
+// eslint-disable-next-line max-lines-per-function -- one isolated hosted database's cases
+describe.skipIf(databaseUrlFromEnvironment() === undefined)('catalogue platform state', () => {
+  let db: EmptyDatabase;
+  beforeAll(async () => {
+    db = await createHostedShapedDatabase('hosted_catalogue_state');
+  }, 240_000);
+  afterAll(async () => {
+    await db?.drop();
+  });
+
+  async function run(plant: string, check = readFileSync(CHECK, 'utf8')) {
+    await db.admin.transaction(async (execute) => {
+      await execute(plant);
+      await execute(check);
+      throw new Error('the migration ran');
+    });
+  }
+
+  it.each([
+    [
+      'current and forged initial PUBLIC grants',
+      `${INITIAL}; grant select on pg_statistic to public`,
+    ],
+    ['a forged initial grant before the live grant', INITIAL],
+    ['a PUBLIC withheld column grant', 'grant select (starelid) on pg_statistic to public'],
+    [
+      'an information-schema table grant',
+      'grant select on information_schema._pg_user_mappings to public',
+    ],
+    [
+      'an information-schema column grant',
+      'grant select (umoptions) on information_schema._pg_user_mappings to public',
+    ],
+    [
+      'a SET-only member grant',
+      `create role catalogue_member nologin;
+      grant select on pg_statistic to catalogue_member;
+      grant catalogue_member to anon with inherit false, set true`,
+    ],
+    ['large-object compatibility without any large objects', 'set local lo_compat_privileges = on'],
+    ['a future API session setting', 'alter role anon set lo_compat_privileges = on'],
+    [
+      'a future database session setting',
+      `do $$ begin execute format('alter database %I set lo_compat_privileges = on', current_database()); end $$`,
+    ],
+  ])('refuses %s', async (_, plant) => {
+    await expect(run(plant)).rejects.toThrow('unsafe catalogue platform state');
+  });
+
+  it.each(['pg_stats', 'pg_stats_ext', 'pg_stats_ext_exprs'])(
+    'refuses widened %s with privilege text retained',
+    async (view) => {
+      await expect(
+        db.admin.transaction(async (execute) => {
+          const [row] = await execute<{ definition: string }>(
+            `select pg_get_viewdef('pg_catalog.${view}'::regclass, false) as definition`,
+          );
+          if (row === undefined) throw new Error('missing statistics view');
+          await execute(
+            `create or replace view pg_catalog.${view} as ${row.definition.replace(/;\s*$/u, '')} or true`,
+          );
+          await execute(readFileSync(CHECK, 'utf8'));
+          throw new Error('the migration ran');
+        }),
+      ).rejects.toThrow('unsafe catalogue platform state');
+    },
+  );
+
+  it.each(['pg_stats', 'pg_stats_ext', 'pg_stats_ext_exprs'])(
+    'refuses a missing barrier on %s',
+    async (view) => {
+      await expect(run(`alter view pg_catalog.${view} reset (security_barrier)`)).rejects.toThrow(
+        'unsafe catalogue platform state',
+      );
+    },
+  );
+
+  it.each([
+    ['the clean migrated catalogue', 'select 1'],
+    ['narrower ordinary catalogue access', 'revoke select on pg_description from public'],
+    [
+      'an unrelated role setting',
+      `create role catalogue_private nologin; alter role catalogue_private set lo_compat_privileges = on`,
+    ],
+  ])('preserves %s', async (_, plant) => {
+    await expect(run(plant)).rejects.toThrow(/^the migration ran$/u);
+  });
+
+  it('restores the caller search path', async () => {
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute('set local search_path = public, pg_catalog');
+        await execute(readFileSync(CHECK, 'utf8'));
+        const [row] = await execute<{ path: string }>(
+          `select current_setting('search_path') as path`,
+        );
+        expect(row?.path).toBe('public, pg_catalog');
+        throw new Error('the migration ran');
+      }),
+    ).rejects.toThrow(/^the migration ran$/u);
+  });
+
+  it('does nothing without API roles', async () => {
+    const absent = `_absent_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+    const check = readFileSync(CHECK, 'utf8').replaceAll(
+      /\b(anon|authenticated|service_role)\b/gu,
+      `$1${absent}`,
+    );
+    await expect(run('grant select on pg_statistic to public', check)).rejects.toThrow(
+      /^the migration ran$/u,
+    );
+  });
+});
