@@ -10,9 +10,13 @@
 // edits" on and an archived one under the client's lock. An agent never makes
 // a client: `record.create` here makes a person or nothing. The first-client
 // gate stands in front, as for every client-data command (`agent-envelope.ts`).
+// `record.create` of a client tag adds the business's tag of that name
+// to the client checked, made first when there is none, and the link
+// commands add and remove a client tag: tags are agent-delegated as contacts
+// and services are.
 
 import type { Delegation, TenantQuery } from '../../../core-records/src/index.ts';
-import { PERSON_TYPE_KEY } from '../../../core-records/src/index.ts';
+import { CLIENT_TAG_TYPE_KEY, PERSON_TYPE_KEY } from '../../../core-records/src/index.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
 import { recordIdOperand } from './agent-operands.ts';
 import {
@@ -22,6 +26,7 @@ import {
   type ContactCaller,
 } from './contact-handlers.ts';
 import { linkEither, unlinkEither } from './service-handlers.ts';
+import { createClientTag } from './client-tag-handlers.ts';
 import { refuseNotThisClientsContact } from './contact-door.ts';
 import { refused, type HandlerOutcome, type Refused } from './outcome.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
@@ -47,11 +52,13 @@ const agentCaller = (call: AgentCall): ContactCaller => ({
   byAgent: true,
 });
 
-/** An agent makes a person, with the client they are a contact of; never a client. */
+/** An agent makes a person, with the client they are a contact of, or a client's tag; never a client. */
 const NOT_A_PERSON = refuseCommand(
   'FIELD_VALUE_INVALID',
   ['type'],
-  ['An agent makes a person, with the clientRecordId of the client they are a contact of.'],
+  [
+    'An agent makes a person, with the clientRecordId of the client they are a contact of, or a client_tag with the clientRecordId of the client it tags.',
+  ],
 );
 
 const RECORD_CREATE: ContactAgentRow = {
@@ -63,10 +70,20 @@ const RECORD_CREATE: ContactAgentRow = {
   // The client the delegation was checked on is the client written: never the body read again.
   serve: async (tx, call, _operands, _delegation, clientId) => {
     const { request } = call;
-    if (request['type'] !== PERSON_TYPE_KEY || typeof request['clientRecordId'] !== 'string') {
+    const type = request['type'];
+    if (
+      (type !== PERSON_TYPE_KEY && type !== CLIENT_TAG_TYPE_KEY) ||
+      typeof request['clientRecordId'] !== 'string'
+    ) {
       return refused(NOT_A_PERSON);
     }
     if (clientId === undefined) return refused(refuseNotFound(['clientRecordId']));
+    if (type === CLIENT_TAG_TYPE_KEY) {
+      return await createClientTag(tx, agentCaller(call), {
+        clientRecordId: clientId,
+        fields: request['fields'],
+      });
+    }
     return await createContact(tx, agentCaller(call), {
       clientRecordId: clientId,
       fields: call.request['fields'],
@@ -77,7 +94,7 @@ const RECORD_CREATE: ContactAgentRow = {
 
 type LinkWrite = typeof linkEither | typeof unlinkEither | typeof makeMainContact;
 
-/** A link command on the client record checked, once the person is its contact or the service its business's (#2646). */
+/** A link command on the client record checked, once the person is its contact or the service (#2646) or tag its business's. */
 const linkRow = (write: LinkWrite): ContactAgentRow => ({
   authority: 'record',
   subjectTask: 'record',
@@ -92,6 +109,7 @@ const linkRow = (write: LinkWrite): ContactAgentRow => ({
       recordId: clientId,
       contactRecordId: call.request['contactRecordId'],
       serviceRecordId: call.request['serviceRecordId'],
+      tagRecordId: call.request['tagRecordId'],
       role: call.request['role'],
     });
   },

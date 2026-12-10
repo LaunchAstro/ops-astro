@@ -943,6 +943,15 @@ task spine's: the migration writes it for each business that has the client
 type, and any other business gets it with the first service it makes
 (`createService`); a business that keeps no clients has none.
 
+A client tag (#2928) is a `records` row of the `agency` preset's `client_tag`
+type (origin `preset`, one `field_defs` row, `name`, in `data` with no slot),
+its name once per business in any letter case, found or made under a lock on
+the type's row. A client carries a tag by a `record_links` row of link type
+`tag` from the client's record to the tag's; removing it deletes that row. A
+business gets the type with its first client tag (`addClientTagNamed`), so
+there is no migration. Client tags are not task tags: the task tag list is the
+`tags` table (0081), and neither is read for the other.
+
 #2643 (20261208234500) adds a record's external identifiers.
 `record_external_ids` keeps an outside system's id for a record, source
 system plus source id (CS-12.30, RC-16): today only `xero`, a client's Xero

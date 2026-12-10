@@ -968,6 +968,15 @@ holds it. A teammate's ended login keeps its address. A client's services
 must be one of this business's or the write is `SERVICE_NOT_FOUND`; making a
 service (`record.create` of type `service`) is `record:write` asked of the
 whole business, never an agent's, so a grant held at one client makes none. A
+client's tags (#2928: `record.create` of type `client_tag` naming the client in
+`clientRecordId`, and `record.link` and `record.unlink` naming the tag in
+`tagRecordId`) are `record:write` asked at that client, an agent's only under a
+delegation for that client's record or a standing credential with
+`record:write`, and refused on a client with "no agent edits" on. A tag named
+by id must be one of this business's client tags or the write is
+`CLIENT_TAG_NOT_FOUND`. Adding a tag by name makes it when the business has
+none of that name, so a grant at one client can add a name to the business's
+client tag list: names only, which every teammate who reaches a client reads. A
 client's brand voice answers (#2715) are `questionnaire:write` asked at that
 client's party scope: a client person's, on their own client, issued with the
 client login (#2723) and never through Settings ▸ Access, which offers
@@ -991,7 +1000,8 @@ grants reach that client, as `client.list` does. The business's services, the
 list a client's card picks from (`service.list`, #2703), ask a live grant
 that can reach a client, as `client.list` reaches them: one over the whole
 business, or one at a live client. A grant at a task alone reads none. Names only, this business's alone, never an outside
-party's or an agent's.
+party's or an agent's. The business's client tags (`client_tag.list`, #2928)
+are read the same way.
 Pasting, changing or clearing a client's Xero ContactID
 (`record.set_external_id`, #2643) is `billing:manage`, a money key with the
 step-up, asked at that client's party scope, never an agent's: no delegation

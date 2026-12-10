@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A client's tags kept by a teammate over the real application: add a new tag by name, add an existing one by name or id, remove one; each audited against the client and read back by record.get; one tag per name whatever its case, two adds at once included; repeat-safe on operationId; a task tag, service, person, client or another business's tag is never a client tag; bad names refused; an archived client's tags do not change."
+}

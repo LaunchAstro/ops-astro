@@ -293,7 +293,7 @@ export * from './mandates/mandates.ts';
 export * from './mandates/question.ts';
 export * from './mandates/writes.ts';
 export * from './docs/index.ts';
-// A client's contacts (#2644), services (#2646), voice rules (#2714) and answers (#2715, #2716).
+// A client's contacts (#2644), services (#2646), tags, voice rules (#2714), answers (#2715, #2716).
 export * from './people/index.ts';
 export * from './services/index.ts';
 export * from './voice/index.ts';

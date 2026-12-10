@@ -40,6 +40,8 @@ const EMPTY: readonly CommandName[] = [
   'client.list',
   // #2703: the business's services, no operand.
   'service.list',
+  // The business's client tags, no operand.
+  'client_tag.list',
   'inbox.read',
   'inbox.count',
   'inbox.unattended',

@@ -4,12 +4,14 @@
 // screen opens Harbour Physio's:
 // the client type's fields in its layout, some set and some not, with the
 // history of billing email and lifecycle, and the services it takes, picked
-// from the business's own (`service.list`), and its brand voice: two answers,
+// from the business's own (`service.list`), its tags, picked from the
+// business's client tags (`client_tag.list`), and its brand voice: two answers,
 // one changed twice, and one submission (`questionnaire.get`). Every name and
 // address is made up.
 
 import type {
   ClientListResult,
+  ClientTagListResult,
   QuestionnaireGetResult,
   RecordGetResult,
   ServiceListResult,
@@ -25,6 +27,8 @@ const AT = '2026-09-24T03:00:00.000Z';
 
 const SEO = { recordId: 's-seo', name: 'SEO' };
 const WEBSITES = { recordId: 's-websites', name: 'Websites' };
+const ALLIED_HEALTH = { recordId: 't-allied-health', name: 'Allied health' };
+const RETAINER = { recordId: 't-retainer', name: 'Retainer' };
 
 const HARBOUR_RECORD: RecordGetResult = {
   ok: true,
@@ -63,6 +67,7 @@ const HARBOUR_RECORD: RecordGetResult = {
   },
   contacts: [],
   services: [SEO],
+  tags: [ALLIED_HEALTH],
   brandVoiceRecordId: null,
 };
 
@@ -133,6 +138,7 @@ export const CLIENT_READS: {
   readonly 'client.list': ClientListResult;
   readonly 'record.get': RecordGetResult;
   readonly 'service.list': ServiceListResult;
+  readonly 'client_tag.list': ClientTagListResult;
   readonly 'questionnaire.get': QuestionnaireGetResult;
 } = {
   // A team member's book: each client's industry and its open tasks beside its name.
@@ -145,5 +151,6 @@ export const CLIENT_READS: {
   },
   'record.get': HARBOUR_RECORD,
   'service.list': { ok: true, services: [SEO, WEBSITES] },
+  'client_tag.list': { ok: true, tags: [ALLIED_HEALTH, RETAINER] },
   'questionnaire.get': HARBOUR_VOICE,
 };

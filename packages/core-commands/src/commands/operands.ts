@@ -116,22 +116,31 @@ export function parseRequest(
 
 /**
  * #2646: `record.link` and `record.unlink` take a person (`contactRecordId`)
- * or a service (`serviceRecordId`), so the row marks both optional. One of
- * the two is still required: a body naming neither, or both, is refused here
- * with the other identifiers, before the client is looked up, as a missing
- * required identifier is (`contact-door.ts` keeps the same check).
+ * or a service (`serviceRecordId`), and a client tag
+ * (`tagRecordId`), so the row marks all three optional. Exactly one is still
+ * required: a body naming none, or more than one, is refused here with the
+ * other identifiers, before the client is looked up, as a missing required
+ * identifier is (`contact-door.ts` keeps the same check).
  */
 const ONE_LINK_TARGET_OF: ReadonlySet<string> = new Set(['record.link', 'record.unlink']);
 
+/** The fields a link command names its one target in. */
+export const LINK_TARGETS = ['contactRecordId', 'serviceRecordId', 'tagRecordId'] as const;
+
 export const ONE_LINK_TARGET: CommandRefusal = refuseCommand(
   'FIELD_VALUE_INVALID',
-  ['contactRecordId', 'serviceRecordId'],
-  ['Send contactRecordId for a contact or serviceRecordId for a service: one of them.'],
+  [...LINK_TARGETS],
+  [
+    'Send contactRecordId for a contact, serviceRecordId for a service or tagRecordId for a tag: one of them.',
+  ],
 );
 
+/** Whether a link command's body names other than exactly one target. */
+export const notOneLinkTarget = (body: Readonly<Record<string, unknown>>): boolean =>
+  LINK_TARGETS.filter((name) => body[name] !== undefined).length !== 1;
+
 function namesNeitherOrBoth(request: UncheckedRequest, name: string): boolean {
-  if (!ONE_LINK_TARGET_OF.has(name)) return false;
-  return (request['contactRecordId'] === undefined) === (request['serviceRecordId'] === undefined);
+  return ONE_LINK_TARGET_OF.has(name) && notOneLinkTarget(request);
 }
 
 function mistyped(declaration: CommandDeclaration, names: readonly string[]): CommandRefusal {
