@@ -24,7 +24,7 @@ function cleanOwnedPids(t, pidFile) {
   });
 }
 
-function fault(t, root, mode) {
+function fault(t, root, mode, baseline) {
   const bin = join(root, 'fault-bin');
   mkdirSync(bin);
   const pidFile = join(root, 'owned-pids');
@@ -34,7 +34,7 @@ function fault(t, root, mode) {
 import { spawn } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 const args = process.argv.slice(2);
-if (args[0] === '--no-replace-objects' && (${JSON.stringify(mode)} === 'legacy-baseline' ? args.includes('refs/remotes/origin/main^{commit}') : ${JSON.stringify(mode)}.startsWith('baseline') ? args.includes('cat-file') && args.includes('-t') : args.includes('--is-shallow-repository'))) {
+if (args[0] === '--no-replace-objects' && (${JSON.stringify(mode)} === 'legacy-baseline' ? args.includes('refs/remotes/origin/main^{commit}') : ${JSON.stringify(mode)}.startsWith('baseline') ? args.includes('cat-file') && args.includes('-t') && args.at(-1) === ${JSON.stringify(baseline ?? null)} : args.includes('--is-shallow-repository'))) {
   appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n');
   if (${JSON.stringify(mode)} === 'baseline-failed') { process.stderr.write(${JSON.stringify(sentinel)}); process.exit(1); }
   if (${JSON.stringify(mode)} === 'pipes') {
@@ -197,7 +197,9 @@ test('a real local push with a public history timeout publishes no ref or receip
 for (const mode of ['baseline-blocked', 'baseline-failed']) {
   test(`a ${mode} pinned baseline refuses the public checker`, (t) => {
     const f = firstPushFixture(t, { hooked: false });
-    const { env } = fault(t, f.scratch, mode);
+    const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
+    assert.notEqual(tip, f.base, 'the endpoint and pinned baseline must be distinct');
+    const { env, pidFile } = fault(t, f.scratch, mode, f.base);
     const checker = pathToFileURL(join(source, 'scripts/public-content-check.mjs')).href;
     const result = spawnSync(
       process.execPath,
@@ -214,6 +216,7 @@ for (const mode of ['baseline-blocked', 'baseline-failed']) {
     );
     assert.equal(result.error, undefined);
     assert.equal(result.status, 1);
+    assert.ok(existsSync(pidFile), 'the pinned-baseline read must have started');
     assert.equal(
       result.stderr.trim(),
       `history Git cat-file ${mode === 'baseline-blocked' ? 'timed out' : 'failed'}`,
