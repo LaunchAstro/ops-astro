@@ -36,6 +36,9 @@ try {
   );
   if (signs.length > 0) {
     console.error(`db-admit: REFUSED, not provably made-up data: ${signs.join('; ')}.`);
+    console.error(
+      'db-admit: after an extra or interrupted local sign-in, rebuild the local database',
+    );
     console.error('db-admit: a person confirms a new database once: LOCAL_SEED_MADE_UP=confirm');
     process.exitCode = 1;
   } else {
