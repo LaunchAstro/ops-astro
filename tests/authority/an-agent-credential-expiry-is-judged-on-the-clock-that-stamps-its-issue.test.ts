@@ -100,6 +100,6 @@ const insertLiving = async (issuer: Issuer, lives: string): Promise<void> => {
 it('the database refuses a credential row that lives past 90 days of its issue', async () => {
   const issuer = await issuerIn(world);
   await insertLiving(issuer, '90 days');
-  await expect(insertLiving(issuer, '90 days 1 second')).rejects.toThrow(/90 days/u);
+  await expect(insertLiving(issuer, '90 days 1 millisecond')).rejects.toThrow(/90 days/u);
   expect(await credentialsOf(world, issuer)).toHaveLength(1);
 }, 60_000);
