@@ -196,7 +196,8 @@ const settled = async (run: () => Promise<unknown>): Promise<string> => {
   }
 };
 
-for (const [what, filing] of [
+/** The two filings into a folder: a page, and a folder under it. */
+const FILINGS = [
   [
     'a page',
     (folderId: string) => ({
@@ -210,48 +211,48 @@ for (const [what, filing] of [
     'a folder',
     (folderId: string) => ({ command: 'docs.create_folder', parentId: folderId, name: 'Drafts' }),
   ],
-] as const) {
-  it.skipIf(serverUrl === undefined)(
-    `${what} filed into a client's folder while the owner removes the client is filed, then taken with it`,
-    async () => {
-      const clientId = await clientNamed('Kurrajong Dental');
-      const clientFolder = await folderOf({ clientId });
-      const observer = ownerConnection();
-      let removal: Promise<string> = Promise.resolve('never sent');
-      try {
-        const filed = await settled(
-          async () =>
-            await heldAt(
-              world.db.appUrl,
-              FOLDER_STATEMENT,
-              async (database) =>
-                await executeCommand(database, world.business, decider.presented, 'api', {
-                  ...filing(clientFolder),
-                  operationId: randomUUID(),
-                } as never),
-              async () => {
-                // The removal goes on its way: it ends, or it waits on the filing.
-                removal = remove(clientId).then(
-                  () => 'removed',
-                  (error: unknown) =>
-                    `threw ${String((error as { readonly code?: string }).code ?? error)}`,
-                );
-                await Promise.race([removal, untilOneWaits(observer)]);
-              },
-            ),
-        );
-        expect(filed).toBe('not-a-refusal');
-        expect(await removal).toBe('removed');
-      } finally {
-        await observer.close();
-      }
-      const left = await world.db.admin.execute(
-        `select id from public.docs_folders where business_id = $1 and (id = $2 or parent_id = $2)
-         union all
-         select id from public.docs_pages where business_id = $1 and folder_id = $2`,
-        [world.business, clientFolder],
+] as const;
+
+it.skipIf(serverUrl === undefined).each(FILINGS)(
+  "%s filed into a client's folder while the owner removes the client is filed, then taken with it",
+  async (_what, filing) => {
+    const clientId = await clientNamed('Kurrajong Dental');
+    const clientFolder = await folderOf({ clientId });
+    const observer = ownerConnection();
+    let removal: Promise<string> = Promise.resolve('never sent');
+    try {
+      const filed = await settled(
+        async () =>
+          await heldAt(
+            world.db.appUrl,
+            FOLDER_STATEMENT,
+            async (database) =>
+              await executeCommand(database, world.business, decider.presented, 'api', {
+                ...filing(clientFolder),
+                operationId: randomUUID(),
+              } as never),
+            async () => {
+              // The removal goes on its way: it ends, or it waits on the filing.
+              removal = remove(clientId).then(
+                () => 'removed',
+                (error: unknown) =>
+                  `threw ${String((error as { readonly code?: string }).code ?? error)}`,
+              );
+              await Promise.race([removal, untilOneWaits(observer)]);
+            },
+          ),
       );
-      expect(left).toEqual([]);
-    },
-  );
-}
+      expect(filed).toBe('not-a-refusal');
+      expect(await removal).toBe('removed');
+    } finally {
+      await observer.close();
+    }
+    const left = await world.db.admin.execute(
+      `select id from public.docs_folders where business_id = $1 and (id = $2 or parent_id = $2)
+       union all
+       select id from public.docs_pages where business_id = $1 and folder_id = $2`,
+      [world.business, clientFolder],
+    );
+    expect(left).toEqual([]);
+  },
+);
