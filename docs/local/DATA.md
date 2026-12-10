@@ -843,6 +843,9 @@ an alert kept already is not written twice; the send that deletes the
 #1435): each forwarder pass deletes older rows, judging age by
 `clock_timestamp()` after it holds the forwarder lock (20261114112100). The
 forwarder may insert the kind column, select `at` and delete, nothing else.
+A row policy limits its deletes to rows older than ninety days by
+`clock_timestamp()`, even with no age filter in the request
+(20261210114810). The table owner retains migration and administration access.
 The application group may select `kind` and `at` only, and
 changes nothing; it still holds nothing on `ops.api_alerts`. The table belongs
 to no business, so the operations view reads it only for the business that
