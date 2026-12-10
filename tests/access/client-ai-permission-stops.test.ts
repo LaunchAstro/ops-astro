@@ -2,6 +2,9 @@
 
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { GATE_ITEMS } from '../../packages/core-commands/src/index.ts';
+import { gateRecordBody } from '../acceptance/role-case-gate-bodies.ts';
+import { grantTo } from '../commands/fixture.ts';
 import { asLogin } from './c39-c-world.ts';
 import {
   assessCloudProviders,
@@ -49,6 +52,9 @@ async function healthRefusal(): Promise<void> {
 
 async function archivedWithdrawal(): Promise<void> {
   const at = await clientWithLogin();
+  await w.db.app.withBusiness(at.business, async (tx) => {
+    await grantTo(tx, c.admin, 'manage', undefined, false, 'record');
+  });
   await assessCloudProviders();
   expect(codeOf(await choose(at, true))).toBe('applied');
   expect(
@@ -69,26 +75,38 @@ async function archivedWithdrawal(): Promise<void> {
   });
 }
 
+async function shutGate(): Promise<void> {
+  const items = GATE_ITEMS.map((item) => gateRecordBody(item));
+  await w.db.admin.execute('update ops.installation set operator_business_id = $1', [w.alpha]);
+  await w.db.admin.execute(
+    `insert into ops.gate_items (item, evidence, statement)
+     select * from unnest($1::text[], $2::text[], $3::text[]) on conflict (item) do nothing`,
+    [
+      items.map((one) => one['item']),
+      items.map((one) => one['evidence']),
+      items.map((one) => one['statement'] ?? null),
+    ],
+  );
+  await w.db.admin.execute("update ops.installation set mode = 'real'");
+  await w.db.admin.execute("delete from ops.gate_items where item = 'phone-alerts'");
+}
+
 async function shutGateWithdrawal(): Promise<void> {
   const at = await clientWithLogin();
   await assessCloudProviders();
   expect(codeOf(await choose(at, true))).toBe('applied');
-  await w.db.admin.execute("update ops.installation set mode = 'real'");
-  try {
-    const operationId = randomUUID();
-    expect(codeOf(await choose(at, true))).toBe('GATE_SHUT');
-    expect(codeOf(await choose(at, false, { operationId }))).toBe('applied');
-    expect(codeOf(await choose(at, false, { operationId }))).toBe('applied');
-    expect(codeOf(await choose(at, true))).toBe('GATE_SHUT');
-    expect(await permission(at, at.login)).toMatchObject({
-      permission: {
-        modelEgress: false,
-        providers: [],
-      },
-    });
-  } finally {
-    await w.db.admin.execute("update ops.installation set mode = 'made-up'");
-  }
+  await shutGate();
+  const operationId = randomUUID();
+  expect(codeOf(await choose(at, true))).toBe('GATE_SHUT');
+  expect(codeOf(await choose(at, false, { operationId }))).toBe('applied');
+  expect(codeOf(await choose(at, false, { operationId }))).toBe('applied');
+  expect(codeOf(await choose(at, true))).toBe('GATE_SHUT');
+  expect(await permission(at, at.login)).toMatchObject({
+    permission: {
+      modelEgress: false,
+      providers: [],
+    },
+  });
 }
 
 describe.skipIf(noDatabase)('AI permission stopping conditions', () => {
