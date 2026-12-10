@@ -85,13 +85,12 @@ function cleanNode(node: Node, target: Document, depth: number): Node[] {
   if (DROP.has(source.tagName)) return [];
   const children = [...source.childNodes].flatMap((child) => cleanNode(child, target, depth + 1));
   let tag = source.tagName;
+  const weight = source.style.getPropertyValue('font-weight');
   if (/^H[1-6]$/u.test(tag)) {
     const ownLevel = Number(source.dataset['richTextLevel']);
     tag = `H${ownLevel >= 1 && ownLevel <= 3 ? ownLevel : Math.min(3, Number(tag.slice(1)))}`;
   }
-  if (tag === 'B')
-    tag =
-      source.style.fontWeight === 'normal' || source.style.fontWeight === '400' ? 'SPAN' : 'STRONG';
+  if (tag === 'B') tag = weight === 'normal' || weight === '400' ? 'SPAN' : 'STRONG';
   if (tag === 'I') tag = 'EM';
   if (tag === 'DIV' || tag === 'SECTION' || tag === 'ARTICLE') tag = 'P';
   if (tag === 'A' && !allowedHref(source.getAttribute('href') ?? '', 'team')) tag = 'SPAN';
@@ -106,9 +105,7 @@ function cleanNode(node: Node, target: Document, depth: number): Node[] {
   }
   const styles = source.style;
   const marks = [
-    ...(tag !== 'STRONG' && (styles.fontWeight === 'bold' || Number(styles.fontWeight) >= 600)
-      ? ['strong']
-      : []),
+    ...(tag !== 'STRONG' && (weight === 'bold' || Number(weight) >= 600) ? ['strong'] : []),
     ...(tag !== 'EM' && styles.fontStyle === 'italic' ? ['em'] : []),
     ...(tag !== 'U' && /underline/u.test(styles.textDecoration + styles.textDecorationLine)
       ? ['u']
