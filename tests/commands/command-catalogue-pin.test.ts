@@ -534,6 +534,9 @@ vi.mock('../../packages/core-commands/src/commands/media-commands.ts', async (or
   completeUpload: recorder('completeUpload'),
   abandonUpload: recorder('abandonUpload'),
 }));
+vi.mock('../../packages/core-commands/src/commands/media-store-readback.ts', () => ({
+  storeReadBack: recorder('storeReadBack'),
+}));
 vi.mock('../../packages/core-commands/src/commands/review-decide.ts', async (original) => ({
   ...(await original<object>()),
   decideReview: recorder('decideReview'),
@@ -711,6 +714,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'review.propose_change': ['commentId'],
   'review.record_astra_review': ['reviewId'],
   'map.chart': [],
+  'media.store_read_back': [],
   'media.upload_abandon': ['assetId'],
   'media.upload_complete': ['assetId'],
   'media.upload_parts': ['assetId'],
@@ -883,6 +887,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'map.frontier',
   'map.list',
   'map.view',
+  'media.store_read_back',
   'media.upload_abandon',
   'media.upload_complete',
   'media.upload_parts',
@@ -1414,6 +1419,7 @@ const REQUESTS: readonly CommandRequest[] = [
     codec: 'avc1',
     digest: 'd',
   },
+  { command: 'media.store_read_back', operationId: 'op', hint: 'oc' },
   { command: 'media.upload_parts', operationId: 'op', assetId: 'a', want: 1 },
   { command: 'media.upload_complete', operationId: 'op', assetId: 'a' },
   { command: 'media.upload_abandon', operationId: 'op', assetId: 'a' },
@@ -1665,6 +1671,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'review.capture_land': ['landCaptureAsPerson', 'request'],
   'review.carry_pins': ['carryPinsAsPerson', 'request'],
   'review.pin_comment': ['pinComment', 'request'],
+  'media.store_read_back': ['storeReadBack', 'request'],
   'media.upload_start': ['startUpload', 'request'],
   'media.upload_parts': ['uploadParts', 'request'],
   'media.upload_complete': ['completeUpload', 'request'],

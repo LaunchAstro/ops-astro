@@ -4,6 +4,8 @@
 // workspace's (C35, C57), the media uploads' (#2123) and Docs' (#2493), each in its own file,
 // and a side-chat thread's archive (#2209 C), the owner's alone.
 
+import { storeReadBack } from './media-store-readback.ts';
+import { mediaDeadline } from './media-deadline.ts';
 import type { Handler } from './handler-types.ts';
 import { REVIEW_HANDLERS } from './handlers-review.ts';
 import { DOCS_HANDLERS } from './handlers-docs.ts';
@@ -14,13 +16,18 @@ import { abandonUpload, completeUpload, startUpload, uploadParts } from './media
 const MEDIA_HANDLERS: {
   readonly [
     K in
-      'media.upload_start' | 'media.upload_parts' | 'media.upload_complete' | 'media.upload_abandon'
+      | 'media.store_read_back'
+      | 'media.upload_start'
+      | 'media.upload_parts'
+      | 'media.upload_complete'
+      | 'media.upload_abandon'
   ]: Handler<K>;
 } = {
-  'media.upload_start': startUpload,
-  'media.upload_parts': uploadParts,
-  'media.upload_complete': completeUpload,
-  'media.upload_abandon': abandonUpload,
+  'media.store_read_back': mediaDeadline(storeReadBack),
+  'media.upload_start': mediaDeadline(startUpload),
+  'media.upload_parts': mediaDeadline(uploadParts),
+  'media.upload_complete': mediaDeadline(completeUpload),
+  'media.upload_abandon': mediaDeadline(abandonUpload),
 };
 
 const CONVERSATION_ARCHIVE_HANDLERS: {

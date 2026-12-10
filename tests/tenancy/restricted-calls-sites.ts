@@ -18,6 +18,7 @@ export const SITE_GROUPS: readonly (readonly [string, string])[] = [
   // C35 (20261028140000): a review, its revisions and its asked captures are written, never
   // removed; a review moves only its count, and a capture (20261028142500) its claim and land,
   // by column.
+  ['si', 'media_store_install'],
   ['si', 'reviews'],
   ['si', 'review_revisions'],
   ['si', 'review_captures'],
@@ -51,6 +52,11 @@ export const SITE_EXECUTES: readonly string[] = ['public.party_site_under_correc
  * lock it, and its trigger refuses every update.
  */
 export const SITE_UPDATES = [
+  {
+    table: 'public.media_store_install',
+    from: '20261210100819',
+    columns: ['bucket', 'hint', 'reported_location', 'abort_incomplete_days', 'read_at'],
+  },
   {
     table: 'public.party_sites',
     from: '20261013051839',

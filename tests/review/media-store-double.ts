@@ -60,8 +60,8 @@ interface Upload {
 }
 
 export class MediaStoreDouble implements ObjectTransfers {
-  async readBack(): Promise<{ bucket: string; location: string; abortDays: number }> {
-    return { bucket: DOUBLE_CREDENTIAL.bucket, location: 'oc', abortDays: 7 };
+  readBack(): Promise<{ bucket: string; location: string; abortDays: number }> {
+    return Promise.resolve({ bucket: DOUBLE_CREDENTIAL.bucket, location: 'oc', abortDays: 7 });
   }
   /** Completed objects by key. */
   readonly objects: Map<string, Uint8Array> = new Map();

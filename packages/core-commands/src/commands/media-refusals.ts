@@ -26,6 +26,7 @@ const WORDS: { readonly [C in Code]: readonly [fix: string, name?: string] } = {
   UPLOAD_MISMATCH: [
     'The stored file is not the one declared. Abandon this upload and start again.',
   ],
+  UPLOAD_UNVERIFIED: ['The stored file has no verified checksum. No version was recorded.'],
   UPLOAD_GONE: ['The store no longer has this upload. Abandon it and start again.'],
   STORE_REFUSED: ['The media store did not answer; nothing was recorded. Send it again.'],
   STORE_ANSWER_REFUSED: [
