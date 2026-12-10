@@ -74,7 +74,7 @@ describe.skipIf(serverUrl === undefined)('Docs business authority at the last wa
         call.command === 'docs.page'
           ? { pageId }
           : call.command === 'docs.create_folder'
-            ? { name: MARK }
+            ? { name: `${MARK}-${randomUUID()}` }
             : call.command === 'docs.create_page'
               ? { folderId, title: MARK, body: MARK }
               : call.command === 'docs.update_page'

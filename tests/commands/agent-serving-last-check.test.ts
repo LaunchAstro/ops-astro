@@ -53,7 +53,46 @@ describe.skipIf(serverUrl === undefined)('serving lease rows after the identity 
     for (const call of CALLS) {
       it(`${call.command} whose lease expires during its ${held.name} wait rolls its work back`, async () => {
         const person = await world.decider(`${call.command} ${held.name}`);
-        const picked = await world.pickUp(person, `${call.command} ${held.name}`);
+        let picked = await world.pickUp(person, `${call.command} ${held.name}`);
+        if (call.command === 'task.dispatch') {
+          const handed = await world.asAgent(
+            {
+              command: 'task.handback',
+              operationId: randomUUID(),
+              leaseId: picked.detail['leaseId'],
+              fence: picked.detail['fence'],
+              outcome: 'completed',
+              successor: {
+                purpose: `effect_${randomUUID().slice(0, 8)}`,
+                maximumMinor: 3000,
+                currency: 'AUD',
+                payload: { change: 'reviewed team comment' },
+                step: { kind: 'synthetic_comment', payload: {} },
+              },
+            },
+            picked.credential,
+          );
+          if (!('detail' in handed)) throw new Error(`handback refused ${codeOf(handed)}`);
+          const approval = await world.asPerson(person, {
+            command: 'task.decide',
+            operationId: randomUUID(),
+            gateId: handed.detail['successorGateId'],
+            versionId: handed.detail['successorVersionId'],
+            decision: 'approve',
+            note: 'launch the reviewed comment',
+          });
+          const effect = await world.asAgent({
+            command: 'task.pickup',
+            operationId: randomUUID(),
+            reservationId: idOf(approval, 'reservationId'),
+          });
+          if (!('detail' in effect)) throw new Error(`effect pickup refused ${codeOf(effect)}`);
+          picked = {
+            ...picked,
+            detail: { ...effect.detail },
+            credential: String(effect.detail['credential']),
+          };
+        }
         const leaseId = String(picked.detail['leaseId']);
         const before = await state();
         const deadline = await instantOf(
@@ -82,14 +121,15 @@ describe.skipIf(serverUrl === undefined)('serving lease rows after the identity 
           );
           expect(waiter?.query).toContain(held.statement);
           expect(waiter?.query).toContain('for share');
-          // A heartbeat wrote a new expiry inside the uncommitted call; its one-second renewal
-          // is shorter than this original deadline, so both have passed when the hold is freed.
+          // A heartbeat keeps the later lease expiry and moves its delegation to that clock.
           await waitPast(world.db, deadline);
         } finally {
           await hold.letGo();
           answer = await pending;
         }
-        expect(codeOf(answer)).toBe('LEASE_EXPIRED');
+        expect(codeOf(answer)).toBe(
+          call.command === 'task.heartbeat' ? 'DELEGATION_NOT_LIVE' : 'LEASE_EXPIRED',
+        );
         expect(await state()).toEqual(before);
         expect(await world.auditFor(operationId)).not.toContainEqual({
           outcome: 'applied',
@@ -119,7 +159,7 @@ describe.skipIf(serverUrl === undefined)('serving lease rows after the identity 
         command: 'task.propose',
         operationId: randomUUID(),
         recordId: taskId,
-        expectedRevision: task?.revision,
+        expectedRevision: Number(task?.revision),
         purpose: `pickup_${randomUUID().slice(0, 8)}`,
         maximumMinor: 3000,
         currency: 'AUD',
@@ -160,7 +200,9 @@ describe.skipIf(serverUrl === undefined)('serving lease rows after the identity 
         await hold.letGo();
         answer = await pending;
       }
-      expect(codeOf(answer)).toBe(expires === 'lease' ? 'LEASE_EXPIRED' : 'SCOPE_NOT_GRANTED');
+      expect(codeOf(answer)).toBe(
+        expires === 'lease' ? 'DELEGATION_NOT_LIVE' : 'DELEGATION_NARROWED',
+      );
       expect(await state()).toEqual(before);
       expect(await world.auditFor(operationId)).not.toContainEqual({
         outcome: 'applied',
