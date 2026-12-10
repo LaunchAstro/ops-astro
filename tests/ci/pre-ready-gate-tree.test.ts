@@ -73,6 +73,7 @@ beforeAll(() => {
   execFileSync('git', ['clone', '-q', '--shared', '--no-checkout', root, tree]);
   git('checkout', '-q', '--detach', head);
   git('branch', '-f', 'main', head);
+  git('update-ref', 'refs/remotes/origin/main', head);
   // The gate fetches main. Keep its remote and all planted refs inside this clone.
   git('remote', 'set-url', 'origin', tree);
   symlinkSync(join(root, 'node_modules'), join(tree, 'node_modules'));
