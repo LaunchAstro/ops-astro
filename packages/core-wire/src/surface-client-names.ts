@@ -25,6 +25,7 @@ export type ClientCommandName =
   | 'record.link'
   | 'record.unlink'
   | 'record.set_main_contact'
+  | 'client.board'
   | 'service.list'
   | 'client_tag.list'
   | 'client_tag.rename'

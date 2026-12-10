@@ -25,6 +25,7 @@ const PINNED_IDENTIFIERS = {
   'automation.registry': [],
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
+  'client.board': [],
   'client.list': [],
   'client_login.get': ['clientId'],
   'client_tag.list': [],
@@ -224,6 +225,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'access.read': BODIES.map(() => null),
   'operations.read': BODIES.map(() => null),
   'privacy.draft_breach_notices': BODIES.map(() => INCIDENT_ID),
+  'client.board': BODIES.map(() => null),
   'client.list': BODIES.map(() => null),
   // #2642, #2715: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
