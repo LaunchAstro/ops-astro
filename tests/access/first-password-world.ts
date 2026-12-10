@@ -184,7 +184,7 @@ export const heardFor = (address: string, from: number): readonly string[] =>
     .filter((body) => body.includes(address));
 
 /** The link a first-password mail carries, and its token. */
-export function passwordLinkIn(body: string | undefined): { link: string; token: string } {
+export function mailedLinkIn(body: string | undefined): { link: string; token: string } {
   const text = String((JSON.parse(body ?? '{}') as Record<string, unknown>)['text']);
   const link = /https:\/\/\S+/u.exec(text)?.[0] ?? '';
   const prefix = `${MAIL.appOrigin}/password/#`;

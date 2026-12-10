@@ -75,7 +75,9 @@ describe('the password-set route switch', () => {
       base: '',
     });
   });
+});
 
+describe('the password-set route switch, refused', () => {
   it('stops the server naming the setting, never a value, for any other value or a missing file', () => {
     for (const settings of [
       { [PASSWORD_SET_SETTING]: 'yes' },

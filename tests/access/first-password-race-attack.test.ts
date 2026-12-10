@@ -52,7 +52,7 @@ import {
   maker,
   MAIL,
   pass,
-  passwordLinkIn,
+  mailedLinkIn,
   sha256,
   teamAccepted,
   timing,
@@ -389,7 +389,7 @@ describe.skipIf(noDatabase)('attacks on the first-password link under concurrenc
       expect(await passing).toStrictEqual({ ok: true, emails: 1 });
       expect(await spending).toStrictEqual({ status: 401, body: { code: 'RESET_LINK_INVALID' } });
     });
-    const { token } = passwordLinkIn(heardFor(team.address, from)[0]);
+    const { token } = mailedLinkIn(heardFor(team.address, from)[0]);
     expect(await setWith(token)).toStrictEqual({ status: 200, body: { passwordSet: true } });
   });
 
@@ -454,7 +454,7 @@ describe.skipIf(noDatabase)('attacks on the first-password link under concurrenc
       expect(await passThrough(unit, worker, custody)).toStrictEqual({ ok: true, emails: 1 });
     });
     expect(await revoking).toBe('applied');
-    const { token } = passwordLinkIn(heardFor(client.address, from)[0]);
+    const { token } = mailedLinkIn(heardFor(client.address, from)[0]);
     expect(await setWith(token)).toStrictEqual({
       status: 401,
       body: { code: 'RESET_LINK_INVALID' },
@@ -468,7 +468,7 @@ describe.skipIf(noDatabase)('attacks on the first-password link under concurrenc
     await made(client);
     const from = w.provider.received.length;
     expect(await pass(worker)).toStrictEqual({ ok: true, emails: 1 });
-    const { token } = passwordLinkIn(heardFor(client.address, from)[0]);
+    const { token } = mailedLinkIn(heardFor(client.address, from)[0]);
     // The access lock held exclusive, as a revoke's door holds it, so the spend queues behind it.
     const door = await holding(w.alpha, 'select pg_advisory_xact_lock(hashtextextended($1, 0))', [
       `access:${w.alpha}`,
@@ -495,7 +495,7 @@ describe.skipIf(noDatabase)('attacks on the first-password link under concurrenc
     await made(client);
     const from = w.provider.received.length;
     expect(await pass(worker)).toStrictEqual({ ok: true, emails: 1 });
-    const { token } = passwordLinkIn(heardFor(client.address, from)[0]);
+    const { token } = mailedLinkIn(heardFor(client.address, from)[0]);
     expect(await revoked(client)).toBe('applied');
     expect(await setWith(token)).toStrictEqual({
       status: 401,

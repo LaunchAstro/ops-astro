@@ -17,7 +17,7 @@ import {
   heardFor,
   made,
   pass,
-  passwordLinkIn,
+  mailedLinkIn,
   teamAccepted,
   timing,
   tokensOf,
@@ -89,7 +89,7 @@ describe.skipIf(noDatabase)('a first-password mail that never left', () => {
     expect(await pass(worker)).toStrictEqual({ ok: true, emails: 1 });
     expect(await tokensOf(team)).toMatchObject([{ spent: true }, { spent: false }]);
     expect(await live(team)).toBe(1);
-    const { token } = passwordLinkIn(heardFor(team.address, from)[0]);
+    const { token } = mailedLinkIn(heardFor(team.address, from)[0]);
     expect(await setWith(token)).toStrictEqual({ status: 200, body: { passwordSet: true } });
     expect(await pass(worker)).toStrictEqual({ ok: true, emails: 0 });
   });

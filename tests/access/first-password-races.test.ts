@@ -42,7 +42,7 @@ import {
   made,
   maker,
   pass,
-  passwordLinkIn,
+  mailedLinkIn,
   teamAccepted,
   timing,
   tokensOf,
@@ -118,7 +118,7 @@ async function mailedTeammate(worker: string): Promise<{ team: Accepted; token: 
   await made(team);
   const from = w.provider.received.length;
   expect(await pass(worker)).toStrictEqual({ ok: true, emails: 1 });
-  return { team, token: passwordLinkIn(heardFor(team.address, from)[0]).token };
+  return { team, token: mailedLinkIn(heardFor(team.address, from)[0]).token };
 }
 
 const ended = async (team: Accepted): Promise<string> =>
@@ -244,7 +244,7 @@ describe.skipIf(noDatabase)('the first-password link under concurrency', () => {
       await unit.close();
     }
     expect(await ending).toBe('applied');
-    const { token } = passwordLinkIn(heardFor(team.address, from)[0]);
+    const { token } = mailedLinkIn(heardFor(team.address, from)[0]);
     expect(await setWith(token)).toStrictEqual({
       status: 401,
       body: { code: 'RESET_LINK_INVALID' },

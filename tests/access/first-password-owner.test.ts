@@ -32,7 +32,7 @@ import {
   clientAccepted,
   heardFor,
   pass,
-  passwordLinkIn,
+  mailedLinkIn,
   teamAccepted,
   workerOf,
   type Accepted,
@@ -118,7 +118,7 @@ async function walk(accepted: Accepted, worker: string) {
   expect(await pass(worker, accepted.business)).toMatchObject({ ok: true });
   const mails = heardFor(accepted.address, from);
   expect(mails).toHaveLength(1);
-  const { token } = passwordLinkIn(mails[0]);
+  const { token } = mailedLinkIn(mails[0]);
   const served = api();
   const set = await call(served, PASSWORD_SET_PATH, { token, password: PASSWORD }, {});
   expect(set.status, set.code).toBe(200);

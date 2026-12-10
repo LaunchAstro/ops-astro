@@ -16,7 +16,7 @@ import {
   heardFor,
   made,
   pass,
-  passwordLinkIn,
+  mailedLinkIn,
   teamAccepted,
   tokensOf,
   workerOf,
@@ -34,7 +34,7 @@ async function mailed(accepted: Accepted): Promise<string> {
   await made(accepted);
   const from = w.provider.received.length;
   expect(await pass(worker, accepted.business)).toMatchObject({ ok: true, emails: 1 });
-  return passwordLinkIn(heardFor(accepted.address, from)[0]).token;
+  return mailedLinkIn(heardFor(accepted.address, from)[0]).token;
 }
 
 const INVALID = { status: 401, body: { code: 'RESET_LINK_INVALID' } };

@@ -20,7 +20,7 @@ import {
   made,
   maker,
   pass,
-  passwordLinkIn,
+  mailedLinkIn,
   sha256,
   teamAccepted,
   tokensOf,
@@ -127,7 +127,7 @@ describe.skipIf(noDatabase)('the mail that carries the first-password link', () 
     vi.restoreAllMocks();
     const heard = heardFor(team.address, from);
     expect(heard).toHaveLength(1);
-    const { link, token } = passwordLinkIn(heard[0]);
+    const { link, token } = mailedLinkIn(heard[0]);
     expect(token, link).toMatch(/^[\w-]{43}$/u);
     expect(await tokensOf(team)).toStrictEqual([{ hours: 72, spent: false, hash: sha256(token) }]);
     expect(await attemptsOf(team)).toStrictEqual(['asked', 'accepted']);
@@ -146,7 +146,7 @@ describe.skipIf(noDatabase)('the mail that carries the first-password link', () 
     await made(client);
     const from = w.provider.received.length;
     expect(await pass(worker)).toStrictEqual({ ok: true, emails: 1 });
-    expect(passwordLinkIn(heardFor(client.address, from)[0]).token).toMatch(/^[\w-]{43}$/u);
+    expect(mailedLinkIn(heardFor(client.address, from)[0]).token).toMatch(/^[\w-]{43}$/u);
   });
 
   it('mints and mails nothing for a login ended after it was owed its link', async () => {
