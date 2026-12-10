@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { createServer, type Server } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
+import { main } from '../../apps/local-agent/main.ts';
 import { startStack, type Stack } from '../../apps/local-agent/stack.ts';
 import { makeWorld, type World } from './world.ts';
 
@@ -46,4 +47,20 @@ it('refuses a taken port, lets go of the home, and starts on a free one after', 
   if (!started.ok) throw new Error(started.code);
   stack = started.stack;
   expect(stack.runner.port).not.toBe(port);
+});
+
+it('the direct runner entry point names a taken port and releases the home', async () => {
+  world = makeWorld();
+  const blocker = createServer();
+  taken = blocker;
+  await new Promise<void>((resolve) => {
+    blocker.listen(0, '127.0.0.1', resolve);
+  });
+  const { port } = blocker.address() as { port: number };
+  const printed: string[] = [];
+  expect(
+    await main({ ...world.env, OPS_LOCAL_AGENT_PORT: String(port) }, (line) => printed.push(line)),
+  ).toBe(1);
+  expect(printed).toEqual(['PORT_IN_USE: OPS_LOCAL_AGENT_PORT is taken']);
+  expect(existsSync(join(world.agentHome, 'runner.lock'))).toBe(false);
 });

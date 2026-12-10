@@ -5,6 +5,10 @@ import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+if (process.argv[2] === 'login') {
+  process.stderr.write('Logged in using ChatGPT\n');
+  process.exit(0);
+}
 const home = process.env.CODEX_HOME;
 const { execWrapper: mode = 'wait' } = JSON.parse(readFileSync(join(home, 'fake.json'), 'utf8'));
 const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });

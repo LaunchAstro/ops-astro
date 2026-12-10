@@ -77,6 +77,12 @@ describe('what the stack refuses before writing anything', () => {
       {},
       'KEY_REFUSED',
     ],
+    [
+      'a session-token-like runner key',
+      { OPS_LOCAL_AGENT_KEY: `sess-${RUNNER_KEY}` },
+      {},
+      'KEY_REFUSED',
+    ],
     ['off the laptop', { OPS_ENVIRONMENT: 'staging' }, {}, 'LOCAL_ONLY'],
     ['with a Codex home that is not signed in', {}, { login: 'none' }, 'CODEX_NOT_SIGNED_IN'],
     ['on an API-key login, which bills', {}, { login: 'apikey' }, 'CODEX_NOT_SIGNED_IN'],
@@ -92,6 +98,9 @@ describe('what the stack refuses before writing anything', () => {
     const before = tree(w.agentHome);
     expect(await start(w, overrides)).toMatchObject({ ok: false, code });
     expect(tree(w.agentHome)).toEqual(before);
+    if ('OPS_LOCAL_AGENT_KEY' in overrides) {
+      expect(printed.join('\n')).not.toContain(overrides.OPS_LOCAL_AGENT_KEY);
+    }
   });
 
   it.each([
