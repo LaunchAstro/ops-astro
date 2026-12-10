@@ -43,7 +43,7 @@ describe.skipIf(serverUrl === undefined)('a Lead becomes a client on the mounted
     await until('Clients is read again', () =>
       page.all('.clientboard__name').some((node) => node.textContent === name),
     );
-    await page.click('.clientboard tbody tr');
+    await page.click(`.clientboard [data-row="${id}"]`);
     await until(
       'the same card opens from Clients',
       () => page.find('[data-client-record]') !== null,

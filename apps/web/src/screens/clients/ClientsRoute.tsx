@@ -5,7 +5,7 @@ import type { PanelId } from '../../panels.ts';
 import { clientNamedIn } from '../../client-address.ts';
 import { ClientsScreen } from '../Clients.tsx';
 import { ClientRecord } from './ClientRecord.tsx';
-import { ClientsBoard } from './ClientsBoard.tsx';
+import { ClientPages } from './ClientPages.tsx';
 
 interface ClientsRouteProps {
   readonly client: OperationsClient;
@@ -34,9 +34,11 @@ export function ClientsRoute(props: ClientsRouteProps): ReactElement {
   if (props.inPanel === true)
     return <ClientsScreen client={props.client} grantKey={props.grantKey} />;
   return (
-    <ClientsBoard
+    <ClientPages
       client={props.client}
       grantKey={props.grantKey}
+      navigate={props.navigate}
+      {...(props.address === undefined ? {} : { address: props.address })}
       openClient={(clientId, beside = false) => {
         const place = `/clients/?${new URLSearchParams({ client: clientId }).toString()}`;
         if (props.openPanel?.('clients', beside, place) !== true) props.navigate(place);
