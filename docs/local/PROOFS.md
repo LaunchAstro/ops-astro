@@ -844,7 +844,8 @@ from `tests/acceptance/d06-cases.ts`, and the positive bodies from
   (`FIELD_NOT_WRITABLE`, or `SOURCE_SPOOFED` for `fields.source` on
   `task.create` and `task.update`), and it echoes nothing. Every public table
   keeps its count and newest `xmin`, and exactly one refused audit row holds
-  the attempted value. Then the request without the field succeeds under a
+  the attempt: the field's name alone for a client-data command, never its
+  value; the name and value for any other command and every read. Then the request without the field succeeds under a
   fresh operation identity.
 - **Per-cell receipt:** each cell writes one JSON line to
   `d06-mounted-cells.jsonl` (operation, field, placement,
