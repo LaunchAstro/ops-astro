@@ -16,6 +16,7 @@ import {
   cookieNameFor,
   renewableCookieNameFor,
   renewableIdOf,
+  SESSION_COOKIE_OPTIONS,
   sessionIdOf,
 } from '../../apps/api/auth/session.ts';
 import { createSupabaseVerifiers } from '../../apps/api/auth/supabase.ts';
@@ -137,6 +138,11 @@ export async function send(
   body?: unknown,
   via: ReturnType<typeof createApi> = api,
 ): Promise<Answered> {
+  // A browser sends the session cookies only under their path: nothing here
+  // may prove a route with a cookie no browser would send it.
+  if ('cookie' in headers && !path.startsWith(SESSION_COOKIE_OPTIONS.path)) {
+    throw new Error(`a browser sends no session cookie to ${path}`);
+  }
   return await answered(
     await via.fetch(
       new Request(`http://api.test${path}`, {
@@ -185,6 +191,11 @@ export const servedTo = async (token: string): Promise<string> => {
 /** The renewal, carried by the tab's renewable cookie. */
 export async function renew(token: string, body: unknown = {}): Promise<Answered> {
   return await send(personPath('alpha', RENEW_PATH), cookieHeaders(token), body);
+}
+
+/** The renewable cookie given back at sign-out, carried by the tab's renewable cookie. */
+export async function giveBack(token: string): Promise<Answered> {
+  return await send(personPath('alpha', '/account/sessions/renew/end'), cookieHeaders(token), {});
 }
 
 /** The renewable cookie's new token out of an answer's `Set-Cookie`, if it set one. */

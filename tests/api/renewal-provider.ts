@@ -42,29 +42,38 @@ export function mintFor(seconds: number): void {
   mintedLife = seconds;
 }
 
-/** Each spent refresh token and the one that replaced it, for the reuse window. */
-const spent = new Map<string, string>();
+/** Each spent refresh token: the one that replaced it, and when it was spent. */
+const spent = new Map<string, { readonly next: string; readonly at: number }>();
+
+/** GoTrue's refresh-token reuse interval, in seconds (its default). */
+const REUSE_SECONDS = 10;
 
 /**
- * The provider's own rotation: a live refresh token answers once with the
- * same session's claims and a new refresh token. A spent one, inside the
- * provider's reuse window, answers with the session's live refresh token and
- * rotates nothing (another tab's refresh a moment earlier); any other is refused.
+ * The provider's own rotation, as GoTrue does it: a live refresh token answers
+ * once with the same session's claims and a new refresh token. The spent parent
+ * of the live one answers with the live one and rotates nothing (an answer the
+ * client never stored); any other spent token is answered so only inside the
+ * reuse window, and past it the whole family is revoked and it is refused.
  */
 export async function rotateAtProvider(
   refreshToken: string,
 ): Promise<ProviderAnswer<FactorSession>> {
   let active = refreshToken;
-  while (spent.has(active)) active = spent.get(active) ?? '';
+  while (spent.has(active)) active = spent.get(active)?.next ?? '';
   const claims = live.get(active);
   if (claims === undefined) return { ok: false, fault: 'refused' };
   const accessToken = await signBearer({ ...claims, iat: now(), exp: now() + mintedLife });
   if (active !== refreshToken) {
+    const was = spent.get(refreshToken);
+    if (was?.next !== active && now() - (was?.at ?? 0) > REUSE_SECONDS) {
+      live.delete(active);
+      return { ok: false, fault: 'refused' };
+    }
     return { ok: true, value: { accessToken, refreshToken: active, expiresIn: mintedLife } };
   }
   live.delete(active);
   const next = issueRefresh(claims);
-  spent.set(active, next);
+  spent.set(active, { next, at: now() });
   return { ok: true, value: { accessToken, refreshToken: next, expiresIn: mintedLife } };
 }
 

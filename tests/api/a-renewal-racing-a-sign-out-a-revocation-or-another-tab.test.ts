@@ -6,15 +6,14 @@
 // provider answers, and the token the provider minted meanwhile is refused at
 // the door. An ending that committed first refuses the renewal before the
 // provider is asked. Two tabs renewing the same session at once rotate it
-// once and both get the one new token. A renewable cookie given back after
-// its token expired (the door refused the sign-out) still ends the session, so
-// no copy of it renews. Steps are ordered by what the provider
+// once and both get the one new token. A renewable cookie given back at
+// sign-out ends the session like a sign-out, even after the door refused the
+// sign-out for an expired token, so no copy of it renews. Steps are ordered by what the provider
 // stand-in and the database report, never by a sleep.
 
 import { setTimeout as delay } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { RENEW_PATH } from '../../apps/api/auth/renewal.ts';
-import { SESSION_PATH } from '../../packages/core-wire/src/index.ts';
 import type { FactorSession, ProviderAnswer } from '../../packages/core-commands/src/index.ts';
 import {
   openResetWindow,
@@ -30,6 +29,7 @@ import {
   asOwner,
   cookieHeaders,
   ended,
+  giveBack,
   memberOf,
   now,
   provideWith,
@@ -86,13 +86,24 @@ function heldProvider(): {
   return { release: held.release, minted: () => minted };
 }
 
-type Ending = 'a sign-out' | 'the person’s access ended' | 'a password reset';
+type Ending =
+  | 'a sign-out'
+  | 'the renewable cookie given back'
+  | 'the person’s access ended'
+  | 'a password reset';
 
 const ENDINGS: readonly [Ending, string][] = [
   ['a sign-out', 'AUTH_SESSION_EXPIRED'],
+  ['the renewable cookie given back', 'AUTH_SESSION_EXPIRED'],
   ['the person’s access ended', 'AUTH_ACCESS_ENDED'],
   ['a password reset', 'AUTH_SESSION_EXPIRED'],
 ];
+
+/** Endings that end the provider session itself, in every business. */
+const ENDS_THE_SESSION: ReadonlySet<Ending> = new Set([
+  'a sign-out',
+  'the renewable cookie given back',
+]);
 
 /** Commit `ending` for the session, on connections of its own. */
 async function commit(
@@ -106,6 +117,9 @@ async function commit(
       {},
     );
     expect(out.status, out.text).toBe(200);
+  } else if (ending === 'the renewable cookie given back') {
+    const given = await giveBack(session.token);
+    expect(given.status, given.text).toBe(200);
   } else if (ending === 'the person’s access ended') {
     const result = (await asOwner('access.end', { holderId: session.personId })) as {
       readonly refused?: boolean;
@@ -143,7 +157,7 @@ describe.skipIf(serverUrl === undefined)('a renewal racing an ending', () => {
       expect(minted).toBeDefined();
       expect((await read(minted ?? '')).code).toBe(code);
       expect((await read(session.token)).code).toBe(code);
-      if (ending === 'a sign-out') expect(await ended(session.sessionId)).toBe(true);
+      if (ENDS_THE_SESSION.has(ending)) expect(await ended(session.sessionId)).toBe(true);
     },
   );
 
@@ -239,13 +253,22 @@ it.skipIf(serverUrl === undefined)(
 );
 
 it.skipIf(serverUrl === undefined)(
-  'a renewable cookie given back after its token expired ends the session, and no copy renews',
+  'a sign-out the door refuses for an expired token, then the cookie given back, ends the session and no copy renews',
   async () => {
     const session = await adopted({ exp: now() - 60 });
-    expect((await read(session.token)).code).toBe('AUTH_SESSION_EXPIRED');
+    const signOut = await send(
+      personPath('alpha', '/account/sessions/sign-out'),
+      cookieHeaders(session.token),
+      {},
+    );
+    expect(signOut.code).toBe('AUTH_SESSION_EXPIRED');
+    expect(await ended(session.sessionId)).toBe(false);
 
-    const given = await send(`${SESSION_PATH}/end`, cookieHeaders(session.token));
+    const given = await giveBack(session.token);
     expect(given.status, given.text).toBe(200);
+    expect(
+      given.setCookies.some((c) => c.startsWith('ops-astro-session-r-') && /Max-Age=0/u.test(c)),
+    ).toBe(true);
     expect(await ended(session.sessionId)).toBe(true);
     expect(await rowOf(session.sessionId)).toBeUndefined();
 
