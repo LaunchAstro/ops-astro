@@ -52,8 +52,10 @@ export async function openClientDocsFolder(
 > {
   if (!isUuid(input.clientId)) return { kind: 'no-client' };
   const clientId = input.clientId.toLowerCase();
+  // Held until the open commits: a client removed meanwhile waits, and its folder goes with it; one
+  // removed first is not found here.
   const clients = await tx.query<{ readonly id: string }>(
-    'select id from public.clients where business_id = $1 and id = $2',
+    'select id from public.clients where business_id = $1 and id = $2 for key share',
     [tx.businessId, clientId],
   );
   if (clients.length === 0) return { kind: 'no-client' };
@@ -73,9 +75,8 @@ export async function openClientDocsFolder(
   );
   const created = made[0]?.id;
   if (created !== undefined) return { kind: 'opened', folderId: created, created: true };
-  // Nothing inserted and no folder found: the client was removed since it was read.
   const folderId = await folderOf(tx, clientId);
-  if (folderId === undefined) return { kind: 'no-client' };
+  if (folderId === undefined) throw new Error("a client's Docs folder was neither made nor found");
   return { kind: 'opened', folderId, created: false };
 }
 

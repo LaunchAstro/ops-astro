@@ -3042,8 +3042,11 @@ client's folder is neither renamed nor moved (`FIELD_VALUE_INVALID` naming
 no client's folder yet: its `docs.tree` leaves out every client's folder and
 everything under one, a page there is `NOT_FOUND` to it, and its write naming such a
 folder or page, or moving a page out of one, is `NOT_FOUND` naming that field. An
-agent's standing credential reaches no Docs command at all, read or write:
-`DELEGATION_EXCLUDES_OPERATION` 403, whatever keys it carries.
+agent's standing credential (API-2) reaches no Docs read
+(`DELEGATION_EXCLUDES_OPERATION` 403). Its Docs writes run as its person within
+its ticked keys, as before: it opens no client's folder (`COMMAND_BODY_INVALID`
+naming `clientId`), and its write naming a client's folder or a page in one, or
+moving a page out of one, is `NOT_FOUND` naming that field.
 
 `docs.rename_folder` (`folderId`, `name`) and `docs.move_folder` (`folderId`,
 `parentId?`; none moves it to the top) take `docs:write` the same way (#2514),
