@@ -231,6 +231,11 @@ export function started(
     twin !== undefined && state.selected === twin.key ? selecting(single, key) : single;
   return change(chosen, key, (chat) => ({
     ...chat,
+    // A twin's added page comes with it when this tab has none, so the answers to the questions
+    // asked on it still speak to that page's note (`page-note.ts`).
+    ...(chat.page === null &&
+      twin !== undefined &&
+      twin.page !== null && { page: twin.page, addition: twin.addition ?? null }),
     conversationId,
     asked: { ...twin?.asked, ...chat.asked },
     messages: since.reduce<readonly AssistantMessage[]>(
