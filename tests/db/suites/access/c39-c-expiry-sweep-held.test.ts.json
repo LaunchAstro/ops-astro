@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C expiry: the worker's sweep skips a lapsed client invitation an act holds, waits on the audit chain with no row wait, and the next pass ends it with one audit event"
+}
