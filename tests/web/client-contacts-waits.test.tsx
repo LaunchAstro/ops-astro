@@ -32,6 +32,7 @@ async function lostCreateOutlivesAnotherCommand(): Promise<void> {
   await view.click('[data-contact-add]');
   await view.type('#contact-new-name', 'Mo Diaz');
   await view.click('[data-contact-save]');
+  await view.click(`[data-contact-chip="${LEE}"]`);
   await view.click(`${rowOf(LEE)} [data-contact-make-main]`);
   await view.click('[data-contact-save]');
   expect(sent.map((each) => each.name)).toEqual([
@@ -46,6 +47,7 @@ async function lostCreateOutlivesAnotherCommand(): Promise<void> {
 async function boxesHoldWhileSending(): Promise<void> {
   const held = heldServer();
   const view = await show(held.send);
+  await view.click(`[data-contact-chip="${RUTH}"]`);
   await view.click(`${rowOf(RUTH)} [data-contact-edit]`);
   await view.type(`#contact-${RUTH}-email`, 'first@example.test');
   await view.click(`${rowOf(RUTH)} [data-contact-done]`);
