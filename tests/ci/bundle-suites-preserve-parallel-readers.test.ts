@@ -2,7 +2,7 @@
 // Run the real bundle-building suites beside CQ-11 in a private checkout.
 // A reader keeps the shared bundle open throughout their builds and cleanup.
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve as resolvePath } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -11,6 +11,18 @@ const root = resolvePath(import.meta.dirname, '../..');
 const scratch = mkdtempSync(join(tmpdir(), 'bundle-readers-'));
 const tree = join(scratch, 'tree');
 const dist = join(tree, 'apps/web/dist');
+const readers = [
+  'tests/ci/test-only-cookie-issuer-caught.test.ts',
+  'tests/ci/test-only-journey-credentials-caught.test.ts',
+  'tests/ci/test-only-jwks-value-caught.test.ts',
+  'tests/ci/test-only-session-credentials-caught.test.ts',
+];
+const parallelSuites = [
+  'tests/ci/no-fallback-in-bundle.test.ts',
+  'tests/browser/built-page-refuses-planted-scripts.test.ts',
+  'tests/commands/cq-11.test.ts',
+  ...readers,
+];
 
 beforeAll(() => {
   const head = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
@@ -38,20 +50,10 @@ function snapshot(): string[] {
     .toSorted();
 }
 
-async function runSuites(stamp: string): Promise<void> {
+async function runSuites(stamp: string, files: readonly string[] = parallelSuites): Promise<void> {
   const child = spawn(
     'corepack',
-    [
-      'pnpm',
-      'exec',
-      'vitest',
-      'run',
-      '--maxWorkers=2',
-      '--testTimeout=30000',
-      'tests/ci/no-fallback-in-bundle.test.ts',
-      'tests/browser/built-page-refuses-planted-scripts.test.ts',
-      'tests/commands/cq-11.test.ts',
-    ],
+    ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers=2', '--testTimeout=30000', ...files],
     {
       cwd: tree,
       env: {
@@ -106,3 +108,19 @@ it.each(['', 'another-build'])(
   },
   420_000,
 );
+
+it.each(readers)(
+  '%s passes alone without a shared build',
+  async (file) => {
+    rmSync(dist, { recursive: true, force: true });
+    await runSuites('', [file]);
+    expect(existsSync(dist), 'a standalone reader created shared build output').toBe(false);
+  },
+  240_000,
+);
+
+it('bundle suites pass together without a shared build', async () => {
+  rmSync(dist, { recursive: true, force: true });
+  await runSuites('');
+  expect(existsSync(dist), 'a parallel suite created shared build output').toBe(false);
+}, 420_000);
