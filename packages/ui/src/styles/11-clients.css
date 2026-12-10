@@ -103,6 +103,9 @@
 .clbook__name {
   /* type-exception R20261012: a book row's name is the mockup's 13.5px medium. */
   overflow: hidden;
+  /* A name that opens the record is a text button: its transparent 1px
+     border would make the row 2px taller than one whose name is plain text. */
+  border: 0;
   color: var(--text);
   font: var(--type-small-strong);
   font-size: 0.84375rem;
