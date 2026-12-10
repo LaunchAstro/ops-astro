@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { publicHistory } from '../../scripts/public-content-check.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import test from 'node:test';
 import {
+  hook,
   firstPushFixture,
   installHook,
   scanned,
@@ -122,4 +124,21 @@ test('restored rules recheck earlier branch commits accepted under weaker rules'
   const result = f.push('origin', 'feature');
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /removed.txt \[private-pitch-url\]/u);
+});
+
+test('a failed lockfile history enumeration refuses instead of scanning an empty list', (t) => {
+  const f = branch(t);
+  const result = spawnSync('sh', ['-e', hook, 'origin'], {
+    cwd: f.repo,
+    encoding: 'utf8',
+    input: `refs/heads/feature ${'f'.repeat(40)} refs/heads/feature ${'0'.repeat(40)}\n`,
+    env: {
+      ...process.env,
+      HUB_GATE_CMD: 'true',
+      HUB_PUBLIC_CONTENT_CMD: 'true',
+      HUB_GATE_TERMS: f.terms,
+    },
+  });
+  assert.equal(result.status, 1, result.stdout + result.stderr);
+  assert.match(result.stdout, /cannot enumerate lockfile history/u);
 });

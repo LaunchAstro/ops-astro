@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { firstPushFixture, source, tokenShaped, githubShaped } from './first-push-fixture.mjs';
 
@@ -57,3 +57,22 @@ for (const kind of ['public', 'literal', 'lockfile']) {
     assert.match(result.output, /refusing the push/iu);
   });
 }
+
+test('the nightly Gitleaks history scan refuses a deleted key outside the lockfile', (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  const marker = githubShaped();
+  f.commit('old.txt', `token = ${marker}\n`, 'old content');
+  f.commit('old.txt', null, 'remove old content');
+  const result = history(f);
+  assert.equal(result.output.includes(marker), false, 'the generated key must stay redacted');
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /leaks found/u);
+});
+
+test('the nightly history stage refuses when its private list cannot be read', (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  rmSync(f.terms);
+  const result = history(f);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /literal sweep did not run/u);
+});

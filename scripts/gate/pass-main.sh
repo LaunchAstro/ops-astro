@@ -45,4 +45,6 @@ zero=0000000000000000000000000000000000000000
 refs=$(mktemp)
 trap 'rm -f "$refs"' EXIT
 printf 'refs/heads/%s %s refs/heads/%s %s\n' "$branch" "$tip" "$branch" "$zero" > "$refs"
+# This maintenance pass must vouch for history; an origin branch pass now
+# excludes main's history and cannot issue that receipt.
 git hook run --to-stdin="$refs" pre-push -- maintenance "$url"
