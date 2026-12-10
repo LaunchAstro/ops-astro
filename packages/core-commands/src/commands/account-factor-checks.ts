@@ -14,6 +14,8 @@ import {
   STEP_UP_WINDOW_SECONDS,
 } from '../../../core-records/src/index.ts';
 import type {
+  BusinessId,
+  Database,
   SecondFactor,
   Session,
   TenantQuery,
@@ -52,7 +54,8 @@ const subjectDigest = (subject: string) => createHash('sha256').update(subject).
  * (see `FAILED_CODE_LIMIT`), through any business: codes sent (`recordCode`)
  * that the provider has not proved good, so a wrong one, one still at the
  * provider and one it answered with a fault, any of which may be wrong. A good
- * code, once proved, does not count. The provider holds one factor per login,
+ * code, once proved, and a code known never sent do not count. The provider
+ * holds one factor per login,
  * so the count and its lock are the login's (0072): an advisory lock on the
  * subject's digest, one of the two keys named by login rather than business
  * (`advisoryLock`), taken first in the transaction and held to the end of the
@@ -91,7 +94,8 @@ export async function wrongCodeLock(
  * recorded as answered, so it stops counting; a wrong one, and one the
  * provider answered slowly, not at all or in a shape it should not, which it
  * may still have checked, keeps counting. The act's own event carries the
- * same `attempt` as its operation.
+ * same `attempt` as its operation. A code known never sent is settled
+ * separately by `settleUnsent`, even when the session has ended.
  */
 export async function recordCode(
   tx: TenantQuery,
@@ -120,6 +124,37 @@ export async function recordCode(
     `insert into ops.second_factor_codes (subject_digest, attempt, state) values ($1, $2, $3)`,
     [subjectDigest(caller.presented.subject), attempt, sent ? 'sent' : 'answered'],
   );
+}
+
+/**
+ * Release only this login's reserved attempt, once, when its code was never
+ * sent. The codes lock serialises settlement with reservations across every
+ * business. No session is required: ending a session must not turn an unsent
+ * code into a wrong one. This writes no factor or authority record.
+ */
+export async function settleUnsent(
+  caller: {
+    readonly database: Database;
+    readonly businessId: BusinessId;
+    readonly presented: VerifiedSubject;
+  },
+  attempt: string,
+): Promise<void> {
+  const digest = subjectDigest(caller.presented.subject);
+  await caller.database.withBusiness(caller.businessId, async (tx) => {
+    await advisoryLock(tx, `second-factor-codes:${digest}`);
+    await tx.query(
+      `insert into ops.second_factor_codes (subject_digest, attempt, state)
+       select $1, $2, 'answered'
+        where exists (
+          select 1 from ops.second_factor_codes
+           where subject_digest = $1 and attempt = $2 and state = 'sent')
+          and not exists (
+          select 1 from ops.second_factor_codes
+           where subject_digest = $1 and attempt = $2 and state = 'answered')`,
+      [digest, attempt],
+    );
+  });
 }
 
 const FRESH_FIXES: readonly string[] = [

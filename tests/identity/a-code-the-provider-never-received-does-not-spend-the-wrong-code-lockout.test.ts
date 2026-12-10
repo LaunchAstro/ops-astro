@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* oxlint-disable require-await -- Fetch fakes keep the asynchronous provider contract, including rejected promises. */
 //
 // The wrong-code lockout counts codes that may have reached the provider's
 // check. A code that never left this server (the lookup of a factor held in

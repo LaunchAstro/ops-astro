@@ -6,8 +6,9 @@
 
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 
-/** What can go wrong at the provider, by kind only (TR-SEC4R-5). */
-export type ProviderFault = 'refused' | 'malformed' | 'oversized' | 'slow' | 'unreachable';
+/** Provider faults by kind only. `unsent` proves the code never reached verification. */
+export type ProviderFault =
+  'refused' | 'malformed' | 'oversized' | 'slow' | 'unreachable' | 'unsent';
 
 export type ProviderAnswer<T> =
   { readonly ok: true; readonly value: T } | { readonly ok: false; readonly fault: ProviderFault };
