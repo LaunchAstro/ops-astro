@@ -31,7 +31,7 @@ async function screen(rows = ROWS) {
     origin: '',
     businessKey: 'alpha',
     signedIn: true,
-    fetch: async () => json({}),
+    fetch: () => Promise.resolve(json({})),
   });
   const page = await mount(
     <Leads rows={rows} client={client} grantKey="alpha:ada" onOpen={onOpen} onCreated={onOpen} />,
@@ -91,7 +91,7 @@ it('a lead row opens its card, and a converted lead leaves this list with the sa
     origin: '',
     businessKey: 'alpha',
     signedIn: true,
-    fetch: async () => json({}),
+    fetch: () => Promise.resolve(json({})),
   });
   await page.render(
     <Leads

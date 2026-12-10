@@ -14,9 +14,9 @@ it('New lead sends one atomic intent and opens its new card after the server ans
     origin: '',
     businessKey: 'alpha',
     signedIn: true,
-    fetch: async (_url, init) => {
+    fetch: (_url, init) => {
       sent.push(JSON.parse(String(init?.body)));
-      return made();
+      return Promise.resolve(made());
     },
   });
   const onCreated = vi.fn();
@@ -38,10 +38,10 @@ it('a lost creation answer keeps the operation id when retried after editing the
     origin: '',
     businessKey: 'alpha',
     signedIn: true,
-    fetch: async (_url, init) => {
+    fetch: (_url, init) => {
       sent.push(JSON.parse(String(init?.body)));
-      if (sent.length === 1) throw new TypeError('answer lost');
-      return made();
+      if (sent.length === 1) return Promise.reject(new TypeError('answer lost'));
+      return Promise.resolve(made());
     },
   });
   const onCreated = vi.fn();
@@ -67,8 +67,8 @@ it('a creation answer arriving after a business switch cannot open the old busin
     origin: '',
     businessKey: 'alpha',
     signedIn: true,
-    fetch: async () =>
-      await new Promise<Response>((resolve) => {
+    fetch: () =>
+      new Promise<Response>((resolve) => {
         answer = resolve;
       }),
   });

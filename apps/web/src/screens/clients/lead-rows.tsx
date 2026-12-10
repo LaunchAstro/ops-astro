@@ -7,7 +7,7 @@ export function leadAge(createdAt: string, now: number): number {
 }
 
 export function isLead(lifecycle: string | null): boolean {
-  return lifecycle?.replace(/\s/gu, '').toLowerCase() === 'lead';
+  return lifecycle?.replaceAll(/\s/gu, '').toLowerCase() === 'lead';
 }
 
 const initials = (name: string): string =>
@@ -42,40 +42,45 @@ export function LeadRows(props: {
           </tr>
         </thead>
         <tbody>
-          {props.rows.map((row) => {
-            const age = leadAge(row.createdAt, props.now);
-            return (
-              <tr
-                key={row.clientId}
-                onClick={() => {
-                  props.onOpen(row.clientId);
-                }}
-              >
-                <td>
-                  <button
-                    className="leads__identity"
-                    type="button"
-                    aria-label={`Open ${row.name}'s record`}
-                  >
-                    <span className="leads__initials" aria-hidden="true">
-                      {initials(row.name)}
-                    </span>
-                    <span className="leads__name">{row.name}</span>
-                  </button>
-                </td>
-                <td>{row.mainContact ?? 'Not set'}</td>
-                <td>{row.industry ?? 'Not set'}</td>
-                <td>{row.lifecycle?.trim()}</td>
-                <td className="leads__age-cell">
-                  <span className={`leads__age${age >= 21 ? ' is-stale' : ''}`}>
-                    {Number.isFinite(age) ? `${String(age)}d` : 'Not available'}
-                  </span>
-                </td>
-              </tr>
-            );
-          })}
+          {props.rows.map((row) => (
+            <LeadRowView key={row.clientId} row={row} now={props.now} onOpen={props.onOpen} />
+          ))}
         </tbody>
       </table>
     </div>
+  );
+}
+
+function LeadRowView(props: {
+  readonly row: LeadRow;
+  readonly now: number;
+  readonly onOpen: (clientId: string) => void;
+}): ReactElement {
+  const { row } = props;
+  const age = leadAge(row.createdAt, props.now);
+  return (
+    <tr
+      key={row.clientId}
+      onClick={() => {
+        props.onOpen(row.clientId);
+      }}
+    >
+      <td>
+        <button className="leads__identity" type="button" aria-label={`Open ${row.name}'s record`}>
+          <span className="leads__initials" aria-hidden="true">
+            {initials(row.name)}
+          </span>
+          <span className="leads__name">{row.name}</span>
+        </button>
+      </td>
+      <td>{row.mainContact ?? 'Not set'}</td>
+      <td>{row.industry ?? 'Not set'}</td>
+      <td>{row.lifecycle?.trim()}</td>
+      <td className="leads__age-cell">
+        <span className={`leads__age${age >= 21 ? ' is-stale' : ''}`}>
+          {Number.isFinite(age) ? `${String(age)}d` : 'Not available'}
+        </span>
+      </td>
+    </tr>
   );
 }

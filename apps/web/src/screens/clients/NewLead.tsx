@@ -3,10 +3,10 @@ import { useEffect, useRef, useState, type FormEvent, type ReactElement } from '
 import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
 
-export function NewLead(props: {
+function useNewLead(props: {
   readonly client: OperationsClient;
   readonly onCreated: (clientId: string) => void;
-}): ReactElement {
+}) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const held = useRef(new Map<string, string>());
@@ -42,18 +42,30 @@ export function NewLead(props: {
       },
     );
   };
-  if (!open)
-    return (
-      <button
-        className="btn btn--secondary btn--sm"
-        type="button"
-        onClick={() => {
-          setOpen(true);
-        }}
-      >
-        New lead
-      </button>
-    );
+  return { open, setOpen, name, setName, busy, locked, because, submit };
+}
+
+export function NewLead(props: {
+  readonly client: OperationsClient;
+  readonly onCreated: (clientId: string) => void;
+}): ReactElement {
+  const form = useNewLead(props);
+  if (form.open) return <LeadForm form={form} />;
+  return (
+    <button
+      className="btn btn--secondary btn--sm"
+      type="button"
+      onClick={() => {
+        form.setOpen(true);
+      }}
+    >
+      New lead
+    </button>
+  );
+}
+
+function LeadForm({ form }: { readonly form: ReturnType<typeof useNewLead> }): ReactElement {
+  const { name, setName, busy, locked, because, submit, setOpen } = form;
   return (
     <form className="leads__new" onSubmit={submit}>
       <input
