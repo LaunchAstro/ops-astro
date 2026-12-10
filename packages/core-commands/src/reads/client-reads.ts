@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The client book and one client's record (C32, #2642) with its contacts
+// The client book (C32), with each client's industry and open tasks for a team
+// member, and one client's record (#2642) with its contacts
 // (#2644) and services (#2646), and the business's services a client's card
 // picks from (#2703), spread into `READ_CATALOGUE` (moved out of
 // `catalogue.ts` for its line cap).
@@ -18,6 +19,7 @@
 
 import {
   brandVoiceRecordId,
+  clientBook,
   clientsReached,
   isUuid,
   listBusinessServices,
@@ -79,7 +81,11 @@ export const CLIENT_READS: {
     outsiderNotFound: false,
     async serve(tx, session) {
       // An archived client is left out: this is the list a client is picked from (#2209).
-      const clients = await clientsReached(tx, subjectsOf(session), null, true);
+      // A team member reads each client's industry and open tasks beside its
+      // name (`clientBook`); anyone else, the names alone.
+      const clients = isInternalReader(session.roleKey)
+        ? await clientBook(tx, subjectsOf(session))
+        : await clientsReached(tx, subjectsOf(session), null, true);
       if (clients === null) return NO_GRANT_AT_ALL;
       return { ok: true, clients };
     },

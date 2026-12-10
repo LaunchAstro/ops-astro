@@ -66,7 +66,7 @@ export async function signReferenceDownload(
       [],
       ['Finish the upload and its scan before downloading.'],
     );
-  const store = deploymentMediaStore();
+  const store = deploymentMediaStore(tx.businessId);
   if (store === undefined)
     return refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']);
   try {

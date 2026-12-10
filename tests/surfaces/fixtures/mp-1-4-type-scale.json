@@ -221,6 +221,18 @@
       "ruling": "DS-TOK-118"
     },
     {
+      "selector": ".clbook__tile",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".clbook__name",
+      "ruling": "R20261012"
+    },
+    {
+      "selector": ".clbook__industry",
+      "ruling": "R20261012"
+    },
+    {
       "selector": ".btn--md",
       "ruling": "DS-TOK-123"
     },

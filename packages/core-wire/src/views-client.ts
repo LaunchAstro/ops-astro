@@ -30,10 +30,20 @@ export interface TaskClientFacts {
   readonly hasContent: boolean;
 }
 
+/**
+ * A client in `client.list`'s book. A team member also reads its industry (null
+ * where none is set) and its open tasks, counted over the tasks that reader may
+ * read; anyone else, and an older answer, carry neither.
+ */
+export interface ClientBookEntry extends ClientView {
+  readonly industry?: string | null;
+  readonly open?: number;
+}
+
 /** `client.list`'s answer: the clients the caller's live grants reach. */
 export interface ClientListResult {
   readonly ok: true;
-  readonly clients: readonly ClientView[];
+  readonly clients: readonly ClientBookEntry[];
 }
 
 /**

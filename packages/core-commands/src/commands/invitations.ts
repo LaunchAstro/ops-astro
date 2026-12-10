@@ -30,10 +30,15 @@
 // **One email, one login** (#1999 D3, `login-address.ts`): a create or a
 // resend takes the address's lock first in its own work and, last, refuses an
 // address another business holds with `LOGIN_HELD_ELSEWHERE`, writing and
-// extending nothing, and keeping its locks to commit so the person's limit
-// counts it. The caller's own input is judged before any other business is
+// extending nothing, and keeping its address and limit locks to commit so the
+// person's limit counts it. The caller's own input is judged before any other business is
 // asked. An administrator's create or resend asks
 // `access:manage` again after the act's last wait (`lastCheck`).
+//
+// **One lock order** across addresses: the address's lock, then the limits'
+// (`invitation-limit.ts`), then invitation rows. A resend reads its invitation
+// unlocked to learn the address, and locks and judges the row after the
+// limits; a revoke takes no limit.
 
 import { isUuid, type TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
@@ -166,73 +171,79 @@ async function liveNow(tx: TenantQuery, id: string): Promise<boolean> {
 }
 
 /**
- * The invitation's address, read unlocked to take its lock before the row's: an address is
- * set once, by the create, and never changed.
+ * The team invitation, unlocked or locked (`lock`); another business's, a client's and an unissued
+ * id are one answer. Whether it is live is read on the clock by a second statement, after the
+ * row's lock when locked.
  */
-async function addressOf(tx: TenantQuery, id: string): Promise<string | undefined> {
-  if (!isUuid(id)) return undefined;
-  const [row] = await tx.query<{ address: string }>(
-    'select address from invitations where business_id = $1 and id = $2 and client_id is null',
-    [tx.businessId, id],
-  );
-  return row?.address;
-}
-
-/**
- * The team invitation, locked; another business's, a client's and an unissued id are one
- * answer. Whether it is live is read by a second statement once the lock is held.
- */
-async function locked(tx: TenantQuery, id: string): Promise<Pending | undefined> {
+async function invitation(
+  tx: TenantQuery,
+  id: string,
+  lock: boolean,
+): Promise<Pending | undefined> {
   if (!isUuid(id)) return undefined;
   const [row] = await tx.query<Omit<Pending, 'live'>>(
     `select id, address, role_key, state from invitations
-      where business_id = $1 and id = $2 and client_id is null for update`,
+      where business_id = $1 and id = $2 and client_id is null ${lock ? 'for update' : ''}`,
     [tx.businessId, id],
   );
   if (row === undefined) return undefined;
   return { ...row, live: await liveNow(tx, id) };
 }
 
-async function move(
+const notFound = (): HandlerOutcome => refused(refuseNotFound(['invitationId']));
+
+/**
+ * A resend extends a hold on the address, in the one lock order: the address's lock, then the
+ * limits', then the row's. It reads the invitation unlocked to learn its address (set once, by the
+ * create, and never changed) and to refuse early, then judges it again with the row locked, since
+ * any lock before it may have been waited on.
+ */
+async function resend(
   tx: TenantQuery,
   context: CommandContext,
-  request: Act & { readonly command: 'invitation.resend' | 'invitation.revoke' },
+  id: string,
 ): Promise<HandlerOutcome> {
-  const resend = request.command === 'invitation.resend';
-  // A resend extends a hold on the address: its lock first, as a create takes it.
-  const address = resend ? await addressOf(tx, request.invitationId) : undefined;
-  if (address !== undefined) await lockLoginAddress(tx, address);
-  const found = await locked(tx, request.invitationId);
-  if (found === undefined) return refused(refuseNotFound(['invitationId']));
-  if (found.state !== 'pending') return notPending();
-  if (resend) {
-    if (!found.live) return notPending();
-    const unmanaged = found.role_key === ADMIN_ROLE ? await notManager(tx, context) : undefined;
-    if (unmanaged !== undefined) return unmanaged;
-    const limit = await overLimit(tx, found.address, context.session.actorId);
-    if (limit !== undefined) return limit;
-    await checksAfterRoom(tx);
-    // The limit locks may have been waited on: judged again with every lock held.
-    if (!(await liveNow(tx, found.id))) return notPending();
-    if (await heldElsewhere(tx, found.address)) return await heldElsewhereCounted(tx);
-  }
-  const [moved] = resend
-    ? await tx.query<{ revision: number; state: string }>(
-        `update invitations set expires_at = now() + make_interval(days => $3::int),
-                revision = revision + 1
-          where business_id = $1 and id = $2 returning revision, state`,
-        [tx.businessId, found.id, INVITATION_LIFETIME_DAYS],
-      )
-    : await tx.query<{ revision: number; state: string }>(
-        `update invitations set state = 'revoked', ended_at = now(), revision = revision + 1
-          where business_id = $1 and id = $2 returning revision, state`,
-        [tx.businessId, found.id],
-      );
+  const seen = await invitation(tx, id, false);
+  if (seen === undefined) return notFound();
+  await lockLoginAddress(tx, seen.address);
+  // Judged after the address's lock: a resend queued behind another sees its extension.
+  if (seen.state !== 'pending' || !(await liveNow(tx, seen.id))) return notPending();
+  const unmanaged = seen.role_key === ADMIN_ROLE ? await notManager(tx, context) : undefined;
+  if (unmanaged !== undefined) return unmanaged;
+  const limit = await overLimit(tx, seen.address, context.session.actorId);
+  if (limit !== undefined) return limit;
+  await checksAfterRoom(tx);
+  const found = await invitation(tx, seen.id, true);
+  if (found === undefined) return notFound();
+  if (found.state !== 'pending' || !found.live) return notPending();
+  if (await heldElsewhere(tx, found.address)) return await heldElsewhereCounted(tx);
+  const [moved] = await tx.query<{ revision: number; state: string }>(
+    `update invitations set expires_at = now() + make_interval(days => $3::int),
+            revision = revision + 1
+      where business_id = $1 and id = $2 returning revision, state`,
+    [tx.businessId, found.id, INVITATION_LIFETIME_DAYS],
+  );
   const done = applied(found.id, moved?.revision ?? null, {
     invitationId: found.id,
     state: moved?.state,
   });
-  return resend ? managedToTheEnd(tx, context, found.role_key, done) : done;
+  return managedToTheEnd(tx, context, found.role_key, done);
+}
+
+/** A revoke ends a pending invitation: its row's lock, then its judgement. It takes no limit. */
+async function revoke(tx: TenantQuery, id: string): Promise<HandlerOutcome> {
+  const found = await invitation(tx, id, true);
+  if (found === undefined) return notFound();
+  if (found.state !== 'pending') return notPending();
+  const [moved] = await tx.query<{ revision: number; state: string }>(
+    `update invitations set state = 'revoked', ended_at = now(), revision = revision + 1
+      where business_id = $1 and id = $2 returning revision, state`,
+    [tx.businessId, found.id],
+  );
+  return applied(found.id, moved?.revision ?? null, {
+    invitationId: found.id,
+    state: moved?.state,
+  });
 }
 
 /** The one handler the three rows name. */
@@ -242,7 +253,10 @@ export async function invitationAct(
   request: Act,
 ): Promise<HandlerOutcome> {
   if (request.command === 'invitation.create') return await create(tx, context, request);
-  return await move(tx, context, request);
+  if (request.command === 'invitation.resend') {
+    return await resend(tx, context, request.invitationId);
+  }
+  return await revoke(tx, request.invitationId);
 }
 
 export { expireInvitations } from './invitation-expiry.ts';

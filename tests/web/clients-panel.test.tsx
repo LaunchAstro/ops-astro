@@ -189,7 +189,7 @@ async function rowDoor(page: Mounted): Promise<Element | null> {
   await press(page.find('.dock__tab[data-panel="settings"]'));
   const body = page.find('[data-panel-id="settings"] .dpanel__body') as HTMLElement;
   body.insertAdjacentHTML('beforeend', renderToStaticMarkup(<Book clients={SMALL} />));
-  return body.querySelector('.clbook__item .clbook__door');
+  return body.querySelector('.clbook__item a.clbook__door');
 }
 
 describe('Clients panel row doors follow the gesture law', () => {

@@ -700,7 +700,9 @@ describe.skipIf(noDatabase)('the held-elsewhere limit, attacked with fixed inter
   );
 
   // A held probe keeping the person limiter while an administrator revokes and resends the
-  // person's other invitations, the person resends one, and the expiry pass runs.
+  // person's other invitations, the person resends one, and the expiry pass runs. The person's
+  // resend waits on the limiter holding no invitation row, so the revoke of the same invitation
+  // goes on to the chain and ends it first.
   it.each([1, 2])(
     "a held probe holding the person limiter beside the person's own resend, an administrator's revoke and resend of the person's other invitations and the expiry pass, with %i acts of room: all end, in lock order, with no deadlock",
     async (room) => {
@@ -738,17 +740,22 @@ describe.skipIf(noDatabase)('the held-elsewhere limit, attacked with fixed inter
           "the person's resend waits on the limiter",
         );
         const revoked = revoke(c.admin, mine.id, { database: cc });
-        await until(rowWaiters, (pids) => pids.length === 1, 'the revoke waits on the row');
-        const adminResend = resend(c.admin, theirs.id, { database: d });
         await until(
           async () => await onKeys(chainKey()),
           (seen) => at(seen, chainKey()).waiters.length === 2,
+          'the revoke waits on the chain, past the row the resend does not hold',
+        );
+        expect(await rowWaiters()).toStrictEqual([]);
+        const adminResend = resend(c.admin, theirs.id, { database: d });
+        await until(
+          async () => await onKeys(chainKey()),
+          (seen) => at(seen, chainKey()).waiters.length === 3,
           "the administrator's resend waits on the chain",
         );
         const expiring = expireInvitations(e, w.alpha);
         await until(
           async () => await onKeys(chainKey()),
-          (seen) => at(seen, chainKey()).waiters.length === 3,
+          (seen) => at(seen, chainKey()).waiters.length === 4,
           'the expiry pass waits on the chain',
         );
         const behind = create(who, queued, { database: f });
@@ -764,13 +771,15 @@ describe.skipIf(noDatabase)('the held-elsewhere limit, attacked with fixed inter
             'the six',
           );
         expect(answerOf(probeAnswer)).toStrictEqual(HELD_ELSEWHERE);
+        // With room left, the person's resend finds the invitation the revoke ended: not counted,
+        // so the queued probe has the last act of room and is refused held, counted.
         expect(room === 2 ? codeOf(ownAnswer) : answerOf(ownAnswer)).toStrictEqual(
-          room === 2 ? 'applied' : LIMITED,
+          room === 2 ? 'TRANSITION_NOT_PERMITTED' : LIMITED,
         );
         expect(codeOf(revokeAnswer)).toBe('applied');
         expect(codeOf(adminAnswer)).toBe('applied');
         expect(expired).toContain(lapsed.id);
-        expect(answerOf(behindAnswer)).toStrictEqual(LIMITED);
+        expect(answerOf(behindAnswer)).toStrictEqual(room === 2 ? HELD_ELSEWHERE : LIMITED);
         expect(await counted(who)).toBe(LIMIT);
         expect((await invitation(mine.id))?.['state']).toBe('revoked');
         expect(pools.slice(0, 4).map((pool) => attemptsOn(pool))).toStrictEqual([1, 1, 1, 1]);

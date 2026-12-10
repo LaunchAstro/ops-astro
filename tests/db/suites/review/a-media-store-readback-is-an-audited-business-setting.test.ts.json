@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "Exercises the media command through its real transaction and audit envelope."
+}

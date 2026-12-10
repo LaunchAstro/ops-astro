@@ -28,7 +28,7 @@ export async function removeClientReference(
     (await referenceStillAllowed(tx, context.session, row.client_id, action)) ??
     (await context.standsNow?.());
   if (denied !== undefined) return refused(denied);
-  const store = deploymentMediaStore();
+  const store = deploymentMediaStore(tx.businessId);
   if (store === undefined)
     return refused(
       refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']),

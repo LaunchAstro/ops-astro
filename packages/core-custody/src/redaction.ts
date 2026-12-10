@@ -47,13 +47,42 @@ export function redacterOf(secrets: readonly string[]): (text: string) => string
 }
 
 /** What a credential can be echoed as: the value, and a Basic pair's secret half alone. */
-export const secretsOf = ({ scheme, value }: StoredCredential): readonly string[] =>
+export const secretsOf = ({
+  scheme,
+  value,
+}: Pick<StoredCredential, 'scheme' | 'value'>): readonly string[] =>
   scheme === 'basic' ? [value, value.split(':')[1] ?? value] : [value];
 
 /** Percent escapes decoded, each byte as one character. */
 const unpercent = (text: string): string =>
   text.replaceAll(/%([0-9A-Fa-f]{2})/gu, (_, code: string) =>
     String.fromCodePoint(Number.parseInt(code, 16)),
+  );
+
+/**
+ * Whether bytes read from a store (latin1, one character a byte) spell a
+ * secret as written or once percent-decoded, so a spelling with any of its
+ * characters percent-escaped is found too.
+ */
+export function spelledIn(window: string, credential: StoredCredential): boolean {
+  const spellings = secretsOf(credential).flatMap((secret) => echoSpellings(secret));
+  return [window, unpercent(window)].some((text) =>
+    spellings.some((spelling) => text.includes(spelling)),
+  );
+}
+
+/**
+ * How far past each side of an asked range custody reads and checks: the
+ * longest spelling with every character percent-escaped, the longest any
+ * spelling `spelledIn` finds can be written. A spelling cut by the asked
+ * range's edge then lies whole inside the window.
+ */
+export const rangeMargin = (credential: Pick<StoredCredential, 'scheme' | 'value'>): number =>
+  3 *
+  Math.max(
+    ...secretsOf(credential)
+      .flatMap((secret) => echoSpellings(secret))
+      .map((spelling) => spelling.length),
   );
 
 /**
@@ -70,7 +99,7 @@ function readingsOf(text: string): readonly string[] {
 }
 
 /** A secret as itself, in base64 or base64url at any byte offset, and percent-escaped whole. */
-function echoSpellings(secret: string): readonly string[] {
+export function echoSpellings(secret: string): readonly string[] {
   const escaped = [...Buffer.from(secret)].map((byte) => `%${byte.toString(16).padStart(2, '0')}`);
   const lower = escaped.join('');
   return [secret, ...base64Spellings(secret), lower, lower.toUpperCase()].filter(

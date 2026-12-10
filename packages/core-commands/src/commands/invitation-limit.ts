@@ -11,9 +11,18 @@
 //   have an account at another business. Any other refused act is no act.
 // - The limiter's locks hold to commit only if the act's work savepoint is
 //   kept. A held-elsewhere refusal rolls back to `CHECKS`, taken once the
-//   limits had room, and keeps its locks (`Refused.keepsLocks`), so its refused
-//   audit event is written under the person's limiter lock, as an applied
-//   act's is, and the next act's count sees it.
+//   limits had room, and keeps the locks it took before then, its address's
+//   and the limits' (`Refused.keepsLocks`; a row locked after `CHECKS` is let
+//   go, and no count reads it), so its refused audit event is written under
+//   the person's limiter lock, as an applied act's is, and the next act's
+//   count sees it.
+//
+// Every act takes these locks after its address's lock and before any
+// invitation row it locks (a create's expiry of its address, a resend's row),
+// so nothing holding an invitation row waits on them. The account's lock is
+// shared across addresses: a row holder that wanted it could close a cycle
+// with a create of another address and anything holding two rows in turn,
+// such as the worker's expiry sweep.
 
 import { hasRoom, type TenantQuery } from '../../../core-records/src/index.ts';
 import { INVITATION_SEND_ACTS } from '../../../core-custody/src/index.ts';
@@ -53,7 +62,8 @@ export async function checksAfterRoom(tx: TenantQuery): Promise<void> {
 }
 
 /**
- * The held-elsewhere refusal: this act's writes since `CHECKS` undone, its locks kept to commit.
+ * The held-elsewhere refusal: this act's writes and locks since `CHECKS` undone, the address and
+ * limit locks it took before kept to commit.
  * `refusal` names the field the act sent the address in, `email` unless given.
  */
 export async function heldElsewhereCounted(

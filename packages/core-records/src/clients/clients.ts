@@ -18,6 +18,9 @@ import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { EFFECTIVE, type Subject } from '../authority/grants.ts';
 import { slotOf, TASK_SPINE } from '../tasks/spine.ts';
+import { REACH, REACHED_CLIENTS, reachParams } from './client-reach.ts';
+
+export { clientBook, type ClientBookRow } from './client-book.ts';
 
 const CLIENT = slotOf(TASK_SPINE, 'client');
 const STATE = slotOf(TASK_SPINE, 'state');
@@ -102,38 +105,16 @@ export async function clientsReached(
   among: readonly string[] | null = null,
   liveOnly = false,
 ): Promise<readonly ClientRow[] | null> {
-  // An agent credential's subject is held within named keys, and no key names
-  // a client list, so it reaches none.
-  const asked = subjects.filter((subject) => subject.within === undefined);
   const rows = await tx.query<{
     readonly held: boolean;
     readonly client_id: string | null;
     readonly name: string | null;
   }>(
-    `${EFFECTIVE},
-     mine as (
-       select e.scope_kind, e.scope_id from effective e
-        where e.business_id = $1
-          and exists (select 1 from unnest($2::text[], $3::uuid[]) as s (kind, id)
-                       where s.kind = e.subject_kind and s.id = e.subject_id)
-     )
+    `${REACH}
      select exists (select 1 from mine) as held, c.id as client_id, c.name
-       from (select 1) as one
-       left join public.clients c
-         on c.business_id = $1
-        and ($4::uuid[] is null or c.id = any($4::uuid[]))
-        and (not $5::boolean or c.archived_at is null)
-        and exists (select 1 from mine m
-                     where m.scope_kind = 'business'
-                        or (m.scope_kind = 'party' and m.scope_id = c.id))
+       from (select 1) as one ${REACHED_CLIENTS}
       order by lower(c.name), c.id`,
-    [
-      tx.businessId,
-      asked.map((subject) => subject.kind),
-      asked.map((subject) => subject.id),
-      among,
-      liveOnly,
-    ],
+    reachParams(tx, subjects, among, liveOnly),
   );
   if (rows[0]?.held !== true) return null;
   return rows.flatMap((row) =>

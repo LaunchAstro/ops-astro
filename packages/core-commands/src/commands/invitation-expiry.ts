@@ -8,7 +8,9 @@
 // so a lapsed invitation never blocks a new one; `client_login.invite` over its
 // address and its client's, in the one statement, before any audit event takes
 // the chain. The worker's sweep skips a row an act holds (next pass ends it),
-// so it never waits on a row while it holds the chain. A lifetime is judged
+// so it never waits on a row while it holds the chain, and it takes no limit
+// lock: an act waiting on a limit holds no invitation row (`invitation-limit.ts`),
+// so the sweep ends that act's lapsed invitation too. A lifetime is judged
 // on the clock, so one that passed while the act waited for its locks counts.
 
 import { payloadDigest } from '../../../core-digest/src/index.ts';

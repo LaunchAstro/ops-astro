@@ -35,6 +35,8 @@ export {
   type Custody,
   type CustodyConfig,
   type CustodyOutcome,
+  type ObjectOutcome,
+  type ProcessCustody,
 } from './custody.ts';
 export { routeTemplate, siteCustody, siteDestination } from './site-custody.ts';
 export { onThisMachine, startLoopbackMockCustody } from './email-mock-custody.ts';
@@ -172,3 +174,5 @@ export {
 export { carriedCustody, type CarriedCustodyOptions } from './carried-custody.ts';
 export { realtimeCarriage, type RealtimeCarriageOptions } from './realtime-carriage.ts';
 export { standsOutside } from './outside-carriage.ts';
+export { custodyObjectStore } from './media-custody.ts';
+export { startMediaCustody, type MediaCustody } from './media-process.ts';

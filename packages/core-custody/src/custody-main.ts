@@ -6,8 +6,9 @@
 // It reads its credential file and destination list from its own environment
 // at start, and nothing else of the product: it imports no adapter, no
 // connector and no database code (`tests/custody/aw-01-custody.test.ts` reads
-// its import graph). Its one message is `dispatch`: a credential reference
-// and a request with no origin. It answers with the bounded, redacted answer
+// its import graph). Its main message is `dispatch`: a credential reference
+// and a request with no origin; a media store's key pair (`sigv4`) answers
+// only `object` (`object-message.ts`). It answers with the bounded, redacted answer
 // or a fault. For a credential presented as nothing (`none`), it also passes
 // each chunk of a successful answer on as a `piece` note while it reads:
 // nothing secret went out, so nothing secret can come back unredacted. No message returns a credential, and an unknown message is
@@ -34,6 +35,8 @@ import {
   type OutboundRequest,
 } from './egress.ts';
 import { keptOf } from './egress-answer.ts';
+import { objectReply } from './object-message.ts';
+import { unboundStore } from './object-operands.ts';
 import { METHODS, pathAllowed, templateFilled, type Extras } from './egress-routes.ts';
 import { PLAN_DESTINATION, planDispatch, planHolderOf, prepared } from './custody-plan.ts';
 import { redact, withholds } from './redaction.ts';
@@ -68,6 +71,8 @@ function load(): Loaded {
   }
   const destinations = parseDestinations(listed);
   if (!destinations.ok) fail(`destination ${String(destinations.at)} refused ${destinations.code}`);
+  const unbound = unboundStore(credentials.credentials, destinations.destinations);
+  if (unbound !== -1) fail(`credential ${String(unbound)} refused STORE_BINDING_REFUSED`);
   // The file's path leaves the environment once read; a child of this process inherits neither.
   delete process.env['CUSTODY_CREDENTIALS_FILE'];
   return { credentials: credentials.credentials, destinations: destinations.destinations };
@@ -98,6 +103,8 @@ function isRequest(value: unknown): value is OutboundRequest {
 }
 
 type Message = Record<string, unknown>;
+type Reply = (body: Message) => void;
+type Held = StoredCredential | undefined;
 
 /** A dispatch's deadline as its send gate, noting `written`: none when absent, null when malformed. */
 function sendGateOf(at: unknown, reply: (body: Message) => void) {
@@ -236,25 +243,32 @@ async function answer(
 
 process.on('uncaughtException', () => fail('internal fault'));
 
+/** A gate's word, a describe, a prepare or a media store call, answered here: true when it was one. */
+const answeredAside = (shape: Message, id: string, held: Held, reply: Reply): boolean => {
+  if (id === '') return false;
+  if (shape['type'] === 'go' || shape['type'] === 'stop') {
+    // A gated dispatch's word: anything for no waiting dispatch is dropped, never answered.
+    gates.get(id)?.(shape['type'] === 'go');
+  } else if (shape['type'] === 'describe') {
+    reply(described(held, shape['destination']));
+  } else if (shape['type'] === 'prepare') {
+    void prepared(plan).then(reply);
+  } else if (shape['type'] === 'object') {
+    void objectReply(shape, loaded.credentials, loaded.destinations).then(reply);
+  } else {
+    return false;
+  }
+  return true;
+};
+
 process.on('message', (message: unknown) => {
   const shape = (typeof message === 'object' && message !== null ? message : {}) as Message;
   const id = typeof shape['id'] === 'string' ? shape['id'] : '';
   const reply = (body: Message): void => void process.send?.({ id, ...body });
-  if ((shape['type'] === 'go' || shape['type'] === 'stop') && id !== '') {
-    // A gated dispatch's word: anything for no waiting dispatch is dropped, never answered.
-    gates.get(id)?.(shape['type'] === 'go');
-    return;
-  }
   const ref = shape['credentialRef'];
-  const credential = typeof ref === 'string' ? loaded.credentials.get(ref) : undefined;
-  if (shape['type'] === 'describe' && id !== '') {
-    reply(described(credential, shape['destination']));
-    return;
-  }
-  if (shape['type'] === 'prepare' && id !== '') {
-    void prepared(plan).then(reply);
-    return;
-  }
+  const held = typeof ref === 'string' ? loaded.credentials.get(ref) : undefined;
+  if (answeredAside(shape, id, held, reply)) return;
+  const credential = held?.scheme === 'sigv4' ? undefined : held;
   if (shape['type'] !== 'dispatch' || id === '') {
     reply({ type: 'refused', code: 'CUSTODY_UNKNOWN_REQUEST' });
     return;

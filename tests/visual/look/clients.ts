@@ -1,28 +1,29 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// SL06, the dock's Clients panel (DOCK.md section 2, CL-05 to CL-08; SL06
-// p-clients), opened from its tab over the board on both sides. Measured at
-// 1480 only: at 900 and under, the mockup draws its tab strip below the
-// viewport at rest (D-1), so its panel cannot be opened there to measure.
-// The mockup's industry line is not probed: client.list serves no industry
-// (RELAYWALK0244, the book is the business's own clients, never made up).
+// SL06, the dock's Clients panel (DOCK.md section 2, CL-01 to CL-14; the
+// stage-1 audit's section 4), opened over the board at 1480, where it floats,
+// and at 390, where it is the phone sheet. The mockup opens it the way the
+// stage-1 captures did, from its saved open panel (`aa-dock-open`): at 390 its
+// tab strip sits below the viewport at rest (D-1), so no press reaches it.
+// The app opens it from its tab, on screen at every width (R33).
+//
+// Every size is the mockup's own, as the stage-1 captures measured it: the
+// 9px semibold initials, the 13.5px name, the 11.5px industry line and the
+// two-line row it makes.
 
 import type { LookProbe, LookScreen } from './probe.ts';
 
-const MOCKUP = { path: '/agency/projects/', open: '[data-dock-tab="clients"]' } as const;
+const MOCKUP = { path: '/agency/projects/', store: { 'aa-dock-open': 'clients' } } as const;
 const APP = { page: 'agency:projects-board', open: '.dock__tab[data-panel="clients"]' } as const;
+const WIDTHS = [1480, 390] as const;
 
 const probe = (id: string, mockup: string, app: string, props: readonly string[]): LookProbe => ({
   id: `clients.${id}`,
   mockup: { ...MOCKUP, selector: mockup },
   app: { ...APP, selector: app },
   props,
+  widths: WIDTHS,
 });
-
-// R53 (TOKENS.md census): each text snaps to its canonical type style, so
-// where the mockup drew off the scale the build holds the style's value.
-const snapped = (prop: string, want: string) =>
-  (['light', 'dark'] as const).map((theme) => ({ at: `${prop}@${theme}`, want, why: 'R53' }));
 
 export const CLIENTS: LookScreen = {
   id: 'clients',
@@ -44,32 +45,20 @@ export const CLIENTS: LookScreen = {
       // DR-10 folded the dark muted ink to 55 percent; the mockup drew 46.
       ruled: [{ at: 'color@dark', want: 'rgba(248,248,248,140)', why: 'DR-10' }],
     },
-    {
-      ...probe('item', '.cl__item', '.clbook__item', ['border-bottom-color', 'box.height']),
-      // RELAYWALK0244: the book is client.list's, which serves no industry, so
-      // a row is one line (the name) where the mockup's made-up row had two.
-      ruled: (['light', 'dark'] as const).map((theme) => ({
-        at: `box.height@${theme}`,
-        want: '41',
-        why: 'RELAYWALK0244',
-      })),
-    },
-    {
-      ...probe('tile', '.cl__av', '.clbook__tile', [
-        'box.width',
-        'box.height',
-        'font-family',
-        'font-size',
-        'font-weight',
-        'color',
-        'border-top-color',
-      ]),
-      // The badge style: 10px regular where the mockup drew 9px semibold.
-      ruled: [...snapped('font-size', '10px'), ...snapped('font-weight', '400')],
-    },
-    {
-      ...probe('name', '.cl__nm', '.clbook__name', ['font-size', 'font-weight', 'color']),
-      ruled: snapped('font-size', '13px'),
-    },
+    probe('item', '.cl__item', '.clbook__list .clbook__item', [
+      'border-bottom-color',
+      'box.height',
+    ]),
+    probe('tile', '.cl__av', '.clbook__list .clbook__tile', [
+      'box.width',
+      'box.height',
+      'font-family',
+      'font-size',
+      'font-weight',
+      'color',
+      'border-top-color',
+    ]),
+    probe('name', '.cl__nm', '.clbook__list .clbook__name', ['font-size', 'font-weight', 'color']),
+    probe('industry', '.cl__ind', '.clbook__list .clbook__industry', ['font-size', 'color']),
   ],
 };

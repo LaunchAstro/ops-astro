@@ -25,10 +25,21 @@ export interface StoredCredential {
    * target's project route takes it (AW-13). `none` is a destination that
    * asks for no key (Ollama on loopback): it is filed with no header and no
    * value and presented as nothing, so the answer holds no secret to echo
-   * and custody may pass it on as it arrives.
+   * and custody may pass it on as it arrives. `sigv4` is a media store's
+   * key pair: never presented as a header, only used by custody to sign the
+   * store requests it builds itself (`object-message.ts`).
    */
-  readonly scheme: 'bearer' | 'basic' | 'none';
+  readonly scheme: 'bearer' | 'basic' | 'none' | 'sigv4';
   readonly value: string;
+  /** A `sigv4` entry's bucket, region and access key id; its `value` is the secret half. */
+  readonly store?: SignedStore;
+}
+
+/** The one bucket a `sigv4` credential reaches, and the public half of its key. */
+export interface SignedStore {
+  readonly bucket: string;
+  readonly region: string;
+  readonly keyId: string;
 }
 
 export type CredentialRefusal =
@@ -134,6 +145,55 @@ function presentedAsNothing(
   return { ref, kind, account, destination, header: 'authorization', scheme: 'none', value: '' };
 }
 
+/** A `sigv4` entry's fields, every one named and each checked: anything else is malformed. */
+const SIGV4_KEYS = 'account,bucket,destination,keyId,kind,ref,region,scheme,value';
+/** A bucket name a path segment carries as it is: no dot, no upper case. */
+const BUCKET = /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/u;
+const REGION = /^[a-z0-9-]{1,32}$/u;
+const KEY_ID = /^[A-Za-z0-9]{16,128}$/u;
+/** A secret half: printable, no space, long enough that its echo can be told apart. */
+const SECRET_HALF = /^[!-~]{16,256}$/u;
+
+/** A media store's key pair, or undefined when any field is missing, extra or malformed. */
+function signedStoreOf(
+  shape: Record<string, unknown>,
+  credentials: ReadonlyMap<string, StoredCredential>,
+): StoredCredential | undefined {
+  const { ref, kind, account, destination, bucket, region, keyId, value } = shape;
+  if (
+    Object.keys(shape).toSorted().join() !== SIGV4_KEYS ||
+    typeof ref !== 'string' ||
+    !REF.test(ref) ||
+    credentials.has(ref) ||
+    kind !== 'cloud_credential' ||
+    typeof destination !== 'string' ||
+    !REF.test(destination) ||
+    typeof account !== 'string' ||
+    account === '' ||
+    typeof bucket !== 'string' ||
+    !BUCKET.test(bucket) ||
+    typeof region !== 'string' ||
+    !REGION.test(region) ||
+    typeof keyId !== 'string' ||
+    !KEY_ID.test(keyId) ||
+    typeof value !== 'string' ||
+    !SECRET_HALF.test(value)
+  ) {
+    return undefined;
+  }
+  const store = { bucket, region, keyId };
+  return {
+    ref,
+    kind,
+    account,
+    destination,
+    header: 'authorization',
+    scheme: 'sigv4',
+    value,
+    store,
+  };
+}
+
 /** One entry of the list as a stored credential, or why it is refused. */
 function credentialOf(
   shape: Record<string, unknown>,
@@ -145,6 +205,7 @@ function credentialOf(
   if (kind === 'subscription') return 'CREDENTIAL_NOT_STORABLE';
   if (scheme === 'none') return presentedAsNothing(shape, credentials) ?? 'CREDENTIAL_MALFORMED';
   if (typeof value === 'string' && isSessionToken(value)) return 'SESSION_TOKEN_REFUSED';
+  if (scheme === 'sigv4') return signedStoreOf(shape, credentials) ?? 'CREDENTIAL_MALFORMED';
   if (
     typeof ref !== 'string' ||
     !REF.test(ref) ||
@@ -206,7 +267,12 @@ export function described(
   credential: StoredCredential | undefined,
   destination: unknown,
 ): Record<string, unknown> {
-  if (credential === undefined || credential.destination !== destination) {
+  // A media store's key pair is never described: it carries no dispatch, only custody's own `object` calls.
+  if (
+    credential === undefined ||
+    credential.destination !== destination ||
+    credential.scheme === 'sigv4'
+  ) {
     return { type: 'refused', code: 'CUSTODY_CREDENTIAL_UNKNOWN' };
   }
   // Whether it is sent at all: an answer to one that is sent may echo it, so is never streamed.

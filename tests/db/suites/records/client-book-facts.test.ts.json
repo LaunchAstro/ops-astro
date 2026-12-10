@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Client and person separation for the client book's facts: client.list gives a team member each reached client's industry and its open tasks counted over the tasks that reader may read, never another business's or an unreached client's, and an outside person the names alone."
+}

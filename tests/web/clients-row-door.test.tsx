@@ -99,7 +99,7 @@ async function press(target: Element | null): Promise<void> {
 }
 
 const door = (page: Mounted): HTMLElement | null =>
-  page.find('.content [aria-current="true"] .clbook__door') as HTMLElement | null;
+  page.find('.content [aria-current="true"] a.clbook__door') as HTMLElement | null;
 
 describe('Clients row door', () => {
   it('the opened client row carries a Projects door to the board’s own Client filter', async () => {
