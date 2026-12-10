@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Checks by scope (code-factory METHOD Phase 2 step 8): a pull request runs
-// the checks its change touches, and the merge queue runs everything. Scoping
-// is how a suite stops running quietly, so this proves: the queue and main
-// always run everything; a change in each area runs exactly that area's named
-// suites, and every area that imports or names a changed helper runs too; an
-// Shared tooling runs everything; every in-scope suite lands in one shard.
+// A pull request runs the checks its change touches; main and the queue run
+// everything. Every in-scope suite lands in one shard, and every area that
+// imports or names a changed helper runs too.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -83,14 +80,16 @@ describe('a pull request', () => {
 });
 
 describe('a pull request reaching shared code', () => {
-  it('runs every area whose suites import a changed helper, however deep', () => {
+  it('runs every area whose suites import a changed helper, however deep', ({ task }) => {
+    // Keep twice the observed M5 load-time floor before scanning the real tree.
+    expect(task.timeout).toBeGreaterThanOrEqual(5_537 * 2);
     const helper = 'tests/commands/fixture.ts';
     const users = named.filter((s) => dependenciesOf(root, s.split('#')[0] ?? s).includes(helper));
     const result = scope('pull_request', [helper]);
     expect(result.everything).toBe(false);
     expect(new Set(users.map((s) => areaOf(s))).size).toBeGreaterThan(3);
     for (const user of users) expect(result.everything || result.areas).toContain(areaOf(user));
-  });
+  }, 60_000);
 
   it('runs the area of a suite that names a changed document or directory in a string', () => {
     expect(scope('pull_request', ['docs/agents/database-conformance.md'])).toMatchObject({
