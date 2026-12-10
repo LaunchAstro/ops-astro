@@ -729,6 +729,12 @@
   color: inherit;
   text-decoration: none;
 }
-.clientframe__out {
+.clientframe .clientframe__out {
   margin-left: auto;
+  border-color: color-mix(in oklch, var(--on-dark) 45%, transparent);
+  background: none;
+  color: var(--on-dark);
+}
+.clientframe .clientframe__out:hover {
+  background: color-mix(in oklch, var(--on-dark) 10%, transparent);
 }
