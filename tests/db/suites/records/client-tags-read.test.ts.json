@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "client_tag.list answers this business's client tags by name, never a task tag or another business's; a person holding nothing is refused, a client login told NOT_FOUND, and no agent reads it."
+}
