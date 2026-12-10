@@ -90,8 +90,12 @@ export async function hostedLike(): Promise<EmptyDatabase> {
   await admin.execute(`grant usage, create on schema public to ${LOGIN}, ${PROVIDER}`);
   await guardMadeUp(admin);
   await admin.execute(`alter schema ops_astro_made_up owner to ${LOGIN}`);
-  await admin.execute(`alter table ops_astro_made_up.untrusted owner to ${LOGIN}`);
-  for (const fn of ['note(text)', 'guard()', 'watch()', 'protect(oid)'])
+  // A real install creates its metadata as LOGIN too. Transfer the provenance
+  // tables with the original ledger when modelling that non-superuser owner.
+  for (const table of ['untrusted', 'sign_ins', 'unvouched'])
+    // oxlint-disable-next-line no-await-in-loop
+    await admin.execute(`alter table ops_astro_made_up.${table} owner to ${LOGIN}`);
+  for (const fn of ['note(text)', 'pend(text)', 'guard()', 'watch()', 'protect(oid)'])
     // oxlint-disable-next-line no-await-in-loop
     await admin.execute(`alter function ops_astro_made_up.${fn} owner to ${LOGIN}`);
   await asRole(PROVIDER, 'create table auth.users (id uuid, email text)');
