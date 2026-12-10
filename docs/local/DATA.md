@@ -988,7 +988,11 @@ after it. Submitting again adds a row, and the table keeps one row per person
 and operation (`questionnaire_submissions_operation_key`). The application role
 holds `select` and `insert` only, so a submission is never changed or removed;
 the table carries the tenancy policy and composite keys to its business, client
-and actor.
+and actor. A second key ties it to the client's record and cascades
+(`questionnaire_submissions_client_record_fkey`, 20261210050341, #2842), so the
+privacy runbook's erasure of a client record takes the client's submissions
+with it, as its brand voice records take their answer history; the application
+still never deletes a submission itself.
 
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with
