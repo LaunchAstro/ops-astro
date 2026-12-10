@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/* eslint-disable no-await-in-loop, max-lines-per-function -- a wait polls the database in turn; the schedule keeps its interleaving in one place */
+/* eslint-disable max-lines, no-await-in-loop, max-lines-per-function -- a wait polls the database in turn; the schedule keeps its interleaving in one place */
 //
 // Two client-login invites at once whose expiry sets are the same two lapsed
 // invitations, each reached by the other route: one invite's address is the
@@ -11,6 +11,7 @@
 // invitation expired once, by the worker, with one audit event. Every name and
 // address is made up.
 
+import { randomUUID } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { describe, expect, it } from 'vitest';
 import { connect, type Database } from '../../packages/core-records/src/index.ts';
@@ -77,6 +78,26 @@ async function holder(sql: string, values: unknown[]): Promise<Holder> {
         }
       })()),
   };
+}
+
+/**
+ * Every clean-up step, in order, whichever of them fails: a holder whose backend died still lets
+ * the next one go and the connections close. The first failure is thrown after the last step,
+ * unless the case already failed, whose own failure is the one to read.
+ */
+async function cleanUp(
+  steps: readonly (() => Promise<unknown>)[],
+  caseFailed = false,
+): Promise<void> {
+  const failures: unknown[] = [];
+  for (const step of steps) {
+    try {
+      await step();
+    } catch (failed) {
+      failures.push(failed);
+    }
+  }
+  if (failures.length > 0 && !caseFailed) throw failures[0];
 }
 
 /**
@@ -168,6 +189,15 @@ async function sessionsBackTo(count: number): Promise<number> {
   return now;
 }
 
+/** Whether nobody holds `key`'s lock now (a try that is let go at once). */
+const keyFree = async (key: string): Promise<boolean> =>
+  (
+    await one<{ got: boolean }>(
+      'select pg_try_advisory_xact_lock(hashtextextended($1::text, 0)) as got',
+      [key],
+    )
+  ).got;
+
 /** How many attempts a connection's command ran: one, unless a deadlock retried it. */
 const attemptsOn = (database: Database): number =>
   database.log.entries.filter((entry) => /^savepoint command_attempt;?$/iu.test(entry.text.trim()))
@@ -232,6 +262,7 @@ describe.skipIf(noDatabase)("two client-login invites whose expiry sets are each
       const opened: Database[] = [];
       let chain: Holder | undefined;
       let settled: Promise<PromiseSettledResult<unknown>[]> | undefined;
+      let caseFailed = false;
       try {
         const [a, b] = [await actor(opened), await actor(opened)];
         chain = await holder(CHAIN, [w.alpha]);
@@ -270,12 +301,20 @@ describe.skipIf(noDatabase)("two client-login invites whose expiry sets are each
           ),
           'both invites apply',
         ).toStrictEqual(['applied', 'applied']);
+      } catch (failed) {
+        caseFailed = true;
+        throw failed;
       } finally {
-        await chain?.release();
-        if (settled !== undefined) {
-          await within(settled, 'the invites, drained').catch(() => null);
-        }
-        await Promise.all(opened.map(async (db) => await db.close()));
+        await cleanUp(
+          [
+            async () => await chain?.release(),
+            async () => {
+              if (settled !== undefined) await within(settled, 'the invites, drained');
+            },
+            ...opened.map((db) => async () => await db.close()),
+          ],
+          caseFailed,
+        );
       }
       expect(await expiryOf(atX)).toStrictEqual({ state: 'expired', events: ['worker'] });
       expect(await expiryOf(atY)).toStrictEqual({ state: 'expired', events: ['worker'] });
@@ -289,5 +328,30 @@ describe.skipIf(noDatabase)("two client-login invites whose expiry sets are each
     const before = await sessions();
     await expect(holder('select 1 / 0', [])).rejects.toThrow(/division by zero/u);
     expect(await sessionsBackTo(before), 'client backends after the failed hold').toBe(before);
+  });
+
+  it('the clean-up runs every step when a holder dies before its release, so no lock or connection is left', async () => {
+    const before = await sessions();
+    const key = `clean-up:${randomUUID()}`;
+    const other = await holder(CHAIN, [key]);
+    const chain = await holder(CHAIN, [w.alpha]);
+    const spare = connect(w.db.appUrl, { max: 1 });
+    try {
+      await spare.withBusiness(w.alpha, async (tx) => await tx.query('select 1'));
+      await w.db.admin.execute('select pg_terminate_backend($1)', [chain.pid]);
+      await expect(
+        cleanUp([
+          async () => await chain.release(),
+          async () => await other.release(),
+          async () => await spare.close(),
+        ]),
+        'the dead holder fails its release',
+      ).rejects.toThrow();
+      expect(await keyFree(key), 'the next holder let go of its lock').toBe(true);
+      expect(await sessionsBackTo(before), 'client backends after the clean-up').toBe(before);
+    } finally {
+      await other.release().catch(() => null);
+      await spare.close();
+    }
   });
 });
