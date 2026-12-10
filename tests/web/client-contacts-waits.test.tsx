@@ -55,18 +55,18 @@ async function boxesHoldWhileSending(): Promise<void> {
   expect(held.sent).toHaveLength(1);
   const editing = boxesLocked(view, RUTH);
   expect(editing.length).toBeGreaterThan(0);
-  expect(editing.every(Boolean)).toBe(true);
+  expect(editing.every((locked) => locked)).toBe(true);
   expect(
     view.all('[data-contact-chip]').every((chip) => (chip as HTMLButtonElement).disabled),
   ).toBe(true);
-  await act(async () => held.answer());
+  await act(() => held.answer());
   await view.click('[data-contact-add]');
   await view.type('#contact-new-name', 'Mo Diaz');
   await view.click('[data-contact-save]');
   const adding = boxesLocked(view, 'new');
   expect(adding.length).toBeGreaterThan(0);
-  expect(adding.every(Boolean)).toBe(true);
-  await act(async () => held.answer());
+  expect(adding.every((locked) => locked)).toBe(true);
+  await act(() => held.answer());
 }
 
 describe('a client record: a contact write waiting for its answer', () => {
