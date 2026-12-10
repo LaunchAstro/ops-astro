@@ -201,9 +201,9 @@ async function auditOf(business: string): Promise<string> {
 
 /** The product sources allowed to name the gate's tables or its readiness function, and why. */
 const NAMING_THE_GATE = [
-  // The installation's own legal documents (#1999, #2717) read only operator_business_id.
+  // The installation's own legal documents read only operator_business_id.
   'apps/api/account-routes.ts',
-  // operations.read's service health reads only operator_business_id, as C55's alerts do (#637).
+  // operations.read's service health reads only operator_business_id, as C55's alerts do.
   'apps/api/app.ts',
   'packages/core-commands/src/commands/first-client-gate.ts',
   'packages/core-commands/src/commands/gate-write.ts',

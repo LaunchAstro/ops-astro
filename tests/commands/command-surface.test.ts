@@ -84,7 +84,7 @@ describe('the surface as a table', () => {
     // C39-T; `map` WF-1; `automation`, `activation` C33; `approval` C52-A; `record`, `onboarding`
     // C41-A; `live_correction` C80; `finance` MP-14-9, MP-14-6; `review` C35; `agent`, own agents;
     // `docs`, the Docs thin slice (#2493); `questionnaire`, a client's brand voice answers (#2715);
-    // `media`, a review's media uploads (#2123); `client_login`, a client's own login to its
+    // `media`, a review's media uploads; `client_login`, a client's own login to its
     // questionnaire.
     expect(paths.every((path) => PATH_SHAPE.test(path))).toBe(true);
   });
