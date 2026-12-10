@@ -7,15 +7,16 @@
 // that asked to renew. A renewal meanwhile keeps the pending token; the token
 // the trade replaced renews at the provider, even after a late answer put it
 // back in the browser, and is never handed the step-up's; when the answer to
-// that renewal is lost, the same token asks again and gets its new token. No
-// answer that leaves carries a refresh token: the account verify's answer is
-// shaped without it.
+// that renewal is lost, the same token asks again and gets its new token, as
+// does a second tab asking at once. No answer that leaves carries a refresh
+// token: the account verify's answer is shaped without it.
 
 import { randomUUID } from 'node:crypto';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { keepingRefresh } from '../../apps/api/auth/renewal-custody.ts';
 import { digestOf } from '../../packages/core-records/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
+import { gate } from '../support/lock-waits.ts';
 import { signBearer } from '../support/sign-in.ts';
 import { ended, rowOf } from './renewal-rows.ts';
 import { presentedOf, stepUp, upgrading } from './renewal-step-up.ts';
@@ -26,13 +27,16 @@ import {
   member,
   mintFor,
   now,
+  provideWith,
   read,
   servedTo,
   signals,
   renew,
   renewal,
   renewedToken,
+  rotateAtProvider,
   trade,
+  type Session,
   useRenewalWorld,
   world,
 } from './renewal-world.ts';
@@ -166,20 +170,32 @@ it.skipIf(serverUrl === undefined)(
   },
 );
 
+/**
+ * A session renewed once, its answer held back until its token, the replaced
+ * one, had run out; then stepped up and the step-up's token traded. Tokens
+ * minted from here have ten minutes left, so they rotate at their next renewal.
+ */
+async function replacedAfterStepUp(): Promise<{
+  readonly session: Session;
+  readonly replaced: string;
+  readonly stepped: string;
+}> {
+  const session = await adopted();
+  mintFor(-30);
+  const replaced = renewedToken(await renew(session.token)) ?? '';
+  expect(replaced).not.toBe('');
+  const stepped = await stepUp(session);
+  expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
+  mintFor(600);
+  return { session, replaced, stepped };
+}
+
 it.skipIf(serverUrl === undefined)(
   'a late renewal answer that puts the replaced token back after the step-up’s trade still renews once it expires',
   async () => {
-    const session = await adopted();
-    // The renewal's answer is held back: its token, A1, has run out by the time it lands.
-    mintFor(-30);
-    const replaced = renewedToken(await renew(session.token)) ?? '';
-    expect(replaced).not.toBe('');
-    const stepped = await stepUp(session);
-    expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
-
-    // The browser's cookie now holds A1 again, expired.
+    const { session, replaced, stepped } = await replacedAfterStepUp();
+    // The browser's cookie now holds the replaced token again, expired.
     expect((await read(replaced)).code).toBe('AUTH_SESSION_EXPIRED');
-    mintFor(600);
     const recovered = await renew(replaced, { inputSecondsAgo: 0 });
     expect(recovered.status, recovered.text).toBe(200);
     const next = renewedToken(recovered) ?? '';
@@ -193,12 +209,7 @@ it.skipIf(serverUrl === undefined)(
 it.skipIf(serverUrl === undefined)(
   'a replaced token whose renewal answer was lost asks again and gets that renewal’s token, never the step-up’s',
   async () => {
-    const session = await adopted();
-    mintFor(-30);
-    const replaced = renewedToken(await renew(session.token)) ?? '';
-    const stepped = await stepUp(session);
-    expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
-    mintFor(600);
+    const { session, replaced, stepped } = await replacedAfterStepUp();
     const lost = renewedToken(await renew(replaced)) ?? '';
     expect(lost).not.toBe('');
     const calls = asked.length;
@@ -220,15 +231,33 @@ it.skipIf(serverUrl === undefined)(
 );
 
 it.skipIf(serverUrl === undefined)(
+  'two tabs renewing the replaced token at once both get its one new token, and no alert',
+  async () => {
+    const { replaced, stepped } = await replacedAfterStepUp();
+    const held = gate();
+    provideWith(async (refreshToken) => {
+      await held.promise;
+      return await rotateAtProvider(refreshToken);
+    });
+    const calls = asked.length;
+    const both = Promise.all([renew(replaced), renew(replaced)]);
+    await vi.waitFor(() => expect(asked).toHaveLength(calls + 2));
+    held.release();
+    const answers = await both;
+
+    expect(answers.map((answered) => answered.status)).toEqual([200, 200]);
+    const tokens = answers.map((answered) => renewedToken(answered));
+    expect(tokens[1]).toBe(tokens[0]);
+    expect(tokens[0]).not.toBe(stepped);
+    expect(replays()).toBe(0);
+    expect(await servedTo(tokens[0] ?? '')).toBe('ok');
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
   'once the recovered token renews, the token it recovered for is an old copy',
   async () => {
-    const session = await adopted();
-    mintFor(-30);
-    const replaced = renewedToken(await renew(session.token)) ?? '';
-    const stepped = await stepUp(session);
-    expect((await trade(stepped, { renewable: true, businessKey: 'alpha' })).status).toBe(200);
-    // Ten minutes left: the recovered token rotates at its own next renewal.
-    mintFor(600);
+    const { session, replaced } = await replacedAfterStepUp();
     const recovered = renewedToken(await renew(replaced)) ?? '';
     expect(renewedToken(await renew(recovered))).not.toBe(recovered);
 
