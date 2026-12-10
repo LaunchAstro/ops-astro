@@ -159,7 +159,7 @@ it('an issue whose credential insert raises mints nothing and records its failed
   const body = issueBody();
   const agentsBefore = await agentActors();
   const dying = failingStatements(world.db.app, insertsInto('agent_credentials'), 1);
-  await expect(issueAs(world, issuer, body, dying).then(() => undefined)).rejects.toBeInstanceOf(
+  await expect(issueAs(world, issuer, body, dying).then(() => null)).rejects.toBeInstanceOf(
     StatementFailed,
   );
   expect({
@@ -173,7 +173,7 @@ it('an issue sent again after its insert raised mints one credential and replays
   const issuer = await issuerOnSession();
   const body = issueBody();
   const dying = failingStatements(world.db.app, insertsInto('agent_credentials'), 1);
-  await expect(issueAs(world, issuer, body, dying).then(() => undefined)).rejects.toBeInstanceOf(
+  await expect(issueAs(world, issuer, body, dying).then(() => null)).rejects.toBeInstanceOf(
     StatementFailed,
   );
   const first = await issueAs(world, issuer, body);
