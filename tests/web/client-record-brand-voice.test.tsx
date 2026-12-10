@@ -272,6 +272,8 @@ describe("a client's brand voice on the client record", () => {
     await opened(stand);
     const asked = stand.sent.filter((each) => each.path.endsWith('/questionnaire/get'));
     expect(asked.map((each) => each.body)).toEqual([{ clientId: CLIENT.clientId, history: true }]);
+    const permission = stand.sent.filter((each) => each.path.endsWith('/client/ai_permission'));
+    expect(permission.map((each) => each.body)).toEqual([{ clientId: CLIENT.clientId }]);
     const reads = [
       '/client/list',
       '/record/get',
@@ -279,6 +281,7 @@ describe("a client's brand voice on the client record", () => {
       '/service/list',
       '/questionnaire/get',
       '/client_login/get',
+      '/client/ai_permission',
     ];
     expect(stand.sent.filter((each) => !reads.some((read) => each.path.endsWith(read)))).toEqual(
       [],
