@@ -21,12 +21,14 @@ import { refuseCommand, refuseNotFound } from './refusal.ts';
 
 const FIXES: Readonly<Record<Exclude<RequestOutcome, 'applied'>, readonly string[]>> = {
   CLIENT_HANDLES_HEALTH: [
-    'AI use stays off because this client handles health information. Your request is recorded.',
+    'This request cannot turn AI use on because this client handles health information. Your request is recorded.',
   ],
   PROVIDER_NOT_ASSESSED: [
-    'AI use stays off until the team has assessed each AI service. Your request is recorded.',
+    'This request cannot turn AI use on until the team has assessed each AI service. Your request is recorded.',
   ],
-  LOCAL_MODEL_REQUIRED: ['AI use stays off for this service. Your request is recorded.'],
+  LOCAL_MODEL_REQUIRED: [
+    'This request cannot turn AI use on for this service. Your request is recorded.',
+  ],
 };
 
 const OWN_LOGIN = refuseCommand(

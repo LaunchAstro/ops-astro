@@ -79,7 +79,7 @@ async function retainRefusal(): Promise<void> {
             code: 'PROVIDER_NOT_ASSESSED',
             names: [],
             fixes: [
-              'AI use stays off until the team has assessed each AI service. Your request is recorded.',
+              'This request cannot turn AI use on until the team has assessed each AI service. Your request is recorded.',
             ],
           },
           409,
@@ -90,7 +90,9 @@ async function retainRefusal(): Promise<void> {
   await settle();
   await page.click('[role="switch"]');
   await settle();
-  expect(page.text()).toContain('AI use stays off until the team has assessed each AI service.');
+  expect(page.text()).toContain(
+    'This request cannot turn AI use on until the team has assessed each AI service.',
+  );
   expect(page.find('[role="switch"]')?.getAttribute('aria-checked')).toBe('false');
 }
 

@@ -125,7 +125,7 @@ async function concurrentChoices(): Promise<void> {
       ),
       'two client requests complete without deadlock',
     );
-    expect(results.map(codeOf)).toEqual(['applied', 'applied']);
+    expect(results.map((result) => codeOf(result))).toEqual(['applied', 'applied']);
   });
   expect(await permission(at, at.login)).toMatchObject({
     permission: {
