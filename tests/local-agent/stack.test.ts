@@ -10,6 +10,7 @@ import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   readdirSync,
   readFileSync,
   statSync,
@@ -96,6 +97,7 @@ describe('what the stack refuses before writing anything', () => {
   it.each([
     ['a home others can write to', 0o777, {}, 'HOME_NOT_PRIVATE'],
     ['a home its group can write to', 0o770, {}, 'HOME_NOT_PRIVATE'],
+    ['a home only others can write to', 0o702, {}, 'HOME_NOT_PRIVATE'],
     ['a port that is not a port', 0o700, { OPS_LOCAL_AGENT_PORT: '70000' }, 'SETTING_MALFORMED'],
   ])('refuses %s', async (_label, mode, overrides, code) => {
     const w = fresh();
@@ -105,6 +107,17 @@ describe('what the stack refuses before writing anything', () => {
     expect(tree(w.agentHome)).toEqual(before);
   });
 });
+
+it.skipIf(process.getuid?.() === 0)(
+  'refuses a home someone else owns before checking login',
+  async () => {
+    const w = fresh();
+    expect(await start(w, { OPS_LOCAL_AGENT_HOME: '/' })).toMatchObject({
+      ok: false,
+      code: 'HOME_NOT_OWNED',
+    });
+  },
+);
 
 it('names an unfinished takeover file when the home cannot be claimed', async () => {
   const w = fresh();
@@ -202,7 +215,7 @@ describe('a started stack', () => {
     const started = await start(w, { OPS_LOCAL_AGENT_PORT: String(port) });
     if (!started.ok) throw new Error(started.code);
     expect(started.stack.runner.origin).toBe(`http://127.0.0.1:${String(port)}`);
-    expect(printed.join('\n')).toMatch(/source .*api\.env.*restart the API/u);
+    expect(printed.join('\n')).toContain(`(. '${started.stack.apiEnvFile}' && pnpm api:up)`);
   });
 
   it('a second start on a live home is refused, the filed key still the one the runner serves', async () => {
@@ -213,6 +226,17 @@ describe('a started stack', () => {
     const second = await start(w, { OPS_LOCAL_AGENT_KEY: `other-${RUNNER_KEY}` });
     expect(second).toMatchObject({ ok: false, code: 'LOCAL_HOME_IN_USE' });
     expect(readFileSync(first.stack.credentialsFile, 'utf8')).toBe(filed);
+  });
+
+  it('replaces an old credentials file that anyone can read with a private regular file', async () => {
+    const w = fresh();
+    const file = join(w.agentHome, 'credentials.json');
+    writeFileSync(file, 'old', { mode: 0o644 });
+    expect(lstatSync(file).mode & 0o777).toBe(0o644);
+    const started = await start(w);
+    if (!started.ok) throw new Error(started.code);
+    expect(lstatSync(file).isFile()).toBe(true);
+    expect(lstatSync(file).mode & 0o777).toBe(0o600);
   });
 
   it('replaces a credentials file left at 0644, and never writes through a symlink there', async () => {
