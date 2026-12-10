@@ -12,7 +12,6 @@
 // through the store.
 
 import type { AssistantMessage, AssistantPage } from '@launchastro/ui';
-import { isUuid } from '../session/storage-slot.ts';
 
 /**
  * A task's page, the one kind the server reads: `taskPageRef` in `core-records`, which the browser
@@ -65,22 +64,28 @@ export const noted = <T extends Noted>(chat: T, page: AssistantPage): T => {
   };
 };
 
+/**
+ * Tab `chat` with its folded twin's added page when it has none, so the answers to the questions
+ * asked on that page still speak to its note.
+ */
+export const carried = <T extends Noted>(chat: T, twin: Noted | undefined): T =>
+  chat.page !== null || twin === undefined || twin.page === null
+    ? chat
+    : { ...chat, page: twin.page, addition: twin.addition ?? null };
+
 /** Whether `after` is a question asked on the addition now in scope. */
 const onThisAddition = (chat: Noted, after: string | undefined): boolean =>
   after !== undefined && chat.page !== null && chat.asked?.[after] === chat.addition;
 
 /**
- * Whether answer `line` cites the task of the page now in scope. A page named by its id is cited by
- * its key, which the browser cannot look up, so any task the answer cites stands for it: an answer
- * cites only the page its call read (`contextOf` in `conversation-context.ts`).
+ * Whether answer `line` cites the task of the page now in scope, by the reference the page names
+ * it by. A page named by its id is cited by its key, which the browser cannot look up, so it stays
+ * being added: a cite of another task may be the page the conversation had before this one.
  */
 const citesPage = (chat: Noted, line: AssistantMessage): boolean => {
   const task = chat.page === null ? null : taskOf(chat.page.address);
   if (line.role !== 'ai' || task === null) return false;
-  return line.cites.some((cite) => {
-    const cited = taskOf(cite.href);
-    return cited !== null && (cited === task || isUuid(task));
-  });
+  return line.cites.some((cite) => taskOf(cite.href) === task);
 };
 
 /** Whether `line` refuses, for its page (`conversation-replies.ts`'s words), a question `after`. */
