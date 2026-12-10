@@ -585,8 +585,8 @@ independently of mutable `pg_init_privs`. It allows only the named public
 metadata columns of `pg_subscription`, never `subconninfo`. Outside views and
 rules over withheld sources also refuse; pinned initdb references are read
 from the PG17 rewrite tree because `pg_depend` can omit them. That fallback
-conservatively includes every subscription column. Reviewed built-in filtered
-views remain available.
+conservatively includes every subscription column. Only 37 named built-in views with their complete reviewed definition hashes
+remain trusted relays; a new view in a system schema gets no exemption.
 
 Large-object compatibility must be off, without a migrator/database override
 masking the server setting or API authority to enable it. The three statistics
