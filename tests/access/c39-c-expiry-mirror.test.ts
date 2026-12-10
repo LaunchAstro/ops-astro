@@ -57,7 +57,13 @@ async function holder(sql: string, values: unknown[]): Promise<Holder> {
     ready.open();
     await gate.opened;
   });
-  await Promise.race([ready.opened, done]);
+  try {
+    await Promise.race([ready.opened, done]);
+  } catch (failed) {
+    // A statement that never took its locks leaves no connection behind.
+    await db.close();
+    throw failed;
+  }
   let gone: Promise<void> | undefined;
   return {
     pid,
@@ -73,9 +79,13 @@ async function holder(sql: string, values: unknown[]): Promise<Holder> {
   };
 }
 
-/** An act's connection: one backend, so its pid is the act's, and every statement it sent kept. */
-async function actor(): Promise<{ readonly db: Database; readonly pid: number }> {
+/**
+ * An act's connection: one backend, so its pid is the act's, and every statement it sent kept.
+ * It joins `opened` before its first statement, so whoever opened it closes it whatever happens.
+ */
+async function actor(opened: Database[]): Promise<{ readonly db: Database; readonly pid: number }> {
   const db = connect(w.db.appUrl, { max: 1, log: createStatementLog() });
+  opened.push(db);
   const pid = await db.withBusiness(w.alpha, async (tx) => {
     const [row] = await tx.query<{ pid: number }>('select pg_backend_pid() as pid');
     return row?.pid ?? 0;
@@ -135,6 +145,27 @@ async function blocked(n: number): Promise<Look> {
     await delay(25);
   }
   throw new Error(`NEVER_WAITED: wanted ${String(n)} waiting backends`);
+}
+
+/** Client backends of this database other than the asker's own. */
+const sessions = async (): Promise<number> =>
+  (
+    await one<{ n: number }>(
+      `select count(*)::int as n from pg_stat_activity
+        where datname = current_database() and backend_type = 'client backend'
+          and pid <> pg_backend_pid()`,
+      [],
+    )
+  ).n;
+
+/** The client backends once they are back to `count`, or as many as there are after a bound. */
+async function sessionsBackTo(count: number): Promise<number> {
+  let now = await sessions();
+  for (let tries = 0; tries < 80 && now !== count; tries += 1) {
+    await delay(25);
+    now = await sessions();
+  }
+  return now;
 }
 
 /** How many attempts a connection's command ran: one, unless a deadlock retried it. */
@@ -198,10 +229,12 @@ describe.skipIf(noDatabase)("two client-login invites whose expiry sets are each
       const lead = await enrolMember(w.db.app, w.alpha, 'Rae Client Lead');
       await shareAt(lead, y);
 
-      const [a, b] = [await actor(), await actor()];
-      const chain = await holder(CHAIN, [w.alpha]);
+      const opened: Database[] = [];
+      let chain: Holder | undefined;
       let settled: Promise<PromiseSettledResult<unknown>[]> | undefined;
       try {
+        const [a, b] = [await actor(opened), await actor(opened)];
+        chain = await holder(CHAIN, [w.alpha]);
         // Settled from the start, so a failure is held for the checks, never unhandled.
         settled = Promise.allSettled([
           act(a.db, w.alpha, c.admin, 'client_login.invite', { clientId: x, contactRecordId: toX }),
@@ -238,11 +271,11 @@ describe.skipIf(noDatabase)("two client-login invites whose expiry sets are each
           'both invites apply',
         ).toStrictEqual(['applied', 'applied']);
       } finally {
-        await chain.release();
+        await chain?.release();
         if (settled !== undefined) {
           await within(settled, 'the invites, drained').catch(() => null);
         }
-        await Promise.all([a.db.close(), b.db.close()]);
+        await Promise.all(opened.map(async (db) => await db.close()));
       }
       expect(await expiryOf(atX)).toStrictEqual({ state: 'expired', events: ['worker'] });
       expect(await expiryOf(atY)).toStrictEqual({ state: 'expired', events: ['worker'] });
@@ -251,4 +284,10 @@ describe.skipIf(noDatabase)("two client-login invites whose expiry sets are each
     },
     BUDGET,
   );
+
+  it('a lock holder whose statement fails closes its connection, so a failed setup leaves none behind', async () => {
+    const before = await sessions();
+    await expect(holder('select 1 / 0', [])).rejects.toThrow(/division by zero/u);
+    expect(await sessionsBackTo(before), 'client backends after the failed hold').toBe(before);
+  });
 });
