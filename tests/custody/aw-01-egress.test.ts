@@ -99,6 +99,10 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
   // no product entry, so never in a deployed bundle; on the owner's plan it goes through custody.
   'apps/agent-tests/harness.ts':
     "the agent test harness's replay turn: fetches only the replay fake it started itself, on 127.0.0.1, at the adapter's fixed path",
+  'apps/web/src/screens/brand-voice/references/UploadPanel.tsx':
+    "hands the browser's fetch to signed multipart reference uploads; it makes no direct call",
+  'apps/web/src/screens/brand-voice/references/upload.ts':
+    'PUTs reference parts to API-signed object URLs, with credentials omitted, redirects refused, and method and expiry checked',
 };
 
 const MODULES =
