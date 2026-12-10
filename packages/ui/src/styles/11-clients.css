@@ -3,8 +3,10 @@
    (app.css:6462-6627, 9387-9406, 11583-11592) under `clbook__`. The field is the
    kit's `tf`, the waiting count its corner `cbadge`, the sample mark its
    `MockRegion`, all placed, never restyled. Radius is 0 and status has no fill.
-   R37 (D-10): a row's door shows at rest below 900 and on any device that
-   cannot hover; above 900 with a hovering pointer it shows on hover or focus. */
+   R37 (D-10): a row's doors show at rest below 900 and on any device that
+   cannot hover; above 900 with a hovering pointer they show on hover or focus.
+   A row's three doors are the mockup's: Portal and Docs disabled until their
+   features come (R56), Tasks live. */
 
 .clbook {
   position: relative;
@@ -78,6 +80,7 @@
   padding: 0.55rem 0.35rem 0.55rem 0;
 }
 .clbook__tile {
+  /* type-exception R20261012: the book's initials use the mockup's 9px mono semibold. */
   display: grid;
   place-items: center;
   width: 1.4rem;
@@ -86,6 +89,8 @@
   background: var(--paper);
   color: var(--text-2);
   font: var(--type-badge);
+  font-size: 0.5625rem;
+  font-weight: var(--weight-semibold);
   letter-spacing: var(--type-badge-tracking);
   text-transform: var(--type-badge-case);
 }
@@ -96,19 +101,26 @@
   min-width: 0;
 }
 .clbook__name {
+  /* type-exception R20261012: a book row's name is the mockup's 13.5px medium. */
   overflow: hidden;
   color: var(--text);
   font: var(--type-small-strong);
+  font-size: 0.84375rem;
   letter-spacing: var(--type-small-strong-tracking);
   text-transform: var(--type-small-strong-case);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .clbook__industry {
+  /* type-exception R20261012: a book row's industry line is the mockup's 11.5px. */
+  overflow: hidden;
   color: var(--text-muted);
   font: var(--type-caption);
+  font-size: 0.71875rem;
   letter-spacing: var(--type-caption-tracking);
   text-transform: var(--type-caption-case);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 /* The door keeps its track while hidden, so rows never shift under the pointer.
    It hides by opacity, and only for a hovering pointer above 900, so Tab,
@@ -134,9 +146,17 @@
   letter-spacing: var(--type-badge-tracking);
   text-transform: var(--type-badge-case);
 }
-.clbook__door:hover,
-.clbook__door:focus-visible {
+button.clbook__door {
+  border: 0;
+  background: none;
+}
+.clbook__door:not(:disabled):hover,
+.clbook__door:not(:disabled):focus-visible {
   color: var(--accent);
+}
+/* A door to come (R56): legible in the muted ink, never lit, never pressed. */
+.clbook__door:disabled {
+  cursor: not-allowed;
 }
 /* `position: relative` anchors the corner count to the glyph, not the panel. */
 .clbook__waiting {

@@ -134,7 +134,14 @@ export const CLIENT_READS: {
   readonly 'service.list': ServiceListResult;
   readonly 'questionnaire.get': QuestionnaireGetResult;
 } = {
-  'client.list': { ok: true, clients: [HARBOUR, MERIDIAN] },
+  // A team member's book: each client's industry and its open tasks beside its name.
+  'client.list': {
+    ok: true,
+    clients: [
+      { ...HARBOUR, industry: 'Physiotherapy', open: 3 },
+      { ...MERIDIAN, industry: 'Dental', open: 2 },
+    ],
+  },
   'record.get': HARBOUR_RECORD,
   'service.list': { ok: true, services: [SEO, WEBSITES] },
   'questionnaire.get': HARBOUR_VOICE,
