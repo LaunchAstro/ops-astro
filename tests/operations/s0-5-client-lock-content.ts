@@ -13,6 +13,11 @@ import {
 
 /** Commands that write a client-scoped kind but are not content on an existing task. */
 const NOT_CONTENT: Readonly<Record<string, string>> = {
+  'reference.upload_start': 'a private client reference',
+  'reference.upload_parts': 'a private client reference',
+  'reference.upload_complete': 'a private client reference',
+  'reference.annotate': 'a private client reference',
+
   'task.create': 'the creation itself',
   'task.duplicate': 'creates a new task from the shell; the old task is untouched (MP-4-8)',
   'task.set_party': 'a client change, which the lock allows while the task is empty',

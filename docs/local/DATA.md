@@ -1465,3 +1465,25 @@ with `review.record_astra_review` under `gate:decide`, bound by foreign key to
 the revision's digest; a digest other than the latest revision's is refused
 (`VERSION_STALE`). Both tables are insert and select only, tenancy-keyed with
 the restrictive policy.
+
+### Client reference files
+
+`client_references` holds each uploaded reference on one business and client, with
+its uploader person and actor, original name, declaration, six note fields and
+pending or ready state. Composite foreign keys keep the client and uploader in the
+same business. The uploader identity, client, declaration and object key are fixed
+after insertion. The application can update only notes, multipart state and scan
+state, or delete the row for the later removal command.
+
+The object key is exactly four UUIDs: business/client/reference/object. The database
+checks that shape against its row IDs. Original names and note values stay in this
+table; command receipts and audit events contain neither. Signed part URLs are
+response-only and regenerated under current uploader authority on retry. A ready
+row requires scan metadata; absent production scanner wiring leaves all references
+pending. The application role is tenant wrapped and restricted-calls proofs cover
+table and column grants.
+
+Submission and reference mutations lock the client before the reference, then
+recheck current authority. Any pending reference blocks brand voice submission;
+a refusal identifies only a reference uploaded by the submitter. List, signed read
+and removal are #2736. Scanner integration is #2127 and operator activation is #2045.

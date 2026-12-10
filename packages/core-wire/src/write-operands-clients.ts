@@ -6,6 +6,16 @@
 export const CLIENT_OPERANDS = {
   'client_tag.rename': { tagRecordId: 'id', name: 'any', expectedRevision: 'any' },
   'client_tag.delete': { tagRecordId: 'id', expectedRevision: 'any' },
+  'reference.upload_start': {
+    clientId: 'id',
+    originalName: 'any',
+    type: 'any',
+    byteCount: 'any',
+    digest: 'any',
+  },
+  'reference.upload_parts': { referenceId: 'id' },
+  'reference.upload_complete': { referenceId: 'id' },
+  'reference.annotate': { referenceId: 'id', field: 'any', value: 'any' },
   // A client's login: the client, and for a new login the contact it is for.
   'client_login.invite': { clientId: 'id', contactRecordId: 'id' },
   'client_login.resend': { clientId: 'id' },
