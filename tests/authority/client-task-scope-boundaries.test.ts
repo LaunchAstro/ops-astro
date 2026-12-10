@@ -294,3 +294,71 @@ async function crossedClientMap(): Promise<{ readonly map: string; readonly tick
   expect(placed?.uuid_4).toBe(map);
   return { map, ticket };
 }
+
+it.each(['map.view', 'map.frontier'] as const)(
+  '%s withholds off-client tickets while an exact map grant still reads them',
+  async (read) => {
+    const { member } = await scopedMember(w);
+    const { map, ticket } = await crossedClientMap();
+    const own = await clientTask(w, w.client);
+    await w.db.admin.execute(
+      "update records set data = jsonb_set(data, '{parent}', to_jsonb($2::text)) where id = $1",
+      [own, map],
+    );
+    await plantMapReadModels(map, ticket, own);
+    const answer = await executeRead(w.db.app, w.alpha, member.presented, { read, recordId: map });
+    expect(isCommandRefusal(answer)).toBe(false);
+    expect(JSON.stringify(answer)).toContain(own);
+    expect(JSON.stringify(answer)).not.toContain(ticket);
+    const exact = await enrol(w.db.app, w.alpha, 'exact map reader');
+    await w.db.app.withBusiness(
+      w.alpha,
+      async (tx) => await grantTo(tx, exact, 'read', { kind: 'record', id: map }),
+    );
+    const control = await executeRead(w.db.app, w.alpha, exact.presented, { read, recordId: map });
+    expect(isCommandRefusal(control)).toBe(false);
+    expect(JSON.stringify(control)).toContain(ticket);
+  },
+);
+
+async function plantMapReadModels(map: string, ticket: string, own: string): Promise<void> {
+  await w.db.admin.execute(
+    `insert into map_summaries (business_id, id, map_id, version, open_tickets, closed_tickets, fog, out_of_scope)
+     values ($1, gen_random_uuid(), $2, 1, 2, 0, 0, 1)
+     on conflict (business_id, map_id) do update set version = 1`,
+    [w.alpha, map],
+  );
+  await w.db.admin.execute(
+    `insert into map_components (business_id, id, map_id, kind, body, ticket_id, position, created_version)
+     values ($1, gen_random_uuid(), $2, 'out_of_scope', 'Scope note', $3, 1, 1)`,
+    [w.alpha, map, ticket],
+  );
+  await w.db.admin.execute(
+    `insert into map_frontier (business_id, id, map_id, ticket_id, position)
+     values ($1, gen_random_uuid(), $2, $3, 1), ($1, gen_random_uuid(), $2, $4, 2)
+     on conflict (business_id, map_id, ticket_id) do update set position = excluded.position`,
+    [w.alpha, map, ticket, own],
+  );
+  await w.db.admin.execute(
+    `insert into live_record_links (business_id, id, link_type, from_record_id, to_record_id)
+     values ($1, gen_random_uuid(), 'blocks', $2, $3)`,
+    [w.alpha, ticket, own],
+  );
+}
+
+it('a client-readable task withholds an off-client blocker reached only through its map', async () => {
+  const { member } = await scopedMember(w);
+  const { map, ticket } = await crossedClientMap();
+  const own = await clientTask(w, w.client);
+  await w.db.admin.execute(
+    "update records set data = jsonb_set(data, '{parent}', to_jsonb($2::text)) where id = $1",
+    [own, map],
+  );
+  await plantMapReadModels(map, ticket, own);
+  const read = await executeRead(w.db.app, w.alpha, member.presented, {
+    read: 'task.read',
+    recordId: own,
+  });
+  expect(isCommandRefusal(read)).toBe(false);
+  expect(JSON.stringify(read)).not.toContain(ticket);
+});
