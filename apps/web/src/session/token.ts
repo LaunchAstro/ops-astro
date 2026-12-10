@@ -21,6 +21,7 @@
 
 // Storage access moved whole to storage-slot.ts to keep this file under the
 // line limit; it is re-exported so every importer reads it from here as before.
+import type { SessionPortal } from '../../../../packages/core-wire/src/index.ts';
 import { isRecord, jsonSlot, type JsonSlot, type StorageLike } from './storage-slot.ts';
 
 export { isRecord, jsonSlot, tabStorage } from './storage-slot.ts';
@@ -32,6 +33,9 @@ export interface Session {
   readonly email: string;
   /** The id the API gave this tab's sign-in, sent on every call; absent, refused. */
   readonly sessionId?: string;
+  /** The sign-in's face (`session.portal`): null for a teammate, else the client's portal. A
+   * session kept without it predates the mark and is dropped at load: its person signs in again. */
+  readonly portal: SessionPortal | null;
 }
 
 const KEY = 'ops-astro.session';
@@ -163,9 +167,11 @@ export class SessionStore {
     endings = Math.max(endings, this.#endings.read() ?? 0);
     // A session kept before the cookie (S0-6c) also held its bearer: only the
     // fields a session has now are taken, and written back over the old copy.
+    // One kept without the face's mark (`portal`) is dropped, never read as a teammate's.
     const kept = this.#kept.read();
     this.#session = kept === null ? null : cookieEra(kept);
-    if (this.#session !== null) this.#kept.write(this.#session);
+    if (this.#session === null) this.#kept.remove();
+    else this.#kept.write(this.#session);
     this.#interruption = this.#returnTo.read();
   }
 
@@ -266,11 +272,27 @@ function isSession(value: unknown): value is Session {
   return (
     typeof body['businessKey'] === 'string' &&
     typeof body['email'] === 'string' &&
-    (body['sessionId'] === undefined || typeof body['sessionId'] === 'string')
+    (body['sessionId'] === undefined || typeof body['sessionId'] === 'string') &&
+    (body['portal'] === null || isPortal(body['portal']))
+  );
+}
+
+/** A client's portal as `session.portal` answers it: its one client by id and name, or none. */
+export function isPortal(value: unknown): value is SessionPortal {
+  if (!isRecord(value)) return false;
+  const client = value['client'];
+  return (
+    client === null ||
+    (isRecord(client) && typeof client['id'] === 'string' && typeof client['name'] === 'string')
   );
 }
 
 /** A kept session with nothing but the fields a session has. */
-function cookieEra({ businessKey, email, sessionId }: Session): Session {
-  return sessionId === undefined ? { businessKey, email } : { businessKey, email, sessionId };
+function cookieEra({ businessKey, email, sessionId, portal }: Session): Session {
+  const face =
+    portal === null || portal.client === null
+      ? portal
+      : { client: { id: portal.client.id, name: portal.client.name } };
+  const kept = { businessKey, email, portal: face };
+  return sessionId === undefined ? kept : { ...kept, sessionId };
 }

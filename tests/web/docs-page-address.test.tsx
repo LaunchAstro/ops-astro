@@ -155,7 +155,7 @@ it('Back into an untagged history entry clears its page query', async () => {
 it('reload on a history entry tagged for a previous owner clears its page query', async () => {
   const world = await docsWorld('/docs/?page=one');
   const before = world.reads.length;
-  world.sessions.set({ businessKey: 'bravo', email: 'ada@example.test' });
+  world.sessions.set({ businessKey: 'bravo', email: 'ada@example.test', portal: null });
   await world.reload();
   expect(window.location.search).toBe('');
   expect(world.reads.slice(before)).toEqual([]);
@@ -163,7 +163,12 @@ it('reload on a history entry tagged for a previous owner clears its page query'
 
 it('a same-owner step-up keeps the linked page on reload', async () => {
   const world = await docsWorld('/docs/?page=one');
-  world.sessions.set({ businessKey: 'alpha', email: 'ada@example.test', sessionId: 'new-session' });
+  world.sessions.set({
+    businessKey: 'alpha',
+    email: 'ada@example.test',
+    sessionId: 'new-session',
+    portal: null,
+  });
   await world.reload();
   expect(window.location.search).toBe('?page=one');
   expect(world.view.find('article')?.textContent).toContain('alpha one');
@@ -181,7 +186,7 @@ it('choosing and reloading a page preserves the client query beside it', async (
 
 it('the shared owner rule clears a Clients query on reload under another business', async () => {
   const world = await docsWorld('/clients/?client=client-one');
-  world.sessions.set({ businessKey: 'bravo', email: 'ada@example.test' });
+  world.sessions.set({ businessKey: 'bravo', email: 'ada@example.test', portal: null });
   await world.reload();
   expect(window.location.pathname + window.location.search).toBe('/clients/');
 });

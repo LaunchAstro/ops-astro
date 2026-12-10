@@ -16,7 +16,7 @@ import { useDock } from '../../apps/web/src/dock/use-dock.ts';
 import { SessionStore, type Session, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 
-const SESSION = { sessionId: 'sid', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { sessionId: 'sid', portal: null, businessKey: 'alpha', email: 'mia@alpha.local' };
 const REGISTRY: PanelRegistry = {
   todos: { label: 'Projects', ariaLabel: 'Projects', route: 'agency:projects-board' },
   settings: { label: 'Settings', ariaLabel: 'Business settings', route: 'agency:settings' },

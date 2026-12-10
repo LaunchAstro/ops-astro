@@ -926,6 +926,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'session.capabilities',
   'session.end',
   'session.person',
+  'session.portal',
   'settings.read',
   'settings.set_client_sign_off',
   'settings.set_conversation_window',

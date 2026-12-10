@@ -29,7 +29,7 @@ import { mount, settle, type Mounted } from './mount.tsx';
 import { TEST_ONLY_MARKER } from '../support/marker.ts';
 import { sessionIdFor, signInStandIn } from '../web/sign-in-stand-in.ts';
 
-const SESSION = { businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, businessKey: 'alpha', email: 'mia@alpha.local' };
 /** The token the tab's session cookie held when the test starts: an hour old. */
 const OLD_TOKEN = `${TEST_ONLY_MARKER}-the-hour-old-token`;
 /** What the stand-in identity provider hands back on a fresh sign-in. */
@@ -441,7 +441,7 @@ describe('a refusal that belongs to a session which is already over', () => {
 // and this stand-in gives each business its own task with the same key --
 // which is the only way a test can tell "returned to where I was" apart from
 // "returned to a string that resolved to something else".
-const BRAVO = { businessKey: 'bravo', email: 'bea@bravo.local' };
+const BRAVO = { portal: null, businessKey: 'bravo', email: 'bea@bravo.local' };
 
 /** The stand-in, and the business it names for each email (each case names Mia's). */
 function perBusiness(): {

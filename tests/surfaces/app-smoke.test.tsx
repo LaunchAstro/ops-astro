@@ -34,7 +34,7 @@ function storage(seed: Record<string, string> = {}): StorageLike {
   };
 }
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 
 const signedIn = (): SessionStore =>
   new SessionStore(storage({ 'ops-astro.session': JSON.stringify(SESSION) }));

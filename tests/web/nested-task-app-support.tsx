@@ -15,7 +15,7 @@ export function nestedTab(): Storage {
   const storage = store();
   storage.setItem(
     'ops-astro.session',
-    JSON.stringify({ businessKey: 'alpha', email: 'nested@example.test' }),
+    JSON.stringify({ portal: null, businessKey: 'alpha', email: 'nested@example.test' }),
   );
   return storage;
 }

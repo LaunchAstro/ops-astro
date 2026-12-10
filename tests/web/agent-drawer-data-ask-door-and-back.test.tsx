@@ -9,6 +9,7 @@ import { SessionStore, type Session } from '../../apps/web/src/session/token.ts'
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 
 const MIA: Session = {
+  portal: null,
   businessKey: 'alpha',
   email: 'mia@alpha.local',
   sessionId: 'mia-session',

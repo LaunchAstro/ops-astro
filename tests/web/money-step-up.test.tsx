@@ -183,6 +183,7 @@ function api(options: Options = {}) {
 
 const SIGNED_IN = {
   'ops-astro.session': JSON.stringify({
+    portal: null,
     businessKey: 'alpha',
     email: 'mia@alpha.local',
     sessionId: 'sid-old',

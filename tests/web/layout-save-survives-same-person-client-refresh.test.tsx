@@ -83,8 +83,18 @@ it('an unanswered save survives a same-person client refresh', async () => {
   });
   const a = clientFor({ 'rail.width': 200 });
   const b = clientFor({ 'rail.width': 200 });
-  const s1: Session = { businessKey: 'alpha', email: 'ada@example.test', sessionId: 's1' };
-  const s2: Session = { businessKey: 'alpha', email: 'ada@example.test', sessionId: 's2' };
+  const s1: Session = {
+    portal: null,
+    businessKey: 'alpha',
+    email: 'ada@example.test',
+    sessionId: 's1',
+  };
+  const s2: Session = {
+    portal: null,
+    businessKey: 'alpha',
+    email: 'ada@example.test',
+    sessionId: 's2',
+  };
   let save: ((k: 'rail.width', v: number) => void) | null = null;
   function Probe({
     client,

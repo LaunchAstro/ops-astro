@@ -55,6 +55,7 @@ it('Settings keeps money step-up on its page and has no dock tab', async () => {
   window.sessionStorage.setItem(
     'ops-astro.session',
     JSON.stringify({
+      portal: null,
       businessKey: 'alpha',
       email: 'ada@example.test',
       sessionId: 'tab-one',

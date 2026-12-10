@@ -26,7 +26,7 @@ afterEach(async () => {
   dropOtherDrafts(null, null);
 });
 
-const ADA: Session = { businessKey: 'alpha', email: 'ada@example.test' };
+const ADA: Session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
 
 /** A server whose top-level `task.create` waits for `land`; every read names its task by key. */
 function server() {
@@ -183,7 +183,7 @@ describe('A11-1 a Create that lands after the session changed opens nothing', ()
     const api = server();
     const storage = store();
     const view = await createInFlight(api, storage);
-    const bravo: Session = { businessKey: 'bravo', email: 'ada@example.test' };
+    const bravo: Session = { portal: null, businessKey: 'bravo', email: 'ada@example.test' };
     await view.render(
       <Dock client={api.client} session={bravo} grantKey="bravo:ada:0" storage={storage} />,
     );
@@ -260,12 +260,12 @@ describe('owner changes clear drafts without browser storage', () => {
     { name: 'sign-out', session: null, grantKey: 'signed-out' },
     {
       name: 'person switch',
-      session: { businessKey: 'alpha', email: 'bea@example.test' },
+      session: { portal: null, businessKey: 'alpha', email: 'bea@example.test' },
       grantKey: 'alpha:bea:0',
     },
     {
       name: 'business switch',
-      session: { businessKey: 'bravo', email: ADA.email },
+      session: { portal: null, businessKey: 'bravo', email: ADA.email },
       grantKey: 'bravo:ada:0',
     },
   ])(

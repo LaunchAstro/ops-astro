@@ -44,6 +44,7 @@ export const session = (businessKey: string, token = `tok-${businessKey}`) => ({
   token,
   businessKey,
   email: `mia@${businessKey}.local`,
+  portal: null,
 });
 
 /** Made-up clients, one per business, each granted to that business's person only. */

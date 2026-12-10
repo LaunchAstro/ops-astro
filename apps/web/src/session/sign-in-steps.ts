@@ -2,9 +2,9 @@
 //
 // The sign-in page's steps (#1999 D4): `credentials`, `granting` (the
 // password grant), `checking` (the login's one business), `code` where the
-// login has an authenticator app, and `opening` (the cookie and the first
-// read). The person gives an email and a password; the server names the one
-// business the login belongs to, after its factor and standing there, and the
+// login has an authenticator app, and `opening` (the cookie, the person's
+// first read and the face the session is drawn in). The person gives an
+// email and a password; the server names the one business the login belongs to, after its factor and standing there, and the
 // page never names one before it lands.
 //
 // **One attempt, one owner.** Each submit makes one attempt record, held in a
@@ -28,7 +28,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { isRefusal, isUnavailable, OperationsClient } from '../operations/client.ts';
+import type { SessionPortal } from '../../../../packages/core-wire/src/index.ts';
 import { cleanUp, type Departure } from './sign-in-cleanup.ts';
+import { isPortal, isRecord } from './token.ts';
 import {
   adoptToken,
   askBusiness,
@@ -47,6 +49,8 @@ export interface Landed {
   readonly businessKey: string;
   readonly email: string;
   readonly sessionId?: string;
+  /** The face it lands in (`session.portal`): null for a teammate, else the client's portal. */
+  readonly portal: SessionPortal | null;
 }
 
 /** The attempt in hand. */
@@ -95,6 +99,14 @@ const leftBy = (mine: Attempt) => ({
   ...(mine.key === undefined ? {} : { key: mine.key }),
   ...(mine.sessionId === undefined ? {} : { sessionId: mine.sessionId }),
 });
+
+/** `session.portal`'s answer: null for a teammate, the client's portal, or undefined for neither. */
+function portalIn(value: unknown): SessionPortal | null | undefined {
+  if (!isRecord(value) || value['ok'] !== true) return undefined;
+  const portal = value['portal'];
+  if (portal === null) return null;
+  return isPortal(portal) ? portal : undefined;
+}
 
 /** `reading`'s answer, or `null` once the sign-in steps' answer time has passed first. */
 async function inTime<T>(reading: Promise<T>): Promise<T | null> {
@@ -177,11 +189,19 @@ export function useSignInSteps(
     // Only an admitted read lands: any refusal, whatever its code, is not a sign-in.
     if (answer === null || isUnavailable(answer)) return retire(UNAVAILABLE);
     if (isRefusal(answer)) return retire(NOT_SIGNED_IN);
+    // Then which face the session is drawn in, asked the same way: only an admitted answer of
+    // its own shape lands, so a client's login is never drawn a teammate's frame by default.
+    const face = await inTime(client.read<unknown>('session.portal', {}));
+    if (!still(mine)) return;
+    if (face === null || isUnavailable(face)) return retire(UNAVAILABLE);
+    if (isRefusal(face)) return retire(NOT_SIGNED_IN);
+    const portal = 'value' in face ? portalIn(face.value) : undefined;
+    if (portal === undefined) return retire(UNAVAILABLE);
     // Ownership passes to App here, once: nothing of this attempt is cleaned up after.
     current.current = null;
     busy.current = false;
     mine.token = undefined;
-    kept.current.land({ businessKey: key, email: mine.email, sessionId: traded.sessionId });
+    kept.current.land({ businessKey: key, email: mine.email, sessionId: traded.sessionId, portal });
   };
 
   /** The login's one business; `recheck` once a code was accepted, when `code` is a refusal. */

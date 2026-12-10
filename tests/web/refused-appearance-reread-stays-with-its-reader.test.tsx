@@ -92,7 +92,7 @@ async function chooseSystemAndBeRefused(ada: ReturnType<typeof adasClient>): Pro
 
 it('a refused save’s late reread does not put the theme back after sign-out', async () => {
   const sessions = new SessionStore(null);
-  sessions.set({ businessKey: 'alpha', email: 'ada@example.test' });
+  sessions.set({ portal: null, businessKey: 'alpha', email: 'ada@example.test' });
   const ada = adasClient();
   view = await mount(<Signed client={ada.client} grantKey={grantKeyOf(sessions.session)} />);
   await settle();
@@ -113,13 +113,13 @@ it('a refused save’s late reread does not put the theme back after sign-out', 
 
 it('a refused save’s late reread does not repaint the next reader’s session', async () => {
   const sessions = new SessionStore(null);
-  sessions.set({ businessKey: 'alpha', email: 'ada@example.test' });
+  sessions.set({ portal: null, businessKey: 'alpha', email: 'ada@example.test' });
   const ada = adasClient();
   view = await mount(<Signed client={ada.client} grantKey={grantKeyOf(sessions.session)} />);
   await settle();
   await chooseSystemAndBeRefused(ada);
 
-  sessions.set({ businessKey: 'beta', email: 'ada@example.test' });
+  sessions.set({ portal: null, businessKey: 'beta', email: 'ada@example.test' });
   const beta = lightReader('beta');
   await view.render(<Signed client={beta} grantKey={grantKeyOf(sessions.session)} />);
   await settle();

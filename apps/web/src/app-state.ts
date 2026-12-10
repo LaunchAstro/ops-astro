@@ -28,9 +28,12 @@ export function useCanonicalAddress(
   path: string,
   signedIn: boolean,
   navigate: (path: string, options?: { readonly replace?: boolean }) => void,
+  /** Where the root leads a client's login: its own landing, never the dashboard. */
+  clientHome?: string,
 ): string {
+  const home = clientHome ?? DASHBOARD;
   const here =
-    canonicalOf(path) ?? (path === '/' ? (signedIn ? DASHBOARD : pathTo('agency:sign-in')) : path);
+    canonicalOf(path) ?? (path === '/' ? (signedIn ? home : pathTo('agency:sign-in')) : path);
   useEffect(() => {
     if (here !== path) navigate(here, { replace: true });
   }, [here, path, navigate]);

@@ -64,6 +64,7 @@ const PINNED_IDENTIFIERS = {
   'service.list': [],
   'session.capabilities': [],
   'session.person': [],
+  'session.portal': [],
   'settings.read': [],
   'tag.list': [],
   'task.bin': [],
@@ -214,6 +215,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
     fixes: ['Send digest as the file’s sha-256, 64 lowercase hex characters.'],
   })),
   'session.person': BODIES.map(() => null),
+  'session.portal': BODIES.map(() => null),
   'preference.read': BODIES.map(() => null),
   'time.running': BODIES.map(() => null),
   'agent.mine': BODIES.map(() => null),
@@ -263,8 +265,8 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same sixty-one reads', () => {
-    expect(READS).toHaveLength(61);
+  it('names the same sixty-two reads', () => {
+    expect(READS).toHaveLength(62);
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 

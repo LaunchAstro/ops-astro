@@ -11,7 +11,12 @@ import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
-const SESSION = { token: 'the-live-token', businessKey: 'alpha', email: 'ada@alpha.local' };
+const SESSION = {
+  portal: null,
+  token: 'the-live-token',
+  businessKey: 'alpha',
+  email: 'ada@alpha.local',
+};
 
 const live: Mounted[] = [];
 afterEach(async () => {

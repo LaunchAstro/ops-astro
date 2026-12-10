@@ -6,8 +6,10 @@
 // (`/api/session/business`), so an App test that signs in needs that answer.
 // This wraps the test's own stand-in: the business the case names for the
 // email last given to the password grant, a 401 for any other email, `ok` for
-// an abandon, and a thrown error for any sign-in request the case did not
-// expect (the factor step). Everything else goes to the test's own stand-in.
+// an abandon, no portal for the sign-in's face read (`session.portal`: every
+// login here is a teammate's), and a thrown error for any sign-in request the
+// case did not expect (the factor step). Everything else goes to the test's
+// own stand-in.
 //
 // These tests prove App's state, stale-data removal and routing. They do not
 // prove the lookup, the verifier, the grant or the provider's endings: the
@@ -47,6 +49,8 @@ export function signInStandIn(
         : Response.json({ answer: 'business', key });
     }
     if (url.endsWith('/api/session/abandon')) return Response.json({ ok: true });
+    // Every login of these cases is a teammate's: the sign-in's face read answers no portal.
+    if (url.endsWith('/session/portal')) return Response.json({ ok: true, portal: null });
     if (url.endsWith('/api/session/factor')) {
       throw new Error(`a sign-in request this case does not expect: ${url}`);
     }

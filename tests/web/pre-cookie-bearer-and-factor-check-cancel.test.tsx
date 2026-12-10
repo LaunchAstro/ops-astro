@@ -19,6 +19,7 @@ it('reloading a pre-cookie session removes its script-readable bearer', () => {
   const bearer = 'ops-astro-test-only-legacy-bearer';
   const tab = storage({
     'ops-astro.session': JSON.stringify({
+      portal: null,
       token: bearer,
       businessKey: 'alpha',
       email: 'mia@alpha.local',
@@ -82,6 +83,7 @@ async function checkingMoneyChange() {
     fetch: fetcher,
     seed: {
       'ops-astro.session': JSON.stringify({
+        portal: null,
         businessKey: 'alpha',
         email: 'mia@alpha.local',
         sessionId: 'sid-old',

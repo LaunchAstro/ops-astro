@@ -172,7 +172,12 @@ const asMia = ((url: string | URL) => {
 
 /** The whole application signed in as Mia, the task panel opened from the page's time door. */
 async function signedInAsMia() {
-  const session = JSON.stringify({ token: 't', businessKey: 'alpha', email: 'mia@alpha.local' });
+  const session = JSON.stringify({
+    portal: null,
+    token: 't',
+    businessKey: 'alpha',
+    email: 'mia@alpha.local',
+  });
   const seed = new Map([['ops-astro.session', session]]);
   const sessions = new SessionStore({
     getItem: (key) => seed.get(key) ?? null,

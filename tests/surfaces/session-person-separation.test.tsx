@@ -118,7 +118,7 @@ async function tab(
     );
   }) as typeof globalThis.fetch;
   const sessions = new SessionStore(null);
-  sessions.set({ businessKey: 'alpha', email, sessionId: sessionIdOf(token) });
+  sessions.set({ portal: null, businessKey: 'alpha', email, sessionId: sessionIdOf(token) });
   return await mount(<Page sessions={sessions} fetch={fetch} />);
 }
 

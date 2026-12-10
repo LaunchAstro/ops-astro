@@ -128,7 +128,7 @@ describe('Clients panel search narrows the book', () => {
 
 // The gesture law, as dock-gesture-law.test.tsx drives it: the panel's own
 // markup placed inside an open panel, and its row door pressed.
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const pending = (() => new Promise<Response>(() => {})) as typeof globalThis.fetch;
 const SETTINGS = {
   label: 'Settings',

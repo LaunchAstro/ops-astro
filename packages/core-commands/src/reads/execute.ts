@@ -36,7 +36,7 @@ export async function executeRead(
   presented: VerifiedSubject,
   request: ReadRequest,
 ): Promise<ReadResult | CommandRefusal> {
-  if (request.read === 'task.read') {
+  if (SNAPSHOT_READS.has(request.read)) {
     const read = await snapshotRead(database, businessId, presented, request);
     return isCommandRefusal(read) ? asCallerVisible(read) : read;
   }
@@ -52,7 +52,19 @@ export async function executeRead(
 
 const SNAPSHOT = { isolation: 'repeatable read' } as const;
 
-// `task.read` from one snapshot (contract T5): charged read committed, served repeatable
+/**
+ * The reads served from one snapshot. `task.read` (contract T5); `session.portal`, whose answer
+ * is the face a sign-in lands in; and `questionnaire.get`, a client's one page. Each judges
+ * standing, asks its grant and reads its rows at one instant: a revoke that commits before it is
+ * refused, and one that commits after it leaves an answer that was true at that instant.
+ */
+const SNAPSHOT_READS: ReadonlySet<ReadRequest['read']> = new Set([
+  'task.read',
+  'session.portal',
+  'questionnaire.get',
+]);
+
+// A snapshot read (`SNAPSHOT_READS`): charged read committed, served repeatable
 // read with standing asked again (a 40001 serves once more, then refuses), audited read committed,
 // as the chain locks then reads its head (a refusal with step 1's session). No answer leaves first.
 async function snapshotRead(
@@ -67,7 +79,8 @@ async function snapshotRead(
     const session = await standingOf(tx, presented, 'required');
     if ('refused' in session) return session;
     const served = await serveUnaudited(tx, session, request);
-    // The snapshot transaction's own time, which its audit row names (#2370).
+    if (request.read !== 'task.read') return { session, served };
+    // The snapshot transaction's own time, which only a task read's audit row may name.
     const [at] = await tx.query<{ readonly served_at: Date }>('select now() as served_at');
     return { session, served: { ...served, servedAt: at?.served_at } };
   };

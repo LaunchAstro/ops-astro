@@ -14,8 +14,8 @@ import type { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from '../surfaces/mount.tsx';
 import { fourEyesWorld, tick, writesOf } from '../surfaces/settings-four-eyes-world.tsx';
 
-const ALPHA: Session = { businessKey: 'alpha', email: 'ada@example.test' };
-const BRAVO: Session = { businessKey: 'bravo', email: 'ada@example.test' };
+const ALPHA: Session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
+const BRAVO: Session = { portal: null, businessKey: 'bravo', email: 'ada@example.test' };
 
 it("Alpha's unanswered conflict is neither shown in Bravo nor written over Bravo's threshold", async () => {
   window.sessionStorage.clear();
