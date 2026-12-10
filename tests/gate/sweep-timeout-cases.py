@@ -4,6 +4,7 @@
 import os
 from pathlib import Path
 import shutil
+import shlex
 import signal
 import subprocess
 import sys
@@ -34,7 +35,7 @@ class SweepTimeoutCases(unittest.TestCase):
 import os, subprocess, sys, time
 args = sys.argv[1:]
 op = args[1] if args and args[0] == "--no-replace-objects" else args[0]
-if op == os.environ.get("BLOCK_GIT_OP"):
+if args[0] == "--no-replace-objects" and op == os.environ.get("BLOCK_GIT_OP"):
     if os.environ.get("PIPE_CHILD"):
         subprocess.Popen([sys.executable, "-c", "import time; time.sleep(10)"])
         sys.exit(0)
@@ -96,13 +97,49 @@ os.execv({self.real_git!r}, [{self.real_git!r}, *args])
                 self.assertIn("HUB_GATE_GIT_TIMEOUT", output)
                 self.assertNotIn("Traceback", output)
 
+    def test_a_real_first_push_refuses_a_timed_out_scan_without_a_receipt(self):
+        root = Path(__file__).resolve().parents[2]
+        shutil.copytree(GATE.parent, self.repo / "scripts")
+        canaries = self.repo / "tests/gate"
+        canaries.mkdir(parents=True)
+        for name in ["canary.txt", "shape-canary.txt"]:
+            shutil.copyfile(root / "tests/gate" / name, canaries / name)
+        shutil.copyfile(root / ".gitleaks.toml", self.repo / ".gitleaks.toml")
+        # Only publication inputs, never the shim or private synthetic list.
+        self.git("add", "scripts", "tests", ".gitleaks.toml")
+        self.git("-c", "commit.gpgsign=false", "commit", "-qm", "synthetic scanners")
+        remote = self.repo / "remote.git"
+        self.git("init", "-q", "--bare", str(remote))
+        self.git("remote", "add", "origin", str(remote))
+        hook = self.repo / ".git/hooks/pre-push"
+        # Git prepends its own exec directory before invoking a hook.
+        hook.write_text(f'#!/bin/sh\nPATH={shlex.quote(str(self.bin))}:"$PATH"\nexport PATH\n'
+                        f'exec sh -e {shlex.quote(str(root / ".husky/pre-push"))} "$@"\n')
+        hook.chmod(0o755)
+        env = dict(os.environ, PATH=str(self.bin) + os.pathsep + os.environ["PATH"],
+                   HUB_GATE_TERMS=str(self.terms), HUB_GATE_LITERAL_HISTORY_RECEIPT="",
+                   HUB_GATE_GIT_TIMEOUT="0.2", BLOCK_GIT_OP="rev-list", PIPE_CHILD="")
+        for name in ["HUB_GATE_CMD", "HUB_PUBLIC_CONTENT_CMD"]:
+            env.pop(name, None)
+        result = subprocess.run([self.real_git, "push", "origin", "HEAD:refs/heads/proof"],
+                                cwd=self.repo, env=env, capture_output=True, text=True, timeout=20)
+        output = result.stdout + result.stderr
+        self.assertEqual(result.returncode, 1, output)
+        self.assertIn("gate: self-test passed", output)
+        self.assertIn("Git rev-list read took longer than", output)
+        self.assertIn("Refusing the push", output)
+        self.assertFalse((self.repo / ".git/gate-passed").exists())
+        published = subprocess.run([self.real_git, "--git-dir=" + str(remote), "show-ref"],
+                                   capture_output=True)
+        self.assertEqual(published.returncode, 1)
+
     def test_clean_scans_report_the_phase_and_counts(self):
         for mode in ["--range", "--literal"]:
             with self.subTest(mode=mode):
                 code, output = self.scan([mode, "HEAD"], bound="2")
                 self.assertEqual(code, 0, output)
-                self.assertIn("1 commit(s)", output)
-                self.assertIn("1 blob(s)", output)
+                self.assertIn("commit(s), 1/1 scanned", output)
+                self.assertIn("blob(s), 1/1 scanned", output)
                 self.assertIn("gate: clean", output)
 
 
