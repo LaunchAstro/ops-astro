@@ -31,7 +31,8 @@ async function snapshot(db: EmptyDatabase) {
               from pg_class c join pg_namespace n on n.oid = c.relnamespace
              where n.nspname not like 'pg_%' and n.nspname <> 'information_schema') as relations,
            pg_has_role((select oid from pg_roles where rolname = 'anon'),
-                       (select oid from pg_roles where rolname = $1), 'member') as owner_membership`,
+                       (select oid from pg_roles where rolname = $1), 'member') as owner_membership,
+           (select oid from pg_roles where rolname = 'later_reach_owner') as later_owner`,
     [db.restrictedRole],
   );
 }
@@ -140,8 +141,9 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('reach at migration 
     ],
     [
       'membership in an owner',
-      `create table public.later_owned(id int);
-      alter table public.later_owned owner to ROLE; grant ROLE to anon`,
+      `create role later_reach_owner nologin; create table public.later_owned(id int);
+      alter table public.later_owned owner to later_reach_owner;
+      revoke all on public.later_owned from later_reach_owner; grant later_reach_owner to anon`,
     ],
     [
       'MAINTAIN on a relation',
@@ -162,7 +164,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('reach at migration 
       const outcome = await applyMigrations(built.admin, [
         ...onDisk,
         syntheticMigration('9001_pending_marker', 'create table ops.pending_marker(id int)'),
-        syntheticMigration('9002_later_reach', plant.replaceAll('ROLE', built.restrictedRole)),
+        syntheticMigration('9002_later_reach', plant),
       ]).catch((error: unknown) => error);
       expect(outcome).toMatchObject({
         message: expect.stringContaining('run again after 9002_later_reach, refused:'),
