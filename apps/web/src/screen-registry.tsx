@@ -187,6 +187,7 @@ export const SCREENS: {
       address={context.address}
       navigate={context.navigate}
       inPanel={context.inPanel}
+      at={clientNamedIn(context.address)}
     />
   ),
   'agency:map': (context) => (

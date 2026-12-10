@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// A Docs folder for each client (#2930; migration 20261211130502): made the first time the
+// client's Docs are opened, and the same folder every time after.
+//
+// The client must be one of this business's, read by the session's business on top of the
+// tables' forced row security, so another business's client is the same `no-client` a made-up id
+// gets. The caller's `docs:write` is asked at business scope once the client is read, as every
+// Docs write asks it: Docs stay the business's own, and a business-wide grant reaches every
+// client of the business, so the folder shows nothing its writer could not already reach.
+//
+// One folder per client is the unique index's rule, not a read made first: two first opens at
+// once insert once, and the second's insert does nothing and reads the first's folder. The
+// folder sits at the top of the tree; its stored name is the client's, cut to a folder name's
+// shape, and the tree reads the client's own name in its place (`readDocsTree`).
+
+import { randomUUID } from 'node:crypto';
+import type { TenantQuery } from '../tenancy/database.ts';
+import { isUuid } from '../tenancy/ids.ts';
+import { DOCS_NAME_LIMIT } from './text.ts';
+import { writeStands, type DocsWriter } from './store.ts';
+
+/** The client's folder, or none yet. */
+async function folderOf(tx: TenantQuery, clientId: string): Promise<string | undefined> {
+  const [row] = await tx.query<{ readonly id: string }>(
+    'select id::text as "id" from public.docs_folders where business_id = $1 and client_id = $2',
+    [tx.businessId, clientId],
+  );
+  return row?.id;
+}
+
+export async function openClientDocsFolder(
+  tx: TenantQuery,
+  writer: DocsWriter,
+  input: { readonly clientId: string },
+): Promise<
+  | { readonly kind: 'opened'; readonly folderId: string; readonly created: boolean }
+  | { readonly kind: 'no-client' }
+  | { readonly kind: 'not-granted' }
+> {
+  if (!isUuid(input.clientId)) return { kind: 'no-client' };
+  const clientId = input.clientId.toLowerCase();
+  const clients = await tx.query<{ readonly id: string }>(
+    'select id from public.clients where business_id = $1 and id = $2',
+    [tx.businessId, clientId],
+  );
+  if (clients.length === 0) return { kind: 'no-client' };
+  if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
+  const made = await tx.query<{ readonly id: string }>(
+    `insert into public.docs_folders
+       (business_id, id, parent_id, name, client_id, created_by_actor_id)
+     select c.business_id, $3::uuid, null,
+            coalesce(nullif(btrim(left(btrim(regexp_replace(c.name, '[[:cntrl:]]', ' ', 'g')),
+                                       $4::int)), ''), 'Client'),
+            c.id, $5
+       from public.clients c
+      where c.business_id = $1 and c.id = $2
+     on conflict (business_id, client_id) where client_id is not null do nothing
+     returning id::text as "id"`,
+    [tx.businessId, clientId, randomUUID(), DOCS_NAME_LIMIT, writer.actorId],
+  );
+  const created = made[0]?.id;
+  if (created !== undefined) return { kind: 'opened', folderId: created, created: true };
+  const folderId = await folderOf(tx, clientId);
+  if (folderId === undefined) throw new Error("a client's Docs folder was neither made nor found");
+  return { kind: 'opened', folderId, created: false };
+}

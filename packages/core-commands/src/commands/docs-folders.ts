@@ -6,7 +6,9 @@
 // Each is `docs:write` on the business, asked again by the store once its rows are held. A folder
 // that is not in this business is `NOT_FOUND` on the field that named it, the answer a fabricated
 // id gets. A move under the folder itself or one of its own subfolders is refused on `parentId`;
-// a name the target folder holds already, in any case, is `UNIQUE_VALUE_TAKEN` on `name`.
+// a name the target folder holds already, in any case, is `UNIQUE_VALUE_TAKEN` on `name`. A
+// client's own folder (#2930) is named by its client and stays at the top: renaming or moving it
+// is refused on `folderId`.
 
 import { docsNameOf, moveDocsFolder, renameDocsFolder } from '../../../core-records/src/index.ts';
 import { invalid, NAME_FIX, NOT_GRANTED, notFound, writerOf } from './docs.ts';
@@ -22,6 +24,11 @@ const TAKEN = refused(
   ),
 );
 
+const CLIENTS_OWN: HandlerOutcome = invalid(
+  'folderId',
+  "A client's folder is named by the client and stays at the top of Docs; change what is inside it.",
+);
+
 const done = (folderId: string): HandlerOutcome =>
   applied(null, null, { folderId: folderId.toLowerCase() });
 
@@ -35,6 +42,7 @@ export const renameFolder: Handler<'docs.rename_folder'> = async (tx, context, r
   if (outcome.kind === 'no-folder') return notFound('folderId', 'folder');
   if (outcome.kind === 'not-granted') return NOT_GRANTED;
   if (outcome.kind === 'taken') return TAKEN;
+  if (outcome.kind === 'client-folder') return CLIENTS_OWN;
   return done(request.folderId);
 };
 
@@ -47,6 +55,7 @@ export const moveFolder: Handler<'docs.move_folder'> = async (tx, context, reque
   if (outcome.kind === 'no-parent') return notFound('parentId', 'folder');
   if (outcome.kind === 'not-granted') return NOT_GRANTED;
   if (outcome.kind === 'taken') return TAKEN;
+  if (outcome.kind === 'client-folder') return CLIENTS_OWN;
   if (outcome.kind === 'cycle') {
     return invalid('parentId', 'A folder cannot move under itself or one of its own subfolders.');
   }

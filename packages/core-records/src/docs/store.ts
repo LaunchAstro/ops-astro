@@ -93,7 +93,8 @@ export async function createDocsFolder(
     `insert into public.docs_folders
        (business_id, id, parent_id, name, created_by_actor_id, task_id, delegation_id)
      values ($1, $2, $3::uuid, $4, $5, $6::uuid, $7::uuid)
-     on conflict (business_id, coalesce(parent_id, business_id), lower(name)) do nothing
+     on conflict (business_id, coalesce(parent_id, business_id), lower(name))
+       where client_id is null do nothing
      returning id`,
     [
       tx.businessId,
@@ -217,11 +218,12 @@ export async function updateDocsPage(
   return { kind: 'updated', version: next.number };
 }
 
-/** A folder in the tree: its parent folder, or none at the top. */
+/** A folder in the tree: its parent, or none at the top; a client's (#2930) names its client. */
 export interface DocsFolderRow {
   readonly id: string;
   readonly name: string;
   readonly parentId: string | null;
+  readonly clientId?: string;
 }
 
 /** A page in the tree: its folder, title and version, never its body. */
@@ -238,13 +240,22 @@ export interface DocsPageRow extends DocsPageEntry {
   readonly updatedAt: string;
 }
 
-/** The business's folders and page titles (#2493 piece 2), by name, filtered to the business. */
+/** The business's folders and page titles (#2493 piece 2), by name; a client's by its client's. */
 export async function readDocsTree(
   tx: TenantQuery,
 ): Promise<{ readonly folders: DocsFolderRow[]; readonly pages: DocsPageEntry[] }> {
-  const folders = await tx.query<DocsFolderRow>(
-    `select id::text as "id", name, parent_id::text as "parentId"
-       from public.docs_folders where business_id = $1 order by lower(name), id`,
+  const rows = await tx.query<{
+    readonly id: string;
+    readonly name: string;
+    readonly parentId: string | null;
+    readonly clientId: string | null;
+  }>(
+    `select f.id::text as "id", coalesce(c.name, f.name) as name,
+            f.parent_id::text as "parentId", f.client_id::text as "clientId"
+       from public.docs_folders f
+       left join public.clients c on c.business_id = f.business_id and c.id = f.client_id
+      where f.business_id = $1
+      order by lower(coalesce(c.name, f.name)), f.id`,
     [tx.businessId],
   );
   const pages = await tx.query<DocsPageEntry>(
@@ -253,7 +264,9 @@ export async function readDocsTree(
     [tx.businessId],
   );
   return {
-    folders: folders.map(({ id, name, parentId }) => ({ id, name, parentId })),
+    folders: rows.map(({ id, name, parentId, clientId }) =>
+      clientId === null ? { id, name, parentId } : { id, name, parentId, clientId },
+    ),
     pages: pages.map(({ id, folderId, title, version }) => ({ id, folderId, title, version })),
   };
 }
