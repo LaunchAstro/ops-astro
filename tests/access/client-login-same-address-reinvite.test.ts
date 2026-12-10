@@ -27,7 +27,7 @@ import {
   w,
 } from './c39-c-world.ts';
 import { invited } from './enrolment-accept-world.ts';
-import { useApiDoors } from './c39-c-api-doors.ts';
+import { signIn, useApiDoors } from './c39-c-api-doors.ts';
 import { acceptedAt, doorsFor, ENDED, loginOf, STANDS } from './c39-c-reinvite-world.ts';
 import {
   endedAndSettled,
@@ -68,6 +68,17 @@ describe.skipIf(noDatabase)("a revoked client login's address given again", () =
 
     expect(await doorsFor(first.login, at)).toStrictEqual(ENDED);
     expect(await doorsFor(second.login, at)).toStrictEqual(STANDS);
+    // The sign-in route gives the old bearer no business key and ends its provisional session.
+    expect(await signIn(first.login)).toStrictEqual({
+      answer: 'AUTH_UNKNOWN_LOGIN',
+      key: undefined,
+      ended: true,
+    });
+    expect(await signIn(second.login)).toStrictEqual({
+      answer: 'business',
+      key: expect.any(String),
+      ended: false,
+    });
     // A further pass asks the provider nothing more about either login.
     const asked = provider().asked.length;
     await pass();

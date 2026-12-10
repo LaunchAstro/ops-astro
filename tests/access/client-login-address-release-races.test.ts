@@ -214,6 +214,19 @@ describe.skipIf(noDatabase)(
       expect(holderOf(at.address)).toEqual({ id: first.subject, banned: true });
     });
 
+    it('a provider whose release call throws lets nothing go and counts a fault', async () => {
+      const at = await placed();
+      const first = await endedAndSettled(at);
+      const throwing: LoginProvider = {
+        ...provider().provider,
+        releaseAddress: async () => await Promise.reject(new Error('the provider fell over')),
+      };
+      const report = await releaseEndedAddresses(w.db.app, at.business as BusinessId, throwing);
+      expect(report).toMatchObject({ attempted: 1, settled: 0, owed: 1, faults: 1 });
+      expect(await mappingOf(first.login_id)).toEqual({ active: true });
+      expect(holderOf(at.address)).toEqual({ id: first.subject, banned: true });
+    });
+
     it('an ending whose provider steps were skipped as shared is never let go', async () => {
       const at = await placed();
       const first = await acceptedAt(at);
