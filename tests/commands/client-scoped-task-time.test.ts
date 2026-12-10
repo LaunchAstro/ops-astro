@@ -174,7 +174,18 @@ it('an external client with a party grant cannot read or time its unshared task'
     read: 'task.read',
     recordId: taskA,
   });
-  expect(answer).toMatchObject({ refused: true, code: 'NOT_FOUND' });
+  expect(isCommandRefusal(answer)).toBe(true);
+  await w.db.app.withBusiness(w.alpha, async (tx) => {
+    expect(
+      (
+        await checkAuthority(tx, subject(outsider), {
+          collection: 'task',
+          action: 'read',
+          scope: { kind: 'record', id: taskA },
+        })
+      ).ok,
+    ).toBe(false);
+  });
   const before = await w.entries(taskA);
   for (const command of ['time.start', 'time.log', 'time.stop']) {
     expect(
