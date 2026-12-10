@@ -3,13 +3,14 @@
 // New lead and conversion through the mounted route and existing card editor, using the real
 // API and database. No post-conversion rows are supplied by the test.
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { useClientsWorld } from '../authority/c32-clients-world.ts';
 import { fieldOf, recordOf, type RecordOnWire } from '../records/client-record-world.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { press, until } from './brand-voice-screen-world.tsx';
-import { leadBoardApi, LeadBoardWalk } from './leads-board-world.tsx';
+import { leadBoardApi, LeadBoardWalk, LeadBoardDockWalk } from './leads-board-world.tsx';
 
 useClientsWorld();
 
@@ -54,6 +55,51 @@ describe.skipIf(serverUrl === undefined)('a Lead becomes a client on the mounted
     expect(after.name).toBe(before.name);
     expect(fieldOf(after, 'lifecycle')?.value).toBe('Active');
     expect(otherFacts(after)).toEqual(otherFacts(before));
+  });
+  it('refreshes both lists on the rollup floor after conversion in a card that stays open beside the page', async () => {
+    const api = leadBoardApi();
+    const name = `Dock Clinic ${randomUUID().slice(0, 6)}`;
+    const made = await api.client.mutate('client.create', { name, lifecycle: 'Lead' });
+    expect(made).toHaveProperty('ok', true);
+    if (!('ok' in made)) throw new Error('No lead created');
+    const id = made.value.recordId;
+    let page: Mounted | undefined;
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    try {
+      page = await mount(<LeadBoardDockWalk client={api.client} />);
+      const view = page;
+      await until('the Lead is read on the page', () =>
+        view.all('.leads__name').some((node) => node.textContent === name),
+      );
+      expect(page.find(`.clientboard [data-row="${id}"]`)).toBeNull();
+      await page.click(`[data-lead-board-walk] [aria-label="Open ${name}'s record"]`);
+      await until(
+        'the card is read beside the page',
+        () => view.find('[data-client-facts]') !== null,
+      );
+      await changeLifecycle(page);
+      const reads = api.calls.filter((call) => call.path.endsWith('/client/board')).length;
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(30_000);
+      });
+      await until(
+        'the converted Lead leaves the still-mounted page',
+        () => !view.all('.leads__name').some((node) => node.textContent === name),
+      );
+      expect(
+        api.calls.filter((call) => call.path.endsWith('/client/board')).length,
+      ).toBeGreaterThan(reads);
+      await page.click('#clients-tab-clients');
+      await until(
+        'the same record arrives in Clients',
+        () => view.find(`.clientboard [data-row="${id}"]`) !== null,
+      );
+      expect(page.find('[data-client-record]')?.getAttribute('data-client-record')).toBe(id);
+      expect(fieldOf(await recordOf(id), 'lifecycle')?.value).toBe('Active');
+    } finally {
+      await page?.unmount();
+      vi.useRealTimers();
+    }
   });
 });
 
