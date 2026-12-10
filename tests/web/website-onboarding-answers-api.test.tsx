@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 /* oxlint-disable no-await-in-loop -- one screen interaction and save after another */
+/* oxlint-disable no-array-callback-reference -- Mounted.find takes a selector string, not an array callback */
 /* oxlint-disable max-lines-per-function -- each case walks its complete screen scenario */
 //
 // A made-up client's website answers travel through the real application and a throwaway

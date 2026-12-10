@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* oxlint-disable max-depth, max-lines-per-function -- the width/theme/section walk keeps context cleanup beside each capture */
 /* oxlint-disable no-await-in-loop -- one viewport, theme and open section at a time */
 //
 // The real portal route on the pinned width/theme harness, with made-up website answers.

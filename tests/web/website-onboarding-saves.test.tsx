@@ -60,6 +60,7 @@ function world() {
   };
 }
 
+// oxlint-disable-next-line max-lines-per-function -- the group owns four separate queue lifecycle cases
 describe('website answer saves', () => {
   it('a late failed save after sign-out never restores the erased website draft', async () => {
     const sessions = new SessionStore(sessionStorage);
@@ -72,11 +73,11 @@ describe('website answer saves', () => {
         release = resolve;
       }),
     );
-    await act(async () => {
+    await act(() => {
       w.saves.edit('one', answer('Private draft'));
     });
     let running!: Promise<boolean>;
-    await act(async () => {
+    await act(() => {
       running = w.saves.flush();
     });
     sessions.clear();
@@ -95,7 +96,7 @@ describe('website answer saves', () => {
     const w = world();
     let page = await mount(<w.Form enabled />);
     w.fail();
-    await act(async () => {
+    await act(() => {
       w.saves.edit('one', answer('Logo'));
     });
     let saved = true;
@@ -130,14 +131,14 @@ describe('website answer saves', () => {
         open = resolve;
       }),
     );
-    await act(async () => {
+    await act(() => {
       w.saves.edit('one', answer('Earlier'));
     });
     let flush!: Promise<boolean>;
-    await act(async () => {
+    await act(() => {
       flush = w.saves.flush();
     });
-    await act(async () => {
+    await act(() => {
       w.saves.edit('one', answer('Later'));
     });
     await act(async () => {
@@ -165,11 +166,13 @@ describe('website answer saves', () => {
     expect(w.sent).toEqual([]);
     await page.unmount();
     page = await mount(<w.Form enabled />);
-    await act(async () => {
+    await act(() => {
       w.saves.edit('one', answer('Leaving'));
     });
     await page.unmount();
-    await new Promise((resolve) => setTimeout(resolve, 700));
+    await new Promise((resolve) => {
+      setTimeout(resolve, 700);
+    });
     expect(w.sent).toEqual([]);
   });
 });
