@@ -13,6 +13,7 @@ import {
 import { freshClient } from './client-record-world.ts';
 import { clientPerson } from './brand-voice-world.ts';
 import { grantTo } from '../commands/fixture.ts';
+import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
 
 useClientsWorld();
 
@@ -36,7 +37,9 @@ describe.skipIf(serverUrl === undefined)('voice-handoff isolation', () => {
       expect(answer.body).not.toHaveProperty('handoff');
     }
   });
+});
 
+describe.skipIf(serverUrl === undefined)('handoff client and agent boundaries', () => {
   it('a manage grant at one client discloses no other client or business', async () => {
     const own = await freshClient('Handoff Own');
     const sibling = await freshClient('Handoff Sibling');
@@ -67,5 +70,21 @@ describe.skipIf(serverUrl === undefined)('voice-handoff isolation', () => {
     );
     expect(outcome(answer)).toEqual({ status: 403, code: 'DELEGATION_EXCLUDES_OPERATION' });
     expect(answer.body).not.toHaveProperty('handoff');
+  });
+});
+
+describe.skipIf(serverUrl === undefined)('handoff without a signed References reader', () => {
+  it('refuses a submitted snapshot without disclosing any of its content', async () => {
+    const client = await freshClient('Handoff Reader Unavailable');
+    const person = await clientPerson(client.id);
+    await fill(client.id, READY_AT, person.actorId, 'CANARY-unavailable-reader');
+    expect(outcome(await submit(client.id, { token: person.token }))).toEqual({
+      status: 200,
+      code: 'ok',
+    });
+    const read = await as('/questionnaire/handoff', { clientId: client.id });
+    expect(outcome(read)).toEqual({ status: 501, code: 'REFERENCE_READ_UNAVAILABLE' });
+    expect(read.body).not.toHaveProperty('handoff');
+    expect(read.text).not.toContain('CANARY-unavailable-reader');
   });
 });
