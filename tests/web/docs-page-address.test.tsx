@@ -65,7 +65,7 @@ it.each(['absent', 'open', 'closed'] as const)(
       await world.view.click('[aria-label="Docs dock"] [data-page-id="one"]');
       if (dock === 'closed') await world.view.click('[aria-label="Close Docs"]');
     }
-    await follow(world.view, '.rail__item[href="/projects/"]');
+    await follow(world.view, '.rail__item[href="/tasks/"]');
     await settle();
     const before = world.reads.length;
     await world.view.click('[data-switch="held-address"]');
@@ -111,7 +111,7 @@ it('another person signing in after expiry opens the bare held Docs address', as
 it('Back into an untagged history entry clears its page query', async () => {
   const world = await docsWorld('/docs/');
   window.history.replaceState({ at: 0 }, '', '/docs/?page=one');
-  await follow(world.view, '.rail__item[href="/projects/"]');
+  await follow(world.view, '.rail__item[href="/tasks/"]');
   const before = world.reads.length;
   await back();
   expect(window.location.search).toBe('');
