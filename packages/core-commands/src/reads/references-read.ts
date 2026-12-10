@@ -40,12 +40,14 @@ export async function serveReferenceList(
   tx: TenantQuery,
   session: Session,
   clientId: string,
+  action: 'read' | 'manage' = 'read',
 ): Promise<ReferenceListResult | CommandRefusal> {
-  const reader = await referenceAccess(tx, session, 'read');
+  const reader = await referenceAccess(tx, session, action);
+  if ('refused' in reader) return reader;
   if (!reader.allClients && !reader.clients.includes(clientId)) return referenceMissing();
   const denied =
     (await holdReferenceClient(tx, clientId, false)) ??
-    (await referenceStillAllowed(tx, session, clientId, 'read'));
+    (await referenceStillAllowed(tx, session, clientId, action));
   if (denied !== undefined) return denied;
   return { ok: true, clientId, references: await listReferences(tx, clientId, reader) };
 }
@@ -54,11 +56,13 @@ export async function signReferenceDownload(
   tx: TenantQuery,
   session: Session,
   referenceId: string,
+  action: 'read' | 'manage' = 'read',
 ): Promise<ReferenceSignedResult | CommandRefusal> {
-  const reader = await referenceAccess(tx, session, 'read');
+  const reader = await referenceAccess(tx, session, action);
+  if ('refused' in reader) return reader;
   const row = await holdReadableReference(tx, referenceId, reader, false);
   if ('refused' in row) return row;
-  const denied = await referenceStillAllowed(tx, session, row.client_id, 'read');
+  const denied = await referenceStillAllowed(tx, session, row.client_id, action);
   if (denied !== undefined) return denied;
   if (row.status !== 'ready' || row.scan_engine === null || row.scanned_at === null)
     return refuseCommand(
@@ -70,7 +74,7 @@ export async function signReferenceDownload(
   if (store === undefined)
     return refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']);
   try {
-    const signed = await store.signRead(row.object_key, 60);
+    const signed = await store.signRead(row.object_key, 60, undefined, 'attachment');
     if ('refused' in signed || signed.method !== 'GET') return failed();
     const url = new URL(signed.url);
     const life = Number(url.searchParams.get('X-Amz-Expires'));
@@ -126,6 +130,7 @@ export async function referenceCountForReader(
   clientId: string,
 ): Promise<number> {
   const reader = await referenceAccess(tx, session, 'read');
+  if ('refused' in reader) return 0;
   if (!reader.allClients && !reader.clients.includes(clientId)) return 0;
   const denied =
     (await holdReferenceClient(tx, clientId, false)) ??

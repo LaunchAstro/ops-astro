@@ -152,6 +152,7 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['TYPE_MISMATCH', 422, 'caller'],
   ['REFERENCE_SCAN_UNAVAILABLE', 501, 'caller'],
   ['REFERENCE_SCAN_FAILED', 422, 'caller'],
+  ['REFERENCE_NOT_READY', 409, 'caller'],
   ['REFERENCES_PENDING', 409, 'caller'],
   ['LINEAGE_NOT_ON_TASK', 409, 'caller'],
   ['CAP_BINDING_MISMATCH', 409, 'caller'],

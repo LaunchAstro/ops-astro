@@ -118,15 +118,27 @@ const IMPORT_PROBE = {
   referenceCount: 0,
 } as const;
 
+const CLIENT_PROBES: ReadonlySet<CommandName> = new Set([
+  'questionnaire.get',
+  'questionnaire.submit',
+  'client.ai_permission',
+  'questionnaire.handoff',
+]);
+
+function referenceProbe(name: CommandName): Body {
+  if (name === 'reference.list') return { clientId: randomUUID() };
+  if (name === 'reference.upload_start') return { clientId: randomUUID(), ...REFERENCE_UPLOAD };
+  if (name === 'reference.annotate')
+    return { referenceId: randomUUID(), field: 'likes', value: 'A probe' };
+  return { referenceId: randomUUID() };
+}
+
 /**
  * The operands the probe body (`role-case-harness.ts`) adds beyond its record
  * and revision, so a refusal it measures is authority's and not the body's.
  */
 export function probeOperands(name: CommandName): Body {
-  if (name === 'reference.upload_start') return { clientId: randomUUID(), ...REFERENCE_UPLOAD };
-  if (name === 'reference.annotate')
-    return { referenceId: randomUUID(), field: 'likes', value: 'A probe' };
-  if (name.startsWith('reference.')) return { referenceId: randomUUID() };
+  if (name.startsWith('reference.')) return referenceProbe(name);
   if (READ_OPERANDS.has(name) || name === 'agent.create') return FIXED_BODIES[name] ?? {};
   if (name === 'task.receipt') return { attemptId: randomUUID() };
   if (name === 'review.read') return { reviewId: randomUUID() };
@@ -136,15 +148,7 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'record.get') return { recordId: randomUUID() };
   // #2715: a well-formed client id and, for an answer, a well-formed answer.
   if (name === 'client.set_ai_permission') return { clientId: randomUUID(), enabled: false };
-  if (
-    [
-      'questionnaire.get',
-      'questionnaire.submit',
-      'client.ai_permission',
-      'questionnaire.handoff',
-    ].includes(name)
-  )
-    return { clientId: randomUUID() };
+  if (CLIENT_PROBES.has(name)) return { clientId: randomUUID() };
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
   if (name.startsWith('client_login.')) return clientLoginOperands(name);

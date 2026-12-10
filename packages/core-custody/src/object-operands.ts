@@ -89,7 +89,11 @@ export function opOf(shape: Message): ObjectOp | undefined {
   const op = shape['op'];
   if (typeof op !== 'string' || !Object.hasOwn(OPERANDS, op)) return undefined;
   const asked = op as ObjectOp;
-  const keys = [...ENVELOPE, ...OPERANDS[asked]].toSorted().join();
+  const disposition = asked === 'sign_read' && Object.hasOwn(shape, 'disposition');
+  if (disposition && shape['disposition'] !== 'attachment') return undefined;
+  const keys = [...ENVELOPE, ...OPERANDS[asked], ...(disposition ? ['disposition'] : [])]
+    .toSorted()
+    .join();
   if (Object.keys(shape).toSorted().join() !== keys) return undefined;
   return operandsHold(asked, shape) ? asked : undefined;
 }

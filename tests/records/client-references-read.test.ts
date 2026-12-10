@@ -207,18 +207,29 @@ test('a failed multipart abort keeps the row and does not attempt object removal
   expect(await rows(clientId)).toEqual([]);
 });
 
-test('the storage response must preserve attachment disposition and the requested URL lifetime', async () => {
-  const file = await ready();
-  const original = MEDIA_STORE.signRead.bind(MEDIA_STORE);
-  const spy = vi
-    .spyOn(MEDIA_STORE, 'signRead')
-    .mockImplementationOnce(async (key) => await original(key, 3600));
-  try {
-    const signed = await sign(file.referenceId);
-    expect(signed.code).toBe('STORE_REFUSED');
-    expect(signed.text).not.toContain('X-Amz');
-    expect(signed.text).not.toContain('CANARY');
-  } finally {
-    spy.mockRestore();
-  }
-});
+test.each(['disposition', 'lifetime'] as const)(
+  'the storage response must preserve the requested %s',
+  async (changed) => {
+    const file = await ready();
+    const original = MEDIA_STORE.signRead.bind(MEDIA_STORE);
+    const spy = vi
+      .spyOn(MEDIA_STORE, 'signRead')
+      .mockImplementationOnce(
+        async (key, life, deadline, disposition) =>
+          await original(
+            key,
+            changed === 'lifetime' ? 3600 : life,
+            deadline,
+            changed === 'disposition' ? undefined : disposition,
+          ),
+      );
+    try {
+      const signed = await sign(file.referenceId);
+      expect(signed.code).toBe('STORE_REFUSED');
+      expect(signed.text).not.toContain('X-Amz');
+      expect(signed.text).not.toContain('CANARY');
+    } finally {
+      spy.mockRestore();
+    }
+  },
+);

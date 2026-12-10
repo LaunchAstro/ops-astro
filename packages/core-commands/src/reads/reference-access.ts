@@ -16,8 +16,10 @@ export async function referenceAccess(
   tx: TenantQuery,
   session: Session,
   action: 'read' | 'write' | 'manage',
-): Promise<ReferenceReader> {
+): Promise<ReferenceReader | CommandRefusal> {
   const scopes = await heldScopes(tx, subjectsOf(session), { collection: 'questionnaire', action });
+  if (scopes.length === 0)
+    return refuseCommand('SCOPE_NOT_GRANTED', [], ['Ask for questionnaire access.']);
   return {
     personId: session.personId,
     ownOnly: session.roleKey === null,

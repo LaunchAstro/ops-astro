@@ -161,6 +161,12 @@ async function aiPermissionBody(name: CommandName, context: BodyContext): Promis
   };
 }
 
+async function stepResultBody(context: BodyContext): Promise<Prepared> {
+  return {
+    body: { recordId: await readyStep(context), outcome: 'done', result: 'the matrix closed it' },
+  };
+}
+
 /** The recipe for an onboarding operation; any other name has no recipe. */
 export async function onboardingBody(
   name: CommandName,
@@ -202,13 +208,7 @@ export async function onboardingBody(
     case 'questionnaire.import':
       return { body: await questionnaireBody(name, context) };
     case 'onboarding.step_result':
-      return {
-        body: {
-          recordId: await readyStep(context),
-          outcome: 'done',
-          result: 'the matrix closed it',
-        },
-      };
+      return await stepResultBody(context);
     default:
       return { body: await laterBody(name, context, target) };
   }

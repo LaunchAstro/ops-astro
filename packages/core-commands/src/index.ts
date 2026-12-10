@@ -184,4 +184,4 @@ export {
   refuseHeldElsewhere,
 } from './commands/login-address.ts';
 
-export { withReferenceScanner } from './commands/reference-runtime.ts';
+export { withReferenceScanner, withReferenceAgentProvider } from './commands/reference-runtime.ts';

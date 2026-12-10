@@ -90,8 +90,21 @@ class MediaStore implements ObjectTransfers {
     lifeSeconds,
     deadlineAt,
   ) => await this.#signed('sign_part', { key, uploadId, partNumber, lifeSeconds }, deadlineAt);
-  readonly signRead: ObjectTransfers['signRead'] = async (key, lifeSeconds, deadlineAt) =>
-    await this.#signed('sign_read', { key, lifeSeconds }, deadlineAt);
+  readonly signRead: ObjectTransfers['signRead'] = async (
+    key,
+    lifeSeconds,
+    deadlineAt,
+    disposition,
+  ) =>
+    await this.#signed(
+      'sign_read',
+      {
+        key,
+        lifeSeconds,
+        ...(disposition === undefined ? {} : { disposition }),
+      },
+      deadlineAt,
+    );
   readonly listParts: ObjectTransfers['listParts'] = async (key, uploadId, deadlineAt) => {
     const answer = await this.#ask('list', { key, uploadId }, deadlineAt);
     if (only(answer, 'unknown') && answer['unknown'] === true) return UNKNOWN;

@@ -41,8 +41,8 @@ export function commandMediaStore(store: ObjectTransfers, budgetMs = 30_000): Ob
       await call((deadline) => store.complete(key, uploadId, parts, deadline)),
     abort: async (key, uploadId) => await call((deadline) => store.abort(key, uploadId, deadline)),
     remove: async (key) => await call((deadline) => store.remove(key, deadline)),
-    signRead: async (key, lifeSeconds) =>
-      await call((deadline) => store.signRead(key, lifeSeconds, deadline)),
+    signRead: async (key, lifeSeconds, _deadlineAt, disposition) =>
+      await call((deadline) => store.signRead(key, lifeSeconds, deadline, disposition)),
     readRange: async (key, from, length) =>
       await call((deadline) => store.readRange(key, from, length, deadline)),
     readBack: async () => await call((deadline) => store.readBack(deadline)),

@@ -3,8 +3,16 @@ import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { withMediaStore } from '../../packages/core-commands/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
+import { seedForeignReference } from '../acceptance/reference-bodies.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
-import { as, harness, tia, tiaToken, useClientsWorld } from '../authority/c32-clients-world.ts';
+import {
+  as,
+  createClient,
+  harness,
+  tia,
+  tiaToken,
+  useClientsWorld,
+} from '../authority/c32-clients-world.ts';
 import { clientPerson, grantAtClient } from './brand-voice-world.ts';
 import { freshClient, getRecord } from './client-record-world.ts';
 import { PDF, referenceClient, scannedComplete, send, start } from './client-references-world.ts';
@@ -39,14 +47,14 @@ test('client-references read isolation across business, client and uploader boun
   expect(
     (await as('/reference/list', { clientId: file.clientId }, sibling.token)).body,
   ).toMatchObject({ references: [] });
-  for (const [token, business] of [
-    [sibling.token, 'alpha'],
-    [wrongClient.token, 'alpha'],
-    [harness.world.bea.token, 'bravo'],
+  for (const [token, business, status] of [
+    [sibling.token, 'alpha', 404],
+    [wrongClient.token, 'alpha', 404],
+    [harness.world.bea.token, 'bravo', 403],
   ] as const) {
     // oxlint-disable-next-line no-await-in-loop -- each boundary is exercised and checked independently
     const signed = await sign(file.referenceId, token, business);
-    expect(signed.status).toBe(404);
+    expect(signed.status).toBe(status);
     expect(signed.text).not.toContain('CANARY');
     expect(signed.text).not.toContain(file.referenceId);
   }
@@ -57,7 +65,7 @@ test('client-references read isolation across business, client and uploader boun
   expect(
     (await as('/reference/list', { clientId: file.clientId }, harness.world.bea.token, 'bravo'))
       .status,
-  ).toBe(404);
+  ).toBe(403);
   expect((await getRecord(file.clientId, harness.world.bea.token, 'bravo')).status).toBe(404);
   expect((await sign(randomUUID(), sibling.token)).status).toBe(404);
   await harness.world.db.admin.execute(
@@ -103,7 +111,7 @@ test('a client removes its own upload while a sibling login and a read-only team
   const remove = (token: string) =>
     as('/reference/remove', { operationId: randomUUID(), referenceId: file.referenceId }, token);
   expect((await remove(sibling.token)).status).toBe(404);
-  expect((await remove(tiaToken)).status).toBe(404);
+  expect((await remove(tiaToken)).status).toBe(403);
   expect((await remove(own.token)).status).toBe(200);
   expect((await as('/reference/list', { clientId: file.clientId }, own.token)).body).toMatchObject({
     references: [],
@@ -117,3 +125,46 @@ test('the client record count discloses no references without questionnaire read
   await grantAtClient(tia, file.clientId, 'questionnaire', 'read');
   expect((await getRecord(file.clientId, tiaToken)).body).toHaveProperty('referenceCount', 1);
 });
+
+test.each(['list', 'sign_read', 'remove'] as const)(
+  'reference.%s refuses a foreign and fabricated target identically without touching storage',
+  async (name) => {
+    const { world } = harness;
+    const foreignClient = await createClient(
+      `Foreign reference client ${name}`,
+      world.bea.token,
+      'bravo',
+    );
+    const referenceId = await seedForeignReference(
+      world.db.admin,
+      world.bravo,
+      foreignClient,
+      world.bea,
+    );
+    const body = (id: string) =>
+      name === 'list'
+        ? { clientId: id }
+        : {
+            referenceId: id,
+            ...(name === 'remove' ? { operationId: randomUUID() } : {}),
+          };
+    const before = MEDIA_STORE.calls.length;
+    const foreign = await as(
+      `/reference/${name}`,
+      body(name === 'list' ? foreignClient : referenceId),
+    );
+    const fabricated = await as(`/reference/${name}`, body(randomUUID()));
+    expect(foreign.code).toBe('NOT_FOUND');
+    expect(foreign.status).toBe(fabricated.status);
+    expect(foreign.text).toBe(fabricated.text);
+    expect(MEDIA_STORE.calls).toHaveLength(before);
+    const audits = await world.db.admin.execute<{ business_id: string; outcome: string }>(
+      `select business_id, outcome from public.audit_events where command = $1 order by seq desc limit 2`,
+      [`reference.${name}`],
+    );
+    expect(audits).toHaveLength(2);
+    expect(
+      audits.every((row) => row.business_id === world.alpha && row.outcome === 'refused'),
+    ).toBe(true);
+  },
+);

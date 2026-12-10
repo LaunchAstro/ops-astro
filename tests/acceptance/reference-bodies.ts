@@ -32,6 +32,31 @@ export const REFERENCE_NAMES: ReadonlySet<string> = new Set([
   'reference.remove',
 ]);
 
+async function completeReferenceFixture(
+  context: BodyContext,
+  detail: Record<string, unknown>,
+  referenceId: string,
+): Promise<void> {
+  for (const part of detail['parts'] as readonly { url: string; partNumber: number }[]) {
+    const from = (part.partNumber - 1) * MEDIA_STORE.partBytes;
+    MEDIA_STORE.send('PUT', part.url, BYTES.subarray(from, from + MEDIA_STORE.partBytes));
+  }
+  const completed = await withReferenceScanner(
+    {
+      engine: 'matrix-consuming-scanner',
+      async scan(chunks) {
+        let size = 0;
+        for await (const chunk of chunks) size += chunk.length;
+        if (size === 0) return 'failed' as const;
+        return 'passed';
+      },
+    },
+    () => context.asPerson('reference.upload_complete', { referenceId }),
+  );
+  if (completed.code !== 'ok')
+    throw new Error(`reference fixture complete refused ${completed.code}`);
+}
+
 export async function referencePositiveBody(
   name: CommandName,
   context: BodyContext,
@@ -46,26 +71,8 @@ export async function referencePositiveBody(
   if (started.code !== 'ok') throw new Error(`reference fixture start refused ${started.code}`);
   const detail = started.body['detail'] as Record<string, unknown>;
   const referenceId = String(detail['referenceId']);
-  if (name === 'reference.upload_complete' || name === 'reference.sign_read') {
-    for (const part of detail['parts'] as readonly { url: string; partNumber: number }[]) {
-      const from = (part.partNumber - 1) * MEDIA_STORE.partBytes;
-      MEDIA_STORE.send('PUT', part.url, BYTES.subarray(from, from + MEDIA_STORE.partBytes));
-    }
-    const completed = await withReferenceScanner(
-      {
-        engine: 'matrix-consuming-scanner',
-        async scan(chunks) {
-          let size = 0;
-          for await (const chunk of chunks) size += chunk.length;
-          if (size === 0) return 'failed' as const;
-          return 'passed';
-        },
-      },
-      () => context.asPerson('reference.upload_complete', { referenceId }),
-    );
-    if (completed.code !== 'ok')
-      throw new Error(`reference fixture complete refused ${completed.code}`);
-  }
+  if (name === 'reference.upload_complete' || name === 'reference.sign_read')
+    await completeReferenceFixture(context, detail, referenceId);
   return {
     body:
       name === 'reference.annotate'

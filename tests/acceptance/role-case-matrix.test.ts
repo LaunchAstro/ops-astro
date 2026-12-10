@@ -149,11 +149,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         'a-permitted',
         declaration.name,
         answer,
-        declaration.name === 'client.set_ai_permission'
-          ? refusal('SCOPE_NOT_GRANTED')
-          : declaration.name === 'questionnaire.handoff'
-            ? refusal('REFERENCE_READ_UNAVAILABLE')
-            : SUCCESS,
+        declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
       );
     }
     expect(failures('a-permitted')).toStrictEqual([]);
@@ -396,7 +392,11 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           expect(own.body['refused'] === true, `${caller.name}/${declaration.name}`).toBe(none);
           continue;
         }
-        if (declaration.authorisedOn === 'self' && grants !== undefined) {
+        if (
+          declaration.authorisedOn === 'self' &&
+          declaration.name !== 'reference.remove' &&
+          grants !== undefined
+        ) {
           // The person menu's two (C23): `account:write` and the caller's own
           // name are every signed-in person's, on their own account only, so a
           // member holding no grant is not R2 for them. `noah`'s row is the
@@ -707,11 +707,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           'e-member-positive',
           declaration.name,
           answer,
-          declaration.name === 'client.set_ai_permission'
-            ? refusal('SCOPE_NOT_GRANTED')
-            : declaration.name === 'questionnaire.handoff'
-              ? refusal('REFERENCE_READ_UNAVAILABLE')
-              : SUCCESS,
+          declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
         );
       }
     }
@@ -984,7 +980,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           ? probe
           : declaration.name === 'live_correction.request'
             ? { ...probe, ...C80_REQUEST, taskId: sibling.id }
-            : declaration.name === 'questionnaire.get'
+            : declaration.name === 'questionnaire.get' || declaration.name === 'reference.list'
               ? { ...probe, clientId: sibling.id }
               : { ...probe, recordId: sibling.id };
       // eslint-disable-next-line no-await-in-loop

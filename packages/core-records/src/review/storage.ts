@@ -82,6 +82,7 @@ export interface ObjectTransfers {
     key: string,
     lifeSeconds: number,
     deadlineAt?: number,
+    disposition?: 'attachment',
   ): Promise<SignedTransfer | TransferRefusal>;
   /**
    * At most `length` bytes of a completed object from `from`, through a GET signed for that

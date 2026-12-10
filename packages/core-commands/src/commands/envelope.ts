@@ -28,6 +28,7 @@
 // the transport above it.
 
 import { keepReferenceReceipt, replayReferenceUpload } from './reference-replay.ts';
+import { replayReferenceRemoval } from './reference-remove.ts';
 import { createHash } from 'node:crypto';
 import {
   advisoryLock,
@@ -574,6 +575,9 @@ async function withheldNow(
   const shut = await firstClientGate(tx, declaration.name, request);
   if (shut !== undefined) return { released: refused(shut) };
   const { asked } = prepared;
+  if (declaration.name === 'reference.remove') {
+    return await replayReferenceRemoval(tx, session, stored);
+  }
   if (
     declaration.name === 'reference.upload_start' ||
     declaration.name === 'reference.upload_parts'

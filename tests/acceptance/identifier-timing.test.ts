@@ -639,6 +639,9 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       clientId,
       ...REFERENCE_UPLOAD,
     }));
+    byAda('reference.list', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('reference.sign_read', 'referenceId', reference, (referenceId) => ({ referenceId }));
+    byAda('reference.remove', 'referenceId', reference, (referenceId) => ({ referenceId }));
     byAda('reference.upload_parts', 'referenceId', reference, (referenceId) => ({ referenceId }));
     byAda('reference.upload_complete', 'referenceId', reference, (referenceId) => ({
       referenceId,

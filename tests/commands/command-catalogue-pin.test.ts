@@ -434,6 +434,10 @@ vi.mock('../../packages/core-commands/src/commands/record-external-id.ts', async
   ...(await original<object>()),
   setRecordExternalId: recorder('setRecordExternalId'),
 }));
+vi.mock('../../packages/core-commands/src/commands/reference-remove.ts', async (original) => ({
+  ...(await original<object>()),
+  removeClientReference: recorder('removeClientReference'),
+}));
 vi.mock('../../packages/core-commands/src/commands/reference-upload.ts', async (original) => ({
   ...(await original<object>()),
   startReference: recorder('startReference'),
@@ -649,6 +653,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'reference.upload_parts': ['referenceId'],
   'reference.upload_complete': ['referenceId'],
   'reference.annotate': ['referenceId'],
+  'reference.remove': ['referenceId'],
   'activation.change': ['activationId', 'versionId'],
   'definition.release': ['definitionId'],
   'activation.adopt': ['activationId', 'versionId'],
@@ -930,6 +935,9 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'record.unlink',
   'record.update',
   'reference.annotate',
+  'reference.list',
+  'reference.remove',
+  'reference.sign_read',
   'reference.upload_complete',
   'reference.upload_parts',
   'reference.upload_start',
@@ -1028,6 +1036,7 @@ const PINNED_AGENT_SURFACE = [
   'record.set_main_contact',
   'record.unlink',
   'record.update',
+  'reference.list',
   'review.capture',
   'review.capture_claim',
   'review.capture_land',
@@ -1069,6 +1078,7 @@ const PINNED_BEFORE_PICKUP = ['task.pickup', 'task.queue', 'task.take_launch'];
 
 /** One request per write, each operand a distinct value so a dropped or swapped one shows. */
 const REQUESTS: readonly CommandRequest[] = [
+  { command: 'reference.remove', operationId: 'op', referenceId: 'ref' },
   {
     command: 'reference.upload_start',
     operationId: 'op',
@@ -1551,6 +1561,7 @@ const REQUESTS: readonly CommandRequest[] = [
 
 /** Where each request went: `[handler, ...what it was handed after tx and context]`. */
 const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
+  'reference.remove': ['removeClientReference', 'request'],
   'reference.upload_start': ['startReference', 'request'],
   'reference.upload_parts': ['referenceParts', 'request'],
   'reference.upload_complete': ['completeReference', 'request'],
