@@ -2,7 +2,10 @@
 import { expect, it } from 'vitest';
 
 const PARITY = '../../scripts/command-parity.mjs';
-const { run } = (await import(/* @vite-ignore */ PARITY)) as {
+const { run } = (await import(
+  /* @vite-ignore */
+  PARITY
+)) as {
   run: (files: Map<string, string>) => { failures: string[] };
 };
 
