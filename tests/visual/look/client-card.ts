@@ -62,12 +62,17 @@ export const CLIENT_CARD: LookScreen = {
       ...probe('industry', '.crm__ind', '.clcard__ind', ['font-size', 'color']),
       ruled: snapped(['font-size', '12px']),
     },
+    // The card's own rhythm, from the back row's foot to the facts.
+    probe('rec', '[data-crm-rec]', '.clcard', ['row-gap']),
+    // The pencil shows on hover or focus of the identity row only; at rest it keeps its room.
+    probe('pencil', '.crm__id .crm__acts', '.clcard__id .clcard__acts', ['opacity']),
     probe('chip', '.crm__chip', '.clcard__chip', [
       'font-size',
       'color',
       'border-top-color',
       'background-color',
     ]),
+    probe('chip-mark', '.crm__chip .fi', '.clcard__chip .icon', ['color']),
     probe('route', '.crm__route', '.clcard__go a.clcard__route', [
       'border-top-color',
       'background-color',

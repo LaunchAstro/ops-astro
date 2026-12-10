@@ -63,25 +63,31 @@ function Boxed(props: {
   );
 }
 
-/** The pencil, or Save and Cancel while the boxes are open; nothing on an archived client. */
+/**
+ * The pencil, shown while the identity row is hovered or holds the focus, or
+ * Save and Cancel, always shown, while the boxes are open; nothing on an
+ * archived client.
+ */
 function EditControls(props: CardHeadProps): ReactElement | null {
   const { record, edit } = props;
   if (record.archived) return null;
   if (edit === null) {
     return (
-      <button
-        className="clcard__ic"
-        type="button"
-        aria-label={`Edit ${record.name}'s facts`}
-        title="Edit facts"
-        onClick={props.onEdit}
-      >
-        <Icon name="pencil" size="sm" />
-      </button>
+      <span className="clcard__acts">
+        <button
+          className="clcard__ic"
+          type="button"
+          aria-label={`Edit ${record.name}'s facts`}
+          title="Edit facts"
+          onClick={props.onEdit}
+        >
+          <Icon name="pencil" size="sm" />
+        </button>
+      </span>
     );
   }
   return (
-    <span className="clcard__acts">
+    <span className="clcard__acts" data-editing>
       <button
         className="btn btn--text btn--sm"
         type="button"
@@ -130,9 +136,9 @@ function SiteChip(props: CardHeadProps): ReactElement | null {
       <Boxed field={fieldOf(record, 'website')} edit={edit} team={props.team}>
         {site === null ? null : (
           <a className="clcard__chip" href={site.href} target="_blank" rel="noopener noreferrer">
-            <Icon name="globe" size="sm" />
+            <Icon name="globe" size="xs" />
             <span className="clcard__site">{site.label}</span>
-            <Icon name="arrow-up-right-from-square" size="sm" />
+            <Icon name="arrow-up-right-from-square" size="xs" />
           </a>
         )}
       </Boxed>
