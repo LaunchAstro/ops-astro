@@ -30,6 +30,7 @@ export interface WebsiteSaves {
 }
 const KEPT = 'Not saved. Your answer remains in this browser.';
 
+// oxlint-disable-next-line max-lines-per-function -- one scoped queue owns its serial flight and lifecycle
 export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   const { client, clientId, version, storage, enabled } = options;
   const store = useMemo(
@@ -45,6 +46,7 @@ export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
   const [failed, setFailed] = useState<ReadonlyMap<string, string>>(
     () => new Map([...queue.keys()].map((code) => [code, KEPT])),
   );
+  // oxlint-disable-next-line no-useless-undefined -- React requires the initial ref value
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const flight = useRef<Promise<boolean> | null>(null);
   const alive = useRef(true);
