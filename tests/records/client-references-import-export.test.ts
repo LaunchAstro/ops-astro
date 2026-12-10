@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- one export reader suite with separate cases */
 import { createHash, randomUUID } from 'node:crypto';
 import {
   chmodSync,
