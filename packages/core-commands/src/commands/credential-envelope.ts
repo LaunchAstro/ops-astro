@@ -65,9 +65,8 @@ const OUTSIDE_REACH: ReadonlySet<CommandName> = new Set<CommandName>([
   'run.revise_state',
   // A live correction is an agent's only inside a pickup's delegation for its own task (C80).
   'live_correction.request',
-  // Docs reads (#2522) and brand voice answers (#2715): under a task's or client's delegation only.
+  // Docs (#2522, #2930) and brand voice answers (#2715): under a task's or client's delegation only.
   ...(['docs.tree', 'docs.page', 'questionnaire.get'] as const),
-  // Docs writes (#2930): their client-folder guards stand on a task's delegation, which this has not.
   ...(['docs.create_folder', 'docs.create_page', 'docs.update_page'] as const),
 ]);
 
