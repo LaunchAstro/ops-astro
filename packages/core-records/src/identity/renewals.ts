@@ -38,6 +38,10 @@ export interface Renewal {
 /** How long a writer waits for a session's renewal key before it gives up. */
 const HOLD_TIMEOUT = '5s';
 
+/** The longest access token and refresh token the row holds (its checks). */
+const MAX_ACCESS = 8192;
+const MAX_REFRESH = 512;
+
 /** How long a code step's kept token waits for the trade to adopt it. */
 const UNADOPTED_SECONDS = 60 * 60;
 
@@ -100,6 +104,7 @@ export async function keepVerified(
   minted: { readonly accessToken: string; readonly refreshToken: string },
 ): Promise<void> {
   await sweep(tx);
+  if (minted.accessToken.length > MAX_ACCESS || minted.refreshToken.length > MAX_REFRESH) return;
   const access = digestOf(minted.accessToken);
   await tx.query(
     `insert into ops.session_renewals
@@ -134,6 +139,8 @@ export async function adopt(
   bearer: string,
   refreshToken: string | undefined,
 ): Promise<Renewal | undefined> {
+  // A token or refresh token past what the row holds is not kept: today's cookie.
+  if (bearer.length > MAX_ACCESS || (refreshToken?.length ?? 0) > MAX_REFRESH) return undefined;
   const held = await holdRenewal(tx, sessionId);
   const digest = digestOf(bearer);
   if (held === undefined) {
