@@ -104,4 +104,42 @@ describe('Reference uploads', () => {
     expect(fetch).not.toHaveBeenCalled();
     expect(api.complete).not.toHaveBeenCalled();
   });
+  it('sends at most four parts together even when the store signs more', async () => {
+    const stored = new Set<number>();
+    let running = 0;
+    let peak = 0;
+    const api: ReferenceUploads = {
+      start: vi.fn().mockResolvedValue({ ok: true, value: { referenceId: 'ref-a', partBytes: 6 } }),
+      parts: vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          value: {
+            partBytes: 6,
+            held: [...stored].map((partNumber) => ({ partNumber, byteCount: 6 })),
+            signed: [1, 2, 3, 4, 5].map(signed),
+          },
+        }),
+      ),
+      complete: vi.fn().mockResolvedValue({ ok: true, value: {} }),
+    };
+    const fetch: typeof globalThis.fetch = async (url) => {
+      running += 1;
+      peak = Math.max(peak, running);
+      await Promise.resolve();
+      stored.add(Number(new URL(String(url)).pathname.slice(1)));
+      running -= 1;
+      return new Response(null, { status: 200 });
+    };
+    await uploadReference({
+      file: new File(['x'.repeat(30)], 'parts.pdf', { type: 'application/pdf' }),
+      api,
+      attempt: attempt(),
+      fetch,
+      signal: new AbortController().signal,
+      onProgress: () => {},
+    });
+    expect(peak).toBe(4);
+    expect(stored.size).toBe(5);
+    expect(api.complete).toHaveBeenCalledTimes(1);
+  });
 });

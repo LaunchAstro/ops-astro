@@ -30,7 +30,7 @@ export function UploadPanel(props: {
     };
   }, []);
   const run = async (): Promise<void> => {
-    if (file === null || busy || !owned()) return;
+    if (file === null || busy || controller.current !== null || !owned()) return;
     const refused = uploadRefusal(file);
     if (refused !== null) {
       setFailure(refused);
@@ -79,6 +79,7 @@ export function UploadPanel(props: {
       if (owned())
         setFailure('The upload was interrupted. Retry to resume, or remove the pending file.');
     } finally {
+      controller.current = null;
       if (owned()) {
         setBusy(false);
         props.onChanged();

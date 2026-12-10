@@ -111,13 +111,9 @@ export async function uploadReference(options: {
       held.set(part.partNumber, part.byteCount);
     }
     progress();
-    const next = parts.signed.filter((part) => !held.has(part.partNumber));
+    const next = parts.signed.filter((part) => !held.has(part.partNumber)).slice(0, 4);
     if (held.size === count) break;
-    if (
-      next.length === 0 ||
-      next.length > 4 ||
-      new Set(next.map((part) => part.partNumber)).size !== next.length
-    )
+    if (next.length === 0 || new Set(next.map((part) => part.partNumber)).size !== next.length)
       throw new Error('The upload could not continue. Retry to resume.');
     // oxlint-disable-next-line no-await-in-loop -- finish the whole batch before retry can inspect the store
     const sent = await Promise.allSettled(
