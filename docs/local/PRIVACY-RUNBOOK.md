@@ -191,11 +191,15 @@ where business_id = <business> and id = <client> for update`), and check
      `set local row_security = off` first, so a login that cannot pass row
      security errors instead of seeing no rows. List the business's left-over
      clients with `select distinct client_id from questionnaire_submissions s where s.business_id = <business> and not exists (select 1 from records r where r.business_id = s.business_id and r.id = s.client_id)`,
-     then for the kept client and each client listed run
+     then for the kept client and each client listed count its submissions
+     (`select count(*) from questionnaire_submissions where business_id =
+<business> and client_id = <client>`) and run
      `delete from questionnaire_submissions where business_id = <business> and client_id = <client> returning client_id`.
-     Each delete returns at least one row (none means the wrong business or
-     client: stop and look), and the list run again is empty. Record the
-     clients and the counts with the request.
+     Each delete returns as many rows as that count (a kept client that never
+     submitted counts none; any other difference means the wrong business or
+     client: roll back and look). Then commit, and run the list again after
+     the commit: it is empty. Record the clients and the counts with the
+     request.
 3. Search every copy again, and a backup restored from before the erasure, for
    the person: the finder with each `--text` of step 1 and its `--id` flags,
    so a row naming the person by id alone is still found once their own rows
