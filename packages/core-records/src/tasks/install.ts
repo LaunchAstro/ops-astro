@@ -184,6 +184,9 @@ async function createField(
     searchable: field.searchable ?? false,
     uniqueValue: field.uniqueValue ?? false,
     origin: 'core',
+    kind: null,
+    position: null,
+    tracked: false,
     deactivatedAt: null,
   });
   return id;

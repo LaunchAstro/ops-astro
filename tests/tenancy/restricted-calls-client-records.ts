@@ -3,7 +3,8 @@
 // #2642's part of the restricted-calls contract (20261208100000): each changed
 // field of a client record, its old and new value, and the one function that
 // installs the client type. With it, each submission of a client's brand voice
-// questionnaire and its answer snapshot (20261209002000). Gathered with the other parts in
+// questionnaire and its answer snapshot (20261209002000), and a record type's
+// choice options and shape history (20261210164800). Gathered with the other parts in
 // `restricted-calls-mandates.ts` and spread into the main lists; the seeds are
 // spread into each suite's own. Apart from them to keep each under the line
 // limit.
@@ -17,6 +18,10 @@ export const CLIENT_RECORD_GROUPS: readonly (readonly [string, string])[] = [
   ['si', 'questionnaire_submissions'],
   // A consent receipt copied from the voice app is never changed or removed (20261210051710).
   ['si', 'client_voice_consents'],
+  // A choice option is retired, never deleted (20261210164800).
+  ['siu', 'field_choices'],
+  // The shape history is written once and never changed or removed (20261210164800).
+  ['si', 'shape_changes'],
 ];
 
 /**
@@ -36,6 +41,24 @@ export const CLIENT_RECORD_SEEDS: Readonly<Record<string, string>> = {
        (business_id, record_id, field_key, old_value, new_value, revision, actor_id, operation_id)
      select $1, r.id, 'tier', null, '"Gold"'::jsonb, r.revision, a.id, 'restricted-calls-seed'
        from (select id, revision from public.records where business_id = $1 order by id limit 1) r,
+            (select id from public.actors where business_id = $1 order by id limit 1) a
+     returning 1`,
+  // One option and one shape change per business: the journey changes no shape.
+  // The option's field is a choice field of its own, so a copy of the row meets its key.
+  'public.field_choices': `with f as (
+       insert into public.field_defs
+         (business_id, id, record_type_id, key, label, value_type, write_mode, origin, kind)
+       select $1, gen_random_uuid(), t.id, 'restricted_calls_band', 'Restricted calls band',
+              'text', 'generic', 'business', 'choice'
+         from (select id from public.record_types where business_id = $1 order by id limit 1) t
+       returning id)
+     insert into public.field_choices (business_id, field_def_id, key, label, position)
+     select $1, f.id, 'restricted_calls_seed', 'Restricted calls seed', 1 from f
+     returning 1`,
+  'public.shape_changes': `insert into public.shape_changes
+       (business_id, record_type_id, shape_revision, actor_id, operation_id, actions)
+     select $1, t.id, 2, a.id, 'restricted-calls-seed', '[{"kind":"add_field"}]'::jsonb
+       from (select id from public.record_types where business_id = $1 order by id limit 1) t,
             (select id from public.actors where business_id = $1 order by id limit 1) a
      returning 1`,
 };
@@ -122,5 +145,18 @@ export const CLIENT_RECORD_PREFIX_SEEDS: Readonly<
     terms_snapshot_sha256: 'b'.repeat(64),
     copied_by_actor_id: randomUUID(),
     operation_id: 'restricted-calls-seed',
+  },
+  'public.field_choices': {
+    field_def_id: randomUUID(),
+    key: 'restricted_calls_seed',
+    label: 'Restricted calls seed',
+    position: 1,
+  },
+  'public.shape_changes': {
+    record_type_id: randomUUID(),
+    shape_revision: 2,
+    actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+    actions: [{ kind: 'add_field' }],
   },
 };

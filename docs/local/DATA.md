@@ -913,9 +913,10 @@ grants, privacy and archive name. `client_record_type(business)` installs the
 type and its seventeen `field_defs` once (trading name, legal name, ABN,
 industry, address, website, phone, billing email, type, package, client since,
 onboarded, owner, tier, lifecycle, source, monthly value), each a generic write
-with no slot, so every value lives in `records.data` (the free slots carry no
-index); `packages/core-records/src/clients/client-fields.ts` gives each its
-format and layout place. The trigger `clients_record_made` makes the record in
+with no slot, so every value lives in `records.data`; since 20261210164800
+each field's definition carries its kind, place and tracked mark, which
+`packages/core-records/src/clients/client-fields.ts` still holds for the
+client record to draw. The trigger `clients_record_made` makes the record in
 the transaction that makes the client, and the migration made one for every
 client before it. `record_field_changes` keeps one row per field a
 `record.update` changed, of a client's record or (#2644) a contact's person
@@ -1045,6 +1046,41 @@ and `insert` only; the key to the client cascades, so erasing a client takes
 its receipts. The standalone Scaling Roadmap's answers are not a table of
 their own: `questionnaire.import` writes them as the client's answers to the
 brand voice questionnaire's Scaling Roadmap section.
+
+### A record type's shape (20261210164800)
+
+A field's own properties live on its `field_defs` row. `kind` says how it is
+drawn and checked (`text`, `long_text`, `email`, `url`, `phone`, `abn`,
+`date`, `number`, `money`, `flag`, `person` or `choice`), one way of showing
+its value type and never a second type (`field_defs_kind_matches_value_type`);
+null means drawn by the value type, as the task type's fields are. `position`
+is its place in its type's layout (null sorts after every placed field, by
+label), and `tracked` says the record shows its history (eight live fields per
+type at most, held by the conformance set). The origin `business` marks a field
+a person added; a preset upgrade never touches one, and one is always generic,
+internal, unsearchable and not unique (`field_defs_business_field_is_plain`).
+The migration writes the client type's seventeen preset fields their kind,
+place and mark on every business that has the type, and
+`client_record_type()` writes them for every new one. The free slots have
+carried an index since 0009, whatever 20261208100000's header says.
+A field's origin never changes (`field_defs_immutable` now names it).
+`record_types.shape_revision` starts at 1; each applied shape change raises it,
+and the trigger `record_types_shape_revision_steps` lets it rise only by one at a
+time, never fall.
+
+`field_choices` holds a choice field's options: a key (never changed, and what
+a record stores), a label (unique among the field's live options, ignoring case
+and surrounding spaces) and a position. An option is retired, naming who
+retired it, never deleted, and keeps labelling the values that hold it; the
+retirement is final, and who retired it and when never change
+(`field_choices_retirement_is_final`). Its
+foreign key names the field and the field's kind (`field_kind`, held to
+`choice` by its check), so an option only ever points at a choice field of its own
+business, and a field holding options stays a choice. The application holds
+`select`, `insert` and `update`. `shape_changes` keeps one row per applied
+shape change: the type, the revision it made, the actor, the operation and
+every action; `select` and `insert` only, written once. Both tables carry the
+restrictive tenancy policy and composite keys to their business.
 
 ## Access endings (0056, C58)
 
