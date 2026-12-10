@@ -23,7 +23,7 @@ export interface ClientOptions {
   /** The id of this tab's sign-in: the API reads that session's cookie only. */
   readonly sessionId?: string;
   /** Injected so a test can drive the client without a network or a global. */
-  readonly fetch: typeof globalThis.fetch;
+  readonly fetch: typeof fetch;
   /** Injected for the same reason: a test needs a predictable operation id. */
   readonly newOperationId?: () => string;
   /**
