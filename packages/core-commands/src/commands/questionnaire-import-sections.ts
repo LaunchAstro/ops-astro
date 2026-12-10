@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // `questionnaire.import` sent with the voice app's other sections for one client: the
-// standalone Scaling Roadmap's answers and the client's consent receipts (docs/local/API.md,
+// standalone Scaling Roadmap, website answers and the client's consent receipts (docs/local/API.md,
 // "The voice app's export"). Such a call carries no brand voice answers: the command line sends
 // a space's brand voice answers first, then its sections, each call in its own transaction. A
 // dry run writes no brand voice answers, so its sections call names the questions they fill
@@ -141,6 +141,7 @@ function answeredFirstOf(value: unknown, apply: boolean): ReadonlySet<string> | 
 
 /** True when the call carries the voice app's other sections rather than brand voice answers. */
 export const carriesSections = (request: RequestOf<'questionnaire.import'>): boolean =>
+  request.website !== undefined ||
   request.roadmap !== undefined ||
   request.consents !== undefined ||
   request.brandVoiceCodes !== undefined;
@@ -179,6 +180,7 @@ export async function importQuestionnaireSections(
     clientId: clientId.toLowerCase(),
     roadmap,
     consents,
+    website: request.website,
     answeredFirst,
     apply: apply === true,
     actorId: context.session.actorId,
@@ -191,5 +193,6 @@ export async function importQuestionnaireSections(
     applied: apply === true,
     roadmap: copied.roadmap,
     consents: copied.consents,
+    ...(copied.website === undefined ? {} : { website: copied.website }),
   });
 }

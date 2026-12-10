@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Website sections share atomic validation with roadmap answers, preserve CLI continuation and mixed-call refusals, and copy answer maps independently of key order."
+}

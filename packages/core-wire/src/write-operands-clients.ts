@@ -53,6 +53,7 @@ export const CLIENT_OPERANDS = {
     submittedAt: 'any',
     referenceCount: 'any',
     apply: 'flag?',
+    website: 'any?',
     roadmap: 'any?',
     consents: 'any?',
     brandVoiceCodes: 'any?',
