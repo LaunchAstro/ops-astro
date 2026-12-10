@@ -19,6 +19,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { Browser, Page } from 'playwright';
 import { createServer } from 'vite';
+import { onTestFinished } from 'vitest';
 import { launchChromium } from '../support/chromium.ts';
 import { load, openSide, shoot, type Catalogue, type Side } from './capture.ts';
 import { scrollMetrics } from './drift.ts';
@@ -55,8 +56,13 @@ export async function serveApp(): Promise<{ app: URL; close: () => Promise<void>
   });
   if (api === undefined) delete process.env['API_ORIGIN'];
   else process.env['API_ORIGIN'] = api;
-  await server.listen();
-  return { app: new URL(server.resolvedUrls?.local[0] ?? ''), close: () => server.close() };
+  try {
+    await server.listen();
+    return { app: new URL(server.resolvedUrls?.local[0] ?? ''), close: () => server.close() };
+  } catch (error) {
+    await server.close();
+    throw error;
+  }
 }
 
 /** The made-up session file, rewritten for the origin the app is served at. */
@@ -84,14 +90,26 @@ export async function withSignedInApp<T>(use: (at: SignedInApp) => Promise<T>): 
   const packet = readPacket();
   await fetchAssets(readAssets(), packet);
   const browser = await launchChromium(MODE);
-  const { app, close } = await serveApp();
-  const dir = mkdtempSync(join(tmpdir(), 'made-up-session-'));
+  // A test timeout does not cancel its async callback. Close the resources
+  // from the runner's own completion hook as well as the callback's finally.
+  onTestFinished(() => browser.close());
   try {
-    return await use({ browser, packet, app, session: madeUpSession(app, dir) });
+    const { app, close } = await serveApp();
+    onTestFinished(close);
+    try {
+      const dir = mkdtempSync(join(tmpdir(), 'made-up-session-'));
+      const remove = () => rmSync(dir, { recursive: true, force: true });
+      onTestFinished(remove);
+      try {
+        return await use({ browser, packet, app, session: madeUpSession(app, dir) });
+      } finally {
+        remove();
+      }
+    } finally {
+      await close();
+    }
   } finally {
-    rmSync(dir, { recursive: true, force: true });
     await browser.close();
-    await close();
   }
 }
 
@@ -177,20 +195,35 @@ export async function eachBuiltPage<T>(
   for (const width of options.widths) {
     for (const theme of options.themes) {
       const signedOut = await openSide(browser, packet, width, { app, colorScheme: theme });
-      const signedIn = await openSide(browser, packet, width, { app, session, colorScheme: theme });
       try {
-        await options.route?.({ signedOut, signedIn });
-        await openClients(signedIn);
-        for (const id of options.pages ?? builtPages()) {
-          const side = needsSession(id) ? signedIn : signedOut;
-          const address = addressOf(id, MADE_UP_PARAMS) ?? '/';
-          const page = await loadNamed(side, packet, app, id, address);
-          const name = `${id}@${String(width)}-${theme}`;
-          out.push(await visit({ id, name, address, width, theme, page }));
-          await page.close();
+        const signedIn = await openSide(browser, packet, width, {
+          app,
+          session,
+          colorScheme: theme,
+        });
+        try {
+          await options.route?.({ signedOut, signedIn });
+          await openClients(signedIn);
+          for (const id of options.pages ?? builtPages()) {
+            const side = needsSession(id) ? signedIn : signedOut;
+            const address = addressOf(id, MADE_UP_PARAMS) ?? '/';
+            const name = `${id}@${String(width)}-${theme}`;
+            try {
+              const page = await loadNamed(side, packet, app, id, address);
+              try {
+                out.push(await visit({ id, name, address, width, theme, page }));
+              } finally {
+                await page.close();
+              }
+            } catch (error) {
+              throw new Error(`capture ${name} (${address}) failed`, { cause: error });
+            }
+          }
+        } finally {
+          await signedIn.context.close();
         }
       } finally {
-        await Promise.all([signedOut.context.close(), signedIn.context.close()]);
+        await signedOut.context.close();
       }
     }
   }
