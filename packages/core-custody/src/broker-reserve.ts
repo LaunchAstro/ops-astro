@@ -6,6 +6,7 @@ import { randomUUID } from 'node:crypto';
 import {
   advisoryLock,
   hasRoom,
+  isUuid,
   refuseCommand,
   type CommandRefusal,
   type TenantQuery,
@@ -124,6 +125,18 @@ export async function reserveModelCall(
   request: ModelCallRequest,
   broker: Broker,
 ): Promise<Reservation> {
+  if (!isUuid(request.leaseId) || !isUuid(request.stepId) || !Number.isSafeInteger(request.fence)) {
+    return refusing('LEASE_NOT_OWNED', null);
+  }
+  // A final budget stop can close this hold. Take its envelope before the task,
+  // lease and reservation, in the same order as settlement and pickup.
+  await tx.query(
+    `select 1 from public.leases l
+       join public.reservations r on r.business_id = l.business_id and r.id = l.reservation_id
+       join public.task_envelopes e on e.business_id = r.business_id and e.id = r.envelope_id
+      where l.business_id = $1 and l.id = $2 for update of e`,
+    [tx.businessId, request.leaseId],
+  );
   const checked = await lockFacts(tx, caller, request);
   if (!checked.ok) return refusing(checked.code, null);
   const { facts } = checked;

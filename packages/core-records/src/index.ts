@@ -19,6 +19,7 @@ export {
   mintChildDelegation,
   mintPickupChild,
   mintDelegation,
+  lockPurposeDelegation,
   parentStanding,
   resolveDelegation,
   resolveHistoricalDelegation,
