@@ -203,6 +203,8 @@ it('a malformed ask to renew is refused and sets no cookie', async () => {
     { renewable: true, businessKey: 'alpha', other: 1 },
     { renewable: true, businessKey: 'alpha', refreshToken: 5 },
     { renewable: true, businessKey: 'alpha', refreshToken: 'x'.repeat(513) },
+    { renewable: true, businessKey: 'alpha', refreshToken: '€'.repeat(200) },
+    { renewable: true, businessKey: 'alpha', refreshToken: 'kept refresh' },
   ];
   const answers = await Promise.all(
     asks.map(async (body) => await trade(api, token, JSON.stringify(body))),
