@@ -30,78 +30,22 @@ import {
   type CSSProperties,
   type MouseEvent,
   type ReactElement,
-  type ReactNode,
 } from 'react';
 import { PageTitle, PageToolbar } from './PageToolbar.tsx';
 import { BrandMark } from '../primitives/BrandMark.tsx';
-import { Dock, useReadyAfterFirstLayout, type DockProps } from './Dock.tsx';
+import { Dock, useReadyAfterFirstLayout } from './Dock.tsx';
 import { useDrawerFocus } from './drawer.ts';
 import { inAppAddress } from './gesture.ts';
 import { useMark } from './mark.ts';
-import { FreshnessMarker, type Freshness } from '../kit/treatments.tsx';
-import { Chevron, TabRow, type TabEntry } from './TabRow.tsx';
+import { FreshnessMarker } from '../kit/treatments.tsx';
+import { Chevron, TabRow } from './TabRow.tsx';
 
-import {
-  RAIL_DEFAULT,
-  RAIL_STRIP,
-  RailFold,
-  RailGrip,
-  RailItem,
-  type RailEntry,
-} from './RailParts.tsx';
+import { RAIL_DEFAULT, RAIL_STRIP, RailFold, RailGrip, RailItem } from './RailParts.tsx';
 
 export { RAIL_DEFAULT, RAIL_MAX, RAIL_MIN, RAIL_STRIP, type RailEntry } from './RailParts.tsx';
 
-export interface ShellProps {
-  readonly face: 'agency' | 'client';
-  readonly rail: readonly RailEntry[];
-  /** The address of the page being drawn, so the rail can mark it. */
-  readonly here: string;
-  readonly title: string;
-  readonly meta?: ReactNode;
-  /** The dock, or null where there is none: signed out, and on the client face (R17). */
-  readonly dock: DockProps | null;
-  /** The dock's grid track: the seated group's width, or 0 while it floats. */
-  readonly dockWidth?: number;
-  /** The one sheet height below the side tier, so the page can be padded under it. */
-  readonly dockSheetHeight?: number;
-  /** The person's rail: folded to the 56px strip, and its width while open. */
-  readonly railCollapsed?: boolean;
-  readonly railWidth?: number;
-  /** Whose rail it is (business and person): a change ends a drag in progress. */
-  readonly railOwner?: string;
-  readonly onRailFold?: () => void;
-  /** The rail's width while its grip moves. */
-  readonly onRailResize?: (width: number) => void;
-  /** The width the grip was let go at, to keep. */
-  readonly onRailResizeEnd?: (width: number) => void;
-  /** Every click inside the shell, heard after its target's own handlers. */
-  readonly onClick?: (event: MouseEvent<HTMLDivElement>) => void;
-  /** The app strip (MP-2-5), placed first in the chrome. */
-  readonly strip?: ReactNode;
-  /** The current section's tab row, or null where the section has one page. */
-  readonly tabs?: {
-    readonly id: string;
-    readonly label: string;
-    readonly entries: readonly TabEntry[];
-  } | null;
-  /** The header's freshness marker (CS-1.1), or null to draw none. */
-  readonly freshness?: Freshness | null;
-  /** The narrow drawer (MP-2-8): open or not is the application's state. */
-  readonly nav?: { readonly open: boolean; readonly onToggle: (open: boolean) => void };
-  /**
-   * An in-app address a plain click on a link inside the shell asked for. The
-   * link is left to the browser for a modified click, another target or
-   * another origin.
-   */
-  readonly onNavigate?: (href: string) => void;
-  /**
-   * The build identifier, drawn at the foot of the rail (S0-1, line C2). Null
-   * is a build that carries none, and the rail says so rather than going blank.
-   */
-  readonly build: string | null;
-  readonly children: ReactNode;
-}
+export type { ShellProps } from './shell-props.ts';
+import type { ShellProps } from './shell-props.ts';
 
 export function Shell(props: ShellProps): ReactElement {
   const ready = useReadyAfterFirstLayout();
@@ -125,7 +69,8 @@ export function Shell(props: ShellProps): ReactElement {
   );
   // The railmark: snapped onto the lit item on load, sliding over 220ms once
   // the lit item has changed, hidden where nothing is lit.
-  const mark = useMark(litId, measure, '[data-lit]');
+  const markKey = litId === null ? null : [litId, ...sections.map((entry) => entry.id)].join(' ');
+  const mark = useMark(markKey, measure, '[data-lit]');
 
   const trap = useDrawerFocus(open, onToggle, railRef, toggleRef);
 
@@ -222,6 +167,7 @@ export function Shell(props: ShellProps): ReactElement {
             {...(mark.placing ? { 'data-placing': '' } : {})}
           />
         </div>
+        {props.railExtra}
         {/* The version stamp's one fixed place. The browser rows read
             `data-build` here and match it against the served build. */}
         <p className="rail__build" data-build={props.build ?? ''}>

@@ -84,6 +84,7 @@ export interface Unsent {
   /** The conversation's key, as `Conversation` takes it: a teammate's person id or a group's id. */
   readonly to: string;
   readonly body: string;
+  readonly mentions?: readonly string[];
   readonly state: 'sending' | 'refused' | 'unanswered';
 }
 
