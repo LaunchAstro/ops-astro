@@ -6,7 +6,7 @@
 // rebuild empties the directory under the readers. This test only reads the
 // bundle, so it cannot pull a file from under a reader itself.
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync, symlinkSync } from 'node:fs';
+import { mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -24,15 +24,14 @@ beforeAll(() => {
   const head = execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   execFileSync('git', ['clone', '-q', '--shared', '--no-checkout', ROOT, tree]);
   execFileSync('git', ['-C', tree, 'checkout', '-q', '--detach', head]);
-  symlinkSync(join(ROOT, 'node_modules'), join(tree, 'node_modules'));
-  for (const group of ['apps', 'packages']) {
-    for (const entry of readdirSync(join(tree, group))) {
-      const modules = join(group, entry, 'node_modules');
-      if (existsSync(join(ROOT, modules))) symlinkSync(join(ROOT, modules), join(tree, modules));
-    }
-  }
+  const installed = spawnSync(
+    'corepack',
+    ['pnpm', 'install', '--offline', '--frozen-lockfile', '--ignore-scripts'],
+    { cwd: tree, encoding: 'utf8', timeout: 120_000 },
+  );
+  expect(installed.status, installed.stdout + installed.stderr).toBe(0);
   dist = join(tree, 'apps/web/dist');
-});
+}, 120_000);
 
 afterAll(() => {
   if (scratch !== '') rmSync(scratch, { recursive: true, force: true });
