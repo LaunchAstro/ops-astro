@@ -88,6 +88,12 @@ describe.skipIf(serverUrl === undefined)('website answers on the real API', () =
     await page.click('[data-website-back] button');
     await section(page, 'w-file-headshots-none');
     const fallback = q('w-file-headshots-none');
+    const show = q('w-team-show');
+    const when = fallback.visibleWhen!.main;
+    const shown = show.options.find((option) =>
+      (Array.isArray(when) ? when : [when]).includes(option.code),
+    )!;
+    await pick(page, show.code, shown.text);
     await pick(page, fallback.code, fallback.options[0]!.text);
     await page.click('[data-website-back] button');
     const expected = {
@@ -100,6 +106,7 @@ describe.skipIf(serverUrl === undefined)('website answers on the real API', () =
       [q('w-link-logo').code]: 'https://harbour.sharepoint.com/logo',
       [style.code]: style.options[0]!.code,
       [fallback.code]: fallback.options[0]!.code,
+      [show.code]: shown.code,
     };
     await until('all website answers persist', async () => {
       const saved = (await read(client, owner.id)).answers;
