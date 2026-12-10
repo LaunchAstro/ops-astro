@@ -106,6 +106,86 @@ describe('private Realtime sends', () => {
     ).toStrictEqual([]);
   });
 
+  it.each([
+    'set standard_conforming_strings = off;',
+    'set local standard_conforming_strings to false;',
+    'set session "standard_conforming_strings" = 0;',
+    String.raw`set U&"standard_conforming_string\0073" = off;`,
+    'alter database example set standard_conforming_strings = off;',
+    'alter role example set standard_conforming_strings = off;',
+    'alter function example() set standard_conforming_strings = off;',
+    "select set_config('standard_conforming_strings', 'off', false);",
+    String.raw`select pg_catalog.set_config(E'standard_conforming_string\163', 'off', true);`,
+    String.raw`select set_config(U&'standard_conforming_string!0073' UESCAPE '!', 'off', true);`,
+    "do $$ begin execute 'set standard_conforming_strings = off'; end $$;",
+    'reset standard_conforming_strings;',
+    'set standard_conforming_strings = on;',
+  ])('refuses a reference that can change the string interpretation: %s', (setting) => {
+    for (const flag of ['false', 'true']) {
+      expect(() => nonPrivateRealtimeSends(`${setting} select ${call(`, ${flag}`)};`)).toThrow(
+        /standard_conforming_strings/u,
+      );
+    }
+  });
+
+  it('refuses function-local non-default strings before inspecting an escaped body', () => {
+    const sql = String.raw`create function example() returns void
+      set standard_conforming_strings = off language plpgsql as $body$
+      begin execute 'select realtime.send(\'{}\', \'event\', \'topic\', false)'; end
+      $body$;`;
+    expect(() => nonPrivateRealtimeSends(sql)).toThrow(/standard_conforming_strings/u);
+  });
+
+  it.each(['plpython3u', 'plpythonu', 'plv8', 'plperl', 'c', 'internal'])(
+    'refuses unsupported executable language %s even when its body cannot lex as SQL',
+    (language) => {
+      for (const flag of ['false', 'true']) {
+        const body = `// don't parse this as SQL\n plpy.execute("select ${call(`, ${flag}`)}")`;
+        for (const sql of [
+          `create function example() returns void language ${language} as $b$${body}$b$;`,
+          `create procedure example() as $b$${body}$b$ language '${language}';`,
+          `do language "${language}" $b$${body}$b$;`,
+          `do $b$${body}$b$ language ${language};`,
+        ]) {
+          expect(() => nonPrivateRealtimeSends(sql)).toThrow(/Unsupported executable language/u);
+        }
+      }
+    },
+  );
+
+  it.each([
+    String.raw`U&"plpyt!0068on3u" UESCAPE '!'`,
+    String.raw`E'plpyt\150on3u'`,
+    "'plpy'\n 'thon3u'",
+  ])('decodes unsupported language names: %s', (language) => {
+    expect(() =>
+      nonPrivateRealtimeSends(`do language ${language} $$ // don't\n ${call(', false')} $$;`),
+    ).toThrow(/Unsupported executable language/u);
+  });
+
+  it('refuses unsupported languages inside literal dynamic SQL', () => {
+    const sql = `do $$ begin execute $ddl$create function example() returns void
+      language plv8 as $js$// don't\n plv8.execute("select ${call(', false')}")$js$;$ddl$; end $$;`;
+    expect(() => nonPrivateRealtimeSends(sql)).toThrow(/Unsupported executable language/u);
+  });
+
+  it.each(['sql', 'plpgsql', 'SQL', '"sql"', "'plpgsql'", String.raw`U&"plpgsq\006c"`])(
+    'keeps public-send mutations visible in supported language %s',
+    (language) => {
+      const sql = `create function example() returns void as $$select ${call(', false')};$$
+        language ${language};`;
+      expect(nonPrivateRealtimeSends(sql)).toHaveLength(1);
+      expect(nonPrivateRealtimeSends(sql.replace('false', 'true'))).toStrictEqual([]);
+    },
+  );
+
+  it('ignores unsupported declarations in SQL comments', () => {
+    expect(
+      nonPrivateRealtimeSends(`-- set standard_conforming_strings = off;
+      /* language plpython3u /* language plv8 */ */ select ${call(', true')}`),
+    ).toStrictEqual([]);
+  });
+
   it('uses UTF-8 token boundaries after non-ASCII text', () => {
     expect(nonPrivateRealtimeSends(`select 'é🛰'; select ${call(', false')}`)).toHaveLength(1);
   });
