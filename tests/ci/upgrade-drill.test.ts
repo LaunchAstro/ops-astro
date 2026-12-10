@@ -100,6 +100,10 @@ describe.skipIf(serverUrl === undefined)('S0-3 upgrade drill', () => {
 });
 
 function upgradeDrillCases1() {
+  it('reports the subprocess status and both output streams when no JSON result returns', () => {
+    expect(() => drill('0999')).toThrow(/status=2[\s\S]*stdout:[\s\S]*stderr:[\s\S]*no migration/u);
+  }, 60_000);
+
   it('upgrades a database seeded at 0023 to the head with every row unchanged', () => {
     const { status, result } = drill('0023');
     expect(result?.differences).toStrictEqual([]);

@@ -91,6 +91,11 @@ afterAll(() => {
   spawnSync('git', ['-C', root, 'branch', '-q', '-D', BRANCH]);
 });
 
+it('keeps planted refs and worktree locks in a private clone', () => {
+  expect(git('rev-parse', '--path-format=absolute', '--git-common-dir')).toBe(join(tree, '.git'));
+  expect(git('remote', 'get-url', 'origin')).toBe(tree);
+});
+
 it(
   '(b) changed-file lint is red for an unformatted file and green for a clean one',
   () => {
