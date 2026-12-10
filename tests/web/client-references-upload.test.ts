@@ -76,4 +76,32 @@ describe('Reference uploads', () => {
     expect(sends.filter((url) => url.endsWith('/1'))).toHaveLength(1);
     expect(api.complete).toHaveBeenCalledWith('ref-a', 'complete-a');
   });
+  it('sends no bytes or completion when the tab owner departs during the parts read', async () => {
+    let current = true;
+    const api: ReferenceUploads = {
+      start: vi.fn().mockResolvedValue({ ok: true, value: { referenceId: 'ref-a', partBytes: 6 } }),
+      parts: vi.fn().mockImplementation(() => {
+        current = false;
+        return Promise.resolve({
+          ok: true,
+          value: { partBytes: 6, held: [], signed: [signed(1), signed(2)] },
+        });
+      }),
+      complete: vi.fn(),
+    };
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    await expect(
+      uploadReference({
+        file: file(),
+        api,
+        attempt: attempt(),
+        fetch,
+        signal: new AbortController().signal,
+        onProgress: () => {},
+        isCurrent: () => current,
+      }),
+    ).rejects.toThrow('earlier session');
+    expect(fetch).not.toHaveBeenCalled();
+    expect(api.complete).not.toHaveBeenCalled();
+  });
 });
