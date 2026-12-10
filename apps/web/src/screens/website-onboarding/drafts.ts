@@ -27,11 +27,12 @@ function pending(value: unknown): value is PendingAnswer {
 export function websiteDrafts(
   storage: Storage | null,
   business: string,
+  grantKey: string,
   clientId: string,
   version: string,
 ) {
   const slot = jsonSlot(storage, voiceDraftKey(business), isRecord);
-  const key = `website/${clientId}/${version}`;
+  const key = `website/${JSON.stringify([grantKey, clientId, version])}`;
   const read = (): Map<string, PendingAnswer> => {
     const held = slot.read()?.[key];
     return new Map(

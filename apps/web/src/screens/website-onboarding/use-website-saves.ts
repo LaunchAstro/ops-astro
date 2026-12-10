@@ -15,6 +15,7 @@ import { websiteDrafts, type PendingAnswer } from './drafts.ts';
 
 export interface WebsiteSaveOptions {
   readonly client: OperationsClient;
+  readonly grantKey: string;
   readonly clientId: string;
   readonly version: string;
   readonly storage: Storage | null;
@@ -32,10 +33,10 @@ const KEPT = 'Not saved. Your answer remains in this browser.';
 
 // oxlint-disable-next-line max-lines-per-function -- one scoped queue owns its serial flight and lifecycle
 export function useWebsiteSaves(options: WebsiteSaveOptions): WebsiteSaves {
-  const { client, clientId, version, storage, enabled } = options;
+  const { client, grantKey, clientId, version, storage, enabled } = options;
   const store = useMemo(
-    () => websiteDrafts(storage, client.businessKey, clientId, version),
-    [storage, client, clientId, version],
+    () => websiteDrafts(storage, client.businessKey, grantKey, clientId, version),
+    [storage, client, grantKey, clientId, version],
   );
   const waiting = useRef<Map<string, PendingAnswer> | null>(null);
   waiting.current ??= store.read();
