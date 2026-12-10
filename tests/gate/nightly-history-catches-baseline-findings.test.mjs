@@ -2,15 +2,21 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import test from 'node:test';
 import { firstPushFixture, source, tokenShaped, githubShaped } from './first-push-fixture.mjs';
 
 const history = (f) => {
+  const installed = join(f.scratch, 'installed runner');
+  mkdirSync(installed);
+  copyFileSync(join(source, 'scripts/ops/nightly-parts.sh'), join(installed, 'nightly-parts.sh'));
+  mkdirSync(join(f.repo, '.husky'));
+  copyFileSync(join(source, '.husky/pre-push'), join(f.repo, '.husky/pre-push'));
   const result = spawnSync(
     'bash',
-    [join(source, 'scripts/ops/nightly-parts.sh'), '--history', f.repo, f.git('rev-parse', 'HEAD')],
+    [join(installed, 'nightly-parts.sh'), '--history', f.repo, f.git('rev-parse', 'HEAD')],
     {
+      cwd: f.scratch,
       encoding: 'utf8',
       timeout: 120000,
       env: { ...process.env, HUB_GATE_TERMS: f.terms },
@@ -19,7 +25,7 @@ const history = (f) => {
   return { ...result, output: result.stdout + result.stderr };
 };
 
-test('the nightly history stage accepts a clean complete history', (t) => {
+test('a copied nightly runner accepts a clean complete history from the supplied repository', (t) => {
   const f = firstPushFixture(t, { hooked: false });
   const result = history(f);
   assert.equal(result.status, 0, result.output);
