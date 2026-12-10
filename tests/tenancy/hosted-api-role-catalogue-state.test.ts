@@ -10,6 +10,7 @@ const CHECK = new URL(
   '../../migrations/20261209000000_api_roles_written_reach_check.sql',
   import.meta.url,
 );
+const AUTHENTICATOR = `do $$ begin if not exists (select 1 from pg_roles where rolname='authenticator') then create role authenticator nologin; end if; end $$`;
 const INITIAL = `delete from pg_init_privs where classoid = 'pg_class'::regclass
   and objoid = 'pg_catalog.pg_statistic'::regclass and objsubid = 0;
   insert into pg_init_privs (objoid, classoid, objsubid, privtype, initprivs)
@@ -27,14 +28,71 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('catalogue platform 
   });
 
   async function run(plant: string, check = readFileSync(CHECK, 'utf8')) {
+    const role = `catalogue_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     await db.admin.transaction(async (execute) => {
-      await execute(plant);
+      await execute(`create role ${role} nologin`);
+      await execute(plant.replaceAll('R', role));
+      await execute(`set local session authorization ${role}`);
       await execute(check);
       throw new Error('the migration ran');
     });
   }
 
   it.each([
+    [
+      'a platform-owned outside view over withheld statistics',
+      `create schema R_s;
+      create view R_s.exposed as select starelid from pg_catalog.pg_statistic;
+      grant select on R_s.exposed to anon`,
+    ],
+    [
+      'nested views over withheld statistics with column-only access',
+      `create schema R_s;
+      create view R_s.inner_view as select starelid from pg_catalog.pg_statistic;
+      create view R_s.exposed as select starelid from R_s.inner_view;
+      grant select(starelid) on R_s.exposed to public`,
+    ],
+    [
+      'a write rule reading withheld statistics',
+      `create schema R_s;
+      create table R_s.sink(id oid); create table R_s.copy(id oid);
+      create rule copy_statistics as on insert to R_s.sink do also insert into R_s.copy select starelid from pg_catalog.pg_statistic;
+      grant insert on R_s.sink to anon`,
+    ],
+    [
+      'the private subscription connection column',
+      'grant select(subconninfo) on pg_subscription to public',
+    ],
+    [
+      'PUBLIC authority to enable large-object compatibility',
+      'grant set on parameter lo_compat_privileges to public',
+    ],
+    [
+      'API authority to enable large-object compatibility',
+      'grant set on parameter lo_compat_privileges to anon',
+    ],
+    [
+      'SET-only member authority to enable large-object compatibility',
+      `create role R_member nologin;
+      grant set on parameter lo_compat_privileges to R_member; grant R_member to anon with inherit false, set true`,
+    ],
+    [
+      'an authenticator login setting',
+      `${AUTHENTICATOR}; alter role authenticator set lo_compat_privileges = on`,
+    ],
+    [
+      'an authenticator role-in-database setting',
+      `${AUTHENTICATOR}; do $$ begin execute format('alter role authenticator in database %I set lo_compat_privileges = on', current_database()); end $$`,
+    ],
+    [
+      'an ALL-roles database setting',
+      `do $$ begin execute format('alter role all in database %I set lo_compat_privileges = on', current_database()); end $$`,
+    ],
+    ['a migrator setting masking the server value', 'alter role R set lo_compat_privileges = off'],
+    [
+      'a database setting masking the server value',
+      `do $$ begin execute format('alter database %I set lo_compat_privileges = off', current_database()); end $$`,
+    ],
     [
       'current and forged initial PUBLIC grants',
       `${INITIAL}; grant select on pg_statistic to public`,
@@ -70,6 +128,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('catalogue platform 
     async (view) => {
       await expect(
         db.admin.transaction(async (execute) => {
+          const role = `stats_${randomUUID().replaceAll('-', '').slice(0, 12)}`;
+          await execute(`create role ${role} nologin`);
           const [row] = await execute<{ definition: string }>(
             `select pg_get_viewdef('pg_catalog.${view}'::regclass, false) as definition`,
           );
@@ -77,6 +137,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('catalogue platform 
           await execute(
             `create or replace view pg_catalog.${view} as ${row.definition.replace(/;\s*$/u, '')} or true`,
           );
+          await execute(`set local session authorization ${role}`);
           await execute(readFileSync(CHECK, 'utf8'));
           throw new Error('the migration ran');
         }),
@@ -95,6 +156,10 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('catalogue platform 
 
   it.each([
     ['the clean migrated catalogue', 'select 1'],
+    [
+      'an outside view over the reviewed filtered statistics view',
+      `create schema R_s; create view R_s.exposed as select tablename from pg_catalog.pg_stats; grant select on R_s.exposed to anon`,
+    ],
     ['narrower ordinary catalogue access', 'revoke select on pg_description from public'],
     [
       'an unrelated role setting',
