@@ -26,7 +26,7 @@ export const NO_ASSURANCE: Assurance = { level: 'aal1', signedInAt: null, factor
  * worker) and every cookie the page did not ask to renew is judged by it.
  * Measured from `Assurance.signedInAt` (the provider's first-factor time,
  * which a refresh carries unchanged), never from a token's `iat`, which every
- * refresh moves. `migrations/20261210061459_session_renewals.sql` carries it
+ * refresh moves. `migrations/20261210145118_session_renewals.sql` carries it
  * as 43200.
  */
 export const SESSION_ABSOLUTE_SECONDS: number = 12 * 60 * 60;
