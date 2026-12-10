@@ -1,25 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// P3, P4 and P6 (docs/plan/sandbox-contract.md, section 6): the proxy's one
-// decision point over its two durable records, kept in one file so that a
-// create's container id and candidate count land in one write. A create is
-// taken alone, from its count check until that write, and answered after
-// it, so one the daemon made but the record never held counts nothing and
-// is swept. Its image is pinned for its class (a site's only with its own
-// entry's `Env`, once B8 accepted it) or, for S1 only, a pin's open
-// candidate. B8 runs on every pin-list read, open included.
-//
-// The proxy sweeps on open, on a count mismatch and on a failed delete;
-// until a sweep passes every request is `unavailable` and it repeats every
-// 30 s. A run whose container a sweep removed, or answered while a failed
-// sweep waits, is `unavailable`; a delete only when another sweep, passed
-// or not, took it. A throw in a request answers `internal`; in the timer or a note it
-// leaves the record for the next tick. A wait counts only after a 204 start
-// and is judged when it lands; an attach once its start was sent and a
-// start at the deadline are refused. `tick` kills at every tick from the
-// deadline, latched against a clock step back (a container held across a
-// restart is past it), and deletes when P4 and P6 say so, its daemon calls
-// without the lock. Loads and image calls are P5's (piece 2d-ii).
+// P3, P4 and P6 (docs/plan/sandbox-contract.md, section 6): the proxy's
+// candidate and container books land in one write. Creates, record changes
+// and sweeps are serialised; daemon run calls stay outside that lock.
+// A create not durably recorded counts nothing and is swept on the next tick.
+// Sweeps deny requests until their pass is saved, retrying every 30 seconds.
+// A failed wait or attach-note write leaves the recorded run for its deadline.
+// A wait counts only after a 204 start for that held container. Deadlines are
+// latched against clock rollback, including across restart. P5's loads and
+// image operations are separate; B8 applies whenever the pin list is read.
 
 import {
   candidateCreate,
@@ -139,7 +128,13 @@ export class ProxyState {
     }
     const started = 'id' in op && this.#started === op.id;
     const reply = await this.#call(op);
-    if (op.kind === 'start' && reply.status === NO_CONTENT) this.#started = op.id;
+    if (
+      op.kind === 'start' &&
+      reply.status === NO_CONTENT &&
+      this.#containers.container?.id === op.id
+    ) {
+      this.#started = op.id;
+    }
     const at = this.#ports.now();
     if (op.kind === 'wait') {
       const late = this.#reached(op.id, at);
@@ -247,7 +242,13 @@ export class ProxyState {
     const candidates =
       candidate === null ? this.#candidates : countCandidateCreate(this.#candidates, op.image);
     const now = this.#ports.now();
-    await this.#save(candidates, recordContainer(this.#containers, made.id, now, wallMs, wall));
+    try {
+      await this.#save(candidates, recordContainer(this.#containers, made.id, now, wallMs, wall));
+    } catch (error) {
+      // The daemon made it but no record names it. Deny requests until the next tick sweeps.
+      this.#retryAt = this.#ports.now();
+      throw error;
+    }
     const runs = candidates.candidates.findLast((held) => held.id === op.image)?.runs.length;
     this.#run =
       candidate === null || runs === undefined ? null : { image: op.image, run: runs - 1 };
