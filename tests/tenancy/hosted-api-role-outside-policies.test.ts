@@ -23,7 +23,7 @@ const CHECK = new URL(
   import.meta.url,
 );
 
-const ROUTE = 'an API role may reach public through a policy outside public';
+const ROUTE = 'API-role catalogue check failed';
 
 const serverUrl = databaseUrlFromEnvironment();
 
@@ -181,7 +181,7 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
     const message = error instanceof Error ? error.message : '';
     expect(message).toContain(ROUTE);
     const role = /planted_api_policy_[0-9a-f]{12}/u.exec(message)?.[0] ?? 'R';
-    expect(message).toContain(hit.replaceAll('R', role));
+    expect(message).toBe(`${ROUTE}: ${hit.replaceAll('R', role)}`);
   });
 
   // What the check must leave alone.
