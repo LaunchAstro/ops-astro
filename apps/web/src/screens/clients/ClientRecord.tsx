@@ -28,23 +28,22 @@
 // the grant (`Clients.tsx`), so after a business or person switch nothing of
 // this client stays on screen.
 
-import { useState, type ReactElement } from 'react';
-import { Icon } from '@launchastro/ui';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import type {
   ClientRecordView,
   RecordContactView,
   RecordGetResult,
   RecordServiceView,
-  TeamListResult,
   TeamMemberView,
 } from '../../../../../packages/core-wire/src/index.ts';
+import type { ReadState } from '../../data/authorised-read.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { useFactEdit } from './edit-facts.tsx';
-import { CardHead } from './client-card.tsx';
+import { BackRow, CardHead } from './client-card.tsx';
 import { ActivityKinds, MoreDetails } from './card-details.tsx';
-import { useClientWork, useIndustries, useShowsBilling, type ClientWork } from './card-reads.ts';
+import { useCardReads, type ClientWork } from './card-reads.ts';
 import { ClientContacts } from '../contacts/ClientContacts.tsx';
 import {
   ClientServices,
@@ -69,16 +68,6 @@ function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<Re
   };
 }
 
-/** The team, for the owner field; a reader refused the list sees ids as "a former team member". */
-function useTeam(client: OperationsClient, grantKey: string): readonly TeamMemberView[] {
-  const { state } = useRead<TeamListResult>({
-    grantKey,
-    run: async () => await client.read<TeamListResult>('team.list', {}),
-    deps: [client],
-  });
-  return state.outcome === 'ready' ? state.value.people : [];
-}
-
 interface BodyProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
@@ -99,6 +88,34 @@ interface BodyProps {
   readonly onReload: () => void;
 }
 
+/** The card read, or while the pencil is on a form whose submit saves the boxes. */
+function FactsFrame(props: {
+  readonly editing: boolean;
+  readonly onSave: () => void;
+  readonly children: ReactNode;
+}): ReactElement {
+  if (!props.editing) {
+    return (
+      <div className="clcard" data-client-facts>
+        {props.children}
+      </div>
+    );
+  }
+  return (
+    <form
+      className="clcard"
+      data-client-facts
+      data-client-edit
+      onSubmit={(event) => {
+        event.preventDefault();
+        props.onSave();
+      }}
+    >
+      {props.children}
+    </form>
+  );
+}
+
 /** The card's facts, read or, while the pencil is on, each its box in place. */
 function Facts(props: BodyProps): ReactElement {
   const { record } = props;
@@ -108,8 +125,8 @@ function Facts(props: BodyProps): ReactElement {
     props.onReload();
   });
   const shown = editing ? edit : null;
-  const head = (
-    <>
+  return (
+    <FactsFrame editing={editing} onSave={edit.save}>
       <CardHead
         record={record}
         services={props.services}
@@ -134,27 +151,7 @@ function Facts(props: BodyProps): ReactElement {
         open={props.moreOpen}
         onOpen={props.onMoreOpen}
       />
-    </>
-  );
-  if (!editing) {
-    return (
-      <div className="clcard" data-client-facts>
-        {head}
-      </div>
-    );
-  }
-  return (
-    <form
-      className="clcard"
-      data-client-facts
-      data-client-edit
-      onSubmit={(event) => {
-        event.preventDefault();
-        edit.save();
-      }}
-    >
-      {head}
-    </form>
+    </FactsFrame>
   );
 }
 
@@ -207,6 +204,13 @@ function useHeldWrites(client: OperationsClient) {
   return { serviceWrites, loginIds: useLoginIds() };
 }
 
+/** The name the card draws, kept beside the back chevron while the record is read again. */
+function nameOf(state: ReadState<RecordGetResult>): string | null {
+  if (state.outcome === 'ready' || state.outcome === 'empty') return state.value.record.name;
+  if (state.outcome === 'loading') return state.previous?.record.name ?? null;
+  return null;
+}
+
 export function ClientRecord(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
@@ -218,54 +222,29 @@ export function ClientRecord(props: {
   const [moreOpen, setMoreOpen] = useState(false);
   // Each write the card makes reads the client's open work again.
   const [changes, setChanges] = useState(0);
-  const team = useTeam(client, props.grantKey);
-  const work = useClientWork(client, props.grantKey, recordId, changes);
-  const industries = useIndustries(client, props.grantKey);
-  const showsBilling = useShowsBilling(client, props.grantKey);
+  const reads = useCardReads(client, props.grantKey, recordId, changes);
   const services = useServiceCatalogue(client, props.grantKey);
-  const { serviceWrites, loginIds } = useHeldWrites(client);
+  const held = useHeldWrites(client);
   const { state, reload } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
       recordOrUnavailable(await client.read<RecordGetResult>('record.get', { recordId })),
     deps: [client, recordId],
   });
-  // The name the card draws, kept beside the back chevron while the record is read again.
-  const shownName =
-    state.outcome === 'ready' || state.outcome === 'empty'
-      ? state.value.record.name
-      : state.outcome === 'loading'
-        ? (state.previous?.record.name ?? null)
-        : null;
   return (
     <div className="clbook" data-client-record={recordId}>
-      <div className="clcard__back">
-        <button
-          className="clcard__backbtn"
-          type="button"
-          aria-label="All clients"
-          title="All clients"
-          onClick={props.onBack}
-        >
-          <Icon name="angle-small-left" size="sm" />
-        </button>
-        {shownName === null ? null : <span className="clcard__backt">{shownName}</span>}
-      </div>
+      <BackRow name={nameOf(state)} onBack={props.onBack} />
       <RecordState state={state} subject="client record" onRetry={reload} keep>
         {({ record, contacts, services: taken }) => (
           <RecordBody
+            {...reads}
+            {...held}
             client={client}
             grantKey={props.grantKey}
             record={record}
             contacts={contacts}
             services={taken}
             catalogue={services.catalogue}
-            serviceWrites={serviceWrites}
-            loginIds={loginIds}
-            team={team}
-            work={work}
-            industries={industries}
-            showsBilling={showsBilling}
             editing={editing}
             onEditing={setEditing}
             moreOpen={moreOpen}
