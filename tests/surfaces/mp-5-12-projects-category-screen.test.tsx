@@ -4,8 +4,8 @@
 // The board's category chips (P-13, M-04) read the stored category from the
 // row (`task.set_category`, CS-4.16): a catalogue id draws its label
 // (TASK_CATEGORIES), a stored value outside the list draws as stored, and a
-// task with none offers no chip. The categories are real: no chip and no
-// Category filter group carries the mock label, and a chip press sends reads only.
+// task with none still sees the nine catalogue chips. No category chip or
+// Category filter group carries the mock label; a chip press sends reads only.
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -86,12 +86,23 @@ const screen = async (sent: Sent): Promise<Mounted> => {
 };
 
 describe('the task category list on the Projects board', () => {
-  it('draws a chip per stored category, by its label, and one outside the list as stored', async () => {
+  it('draws the nine catalogue chips and one outside the list as stored', async () => {
     const board = await screen([]);
     const chips = [...board.host.querySelectorAll('[data-preset^="cat-"]')].map((chip) =>
       chip.getAttribute('aria-label'),
     );
-    expect(chips.toSorted()).toStrictEqual(['Legacy work', 'Paid Ads']);
+    expect(chips).toStrictEqual([
+      'Admin',
+      'Branding',
+      'Content',
+      'Dev & Integrations',
+      'Paid Ads',
+      'Reporting',
+      'SEO',
+      'Videography',
+      'Website Edits',
+      'Legacy work',
+    ]);
   });
 });
 
@@ -102,7 +113,7 @@ describe('the task category list on the Projects board: real, not mock', () => {
     const sent: Sent = [];
     const board = await screen(sent);
     const chips = [...board.host.querySelectorAll('.cbd__filters [data-preset^="cat-"]')];
-    expect(chips.length).toBe(2);
+    expect(chips.length).toBe(10);
     for (const chip of chips) expect(chip.closest('[data-provenance="mock"]')).toBeNull();
     const category = [...board.host.querySelectorAll('.cbd__menu .cbd__menugrp')].find(
       (one) => one.querySelector('.cbd__menuk')?.textContent === 'Category',

@@ -140,9 +140,9 @@ function PresetChip(props: {
       type="button"
       aria-pressed={props.on}
       aria-label={props.preset.label}
-      title={`${props.preset.label}${flag === undefined ? '' : ` · ${flag}`}${STACK_TIP}`}
+      title={`${props.preset.label}${flag === undefined ? '' : ` · ${flag}`}${props.preset.variant === 'cat' ? '' : STACK_TIP}`}
       onClick={(event) => {
-        props.onPress(event.shiftKey);
+        props.onPress(event.shiftKey || props.preset.variant === 'cat');
       }}
     >
       <span className="cbd__presi" data-icon={props.preset.icon} aria-hidden="true">
