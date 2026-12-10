@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/* oxlint-disable max-lines-per-function -- the disconnect test follows one multipart attempt through retry */
+import { describe, expect, it, vi } from 'vitest';
+import {
+  MAX_REFERENCE_BYTES,
+  uploadRefusal,
+  uploadReference,
+  type ReferenceUploads,
+  type UploadAttempt,
+} from '../../apps/web/src/screens/brand-voice/references/upload.ts';
+
+const attempt = (): UploadAttempt => ({ startId: 'start-a', completeId: 'complete-a' });
+const file = () => new File(['%PDF-1234567'], 'example.pdf', { type: 'application/pdf' });
+const signed = (partNumber: number) => ({
+  partNumber,
+  url: `https://store.test/${String(partNumber)}`,
+  method: 'PUT',
+  expiresAt: '2099-01-01T00:00:00Z',
+});
+describe('Reference uploads', () => {
+  it('names a refused type and size before an upload starts', () => {
+    expect(uploadRefusal({ size: 1, type: 'application/x-executable' })).toContain('type');
+    expect(uploadRefusal({ size: MAX_REFERENCE_BYTES + 1, type: 'application/pdf' })).toContain(
+      '25 MB',
+    );
+  });
+  it('after a disconnect asks for held parts and sends only the rest', async () => {
+    let stored = false;
+    const api: ReferenceUploads = {
+      start: vi.fn().mockResolvedValue({ ok: true, value: { referenceId: 'ref-a', partBytes: 6 } }),
+      parts: vi.fn().mockImplementation(() =>
+        Promise.resolve({
+          ok: true,
+          value: stored
+            ? {
+                partBytes: 6,
+                held: [{ partNumber: 1, byteCount: 6 }],
+                signed: [signed(2)],
+              }
+            : {
+                partBytes: 6,
+                held: [],
+                signed: [signed(1), signed(2)],
+              },
+        }),
+      ),
+      complete: vi.fn().mockResolvedValue({ ok: true, value: {} }),
+    };
+    const sends: string[] = [];
+    let disconnect = true;
+    const fetch: typeof globalThis.fetch = (url, init) => {
+      sends.push(String(url));
+      expect(init?.credentials).toBe('omit');
+      expect(init?.redirect).toBe('error');
+      if (String(url).endsWith('/1')) {
+        stored = true;
+        return Promise.resolve(new Response(null, { status: 200 }));
+      }
+      if (disconnect) throw new TypeError('offline');
+      return Promise.resolve(new Response(null, { status: 200 }));
+    };
+    const held = attempt();
+    const run = () =>
+      uploadReference({
+        file: file(),
+        api,
+        attempt: held,
+        fetch,
+        onProgress: () => {},
+        signal: new AbortController().signal,
+      });
+    await expect(run()).rejects.toThrow();
+    disconnect = false;
+    await run();
+    expect(api.start).toHaveBeenCalledTimes(1);
+    expect(sends.filter((url) => url.endsWith('/1'))).toHaveLength(1);
+    expect(api.complete).toHaveBeenCalledWith('ref-a', 'complete-a');
+  });
+});

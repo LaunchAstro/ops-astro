@@ -93,4 +93,11 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
+  'portal:brand-voice-references': {
+    namespace: 'portal',
+    path: '/portal/:client/brand-voice/references/',
+    title: 'References',
+    surface: 'none',
+    authenticated: true,
+  },
 } as const;
