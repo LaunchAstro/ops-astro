@@ -75,13 +75,12 @@ async function websiteRecordOf(
     readonly revision: string;
   }>(
     `select r.id::text as id, r.data, r.revision::text as revision
-       from public.record_links l
+       from public.live_record_links l
        join public.records r
          on r.business_id = l.business_id and r.id = l.to_record_id and r.deleted_at is null
        join public.record_types t
          on t.business_id = r.business_id and t.id = r.record_type_id and t.key = $3
       where l.business_id = $1 and l.link_type = $4 and l.from_record_id = $2::uuid
-        and l.ended_at is null
       order by l.created_at, l.id`,
     [tx.businessId, clientId, WEBSITE_TYPE_KEY, WEBSITE_LINK],
   );
@@ -130,7 +129,7 @@ async function makeWebsiteRecord(
   );
   if (made === undefined) throw new Error('makeWebsiteRecord: the website type was not installed');
   await tx.query(
-    `insert into public.record_links (business_id, id, link_type, from_record_id, to_record_id)
+    `insert into public.live_record_links (business_id, id, link_type, from_record_id, to_record_id)
      values ($1, gen_random_uuid(), $2, $3::uuid, $4::uuid)`,
     [tx.businessId, WEBSITE_LINK, clientId, made.id],
   );
