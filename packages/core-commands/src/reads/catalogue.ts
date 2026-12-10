@@ -948,5 +948,39 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
   // #1245: the staff an internal comment on this task may name.
   ...MENTIONABLE_READS,
   ...CLIENT_READS,
-  ...SESSION_PORTAL_READS,
   ...CLIENT_BOARD_READS,
+  ...SESSION_PORTAL_READS,
+  // The business's definitions, versions and activations (C33): asked like
+  // `settings.read`, at the business, since no row carries a client.
+  'automation.registry': {
+    identifiers: [],
+    parse: NONE,
+    spine: false,
+    authority: 'declared',
+    outsiderNotFound: false,
+    serve: async (tx) => await readAutomationRegistry(tx),
+  },
+  // One activation's history (#1741), asked as the registry is. Another
+  // business's activation is NOT_FOUND on `activationId` like a made-up one.
+  'automation.history': {
+    identifiers: ['activationId'],
+    parse: parseHistoryOperands,
+    spine: false,
+    authority: 'declared',
+    outsiderNotFound: false,
+    serve: async (tx, _session, operands) => await readAutomationHistory(tx, operands),
+  },
+};
+
+async function holdsAnyGrant(tx: TenantQuery, session: Session): Promise<boolean> {
+  return (await readCapabilities(tx, session)).grants.length > 0;
+}
+
+/**
+ * Whether a surface name is one of these reads. The catalogue holds exactly
+ * the surface's reads (`tests/commands/read-authorised-on.test.ts`), so the
+ * boundary narrows a route's name with this rather than casting its body.
+ */
+export function isReadName(name: string): name is ReadName {
+  return Object.hasOwn(READ_CATALOGUE, name);
+}

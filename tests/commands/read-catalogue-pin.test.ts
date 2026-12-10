@@ -269,3 +269,34 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 describe('the per-read facts at 06ab232', () => {
   it('names the same sixty-four reads', () => {
     expect(READS).toHaveLength(64);
+    expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
+  });
+
+  it('takes the same identifiers on each read', () => {
+    expect({ ...READ_IDENTIFIERS }).toStrictEqual(PINNED_IDENTIFIERS);
+  });
+
+  it('tells an outsider NOT_FOUND on the same fourteen', () => {
+    expect([...OUTSIDER_NOT_FOUND].toSorted()).toStrictEqual(PINNED_OUTSIDER_NOT_FOUND);
+  });
+
+  it('reaches each answer the same way', () => {
+    const shape = Object.fromEntries(
+      rows
+        .map(([name, row]) => [
+          name,
+          {
+            spine: row.spine,
+            subject: row.spine && row.subject !== undefined,
+            authority: typeof row.authority === 'function' ? 'from the request' : row.authority,
+          },
+        ])
+        .toSorted(([a], [b]) => String(a).localeCompare(String(b))),
+    );
+    expect(shape).toStrictEqual(PINNED_SHAPE);
+  });
+
+  it.each(rows.map(([name]) => name))('checks the operands of %s the same way', (read) => {
+    expect(BODIES.map(([, body]) => answerOf(read, body))).toStrictEqual(PINNED_OPERANDS[read]);
+  });
+});

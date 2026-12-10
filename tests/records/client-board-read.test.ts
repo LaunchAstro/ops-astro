@@ -109,7 +109,7 @@ function case3(): void {
   });
 }
 
-// Uses #2950's public tag commands, so the board cannot pass on an empty projection.
+// Uses public tag commands, so the board cannot pass on an empty projection.
 function case4(): void {
   it('projects a real client tag by name and drops it after unlinking', async () => {
     const client = await freshClient('Board tagged client');
