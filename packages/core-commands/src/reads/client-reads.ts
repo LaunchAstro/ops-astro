@@ -41,9 +41,17 @@ import {
   type ReferenceReadOperands,
 } from './references-read.ts';
 import { CLIENT_LOGIN_READS, type ClientLoginReadOperands } from './client-login-read.ts';
+import {
+  CLIENT_AI_PERMISSION_READS,
+  type ClientAiPermissionOperands,
+} from './client-ai-permission-read.ts';
 
 export interface ClientReadOperands
-  extends QuestionnaireReadOperands, ClientLoginReadOperands, ReferenceReadOperands {
+  extends
+    QuestionnaireReadOperands,
+    ClientLoginReadOperands,
+    ReferenceReadOperands,
+    ClientAiPermissionOperands {
   readonly 'record.get': { readonly recordId: string };
   readonly 'service.list': Readonly<Record<never, never>>;
 }
@@ -52,6 +60,7 @@ export interface ClientReadOperands
 export type { RecordGetResult, ServiceListResult };
 export type { QuestionnaireGetResult } from './questionnaire-read.ts';
 export type { ClientLoginGetResult } from './client-login-read.ts';
+export type { ClientAiPermissionResult } from './client-ai-permission-read.ts';
 
 const NO_GRANT_AT_ALL = refuseCommand(
   'SCOPE_NOT_GRANTED',
@@ -66,6 +75,7 @@ export const CLIENT_READS: {
   readonly 'record.get': ReadRow<'record.get'>;
   readonly 'questionnaire.get': ReadRow<'questionnaire.get'>;
   readonly 'client_login.get': ReadRow<'client_login.get'>;
+  readonly 'client.ai_permission': ReadRow<'client.ai_permission'>;
   readonly 'service.list': ReadRow<'service.list'>;
 } = {
   // #2715: a client's brand voice questionnaire (`questionnaire-read.ts`).
@@ -73,6 +83,7 @@ export const CLIENT_READS: {
   ...REFERENCE_READS,
   // A client's login, under `access:share` at that client (`client-login-read.ts`).
   ...CLIENT_LOGIN_READS,
+  ...CLIENT_AI_PERMISSION_READS,
   'client.list': {
     identifiers: [],
     parse: () => ({ ok: true, operands: {} }),

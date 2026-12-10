@@ -37,6 +37,7 @@ export const READ_NAMES = [
   'team.list',
   'settings.read',
   'session.capabilities',
+  'client.ai_permission',
   // The last two reads, which the client reached only through `mutate()` and
   // so with an operation identity a read does not carry (SPEC-ADJUDICATE (b)).
   // The same permission applies as on the API and the command line: the

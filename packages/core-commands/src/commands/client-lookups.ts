@@ -18,6 +18,7 @@ const atClient = (field: string): Lookup => [
 
 type ClientWrite =
   | 'client.set_privacy'
+  | 'client.set_ai_permission'
   | 'client.bind_site'
   | 'record.create'
   | 'record.update'
@@ -35,6 +36,7 @@ type ClientWrite =
 export const CLIENT_TARGET_LOOKUPS: Readonly<Record<ClientWrite, Lookup>> = {
   // C60: a client's privacy settings.
   'client.set_privacy': atClient('clientId'),
+  'client.set_ai_permission': atClient('clientId'),
   // #2316: a client's site, bound under the key asked of that client.
   'client.bind_site': atClient('clientId'),
   // #2644: a contact made at the client the body names; a body naming none

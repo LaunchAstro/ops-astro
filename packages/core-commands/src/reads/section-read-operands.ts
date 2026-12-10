@@ -9,6 +9,7 @@ import type { ReviewReadOperands, ReviewReadsResult } from './review-read-operan
 import type { TimeReadOperands, TimeReadsResult } from './time-read-operands.ts';
 import type {
   ClientLoginGetResult,
+  ClientAiPermissionResult,
   ClientReadOperands,
   QuestionnaireGetResult,
   RecordGetResult,
@@ -29,4 +30,5 @@ export type SectionReadsResult =
   | QuestionnaireGetResult
   | ClientLoginGetResult
   | WebsiteQuestionnaireGetResult
+  | ClientAiPermissionResult
   | ServiceListResult;

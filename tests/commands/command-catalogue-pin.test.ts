@@ -398,6 +398,13 @@ vi.mock('../../packages/core-commands/src/commands/onboarding.ts', async (origin
   startOnboarding: recorder('startOnboarding'),
   recordStepResult: recorder('recordStepResult'),
 }));
+vi.mock(
+  '../../packages/core-commands/src/commands/client-ai-permission-write.ts',
+  async (original) => ({
+    ...(await original<object>()),
+    setClientAiPermission: recorder('setClientAiPermission'),
+  }),
+);
 vi.mock('../../packages/core-commands/src/commands/client-privacy-write.ts', async (original) => ({
   ...(await original<object>()),
   setClientPrivacy: recorder('setClientPrivacy'),
@@ -661,6 +668,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'record.create': ['clientRecordId'],
   'onboarding.start': ['clientId'],
   'onboarding.step_result': ['recordId'],
+  'client.set_ai_permission': ['clientId'],
   'client.set_privacy': ['clientId'],
   'client.bind_site': ['clientId'],
   'client.archive': ['clientId'],
@@ -818,10 +826,12 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'chat.send_direct',
   'chat.send_group',
   'chat.start_group',
+  'client.ai_permission',
   'client.archive',
   'client.bind_site',
   'client.create',
   'client.list',
+  'client.set_ai_permission',
   'client.set_privacy',
   'client.unarchive',
   'client_login.get',
@@ -1271,6 +1281,12 @@ const REQUESTS: readonly CommandRequest[] = [
     referenceCount: 0,
   },
   {
+    command: 'client.set_ai_permission',
+    operationId: 'op',
+    clientId: 'client',
+    enabled: false,
+  },
+  {
     command: 'client.set_privacy',
     operationId: 'op',
     clientId: 'client',
@@ -1633,6 +1649,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'record.create': ['createRecord', 'request'],
   'onboarding.start': ['startOnboarding', 'request'],
   'onboarding.step_result': ['recordStepResult', 'request'],
+  'client.set_ai_permission': ['setClientAiPermission', 'request'],
   'client.set_privacy': ['setClientPrivacy', 'request'],
   'client.bind_site': ['bindClientSite', 'request'],
   'client.archive': ['setClientArchived', 'request'],

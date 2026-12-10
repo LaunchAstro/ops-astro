@@ -158,6 +158,11 @@ export type PrivacyRequest<E> =
   // C60: a client's privacy settings, every field checked by the handler in
   // its own words (`client-privacy-write.ts`).
   | ({
+      readonly command: 'client.set_ai_permission';
+      readonly clientId: string;
+      readonly enabled: boolean;
+    } & E)
+  | ({
       readonly command: 'client.set_privacy';
       readonly clientId: string;
       readonly modelEgress: unknown;

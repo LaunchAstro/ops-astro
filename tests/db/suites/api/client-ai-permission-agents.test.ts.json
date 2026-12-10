@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Real API delegated and standing credentials cannot make a client AI choice or read its history; the bound client can."
+}

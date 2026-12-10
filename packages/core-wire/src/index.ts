@@ -262,6 +262,7 @@ export {
   type SitePlan,
 } from './site-plan.ts';
 export type { ClientLoginGetResult, ClientLoginView } from './surface-client-login.ts';
+export type * from './views-client-ai-permission.ts';
 // the command catalogue and its parity check (API-1)
 export * from './catalogue.ts';
 // each command's data effects and its class, read by the first-client gate (S0-5)

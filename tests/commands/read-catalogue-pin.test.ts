@@ -25,6 +25,7 @@ const PINNED_IDENTIFIERS = {
   'automation.registry': [],
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
+  'client.ai_permission': ['clientId'],
   'client.list': [],
   'client_login.get': ['clientId'],
   'connection.fleet': [],
@@ -221,6 +222,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'access.read': BODIES.map(() => null),
   'operations.read': BODIES.map(() => null),
   'privacy.draft_breach_notices': BODIES.map(() => INCIDENT_ID),
+  'client.ai_permission': unsent('clientId', 'Name your client by its identifier.'),
   'client.list': BODIES.map(() => null),
   // #2642: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
@@ -263,8 +265,8 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same sixty-one reads', () => {
-    expect(READS).toHaveLength(61);
+  it('names the sixty-two reads', () => {
+    expect(READS).toHaveLength(62);
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 
