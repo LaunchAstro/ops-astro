@@ -152,11 +152,13 @@ describe("the website form's prefill offers", () => {
 
   it('measures an address entry as saved: padding at either end does not bring it under the limit', () => {
     const address = '12 Example Lane, Elm Creek QLD 4999';
-    for (const padded of [`${' '.repeat(410)}${address}`, `${address}${' '.repeat(410)}`]) {
-      const offers = offersOf({ [voiceCode('profile-business-locations-v3')]: said([padded]) });
-      expect(offers[LOCATIONS]?.value).toBeNull();
-      expect(offers[LOCATIONS]?.text).toBe(`as written: "${address}"`);
-    }
+    for (const padded of [`${' '.repeat(410)}${address}`, `${address}${' '.repeat(410)}`])
+      // The question takes its entries as rows, or as one text with an entry per line.
+      for (const main of [[padded], padded]) {
+        const offers = offersOf({ [voiceCode('profile-business-locations-v3')]: said(main) });
+        expect(offers[LOCATIONS]?.value, JSON.stringify(main).slice(0, 20)).toBeNull();
+        expect(offers[LOCATIONS]?.text).toBe(`as written: "${address}"`);
+      }
   });
 
   it('offers only values questionnaire.answer takes for that question as they stand', () => {
