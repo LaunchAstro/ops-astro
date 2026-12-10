@@ -1,6 +1,6 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 --
--- 20261209201044 record shape: a field's own properties on its definition,
+-- 20261210023540 record shape: a field's own properties on its definition,
 -- choice options as rows, and the history of every shape change.
 --
 -- A field's kind (how it is drawn and checked), its place in its type's layout
