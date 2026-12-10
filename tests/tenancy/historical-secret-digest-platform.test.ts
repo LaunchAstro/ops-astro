@@ -15,7 +15,7 @@ async function platform() {
   const admin = w.db.admin;
   await admin.execute(`do $$ begin
     if not exists (select from pg_roles where rolname = 'supabase_admin') then
-      create role supabase_admin nologin;
+      create role supabase_admin nologin superuser;
     end if;
   end $$`);
   await admin.execute('create schema extensions');
