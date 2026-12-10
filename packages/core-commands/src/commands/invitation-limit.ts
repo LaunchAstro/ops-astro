@@ -14,6 +14,13 @@
 //   limits had room, and keeps its locks (`Refused.keepsLocks`), so its refused
 //   audit event is written under the person's limiter lock, as an applied
 //   act's is, and the next act's count sees it.
+//
+// Every act takes these locks after its address's lock and before any
+// invitation row it locks (a create's expiry of its address, a resend's row),
+// so nothing holding an invitation row waits on them. The account's lock is
+// shared across addresses: a row holder that wanted it could close a cycle
+// with a create of another address and anything holding two rows in turn,
+// such as the worker's expiry sweep.
 
 import { hasRoom, type TenantQuery } from '../../../core-records/src/index.ts';
 import { INVITATION_SEND_ACTS } from '../../../core-custody/src/index.ts';
