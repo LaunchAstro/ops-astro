@@ -948,7 +948,8 @@ membership: it issues two root grants to the person, `questionnaire:read` and
 the inviter, whose `access:share` at that client is asked again at the accept.
 The person stands as an external party (R4) on the read grant. Revoking ends
 every grant the person holds and every delegation they gave, turns off their
-acting identity and writes one access ending per login, as `access.end` does;
+acting identity and writes one access ending per login, as `access.end` does,
+a login the provider refused as taken included (its mapping already off);
 it takes the access lock exclusively and asks the caller's key again after its
 last wait. An ended login stays refused (`AUTH_ACCESS_ENDED`) whatever its
 person holds later: login resolution reads the login's own ending first. Once
