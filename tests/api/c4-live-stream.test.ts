@@ -8,7 +8,7 @@
 // the caller may not read is closed alone, and an ended session closes them all.
 
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Hono } from 'hono';
 import {
   connect,
@@ -20,6 +20,7 @@ import {
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { startLiveTopics, type LiveTopics } from '../../apps/api/live.ts';
 import { tokenFor } from './fixture.ts';
+import { assertStreamSessionExpiry } from './c4-live-expiry.ts';
 import {
   carriesOnly,
   count,
@@ -145,38 +146,12 @@ async function streamScope(): Promise<void> {
 
   // A session that expires closes every topic, then the stream.
   const expiringTopics = [topic(mine), topic(await createTask(s, 'c4s-brief'))];
-  const signedAt = Math.ceil(Date.now() / 1_000) * 1_000;
-  // Only Date is pinned. Signing, database work and stream rechecks run in real time.
-  vi.useFakeTimers({ toFake: ['Date'] });
-  try {
-    vi.setSystemTime(signedAt);
-    const short = await tokenFor(s.decider.presented.subject, { expiresIn: 1 });
-    // A loaded runner can take longer than the token's lifetime before admission.
-    await sleep(1_100);
-    const brief = await open(expiringTopics, s.decider, short);
-    expect(brief.status, 'a live bearer joins however slow the runner').toBe(200);
-    await within(
-      2_000,
-      () => expiringTopics.every((name) => count(brief, 'resync', name) === 1),
-      'every topic joined before expiry',
-    );
-    expect(brief.ended).toBe(false);
-
-    vi.setSystemTime(signedAt + 1_000);
-    await within(4_000, () => brief.ended, 'the expired session closed');
-    for (const name of expiringTopics) expect(count(brief, 'closed', name)).toBe(1);
-    expect(brief.heard.filter((h) => h.event === 'closed')).toHaveLength(2);
-    expect(brief.heard.at(-1)?.event).toBe('closed');
-    await touch(s.business, mine);
-    expect(brief.heard.filter((h) => h.event === 'invalidate')).toEqual([]);
-    carriesOnly(brief, expiringTopics);
-
-    const expired = await open(expiringTopics, s.decider, short);
-    expect(expired.status).toBe(401);
-    expect(expired.refusal).toMatchObject({ refused: true, code: 'AUTH_SESSION_EXPIRED' });
-  } finally {
-    vi.useRealTimers();
-  }
+  await assertStreamSessionExpiry({
+    subject: s.decider.presented.subject,
+    named: expiringTopics,
+    open: async (token) => await open(expiringTopics, s.decider, token),
+    afterExpiry: async () => await touch(s.business, mine),
+  });
 }
 
 /** C4 stream scope, hostile topics: a malformed topic set is refused whole, before any read */
