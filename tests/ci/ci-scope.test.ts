@@ -83,7 +83,9 @@ describe('a pull request', () => {
 });
 
 describe('a pull request reaching shared code', () => {
-  it('runs every area whose suites import a changed helper, however deep', () => {
+  it('runs every area whose suites import a changed helper, however deep', ({ task }) => {
+    // Keep twice the observed M5 load-time floor before scanning the real tree.
+    expect(task.timeout).toBeGreaterThanOrEqual(5537 * 2);
     const helper = 'tests/commands/fixture.ts';
     const users = named.filter((s) => dependenciesOf(root, s.split('#')[0] ?? s).includes(helper));
     const result = scope('pull_request', [helper]);

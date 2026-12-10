@@ -255,7 +255,11 @@ describe('test files named by what they prove', () => {
 describe('test files named by what they prove', () => {
   // Reads every test file's titles: 2.0 to 4.1 s on the hosted runner in October
   // 2026, against vitest's 5 s default, so it names its own.
-  it('no test file name contains final-r, review-fixes or a round number, and no test title cites a review id', () => {
+  it('no test file name contains final-r, review-fixes or a round number, and no test title cites a review id', ({
+    task,
+  }) => {
+    // Keep twice the observed M5 load-time floor before scanning the real tree.
+    expect(task.timeout).toBeGreaterThanOrEqual(27000 * 2);
     const files = testFiles();
     expect(files.length).toBeGreaterThan(200);
     const named = tracked('tests').filter((file) => ROUND_NAME.test(file));

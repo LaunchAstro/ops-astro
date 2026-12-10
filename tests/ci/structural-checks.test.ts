@@ -91,7 +91,11 @@ function ratchet(cwd: string, base: string) {
 }
 
 describe('CI-STRUCT structural checks against main as it stands', () => {
-  it('a head under the cap alone, over it once merged into the main that moved, fails', () => {
+  it('a head under the cap alone, over it once merged into the main that moved, fails', ({
+    task,
+  }) => {
+    // Keep twice the observed M5 load-time floor before scanning the real tree.
+    expect(task.timeout).toBeGreaterThanOrEqual(5000 * 2);
     const { origin, clone, base } = world();
     const head = pull(clone, { 'apps/x.ts': lines(990, 'a') + lines(8, 'p') });
     // What the pull request's own check saw: 998 lines, green.
