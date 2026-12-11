@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Final stops count open calls, reconcile real settlement after an envelope wait, and give back swept unsent calls once."
+}

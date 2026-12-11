@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Final stop and sweep take the unsent call in both orders on separate connections, then exact held money stays unchanged through another sweep."
+}

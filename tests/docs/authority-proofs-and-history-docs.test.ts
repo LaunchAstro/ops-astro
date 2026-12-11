@@ -71,6 +71,7 @@ describe('API.md task.pickup row', () => {
   it('names every code pickup and its handler refuse with directly', () => {
     const sources = [
       read('packages/core-runtime/src/pickup.ts'),
+      read('packages/core-runtime/src/pickup-authority.ts'),
       read('packages/core-commands/src/commands/tasks-pickup.ts'),
     ].join('\n');
     const codes = new Set(
