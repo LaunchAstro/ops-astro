@@ -108,7 +108,7 @@ const SETTINGS = [
   'MODEL_BROKER_CARRIER',
   'OPS_ASTRO_CRASH_POINT',
   'OPS_ENVIRONMENT',
-  // C55: the error sink's web address, never its DSN (ORCH49).
+  // C55: the sink's DSN is checked only to refuse it; the web address is permitted (ORCH49).
   'OPS_ERROR_SINK_DSN',
   'OPS_ERROR_SINK_URL',
   // #2270: who is offered Hermes Agent, businessId:personId pairs; read to refuse it uncarried.
