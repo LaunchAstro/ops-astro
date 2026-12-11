@@ -13,7 +13,6 @@
 //
 // The per-prefix half is `restricted-calls-prefixes.test.ts`.
 
-import { assertMailCloseTrigger } from './restricted-calls-mail.ts';
 import { readdirSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createWorld, serverUrl, type World } from '../acceptance/world.ts';
@@ -1341,7 +1340,11 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
   // their owner, or answer whether a live token lists a topic; each reason is in `LIVE_DEFINERS`
   // and each is called on a hosted world below (#2656).
   it('the mail close trigger is pinned and can only follow a job update', () => {
-    assertMailCloseTrigger(functions);
+    const fn = functions.find((one) => one.signature === 'ops.close_mail_owner_test()');
+    expect(fn?.definer).toBe(true);
+    expect(fn?.trigger).toBe(true);
+    expect(fn?.config).toStrictEqual(['search_path=pg_catalog, ops']);
+    expect(fn?.firedBy).toStrictEqual([{ table: 'ops.mail_jobs', events: 'update' }]);
   });
 
   describe('the security definer functions', () => {

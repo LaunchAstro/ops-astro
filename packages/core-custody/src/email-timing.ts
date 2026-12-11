@@ -32,7 +32,7 @@ import {
   type TenantQuery,
 } from '../../core-records/src/index.ts';
 import type { Broker } from './broker-types.ts';
-import { clientWeekAvailable } from './mail-candidates.ts';
+import { clientWeekAvailable } from './email-week-available.ts';
 import {
   askOne,
   checkItem,
