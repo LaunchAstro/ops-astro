@@ -78,7 +78,11 @@ arrive before settlement and is retained without message content for seven days.
    migration role. Deploy the migration through the normal deploy window. It
    creates no cron job and leaves mail off. The Edge Function is deployed after
    that window, never before its schema exists.
-4. Provision the dedicated mail login and install the named secrets. Compare the
+4. With a new password saved in Bitwarden, run the operator's `provision` action
+   with `MAIL_DATABASE_PASSWORD` and `MAIL_TEST_BUSINESS_ID` supplied privately.
+   It creates the dedicated mail login and, only if none is active, a worker actor.
+   An existing login is checked and its password is never silently rotated.
+   Install the named runtime secrets. Compare the
    old unused M5 credential with the vault, remove that runtime copy and install
    the Supabase value through a no-output path. Recover from Bitwarden on failure;
    do not revoke the shared account key. Back up any DNS records before changes;
@@ -89,7 +93,9 @@ arrive before settlement and is retained without message content for seven days.
 6. With `DATABASE_ADMIN_URL` supplied privately, run
    `node scripts/ops/cloud-mail.ts schedule`. It reads `SUPABASE_URL` and
    `MAIL_TRIGGER_SECRET`, installs a minute schedule inactive, and requires mail
-   off. The project must already provide pg_cron, pg_net and Vault. A plan limit
+   off. The project must provide Vault. Run the `extensions` action to enable Supabase's
+   bundled pg_cron and pg_net extensions if absent; it creates no job and opens no
+   send gate. A plan limit
    requiring money stops deployment for a director decision.
 7. Run `status`, then `enable-schedule`. The scheduler is running but general
    sends are off. For the separately approved single test, run `owner-test` with
@@ -107,8 +113,9 @@ pg_net requests can still arrive but cannot send. Wait for the lease to drain,
 then change schema or replace the function. Preserve the intentional off state
 on failure or rollback. Never start the former M5 worker as a fallback.
 
-`status` reports mode, the spent test allowance, queue counts, oldest age and
-attention counts without addresses or payloads. Before a later live release,
+`status` reports mode, the spent test allowance, queue counts by recipient class,
+oldest age and attention counts without addresses or payloads. It also counts
+invitation acts and first-password links still waiting to be prepared while off. Before a later live release,
 bring those counts and the intended staff/client scope to the owner. Existing
 expired or revoked links remain stopped. First-client and client-login gates
 still apply. Release does not regenerate old links or authorise new invitations.

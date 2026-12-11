@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // Run inside the authorised vault wrapper. Values are environment-only; output is counts/status.
-import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
+import {
+  connectAsAdmin,
+  type AdminConnection,
+} from '../../packages/core-records/src/tenancy/database.ts';
 import { cloudMailSettings } from '../../apps/mail/cloud-settings.ts';
 import { mailCipher } from '../../packages/core-custody/src/mail-payload.ts';
+import { provisionCloudMail, enableMailScheduling } from './cloud-mail-provision.ts';
+import { cloudMailStatus } from './cloud-mail-status.ts';
 import { installMailSchedule, pauseCloudMail, prepareOwnerMailTest } from './cloud-mail-control.ts';
 
 const required = (name: string): string => {
@@ -11,49 +16,53 @@ const required = (name: string): string => {
   return value;
 };
 
-async function main(): Promise<void> {
-  const action = process.argv[2];
-  if (!['status', 'pause', 'schedule', 'enable-schedule', 'owner-test'].includes(action ?? '')) {
-    throw new Error('Choose status, pause, schedule, enable-schedule or owner-test.');
-  }
-  const admin = connectAsAdmin(required('DATABASE_ADMIN_URL'), {
-    source: 'operator',
-    max: 1,
-    idleSeconds: 1,
+async function ownerTest(admin: AdminConnection): Promise<void> {
+  const settings = cloudMailSettings(process.env);
+  await prepareOwnerMailTest(admin, {
+    businessId: required('MAIL_TEST_BUSINESS_ID'),
+    workerActorId: required('MAIL_TEST_WORKER_ID'),
+    address: settings.ownerTestTo,
+    identity: settings,
+    cipher: mailCipher(settings.payloadKey),
+    authorisation: required('MAIL_OWNER_TEST_AUTHORISATION'),
   });
-  try {
-    if (action === 'status') {
-      const control = await admin.execute(
-        'select mode, owner_test_job is not null as test_reserved, lease_until > clock_timestamp() as in_flight, day_reserved, daily_limit from ops.mail_control',
-      );
-      const queues = await admin.execute(`select kind, state, count(*)::int as messages,
-        floor(extract(epoch from clock_timestamp() - min(created_at)) / 60)::int as oldest_minutes,
-        count(*) filter (where needs_attention)::int as needs_attention
-        from ops.mail_jobs group by kind, state order by kind, state`);
-      console.log(JSON.stringify({ control, queues }));
-    } else if (action === 'pause') {
-      await pauseCloudMail(admin);
-      console.log('Mail admission and its schedule are off.');
-    } else if (action === 'schedule') {
-      await installMailSchedule(admin, required('SUPABASE_URL'), required('MAIL_TRIGGER_SECRET'));
-      console.log('Minute schedule installed inactive. Mail remains off.');
-    } else if (action === 'enable-schedule') {
+}
+
+async function act(admin: AdminConnection, action: string): Promise<void> {
+  if (action === 'status') {
+    console.log(JSON.stringify(await cloudMailStatus(admin)));
+    return;
+  }
+  const actions: Record<string, () => Promise<unknown>> = {
+    pause: async () => await pauseCloudMail(admin),
+    provision: async () =>
+      await provisionCloudMail(
+        admin,
+        required('MAIL_TEST_BUSINESS_ID'),
+        required('MAIL_DATABASE_PASSWORD'),
+      ),
+    extensions: async () => await enableMailScheduling(admin),
+    schedule: async () =>
+      await installMailSchedule(admin, required('SUPABASE_URL'), required('MAIL_TRIGGER_SECRET')),
+    'enable-schedule': async () =>
       await admin.execute(
         "select cron.alter_job(jobid, active := true) from cron.job where jobname = 'ops-mail-every-minute'",
-      );
-      console.log('Minute schedule active. Mail mode unchanged.');
-    } else {
-      const settings = cloudMailSettings(process.env);
-      await prepareOwnerMailTest(admin, {
-        businessId: required('MAIL_TEST_BUSINESS_ID'),
-        workerActorId: required('MAIL_TEST_WORKER_ID'),
-        address: settings.ownerTestTo,
-        identity: settings,
-        cipher: mailCipher(settings.payloadKey),
-        authorisation: required('MAIL_OWNER_TEST_AUTHORISATION'),
-      });
-      console.log('One owner test reserved. No general mail released.');
-    }
+      ),
+    'owner-test': async () => await ownerTest(admin),
+  };
+  const run = actions[action];
+  if (run === undefined) throw new Error('Unknown mail operator action.');
+  await run();
+  console.log(`Mail action ${action} completed. No general mail released.`);
+}
+
+async function main(): Promise<void> {
+  const address = required('DATABASE_ADMIN_URL');
+  if (new URL(address).searchParams.get('sslmode') !== 'require')
+    throw new Error('The operator database connection must require TLS.');
+  const admin = connectAsAdmin(address, { source: 'operator', max: 1, idleSeconds: 1 });
+  try {
+    await act(admin, process.argv[2] ?? '');
   } finally {
     await admin.close();
   }
