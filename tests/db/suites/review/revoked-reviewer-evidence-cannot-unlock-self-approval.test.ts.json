@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Both command and direct database decisions reject revoked reviewer evidence, including a concurrent revocation, while settled or expired evidence remains usable."
+}

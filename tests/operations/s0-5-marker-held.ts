@@ -69,6 +69,7 @@ export const MARKER_HELD: ReadonlySet<string> = new Set([
   // A decision and Astra's review name the review's revision (#2014).
   'review.decide',
   'review.record_astra_review',
+  'review.record_run_review',
   // Launch from the task: a launch row and its delegation name the task; the task keeps its revision.
   'task.launch',
   // #2351: a request to delete, and Keep, write the request's row naming the task; the

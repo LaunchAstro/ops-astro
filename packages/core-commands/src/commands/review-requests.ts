@@ -75,6 +75,15 @@ export type ReviewRequest =
       readonly response: unknown;
     } & Envelope)
   | ({
+      readonly command: 'review.record_run_review';
+      readonly leaseId: unknown;
+      readonly fence: unknown;
+      readonly revisionId: unknown;
+      readonly digest: unknown;
+      readonly verdict: unknown;
+      readonly review: unknown;
+    } & Envelope)
+  | ({
       readonly command: 'review.record_astra_review';
       readonly reviewId: unknown;
       readonly digest: unknown;

@@ -27,4 +27,5 @@ export type ReviewCommandName =
   | 'review.list'
   | 'review.picture'
   | 'review.decide'
+  | 'review.record_run_review'
   | 'review.record_astra_review';

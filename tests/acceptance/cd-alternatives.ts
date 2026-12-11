@@ -92,6 +92,7 @@ export const IDENTIFIER_BEARING: Readonly<
   'review.make_change_task': ['changeRequestId', 'changeRequest'],
   'review.decide': ['reviewId', 'reviewDecision'],
   'review.record_astra_review': ['reviewId', 'reviewDecision'],
+  'review.record_run_review': ['revisionId', 'reviewDecision'],
   'conversation.message': ['conversationId', 'conversation'],
   'conversation.read': ['conversationId', 'conversation'],
   // AW-04: the drawer's allowance names the caller's own conversation, or none.

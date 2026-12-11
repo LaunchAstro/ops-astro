@@ -212,6 +212,22 @@ and d; the round register, items 10, 11 and 13).
   same mark (owner question a, the recommended answer). A forward revert by
   hand stays the fallback.
 
+## Independent revision self-approval, 10 December 2026
+
+Director 49e, D2532-1 and D2532-2, relayed in DIRANS0726 for
+[#2532](https://github.com/LaunchAstro/ops-astro/issues/2532), require an
+independent agent review before every new revision self-approval. A person-entered
+review remains a note or refusal and cannot unlock approval. Existing decisions
+remain unchanged.
+
+Astra means a dedicated review-purpose delegation with `review:write`, using a
+different agent actor and a different delegation from the revision author. This
+makes no provider or model attestation claim. LADDER-2532 limits this build to an
+authenticated external agent receiving review input through the approved task
+payload; built-in generation is [#3105](https://github.com/LaunchAstro/ops-astro/issues/3105).
+See the [independent revision review workflow](local/INDEPENDENT-REVISION-REVIEW.md).
+The live-correction R5 policy above is unchanged.
+
 ## Own-business site, 18 October 2026
 
 Decision `R6-S2-20261018`, the first part of R6 in

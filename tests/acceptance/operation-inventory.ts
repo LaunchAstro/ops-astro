@@ -155,6 +155,7 @@ export const PINNED_OPERATIONS = {
   'review.propose_change': 'identifier',
   'review.read': 'identifier',
   'review.record_astra_review': 'identifier',
+  'review.record_run_review': 'identifier',
   'run.child_handback': 'identifier',
   'run.delegate_child': 'identifier',
   'run.end': 'identifier',
