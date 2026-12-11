@@ -74,10 +74,24 @@ export interface World {
   readonly identityUrl: string;
 }
 
+interface IdentityFailures {
+  readonly loseFirstCreateResponse?: boolean;
+  readonly failedCreate?: 'person' | 'agent';
+}
+
+function failsCreation(email: string, kind: IdentityFailures['failedCreate']): boolean {
+  return (
+    (kind === 'person' && email === 'ada@alpha.local') ||
+    (kind === 'agent' && email.startsWith('agent@'))
+  );
+}
+
 /** The stand-in identity service: each created login is a row in `auth.users`. */
 async function identityService(
   owner: () => FreshDatabase,
+  failures: IdentityFailures,
 ): Promise<{ server: Server; url: string }> {
+  let loseFirstCreateResponse = failures.loseFirstCreateResponse === true;
   const users: { id: string; email: string }[] = [];
   /** One admin call's answer, and the sign-in row it writes. */
   const answer = async (method: string, path: string, body: string): Promise<[number, unknown]> => {
@@ -96,7 +110,7 @@ async function identityService(
       user.email,
     ]);
     users.push(user);
-    return [200, { id: user.id }];
+    return [failsCreation(user.email, failures.failedCreate) ? 503 : 200, { id: user.id }];
   };
   const respond = async (request: IncomingMessage, response: ServerResponse, body: string) => {
     let answered: [number, unknown];
@@ -104,6 +118,11 @@ async function identityService(
       answered = await answer(request.method ?? 'GET', request.url ?? '', body);
     } catch (error) {
       answered = [500, { msg: String(error) }];
+    }
+    if (loseFirstCreateResponse && request.method === 'POST' && answered[0] === 200) {
+      loseFirstCreateResponse = false;
+      response.destroy();
+      return;
     }
     response.writeHead(answered[0], { 'content-type': 'application/json' });
     response.end(JSON.stringify(answered[1]));
@@ -120,7 +139,7 @@ async function identityService(
 }
 
 /** A scratch checkout holding the seed steps' scripts, and the local signing key. */
-export async function openWorld(): Promise<World> {
+export async function openWorld(failures: IdentityFailures = {}): Promise<World> {
   const root = mkdtempSync(join(tmpdir(), 'local-seed-order-'));
   const seedSteps = documentedSteps()
     .map((step) => step.script)
@@ -143,7 +162,7 @@ export async function openWorld(): Promise<World> {
   });
   writeFileSync(join(root, '.local/auth-signing-key.json'), key.stdout, { mode: 0o600 });
   const opened: Partial<World> = { root };
-  const identity = await identityService(() => opened.db!);
+  const identity = await identityService(() => opened.db!, failures);
   return Object.assign(opened, { identity: identity.server, identityUrl: identity.url }) as World;
 }
 
