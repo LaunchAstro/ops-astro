@@ -53,7 +53,7 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     audited: false,
   }),
   read('questionnaire.handoff', QUESTIONNAIRE_COLLECTION, { action: 'manage' }),
-  read('questionnaire.get', QUESTIONNAIRE_COLLECTION, { agent: 'delegated' }),
+  read('questionnaire.get', QUESTIONNAIRE_COLLECTION, { agent: 'delegated', authority: [] }),
   declare('questionnaire.submit', 'write', {
     collection: QUESTIONNAIRE_COLLECTION,
     targetsExistingRecord: false,
