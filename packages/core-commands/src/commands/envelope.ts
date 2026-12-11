@@ -360,6 +360,8 @@ async function recordFailure(
   request: UncheckedRequest,
   original: unknown,
 ): Promise<void> {
+  // A CSV preview never persists an attempt, including after its transaction failed.
+  if (request.command === 'client.import' && request['apply'] !== true) return;
   try {
     await withSession(database, businessId, presented, async (tx, session) => {
       await writeAuditEvent(tx, {

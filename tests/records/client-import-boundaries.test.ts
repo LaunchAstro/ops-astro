@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/* eslint-disable max-lines-per-function -- each proof keeps its schedule and assertions together */
+/* eslint-disable max-lines, max-lines-per-function -- each database boundary proof keeps its schedule and assertions together */
 import { racingImports } from './client-import-races.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -199,6 +199,38 @@ describe.skipIf(serverUrl === undefined)('client import boundaries', () => {
       expect(JSON.stringify(refused.body)).not.toContain(String(detail(made)['clientId']));
     }
     expect(await stored()).toEqual(before);
+  });
+
+  it('a database fault in a dry run leaves no failed-attempt audit or operation row', async () => {
+    await world.db.admin
+      .execute(`create function public.example_import_fault() returns trigger language plpgsql as $$
+      begin raise exception 'made-up storage fault'; end $$`);
+    await world.db.admin
+      .execute(`create trigger example_import_fault before insert on public.clients
+      for each row execute function public.example_import_fault()`);
+    const before = await stored();
+    const [audit] = await world.db.admin.execute<{ n: number }>(
+      'select count(*)::int as n from public.audit_events',
+    );
+    const [operations] = await world.db.admin.execute<{ n: number }>(
+      'select count(*)::int as n from public.operations',
+    );
+    try {
+      const answer = await send({ name: 'Example Storage Fault' }, { apply: false });
+      expect(answer.status).toBeGreaterThanOrEqual(500);
+      expect(await stored()).toEqual(before);
+      const [afterAudit] = await world.db.admin.execute<{ n: number }>(
+        'select count(*)::int as n from public.audit_events',
+      );
+      const [afterOperations] = await world.db.admin.execute<{ n: number }>(
+        'select count(*)::int as n from public.operations',
+      );
+      expect(afterAudit?.n).toBe(audit?.n);
+      expect(afterOperations?.n).toBe(operations?.n);
+    } finally {
+      await world.db.admin.execute('drop trigger example_import_fault on public.clients');
+      await world.db.admin.execute('drop function public.example_import_fault()');
+    }
   });
 
   it('a grant expiring after the client and contact writes rolls the whole row back', async () => {
