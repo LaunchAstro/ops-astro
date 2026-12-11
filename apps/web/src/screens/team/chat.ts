@@ -198,7 +198,9 @@ export function useChat(
     settledRef.current = true;
   }
 
-  const run = useChatCommands(client, grantKey, reads?.list, say);
+  const run = useChatCommands(client, grantKey, reads?.list, say, (id) =>
+    Array.isArray(list) ? list.find((view) => view.conversationId === id)?.joinedAt : undefined,
+  );
 
   return { list, held, settled: settledRef.current, run };
 }
