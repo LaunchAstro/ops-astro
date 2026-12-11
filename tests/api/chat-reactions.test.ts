@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { DELEGATION_HEADER } from '../../packages/core-wire/src/surface.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
@@ -75,6 +76,25 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Chat reactions', ()
     ).toBe(true);
     expect(await reactions(g.chat.tess, id)).toEqual([]);
   });
+  it('a delegated agent cannot react even with a live credential', async () => {
+    const id = await message();
+    const credential = await g.chat.agentCredential();
+    const { world } = g.chat.harness;
+    const answer = await call(
+      world.api,
+      agentPath('alpha', '/chat/react'),
+      {
+        operationId: randomUUID(),
+        messageId: id,
+        emoji: '👍',
+        present: true,
+      },
+      { ...bearer(world.agent.token), [DELEGATION_HEADER]: credential },
+    );
+    expect(answer.body['refused']).toBe(true);
+    expect(answer.text).not.toContain(id);
+    expect(await reactions(g.chat.tess, id)).toEqual([]);
+  });
   it('refuses unsupported emoji, absent desired state and another person operand', async () => {
     const id = await message();
     expect((await react(g.chat.tess, id, 'arbitrary')).code).toBe('FIELD_VALUE_INVALID');
@@ -116,11 +136,38 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Chat reactions', ()
     const id = await message();
     const { world } = g.chat.harness;
     await world.db.admin.execute(
-      'update public.records set deleted_at = now() where business_id = $1 and id = $2',
-      [world.alpha, id],
+      'update public.records set deleted_at = now(), deleted_by_actor_id = $3, trash_batch_id = $4 where business_id = $1 and id = $2',
+      [world.alpha, id, g.chat.tess.actorId, randomUUID()],
     );
     expect((await react(g.chat.tess, id)).code).toBe('NOT_FOUND');
     expect(await reactions(g.chat.tess, id)).toBeUndefined();
+    const group = await g.start(g.chat.tess, [world.ada.personId, world.mia.personId]);
+    const conversationId = String(detailOf(group)['conversationId']);
+    const sent = await g.say(
+      g.chat.tess,
+      'A live message in a deleted conversation',
+      conversationId,
+    );
+    const messageId = String(detailOf(sent)['commentId']);
+    await world.db.admin.execute(
+      'update public.records set deleted_at = now(), deleted_by_actor_id = $3, trash_batch_id = $4 where business_id = $1 and id = $2',
+      [world.alpha, conversationId, g.chat.tess.actorId, randomUUID()],
+    );
+    expect((await react(g.chat.tess, messageId)).code).toBe('NOT_FOUND');
+    expect((await g.as(g.chat.tess, 'chat.messages', { conversationId })).code).toBe('NOT_FOUND');
+  });
+  it('reaction rows stay behind business row security even without a caller filter', async () => {
+    const id = await message();
+    expect((await react(g.chat.tess, id)).status).toBe(200);
+    const { world } = g.chat.harness;
+    const foreign = await world.db.app.withBusiness(
+      world.bravo,
+      async (tx) =>
+        await tx.query('select message_id from public.chat_reactions where business_id = $1', [
+          world.alpha,
+        ]),
+    );
+    expect(foreign).toEqual([]);
   });
   it('authority lost during a conversation lock wait refuses the write', async () => {
     const { world } = g.chat.harness;
