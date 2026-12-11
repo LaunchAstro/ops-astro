@@ -231,6 +231,8 @@ const OPERANDS = {
   // Asked at the client's party scope inside `serve`, once the id parses.
   'questionnaire.handoff': { clientId: '00000000-0000-4000-8000-000000000000' },
   'questionnaire.get': { clientId: '00000000-0000-4000-8000-000000000000' },
+  'reference.list': { clientId: '00000000-0000-4000-8000-000000000000' },
+  'reference.sign_read': { referenceId: '00000000-0000-4000-8000-000000000000' },
   // Asked as `access:share` at the client's party scope inside `serve`, once the id parses.
   'client_login.get': { clientId: '00000000-0000-4000-8000-000000000000' },
 };
