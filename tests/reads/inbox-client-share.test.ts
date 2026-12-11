@@ -11,7 +11,13 @@ import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
 import { enrol, grantTo } from '../commands/fixture.ts';
 import { clearingWorld, ok } from '../commands/inbox-clearing-world.ts';
-import { insertActor, insertMembership, insertPerson } from '../identity/fixture.ts';
+import {
+  insertActor,
+  insertLogin,
+  insertMapping,
+  insertMembership,
+  insertPerson,
+} from '../identity/fixture.ts';
 import { seenBy } from '../../packages/core-records/src/inbox/mentions.ts';
 import { tokenFor } from '../api/fixture.ts';
 
@@ -230,15 +236,16 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('client inbox task s
     expect(await access(f)).toMatchObject({ task: 'withheld', mail: 'ITEM_WITHHELD', trace: null });
   });
 
-  it('a staff membership in another business cannot turn an external client into staff here', async () => {
+  it('a login with staff membership in another business remains external here', async () => {
     const f = await fixture();
     await w.fixture.db.app.withBusiness(w.bravo, async (tx) => {
-      await tx.query(
-        "insert into public.people (business_id, id, display_name) values ($1, $2, 'Foreign staff')",
-        [tx.businessId, f.reader.personId],
-      );
-      await insertMembership(tx, f.reader.personId);
+      const personId = await insertPerson(tx, 'Foreign staff');
+      const actorId = await insertActor(tx, personId);
+      await insertMembership(tx, personId);
+      await insertMapping(tx, await insertLogin(tx, f.reader.presented.subject), personId, actorId);
+      await grantTo(tx, { ...f.reader, personId, actorId }, 'read');
     });
+    expect(ok(await w.send('inbox.read', f.token, {}, 'bravo')).body['inbox']).toEqual([]);
     expect(await access(f)).toMatchObject({ task: 'withheld', mail: 'ITEM_WITHHELD', trace: null });
     expect(ok(await w.send('inbox.read', f.token)).body['inbox']).toEqual([]);
     expect((await w.call('inbox.seen', { itemId: f.item }, f.token)).body['code']).toBe(
