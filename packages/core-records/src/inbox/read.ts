@@ -8,7 +8,13 @@
 // own, bounded: neither read grows with a person's history. Raising and
 // recording are `items.ts`.
 
-import { inConversation, IS_CONVERSATION, REACH, type InboxAccess } from './access.ts';
+import {
+  chatItemReadable,
+  inConversation,
+  IS_CONVERSATION,
+  REACH,
+  type InboxAccess,
+} from './access.ts';
 import { mapTicketCondition, wayfinderCondition } from '../tasks/wayfinder.ts';
 import type { Disclosed, InboxAlert, InboxItem, InboxItemAxes } from './items.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
@@ -65,7 +71,7 @@ export const HELD: string = `(((select business from reach) or i.subject_record_
  * (API-2), none is.
  */
 const heldOf = (chats: boolean): string => `(case when ${IS_CONVERSATION}
-         then ${chats ? inConversation('$2', 'i.raised_at') : 'false'}
+         then ${chats ? `(${inConversation('$2', 'i.raised_at')} and ${chatItemReadable('$2')})` : 'false'}
          else ${HELD} end)`;
 
 /** An item's own columns, as `shown` carries them before trashed and held. */

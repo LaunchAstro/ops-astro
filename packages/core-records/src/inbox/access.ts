@@ -10,6 +10,7 @@ import {
   type Scope,
   type Subject,
 } from '../authority/grants.ts';
+import { THREAD_ROOT_READABLE } from '../team/thread-visibility.ts';
 import { grantedScopes } from '../authority/grant-reach.ts';
 import { isWayfinderRecord, wayfinderFacts } from '../tasks/wayfinder.ts';
 import { mapTicketCondition, wayfinderCondition } from '../tasks/wayfinder.ts';
@@ -73,6 +74,18 @@ export const inConversation = (person: string, since?: string): string =>
        since === undefined ? '' : ` and cm.joined_at <= ${since}`
      }) and ${chatsNow(person)})`;
 
+/** A chat mention's message and root must remain readable beside its conversation r. */
+export const readableChatMessage = (person: string, messageId: string): string => `exists (
+  select 1 from public.records c
+    join public.record_types ct on ct.business_id = c.business_id and ct.id = c.record_type_id and ct.key = 'task_comment'
+    join public.team_conversation_members m on m.business_id = c.business_id and m.conversation_id = c.uuid_4
+     and m.person_id = ${person} and m.left_at is null
+   where c.business_id = r.business_id and c.uuid_4 = r.id and c.id = ${messageId}
+     and c.deleted_at is null and c.ts_1 >= m.joined_at and ${THREAD_ROOT_READABLE})`;
+
+export const chatItemReadable = (person: string): string =>
+  `(i.reason <> 'mention' or i.fact_kind <> 'record' or ${readableChatMessage(person, 'i.fact_id')})`;
+
 /** Whether `person` reads live record `r` now as `taskAccess` does, in the statement acting on it. */
 export const readableNow = (person: string, since: string): string => `(r.deleted_at is null
   and case when ${IS_CONVERSATION} then ${inConversation(person, since)}
@@ -90,6 +103,7 @@ export async function taskAccess(
   personId: string,
   taskId: string,
   raisedAt?: string,
+  messageId?: string | null,
 ): Promise<InboxAccess> {
   const rows = await tx.query<{
     readonly trashed: boolean;
@@ -99,9 +113,9 @@ export async function taskAccess(
   }>(
     `select r.deleted_at is not null as trashed, r.uuid_7 as "clientId",
             ${IS_CONVERSATION} as conversation,
-            ${inConversation('$3::uuid', `coalesce($4::timestamptz, 'infinity')`)} as member
+            ${inConversation('$3::uuid', `coalesce($4::timestamptz, 'infinity')`)} and ($5::uuid is null or ${readableChatMessage('$3::uuid', '$5::uuid')}) as member
        from public.records r where r.business_id = $1 and r.id = $2`,
-    [tx.businessId, taskId, personId, raisedAt ?? null],
+    [tx.businessId, taskId, personId, raisedAt ?? null, messageId ?? null],
   );
   const task = rows[0];
   if (task === undefined) return 'gone';

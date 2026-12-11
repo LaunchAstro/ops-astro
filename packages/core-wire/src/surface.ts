@@ -793,7 +793,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   declare('chat.send_direct', 'comment', {
     collection: 'chat',
     targetsExistingRecord: false,
-    untargetedIdentifiers: ['teammateId'],
+    untargetedIdentifiers: ['teammateId', 'parentId'],
   }),
   read('chat.conversations', 'chat', { action: 'comment' }),
   read('chat.channels', 'chat', { action: 'comment' }),
@@ -826,7 +826,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   declare('chat.send_group', 'comment', {
     collection: CHAT_COLLECTION,
     targetsExistingRecord: false,
-    untargetedIdentifiers: ['conversationId'],
+    untargetedIdentifiers: ['conversationId', 'parentId'],
   }),
   // `chat:manage` is its creator's, or the owner's and administrators': the
   // envelope cannot know who started a conversation, so the handler asks,

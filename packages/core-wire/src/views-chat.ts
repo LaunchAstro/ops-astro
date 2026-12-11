@@ -53,6 +53,7 @@ export interface ChatChannelsResult {
 
 /** One message: a comment on the one comment record, as its conversation's member reads it. */
 export interface ChatMessageView {
+  readonly parentId?: string | null;
   readonly id: string;
   /** The author's person id. */
   readonly authorId: string;

@@ -140,13 +140,13 @@ it('task suggestions insert a plain key and a readable chip opens the existing t
   expect((m.find('textarea') as HTMLTextAreaElement).value).toBe('#T-48 ');
 });
 
-it('a message has only Copy link and Make a task, and copying announces the result', async () => {
+it('a message has thread, copy and task actions, and copying announces the result', async () => {
   const p = page({ target: 'm2' });
   const m = await mount(<ChatPage {...p} />);
   const bar = m.find('.msg__bar');
   expect(
     [...(bar?.querySelectorAll('button') ?? [])].map((one) => one.getAttribute('aria-label')),
-  ).toEqual(['Copy link', 'Make a task']);
+  ).toEqual(['Reply in thread', 'Copy link', 'Make a task']);
   expect(m.host.querySelector<HTMLElement>('[data-new-task]')?.dataset['newTaskTitle']).toBe(
     'Message m1',
   );

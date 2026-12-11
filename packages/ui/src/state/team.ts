@@ -36,6 +36,7 @@ export function teammatesOf(people: readonly Teammate[], me: string): readonly T
  * store beside it (RA-12); the panel draws what the comment read returns.
  */
 export interface TeamMessage {
+  readonly parentId?: string | null;
   readonly id: string;
   readonly authorId: string;
   readonly author: string;
@@ -85,6 +86,7 @@ export interface GroupThread extends Readable {
  * server takes them or the reader lets them go; the composer may hold them too.
  */
 export interface Unsent {
+  readonly parentId?: string;
   readonly id: string;
   /** The conversation's key, as `Conversation` takes it: a teammate's person id or a group's id. */
   readonly to: string;
