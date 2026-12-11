@@ -19,6 +19,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { readNamedSuites } from '../../scripts/named-suites.ts';
+import { readProviderSuites } from '../../scripts/provider-suites.ts';
 
 const root = resolve(import.meta.dirname, '../..');
 const HARNESS = 'tests/support/fresh-database.ts';
@@ -35,6 +36,8 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
   'tests/api/server-onerror.test.ts': 'skips without SURFACE_API_PORT',
   'tests/cli/mounted-cli.test.ts': 'skips without SURFACE_API_PORT',
   'tests/api/c40-password-set-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
+  'tests/access/login-provision-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
+  'tests/access/address-release-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/hosted-first-password-owner.test.ts':
     'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/first-password-owner.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
@@ -155,6 +158,20 @@ describe('the named-suite manifest', () => {
       expect(databaseBound, path).toContain(path);
       expect(named.has(path), path).toBe(false);
     }
+  });
+
+  it('keeps every deliberately unnamed GoTrue suite in the provider runner', () => {
+    const covered = readProviderSuites(root);
+    for (const [path, reason] of Object.entries(NOT_NAMED)) {
+      if (reason.includes('C40_AUTH_URL')) expect(covered, path).toContain(path);
+    }
+  });
+
+  it('names no suite that requires C40_AUTH_URL and the pinned GoTrue', () => {
+    const providerBound = [...named].filter((path) =>
+      readFileSync(join(root, path), 'utf8').includes('C40_AUTH_URL'),
+    );
+    expect(providerBound).toStrictEqual([]);
   });
 
   it('names only suites that exist and reach a database', () => {

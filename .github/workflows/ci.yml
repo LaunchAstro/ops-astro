@@ -470,6 +470,8 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: pnpm
+      # The retained-suite checker imports the installed parser and schema packages.
+      - run: pnpm install --frozen-lockfile
       # ORCH91 MAGNETS: each named suite is a file of its own, so a change can
       # drop one by deleting a file. This fails naming each suite the base
       # named, or marked isolation, that the head does not, unless its test
@@ -489,7 +491,6 @@ jobs:
           else
             node scripts/merge-group.mjs each sh -c 'node scripts/named-suites.ts kept "$BASE_SHA"'
           fi
-      - run: pnpm install --frozen-lockfile
       - run: pnpm run db:cases
 
   database-shard:

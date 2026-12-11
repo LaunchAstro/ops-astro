@@ -7,6 +7,7 @@ import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout } from 'node:timers/promises';
+import { readProviderSuites } from '../../scripts/provider-suites.ts';
 import { generateSigningKeys } from '../../scripts/local/signing-key.mjs';
 
 const pgImage = 'postgres@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24';
@@ -131,20 +132,7 @@ try {
   await ready(async () => (await fetch(`${issuer}/health`)).ok);
   const result = spawnSync(
     'corepack',
-    [
-      'pnpm',
-      'exec',
-      'vitest',
-      'run',
-      'tests/api/c40-password-set-revocation.test.ts',
-      'tests/api/c40-password-set-provider.test.ts',
-      'tests/access/login-provision-provider.test.ts',
-      'tests/access/first-password-owner.test.ts',
-      'tests/access/hosted-first-password-owner.test.ts',
-      'tests/access/first-password-ban.test.ts',
-      'tests/access/address-release-provider.test.ts',
-      '--maxWorkers=2',
-    ],
+    ['pnpm', 'exec', 'vitest', 'run', '--maxWorkers=2', ...readProviderSuites(process.cwd())],
     {
       stdio: 'inherit',
       env: {
