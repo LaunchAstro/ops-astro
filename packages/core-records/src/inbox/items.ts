@@ -184,8 +184,12 @@ export async function stampSeen(
   personId: string,
   itemId: string,
 ): Promise<boolean> {
-  const mine = await tx.query<{ readonly subject: string; readonly raisedAt: string }>(
-    `select subject_record_id as subject, raised_at::text as "raisedAt" from public.inbox_items
+  const mine = await tx.query<{
+    readonly subject: string;
+    readonly raisedAt: string;
+    readonly messageId: string | null;
+  }>(
+    `select subject_record_id as subject, raised_at::text as "raisedAt", case when reason = 'mention' and fact_kind = 'record' then fact_id::text end as "messageId" from public.inbox_items
       where business_id = $1 and id = $2 and recipient_person_id = $3`,
     [tx.businessId, itemId, personId],
   );
@@ -195,7 +199,7 @@ export async function stampSeen(
   const held = mine[0];
   const readable = async (): Promise<boolean> =>
     held !== undefined &&
-    (await taskAccess(tx, personId, held.subject, held.raisedAt)) === 'readable';
+    (await taskAccess(tx, personId, held.subject, held.raisedAt, held.messageId)) === 'readable';
   if (!(await readable())) return false;
   // The insert can wait on another stamp of the same item, so read access is
   // asked again after it, and a grant revoked meanwhile undoes this stamp
