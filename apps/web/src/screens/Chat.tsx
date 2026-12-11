@@ -19,7 +19,6 @@ import { useChatTasks } from './team/chat-tasks.ts';
 import { commandOf } from './team/commands.ts';
 import { editedMentions, seedMentions } from './task/mention-bindings.ts';
 import { pathTo } from '../routes.ts';
-import type { TaskPanelHost } from './task/panel-host.ts';
 
 interface ChatScreenProps {
   readonly client: OperationsClient;
@@ -27,7 +26,7 @@ interface ChatScreenProps {
   readonly storage: StorageLike | null;
   readonly address: string;
   readonly navigate: (path: string) => void;
-  readonly taskPanel?: TaskPanelHost;
+  readonly taskPanel?: { readonly open: (taskKey: string, door: 'open') => void };
 }
 
 function teammates(value: TeamListResult): readonly Teammate[] {

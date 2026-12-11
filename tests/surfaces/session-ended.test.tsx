@@ -101,6 +101,11 @@ const FRAME: Readonly<Record<string, unknown>> = {
   '/preference/read': { ok: true, preferences: {} },
 };
 const frame = (at: string): Promise<Response> | undefined => {
+  // FRAME represents no held grants, on either cookie in the bearer cases.
+  if (at.endsWith('/team/list'))
+    return Promise.resolve(
+      json({ refused: true, code: 'SCOPE_NOT_GRANTED', names: ['person'], fixes: [] }, 403),
+    );
   const end = Object.keys(FRAME).find((path) => at.endsWith(path));
   return end === undefined ? undefined : Promise.resolve(json(FRAME[end]));
 };

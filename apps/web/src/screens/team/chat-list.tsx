@@ -20,20 +20,56 @@ export function ChatListProvider(props: {
     grantKey: props.grantKey,
     run: () => props.client.read<ChatConversationsResult>('chat.conversations', {}),
     deps: [props.client],
+    breaks: (state) => state.outcome === 'denied',
     live: { hub: hubOf(props.client), topic: () => BOARD },
   });
-  const held = useRef<{ client: OperationsClient; grantKey: string; listed: Listed }>({
-    client: props.client,
-    grantKey: props.grantKey,
+  const listed = useListed(props.client, props.grantKey, read);
+  return <ChatList value={{ ...read, listed }}>{props.children}</ChatList>;
+}
+
+type HeldList = {
+  client: OperationsClient;
+  grantKey: string;
+  listed: Listed;
+  state: SharedList['state'];
+  denials: number;
+};
+
+function useListed(
+  client: OperationsClient,
+  grantKey: string,
+  read: UseReadLive<ChatConversationsResult>,
+): Listed {
+  const held = useRef<HeldList>({
+    client,
+    grantKey,
     listed: null,
+    state: read.state,
+    denials: read.breaks,
   });
-  if (held.current.client !== props.client || held.current.grantKey !== props.grantKey)
-    held.current = { client: props.client, grantKey: props.grantKey, listed: null };
+  if (held.current.client !== client || held.current.grantKey !== grantKey)
+    held.current = { client, grantKey, listed: null, state: read.state, denials: read.breaks };
   const state = read.state;
-  if (state.outcome === 'ready' || state.outcome === 'empty')
-    held.current.listed = state.value.conversations;
-  else if (state.outcome === 'denied') held.current.listed = 'none';
-  else if (state.outcome === 'loading' && state.previous !== null)
-    held.current.listed = state.previous.conversations;
-  return <ChatList value={{ ...read, listed: held.current.listed }}>{props.children}</ChatList>;
+  const withdrawn = held.current.denials !== read.breaks;
+  if (withdrawn) held.current.listed = 'none';
+  if (!read.own || state.grantKey !== grantKey) held.current.listed = null;
+  else if (state.outcome === 'ready' || state.outcome === 'empty') {
+    // A late refusal can withdraw this already-published state between renders.
+    if (!withdrawn && state !== held.current.state)
+      held.current.listed = Array.isArray(state.value?.conversations)
+        ? state.value.conversations
+        : 'none';
+  } else if (state.outcome === 'denied') held.current.listed = 'none';
+  else if (
+    state.outcome === 'loading' &&
+    state.previous !== null &&
+    !withdrawn &&
+    held.current.listed !== 'none'
+  )
+    held.current.listed = Array.isArray(state.previous.conversations)
+      ? state.previous.conversations
+      : 'none';
+  held.current.state = state;
+  held.current.denials = read.breaks;
+  return held.current.listed;
 }
