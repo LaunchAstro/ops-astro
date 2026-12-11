@@ -40,21 +40,29 @@ export function createAuthAdminClient(
       });
       const read = await readBounded(response, 256, 5000);
       if ('fault' in read) return ADMIN_UNAVAILABLE;
-      const value: unknown = JSON.parse(read.text);
-      if (typeof value !== 'object' || value === null || Array.isArray(value))
-        return ADMIN_UNAVAILABLE;
-      const body = value as Record<string, unknown>;
-      if (Object.keys(body).length !== 2) return ADMIN_UNAVAILABLE;
-      if (
-        response.ok &&
-        body['ok'] === true &&
-        ['done', 'made', 'taken'].includes(String(body['value']))
-      ) {
-        return { ok: true, value: body['value'] as 'done' | 'made' | 'taken' };
-      }
-      return !response.ok && body['ok'] === false && body['code'] === 'PASSWORD_REFUSED'
-        ? { ok: false, code: 'PASSWORD_REFUSED' }
-        : ADMIN_UNAVAILABLE;
+      return parseAnswer(response, read.text);
     });
   };
+}
+
+function parseAnswer(response: Response, text: string): AuthAdminAnswer {
+  const value: unknown = JSON.parse(text);
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return ADMIN_UNAVAILABLE;
+  const body = value as Record<string, unknown>;
+  if (Object.keys(body).length !== 2) return ADMIN_UNAVAILABLE;
+  if (
+    response.ok &&
+    body['ok'] === true &&
+    ['done', 'made', 'taken'].includes(String(body['value']))
+  ) {
+    return { ok: true, value: body['value'] as 'done' | 'made' | 'taken' };
+  }
+  if (
+    response.status === 403 &&
+    body['ok'] === false &&
+    (body['code'] === 'PASSWORD_REFUSED' || body['code'] === 'REFUSED')
+  ) {
+    return { ok: false, code: body['code'] };
+  }
+  return ADMIN_UNAVAILABLE;
 }

@@ -1,21 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// The migrated catalogue read back for `restricted-calls-cases.ts`'s contract:
-// its tables, its functions and every column-level grant, with the column-grant
-// contract those are held against. Moved whole from that file to keep it under
-// the line limit; the contract and the catalogue reads are unchanged.
+// The migrated catalogue and the reviewed column-level grant contract.
 
 import { type AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import { OCCURRENCE_ROLE, PART_GRANTS, PART_UPDATES } from './restricted-calls-cases.ts';
 
-// The two columns an archive sets and clears together (#2209: tags, clients).
 const ARCHIVED = ['archived_at', 'archived_by_actor_id'];
 
-/**
- * Update granted column by column: the table, the columns, and the first migration that
- * grants them; a table a later migration grants more columns on has a row for each. Every
- * other column-level privilege, to any role, is outside the contract.
- */
+/** Column updates are allowed only from the migration that grants them. */
 const COLUMN_UPDATES: readonly {
   readonly table: string;
   readonly from: string;
@@ -35,7 +26,6 @@ const COLUMN_UPDATES: readonly {
     columns: ['generation', 'completed_at'],
   },
   { table: 'public.enrolment_tokens', from: '20261013053949', columns: ['spent_at'] },
-  // C33: an activation's setting, pin and switch, each change by a person.
   {
     table: 'public.activations',
     from: '20261005003850',

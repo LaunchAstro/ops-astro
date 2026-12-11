@@ -23,8 +23,8 @@
 //   login or invitation (`CLIENT_LOGIN_TAKEN`); an address with a login or a
 //   pending invitation anywhere, this business included
 //   (`LOGIN_HELD_ELSEWHERE`, the same words whatever held it).
-// - `client_login.resend { clientId }`: the pending invitation's lifetime
-//   starts again and a new link is owed; the older one dies.
+// - `client_login.resend { clientId }`: renew the pending invitation or an
+//   accepted login's expired/uncertain first-password link; the older token dies.
 // - `client_login.revoke { clientId }`: a pending invitation ends; an accepted
 //   one's login ends as C58 ends a person's access: every grant the person
 //   holds and every delegation they gave revoked, their acting identity off,
@@ -158,17 +158,17 @@ async function resend(
   context: CommandContext,
   clientId: string,
 ): Promise<HandlerOutcome> {
-  // An unknown client is unknown before anything is said of its invitation.
   if (!(await clientKnown(tx, clientId))) return refused(refuseNotFound(['clientId']));
-  // The address is fixed once written, so it is read unlocked to take its lock first.
   const seen = await liveInvitation(tx, clientId, false);
   if (seen === undefined) return refused(NOTHING_LIVE);
   await lockLoginAddress(tx, seen.address);
   const archived = await lockedClient(tx, clientId);
   if (archived === undefined) return refused(refuseNotFound(['clientId']));
   if (archived) return refused(ARCHIVED);
-  // A card corrected since the invite ends what its old address may do: no new link to it.
-  if ((await contactAddress(tx, clientId, seen.person_id)) !== seen.address) {
+  if (
+    seen.state === 'pending' &&
+    (await contactAddress(tx, clientId, seen.person_id)) !== seen.address
+  ) {
     return refused(CHANGED);
   }
   const limit = await overLimit(tx, seen.address, context.session.actorId);

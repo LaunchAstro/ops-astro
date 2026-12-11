@@ -16,7 +16,7 @@ export type ResetDependencies =
         readonly id: string;
         readonly token: string;
         readonly password: string;
-      }) => Promise<LoginPasswordSet>;
+      }) => Promise<LoginPasswordSet | 'invalid'>;
     };
 
 /** The API never holds a provider key: dispatch through Edge or local custody. */
@@ -25,17 +25,22 @@ export async function dispatchPassword(
   dependencies: ResetDependencies,
   found: { business: string; tokenId: string; subject: string },
   reset: { token: string; password: string },
-  seen: { ended?: boolean },
+  seen: { ended?: boolean; invalid?: boolean },
 ): Promise<LoginPasswordSet> {
   if (dependencies.dispatchPassword === undefined) {
     const admit = whileUnended(database, found.business, found.subject, seen);
     return await setLoginPassword(dependencies.broker, found.subject, reset.password, admit);
   }
-  return await dependencies.dispatchPassword({
+  const result = await dependencies.dispatchPassword({
     business: found.business,
     id: found.tokenId,
     ...reset,
   });
+  if (result === 'invalid') {
+    seen.invalid = true;
+    return 'fault';
+  }
+  return result;
 }
 
 /** A successful setup, including a recovery reset, ends first-password renewal for this login. */

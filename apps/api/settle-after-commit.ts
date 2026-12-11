@@ -9,9 +9,8 @@
 // Whatever fails or waits too long stays owed for the endings loop. Moved from
 // `app.ts` beside the reset.
 //
-// Both are tried only where the shared-login check is held, the same signal
-// as the key: the Vercel function has neither, and leaves every step to the
-// endings loop (ORCH47).
+// Hosted composition sends these recorded jobs to the Edge Function after commit.
+// The local provider path retains its shared-login check; either leaves failures owed.
 
 import {
   settleAccessEndings,

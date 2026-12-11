@@ -4576,7 +4576,8 @@ mapped after the stamp. The wait for that lock is bounded
 cannot take it in time is left unstamped and owed for the next pass, and
 counted as a fault, so `--once` exits 1. Under the lock the ending's stamps are read again with its row locked,
 so a step another retry stamped while this one waited is never asked again. The calls carry the
-admin key, `SUPABASE_SERVICE_KEY` (hosted, the project's service key; with none
+admin key, `SUPABASE_SERVICE_KEY` (loopback tests only; hosted jobs use the
+[auth-admin Edge Function](AUTH-ADMIN.md); with none
 set on a local stack, a five-minute `service_role` bearer signed with the local
 auth key, minted per call); with neither, nothing is sent and both steps stay
 owed. Sign-in never reads the key (`apps/api/server.ts`, `providerAdminKey`,

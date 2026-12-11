@@ -110,4 +110,30 @@ describe('the hosted login administrator boundary', () => {
     send.mockResolvedValueOnce(Response.json({ id, metadata: password }));
     expect(await set(id, password)).toBe('fault');
   });
+  it('bounds a hung provider even when its transport ignores abort', async () => {
+    vi.useFakeTimers();
+    try {
+      const send = vi.fn<typeof fetch>(() => new Promise(() => {}));
+      const set = providerPassword('https://project.example.test/auth/v1', secret, send);
+      const pending = set(id, password);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await pending).toBe('fault');
+      expect(send.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+      expect(send).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    () => Response.json({ id: randomUUID() }),
+    () => new Response('not JSON'),
+    () => new Response('x'.repeat(16 * 1024 + 1)),
+    () => Response.json({ id, metadata: password }, { status: 500 }),
+  ])('refuses a wrong, malformed, oversized or failed provider answer', async (reply) => {
+    const set = providerPassword('https://project.example.test/auth/v1', secret, () =>
+      Promise.resolve(reply()),
+    );
+    expect(await set(id, password)).toBe('fault');
+  });
 });
