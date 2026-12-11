@@ -20,6 +20,7 @@ export const PINNED_SHAPE = {
   'questionnaire.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'client_login.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'service.list': { spine: false, subject: false, authority: 'holds-any-grant' },
+  'client_tag.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'connection.fleet': { spine: false, subject: false, authority: 'holds-any-grant' },
   'connection.graduation': { spine: false, subject: false, authority: 'holds-any-grant' },
   'connection.signal': { spine: false, subject: false, authority: 'holds-any-grant' },
@@ -73,11 +74,12 @@ export const PINNED_SHAPE = {
 
 // MP-7-10: `team.list` is staff only; a client is told NOT_FOUND. So are
 // C71-D's two conversation reads, the bin (#2346), and the business's
-// services (#2703).
+// services (#2703) and client tags.
 export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
   'chat.channels',
   'chat.conversations',
   'chat.messages',
+  'client_tag.list',
   'map.frontier',
   'map.list',
   'map.view',

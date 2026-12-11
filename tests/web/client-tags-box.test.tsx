@@ -1,0 +1,195 @@
+// @vitest-environment jsdom
+// SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- one suite on one stand-in, its cases in order */
+//
+// A client's tags on its record: the tags `record.get` lists, as chips whose
+// × removes one (`record.unlink`), and one type-ahead box. Focus reads the
+// business's client tags (`client_tag.list`), never the task tags
+// (`tag.list`); typing filters them whatever the case and sends nothing; an
+// existing tag goes on by its id (`record.link`), and "Add" sends a name the
+// business does not hold (`record.create` of type `client_tag`). A refusal
+// shows in the server's words. An archived client's tags read and offer no
+// control. The server side is tests/records/client-tags-*.test.ts. Every
+// name is made up.
+
+import { afterEach, describe, expect, it } from 'vitest';
+import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { ClientTags, clientTagRows } from '../../apps/web/src/screens/tags/ClientTags.tsx';
+import { json, mount, press, typeInto, unmountAll } from './perspective-support.tsx';
+import { tick } from './task-page-stub.tsx';
+
+afterEach(unmountAll);
+
+const CLIENT = '00000000-0000-4000-8000-00000000c11e';
+const DENTAL = '00000000-0000-4000-8000-0000000007a1';
+const NONPROFIT = '00000000-0000-4000-8000-0000000007a2';
+const RETAIL = '00000000-0000-4000-8000-0000000007a3';
+const INPUT = '#client-tag-input';
+
+const BUSINESS = [
+  { recordId: DENTAL, name: 'Dental' },
+  { recordId: NONPROFIT, name: 'Nonprofit' },
+  { recordId: RETAIL, name: 'Retail' },
+];
+const CARRIED = [{ recordId: DENTAL, name: 'Dental' }];
+
+interface Sent {
+  readonly to: string;
+  readonly body: Readonly<Record<string, unknown>>;
+}
+
+/** A server answering the business's client tags, recording every other call by its path. */
+function serving(refuse = false) {
+  const sent: Sent[] = [];
+  const asked: string[] = [];
+  const fetch = ((url: string | URL, init?: RequestInit) => {
+    const where = String(url);
+    const to = where.slice(where.search(/\/[a-z_]+\/[a-z_]+$/u));
+    asked.push(to);
+    if (to === '/client_tag/list') return Promise.resolve(json({ ok: true, tags: BUSINESS }));
+    const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Sent['body'];
+    sent.push({ to, body });
+    if (refuse) {
+      return Promise.resolve(
+        json(
+          {
+            refused: true,
+            code: 'CLIENT_NO_AGENT_EDITS',
+            names: ['clientId'],
+            fixes: ['This client has no agent edits on: a person changes its tags.'],
+          },
+          403,
+        ),
+      );
+    }
+    return Promise.resolve(json({ recordId: CLIENT, revision: null, detail: {} }));
+  }) as unknown as typeof globalThis.fetch;
+  const client = new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch });
+  return { client, sent, asked };
+}
+
+async function shown(options: { readonly archived?: boolean; readonly refuse?: boolean } = {}) {
+  const server = serving(options.refuse);
+  const changes = { count: 0 };
+  const view = await mount(
+    <ClientTags
+      client={server.client}
+      clientId={CLIENT}
+      tags={CARRIED}
+      archived={options.archived ?? false}
+      onChanged={() => (changes.count += 1)}
+    />,
+  );
+  return { ...server, view, changes };
+}
+
+async function focused(options: { readonly refuse?: boolean } = {}) {
+  const shownView = await shown(options);
+  const input = shownView.view.host.querySelector<HTMLInputElement>(INPUT);
+  if (input === null) throw new Error('no tag box');
+  input.focus();
+  await tick();
+  return shownView;
+}
+
+type View = Awaited<ReturnType<typeof shown>>['view'];
+
+const rowsOf = (view: View) =>
+  view.all('#client-tag-menu [role="option"]').map((row) => row.textContent?.trim());
+
+const withoutId = (body: Readonly<Record<string, unknown>>) =>
+  Object.fromEntries(Object.entries(body).filter(([key]) => key !== 'operationId'));
+
+const writes = (sent: readonly Sent[]) => sent.map(({ to, body }) => [to, withoutId(body)]);
+
+describe("a client's tags box", () => {
+  it('shows the tags record.get lists as chips, and the × of one sends record.unlink by its id', async () => {
+    const { view, sent, changes } = await shown();
+    expect(view.all('[data-tag-chip]').map((chip) => chip.textContent)).toEqual(['Dental']);
+    await view.click(`[data-tag-chip="${DENTAL}"] .chip__x`);
+    await tick();
+    expect(writes(sent)).toEqual([['/record/unlink', { recordId: CLIENT, tagRecordId: DENTAL }]]);
+    expect(changes.count).toBe(1);
+  });
+
+  it("focus offers the business's client tags the client does not carry; task tags are never asked for", async () => {
+    const { view, asked } = await focused();
+    expect(rowsOf(view)).toEqual(['Nonprofit', 'Retail']);
+    expect(asked).toContain('/client_tag/list');
+    expect(asked).not.toContain('/tag/list');
+  });
+
+  it('typing filters whatever its case and offers Add only for a name the business does not hold', async () => {
+    const { view, sent } = await focused();
+    await typeInto(view, INPUT, 'RE');
+    expect(rowsOf(view)).toEqual(['Retail', 'Add “RE”']);
+    await typeInto(view, INPUT, 'retail');
+    expect(rowsOf(view)).toEqual(['Retail']);
+    // A tag the client already carries is never offered, nor added again by name.
+    await typeInto(view, INPUT, 'dental');
+    expect(rowsOf(view)).toEqual([]);
+    await press(view, INPUT, 'ArrowDown');
+    await press(view, INPUT, 'ArrowUp');
+    expect(sent).toEqual([]);
+  });
+
+  it('choosing an existing tag adds it by its id with record.link', async () => {
+    const { view, sent, changes } = await focused();
+    await view.click(`#client-tag-menu [data-client-tag-row="${RETAIL}"]`);
+    await tick();
+    expect(writes(sent)).toEqual([['/record/link', { recordId: CLIENT, tagRecordId: RETAIL }]]);
+    expect(changes.count).toBe(1);
+    expect(view.host.querySelector<HTMLInputElement>(INPUT)?.value).toBe('');
+  });
+
+  it('Add sends the new name, trimmed, with record.create of type client_tag for this client', async () => {
+    const { view, sent, changes } = await focused();
+    await typeInto(view, INPUT, '  Hospitality ');
+    await press(view, INPUT, 'Enter');
+    await tick();
+    expect(writes(sent)).toEqual([
+      [
+        '/record/create',
+        { type: 'client_tag', clientRecordId: CLIENT, fields: { name: 'Hospitality' } },
+      ],
+    ]);
+    expect(changes.count).toBe(1);
+  });
+
+  it('Enter chooses the marked row, and Escape closes only the menu', async () => {
+    const { view, sent } = await focused();
+    await press(view, INPUT, 'ArrowDown');
+    await press(view, INPUT, 'Escape');
+    expect(view.find('#client-tag-menu')).toBeNull();
+    expect(sent).toEqual([]);
+    await typeInto(view, INPUT, 'ret');
+    await press(view, INPUT, 'Enter');
+    await tick();
+    expect(writes(sent)).toEqual([['/record/link', { recordId: CLIENT, tagRecordId: RETAIL }]]);
+  });
+
+  it("a refusal shows in the server's words and changes nothing on screen", async () => {
+    const { view, changes } = await focused({ refuse: true });
+    await view.click(`#client-tag-menu [data-client-tag-row="${NONPROFIT}"]`);
+    await tick();
+    expect(view.find('[role="alert"]')?.textContent).toContain('no agent edits');
+    expect(changes.count).toBe(0);
+  });
+
+  it("an archived client's tags read and offer no control", async () => {
+    const { view } = await shown({ archived: true });
+    expect(view.text()).toContain('Dental');
+    expect(view.find('#client-tag-input')).toBeNull();
+    expect(view.find('.chip__x')).toBeNull();
+  });
+});
+
+describe('the rows the box offers', () => {
+  it('keeps the business order, leaves out carried tags, and adds no row for an empty box', () => {
+    expect(clientTagRows(BUSINESS, CARRIED, '')).toEqual([
+      { kind: 'tag', tag: BUSINESS[1] },
+      { kind: 'tag', tag: BUSINESS[2] },
+    ]);
+    expect(clientTagRows([], [], '  New one ')).toEqual([{ kind: 'new', name: 'New one' }]);
+  });
+});

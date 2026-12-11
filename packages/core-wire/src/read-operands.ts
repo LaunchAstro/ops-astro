@@ -107,6 +107,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   },
   'client_login.get': { clientId: 'id' },
   'service.list': NONE,
+  'client_tag.list': NONE,
   'operations.read': NONE,
   'privacy.draft_breach_notices': {
     incidentId: 'id',

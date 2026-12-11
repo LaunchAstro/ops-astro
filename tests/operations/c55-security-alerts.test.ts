@@ -21,7 +21,7 @@
 // the agent acts under a live delegation from Ada, who holds both keys.
 
 import { randomBytes, randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createOutboxAlerts } from '../../apps/api/alerts/outbox.ts';
 import { RULES } from '../../apps/api/alerts/detect.ts';
 import { DELEGATION_HEADER } from '../../packages/core-wire/src/surface.ts';
@@ -309,3 +309,86 @@ describe.skipIf(serverUrl === undefined)('C55 security alerts, the forwarder', (
     }
   });
 });
+
+describe.skipIf(serverUrl === undefined)('security alert retention authority', () => {
+  beforeEach(seedRetentionAlerts);
+  retentionDeleteCases();
+  retentionCompatibilityCases();
+});
+
+async function seedRetentionAlerts() {
+  await admin('truncate ops.security_alert_log');
+  await admin(
+    `insert into ops.security_alert_log (kind, at) values
+         ('expired', clock_timestamp() - interval '90 days 1 minute'),
+         ('recent', clock_timestamp()),
+         ('future', clock_timestamp() + interval '1 day')`,
+  );
+}
+
+function retentionDeleteCases() {
+  it('an unrestricted forwarder delete removes only alerts older than ninety days', async () => {
+    await harness.world.db.admin.transaction(async (execute) => {
+      await execute('set local role ops_astro_forwarder');
+      await execute('delete from ops.security_alert_log');
+    });
+    expect(await admin('select kind from ops.security_alert_log order by at')).toEqual([
+      { kind: 'recent' },
+      { kind: 'future' },
+    ]);
+  });
+
+  it('a forwarder delete targeting recent alerts removes no rows', async () => {
+    await harness.world.db.admin.transaction(async (execute) => {
+      await execute('set local role ops_astro_forwarder');
+      const deleted = await execute(
+        `delete from ops.security_alert_log where at > now() - interval '1 day' returning at`,
+      );
+      expect(deleted).toEqual([]);
+    });
+    expect(await admin('select kind from ops.security_alert_log order by at')).toHaveLength(3);
+  });
+
+  it('turning row_security off refuses a forwarder delete instead of bypassing retention', async () => {
+    await expect(
+      harness.world.db.admin.transaction(async (execute) => {
+        await execute('set local role ops_astro_forwarder');
+        await execute('set local row_security = off');
+        await execute('delete from ops.security_alert_log');
+      }),
+    ).rejects.toMatchObject({ code: '42501' });
+    expect(await admin('select kind from ops.security_alert_log order by at')).toHaveLength(3);
+  });
+}
+
+function retentionCompatibilityCases() {
+  it('the forwarder can still append an alert and the application can read its kind and time', async () => {
+    await harness.world.db.admin.transaction(async (execute) => {
+      await execute('set local role ops_astro_forwarder');
+      await execute(`insert into ops.security_alert_log (kind) values ('new-alert')`);
+    });
+    const app = new Client(harness.world.db.appUrl);
+    try {
+      const { rows } = await app.query<{ kind: string; at: Date }>(
+        `select kind, at from ops.security_alert_log where kind = 'new-alert'`,
+      );
+      expect(rows).toEqual([{ kind: 'new-alert', at: expect.any(Date) }]);
+    } finally {
+      await app.end();
+    }
+  });
+
+  it('disabling the row policy in a rolled-back owner transaction restores the deletion gap', async () => {
+    const rollback = new Error('roll back the retention control');
+    await expect(
+      harness.world.db.admin.transaction(async (execute) => {
+        await execute('alter table ops.security_alert_log disable row level security');
+        await execute('set local role ops_astro_forwarder');
+        const deleted = await execute('delete from ops.security_alert_log returning at');
+        expect(deleted).toHaveLength(3);
+        throw rollback;
+      }),
+    ).rejects.toBe(rollback);
+    expect(await admin('select kind from ops.security_alert_log order by at')).toHaveLength(3);
+  });
+}

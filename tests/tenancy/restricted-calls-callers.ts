@@ -26,7 +26,6 @@ import {
 } from './restricted-calls-cases.ts';
 import { type CatalogueTable, type CatalogueFunction } from './restricted-calls-catalogue.ts';
 import { CARRIAGE_BARE_FROM, CARRIAGE_BEFORE_ROW } from './restricted-calls-carriage.ts';
-import { INSERT_COLUMNS } from './restricted-calls-mandates.ts';
 
 /**
  * The callers. Every refusal position commits, so a write that should have
@@ -235,61 +234,7 @@ function beforeRowRefusal(qualified: string, at: string | undefined, copy: boole
   return BEFORE_ROW_REFUSALS[qualified];
 }
 
-/**
- * Which own row a table's copy case re-sends, where any row would not do.
- * A version re-sent into a terminal lineage is refused by 0040 (T3a), which
- * is that migration's rule and not this suite's question, so the copy is a
- * version on a live lineage. A step re-sent with a record stored is refused
- * by 20261003001115's own-task check before the tenancy check, so the copy is
- * a step with no record; the key is read from the JSON, so a prefix before
- * that migration, without the column, runs the same text.
- */
-const OWN_ROW_FILTERS: Readonly<Record<string, string>> = {
-  'public.proposal_versions': `and exists (select 1 from public.proposal_lineages l
-                                   where l.business_id = t.business_id and l.id = t.lineage_id
-                                     and l.state = 'live')`,
-  'public.planned_steps': `order by row_to_json(t)->>'plan_record_id' nulls first`,
-};
-
-/**
- * Why a copy row is not the one the expectation was written for, if it is not.
- * The planned_steps copy expects row security's answer only for a step with no
- * record stored; this says so plainly rather than as `expected rls`.
- */
-export function copyRowFinding(table: CatalogueTable, row: string): string | undefined {
-  if (table.qualified !== 'public.planned_steps') return undefined;
-  const stored = (JSON.parse(row) as { plan_record_id?: string | null }).plan_record_id;
-  return stored === undefined || stored === null
-    ? undefined
-    : `the copy re-sends a step with plan_record_id ${stored}; it must have none stored`;
-}
-
-/**
- * A whole row of the own business, re-sent as it stands. Unlike the bare
- * insert it satisfies every column constraint, so what refuses it from another
- * tenant is the tenancy check (or the trigger above), never a missing value.
- * A table inserted into by column (MP-14-10a) is re-sent in its granted columns,
- * unless `whole`: the owner putting a row back exactly.
- */
-export const copyStatement = (table: CatalogueTable, whole = false): string => {
-  const columns = whole ? '*' : (INSERT_COLUMNS[table.qualified]?.join(', ') ?? '*');
-  return `insert into ${table.qualified}${columns === '*' ? '' : ` (${columns})`}
-     select ${columns} from json_populate_record(null::${table.qualified}, $1::text::json)
-     returning 1`;
-};
-
-export async function ownRowJson(
-  admin: AdminConnection,
-  table: CatalogueTable,
-  business: string,
-): Promise<string | undefined> {
-  const rows = await admin.execute<{ j: string }>(
-    `select row_to_json(t)::text as j from ${table.qualified} t where business_id = $1
-       ${OWN_ROW_FILTERS[table.qualified] ?? ''} limit 1`,
-    [business],
-  );
-  return rows[0]?.j;
-}
+export { copyRowFinding, copyStatement, ownRowJson } from './restricted-calls-copy-rows.ts';
 
 /** Whether an answer meets the expectation `expectedOutcome` wrote. */
 export function meets(expected: string, outcome: Outcome): boolean {

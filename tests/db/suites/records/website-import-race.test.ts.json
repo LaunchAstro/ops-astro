@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Separate connections serialise a website copy behind the client's first answer; concurrent copies create one record and submission; concurrent businesses each install and retain their own website type."
+}

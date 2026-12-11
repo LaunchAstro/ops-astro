@@ -89,6 +89,8 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['client.list', {}],
   // #2703: the business's services name no row.
   ['service.list', {}],
+  // The business's client tags name no row.
+  ['client_tag.list', {}],
   ['client.create', { name: 'A made-up client made while bravo is watched' }],
   // The one record-create command (C41-A) names no row; a name of its own each run.
   [

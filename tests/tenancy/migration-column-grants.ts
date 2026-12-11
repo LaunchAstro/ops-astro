@@ -24,25 +24,9 @@ import {
   leadingVerb,
 } from '../../packages/core-records/src/tenancy/statements.ts';
 import { isWord, tokens, type Token } from './sql-tokens.ts';
+import { READ_BY_HAND, type ByHand } from './migration-column-grants-reviewed.ts';
 
 const COLUMN_PRIVILEGES = ['SELECT', 'INSERT', 'UPDATE', 'REFERENCES'] as const;
-
-/** What a migration read by hand may hold: format() with any placeholder, a literal backslash. */
-interface ByHand {
-  readonly anyFormat?: boolean;
-  readonly literalBackslash?: boolean;
-}
-
-/**
- * Migrations read by hand, none of which makes a column grant. Migrations never
- * change once on main (scripts/migrations-unchanged.mjs), so a version names fixed text.
- */
-const READ_BY_HAND: ReadonlyMap<string, ByHand> = new Map([
-  // format() with %s: revokes each identity role membership read from pg_auth_members.
-  ['20261004102910_identity_roles_hold_no_membership', { anyFormat: true }],
-  // E'\\': a check constraint refuses a backslash in a page address.
-  ['0094_conversation_page_scope', { literalBackslash: true }],
-]);
 
 /** Split at top-level commas, refusing an unbalanced parenthesis. */
 function commaSeparated(list: readonly Token[]): Token[][] {

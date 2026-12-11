@@ -63,6 +63,9 @@ function field(key: string, overrides: Partial<FieldDefinition> = {}): FieldDefi
     searchable: false,
     uniqueValue: false,
     origin: 'core',
+    kind: null,
+    position: null,
+    tracked: false,
     deactivatedAt: null,
     ...overrides,
   };

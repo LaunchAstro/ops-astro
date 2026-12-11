@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// These receipt proofs exercise the conservative path for other destinations.
+// Normal origin pushes have separate bounded-range and nightly-history proofs.
 // A commit this machine's gate has passed narrows a later first push only if
 // everything that commit reaches was really scanned, by the rules that judge
 // the later push. Each test passes a commit under a condition where part of its
@@ -30,7 +32,7 @@ const refused = (f, result, ref) => {
 
 test('a commit passed by its own weaker scanners does not cover its key for a push judged by stronger ones', (t) => {
   const f = firstPushFixture(t);
-  assert.equal(f.push('origin', 'main').status, 0);
+  assert.equal(f.push('mirror', 'main').status, 0);
 
   // A branch whose scanners predate (or loosen) a rule: they pass anything.
   f.git('checkout', '-q', '-b', 'older-rules');
@@ -44,7 +46,7 @@ test('a commit passed by its own weaker scanners does not cover its key for a pu
   f.git('checkout', '-q', '-b', 'current-rules');
   f.git('checkout', 'main', '--', 'scripts');
   f.commit('notes.txt', 'current rules\n', 'current rules');
-  refused(f, f.push('origin', 'current-rules'), 'current-rules');
+  refused(f, f.push('mirror', 'current-rules'), 'current-rules');
 });
 
 test('a commit pushed with the scanners overridden does not cover its key for a later real push', (t) => {
@@ -56,14 +58,14 @@ test('a commit pushed with the scanners overridden does not cover its key for a 
   assert.equal(overridden.status, 0, overridden.output);
 
   const tip = f.commit('notes.txt', 'later\n', 'later');
-  const result = f.push('origin', 'wip');
+  const result = f.push('mirror', 'wip');
   refused(f, result, 'wip');
   assert.deepEqual(scanned(result.output), [tip]);
 });
 
 test('a commit passed while a graft hid its parents does not cover them once the graft is gone', (t) => {
   const f = firstPushFixture(t);
-  assert.equal(f.push('origin', 'main').status, 0);
+  assert.equal(f.push('mirror', 'main').status, 0);
 
   f.git('checkout', '-q', '-b', 'grafted');
   f.commit('config.txt', `token = ${tokenShaped()}\n`, 'config');
@@ -75,7 +77,7 @@ test('a commit passed while a graft hid its parents does not cover them once the
   rmSync(join(f.repo, '.git/info/grafts'));
 
   f.commit('notes.txt', 'grafted\nlater\n', 'later');
-  refused(f, f.push('origin', 'grafted'), 'grafted');
+  refused(f, f.push('mirror', 'grafted'), 'grafted');
 });
 
 test('a failed baseline Git read falls back to full public history and refuses the old finding', (t) => {
@@ -109,7 +111,7 @@ test('a failed baseline Git read falls back to full public history and refuses t
     `#!/bin/sh\nPATH='${shim}':"$PATH"\nexport PATH\nexec '${actualNode}' "$@"\n`,
   );
   chmodSync(join(shim, 'node'), 0o755);
-  const result = f.push('origin', 'fresh', { env: { PATH: `${shim}:${process.env.PATH}` } });
+  const result = f.push('mirror', 'fresh', { env: { PATH: `${shim}:${process.env.PATH}` } });
   assert.equal(result.status, 1, result.output);
   assert.match(result.output, /branch state could not be read; scanning full history/u);
   assert.match(result.output, /inherited.txt \[private-pitch-url\]/u);
@@ -133,7 +135,7 @@ test('a clean branch carrying the earlier public scanner can still be pushed', (
   f.git('checkout', '-q', '-b', 'clean-older-branch');
   const tip = f.commit('fresh.txt', 'clean\n', 'clean change');
   installHook(f.repo);
-  const result = f.push('origin', 'clean-older-branch');
+  const result = f.push('mirror', 'clean-older-branch');
   assert.equal(result.status, 0, result.output);
   assert.equal(f.published('origin', 'clean-older-branch'), tip);
 });

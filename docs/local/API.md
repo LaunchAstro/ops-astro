@@ -1268,8 +1268,8 @@ authority.** A `reservationId` that is not a string is `COMMAND_BODY_INVALID`
 `person_id`, `created_at`, `updated_at`, `revision`, `source`, `author` and
 their camel-case spellings are all derived by the server, and the check is in
 `prepareCommand`, which every command goes through. The response never holds
-the attempted values. The audit event keeps them only for a command that is not
-`client-data`; a client-data command's event keeps the field names alone, as
+the attempted values. The audit event keeps them only for a `made-up-safe` command. Reads,
+client-data and invitation commands keep the field names alone, as
 `{ keys: [...] }`, since a value sent to it may be a client's own text.
 
 A text field value holding a NUL or an unpaired surrogate, and a json field
@@ -2005,7 +2005,7 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `task.set_category`                        | `setCategory` (`commands/tasks-category.ts`)                                              | served under a live delegation, on its own task (`serve`)                                                                                                                              |
 | `task.share_with_client`                   | `shareWithClient` (`commands/tasks-client-access.ts`)                                     | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `task.revoke_client_share`                 | `revokeClientShare` (`commands/tasks-client-access.ts`)                                   | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
-| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, under a live delegation for that client record; never a client                                                                  |
+| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, or a tag on that client (#2928), under a live delegation for that client record; never a client                                 |
 | `record.link`                              | `recordLink` (`commands/service-handlers.ts`)                                             | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.unlink`                            | `recordUnlink` (`commands/service-handlers.ts`)                                           | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.set_main_contact`                  | `recordSetMainContact` (`commands/contact-handlers.ts`)                                   | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
@@ -3246,8 +3246,8 @@ rather than a second copy, so `actor_id`, `business_id`, `revision`,
 exactly as they are on a write (D06). This used to be a silent drop with a `200`
 on top, which is the weaker answer the accepted ledger rules out. A client that
 believed it had set `actor_id` got a success and no correction, so the mistake
-lived in the client and the server looked fine. The attempted values go to
-the audit row's `attempted` column and never to the response.
+lived in the client and the server looked fine. The audit row's `attempted` column keeps only the sorted field names,
+never their values. No attempted value reaches the response either.
 
 **A read takes only its own identifier.** `task.read` takes `recordId`,
 `chat.messages` takes `conversationId`, `task.mentionable` takes `recordId`; `task.board` takes `board`, or `mode: "aggregate"`, with optional `person` and `client`; `task.todos` takes `person`, `client`, or both as an intersection;
@@ -4054,8 +4054,8 @@ linked from the client's record:
 serviceRecordId }`, the client record and the service, add the service to the
   client and remove it (the link is deleted; the service stays). A second add
   or removal answers `linked: false` or `removed: false` and writes nothing.
-  A link command names `contactRecordId` or `serviceRecordId`, never both or
-  neither (`FIELD_VALUE_INVALID`).
+  A link command names exactly one of `contactRecordId`, `serviceRecordId` and
+  `tagRecordId` (`FIELD_VALUE_INVALID`, all three named, otherwise).
 
 The grant (or an agent's delegation) is asked at the client first, as for a
 contact; then the service must be a live service record of this business, or
@@ -4072,6 +4072,43 @@ reach a client (as `client.list` reaches them: the whole business, or a live
 client) reads it; a caller holding none,
 or whose grants reach no client, is refused `SCOPE_NOT_GRANTED`, a client
 login is refused `NOT_FOUND`, and an agent never reads it.
+
+A client's tags (#2928) are records of the `client_tag` type linked from the
+client's record by `tag` links. They are their own list: task tags
+(`tag.create`, `tag.list`) are never offered or taken for a client, nor a
+client tag for a task.
+
+- `record.create` with `{ operationId, type: 'client_tag', clientRecordId,
+fields: { name } }` adds the business's tag of that name to the client,
+  making it first when the business has none of that name in any letter case.
+  It is asked at the client, as a contact is, and an agent's under its
+  delegation. The name is 1 to 40 characters, trimmed, on one line; anything
+  else is `FIELD_VALUE_INVALID` naming `fields`. It answers `{ recordId,
+clientRecordId, made, linked }`: the tag's id, whether the tag was made, and
+  whether the client did not carry it already. Two adds of one name at once
+  leave one tag. A business without the `agency` preset's client tag type
+  gets it with its first tag.
+- `record.link` and `record.unlink` with `{ operationId, recordId,
+tagRecordId }` add a tag the business has to the client and remove it (the
+  link is deleted; the tag stays). A second add or removal answers `linked:
+false` or `removed: false` and writes nothing.
+
+The grant (or an agent's delegation) is asked at the client first; then a
+named tag must be a live client tag of this business, or the write is
+`CLIENT_TAG_NOT_FOUND` 404 with nothing written: another business's tag, a
+task tag, a service, a person, a client and a made-up id alike. The client's
+archive and "no agent edits" switches are read under its lock before anything
+is written, so `CLIENT_ARCHIVED` and `CLIENT_NO_AGENT_EDITS` (an agent, by
+delegation or standing credential) make no tag. Each change is audited
+against the client. `record.get` of a client answers `tags`, `{ recordId,
+name }` by name.
+
+`client_tag.list` takes `{}` and answers `{ tags }`, the business's client
+tags as `{ recordId, name }` by name: the list a client's tag box offers as a
+teammate types, this business's alone. It is read as `service.list` is: a team
+member whose grants can reach a client reads it; a caller holding none is
+refused `SCOPE_NOT_GRANTED`, a client login `NOT_FOUND`, and an agent never
+reads it.
 
 ### A client's Xero contact (#2643)
 
@@ -4280,7 +4317,7 @@ submission, referenceCount }`: counts, never an answer.
   2, named by its fault alone. Running it on production is a switch-on step on
   Nathan's go, after the first-client gate.
 
-#### The space's other sections: the Scaling Roadmap and consent receipts
+#### The space's other sections: website, Scaling Roadmap and consent receipts
 
 A space may also carry the client's standalone Scaling Roadmap answers and the
 consent receipts the client's voice account recorded:
@@ -4366,6 +4403,59 @@ consents: { copied, already } }`: counts, never an answer or a receipt's
   `consentsAlready` and `skipped`. A skipped sections call counts toward the
   exit as a skipped space does.
 
+#### Website answers in the same sections call
+
+A space may also carry `website`. The CLI sends it with the space's other
+sections, after its brand voice answers and under the same continuation rule.
+A refused brand voice copy leaves the website section waiting with
+`BRAND_VOICE_NOT_COPIED`. The export format remains `ops-astro-voice-export-1`.
+
+```json
+{
+  "website": {
+    "version": "website-2026-11-30-v1",
+    "answers": { "q_website_code": { "main": "Draft answer", "followup": "", "note": "" } },
+    "submission": {
+      "submittedAt": "2026-12-01T03:04:05.000Z",
+      "answers": { "q_website_code": { "main": "Submitted answer", "followup": "", "note": "" } }
+    }
+  }
+}
+```
+
+Replace `q_website_code` with a question code from that released website
+form. `submission` is null when the source was never submitted. Its answer
+snapshot is separate from the current draft, so later edits do not rewrite
+what the client submitted. Either map may be empty, but both cannot be empty.
+Unknown keys, unrecognised versions, malformed answers and future or invalid
+submission dates are refused by field name. Every answer is checked against
+its complete map, independent of key order. These checks apply before any
+section writes, so a refused website section takes back the whole sections
+call. The copied snapshot need not meet today's submit readiness; a client's
+later normal submission still must.
+
+The client row stays locked through the copy. An existing website record is
+left untouched, even if the client cleared its answers. The counts-only
+applied detail adds `website: { answers, submission, reason }`, where `answers`
+is the number of draft answers copied and `submission` says whether the latest
+snapshot copied. `reason` is `copied`, `already_copied` or `already_answered`.
+An existing website does not stop fresh roadmap answers or consent receipts.
+A second apply copies nothing from the website and explains why, including a
+source with an empty draft and only a submitted snapshot.
+
+The CLI adds the same website detail per client and `websiteAnswers` and
+`websiteSubmissions` to its section totals when the file carries website data.
+A dry run gives the same planned counts and writes no client data. Every
+applied copy leaves the source file unchanged. Running this on production
+remains a separate operator switch-on step after the first-client gate.
+
+`questionnaire.get` with `form: "website_onboarding"` and `snapshots: true`
+reads the copied draft and the separate snapshot through the existing client
+permission. Its submission has `copiedFrom: "voice_app"`, `copiedAt` and the
+original `submittedAt`; a normal submission has null copy provenance. Website
+and brand voice submission lists remain separate. There is no new export
+command or permission.
+
 ### A client's login (C39-C)
 
 A teammate gives one contact of a client a login to that client's
@@ -4434,11 +4524,19 @@ voice one (`packages/core-records/src/voice/website-store.ts`).
   `questionnaire.get` lists its own submissions only.
 - `questionnaire.get` with `form: website_onboarding` answers `{ questionnaire:
 { clientId, form, version, archived, recordId, answers, shows, followups,
-progress, submissions } }`, `history` with `history: true`, naming a client's
-  own login's changes only, as for brand voice. `shows`
+progress, submissions, offers } }`, `history` with `history: true`, naming a
+  client's own login's changes only, as for brand voice. `shows`
   holds a fallback question only while its link question shows and holds no
   valid link; `progress` counts the shown questions and adds `missingLinks`,
-  the required link questions still unmet. Reading writes nothing.
+  the required link questions still unmet. `offers` are the prefill offers ("Use
+  this"), by question code: `{ code, value, text, from }`, worked out from that
+  client's own brand voice answers and earlier website answers only, never into
+  a question that holds an answer or was answered in the latest website
+  submission, and none for an archived client. `value` is `null` when nothing
+  can be filled: an address that will not split is only shown as written in
+  `text`, never filled. Reading writes nothing;
+  accepting an offer is an ordinary `questionnaire.answer` of its `value`. The
+  account's sign-in email is not offered.
 
 ### Ending a person's access (C58)
 
