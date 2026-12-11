@@ -56,6 +56,11 @@ const json = (body: unknown, status = 200): Response =>
 function server(answer: () => Response) {
   const urls: string[] = [];
   const fetch = ((url: string | URL) => {
+    // This operations stand-in supplies no business person:read grant.
+    if (String(url).endsWith('/team/list'))
+      return Promise.resolve(
+        json({ refused: true, code: 'SCOPE_NOT_GRANTED', names: ['person'], fixes: [] }, 403),
+      );
     // The frame's person menu (C23) asks who is signed in; not this screen's call.
     if (String(url).endsWith('/session/person'))
       return Promise.resolve(json({ ok: true, person: {} }));

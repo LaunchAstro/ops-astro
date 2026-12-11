@@ -107,7 +107,24 @@ const manages = (grants: readonly { readonly collection: string; readonly action
   grants.some((each) => each.collection === 'access' && each.action === 'manage');
 
 /** The frame's own reads, none of them this screen's call; undefined for any other URL. */
-function frameAnswer(at: string): Response | undefined {
+function frameAnswer(
+  at: string,
+  grants: readonly { readonly collection: string; readonly action: string }[],
+): Response | undefined {
+  if (at.endsWith('/team/list')) {
+    // Ada is this world's internal reader; access:manage grants no roster read.
+    const readsPeople = grants.some(
+      (grant) => grant.collection === 'person' && grant.action === 'read',
+    );
+    return readsPeople
+      ? json({
+          ok: true,
+          you: ADA.personId,
+          people: [{ personId: ADA.personId, name: ADA.name, availability: null }],
+        })
+      : refusal('SCOPE_NOT_GRANTED', 403);
+  }
+
   // The frame's person menu (C23) asks who is signed in, and the frame reads
   // the person's appearance (MP-2-11).
   if (at.endsWith('/session/person')) return json({ ok: true, person: {} });
@@ -138,7 +155,7 @@ export function server(
   const answers = manages(grants) ? reads : [refusal('SCOPE_NOT_GRANTED', 403)];
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
-    const frame = frameAnswer(at);
+    const frame = frameAnswer(at, grants);
     if (frame !== undefined) return Promise.resolve(frame);
     if (at.endsWith('/invitation/list')) {
       lists.push(at);
