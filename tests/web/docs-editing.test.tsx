@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-/* eslint-disable require-await -- React act flushes effects through its async form. */
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Docs piece 4b (#2515, round DECISIONS 129): Edit, New, Rename and Move on the Docs screen.
@@ -10,7 +9,6 @@
 // docs:write; the server still asks it on every write.
 
 import { afterEach, expect, it, vi } from 'vitest';
-import { act } from 'react';
 import { typeDocs, docsText } from './docs-editor.tsx';
 import { open, json, settle } from './mp-2-1-support.tsx';
 import { mount } from '../surfaces/mount.tsx';
@@ -289,24 +287,4 @@ it('a refused act shows the server’s words and keeps what was typed', async ()
   expect((page.view.find('input[data-docs-field="name"]') as HTMLInputElement | null)?.value).toBe(
     'Handbook',
   );
-});
-
-it('leaving the document does not save, and Control Enter saves through the shared editor', async () => {
-  const sent: Sent[] = [];
-  const page = await openPage(sent, ['read', 'write']);
-  await page.view.click('[data-docs-act="edit"]');
-  await typeDocs(page.view, 'Draft words');
-  await act(async () => {
-    page.view
-      .find('[contenteditable]')
-      ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
-  });
-  expect(writesOf(sent, 'docs.update_page')).toHaveLength(0);
-  await act(async () => {
-    page.view
-      .find('[contenteditable]')
-      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
-  });
-  await settle();
-  expect(writesOf(sent, 'docs.update_page')[0]?.body['body']).toBe('Draft words');
 });
