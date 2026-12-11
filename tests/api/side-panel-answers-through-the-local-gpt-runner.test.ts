@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // LA-1 end to end on the laptop, one command: `pnpm local-agent` starts the
-// runner and writes the API's settings; the API's own composition root reads
-// them (brokerSettings, startModelBroker) and the side panel's message is
-// answered by `codex exec` through custody and the runner. Here the binary is
+// runner and writes the API's settings. This test builds the broker with
+// brokerSettings and startModelBroker, then composes the API fixture around
+// it; it does not run server.ts. The side panel's message is answered by
+// `codex exec` through custody and the runner. Here the binary is
 // the fake and the database a fresh Postgres; nothing reaches a model.
 
 import { randomUUID } from 'node:crypto';

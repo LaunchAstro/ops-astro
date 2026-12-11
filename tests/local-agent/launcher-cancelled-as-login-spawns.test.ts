@@ -1,20 +1,28 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// Sol PRV-oa-1107-SC1: Ctrl-C in the moment between the login check's spawn
-// and its hold on cancel still stops the check. The launcher is held there by
-// the inspector, the way Sol's scenario holds it, and no product line changes.
+// Ctrl-C between a Codex spawn and its PID hold stops the new process group.
+// The inspector holds the real launcher at that boundary for login and exec.
 
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, expect, it } from 'vitest';
+import { readSettings } from '../../apps/local-agent/settings.ts';
 import { makeWorld, type World } from './world.ts';
 
 let world: World | undefined;
 const left: number[] = [];
+const connections: (() => void)[] = [];
 afterEach(() => {
+  for (const close of connections.splice(0)) close();
+  if (world !== undefined) {
+    for (const name of ['wrapper.pid', 'descendant.pid']) {
+      const pid = pidIn(join(world.codexHome, name));
+      if (pid !== null) left.push(pid);
+    }
+  }
   for (const pid of left.splice(0)) if (alive(pid)) process.kill(pid, 'SIGKILL');
   world?.remove();
   world = undefined;
@@ -34,12 +42,14 @@ const pidIn = (file: string): number | null =>
 
 const codexFile = resolve('apps/local-agent/codex.ts');
 
-/** The 0-based line codexLogin runs first once its spawn has returned. */
-function lineAfterLoginSpawn(): number {
+/** The first statement after the selected call spawns its child, before it holds the PID. */
+function lineAfterSpawn(mode: 'login' | 'exec'): number {
   const lines = readFileSync(codexFile, 'utf8').split('\n');
-  const start = lines.findIndex((l) => l.startsWith('export async function codexLogin('));
-  const at = lines.findIndex((l, i) => i > start && l.trim() === 'const parts: Buffer[] = [];');
-  if (start < 0 || at < 0) throw new Error('codexLogin no longer reads as this test expects');
+  const name = mode === 'login' ? 'codexLogin' : 'runCodex';
+  const start = lines.findIndex((l) => l.startsWith(`export async function ${name}(`));
+  const anchor = 'const parts: Buffer[] = [];';
+  const at = lines.findIndex((l, i) => i > start && l.trim() === anchor);
+  if (start < 0 || at < 0) throw new Error(`${mode} no longer reads as this test expects`);
   return at;
 }
 
@@ -93,14 +103,31 @@ function inspector(url: string): {
   };
 }
 
-it('Ctrl-C just after the login check spawns, before anything else runs, still stops its group', async () => {
-  world = makeWorld();
-  world.knobs({ login: 'wrapper' });
-  const launcher = spawn(
-    process.execPath,
-    ['--inspect-brk=127.0.0.1:0', 'apps/local-agent/stack.ts'],
-    { env: world.env, stdio: ['ignore', 'ignore', 'pipe'] },
+function launcherEntry(w: World, mode: 'login' | 'exec'): string[] {
+  if (mode === 'login') return ['apps/local-agent/stack.ts'];
+  const read = readSettings(
+    {
+      ...w.env,
+      OPS_LOCAL_AGENT_CODEX_BIN: resolve(import.meta.dirname, 'exec-wrapper.fixture.mjs'),
+    },
+    w.userHome,
   );
+  if (!read.ok) throw new Error(read.code);
+  const file = join(w.userHome, 'exec-launcher.mjs');
+  writeFileSync(
+    file,
+    `import { runCodex } from ${JSON.stringify(codexFile)};
+await runCodex(${JSON.stringify(read.settings)}, 'gpt-5', 'Hello');`,
+  );
+  return [file];
+}
+
+async function pausedLauncher(w: World, mode: 'login' | 'exec') {
+  const entry = launcherEntry(w, mode);
+  const launcher = spawn(process.execPath, ['--inspect-brk=127.0.0.1:0', ...entry], {
+    env: w.env,
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
   if (launcher.pid !== undefined) left.push(launcher.pid);
   const exited = once(launcher, 'exit');
   let said = '';
@@ -112,32 +139,44 @@ it('Ctrl-C just after the login check spawns, before anything else runs, still s
     });
   });
   const cdp = inspector(url);
+  connections.push(cdp.close);
   await cdp.ready;
   await cdp.send('Debugger.enable');
   await cdp.send('Debugger.setBreakpointByUrl', {
     url: pathToFileURL(codexFile).href,
-    lineNumber: lineAfterLoginSpawn(),
+    lineNumber: lineAfterSpawn(mode),
   });
   await cdp.send('Runtime.runIfWaitingForDebugger');
   // --inspect-brk stops on the first line; the next stop is the breakpoint.
   await cdp.paused();
   await cdp.send('Debugger.resume');
   await cdp.paused();
+  return { launcher, cdp, exited };
+}
 
-  const wrapperFile = join(world.codexHome, 'wrapper.pid');
-  const descendantFile = join(world.codexHome, 'descendant.pid');
-  await expect
-    .poll(() => pidIn(wrapperFile) !== null && pidIn(descendantFile) !== null, { timeout: 4_000 })
-    .toBe(true);
-  const pids = [pidIn(wrapperFile) ?? 0, pidIn(descendantFile) ?? 0];
-  left.push(...pids);
+it.each(['login', 'exec'] as const)(
+  'Ctrl-C just after the %s spawn still stops its group',
+  async (mode) => {
+    world = makeWorld();
+    world.knobs({ login: 'wrapper', execWrapper: 'wait' });
+    const { launcher, cdp, exited } = await pausedLauncher(world, mode);
 
-  // Ctrl-C while the launcher is held in that moment, then let it run on;
-  // a launcher on its way out waits for the inspector to go.
-  launcher.kill('SIGINT');
-  await Promise.race([cdp.send('Debugger.resume'), exited]);
-  cdp.close();
-  await exited;
-  // Well inside the ten-second deadline the launcher no longer runs to keep.
-  await expect.poll(() => pids.filter((pid) => alive(pid)), { timeout: 3_000 }).toStrictEqual([]);
-}, 20_000);
+    const wrapperFile = join(world.codexHome, 'wrapper.pid');
+    const descendantFile = join(world.codexHome, 'descendant.pid');
+    await expect
+      .poll(() => pidIn(wrapperFile) !== null && pidIn(descendantFile) !== null, { timeout: 4_000 })
+      .toBe(true);
+    const pids = [pidIn(wrapperFile) ?? 0, pidIn(descendantFile) ?? 0];
+    left.push(...pids);
+
+    // Ctrl-C while the launcher is held in that moment, then let it run on;
+    // a launcher on its way out waits for the inspector to go.
+    launcher.kill('SIGINT');
+    await Promise.race([cdp.send('Debugger.resume'), exited]);
+    cdp.close();
+    await exited;
+    // Well inside the ten-second deadline the launcher no longer runs to keep.
+    await expect.poll(() => pids.filter((pid) => alive(pid)), { timeout: 3_000 }).toStrictEqual([]);
+  },
+  20_000,
+);
