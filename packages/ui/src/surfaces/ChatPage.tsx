@@ -11,7 +11,11 @@ import { Toast } from './ChatDialog.tsx';
 
 export interface ChatPageProps extends ChatComposerProps {
   readonly conversationId: string;
-  readonly kind: 'direct' | 'group';
+  readonly kind: 'direct' | 'group' | 'channel';
+  readonly about?: string | null;
+  readonly startedBy?: string | null;
+  readonly createdAt?: string | null;
+  readonly onDescription?: (() => void) | null;
   readonly me: string;
   readonly messages: readonly TeamMessage[];
   readonly lastRead: string | null;
@@ -31,7 +35,13 @@ function ChatHeader(props: ChatPageProps): ReactElement {
     props.kind === 'direct' ? props.people.find((one) => one.personId !== props.me) : undefined;
   const title = (
     <span className="chead__name">
-      {props.kind === 'group' ? <Icon name="lock" /> : <ChatAvatar name={props.name} />}
+      {props.kind === 'direct' ? (
+        <ChatAvatar name={props.name} />
+      ) : props.kind === 'channel' ? (
+        '#'
+      ) : (
+        <Icon name="lock" />
+      )}
       {props.name}
       {person?.away === null || person?.away === undefined ? null : (
         <span className="chip chip--soft">Away</span>
@@ -72,17 +82,41 @@ function ChatIntro(props: ChatPageProps): ReactElement {
   return (
     <div className="intro">
       <div className={`intro__icon${props.kind === 'direct' ? ' intro__icon--round' : ''}`}>
-        {props.kind === 'group' ? <Icon name="lock" /> : props.name.slice(0, 1)}
+        {props.kind === 'group' ? (
+          <Icon name="lock" />
+        ) : props.kind === 'channel' ? (
+          '#'
+        ) : (
+          props.name.slice(0, 1)
+        )}
       </div>
       <h2 className="intro__name">
-        {props.kind === 'group' ? '#' : ''}
+        {props.kind === 'direct' ? '' : '#'}
         {props.name}
       </h2>
       <p className="intro__meta">
-        {props.kind === 'group'
-          ? `This is the very beginning of #${props.name}`
-          : 'Only the two of you can read them.'}
+        {props.kind === 'direct'
+          ? 'Only the two of you can read them.'
+          : `This is the very beginning of #${props.name}`}
       </p>
+      {props.kind === 'direct' ? null : (
+        <>
+          {props.about ? <p className="intro__about">{props.about}</p> : null}
+          {props.onDescription ? (
+            <Button variant="ghost" onClick={props.onDescription}>
+              Edit description
+            </Button>
+          ) : null}
+          {props.startedBy && props.createdAt ? (
+            <p className="intro__meta">
+              Started by {props.startedBy} on{' '}
+              {new Intl.DateTimeFormat('en-AU', { dateStyle: 'long' }).format(
+                new Date(props.createdAt),
+              )}
+            </p>
+          ) : null}
+        </>
+      )}
       {props.onPeople === null ? null : (
         <div className="intro__acts">
           <Button variant="ghost" icon="plus" onClick={props.onPeople}>
@@ -173,13 +207,13 @@ export function ChatPage(props: ChatPageProps): ReactElement {
         <ChatIntro {...props} />
         <ChatMessages
           {...props}
-          name={props.kind === 'group' ? `#${props.name}` : props.name}
+          name={props.kind === 'direct' ? props.name : `#${props.name}`}
           lastRead={unread}
           onCopy={copy}
         />
       </div>
       {props.canSend ? (
-        <ChatComposer {...props} name={props.kind === 'group' ? `#${props.name}` : props.name} />
+        <ChatComposer {...props} name={props.kind === 'direct' ? props.name : `#${props.name}`} />
       ) : (
         <p className="field__hint">You left this channel.</p>
       )}

@@ -81,7 +81,7 @@ import {
 import { invalid, isFieldMap } from '../commands/operands.ts';
 import { isKnownTimeZone, readLedger } from './ledger.ts';
 import { boardPage, readerBlockers, sharedRead, taskAt, withPaging } from './detail.ts';
-import { readChatConversations, readChatMessages } from './chat.ts';
+import { readChatChannels, readChatConversations, readChatMessages } from './chat.ts';
 
 // A row's shape, in its own file (line cap).
 export type {
@@ -904,6 +904,14 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
     authority: 'declared',
     outsiderNotFound: true,
     serve: async (tx, session) => await readChatConversations(tx, session),
+  },
+  'chat.channels': {
+    identifiers: [],
+    parse: NONE,
+    spine: false,
+    authority: 'declared',
+    outsiderNotFound: true,
+    serve: async (tx, session) => await readChatChannels(tx, session),
   },
   'chat.messages': {
     identifiers: ['conversationId'],

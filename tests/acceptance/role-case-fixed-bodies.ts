@@ -51,6 +51,7 @@ const EMPTY: readonly CommandName[] = [
   // The reader's own to-dos (MP-7-1): no operand.
   'task.todos',
   // The reader's own team conversations (C71-D): no operand.
+  'chat.channels',
   'chat.conversations',
   // Skill costing (MP-14-9): `finance:read`, no operand.
   'finance.skill_costs',

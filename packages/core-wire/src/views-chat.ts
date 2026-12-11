@@ -7,7 +7,10 @@
 /** One of the reader's conversations, with its unread derived from their own marker. */
 export interface ChatConversationView {
   readonly conversationId: string;
-  readonly kind: 'direct' | 'group';
+  readonly kind: 'direct' | 'group' | 'channel';
+  readonly about?: string | null;
+  readonly creatorId?: string | null;
+  readonly createdAt?: string | null;
   /** A group's name; null on a direct conversation, which is named by its other member. */
   readonly name: string | null;
   /** Every current member's person id, the reader included. */
@@ -34,6 +37,20 @@ export interface ChatConversationsResult {
   readonly conversations: readonly ChatConversationView[];
 }
 
+/** Discoverable metadata, without a channel's messages or member identities. */
+export interface ChatChannelView {
+  readonly conversationId: string;
+  readonly name: string;
+  readonly about: string | null;
+  readonly memberCount: number;
+  readonly joined: boolean;
+}
+
+export interface ChatChannelsResult {
+  readonly ok: true;
+  readonly channels: readonly ChatChannelView[];
+}
+
 /** One message: a comment on the one comment record, as its conversation's member reads it. */
 export interface ChatMessageView {
   readonly id: string;
@@ -55,6 +72,6 @@ export interface ChatMessagesResult {
 /** A team conversation an inbox item is about (C71): a group's name, null on a direct one. */
 export interface InboxConversation {
   readonly conversationId: string;
-  readonly kind: 'direct' | 'group';
+  readonly kind: 'direct' | 'group' | 'channel';
   readonly name: string | null;
 }
