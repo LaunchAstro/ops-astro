@@ -95,6 +95,23 @@ it('a draft already saving when captured is waited for without sending it again'
   await on.page.unmount();
 });
 
+it('capture sends only the mounted client draft when storage also holds other clients and businesses', async () => {
+  const on = await open();
+  draftStore(sessionStorage, 'alpha').put('client-b', 'name', value('Other client answer'));
+  draftStore(sessionStorage, 'bravo').put('client-a', 'name', value('Other business answer'));
+  const writes = takePendingWrites(on.client);
+  on.sessions.clear();
+  const running = Promise.all(
+    writes.map(async (write) => await write(new AbortController().signal)),
+  );
+  await act(async () => {});
+  expect(on.sent).toHaveLength(1);
+  expect(on.sent[0]).toMatchObject({ clientId: 'client-a', value: value('Held answer') });
+  on.finish();
+  await running;
+  await on.page.unmount();
+});
+
 it.each(['preview', 'became read-only', 'revoked'] as const)(
   'a held draft sends nothing when the questionnaire is %s',
   async (kind) => {
