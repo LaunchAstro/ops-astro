@@ -921,7 +921,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at every pre
   const catchUpTo = async (index: number): Promise<void> => {
     for (const migration of onDisk.slice(applied, index)) {
       // oxlint-disable-next-line no-await-in-loop
-      await applyMigrations(db.admin, [migration]);
+      await applyMigrations(db.admin, onDisk.slice(0, onDisk.indexOf(migration) + 1));
       // oxlint-disable-next-line no-await-in-loop
       if (migration.version.startsWith('0001')) await openBusinesses();
     }
@@ -961,7 +961,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at every pre
     await db.closeSessions();
     await catchUpTo(index);
     // oxlint-disable-next-line no-await-in-loop
-    const [proof] = await proveEachPrefix(db, [migration]);
+    const [proof] = await proveEachPrefix(db, [migration], onDisk.slice(0, index));
     callers = openCallers(db, { own: alpha, other: bravo });
     expect(proof?.version).toBe(migration.version);
     if (proof !== undefined && proof.findings.length > 0) expect(describePrefix(proof)).toBe('');

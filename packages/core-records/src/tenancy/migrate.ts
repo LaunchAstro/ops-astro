@@ -12,6 +12,8 @@
 //   commit at the end. A file and its ledger row therefore commit together, and
 //   a refusal or a failed statement anywhere leaves the database at the version
 //   it started at: a run cannot stop between two files.
+//   The check-only API-role migrations run again after the last pending file,
+//   inside that transaction, so later grants cannot commit unchecked.
 //   PostgreSQL runs DDL inside transactions, which is what makes this possible
 //   at all, and a file holding a statement it will not run inside one is
 //   refused before anything runs.
@@ -598,6 +600,61 @@ function sqlState(error: unknown): unknown {
   return (error as { readonly code?: unknown } | null | undefined)?.code;
 }
 
+/**
+ * Check-only migrations opt into replay by name. The public_revoke migration
+ * is deliberately outside this convention: it changes privileges.
+ */
+const REACH_CHECK = /_api_roles_.*check$/u;
+
+function reachChecks(
+  migrations: readonly Migration[],
+  ledger: ReadonlyMap<string, string> | undefined,
+): readonly Migration[] {
+  const checks = migrations.filter((migration) => REACH_CHECK.test(migration.version));
+  for (const version of ledger?.keys() ?? []) {
+    if (REACH_CHECK.test(version) && !checks.some((check) => check.version === version)) {
+      throw new Error(
+        `migrate: applied reach check ${version} is missing from the supplied migrations. Nothing was applied.`,
+      );
+    }
+  }
+  return checks;
+}
+
+/** The same statement backstops apply to a file's first run and its final check. */
+async function runStatements(
+  execute: AdminConnection['execute'],
+  migration: Migration,
+  opened: string,
+  startedAt: string,
+  after?: string,
+): Promise<void> {
+  for (const statement of migration.statements) {
+    try {
+      // oxlint-disable-next-line no-await-in-loop -- statements run in file order
+      await execute(statement);
+    } catch (cause) {
+      const where =
+        after === undefined
+          ? `${migration.version} failed on: ${statement.slice(0, 200)}`
+          : `reach check ${migration.version}, run again after ${after}, refused: ${cause instanceof Error ? cause.message : 'unknown failure'}`;
+      throw new Error(
+        `migrate: ${where}. Nothing was applied; the database is still ${startedAt}.`,
+        { cause },
+      );
+    }
+    // The server's word that this statement stayed inside the run's transaction.
+    // oxlint-disable-next-line no-await-in-loop -- check after each statement
+    if ((await transactionId(execute)) !== opened) {
+      throw new Error(
+        `migrate: ${migration.version} ended the run's transaction on: ` +
+          `${statement.slice(0, 200)}. The run stopped there. Work before it in this run ` +
+          `may be committed, so read ops.schema_migrations and the schema before running again.`,
+      );
+    }
+  }
+}
+
 /** One attempt: the ledger read, every check, and the one transaction. */
 async function applyOnce(
   admin: AdminConnection,
@@ -610,6 +667,7 @@ async function applyOnce(
   // Nothing pending is nothing to protect, so an up-to-date database with the
   // application running passes.
   if (pending.length === 0) return { applied: [], alreadyApplied };
+  const checks = reachChecks(migrations, ledger);
   const names = pending.map((migration) => migration.version);
   // The one transaction rolls a failure back to where the run started, which
   // is the ledger's last version, whatever list the caller passed.
@@ -641,33 +699,17 @@ async function applyOnce(
         for (const migration of pending) {
           // oxlint-disable-next-line no-await-in-loop
           await refuseIfBusy(execute, names, startedAt);
-          for (const statement of migration.statements) {
-            try {
-              // oxlint-disable-next-line no-await-in-loop
-              await execute(statement);
-            } catch (cause) {
-              throw new Error(
-                `migrate: ${migration.version} failed on: ${statement.slice(0, 200)}. Nothing was ` +
-                  `applied; the database is still ${startedAt}.`,
-                { cause },
-              );
-            }
-            // The tripwire. The guard and the backstop are readings; this is
-            // the server's word that the run's one transaction is still open.
-            // oxlint-disable-next-line no-await-in-loop
-            if ((await transactionId(execute)) !== opened) {
-              throw new Error(
-                `migrate: ${migration.version} ended the run's transaction on: ` +
-                  `${statement.slice(0, 200)}. The run stopped there. Work before it in this run ` +
-                  `may be committed, so read ops.schema_migrations and the schema before running again.`,
-              );
-            }
-          }
+          // oxlint-disable-next-line no-await-in-loop -- each file follows the last
+          await runStatements(execute, migration, opened, startedAt);
           // oxlint-disable-next-line no-await-in-loop
           await execute(`insert into ops.schema_migrations (version, checksum) values ($1, $2)`, [
             migration.version,
             migration.checksum,
           ]);
+        }
+        for (const check of checks) {
+          // oxlint-disable-next-line no-await-in-loop -- the final catalogue, in check order
+          await runStatements(execute, check, opened, startedAt, names.at(-1));
         }
         await refuseIfBusy(execute, names, startedAt);
       },
