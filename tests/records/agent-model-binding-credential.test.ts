@@ -20,17 +20,22 @@ async function providerOf(actorId: string) {
 describe.skipIf(serverUrl === undefined)(
   'a standing credential has its own provider identity',
   () => {
-    it('issue ignores forged provider fields, inherits no other identity binding and revocation closes the bound actor', async () => {
+    it('issue rejects forged provider fields, inherits no other identity binding and revocation closes the bound actor', async () => {
       await bindProvider('claude');
-      const issued = await as('/credential/issue', {
-        operationId: randomUUID(),
+      const body = {
         scope: [{ collection: 'record', action: 'write' }],
         expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
         purpose: 'Synthetic credential provider test',
+      };
+      const forged = await as('/credential/issue', {
+        ...body,
+        operationId: randomUUID(),
         provider: 'chatgpt',
         model: 'chatgpt',
         egressName: 'chatgpt',
       });
+      expect(forged.code).toBe('COMMAND_BODY_INVALID');
+      const issued = await as('/credential/issue', { ...body, operationId: randomUUID() });
       expect(outcome(issued)).toEqual({ status: 200, code: 'ok' });
       const detail = issued.body['detail'] as Record<string, unknown>;
       const actorId = String(detail['agentActorId']);
