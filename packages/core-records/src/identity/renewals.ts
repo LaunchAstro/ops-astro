@@ -18,6 +18,7 @@
 import { createHash } from 'node:crypto';
 import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
 import { holdEnding } from './ending-keys.ts';
+import { KEEP_IDLE_ENDS, sweep } from './renewal-endings.ts';
 import type { RenewalSealer } from './renewal-sealing.ts';
 import { END_PROVIDER_SESSIONS } from './sessions.ts';
 import { SESSION_IDLE_SECONDS } from './verified-subject.ts';
@@ -55,9 +56,6 @@ const MAX_REFRESH = 512;
 /** Whether the tokens fit the row, counted in bytes as their sealed columns are sized. */
 const fits = (access: string, refresh = ''): boolean =>
   Buffer.byteLength(access) <= MAX_ACCESS && Buffer.byteLength(refresh) <= MAX_REFRESH;
-
-/** How long a code step's kept token waits for the trade to adopt it. */
-const UNADOPTED_SECONDS = 60 * 60;
 
 /**
  * Take the session's renewal key and read its row, if there is one. Waits at
@@ -250,49 +248,17 @@ export async function recordInput(
  * token) and forget its row: the session's ending keys first, so a write's
  * last ask of it is waited for, then the row, then the ending. The sweep takes
  * the same keys before the same rows, so the two never wait on each other.
+ * An idle end is also kept as one (`ops.idle_ended_sessions`), so a renewal
+ * after the row is gone still tells it from every other ending.
  */
-export async function endRenewal(tx: TenantQuery, sessionId: string): Promise<void> {
+export async function endRenewal(tx: TenantQuery, sessionId: string, why?: 'idle'): Promise<void> {
   await holdEnding(tx, undefined, [sessionId]);
   await tx.query('delete from ops.session_renewals where session_id = $1::uuid', [sessionId]);
+  if (why === 'idle') await tx.query(KEEP_IDLE_ENDS, [[sessionId]]);
   await tx.query(END_PROVIDER_SESSIONS, [[sessionId]]);
 }
 
 /** Forget a row whose session ended elsewhere: its ending is already kept. */
 export async function forgetRenewal(tx: TenantQuery, sessionId: string): Promise<void> {
   await tx.query('delete from ops.session_renewals where session_id = $1::uuid', [sessionId]);
-}
-
-/**
- * Rows past their use, on each insert: an adopted session idle past the limit
- * is ended for good, and a code step's token no trade adopted within the hour
- * is dropped.
- */
-async function sweep(tx: TenantQuery): Promise<void> {
-  const idle = await tx.query<{ readonly session_id: string }>(
-    `select session_id::text from ops.session_renewals
-      where adopted and active_at + make_interval(secs => $1) <= clock_timestamp()
-      order by session_id`,
-    [SESSION_IDLE_SECONDS],
-  );
-  if (idle.length > 0) {
-    const ids = idle.map((row) => row.session_id);
-    // Each one's ending keys first; a row used again while they were awaited stays.
-    await holdEnding(tx, undefined, ids);
-    await tx.query(
-      `with idle as (
-         delete from ops.session_renewals
-          where session_id = any ($2::uuid[]) and adopted
-            and active_at + make_interval(secs => $1) <= clock_timestamp()
-          returning session_id)
-       insert into ops.ended_provider_sessions (session_id)
-       select session_id from idle order by session_id
-       on conflict (session_id) do nothing`,
-      [SESSION_IDLE_SECONDS, ids],
-    );
-  }
-  await tx.query(
-    `delete from ops.session_renewals
-      where not adopted and created_at + make_interval(secs => $1) <= clock_timestamp()`,
-    [UNADOPTED_SECONDS],
-  );
 }

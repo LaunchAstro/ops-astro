@@ -305,6 +305,17 @@ const ROWS_HEAD = [
     meaning: 'The verified token has expired; sign in again',
     source: 'L2 AUTHORITY.md',
   },
+  // A renewable browser session that ended after 8 hours with no input, as
+  // its renewal answers it (`ops.idle_ended_sessions`), so the page keeps the
+  // person's unsaved drafts at that ending alone. Only the renewal answers
+  // it, and only to a verified token of that very session; the door answers
+  // `AUTH_SESSION_EXPIRED` as for every other ending.
+  {
+    code: 'AUTH_SESSION_IDLE',
+    status: 401,
+    meaning: 'The renewable session ended after 8 hours with no input; sign in again',
+    source: 'renewable sign-in',
+  },
   // C59. A person with a verified second factor who presents a sign-in
   // without it is not yet signed in: 401, the door that asks for the code.
   // A money command asked of a sign-in older than the step-up window is signed

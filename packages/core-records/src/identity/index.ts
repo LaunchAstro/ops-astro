@@ -90,6 +90,7 @@ export {
   rotate,
   type Renewal,
 } from './renewals.ts';
+export { endedIdle, idleEnded } from './renewal-endings.ts';
 export {
   createRenewalSealer,
   renewalKeyFrom,

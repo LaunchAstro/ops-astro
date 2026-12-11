@@ -27,6 +27,10 @@
 // It takes no ending key, so no ending waits for it; a token it mints while an
 // ending commits is refused at every door, which asks the same session rule.
 //
+// **Which ending.** The idle end alone is refused `AUTH_SESSION_IDLE`, every
+// other ending `AUTH_SESSION_EXPIRED`, also once the row is gone
+// (`renewal-endings.ts`): the page keeps the person's drafts at the idle end.
+//
 // **No transaction across the provider.** The API's pool is one connection,
 // so the provider is asked between two transactions. The second keeps the
 // answer only when the row is as the first read it; when another tab's
@@ -45,8 +49,10 @@ import type { Context, Hono } from 'hono';
 import { setCookie } from 'hono/cookie';
 import {
   digestOf,
+  endedIdle,
   endRenewal,
   holdRenewal,
+  idleEnded,
   isBusinessId,
   NO_MEMBERSHIP_FIXES,
   recordInput,
@@ -171,13 +177,14 @@ async function renewIn(
 ): Promise<Renewed> {
   const sessionId = presented.sessionId ?? '';
   const held = await holdRenewal(tx, sessionId);
-  if (held?.adopted !== true || held.subjectDigest !== digestOf(presented.subject)) {
+  if (held === undefined) return await gone(tx, sessionId);
+  if (!held.adopted || held.subjectDigest !== digestOf(presented.subject)) {
     return { refused: expired() };
   }
-  // Idle 8 hours: ended for good, the provider not asked.
+  // Idle 8 hours: ended for good, as idle, the provider not asked.
   if (held.idle) {
-    await endRenewal(tx, sessionId);
-    return { refused: expired() };
+    await endRenewal(tx, sessionId, 'idle');
+    return { refused: idleEnded() };
   }
   const digest = digestOf(token);
   const previous = digest === held.previousDigest;
@@ -241,7 +248,8 @@ async function settleIn(
   minted: { readonly value: FactorSession; readonly fresh: VerifiedSubject } | undefined,
 ): Promise<Renewed> {
   const held = await holdRenewal(tx, read.sessionId);
-  if (held?.adopted !== true || held.subjectDigest !== read.subjectDigest) {
+  if (held === undefined) return await gone(tx, read.sessionId);
+  if (!held.adopted || held.subjectDigest !== read.subjectDigest) {
     return { refused: expired() };
   }
   if (held.refreshSealed !== read.refreshSealed || held.currentDigest !== read.currentDigest) {
@@ -278,9 +286,14 @@ async function answer(
   cookie?: string,
 ): Promise<Renewed> {
   const held = await holdRenewal(tx, sessionId);
-  if (held === undefined) return { refused: expired() };
+  if (held === undefined) return await gone(tx, sessionId);
   const current = cookie ?? sealer.open(held.accessSealed, sessionId, 'access');
   // A kept token that does not open is refused, never answered with a made-up time.
   if (current === undefined) return { refused: expired() };
   return { cookie, expiresAt: expiryOf(current), idleEndsAt: held.idleEndsAt };
+}
+
+/** A session whose row is gone: idle when an idle end ended it, else as any ending. */
+async function gone(tx: TenantQuery, sessionId: string): Promise<Renewed> {
+  return { refused: (await endedIdle(tx, sessionId)) ? idleEnded() : expired() };
 }
