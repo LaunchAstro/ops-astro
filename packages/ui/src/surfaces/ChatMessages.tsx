@@ -124,6 +124,8 @@ interface ChatMessagesProps {
   readonly onCopy: (messageId: string) => void;
   readonly onReact?: ReactToMessage | undefined;
   readonly reactionPending?: boolean;
+  readonly onReply?: ((id: string) => void) | undefined;
+  readonly replyCounts?: ReadonlyMap<string, number>;
 }
 
 function MessageActions({
@@ -142,6 +144,16 @@ function MessageActions({
           pending={props.reactionPending === true}
         />
       ) : null}
+      {props.onReply ? (
+        <button
+          type="button"
+          className="ibtn"
+          aria-label="Reply in thread"
+          onClick={() => props.onReply?.(message.id)}
+        >
+          ↩
+        </button>
+      ) : null}
       <IconButton icon="link" label="Copy link" onClick={() => props.onCopy(message.id)} />
       <button
         type="button"
@@ -155,6 +167,31 @@ function MessageActions({
         <Icon name="task" />
       </button>
     </div>
+  );
+}
+
+function ReplyCount({
+  props,
+  message,
+}: {
+  readonly props: ChatMessagesProps;
+  readonly message: TeamMessage;
+}) {
+  return (
+    <>
+      {props.onReply ? (
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          data-thread-root={message.id}
+          onClick={() => props.onReply?.(message.id)}
+        >
+          {(props.replyCounts?.get(message.id) ?? 0) === 0
+            ? 'Reply in thread'
+            : `${props.replyCounts?.get(message.id)} ${(props.replyCounts?.get(message.id) ?? 0) === 1 ? 'reply' : 'replies'}`}
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -193,6 +230,7 @@ function Message({
           onReact={props.onReact}
           pending={props.reactionPending === true}
         />
+        <ReplyCount props={props} message={message} />
       </div>
       <MessageActions props={props} message={message} />
     </article>

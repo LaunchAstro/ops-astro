@@ -116,13 +116,8 @@ export async function writeMessage(
   named: readonly string[],
   parentId?: unknown,
 ): Promise<HandlerOutcome> {
-  if (
-    parentId != null &&
-    (context.session.credentialScope !== undefined ||
-      !(await readableThreadRoot(tx, conversationId, context.session.personId, parentId)))
-  ) {
+  if (!(await parentAllowed(tx, context, conversationId, parentId)))
     return refused(refuseNotFound());
-  }
   const authorActorId = context.session.actorId;
   const mentioned = await readConversationMentions(
     tx,
@@ -151,10 +146,29 @@ export async function writeMessage(
     [tx.businessId, commentId],
   );
   const postedAt = posted[0]?.at;
-  const about = { taskId: conversationId, commentId, authorActorId, audience, postedAt };
+  const about = {
+    taskId: conversationId,
+    commentId,
+    authorActorId,
+    audience,
+    postedAt,
+  };
   await raiseMentions(tx, about, mentioned);
   await moveReadMarker(tx, conversationId, context.session.personId, 'now');
   return applied(conversationId, null, { conversationId, commentId });
+}
+
+async function parentAllowed(
+  tx: TenantQuery,
+  context: CommandContext,
+  conversationId: string,
+  parentId: unknown,
+): Promise<boolean> {
+  if (parentId === null || parentId === undefined) return true;
+  return (
+    context.session.credentialScope === undefined &&
+    (await readableThreadRoot(tx, conversationId, context.session.personId, parentId))
+  );
 }
 
 /** The conversation types, or the refusal a business without them is owed. */

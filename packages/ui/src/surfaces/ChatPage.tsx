@@ -8,9 +8,12 @@ import type { TeamMessage } from '../state/team.ts';
 import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
 import { ChatAvatar, ChatMessages, type ChatTask } from './ChatMessages.tsx';
 import type { ReactToMessage } from './ChatReactions.tsx';
+import { ChatThread, replyCounts, useThread } from './ChatThread.tsx';
 import { Toast } from './ChatDialog.tsx';
 
 export interface ChatPageProps extends ChatComposerProps {
+  readonly threadId?: string | null;
+  readonly onThread?: (id: string | null) => void;
   readonly conversationId: string;
   readonly kind: 'direct' | 'group' | 'channel';
   readonly about?: string | null;
@@ -187,39 +190,79 @@ function useCopy(copyLink: ChatPageProps['copyLink']) {
   return { notice, copy };
 }
 
-export function ChatPage(props: ChatPageProps): ReactElement {
+function MainComposer(props: ChatPageProps): ReactElement {
+  return props.canSend ? (
+    <ChatComposer
+      {...props}
+      waiting={{ ...props.waiting, unsent: props.waiting.unsent.filter((one) => !one.parentId) }}
+      name={props.kind === 'direct' ? props.name : `#${props.name}`}
+    />
+  ) : (
+    <p className="field__hint">You left this channel.</p>
+  );
+}
+
+function MainFeed({
+  props,
+  onReply,
+  onCopy,
+}: {
+  readonly props: ChatPageProps;
+  readonly onReply: (id: string) => void;
+  readonly onCopy: (id: string) => void;
+}) {
   const { feed, onScroll } = useFeed(props);
   const [unread] = useState(props.lastRead);
+  const roots = props.messages.filter((one) => !one.parentId);
+  return (
+    <div
+      className="feed"
+      ref={feed}
+      tabIndex={0}
+      role="region"
+      aria-label="Messages"
+      onClick={props.onRead}
+      onScroll={onScroll}
+    >
+      <ChatIntro {...props} />
+      <ChatMessages
+        {...props}
+        name={props.kind === 'direct' ? props.name : `#${props.name}`}
+        lastRead={unread}
+        messages={roots}
+        replyCounts={replyCounts(props.messages)}
+        onReply={onReply}
+        onCopy={onCopy}
+      />
+    </div>
+  );
+}
+
+export function ChatPage(props: ChatPageProps): ReactElement {
+  const thread = useThread(props);
   const { notice, copy } = useCopy(props.copyLink);
   return (
     <section
-      className="chat-page"
+      ref={thread.host}
+      className={`chat-page${thread.root === undefined ? '' : ' chat-page--thread'}`}
       aria-label={`Conversation: ${props.name}`}
       onFocusCapture={props.onRead}
     >
       <ChatHeader {...props} />
-      <div
-        className="feed"
-        ref={feed}
-        tabIndex={0}
-        role="region"
-        aria-label="Messages"
-        onClick={props.onRead}
-        onScroll={onScroll}
-      >
-        <ChatIntro {...props} />
-        <ChatMessages
-          {...props}
-          name={props.kind === 'direct' ? props.name : `#${props.name}`}
-          lastRead={unread}
-          onCopy={copy}
-        />
+      <div className="chat-body">
+        <div className="chat-main">
+          <MainFeed props={props} onReply={thread.open} onCopy={copy} />
+          <MainComposer {...props} />
+        </div>
+        {thread.root === undefined ? null : (
+          <ChatThread
+            props={props}
+            root={thread.root}
+            onClose={() => thread.open(null)}
+            onCopy={copy}
+          />
+        )}
       </div>
-      {props.canSend ? (
-        <ChatComposer {...props} name={props.kind === 'direct' ? props.name : `#${props.name}`} />
-      ) : (
-        <p className="field__hint">You left this channel.</p>
-      )}
       {notice === null ? null : <Toast>{notice}</Toast>}
     </section>
   );

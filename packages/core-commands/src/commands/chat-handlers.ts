@@ -41,14 +41,7 @@ export const CHAT_HANDLERS: {
     reactToMessage(tx, context, request.messageId, request.emoji, request.present),
   'chat.join': (tx, context, request) => joinChannel(tx, context, request.conversationId),
   'chat.send_group': (tx, context, request) =>
-    sendGroupMessage(
-      tx,
-      context,
-      request.conversationId,
-      request.body,
-      request.mentions,
-      request.parentId,
-    ),
+    sendGroupMessage(tx, context, request.conversationId, request.body, ...messageOptions(request)),
   'chat.rename_group': (tx, context, request) =>
     renameGroupConversation(tx, context, request.conversationId, request.name, request.about),
   'chat.change_members': (tx, context, request) =>

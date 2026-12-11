@@ -38,6 +38,7 @@
 import { standsOnShares } from '../identity/login-resolution.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import {
+  chatItemReadable,
   holdsAcrossBusiness,
   holdsOnTask,
   inConversation,
@@ -67,7 +68,7 @@ const SHARED: ReadonlySet<InboxReason> = new Set(['decision', 'incident']);
 
 /** A row's `inside`, membership since the item was raised, as `HELD` in read.ts asks it. */
 const INSIDE = `case when ${IS_CONVERSATION}
-  then ${inConversation('i.recipient_person_id', 'i.raised_at')} end`;
+  then ${inConversation('i.recipient_person_id', 'i.raised_at')} and ${chatItemReadable('i.recipient_person_id')} end`;
 
 type OpenRow = UnattendedItem & {
   readonly clientId: string | null;
@@ -122,7 +123,7 @@ export async function readUnattended(
        join public.records r
          on r.business_id = i.business_id and r.id = i.subject_record_id and r.deleted_at is null
       where i.business_id = $1 and i.work_state = 'open' and ${LIVE_DELETE_REQUEST}
-        and (case when ${IS_CONVERSATION} then ${inConversation('$2', 'i.raised_at')} else ${HELD} end)
+        and (case when ${IS_CONVERSATION} then ${inConversation('$2', 'i.raised_at')} and ${chatItemReadable('$2')} else ${HELD} end)
       order by i.raised_at, i.id`,
     [tx.businessId, viewerPersonId, INTERNAL_ROLE_KEYS],
   );
