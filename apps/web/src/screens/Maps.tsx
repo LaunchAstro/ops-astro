@@ -5,7 +5,7 @@
 import type { ReactElement } from 'react';
 import { Empty } from '@launchastro/ui';
 import type { MapListResult } from '../../../../packages/core-wire/src/index.ts';
-import { useRead } from '../data/use-read.ts';
+import { useBoardProjectionRead } from '../data/board-live.ts';
 import type { RollupFloor } from '../data/rollup-floor.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { pathTo } from '../routes.ts';
@@ -18,7 +18,7 @@ export function MapsScreen(props: {
   readonly rollup: RollupFloor;
 }): ReactElement {
   const { client, grantKey } = props;
-  const { state, reload } = useRead<MapListResult>({
+  const { state, reload } = useBoardProjectionRead<MapListResult>(client, {
     grantKey,
     run: () => client.read<MapListResult>('map.list', {}),
     deps: [client],

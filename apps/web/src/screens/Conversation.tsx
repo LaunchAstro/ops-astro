@@ -20,6 +20,7 @@ import type { ConversationReadResult } from '../../../../packages/core-wire/src/
 import type { OperationsClient } from '../operations/client.ts';
 import { tabRollupFloor } from '../data/rollup-floor.ts';
 import { useRead } from '../data/use-read.ts';
+import { hubOf } from '../data/live.ts';
 import { RecordState } from '../views/record-state.tsx';
 
 export interface ConversationScreenProps {
@@ -31,13 +32,18 @@ export interface ConversationScreenProps {
 export function ConversationScreen(props: ConversationScreenProps): ReactElement {
   const { client, conversationId } = props;
   const { state, reload } = useRead<ConversationReadResult>({
+    live: {
+      hub: hubOf(client),
+      floor: false,
+      topic: () => `agent-conversation:${props.conversationId}`,
+    },
     grantKey: props.grantKey,
     run: () => client.read<ConversationReadResult>('conversation.read', { conversationId }),
     deps: [conversationId],
     rollup: tabRollupFloor(),
   });
   return (
-    <RecordState state={state} subject="conversation" onRetry={reload}>
+    <RecordState state={state} subject="conversation" onRetry={reload} keep>
       {(value) => (
         <ConversationRecord
           title={value.conversation.title}

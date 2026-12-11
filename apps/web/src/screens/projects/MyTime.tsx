@@ -17,6 +17,8 @@ import { Button, Card } from '@launchastro/ui';
 import type { MyTimeEntry, TimeMineResult } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
+import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import { pathTo } from '../../routes.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import {
@@ -74,6 +76,8 @@ export function MyTime(props: MyTimeProps): ReactElement {
 function Week(props: MyTimeProps & { readonly start: Date }): ReactElement {
   const { client, grantKey, start } = props;
   const read = useRead<TimeMineResult>({
+    live: { hub: hubOf(client), floor: false, topic: () => 'account' },
+    rollup: tabRollupFloor(),
     grantKey,
     run: () => client.read<TimeMineResult>('time.mine', weekWindow(start)),
     isEmpty: (value) => value.entries.length === 0,

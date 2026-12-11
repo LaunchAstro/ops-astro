@@ -40,13 +40,17 @@ const ROLES: readonly { readonly value: InvitationRole; readonly label: string }
 
 const BLANK: Invitation = { name: '', email: '', role: 'member' };
 
-/** Does this session hold `access:<action>`? Not until the read says so. */
+/** Keep admitted controls mounted through a background read; refusal or outage withdraws them. */
 export const holdsAccess = (
   state: ReadState<CapabilitiesResult>,
   action: 'manage' | 'share',
-): boolean =>
-  state.outcome === 'ready' &&
-  state.value.grants.some((grant) => grant.collection === 'access' && grant.action === action);
+): boolean => {
+  const held =
+    state.outcome === 'loading' ? state.previous : state.outcome === 'ready' ? state.value : null;
+  return (
+    held?.grants.some((grant) => grant.collection === 'access' && grant.action === action) ?? false
+  );
+};
 
 /** The server's fixes, under the field its refusal names. */
 const errorOf = (refusal: WireRefusal | null, field: keyof Invitation): string | undefined =>

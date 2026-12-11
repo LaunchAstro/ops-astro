@@ -21,7 +21,7 @@
 // no group list and an empty conversation room. The strip and the reader's
 // own availability never wait on either.
 
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 import { Empty } from '../primitives/Absence.tsx';
 import {
   newestAt,
@@ -63,6 +63,8 @@ export interface TeamConversations {
   readonly onDiscard: (id: string) => void;
   /** The conversation the address asked for (a notification's door), opened first when present. */
   readonly asked?: Selected;
+  /** Tell the host which conversation needs a live subscription, including the initial one. */
+  readonly onSelect?: (selection: Selected) => void;
 }
 
 export interface TeamPanelProps {
@@ -241,6 +243,9 @@ function useSelection(
 export function TeamPanel(props: TeamPanelProps): ReactElement {
   const talk = props.conversations;
   const [selected, setSelected] = useSelection(talk, props.me);
+  useEffect(() => {
+    talk?.onSelect?.(selected);
+  }, [talk?.onSelect, selected]);
   const mine = props.people.find((person) => person.personId === props.me);
   const teammates = teammatesOf(props.people, props.me);
   const read = talk === null ? null : reader(talk, props.me);

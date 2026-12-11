@@ -12,6 +12,7 @@
 // conversation's kept choice comes with them, so a reopened tab shows the
 // model its next question goes to.
 
+import { useLiveRefresh } from '../data/live-refresh.ts';
 import { useEffect, useState } from 'react';
 import type { ConversationModelsResult } from '../../../../packages/core-wire/src/index.ts';
 import {
@@ -41,6 +42,16 @@ export function useModels(
   conversationId: string | null,
 ): { readonly models: readonly ModelChoice[]; readonly chosen: string | null } {
   const [held, setHeld] = useState<Held | null>(null);
+  const [liveVersion, setLiveVersion] = useState(0);
+  useLiveRefresh(
+    client,
+    conversationId ?? '',
+    conversationId === null ? 'account' : `agent-conversation:${conversationId}`,
+    () => {
+      setLiveVersion((n) => n + 1);
+    },
+  );
+
   useEffect(() => {
     let current = true;
     const load = async (): Promise<void> => {
@@ -68,7 +79,7 @@ export function useModels(
     return () => {
       current = false;
     };
-  }, [client, conversationId]);
+  }, [client, conversationId, liveVersion]);
   return held?.client === client && held.conversationId === conversationId
     ? held
     : { models: NONE, chosen: null };

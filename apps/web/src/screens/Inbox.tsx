@@ -31,6 +31,7 @@ import type {
   InboxReadResult,
 } from '../../../../packages/core-wire/src/index.ts';
 import type { CallResult, OperationsClient } from '../operations/client.ts';
+import { tabRollupFloor } from '../data/rollup-floor.ts';
 import { useRead } from '../data/use-read.ts';
 import { hubOf } from '../data/live.ts';
 import { BOARD } from '../data/board-live.ts';
@@ -99,7 +100,8 @@ function useInboxRead(client: OperationsClient, grantKey: string) {
     deps: [client],
     keep: 'inbox.read inbox.count',
     // A new notification and the owed count arrive on the board topic (C4).
-    live: { hub: hubOf(client), topic: () => BOARD },
+    rollup: tabRollupFloor(),
+    live: { hub: hubOf(client), floor: false, topic: () => BOARD },
   });
 }
 

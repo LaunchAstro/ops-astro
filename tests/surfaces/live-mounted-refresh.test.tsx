@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // SPDX-License-Identifier: AGPL-3.0-only
+import { ActivationHistory } from '../../apps/web/src/screens/settings/triggers-history.tsx';
 import { act, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { mount, settle } from './mount.tsx';
@@ -162,5 +163,49 @@ it('remote capability changes refresh both the frame and its answered-key consum
   });
   await settle();
   expect(view.text()).toBe('[[],[]]');
+  await view.unmount();
+});
+
+it('automation invalidation refreshes the loaded history window using fresh cursors', async () => {
+  const bus = signals();
+  const client = clientOf();
+  let revision = 0;
+  const reads: unknown[] = [];
+  vi.spyOn(client, 'read').mockImplementation((_name, body) => {
+    reads.push(body);
+    const cursor = 'cursor' in body ? body['cursor'] : undefined;
+    const old = cursor !== undefined;
+    return Promise.resolve({
+      ok: true,
+      value: {
+        entries: [
+          {
+            kind: 'change',
+            id: `${revision}:${old ? 'old' : 'new'}`,
+            at: '2026-12-01T00:00:00Z',
+            command: 'activation.change',
+            actorName: old ? `Earlier ${revision}` : `Recent ${revision}`,
+            actorKind: 'person',
+          },
+        ],
+        next: old ? null : `cursor-${revision}`,
+      },
+    });
+  });
+  const view = await mount(<ActivationHistory client={client} activationId="activation-one" />);
+  await settle();
+  await view.click('[data-control="history-older"]');
+  expect(view.text()).toContain('Earlier 0');
+  revision = 1;
+  await act(() => {
+    bus.emit('automation');
+  });
+  await settle();
+  expect(view.text()).toContain('Recent 1');
+  expect(view.text()).toContain('Earlier 1');
+  expect(reads.slice(-2)).toEqual([
+    { activationId: 'activation-one' },
+    { activationId: 'activation-one', cursor: 'cursor-1' },
+  ]);
   await view.unmount();
 });

@@ -36,7 +36,13 @@ async function refreshMaps(
 }
 
 async function registeredMaps(fetch: typeof globalThis.fetch): Promise<Mounted> {
-  const client = new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch });
+  const client = new OperationsClient({
+    origin: '',
+    businessKey: 'alpha',
+    signedIn: true,
+    fetch: (input, init) =>
+      String(input).includes('/live?') ? new Promise<Response>(() => {}) : fetch(input, init),
+  });
   return await mount(
     SCREENS['agency:maps']({
       client,

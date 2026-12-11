@@ -30,6 +30,7 @@ const refused = () =>
 function transport(answer: () => Promise<Response>) {
   const sent: Record<string, unknown>[] = [];
   const fetch: typeof globalThis.fetch = (url, init) => {
+    if (String(url).includes('/live?')) return new Promise<Response>(() => {});
     if (!String(url).endsWith('/task/read'))
       sent.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
     return answer();

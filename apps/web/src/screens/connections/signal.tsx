@@ -3,7 +3,7 @@
 // Connections & signal sections 006 to 008 (MP-14-8): grants, tripwires and
 // the night round, fleet material above the per-client region. One read,
 // `connection.signal`, draws all three, through `useRead` and `RecordState`
-// as the fleet above it is: keyed on the grant, re-read on the rollup floor,
+// as the fleet above it is: keyed on the grant, live with its retained rollup floor,
 // and a read that did not succeed draws none of the three.
 //
 // Nothing here acts (CS-14.14: doors, navigation and view state). The only
@@ -23,8 +23,9 @@ import type {
   TripwireView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import type { RollupFloor } from '../../data/rollup-floor.ts';
+import { tabRollupFloor, type RollupFloor } from '../../data/rollup-floor.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
 import { pathTo } from '../../routes.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { Agent, Ceiling, GrantsSection } from './signal-grants.tsx';
@@ -234,7 +235,8 @@ export function SignalSections(props: {
     grantKey: props.grantKey,
     run: () => client.read<ConnectionSignalResult>('connection.signal', {}),
     isEmpty,
-    ...(props.rollup === undefined ? {} : { rollup: props.rollup }),
+    rollup: props.rollup ?? tabRollupFloor(),
+    live: { hub: hubOf(client), floor: false, topic: () => 'connections' },
     deps: [],
   });
   useRedraw();

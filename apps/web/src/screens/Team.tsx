@@ -17,6 +17,8 @@ import { TeamPanel, type AvailabilityChange, type Teammate } from '@launchastro/
 import type { TeamListResult, TeamMemberView } from '../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../operations/client.ts';
 import { useRead } from '../data/use-read.ts';
+import { hubOf } from '../data/live.ts';
+import { tabRollupFloor } from '../data/rollup-floor.ts';
 import type { StorageLike } from '../session/storage-slot.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { describeRefusal } from '../records/submit.ts';
@@ -66,6 +68,8 @@ export function TeamScreen(props: {
 }): ReactElement {
   const { client } = props;
   const { state, reload } = useRead<TeamListResult>({
+    live: { hub: hubOf(client), floor: false, topic: () => 'people' },
+    rollup: tabRollupFloor(),
     grantKey: props.grantKey,
     run: () => client.read<TeamListResult>('team.list', {}),
     isEmpty: (value) => value.people.length === 0,
@@ -78,7 +82,7 @@ export function TeamScreen(props: {
 
   return (
     <div className="stack">
-      <RecordState state={state} subject="team" onRetry={reload}>
+      <RecordState state={state} subject="team" onRetry={reload} keep>
         {(value) => (
           <TeamPanel
             key={chat.settled ? 'talk' : 'strip'}

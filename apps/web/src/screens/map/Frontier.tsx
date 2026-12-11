@@ -13,7 +13,7 @@
 import type { ReactElement } from 'react';
 import type { MapFrontierResult, MapView } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { useRead } from '../../data/use-read.ts';
+import { useBoardProjectionRead } from '../../data/board-live.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { Section, ticketLink } from './ReadSections.tsx';
 import { TICKET_TYPES, passes, type Drafts, type Filters, type Line, type Send } from './model.ts';
@@ -25,7 +25,7 @@ export function FrontierView(props: {
   readonly filters: Filters;
 }): ReactElement {
   const { client, map } = props;
-  const { state, reload } = useRead<MapFrontierResult>({
+  const { state, reload } = useBoardProjectionRead<MapFrontierResult>(client, {
     grantKey: props.grantKey,
     run: () => client.read<MapFrontierResult>('map.frontier', { recordId: map.id }),
     deps: [map.id, map.revision],
