@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- the suite groups independent CSV boundary cases */
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -22,19 +23,51 @@ async function run(csv: string, flags: string[] = []) {
       OPS_ASTRO_BUSINESS: 'alpha',
       OPS_ASTRO_API_URL: 'http://127.0.0.1:8790',
     },
-    { out: (line) => out.push(line), err: (line) => err.push(line), stdin: async () => '' },
+    {
+      out: (line) => out.push(line),
+      err: (line) => err.push(line),
+      stdin: () => Promise.resolve(''),
+    },
   );
   return { code, out: out.join('\n'), err: err.join('\n') };
 }
 
 describe('the CSV file boundary', () => {
+  it('a duplicate name or external key is refused with both line numbers in dry run and apply', async () => {
+    const fetch = vi.fn(() =>
+      Promise.resolve(Response.json({ detail: { status: 'create', clientId: null } })),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const result = await run(
+      'name,external_key\nExample One,key-one\nExample Two,key-one\nExample One,key-three',
+    );
+    expect(result.code, result.err).toBe(1);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    const receipt = JSON.parse(result.out) as {
+      rows: { line: number; status: string; reason?: string }[];
+    };
+    expect(receipt.rows.slice(1)).toEqual([
+      expect.objectContaining({
+        line: 3,
+        status: 'refused',
+        reason: expect.stringContaining('line 2'),
+      }),
+      expect.objectContaining({
+        line: 4,
+        status: 'refused',
+        reason: expect.stringContaining('line 2'),
+      }),
+    ]);
+  });
   it('reads quoted commas, doubled quotes, BOM and newlines with physical line numbers and dry run by default', async () => {
     const sent: Record<string, unknown>[] = [];
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (_url: string, init: RequestInit) => {
+      vi.fn((_url: string, init: RequestInit) => {
         sent.push(JSON.parse(String(init.body)) as Record<string, unknown>);
-        return Response.json({ detail: { status: 'create', clientId: null, contactsCreated: 0 } });
+        return Promise.resolve(
+          Response.json({ detail: { status: 'create', clientId: null, contactsCreated: 0 } }),
+        );
       }),
     );
     const result = await run(
@@ -53,6 +86,14 @@ describe('the CSV file boundary', () => {
     expect(readFileSync(receipt.mappingFile, 'utf8')).not.toContain('Example "Person"');
   });
 
+  it('refuses conflicting body flags before sending a CSV', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const result = await run('name\nExample', ['--json', '{}']);
+    expect(result.code).toBe(2);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('refuses unknown or repeated headers and an unclosed quote before any request', async () => {
     const fetch = vi.fn();
     vi.stubGlobal('fetch', fetch);
@@ -66,9 +107,7 @@ describe('the CSV file boundary', () => {
   });
 
   it('a lost answer stops further writes and keeps the operation identity without echoing file contents', async () => {
-    const fetch = vi.fn(async () => {
-      throw new Error('example-private-bearer');
-    });
+    const fetch = vi.fn(() => Promise.reject(new Error('example-private-bearer')));
     vi.stubGlobal('fetch', fetch);
     const result = await run('name\nExample One\nExample Two', ['--apply']);
     expect(result.code, result.err).toBe(3);

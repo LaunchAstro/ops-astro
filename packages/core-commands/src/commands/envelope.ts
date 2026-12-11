@@ -80,6 +80,8 @@ import { leaseLapsed } from './lease-replay.ts';
 import { pickupReceiptBinding } from './pickup-receipt.ts';
 import { REVISION_FIXES, askedAtCommit, expectedRevisionOf, prepareCommand } from './prepare.ts';
 import { refuseNotThisClientsContact } from './contact-door.ts';
+import { importCommandRunner } from './client-import-runner.ts';
+import { clientImportTransaction } from './client-import-transaction.ts';
 
 const IDENTITY_FIXES: readonly string[] = [
   'Send an operation_id: 8 to 200 characters of letters, digits, dot, colon, dash or underscore.',
@@ -329,12 +331,12 @@ async function callOnce(
   entryPoint: EntryPoint,
   request: UncheckedRequest,
 ): Promise<CommandResult> {
-  const outcome = await withSession(
-    database,
-    businessId,
-    presented,
-    async (tx, session) => await runCommand(tx, session, entryPoint, request, presented),
-  );
+  const outcome = await withSession(database, businessId, presented, async (tx, session) => {
+    const run = async () => await runCommand(tx, session, entryPoint, request, presented);
+    return request.command === 'client.import'
+      ? await clientImportTransaction(tx, request, run)
+      : await run();
+  });
   // An unresolved login has no actor to attribute an audit event to, and
   // `audit_events.actor_id` is not null. The refusal is returned as it is; the
   // gap is recorded in the handback rather than papered over with a fabricated
@@ -816,7 +818,18 @@ async function work(
     await standsNow(tx, session, request, declaration, standing, prepared.asked);
   const outcome = await handleCommand(
     tx,
-    { ...prepared, standsNow: standsNowEarly },
+    {
+      ...prepared,
+      standsNow: standsNowEarly,
+      ...(declaration.name === 'client.import' && session.credentialScope === undefined
+        ? {
+            importCommand: importCommandRunner(
+              tx,
+              async (inner) => await runCommand(tx, session, entryPoint, inner, standing.presented),
+            ),
+          }
+        : {}),
+    },
     prepared.request,
   );
   return { outcome, asked: prepared.asked };

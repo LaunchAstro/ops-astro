@@ -121,6 +121,62 @@ to nothing, so they are safe to run before anyone has agreed to a sign-in.
 A refused step 4 prints one line of the command line's own (exit 1) and
 saves nothing. After an hour the bearer expires; run step 4 again.
 
+## Importing clients from CSV
+
+A person with business-wide `record:write` can import clients through the same
+operations API. An agent credential or a grant for one client cannot import.
+Use made-up clients on a local or staging installation first. Production use
+remains behind the first-client gate and the owner's go-ahead.
+
+```sh
+pnpm cli client.import --business alpha --file ./clients.csv
+pnpm cli client.import --business alpha --file ./clients.csv --apply
+```
+
+The first command is a dry run. It checks each row through the existing write
+commands, then rolls the transaction back, including its audit and operation
+rows. `--apply` commits one complete client at a time. A refused row leaves no
+partial client, contact, tag or service link; later rows still run. Accepted
+writes and refused apply attempts keep the normal audit evidence.
+
+Use UTF-8 CSV with a header. Only `name` is required. Optional columns are
+`lifecycle`, `industry`, `website`, `type`, `package`, `monthly_value`, `services`,
+`tags`, `main_contact_name`, `main_contact_email`, `main_contact_phone`,
+`main_contact_role`, `abn`, `legal_name`, `address`, `source` and `external_key`.
+Headers may use spaces instead of underscores. Quote cells containing commas,
+double quotes or newlines; double a quote within a quoted cell. Files are limited
+to 10 MB and 10,000 client rows.
+
+Services and tags use semicolon-separated names, up to 50 of each per row.
+Services must already exist in the business; missing client tags are created.
+A main contact needs a name. Field values use the same validation as editing a
+client or contact in the app. For example:
+
+```csv
+name,lifecycle,monthly_value,main_contact_name,main_contact_email,tags,external_key
+Example Studio,Lead,1500.50,Example Person,person@example.test,Example prospect,example-001
+```
+
+A re-run matches a non-empty external key first, within this business. Without
+a key it compares trimmed names without regard to case, plus the main contact's
+email when supplied. The stored spelling stays as entered. A match leaves the
+client and every database row unchanged; this command does not update existing
+clients. A new key cannot claim a name already taken. Repeated names or keys
+within the CSV are refused with both physical line numbers.
+
+The JSON receipt counts rows read, clients and contacts created, matches and
+refusals. It gives each row's start line and client id, or its refusal reason.
+A private mode-600 mapping file is created beside the input as
+`<csv>.ops-import-<random-id>.json` and updated after each answer. It contains
+ids and counts, without copying client or contact values. Keep it with the
+source file; neither belongs in the repository. The input file is never changed.
+
+A lost or invalid server answer stops further requests. That row is marked
+`unknown` with its operation id; later rows are `not_attempted`. Re-run the same
+file to match any client that committed before the answer was lost. Exit 1
+means rows were refused, 2 means file or usage trouble, 3 means no answer, and
+4 means the server did not confirm a valid result.
+
 ## Credential files
 
 The bearer file, its delegation file and a helper's beside it change only

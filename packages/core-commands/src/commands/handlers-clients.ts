@@ -19,11 +19,13 @@ import { submitQuestionnaire } from './questionnaire-submit.ts';
 import { upgradeQuestionnaire } from './questionnaire-upgrade.ts';
 import { clientLoginAct } from './client-login.ts';
 import { importQuestionnaire } from './questionnaire-import.ts';
+import { importClient } from './client-import.ts';
 
 export const CLIENT_HANDLERS: {
   readonly [
     K in
       | 'client.set_privacy'
+      | 'client.import'
       | 'client.bind_site'
       | 'client_tag.rename'
       | 'client_tag.delete'
@@ -43,6 +45,7 @@ export const CLIENT_HANDLERS: {
       | 'questionnaire.import'
   ]: Handler<K>;
 } = {
+  'client.import': importClient,
   'client.set_privacy': setClientPrivacy,
   'client.bind_site': bindClientSite,
   'client.archive': setClientArchived,
