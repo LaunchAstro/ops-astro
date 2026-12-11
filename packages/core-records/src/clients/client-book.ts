@@ -9,8 +9,8 @@ import type { TenantQuery } from '../tenancy/database.ts';
 import type { Subject } from '../authority/grants.ts';
 import { readableTaskCondition, readableTaskParams } from '../authority/readable-scope.ts';
 import { slotOf, TASK_SPINE } from '../tasks/spine.ts';
+import type { ClientRow } from './client-row.ts';
 import { REACH, REACHED_CLIENTS, reachParams } from './client-reach.ts';
-import type { ClientRow } from './clients.ts';
 
 const CLIENT = slotOf(TASK_SPINE, 'client');
 const STATE = slotOf(TASK_SPINE, 'state');

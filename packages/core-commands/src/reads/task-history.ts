@@ -14,7 +14,7 @@ import type { FieldChanges } from '../commands/outcome.ts';
 import { isArchiveMark } from '../commands/tasks-steps.ts';
 import type { CommandRefusal } from '../commands/refusal.ts';
 import type { Detail } from './detail.ts';
-import type { HistoryEntry, TaskDetail } from './requests.ts';
+import type { HistoryEntry, TaskDetail } from '../../../core-wire/src/index.ts';
 import type { RankPool } from './rank.ts';
 
 interface HistoryRow {
