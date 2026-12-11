@@ -528,6 +528,8 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
         const body = { leaseId: lease.leaseId, fence: lease.fence, changeRequestId: randomUUID() };
         return personCell(noah, name, body, 'SCOPE_NOT_GRANTED');
       }
+      case 'client.ai_permission':
+        return personCell(noah, name, { clientId: randomUUID() }, 'NOT_FOUND');
       default: {
         // `session.capabilities` included: contract 8.2 case 3 names every
         // endpoint, and the root's routing (ROOT-REVIEW-74d583c-ROUTING) says
