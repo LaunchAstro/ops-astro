@@ -103,7 +103,8 @@ export async function mailAuthorityNow(tx: TenantQuery, job: MailJob): Promise<b
          join public.login_provisions p on p.business_id = f.business_id and p.id = f.provision_id
          join public.invitations i on i.business_id = p.business_id and i.id = p.invitation_id
         where f.business_id = $1 and f.id = $2 and t.id = $3 and t.spent_at is null
-          and t.expires_at > clock_timestamp() and ${LIVE}`;
+          and t.expires_at > clock_timestamp() and t.link_generation = f.generation
+          and f.completed_at is null and ${LIVE}`;
   const [row] = await tx.query<{ address: string }>(query, [
     tx.businessId,
     job.source_id,

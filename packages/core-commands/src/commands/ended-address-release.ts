@@ -6,8 +6,7 @@
 // every other business, the team invitation's check), as the provider's user
 // for it does.
 //
-// The endings loop, which alone holds the provider's admin key on a hosted
-// install, does it in two steps, provider first, never inside a database
+// The key holder does it in two steps, provider first, never inside a database
 // transaction:
 //
 // 1. The provider's user under the login's subject is kept, banned, at an
@@ -84,10 +83,13 @@ export async function releaseEndedAddresses(
   database: Database,
   businessId: BusinessId,
   provider: LoginProvider,
-  options: { readonly lockWaitMs?: number } = {},
+  options: { readonly lockWaitMs?: number; readonly only?: readonly string[] } = {},
 ): Promise<SettleReport> {
   const lockWaitMs = options.lockWaitMs ?? ADDRESS_RELEASE_LOCK_WAIT_MS;
-  const owed = await database.withBusiness(businessId, async (tx) => await owedHere(tx));
+  const owed = await database.withBusiness(
+    businessId,
+    async (tx) => await owedHere(tx, options.only),
+  );
   let settled = 0;
   let faults = 0;
   for (const row of owed) {
@@ -106,16 +108,19 @@ export async function releaseEndedAddresses(
       faults += 1;
     }
   }
-  const left = await database.withBusiness(businessId, async (tx) => await owedHere(tx));
+  const left = await database.withBusiness(
+    businessId,
+    async (tx) => await owedHere(tx, options.only),
+  );
   return { attempted: owed.length, settled, owed: left.length, faults };
 }
 
-async function owedHere(tx: TenantQuery): Promise<readonly Owed[]> {
+async function owedHere(tx: TenantQuery, only?: readonly string[]): Promise<readonly Owed[]> {
   return await tx.query<Owed>(
     `select l.id as login_id, l.subject from public.logins l
-      where l.business_id = $1 and ${addressReleaseOwed('l')}
+      where l.business_id = $1 and ($2::uuid[] is null or l.id = any($2::uuid[])) and ${addressReleaseOwed('l')}
       order by l.id`,
-    [tx.businessId],
+    [tx.businessId, only === undefined ? null : [...only]],
   );
 }
 
