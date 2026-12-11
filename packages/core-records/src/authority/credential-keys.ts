@@ -34,7 +34,8 @@
 // relabels them.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { createHmac, hkdfSync, randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
+import { auditKeyed, valueKeyed } from './credential-mac.ts';
 import { existsSync, linkSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,12 +56,7 @@ export const CREDENTIAL_DOMAIN = 'ops-astro/delegation-credential/v1';
  */
 export const AGENT_CREDENTIAL_DOMAIN = 'ops-astro/agent-credential/v1';
 
-/**
- * The domain a sealed body's value is digested in (`secret.set`, C31), under a
- * subkey of its own: the stored digest of a short secret is then worth
- * nothing to a reader of the rows without a key the database does not hold.
- */
-export const SECRET_DIGEST_DOMAIN = 'ops-astro/secret-payload-digest/v1';
+export { SECRET_DIGEST_DOMAIN } from './credential-mac.ts';
 
 /** The environment names a deployment configures its keyring with. */
 export const ACTIVE_KEY_VARIABLE = 'DELEGATION_CREDENTIAL_KEY_ID';
@@ -91,6 +87,8 @@ export interface DelegationCredentialKeys {
   derive(keyId: string, identity: CredentialIdentity): string | undefined;
   /** A sealed body's canonical value, keyed under the active key for this business and actor. */
   valueMac(businessId: string, actorId: string, canonicalValue: string): string;
+  /** An audit fingerprint under its own subkey; never the operation register's digest. */
+  auditMac(businessId: string, actorId: string, command: string, digest: string): string;
   /**
    * Whether `matches` holds for the value's MAC under any key this process
    * holds: how a retry digested under an older, still-held key is recognised.
@@ -119,13 +117,6 @@ export function credentialEncoding(keyId: string, identity: CredentialIdentity):
   ]);
 }
 
-// The credential key itself never touches a caller's value: each value MAC
-// is taken under a subkey derived for that one use.
-const valueKeyed = (keyId: string, key: Buffer, encoded: readonly string[]): string => {
-  const subkey = Buffer.from(hkdfSync('sha256', key, Buffer.alloc(0), SECRET_DIGEST_DOMAIN, 32));
-  const text = JSON.stringify([SECRET_DIGEST_DOMAIN, keyId, ...encoded]);
-  return createHmac('sha256', subkey).update(text, 'utf8').digest('base64url');
-};
 const parts = (businessId: string, actorId: string, value: string): readonly string[] => [
   businessId.toLowerCase(),
   actorId.toLowerCase(),
@@ -151,6 +142,11 @@ export function credentialKeyring(
       const key = held.get(activeKeyId);
       if (key === undefined) throw new Error('credential keyring: the active key is not held');
       return valueKeyed(activeKeyId, key, parts(businessId, actorId, canonicalValue));
+    },
+    auditMac(businessId, actorId, command, digest) {
+      const key = held.get(activeKeyId);
+      if (key === undefined) throw new Error('credential keyring: the active key is not held');
+      return auditKeyed(activeKeyId, key, businessId, actorId, command, digest);
     },
     valueMacMatches(businessId, actorId, canonicalValue, matches) {
       const encoded = parts(businessId, actorId, canonicalValue);
@@ -262,6 +258,11 @@ export const LOCAL_KEY_FILE: string = join(
 );
 
 const handedOver = new AsyncLocalStorage<CredentialKeysDecision>();
+
+/** Only the composition root's keyring. Never reads settings or creates a local key. */
+export function handedCredentialKeys(): CredentialKeysDecision {
+  return handedOver.getStore() ?? { ok: false, problem: 'no handed keyring' };
+}
 
 /** Runs `run` with the keyring a composed app was handed (`runtime-config.ts`). */
 export function withCredentialKeys<T>(keys: CredentialKeysDecision, run: () => T): T {

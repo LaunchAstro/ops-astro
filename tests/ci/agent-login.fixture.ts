@@ -137,6 +137,7 @@ async function people(tx: TenantQuery, operatorSubject: string) {
   return { operator, owner, ownerActor: await insertActor(tx, owner) };
 }
 
+// oxlint-disable-next-line max-lines-per-function -- one provider and database fixture with explicit deployment key settings
 export async function makeWorld(
   serverUrl: string,
   handle: Handler = async () => await Promise.resolve([404, {}]),
@@ -161,6 +162,7 @@ export async function makeWorld(
     session_id: operatorSession,
   });
   const serviceKey = secret();
+  const auditKey = randomBytes(32).toString('base64url');
   const env = {
     PATH: process.env['PATH'] ?? '',
     STAGING_PROJECT_REF: STAGING,
@@ -169,6 +171,8 @@ export async function makeWorld(
     DATABASE_URL: reach.runtime,
     GOTRUE_URL: provider.url,
     SUPABASE_SERVICE_KEY: serviceKey,
+    DELEGATION_CREDENTIAL_KEY_ID: 'agent-login-test',
+    DELEGATION_CREDENTIAL_KEYS: `agent-login-test:${auditKey}`,
     OPS_ASTRO_TOKEN: token,
     OPS_ASTRO_BUSINESS: 'alpha',
     OPS_ASTRO_DEPLOYMENTS: records,
@@ -182,7 +186,7 @@ export async function makeWorld(
     );
     await server.close();
   };
-  const secrets = [...reach.logins.map((login) => login.password), serviceKey, token];
+  const secrets = [...reach.logins.map((login) => login.password), serviceKey, token, auditKey];
   const { operator: operatorPerson, owner: ownerPerson, ownerActor } = cast;
   const named = { operatorPerson, ownerPerson, ownerActor };
   return { db, provider, alpha, beta, operatorSession, env, secrets, close, ...named };

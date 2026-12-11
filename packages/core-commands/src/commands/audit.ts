@@ -7,7 +7,7 @@
 // visible to an operator while staying invisible to the prober: the caller
 // sees `NOT_FOUND`, the chain records `WRONG_BUSINESS`.
 //
-// Nothing here computes a hash. The position and the chain links are written
+// The position and the chain links are written
 // by the trigger inside the same statement, from one formula the verifier also
 // calls, because two copies of a hash formula produce a verifier that agrees
 // with the writer about a chain neither computes correctly.
@@ -15,8 +15,9 @@
 import { randomUUID } from 'node:crypto';
 import type { TenantQuery, RefusalCode } from '../../../core-records/src/index.ts';
 import type { Applied, FieldChanges } from './outcome.ts';
+import { auditPayloadDigest, type AuditOutcome } from './audit-digest.ts';
 
-export type AuditOutcome = 'applied' | 'refused' | 'replayed' | 'failed';
+export type { AuditOutcome } from './audit-digest.ts';
 
 /** What the insert names for a column the trigger is about to write anyway. */
 const PLACEHOLDER_HASH = '0'.repeat(64);
@@ -28,6 +29,7 @@ export interface AuditEvent {
   readonly outcome: AuditOutcome;
   readonly refusalCode?: RefusalCode | null;
   readonly subjectRecordId?: string | null;
+  /** The request fingerprint; the writer keys it before it enters the audit chain. */
   readonly payloadDigest: string;
   /** Only the keys a spoof attempt carried. Never the whole payload. */
   readonly attempted?: Readonly<Record<string, unknown>> | null;
@@ -177,7 +179,7 @@ export async function writeAuditEvent(
       event.outcome,
       event.refusalCode ?? null,
       event.subjectRecordId ?? null,
-      event.payloadDigest,
+      auditPayloadDigest(tx.businessId, event),
       event.attempted === undefined || event.attempted === null ? null : storable(event.attempted),
       event.seq ?? '1',
       event.prevHash ?? null,

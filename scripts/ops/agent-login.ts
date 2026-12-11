@@ -12,6 +12,10 @@ import { parseArgs } from 'node:util';
 import type { Context } from 'hono';
 import { createSupabaseVerifier, keySetUrlFor } from '../../apps/api/auth/supabase.ts';
 import { connect, connectAsAdmin } from '../../packages/core-records/src/index.ts';
+import {
+  parseCredentialKeys,
+  withCredentialKeys,
+} from '../../packages/core-records/src/authority/credential-keys.ts';
 import type { Act, Make, Run } from './agent-login-acting.ts';
 import { admission } from './agent-login-admission.ts';
 import { makeAct, type At } from './agent-login-phases.ts';
@@ -200,6 +204,18 @@ export async function runAgentLogin(
     if (!(error instanceof Refusal)) throw error;
     return { status: 1, lines: [`agent-login: refused: ${error.message}. Nothing was done.`] };
   }
+  const keys = parseCredentialKeys(
+    environment['DELEGATION_CREDENTIAL_KEY_ID'],
+    environment['DELEGATION_CREDENTIAL_KEYS'],
+  );
+  if (make.act !== 'stop' && !keys.ok) {
+    return {
+      status: 1,
+      lines: [
+        'agent-login: refused: DELEGATION_CREDENTIAL key settings required. Nothing was done.',
+      ],
+    };
+  }
   const env = reached(environment as Readonly<Record<string, string>>);
   const gate = await requireOperator(env);
   if (!gate.ok) return { status: 1, lines: [`agent-login: refused: ${gate.reason}`] };
@@ -208,7 +224,9 @@ export async function runAgentLogin(
   const { businessId } = gate.operator;
   const run: Run = { env, make, gate, businessId, admin, runtime, verify: verifierFor(env) };
   try {
-    return await act(run, readPassword, options.at ?? (async () => {}));
+    return await withCredentialKeys(keys, () =>
+      act(run, readPassword, options.at ?? (async () => {})),
+    );
   } catch (error) {
     return {
       status: 1,
