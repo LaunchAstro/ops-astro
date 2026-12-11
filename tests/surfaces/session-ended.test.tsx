@@ -95,6 +95,7 @@ const json = (body: unknown, status = 200): Response =>
 
 /** The frame's reads on every screen: C23's name, MP-2-11's appearance (none stored) and the keys held (#2579). */
 const FRAME: Readonly<Record<string, unknown>> = {
+  '/time/running': { ok: true, running: null },
   '/session/person': { ok: true, person: { name: 'Mia Hart' } },
   '/session/capabilities': { ok: true, grants: [] },
   '/preference/read': { ok: true, preferences: {} },

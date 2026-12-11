@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { useAnsweredKeys, mayOffer } from '../../data/held-keys.ts';
+import { TimerNotice } from './task-timer-notice.tsx';
 import { useRereadOn } from './reread-on.ts';
 import { timerCustody } from './task-timer-custody.ts';
 import type { StorageLike } from '../../session/storage-slot.ts';
@@ -17,12 +19,13 @@ import { TaskTimerSelection } from './task-timer-selection.tsx';
 import { Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { tabOwnerGeneration } from '../../session/token.ts';
-import { TaskTimer, type TimerState, type TimerTask } from './task-timer.ts';
+import { TaskTimer, type TimerTask } from './task-timer.ts';
 import { Elapsed, TimedTask, type TimerTaskDoor } from './task-timer-clock.tsx';
 
 export { Elapsed, type TimerTaskDoor } from './task-timer-clock.tsx';
 
 const Context = createContext<TaskTimer | null>(null);
+const CanWrite = createContext(true);
 export const useTaskTimer = (): TaskTimer | null => useContext(Context);
 
 export function TaskTimerProvider(props: {
@@ -30,8 +33,10 @@ export function TaskTimerProvider(props: {
   readonly grantKey: string;
   readonly storage?: StorageLike | null;
   readonly active?: boolean;
+  readonly recoverOnLoad?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
+  const canWrite = mayOffer(useAnsweredKeys(props.client), 'time:write');
   const tab = tabOwnerGeneration();
   const latest = useRef<object | null>(null);
   const owner = useMemo(() => ({ active: true }), [props.grantKey, tab]);
@@ -63,11 +68,27 @@ export function TaskTimerProvider(props: {
       owner.active = false;
     };
   }, [owner]);
+  useTimerDiscovery(timer, props.client, props.active, props.recoverOnLoad);
   return (
     <Context.Provider value={props.active === false ? null : timer}>
-      {props.children}
+      <CanWrite.Provider value={canWrite}>{props.children}</CanWrite.Provider>
     </Context.Provider>
   );
+}
+
+function useTimerDiscovery(
+  timer: TaskTimer,
+  client: OperationsClient,
+  active: boolean | undefined,
+  onLoad: boolean | undefined,
+): void {
+  const discovered = useRef<{ timer: TaskTimer; client: OperationsClient } | null>(null);
+  useEffect(() => {
+    if (onLoad !== true || active === false) return;
+    if (discovered.current?.timer === timer && discovered.current.client === client) return;
+    discovered.current = { timer, client: client };
+    void timer.recover();
+  }, [timer, client, active, onLoad]);
 }
 
 /** Standalone screens share the same owner too; App provides the lasting instance. */
@@ -102,7 +123,7 @@ export function timerFrame(
   children: ReactNode,
 ): ReactElement {
   return (
-    <TaskTimerProvider {...owner} active={active}>
+    <TaskTimerProvider {...owner} active={active} recoverOnLoad>
       <TaskTimerSelection.Provider value={select}>{children}</TaskTimerSelection.Provider>
     </TaskTimerProvider>
   );
@@ -154,8 +175,11 @@ export function TaskTimerButton(props: {
   readonly busy: boolean;
 }): ReactElement {
   const { timer, state } = useTimerState();
+  const canWrite = useContext(CanWrite);
   const running = state.binding?.task.id === props.task.id;
   const blocked = timer === null || state.attempt !== null || (state.binding !== null && !running);
+  if (running && (!canWrite || state.stopDenied === true))
+    return <span role="status">You no longer have permission to stop this timer.</span>;
   return (
     <button
       className="btn"
@@ -178,35 +202,32 @@ export function TaskTimerStrip(props: {
 }): ReactElement {
   const { timer, state } = useTimerState();
   const binding = state.binding;
+  const canWrite = useContext(CanWrite);
+  const cannotStop = binding !== null && (!canWrite || state.stopDenied === true);
   return (
     <div data-task-timer-strip>
-      <button
-        className="appbar__timer"
-        type="button"
-        data-timer
-        title={binding === null ? 'Select task to time' : undefined}
-        aria-label={binding === null ? 'Start timer: select a task' : undefined}
-        data-running={binding !== null}
-        disabled={timer === null || state.attempt !== null}
-        onClick={() => (binding === null ? props.onSelect() : timer?.stop())}
-      >
-        {binding === null ? (
-          <>
-            <Icon name="play" size="xs" />
-            Start timer
-          </>
-        ) : (
-          <>
-            <Icon name="stop" size="xs" />
-            Stop
-          </>
-        )}
-      </button>
+      {cannotStop ? (
+        <span role="status">You no longer have permission to stop this timer.</span>
+      ) : (
+        <button
+          className="appbar__timer"
+          type="button"
+          data-timer
+          title={binding === null ? 'Select task to time' : undefined}
+          aria-label={binding === null ? 'Start timer: select a task' : undefined}
+          data-running={binding !== null}
+          disabled={timer === null || state.attempt !== null}
+          onClick={() => (binding === null ? props.onSelect() : timer?.stop())}
+        >
+          <Icon name={binding === null ? 'play' : 'stop'} size="xs" />
+          {binding === null ? 'Start timer' : 'Stop'}
+        </button>
+      )}
       {binding === null ? null : <TimedTask task={binding.task} open={props.open} />}
       {binding?.running === null || binding === null ? null : (
         <Elapsed startedAt={binding.running.startedAt} />
       )}
-      {state.unavailable ? (
+      {state.unavailable && !cannotStop ? (
         <span role="status">
           {binding !== null && state.attempt === null
             ? 'Task time could not be refreshed. Stop still files your known timer.'
@@ -219,63 +240,7 @@ export function TaskTimerStrip(props: {
 }
 
 export function TaskTimerNotice(): ReactElement | null {
-  const { timer, state } = useTimerState();
-  const attempt = state.attempt;
-  if (attempt === null && state.durability !== 'memory-only') return null;
-  return (
-    <span role="status" data-task-timer-notice>
-      {state.durability === 'memory-only' ? (
-        <span data-timer-custody>
-          Timer recovery is only in this tab. Reload may show an older recovery.
-        </span>
-      ) : null}
-      {attempt === null || timer === null ? null : <TimerAttempt timer={timer} attempt={attempt} />}
-    </span>
-  );
-}
-
-const TIMER_WORDS = {
-  pending: 'Saving timer…',
-  unknown: 'Timer outcome unknown: ',
-  refused: 'Timer change refused: ',
-  abandoned: 'This change was let go, but this browser could not clear its saved copy yet.',
-} as const;
-
-/** A let-go attempt offers only clearing its saved copy; a refused unknown may be let go. */
-function TimerAttempt(props: {
-  readonly timer: TaskTimer;
-  readonly attempt: NonNullable<TimerState['attempt']>;
-}): ReactElement {
-  const { timer, attempt } = props;
-  const dismiss =
-    attempt.status === 'refused'
-      ? 'Dismiss refusal'
-      : attempt.status === 'abandoned'
-        ? 'Clear saved copy'
-        : attempt.status === 'unknown' && attempt.refusal
-          ? 'Stop waiting for this change'
-          : null;
-  return (
-    <>
-      {TIMER_WORDS[attempt.status]}
-      {attempt.status === 'unknown' || attempt.status === 'refused' ? attempt.because : null}
-      {attempt.status === 'unknown' || attempt.status === 'refused' ? (
-        <button
-          className="btn btn--secondary"
-          type="button"
-          data-task-timer-retry
-          onClick={() => timer.retry()}
-        >
-          Retry
-        </button>
-      ) : null}
-      {dismiss === null ? null : (
-        <button className="btn btn--secondary" type="button" onClick={() => timer.dismiss()}>
-          {dismiss}
-        </button>
-      )}
-    </>
-  );
+  return <TimerNotice {...useTimerState()} />;
 }
 
 /** Keep page inputs mounted only through a timer-triggered reread of the same task. */

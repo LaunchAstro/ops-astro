@@ -12,6 +12,7 @@ export const json = (value: unknown, status = 200) =>
   new Response(JSON.stringify(value), { status, headers: { 'content-type': 'application/json' } });
 export const refused = (code: string) => json({ refused: true, code, names: [], fixes: [] }, 403);
 export const READS = [
+  '/time/running',
   '/preference/read',
   '/client/list',
   '/person/list',
@@ -34,6 +35,7 @@ export interface RequestCopy {
 export type Loss = 'stored' | 'unreached' | 'none';
 
 const SHELL_READS = new Map<string, () => Response>([
+  ['/time/running', () => json({ ok: true, running: null })],
   ['/inbox/read', unavailable],
   ['/inbox/count', unavailable],
   ['/chat/conversations', unavailable],

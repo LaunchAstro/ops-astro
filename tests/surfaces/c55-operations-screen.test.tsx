@@ -80,6 +80,7 @@ const frameJson = (body: unknown): Response =>
 
 /** The frame's reads, answered empty; undefined for every other address. */
 const frameAnswer = (url: string): Response | undefined => {
+  if (url.endsWith('/time/running')) return frameJson({ ok: true, running: null });
   if (url.endsWith('/session/person')) return frameJson({ ok: true, person: {} });
   if (url.endsWith('/preference/read')) return frameJson({ ok: true, preferences: {} });
   if (url.endsWith('/inbox/count')) return frameJson({ ok: true, owed: 0 });
