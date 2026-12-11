@@ -18,6 +18,7 @@ import { launchChromium } from '../support/chromium.ts';
 import { madeUpSession, serveApp } from '../visual/app-pages.ts';
 import { load, openSide } from '../visual/capture.ts';
 import { answerMadeUp } from '../visual/made-up-api.ts';
+import { DOCS_READS } from '../visual/made-up-docs.ts';
 
 const MADE_UP_CAPABILITIES = { ok: true, personId: 'p-mia', businessKey: 'alpha' };
 const DOCS_GRANTS = [
@@ -123,3 +124,45 @@ it('Docs harness leg: the shared editor fits the page at desktop and mobile widt
     await page.close();
   });
 }, 600_000);
+
+it('typing and deleting a space keeps the cursor in its paragraph and undo restores only the edit', async () => {
+  const page = await open(1480, 'light');
+  try {
+    await page.route('**/api/b/alpha/docs/page', (route) =>
+      route.fulfill({
+        json: {
+          ...DOCS_READS['docs.page'],
+          document: { ...DOCS_READS['docs.page'].document, body: 'First\n\nSecond' },
+        },
+      }),
+    );
+    await page.locator('[data-page-id="p-first-week"]').click();
+    await page.locator('[data-docs-act="edit"]').click();
+    const editable = page.locator('[contenteditable="true"]');
+    await editable.waitFor();
+    await editable.focus();
+    await editable.evaluate((element) => {
+      const text = element.querySelector('p')?.firstChild;
+      if (text === null || text === undefined) throw new Error('Missing first paragraph.');
+      window.getSelection()?.collapse(text, 5);
+    });
+    await editable.press('Space');
+    await expect.poll(() => editable.locator('p').first().textContent()).toBe('First ');
+    await editable.press('Backspace');
+    const selection = () =>
+      editable.evaluate((element) => {
+        const caret = window.getSelection();
+        return {
+          firstParagraph: element.querySelector('p')?.contains(caret?.anchorNode ?? null),
+          offset: caret?.anchorOffset,
+        };
+      });
+    await expect.poll(selection).toEqual({ firstParagraph: true, offset: 5 });
+    expect(await editable.locator('p').allTextContents()).toEqual(['First', 'Second']);
+    await editable.press('ControlOrMeta+z');
+    expect(await editable.locator('p').allTextContents()).toEqual(['First', 'Second']);
+    await expect.poll(selection).toEqual({ firstParagraph: true, offset: 5 });
+  } finally {
+    await page.close();
+  }
+}, 60_000);

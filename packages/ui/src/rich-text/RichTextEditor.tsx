@@ -36,6 +36,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const pendingDoc = useRef<ReturnType<typeof parseEditorMarkdown> | null>(null);
   const epoch = useRef(0);
   const pasteRefusal = useRef<string | null>(null);
+  const lastDraft = useRef<string | null>(null);
   const actions = useRef({ save: (): void => {}, cancel: (): void => {} });
   const extensions = useMemo(() => richTextExtensions(props.placeholder, setError), []);
   const initial = useMemo(
@@ -57,7 +58,10 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     extensions,
     content: initial.toJSON(),
     onUpdate({ editor: changed }) {
-      latest.current.onChange?.(serialiseEditorDraft(changed.state.doc));
+      if (latest.current.onChange === undefined) return;
+      const markdown = serialiseEditorDraft(changed.state.doc);
+      lastDraft.current = markdown;
+      latest.current.onChange(markdown);
     },
     editable: !saving,
     immediatelyRender: true,
@@ -122,13 +126,16 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   }, []);
   useEffect(() => {
     if (editor === null || props.value === baseline.current.value) return;
+    // A host echo acknowledges unsaved typing, not a newly loaded document.
+    if (props.onChange !== undefined && props.value === lastDraft.current) return;
+    lastDraft.current = null;
     const pristine =
       editor.state.doc.eq(baseline.current.doc) ||
       (pendingDoc.current?.eq(editor.state.doc) ?? false);
     const doc = parseEditorMarkdown(editor.schema, props.value);
     baseline.current = { value: props.value, doc, epoch: ++epoch.current };
     if (pristine) editor.commands.setContent(doc.toJSON(), { emitUpdate: false });
-  }, [props.value, editor]);
+  }, [props.value, props.onChange, editor]);
   useEffect(() => {
     if (editor === null) return;
     // setOptions also works before EditorContent mounts during a lazy reveal.
