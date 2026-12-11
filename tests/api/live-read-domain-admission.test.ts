@@ -52,10 +52,16 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('live read domain ad
       `client:${world.clients[1]}`,
     ]);
     expect(scoped.status).toBe(200);
-    expect(listed(scoped.body)).toEqual([channel(world.alpha, 'client', world.clients[0])]);
+    expect(listed(scoped.body)).toEqual([
+      channel(world.alpha, 'client', world.clients[0]),
+      channel(world.alpha, 'person', world.pat.personId),
+    ]);
     expect(scoped.body['refused']).toEqual([`client:${world.clients[1]}`]);
     const book = await mint(handle, await as(world.member), ['clients']);
-    expect(listed(book.body)).toEqual([channel(world.alpha, 'clients')]);
+    expect(listed(book.body)).toEqual([
+      channel(world.alpha, 'clients'),
+      channel(world.alpha, 'person', world.member.personId),
+    ]);
   });
 
   it('a client login hears its own questionnaire and no internal or sibling topic', async () => {

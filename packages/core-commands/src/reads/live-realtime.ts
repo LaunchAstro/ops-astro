@@ -91,7 +91,7 @@ async function mapsAmong(tx: TenantQuery, ids: readonly string[]): Promise<reado
 }
 
 /**
- * The earliest expiry of the person's task-read and chat grants live when the
+ * The earliest expiry of the person's grants live when the
  * transaction began (`now()`), however many have expired since; revoked ones
  * aside. A delegated grant never outlives its parent (`effective.ts`), so its
  * own expiry is the bound.
@@ -102,7 +102,6 @@ async function earliestExpiry(tx: TenantQuery, personId: string): Promise<number
        from public.grants g
       where g.business_id = $1 and g.revoked_at is null
         and g.expires_at is not null and g.expires_at > now()
-        
         and ((g.subject_kind = 'person' and g.subject_id = $2)
              or (g.subject_kind = 'actor' and g.subject_id in (
                    select a.id from public.actors a
