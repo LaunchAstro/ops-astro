@@ -4,6 +4,8 @@
 import { type AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import { OCCURRENCE_ROLE, PART_GRANTS, PART_UPDATES } from './restricted-calls-cases.ts';
 
+import { MAIL_COLUMN_GRANTS } from './restricted-calls-mail.ts';
+
 const ARCHIVED = ['archived_at', 'archived_by_actor_id'];
 
 /** Column updates are allowed only from the migration that grants them. */
@@ -85,12 +87,7 @@ export function columnUpdatesAt(at?: string): readonly string[] {
     .toSorted();
 }
 
-/**
- * Every other column grant, from the migration that made it: the occurrence role reads a
- * task's revision for 0032's trigger and stamps the live change record for 0035's
- * (AW-01 J, 0097), the application writes the outbox's
- * four columns alone (S0-2, 0047), and the lookup reads a business's id and key (G2, 0046).
- */
+/** The non-table grants, named by role and the migration that first permits them. */
 const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: string }[] = [
   ...['business_id', 'id', 'revision'].map((column) => ({
     from: '0097',
@@ -187,17 +184,7 @@ const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: strin
     from: '20261114112200',
     line: `ops_astro_app ${act} ops.auth_hook_messages.message_digest`,
   })),
-  ...[
-    'lease_id',
-    'lease_until',
-    'next_pass_at',
-    'cursor_business',
-    'day_start',
-    'day_reserved',
-  ].map((column) => ({
-    from: '20261211021215',
-    line: `ops_astro_mail UPDATE ops.mail_control.${column}`,
-  })),
+  ...MAIL_COLUMN_GRANTS,
   ...PART_GRANTS,
 ];
 

@@ -41,14 +41,19 @@ import type { Broker } from './broker-types.ts';
 import { lapsed, readClocks, roomFor, type DeliverRefusal, type Reading } from './email-class.ts';
 import { isLoopbackMock } from './email-mock-custody.ts';
 import type { DeliveryPass, PassTiming } from './email-worker.ts';
-import { LIVE, OWED, recordAttempt, UNSENT } from './password-link-rows.ts';
+import {
+  LIVE,
+  OWED,
+  recordAttempt,
+  UNSENT,
+  PASSWORD_LINK_TOKENS_MOST,
+} from './password-link-rows.ts';
+export { PASSWORD_LINK_TOKENS_MOST } from './password-link-rows.ts';
+import { owedPasswordLinks } from './password-link-owed.ts';
 import { activeWorker } from './worker-standing.ts';
 
 /** Where the link lands: the password page, with the token in its fragment, never sent to a server. */
 export const PASSWORD_PATH = '/password/';
-
-/** How many tokens one link may be minted, each after a mail that provably never left. */
-export const PASSWORD_LINK_TOKENS_MOST = 5;
 
 /** A run of base64url as long as a token: evidence holding one may hold a live link. */
 const TOKEN_SHAPED = /[\w-]{43}/u;
@@ -249,28 +254,7 @@ export async function deliverOwedPasswordLinks(
   limit: number | null = null,
 ): Promise<DeliveryPass> {
   const first = typeof timing === 'function' ? await timing() : timing;
-  const owed = await database.withBusiness(businessId, async (tx) =>
-    (await activeWorker(tx, workerActorId))
-      ? (
-          await tx.query<{ readonly id: string }>(
-            `select f.id from public.first_password_links f
-              where f.business_id = $1 and ${LIVE} and ${OWED}
-                and ($5::text[] is null or exists (select 1 from public.login_provisions p
-                  join public.invitations i on i.business_id = p.business_id and i.id = p.invitation_id
-                  where p.business_id = f.business_id and p.id = f.provision_id
-                    and case when i.client_id is null then 'staff' else 'client' end = any($5)))
-              order by f.created_at, f.id limit $4`,
-            [
-              tx.businessId,
-              UNSENT,
-              PASSWORD_LINK_TOKENS_MOST,
-              limit,
-              first.mail.recipientClasses ?? null,
-            ],
-          )
-        ).map((row) => row.id)
-      : undefined,
-  );
+  const owed = await owedPasswordLinks(database, businessId, workerActorId, first.mail, limit);
   if (owed === undefined) return { ok: false, code: 'WORKER_REQUIRED' };
   let emails = 0;
   for (const linkId of owed) {
