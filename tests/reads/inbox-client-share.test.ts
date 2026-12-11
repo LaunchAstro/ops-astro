@@ -4,12 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { checkItem } from '../../packages/core-custody/src/broker-email.ts';
 import { readTaskTrace } from '../../packages/core-runtime/src/trace-read.ts';
 import { shareRecord } from '../../packages/core-records/src/authority/shares.ts';
-import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { taskAccess } from '../../packages/core-records/src/inbox/access.ts';
 import { raiseInboxItem, readInboxItems } from '../../packages/core-records/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
-import { enrol, grantTo } from '../commands/fixture.ts';
+import { grantTo } from '../commands/fixture.ts';
 import { clearingWorld, ok } from '../commands/inbox-clearing-world.ts';
 import {
   insertActor,
@@ -19,44 +18,14 @@ import {
   insertPerson,
 } from '../identity/fixture.ts';
 import { seenBy } from '../../packages/core-records/src/inbox/mentions.ts';
-import { tokenFor } from '../api/fixture.ts';
+import { clientInboxFixture } from './inbox-client-share-world.ts';
 
 // eslint-disable-next-line max-lines-per-function -- one database world and its boundary cases
 describe.skipIf(databaseUrlFromEnvironment() === undefined)('client inbox task shares', () => {
   const w = clearingWorld('inboxshares');
 
-  async function fixture(role = 'external', actorGrant = false) {
-    const client = randomUUID();
-    const reader = await enrol(w.fixture.db.app, w.fixture.business, 'Client inbox reader');
-    const task = await w.task('Unshared inbox marker', client);
-    const factId = randomUUID();
-    await w.fixture.db.admin.execute(
-      'update public.memberships set role_key = $2 where person_id = $1',
-      [reader.personId, role],
-    );
-    const item = await w.fixture.db.app.withBusiness(w.fixture.business, async (tx) => {
-      const granted = await issueGrant(tx, [], {
-        subject: {
-          kind: actorGrant ? 'actor' : 'person',
-          id: actorGrant ? reader.actorId : reader.personId,
-        },
-        collection: 'task',
-        action: 'read',
-        scope: { kind: 'party', id: client },
-        parentGrantId: null,
-        grantedByActorId: w.fixture.member.actorId,
-      });
-      expect(granted.ok).toBe(true);
-      await grantTo(tx, reader, 'read', undefined, false, 'operations');
-      return await raiseInboxItem(tx, {
-        recipientPersonId: reader.personId,
-        subjectRecordId: task.id,
-        reason: 'mention',
-        fact: { kind: 'record', id: factId },
-      });
-    });
-    return { reader, client, task, factId, item, token: await tokenFor(reader.presented.subject) };
-  }
+  const fixture = (role = 'external', actorGrant = false) =>
+    clientInboxFixture(w, role, actorGrant);
 
   async function access(f: Awaited<ReturnType<typeof fixture>>) {
     return await w.fixture.db.app.withBusiness(w.fixture.business, async (tx) => ({
