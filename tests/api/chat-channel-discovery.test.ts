@@ -41,8 +41,9 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect(before.text).not.toContain(g.chat.tess.personId);
       expect(before.text).not.toContain('message must not appear in discovery');
       await g.chat.harness.world.db.admin.execute(
-        'update public.records set deleted_at = clock_timestamp() where business_id = $1 and id = $2',
-        [g.chat.harness.world.alpha, conversationId],
+        `update public.records set deleted_at = clock_timestamp(),
+         deleted_by_actor_id = $3, trash_batch_id = $4 where business_id = $1 and id = $2`,
+        [g.chat.harness.world.alpha, conversationId, g.chat.tess.actorId, randomUUID()],
       );
       expect((await g.as(g.zed, 'chat.channels')).body['channels']).toEqual([]);
       expect((await g.as(g.zed, 'chat.join', { conversationId })).code).toBe('NOT_FOUND');
@@ -76,7 +77,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         async () => await g.as(g.chat.tess, 'chat.rename_group', { conversationId, name: target }),
         async () => {
           await world.db.admin.execute(
-            `update public.memberships set active = false
+            `update public.memberships set active = false, ended_at = clock_timestamp()
              where business_id = $1 and person_id = $2`,
             [world.alpha, g.chat.tess.personId],
           );

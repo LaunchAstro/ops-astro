@@ -23,6 +23,7 @@ const PINNED_IDENTIFIERS = {
   'agent.mine': [],
   'automation.history': ['activationId'],
   'automation.registry': [],
+  'chat.channels': [],
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
   'client.list': [],
@@ -244,6 +245,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'review.picture': unsent('pictureId', 'Send pictureId as the landed picture.'),
   'review.list': BODIES.map(() => null),
   // C71-D: a conversation is named by its id, which none of these bodies carries.
+  'chat.channels': BODIES.map(() => null),
   'chat.conversations': BODIES.map(() => null),
   'chat.messages': unsent('conversationId', 'Send conversationId as a conversation’s identifier.'),
   'invitation.list': BODIES.map(() => null),
