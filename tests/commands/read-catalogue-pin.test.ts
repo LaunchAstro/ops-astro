@@ -15,7 +15,6 @@ import { PINNED_OUTSIDER_NOT_FOUND, PINNED_SHAPE } from './read-catalogue-shape.
 const rows = Object.entries(READ_CATALOGUE) as [ReadName, (typeof READ_CATALOGUE)[ReadName]][];
 const READ_IDENTIFIERS = Object.fromEntries(rows.map(([name, row]) => [name, row.identifiers]));
 const OUTSIDER_NOT_FOUND = rows.filter(([, row]) => row.outsiderNotFound).map(([name]) => name);
-
 const PINNED_IDENTIFIERS = {
   'access.read': [],
   'agent.mine': [],
