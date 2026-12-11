@@ -58,6 +58,15 @@ const TRANSPORTS = new Map([
       'props.fetch(`${props.apiOrigin}${ENROL_API_PATH}`, {',
     ],
   ],
+  // Requests a recovery link while signed out. It reveals no account facts and grants no
+  // record authority; only the later mailed token can authorise a password change.
+  [
+    'screens/ForgotPassword.tsx',
+    [
+      'readonly fetch: typeof globalThis.fetch;',
+      'props.fetch(`${props.apiOrigin}/api/password/request`, {',
+    ],
+  ],
   // sets an invited login's first password, signed out, on its mailed link: the token is the
   // authority, no command, as an invitation's accept is
   [

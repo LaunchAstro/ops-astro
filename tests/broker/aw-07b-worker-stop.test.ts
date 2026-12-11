@@ -22,8 +22,9 @@ const targets = async (): Promise<{ businessId: string; workerActorId: string }[
     { businessId: 'second', workerActorId: 'worker' },
   ]);
 
-/** No pass here reaches a send, so the timing it reads is empty. */
-const timing = async (): Promise<EmailTiming> => await Promise.resolve({} as EmailTiming);
+/** Discovery reads sender freshness before opening its transaction; no pass reaches a send. */
+const timing = async (): Promise<EmailTiming> =>
+  await Promise.resolve({ mail: { sender: { checkedAt: performance.now() } } } as EmailTiming);
 
 /** A promise the test resolves by hand. */
 function barrier(): { readonly held: Promise<void>; readonly release: () => void } {
@@ -47,6 +48,7 @@ it('AW-07b delivery worker: stop waits for the pass already running and starts n
   const worker = startMailWorker(database, targets, timing, {
     atOnceMs: 10,
     dailyTickMs: 60_000,
+    invitationsMs: 60_000,
   });
   await expect.poll(() => entered, { timeout: 2_000 }).toEqual(['first']);
 

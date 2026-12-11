@@ -75,12 +75,20 @@ const SETTINGS = [
   // API-2: the function's instance ceiling, a number that divides the agent limits.
   'AGENT_QUOTA_INSTANCES',
   'ALERT_SCOPE_KEY',
+  // #2880: caller secret for recorded Edge login jobs, never a worker's identity.
+  'AUTH_ADMIN_SECRET',
+  // Held-elsewhere settings are read only to reject their presence in the function.
+  'BACKUP_RETENTION_URL',
+  'BACKUP_SOURCE_URL',
+  'BACKUP_STORE_URL',
   // C31: the custody broker's public key and its id; the function seals, never opens.
   'CUSTODY_KEY_ID',
   'CUSTODY_PUBLIC_KEY',
+  'DATABASE_ADMIN_URL',
   'DATABASE_LOOKUP_URL',
   // #2717: the sign-in login, in ops_astro_sign_in alone; it reads business ids, never a worker's.
   'DATABASE_SIGN_IN_URL',
+  'DATABASE_UPKEEP_URL',
   'DATABASE_URL',
   'DELEGATION_CREDENTIAL_KEYS',
   'DELEGATION_CREDENTIAL_KEY_ID',
@@ -98,31 +106,51 @@ const SETTINGS = [
   'OPS_ASTRO_CRASH_POINT',
   'OPS_ENVIRONMENT',
   // C55: the error sink's web address, never its DSN (ORCH49).
+  'OPS_ERROR_SINK_DSN',
   'OPS_ERROR_SINK_URL',
   // #2270: who is offered Hermes Agent, businessId:personId pairs; read to refuse it uncarried.
   'OPS_HERMES_PEOPLE',
-  // The API server's password-set switch, read only to refuse it: the function never holds the
-  // provider's service key, nor reads the file that names it.
+  // #2880: activates token spending and Edge dispatch; the provider key stays in the Edge Function.
   'PASSWORD_SET',
   'RECOVERY_BUSINESS_KEYS',
+  'RESTORE_KEY_FILE',
+  'RESTORE_STORE_URL',
   'SERVED_HOST',
   'SUPABASE_KEY_SET_URL',
   // S0-6: the provider's publishable key, public, for the page's sign-in.
   'SUPABASE_PUBLISHABLE_KEY',
+  'SUPABASE_SERVICE_KEY',
+  'SUPABASE_SERVICE_ROLE_KEY',
 ];
 
-it("G4: every route the API serves is a person's or an agent's command, or one of the named few", () => {
-  const { app } = composeApi({
-    database: connect(NOWHERE),
-    admin: connectAsAdmin(NOWHERE),
-    signIn: { issuer: ISSUER, keySetUrl: keySetUrlFor('', ISSUER) ?? '' },
-    keys: runtimeKeys(KEYRING),
-  });
-  const routes = [...new Set(app.routes.map((route) => `${route.method} ${route.path}`))];
-  expect(routes.filter((route) => COMMAND.test(route)).length).toBeGreaterThan(40);
-  expect(routes.filter((route) => !COMMAND.test(route)).toSorted()).toStrictEqual(OTHERS);
-  expect(workerShaped(routes)).toStrictEqual([]);
-});
+it.each([false, true])(
+  'G4: every route is a command or named entry, with password recovery mounted=%s',
+  (recovery) => {
+    const { app } = composeApi({
+      database: connect(NOWHERE),
+      admin: connectAsAdmin(NOWHERE),
+      signIn: { issuer: ISSUER, keySetUrl: keySetUrlFor('', ISSUER) ?? '' },
+      keys: runtimeKeys(KEYRING),
+      ...(recovery
+        ? {
+            passwordSet: {
+              businesses: async () => await Promise.resolve([]),
+              dispatchPassword: async () => await Promise.resolve('fault' as const),
+            },
+          }
+        : {}),
+    });
+    const routes = [...new Set(app.routes.map((route) => `${route.method} ${route.path}`))];
+    expect(routes.filter((route) => COMMAND.test(route)).length).toBeGreaterThan(40);
+    expect(routes.filter((route) => !COMMAND.test(route)).toSorted()).toStrictEqual(
+      [
+        ...OTHERS,
+        ...(recovery ? ['POST /api/password/request', 'POST /api/password/set'] : []),
+      ].toSorted(),
+    );
+    expect(workerShaped(routes)).toStrictEqual([]);
+  },
+);
 
 it('G4: of the routes named for a worker or a service, only the service.list command passes', () => {
   expect(

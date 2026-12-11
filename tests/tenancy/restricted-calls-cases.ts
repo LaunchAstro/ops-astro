@@ -101,6 +101,8 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   // 0042: an attempt and a seen stamp are observations, never rewritten (INB-1a).
   // 20261005144947 (C40B): a reset token is written once, then spent by its column grant alone.
   ['si', 'inbox_attention inbox_delivery_attempts password_reset_tokens'],
+  // #3207: a login's recovery request is coalesced and later handled by the mail worker.
+  ['siu', 'password_reset_requests'],
   ['siu', 'inbox_items'],
   // C39-T (20261005154858, 20261013053949): attempt, token and owed login, written once.
   ['si', 'enrolment_tokens invitation_delivery_attempts login_provisions'],

@@ -735,6 +735,11 @@ const UNREACHED: Readonly<Record<string, string>> = {
        (business_id, id, item_id, channel, state)
      select business_id, gen_random_uuid(), id, 'in_app', 'asked' from public.inbox_items
       where business_id = $1 order by id limit 1 returning 1`,
+  // #3207: seed a pending recovery request in both tenants so isolation is exercised on rows.
+  'public.password_reset_requests': `insert into public.password_reset_requests
+       (business_id, login_id, address)
+     select business_id, id, 'recovery@example.test'
+       from public.logins where business_id = $1 order by id limit 1 returning 1`,
   // C40B: nothing on the journey asks for a password reset, so one token for the
   // business's first login is written here.
   'public.password_reset_tokens': `insert into public.password_reset_tokens
