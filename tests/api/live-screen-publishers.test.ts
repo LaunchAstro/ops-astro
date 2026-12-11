@@ -108,18 +108,16 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('mounted screen publ
     );
   });
 
-  it('a client-specific standing mandate invalidates only that client and broad authorised readers', async () => {
+  it('a client-specific graduation class invalidates only that client and broad authorised readers', async () => {
     await db.admin.execute(
       `insert into public.graduation_classes (business_id,id,client_id,action_class,class_label,earned) values ($1,$2,$3,'email.send','Send','none')`,
       [alpha.id, randomUUID(), alpha.clients[0]],
     );
     expect(await topics()).toEqual(
-      ['connections', 'finance']
-        .flatMap((domain) => [
-          topicOf(alpha.id, domain),
-          topicOf(alpha.id, domain, alpha.clients[0]),
-        ])
-        .toSorted(),
+      [
+        topicOf(alpha.id, 'connections'),
+        topicOf(alpha.id, 'connections', alpha.clients[0]),
+      ].toSorted(),
     );
     expect((await topics()).join(' ')).not.toContain(alpha.clients[1]);
   });
