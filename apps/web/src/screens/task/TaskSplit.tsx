@@ -12,13 +12,7 @@ import { EdgeGrip } from '../../../../../packages/ui/src/surfaces/EdgeGrip.tsx';
 import type { Layout, LayoutStore } from '../../shell/layout-store.ts';
 import './task-split.css';
 
-export function TaskSplit(props: {
-  readonly task: ReactNode;
-  readonly chat: ReactNode;
-  readonly binned: boolean;
-  readonly store?: LayoutStore | undefined;
-}): ReactElement {
-  const [viewport, setViewport] = useState(() => window.innerWidth);
+function useChromeHeight() {
   const root = useRef<HTMLDivElement>(null);
   const [chromeHeight, setChromeHeight] = useState(0);
   useLayoutEffect(() => {
@@ -31,6 +25,11 @@ export function TaskSplit(props: {
     observer.observe(chrome);
     return () => observer.disconnect();
   }, []);
+  return { root, chromeHeight };
+}
+
+function useSplitWidth(store: LayoutStore | undefined) {
+  const [viewport, setViewport] = useState(() => window.innerWidth);
   const [held, setMoving] = useState<{ of: Layout | undefined; width: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
@@ -40,16 +39,29 @@ export function TaskSplit(props: {
   }, []);
   const max = Math.max(300, Math.floor(viewport * 0.6));
   const reset = Math.max(300, Math.round(viewport * 0.3));
-  const saved = props.store?.layout['task.chatWidth'];
-  const moving = held?.of === props.store?.layout ? held?.width : undefined;
+  const saved = store?.layout['task.chatWidth'];
+  const moving = held?.of === store?.layout ? held?.width : undefined;
   const width = Math.min(
     max,
     Math.max(300, moving ?? (typeof saved === 'number' && Number.isFinite(saved) ? saved : reset)),
   );
   const commit = (next: number): void => {
-    setMoving(props.store === undefined ? { of: undefined, width: next } : null);
-    props.store?.save('task.chatWidth', next);
+    setMoving(store === undefined ? { of: undefined, width: next } : null);
+    store?.save('task.chatWidth', next);
   };
+  return { width, max, reset, commit, setMoving, dragging, setDragging };
+}
+
+export function TaskSplit(props: {
+  readonly task: ReactNode;
+  readonly chat: ReactNode;
+  readonly binned: boolean;
+  readonly store?: LayoutStore | undefined;
+}): ReactElement {
+  const { root, chromeHeight } = useChromeHeight();
+  const { width, max, reset, commit, setMoving, dragging, setDragging } = useSplitWidth(
+    props.store,
+  );
   return (
     <div
       ref={root}

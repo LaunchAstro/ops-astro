@@ -10,6 +10,15 @@ export interface DeletedTaskReceipt {
   readonly until: number;
 }
 
+function useUndo(until: number, absent: boolean): boolean {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setNow(Date.now()), Math.max(0, until - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [until]);
+  return !absent && now < until;
+}
+
 /** The batch receipt survives a NOT_FOUND read, without retaining the deleted task. */
 export function BinReceipt(props: {
   readonly client: OperationsClient;
@@ -17,17 +26,9 @@ export function BinReceipt(props: {
   readonly absent?: boolean;
   readonly onRestored: () => void;
 }): ReactElement {
-  const [now, setNow] = useState(Date.now);
   const command = useCommand();
   const held = useHeldOperations();
-  useEffect(() => {
-    const timer = window.setTimeout(
-      () => setNow(Date.now()),
-      Math.max(0, props.bin.until - Date.now()),
-    );
-    return () => window.clearTimeout(timer);
-  }, [props.bin.until]);
-  const undo = !props.absent && now < props.bin.until;
+  const undo = useUndo(props.bin.until, props.absent === true);
   const restore = (): void => {
     if (command.locked) return;
     const body = { batchId: props.bin.batchId };

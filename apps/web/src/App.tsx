@@ -29,9 +29,10 @@ import { StepUpProviders } from './records/step-up-providers.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 import { endThenSignOut } from './sign-out.ts';
 import { takePendingWrites } from './session/pending-writes.ts';
-import { PagePresenceProvider, StripPresence } from './views/presence.tsx';
-import { PageFreshnessProvider, StripFreshness } from './views/freshness.tsx';
+import { PagePresenceProvider } from './views/presence.tsx';
+import { PageFreshnessProvider } from './views/freshness.tsx';
 import { AssistantView } from './views/assistant.tsx';
+import { FrameMeta } from './app-meta.tsx';
 import type { AppProps } from './app-props.ts';
 
 export function App(props: AppProps): ReactElement {
@@ -159,14 +160,13 @@ export function App(props: AppProps): ReactElement {
     props.navigate(address);
   };
 
-  const [taskPanel, openPanel] = [taskDock.host, docked.dock.open];
   const screen = {
     client,
     grantKey,
     storage: props.storage,
     navigate,
-    taskPanel,
-    openPanel,
+    taskPanel: taskDock.host,
+    openPanel: docked.dock.open,
     layoutStore: docked.store,
     dockHistory: docked.dock.history,
   };
@@ -264,16 +264,7 @@ export function App(props: AppProps): ReactElement {
                 tabs={tabs}
                 nav={{ open: navOpen, onToggle: setNavOpen }}
                 onNavigate={navigate}
-                meta={
-                  <>
-                    <StripFreshness
-                      fallback={
-                        offlineSince === null ? null : { state: 'offline', lastRead: offlineSince }
-                      }
-                    />
-                    {session === null ? null : <StripPresence />}
-                  </>
-                }
+                meta={<FrameMeta offlineSince={offlineSince} signedIn={session !== null} />}
                 title={title}
                 {...shellDock(docked, dockScreen, agent)}
               >

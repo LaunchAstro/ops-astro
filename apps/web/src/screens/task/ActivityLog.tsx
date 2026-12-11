@@ -70,75 +70,20 @@ export function ActivityLog(props: {
   const rows = rowsOf(props.task, useSignedInName()).filter(
     (row) => !work || row.comment === undefined,
   );
-  const days = new Map<string, Row[]>();
-  for (const row of rows) {
-    const day = todayOn(new Date(row.at));
-    const group = days.get(day) ?? [];
-    group.push(row);
-    days.set(day, group);
-  }
-  const grouped = [...days];
+  const grouped = groupDays(rows);
   const shown = earlier ? grouped : grouped.slice(0, 2);
   return (
     <section className="sb__sect dact" data-activity>
       <div className="sb__sh">
         <span className="sb__k">Activity</span>
-        <div className="dact__show" role="group" aria-label="Activity filter">
-          <button
-            className="btn btn--sm"
-            type="button"
-            aria-pressed={!work}
-            data-activity-filter="all"
-            onClick={() => setWork(false)}
-          >
-            All
-          </button>
-          <button
-            className="btn btn--sm"
-            type="button"
-            aria-pressed={work}
-            data-activity-filter="work"
-            onClick={() => setWork(true)}
-          >
-            Work only
-          </button>
-        </div>
+        <ActivityFilter work={work} onWork={setWork} />
       </div>
       {rows.length === 0 ? <p className="card__sub">Nothing has changed on this one yet.</p> : null}
       {shown.map(([day, entries]) => (
         <div key={day} className="dact__day">
           <h3>{dayLabel(day)}</h3>
           {entries.map((row) => (
-            <div
-              key={row.id}
-              className="dact__row"
-              data-kind={row.comment === undefined ? 'work' : 'chat'}
-            >
-              <Avatar name={row.who} />
-              <span className="sb__state">
-                <b>{row.who}</b> {row.what}
-                {row.comment === undefined ? null : (
-                  <>
-                    {' '}
-                    <button
-                      className="btn btn--ghost btn--sm"
-                      type="button"
-                      data-activity-comment={row.comment}
-                      onClick={() => props.onComment(row.comment ?? '')}
-                    >
-                      View message
-                    </button>
-                  </>
-                )}
-              </span>
-              <time dateTime={row.at}>
-                {new Date(row.at).toLocaleTimeString('en-AU', {
-                  hour: 'numeric',
-                  minute: '2-digit',
-                  timeZone: BUSINESS_CLOCK,
-                })}
-              </time>
-            </div>
+            <ActivityRow key={row.id} row={row} onComment={props.onComment} />
           ))}
         </div>
       ))}
@@ -155,5 +100,80 @@ export function ActivityLog(props: {
         </button>
       )}
     </section>
+  );
+}
+
+function groupDays(rows: readonly Row[]): [string, Row[]][] {
+  const days = new Map<string, Row[]>();
+  for (const row of rows) {
+    const day = todayOn(new Date(row.at));
+    const group = days.get(day) ?? [];
+    group.push(row);
+    days.set(day, group);
+  }
+  return [...days];
+}
+
+function ActivityFilter(props: {
+  readonly work: boolean;
+  readonly onWork: (work: boolean) => void;
+}): ReactElement {
+  const { work, onWork } = props;
+  return (
+    <div className="dact__show" role="group" aria-label="Activity filter">
+      <button
+        className="btn btn--sm"
+        type="button"
+        aria-pressed={!work}
+        data-activity-filter="all"
+        onClick={() => onWork(false)}
+      >
+        All
+      </button>
+      <button
+        className="btn btn--sm"
+        type="button"
+        aria-pressed={work}
+        data-activity-filter="work"
+        onClick={() => onWork(true)}
+      >
+        Work only
+      </button>
+    </div>
+  );
+}
+
+function ActivityRow(props: {
+  readonly row: Row;
+  readonly onComment: (id: string) => void;
+}): ReactElement {
+  const { row } = props;
+  return (
+    <div className="dact__row" data-kind={row.comment === undefined ? 'work' : 'chat'}>
+      <Avatar name={row.who} />
+      <span className="sb__state">
+        <b>{row.who}</b> {row.what}
+        {row.comment === undefined ? null : (
+          <>
+            {' '}
+            <button
+              className="btn btn--ghost btn--sm"
+              type="button"
+              data-activity-comment={row.comment}
+              onClick={() => props.onComment(row.comment ?? '')}
+            >
+              View message
+            </button>
+          </>
+        )}
+      </span>
+      <time dateTime={row.at}>
+        {new Date(row.at).toLocaleTimeString('en-AU', {
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZone: BUSINESS_CLOCK,
+        })}
+      </time>
+    </div>
   );
 }

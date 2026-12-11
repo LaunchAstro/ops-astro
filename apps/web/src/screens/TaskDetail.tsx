@@ -242,6 +242,14 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [keep, setStepUp] = useKeep(held, identity, denied);
   // An open time note keeps the page drawn through its save's reread.
   const editing = useKeepTaskRead();
+  const splitOptions = {
+    split,
+    bin,
+    onBin: setBin,
+    layoutStore: props.layoutStore,
+    dockHistory: props.dockHistory,
+    onNewTask: props.onNewTask,
+  };
 
   const page = (
     <div className="stack">
@@ -281,12 +289,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
                 <SharedTaskDetail task={value.sharedTask} />
               ) : (
                 <LoadedView
-                  split={split}
-                  bin={bin}
-                  onBin={setBin}
-                  layoutStore={props.layoutStore}
-                  dockHistory={props.dockHistory}
-                  onNewTask={props.onNewTask}
+                  {...splitOptions}
                   client={client}
                   grantKey={props.grantKey}
                   task={withPageDefaults(value.task)}

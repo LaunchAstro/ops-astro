@@ -139,6 +139,8 @@
 }
 .dact__day h3 {
   font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
   color: var(--text-2);
 }
 .dact__row {

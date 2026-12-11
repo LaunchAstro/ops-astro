@@ -174,12 +174,15 @@ function OwnedComments(props: CommentsProps): ReactElement {
   const draft = useCommentDraft(props, held);
   const { body, tab, pending } = draft.current;
   const section = useRef<HTMLElement>(null);
-  const [navigation, setNavigation] = useState<CommentsProps['focusComment']>(null);
+  const [navigation, setNavigation] = useState<NonNullable<CommentsProps['focusComment']> | null>(
+    null,
+  );
   useEffect(() => {
-    if (props.focusComment != null) setNavigation(props.focusComment);
+    const next = props.focusComment ?? null;
+    if (next !== null) setNavigation(next);
   }, [props.focusComment]);
   useEffect(() => {
-    if (navigation == null) return;
+    if (navigation === null) return;
     const target = [
       ...(section.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []),
     ].find((row) => row.dataset['commentId'] === navigation.id);
@@ -197,7 +200,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
   const closed = (hold.failure?.kind === 'closed' && !hold.uncertain) || props.refusal !== null;
   // On All nobody has said who may read a post, so there is nothing to post,
   // unless it is a reply, which goes where its message is.
-  const picking = navigation != null || (pending === null && tab === 'all' && parentId === null);
+  const picking = navigation !== null || (pending === null && tab === 'all' && parentId === null);
   const locked = busy || closed || picking;
   const cleanup = !hold.kept && pending === null;
   // Let go, but its stored copy is still there: the one control clears that copy.
@@ -239,7 +242,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
       <Conversation
         name={scoped('conversation')}
         comments={props.comments}
-        tab={navigation == null ? tab : 'all'}
+        tab={navigation === null ? tab : 'all'}
         actions={rows.actions}
         onTab={(next) => {
           setNavigation(null);

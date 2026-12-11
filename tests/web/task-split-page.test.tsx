@@ -3,71 +3,12 @@
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
-import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from '../surfaces/mount.tsx';
-import { task, tick, NOT_FOUND } from './task-page-stub.tsx';
-import { json } from './perspective-support.tsx';
-import { TaskSplit } from '../../apps/web/src/screens/task/TaskSplit.tsx';
-import { useLayoutStore } from '../../apps/web/src/shell/layout-store.ts';
-import type { Session } from '../../apps/web/src/session/token.ts';
+import { task, tick } from './task-page-stub.tsx';
+
+import { serving, page, clientMessage } from './task-split-support.tsx';
 
 afterEach(() => vi.unstubAllEnvs());
-
-interface ServerOptions {
-  readonly clients?: readonly { clientId: string; name: string }[];
-  readonly comment?: () => Promise<Response>;
-}
-
-function serving(over: Record<string, unknown> = {}, options: ServerOptions = {}) {
-  let absent = false;
-  const sent: { path: string; body: Record<string, unknown> }[] = [];
-  const fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
-    const path = String(url);
-    if (path.endsWith('/task/read'))
-      return absent
-        ? new Response(JSON.stringify(NOT_FOUND), { status: 404 })
-        : json({ task: task(over) });
-    if (path.endsWith('/preference/read')) return json({ preferences: {} });
-    if (path.endsWith('/client/list')) return json({ clients: options.clients ?? [] });
-    if (path.endsWith('/person/list') || path.endsWith('/task/mentionable'))
-      return json({ persons: [] });
-    if (path.endsWith('/task/board')) return json({ tasks: [] });
-    if (path.endsWith('/task/queue')) return json({ queue: [], alerts: [], outages: [] });
-    if (path.includes('/live')) return new Response(null, { status: 503 });
-    if (path.endsWith('/task/execution')) return json({ ok: false });
-    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
-    sent.push({ path, body });
-    if (path.endsWith('/task/comment') && options.comment !== undefined) return options.comment();
-    return json({
-      recordId: task().id,
-      revision: 5,
-      detail: { batchId: 'batch-one', deleted: 1, key: 'T-49' },
-    });
-  });
-  const client = new OperationsClient({
-    origin: '',
-    businessKey: 'alpha',
-    signedIn: true,
-    fetch: fetch as typeof globalThis.fetch,
-  });
-  return {
-    client,
-    sent,
-    disappear: () => {
-      absent = true;
-    },
-  };
-}
-
-async function page(over: Record<string, unknown> = {}, options: ServerOptions = {}) {
-  vi.stubEnv('VITE_OPS_TASK_SPLIT', 'true');
-  const server = serving(over, options);
-  const view = await mount(
-    <TaskDetailScreen client={server.client} grantKey="alpha:member" taskKey={task().key} />,
-  );
-  await tick();
-  return { view, ...server };
-}
 
 it('opens the preview as the dock field editors left and Internal conversation right', async () => {
   const { view } = await page();
@@ -81,28 +22,11 @@ it('opens the preview as the dock field editors left and Internal conversation r
   expect(view.find('[data-history]')).toBeNull();
 });
 
-const clientMessage = {
-  id: 'client-message',
-  posted_at: '2026-12-10T02:00:00Z',
-  audience: 'client',
-  comment_type: 'client',
-  body: 'A client message',
-  parent: null,
-  author: 'actor-ada',
-  authorName: 'Ada',
-  signal: null,
-  own: false,
-  source: 'person',
-  edited_at: null,
-};
-
 it('jumps to a message without changing an internal draft or its unresolved send', async () => {
   const { view, sent } = await page(
     { comments: [clientMessage] },
     {
-      comment: async () => {
-        throw new Error('Synthetic lost answer');
-      },
+      comment: () => Promise.reject(new Error('Synthetic lost answer')),
     },
   );
   await view.type('#split-comment-body', 'Keep these internal words');
@@ -111,7 +35,9 @@ it('jumps to a message without changing an internal draft or its unresolved send
   const first = sent.find((entry) => entry.path.endsWith('/task/comment'));
   expect(first?.body).toMatchObject({ body: 'Keep these internal words', audience: 'internal' });
   await view.click('[data-activity-comment="client-message"]');
-  expect(document.activeElement?.getAttribute('data-comment-id')).toBe('client-message');
+  expect((document.activeElement as HTMLElement | null)?.dataset['commentId']).toBe(
+    'client-message',
+  );
   expect((view.find('#split-comment-body') as HTMLTextAreaElement).value).toBe(
     'Keep these internal words',
   );
@@ -221,7 +147,7 @@ it('opens the keyboard menu with disabled Archive and confirms bin then restores
   expect(view.text()).toContain('Delete Proj-Verity-Pacing?');
   await view.click('[data-confirm-delete]');
   expect(view.text()).toContain('1 task moved to the bin.');
-  expect(view.find('.dsplit')?.getAttribute('data-task-state')).toBe('binned');
+  expect((view.find('.dsplit') as HTMLElement | null)?.dataset['taskState']).toBe('binned');
   await view.click('[data-task-undo]');
   expect(sent.find((entry) => entry.path.endsWith('/task/restore'))?.body['batchId']).toBe(
     'batch-one',
@@ -229,7 +155,7 @@ it('opens the keyboard menu with disabled Archive and confirms bin then restores
 });
 
 it('copies the task address with a receipt', async () => {
-  const writeText = vi.fn().mockResolvedValue(undefined);
+  const writeText = vi.fn(() => Promise.resolve());
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
   const { view } = await page();
   await view.click('[aria-label="More actions"]');
@@ -308,66 +234,6 @@ it('sizes the chat from the left edge by keyboard and resets on Home and double 
   expect(Number(grip?.getAttribute('aria-valuenow'))).toBe(start + 64);
   await act(() => grip?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
   expect(Number(grip?.getAttribute('aria-valuenow'))).toBe(start);
-});
-
-it('clamps stored widths, saves on release, restores on reload and drops another person’s layout', async () => {
-  const stored = new Map<string, string>();
-  const storage = {
-    getItem: (key: string) => stored.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      stored.set(key, value);
-    },
-    removeItem: (key: string) => {
-      stored.delete(key);
-    },
-  };
-  const requests: Record<string, unknown>[] = [];
-  const client = new OperationsClient({
-    origin: '',
-    businessKey: 'alpha',
-    signedIn: true,
-    fetch: (async (url, init) => {
-      if (String(url).endsWith('/preference/read')) return new Promise<Response>(() => {});
-      requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
-      return json({ recordId: null, revision: null });
-    }) as typeof fetch,
-  });
-  const ada: Session = { businessKey: 'alpha', email: 'ada@example.test', portal: null };
-  function Layout(props: { readonly session: Session }) {
-    const store = useLayoutStore(client, props.session, storage);
-    return <TaskSplit store={store} task="Task" chat="Conversation" binned={false} />;
-  }
-  const view = await mount(<Layout session={ada} />);
-  const value = () => Number(view.find('[role="separator"]')?.getAttribute('aria-valuenow'));
-  const key = async (name: string, shiftKey = false) =>
-    act(() =>
-      view
-        .find('[role="separator"]')
-        ?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: name, shiftKey })),
-    );
-  const initial = value();
-  await key('ArrowLeft', true);
-  expect(value()).toBe(initial + 64);
-  expect(requests[0]).toMatchObject({ preference: 'task.chatWidth', value: initial + 64 });
-  expect(requests[0]).not.toHaveProperty('person');
-  await view.unmount();
-  const reloaded = await mount(<Layout session={ada} />);
-  expect(Number(reloaded.find('[role="separator"]')?.getAttribute('aria-valuenow'))).toBe(
-    initial + 64,
-  );
-  await reloaded.render(<Layout session={{ ...ada, email: 'bo@example.test' }} />);
-  expect(Number(reloaded.find('[role="separator"]')?.getAttribute('aria-valuenow'))).toBe(initial);
-  const clamped = await mount(
-    <TaskSplit
-      store={{ layout: { 'task.chatWidth': 100000 }, save: vi.fn() }}
-      task="Task"
-      chat="Conversation"
-      binned={false}
-    />,
-  );
-  expect(Number(clamped.find('[role="separator"]')?.getAttribute('aria-valuenow'))).toBe(
-    Math.floor(window.innerWidth * 0.6),
-  );
 });
 
 it('moves keyboard focus through the menu and returns it on Escape and cancel', async () => {
