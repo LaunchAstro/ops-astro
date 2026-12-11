@@ -161,6 +161,8 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // who may do what (a grant given, a grant revoked, access ended),
   // inside the handler's transaction.
   'packages/core-records/src/authority/access.ts',
+  // Reads take the provider binding shared after access and before client rows.
+  'packages/core-records/src/authority/agent-model-binding.ts',
   // C52-A (PRV-oa-984-R2.1): the session-ending keys, exclusive for an ending,
   // in one order: the audit chain, the login's subject, each session sorted.
   'packages/core-records/src/identity/ending-keys.ts',
