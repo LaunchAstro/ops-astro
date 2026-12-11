@@ -3,11 +3,12 @@
 /* eslint-disable max-lines-per-function -- one suite on one stand-in, its cases in order */
 //
 // #2642 (MP-7-7, MP-7-8; CS-7.7): from the Clients panel a client's name opens
-// its record, drawn field by field in the layout `record.get` answers, each by
-// its format; Edit opens every box, Save sends only the lines that changed as
-// one `record.update` against the revision read, and a refusal is quoted in
-// the server's words naming the field. An archived client's record offers no
-// Edit, and a business or person switch (a new grant key) drops the record
+// its card, each field drawn by its format, the ones without a place of their
+// own under More details in the layout `record.get` answers; the pencil opens
+// every box in place, Save sends only the lines that changed as one
+// `record.update` against the revision read, and a refusal is quoted in the
+// server's words naming the field. An archived client's card offers no
+// pencil, and a business or person switch (a new grant key) drops the record
 // from the screen. A server stand-in answers; every name is made up.
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -84,6 +85,10 @@ function standIn(
   return { client, sent };
 }
 
+const EDIT = `[aria-label="Edit ${CLIENT.name}'s facts"]`;
+const MORE = '.clcard__more > button';
+const CANCEL = '[data-client-edit] .clcard__acts button[type="button"]';
+
 const live: Mounted[] = [];
 afterEach(async () => {
   for (const page of live.splice(0)) {
@@ -98,11 +103,12 @@ async function opened(stand: Stand, grantKey = 'alpha:ada', at?: string): Promis
   await settle();
   await page.click(`[aria-label="Open ${CLIENT.name}'s record"]`);
   await settle();
+  await page.click(MORE);
   return page;
 }
 
 describe('a client record on the Clients panel', () => {
-  it("a client's name opens its record, each field drawn by its format, a field the type adds among them", async () => {
+  it("a client's name opens its card, each field drawn by its format, a field the type adds among them", async () => {
     const stand = standIn(() =>
       recordAt(3, {
         abn: '12100000691',
@@ -130,7 +136,7 @@ describe('a client record on the Clients panel', () => {
       },
     );
     const page = await opened(stand);
-    await page.click('[data-client-record] button.btn--secondary');
+    await page.click(EDIT);
     await page.type('#client-field-billing_email', 'accounts@example.com');
     await page.type('#client-field-abn', '');
     await page.click('[data-client-edit] button[type="submit"]');
@@ -162,7 +168,7 @@ describe('a client record on the Clients panel', () => {
         ),
     );
     const page = await opened(stand);
-    await page.click('[data-client-record] button.btn--secondary');
+    await page.click(EDIT);
     await page.type('#client-field-abn', '12 100 000 692');
     await page.click('[data-client-edit] button[type="submit"]');
     await settle();
@@ -176,19 +182,19 @@ describe('a client record on the Clients panel', () => {
   it('Cancel discards the typed lines: nothing is sent and the record reads as it was', async () => {
     const stand = standIn(() => recordAt(3, { referral_partner: 'Northside GP' }));
     const page = await opened(stand);
-    await page.click('[data-client-record] button.btn--secondary');
+    await page.click(EDIT);
     await page.type('#client-field-referral_partner', 'Southside GP');
-    await page.click('[data-client-edit] .form__actions button[type="button"]');
+    await page.click(CANCEL);
     await settle();
     expect(stand.sent.filter((each) => each.path.endsWith('/record/update'))).toEqual([]);
     expect(page.find('[data-client-edit]')).toBeNull();
     expect(page.find('[data-field="referral_partner"] dd')?.textContent).toBe('Northside GP');
   });
 
-  it('an archived client reads and offers no Edit', async () => {
+  it('an archived client reads and offers no pencil', async () => {
     const page = await opened(standIn(() => recordAt(3, { archived: true })));
     expect(page.text()).toContain('This client is archived');
-    expect(page.find('[data-client-record] button.btn--secondary')).toBeNull();
+    expect(page.find(`${EDIT}`)).toBeNull();
   });
 
   it("a business or person switch drops the record: nothing of this client's facts stays on screen", async () => {
@@ -207,7 +213,7 @@ describe('a client record on the Clients panel', () => {
     );
     const page = await opened(stand);
     expect(page.find('[data-field="priority_client"] dd')?.textContent).toBe('No');
-    await page.click('[data-client-record] button.btn--secondary');
+    await page.click(EDIT);
     await page.choose('#client-field-priority_client', 'true');
     await page.click('[data-client-edit] button[type="submit"]');
     await settle();
@@ -225,7 +231,7 @@ describe('a client record on the Clients panel', () => {
         }),
     );
     const page = await opened(stand);
-    await page.click('[data-client-record] button.btn--secondary');
+    await page.click(EDIT);
     await page.type('#client-field-referral_partner', 'Southside GP');
     await page.click('[data-client-edit] button[type="submit"]');
     await settle();
@@ -238,7 +244,7 @@ describe('a client record on the Clients panel', () => {
   it('the panel opened at another client drops the record open before, and its unsaved lines', async () => {
     const stand = standIn(() => recordAt(3, { referral_partner: 'Northside GP' }));
     const page = await opened(stand);
-    await page.click('[data-client-record] button.btn--secondary');
+    await page.click(EDIT);
     await page.type('#client-field-referral_partner', 'Unsaved line');
     const other = '7a3c1f0e-0000-4000-8000-000000000003';
     await page.render(<ClientsScreen client={stand.client} grantKey="alpha:ada" at={other} />);
