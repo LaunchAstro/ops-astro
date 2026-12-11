@@ -8,6 +8,9 @@
 // subject and authority mode pinned beside them. The refusal order is pinned by
 // `tests/acceptance/identifier-timing` and `identifier-negatives`. This suite moves the database
 // counter by zero, so it is a unit suite and must not be named in `tests/db/named-suites.json`.
+// Pin identifiers, outsider refusals, authority and operand checks for every read.
+// This unit suite makes no database calls. Identifier timing and negative suites
+// separately verify refusal order against a real database.
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
 import { READ_CATALOGUE, type ReadName } from '../../packages/core-commands/src/reads/catalogue.ts';
