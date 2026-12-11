@@ -17,7 +17,7 @@ const settings = {
   DATABASE_URL: 'postgres://app:solow-d3-pw@127.0.0.1:5432/ops',
   DATABASE_ADMIN_URL: 'postgresql://owner:solow-d3-pw@example.test:6543/ops?sslmode=require',
   GOTRUE_URL: 'https://abc.supabase.co/auth/v1',
-  SUPABASE_SERVICE_KEY: 'solow-d3-service-key',
+  AUTH_ADMIN_SECRET: 'a'.repeat(43),
 };
 
 const hostile: readonly (readonly [string, string])[] = [

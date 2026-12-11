@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Cloud mail provisioning creates only its scoped inheriting login and a missing worker while off, preserves an existing verifier, refuses unsafe authority and enabled modes, and reports unsent staff and client invitation acts before queue preparation."
+}

@@ -279,12 +279,18 @@ async function sendAs(
 ): Promise<InvitationSendResult> {
   const found = sendRoute(broker, mail);
   if (typeof found === 'string') return { ok: false, code: found };
-  const asked = await reserveFresh(
-    database,
-    businessId,
-    mail.sender,
-    async (tx) => await ask(tx, invitationId, found.operation, asker),
-  );
+  const asked = await reserveFresh(database, businessId, mail.sender, async (tx) => {
+    const reserved = await ask(tx, invitationId, found.operation, asker);
+    if (typeof reserved !== 'string' && mail.outbox !== undefined) {
+      await mail.outbox.stage(tx, {
+        source: { kind: 'invitation', sourceId: reserved.invitationId, tokenId: reserved.tokenId },
+        to: reserved.to,
+        address: new URL(`${ENROL_PATH}#${reserved.token}`, mail.appOrigin).href,
+      });
+    }
+    return reserved;
+  });
   if (typeof asked === 'string') return { ok: false, code: asked };
+  if (mail.outbox !== undefined) return { ok: false, code: 'EMAIL_QUEUED' };
   return await deliver(database, businessId, broker, found, { mail, asked });
 }

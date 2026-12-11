@@ -41,14 +41,19 @@ import type { Broker } from './broker-types.ts';
 import { lapsed, readClocks, roomFor, type DeliverRefusal, type Reading } from './email-class.ts';
 import { isLoopbackMock } from './email-mock-custody.ts';
 import type { DeliveryPass, PassTiming } from './email-worker.ts';
-import { LIVE, OWED, recordAttempt, UNSENT } from './password-link-rows.ts';
+import {
+  LIVE,
+  OWED,
+  recordAttempt,
+  UNSENT,
+  PASSWORD_LINK_TOKENS_MOST,
+} from './password-link-rows.ts';
+export { PASSWORD_LINK_TOKENS_MOST } from './password-link-rows.ts';
+import { owedPasswordLinks } from './password-link-owed.ts';
 import { activeWorker } from './worker-standing.ts';
 
 /** Where the link lands: the password page, with the token in its fragment, never sent to a server. */
 export const PASSWORD_PATH = '/password/';
-
-/** How many tokens one link may be minted, each after a mail that provably never left. */
-export const PASSWORD_LINK_TOKENS_MOST = 5;
 
 /** A run of base64url as long as a token: evidence holding one may hold a live link. */
 const TOKEN_SHAPED = /[\w-]{43}/u;
@@ -62,6 +67,7 @@ export type PasswordLinkResult =
   | { readonly ok: false; readonly code: 'EMAIL_FAILED'; readonly attemptId: string };
 
 interface Asked {
+  readonly subject: string;
   readonly linkId: string;
   readonly tokenId: string;
   readonly to: string;
@@ -77,8 +83,13 @@ async function ask(
   workerActorId: string,
 ): Promise<Asked | PasswordLinkRefusal> {
   if (!isUuid(linkId)) return 'LINK_NOT_OWED';
-  const [link] = await tx.query<{ login_id: string; subject: string; address: string }>(
-    `select f.login_id, l.subject, i.address
+  const [link] = await tx.query<{
+    login_id: string;
+    subject: string;
+    address: string;
+    generation: number;
+  }>(
+    `select f.login_id, l.subject, i.address, f.generation
        from public.first_password_links f
        join public.logins l on l.business_id = f.business_id and l.id = f.login_id
        join public.login_provisions p on p.business_id = f.business_id and p.id = f.provision_id
@@ -92,14 +103,26 @@ async function ask(
   // below, and one after this waits until the token is minted, then spends it too.
   await lockLoginFactors(tx, link.subject);
   // Judged once the locks are held, never from a read before the wait.
-  const [owed] = await tx.query<{ owed: boolean }>(
-    `select ${LIVE} and ${OWED} as owed from public.first_password_links f
+  const [owed] = await tx.query<{ owed: boolean; generation: number }>(
+    `select ${LIVE} and ${OWED} as owed, f.generation from public.first_password_links f
       where f.business_id = $1 and f.id = $4`,
     [tx.businessId, UNSENT, PASSWORD_LINK_TOKENS_MOST, linkId],
   );
   if (owed?.owed !== true) return 'LINK_NOT_OWED';
   if (!(await roomFor(tx, operation)())) return 'EMAIL_AT_CEILING';
   if (!(await activeWorker(tx, workerActorId))) return 'WORKER_REQUIRED';
+  const { token, tokenId } = await mint(tx, linkId, link.login_id, owed.generation);
+  const reserved = readClocks();
+  await recordAttempt(tx, tokenId, { state: 'asked' });
+  return { linkId, tokenId, to: link.address, token, reserved, subject: link.subject };
+}
+
+async function mint(
+  tx: TenantQuery,
+  linkId: string,
+  loginId: string,
+  generation: number,
+): Promise<{ token: string; tokenId: string }> {
   await tx.query(
     `update public.password_reset_tokens set spent_at = now()
       where business_id = $1 and link_id = $2 and spent_at is null`,
@@ -108,14 +131,11 @@ async function ask(
   const token = randomBytes(32).toString('base64url');
   const [minted] = await tx.query<{ id: string }>(
     `insert into public.password_reset_tokens
-       (business_id, id, login_id, token_hash, expires_at, link_id)
-     values ($1, gen_random_uuid(), $2, $3, now() + interval '72 hours', $4) returning id`,
-    [tx.businessId, link.login_id, createHash('sha256').update(token).digest('hex'), linkId],
+       (business_id, id, login_id, token_hash, expires_at, link_id, link_generation)
+     values ($1, gen_random_uuid(), $2, $3, now() + interval '72 hours', $4, $5) returning id`,
+    [tx.businessId, loginId, createHash('sha256').update(token).digest('hex'), linkId, generation],
   );
-  const reserved = readClocks();
-  const tokenId = minted?.id ?? '';
-  await recordAttempt(tx, tokenId, { state: 'asked' });
-  return { linkId, tokenId, to: link.address, token, reserved };
+  return { token, tokenId: minted?.id ?? '' };
 }
 
 /** Why a mail was not admitted, once custody asked. */
@@ -136,10 +156,14 @@ function admittedWhileLive(
       // An ending holds this lock exclusive: one committed before it is read here, and one
       // after it waits until custody holds the request.
       await lockAccess(tx, 'shared');
+      await lockLoginFactors(tx, asked.subject);
       const [row] = await tx.query<{ live: boolean }>(
-        `select ${LIVE} as live from public.first_password_links f
+        `select ${LIVE} and exists (select 1 from public.password_reset_tokens t
+          where t.business_id = f.business_id and t.link_id = f.id and t.id = $3
+            and t.link_generation = f.generation and t.spent_at is null
+            and t.expires_at > clock_timestamp()) as live from public.first_password_links f
           where f.business_id = $1 and f.id = $2`,
-        [businessId, asked.linkId],
+        [businessId, asked.linkId, asked.tokenId],
       );
       if (row?.live !== true) withheld.why = 'not_live';
       else if (lapsed(asked.reserved)) withheld.why = 'expired';
@@ -201,13 +225,19 @@ export async function sendOwedPasswordLink(
 ): Promise<PasswordLinkResult> {
   const found = sendRoute(broker, mail);
   if (typeof found === 'string') return { ok: false, code: found };
-  const asked = await reserveFresh(
-    database,
-    businessId,
-    mail.sender,
-    async (tx) => await ask(tx, linkId, found.operation, workerActorId),
-  );
+  const asked = await reserveFresh(database, businessId, mail.sender, async (tx) => {
+    const reserved = await ask(tx, linkId, found.operation, workerActorId);
+    if (typeof reserved !== 'string' && mail.outbox !== undefined) {
+      await mail.outbox.stage(tx, {
+        source: { kind: 'password', sourceId: reserved.linkId, tokenId: reserved.tokenId },
+        to: reserved.to,
+        address: new URL(`${PASSWORD_PATH}#${reserved.token}`, mail.appOrigin).href,
+      });
+    }
+    return reserved;
+  });
   if (typeof asked === 'string') return { ok: false, code: asked };
+  if (mail.outbox !== undefined) return { ok: false, code: 'EMAIL_QUEUED' };
   return await deliver(database, businessId, broker, found, { mail, asked });
 }
 
@@ -221,19 +251,10 @@ export async function deliverOwedPasswordLinks(
   workerActorId: string,
   timing: PassTiming,
   stop?: AbortSignal,
+  limit: number | null = null,
 ): Promise<DeliveryPass> {
-  const owed = await database.withBusiness(businessId, async (tx) =>
-    (await activeWorker(tx, workerActorId))
-      ? (
-          await tx.query<{ readonly id: string }>(
-            `select f.id from public.first_password_links f
-              where f.business_id = $1 and ${LIVE} and ${OWED}
-              order by f.created_at, f.id`,
-            [tx.businessId, UNSENT, PASSWORD_LINK_TOKENS_MOST],
-          )
-        ).map((row) => row.id)
-      : undefined,
-  );
+  const first = typeof timing === 'function' ? await timing() : timing;
+  const owed = await owedPasswordLinks(database, businessId, workerActorId, first.mail, limit);
   if (owed === undefined) return { ok: false, code: 'WORKER_REQUIRED' };
   let emails = 0;
   for (const linkId of owed) {

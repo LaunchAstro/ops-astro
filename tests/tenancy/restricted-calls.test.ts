@@ -933,6 +933,7 @@ async function roleClasses(
     `select r.rolname,
             case when r.rolsuper then 'owner'
                  when r.rolname = $1 then 'application group'
+                 when r.rolname = 'ops_astro_mail' then 'mail'
                  when pg_has_role(r.rolname, $1, 'member') then 'application login'
                  when r.rolname = $2 then 'worker'
                  when r.rolname = $3 then 'broker'
@@ -997,6 +998,7 @@ const DEFINERS: readonly string[] = [
   'map_summary_refresh(uuid)',
   'model_call_carriers_ring()',
   'model_route_room(text,integer)',
+  'ops.close_mail_owner_test()',
   'ops.ended_subject_sessions_at_commit()',
   'ops.expire_auth_hook_messages()',
   'ops.expire_second_factor_codes()',
@@ -1081,6 +1083,8 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     const classes = await roleClasses(world.db.admin);
     expect(classes['unclassified'] ?? []).toStrictEqual([]);
     expect(classes['application group']).toStrictEqual([APPLICATION_ROLE]);
+    // Dedicated mail authority is exercised by cloud-mail-delivery and cloud-mail-failures.
+    expect(classes['mail']).toStrictEqual(['ops_astro_mail']);
     expect(classes['worker']).toStrictEqual(['ops_astro_worker']);
     expect(classes['broker']).toStrictEqual([BROKER_ROLE]);
     expect(classes['occurrence']).toStrictEqual([OCCURRENCE_ROLE]);
@@ -1335,12 +1339,20 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
   // may not, and writes nothing. The live updates' eight (#1277) send content-free signals as
   // their owner, or answer whether a live token lists a topic; each reason is in `LIVE_DEFINERS`
   // and each is called on a hosted world below (#2656).
+  it('the mail close trigger is pinned and can only follow a job update', () => {
+    const fn = functions.find((one) => one.signature === 'ops.close_mail_owner_test()');
+    expect(fn?.definer).toBe(true);
+    expect(fn?.trigger).toBe(true);
+    expect(fn?.config).toStrictEqual(['search_path=pg_catalog, ops']);
+    expect(fn?.firedBy).toStrictEqual([{ table: 'ops.mail_jobs', events: 'update' }]);
+  });
+
   describe('the security definer functions', () => {
     const definers = (): readonly CatalogueFunction[] => functions.filter((fn) => fn.definer);
     const definer = (signature: string): CatalogueFunction | undefined =>
       definers().find((fn) => fn.signature === signature);
 
-    it('are exactly thirty-five, each with its search path pinned', () => {
+    it('are exactly the named functions, each with its search path pinned', () => {
       expect(definers().map((fn) => fn.signature)).toStrictEqual(DEFINERS);
       expect(DEFINERS).toStrictEqual(
         expect.arrayContaining(LIVE_DEFINERS.map((fn) => fn.signature)),
