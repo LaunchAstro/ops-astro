@@ -4,11 +4,57 @@
 /* eslint-disable no-await-in-loop -- each event depends on the preceding editor selection and document. */
 /* eslint-disable max-lines -- related toolbar and save lifecycle cases share the actual editor harness. */
 import { act } from 'react';
-import { expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { RichTextEditor } from '../../packages/ui/src/rich-text/RichTextEditor.tsx';
 import { mount } from '../surfaces/mount.tsx';
 import { editorOf, deferredSave } from './editor-control.tsx';
 import { GOOGLE_DOCS, WORD } from './paste-fixtures.ts';
+
+// jsdom has no layout. Keep the real focus/scroll transaction and supply its
+// missing geometry locally; browser tests still measure actual rectangles.
+const geometry = [
+  { target: Range.prototype, name: 'getClientRects', value: () => [] },
+  { target: Range.prototype, name: 'getBoundingClientRect', value: () => new DOMRect() },
+  { target: Element.prototype, name: 'getClientRects', value: () => [] },
+].map(({ target, name, value }) => ({
+  target,
+  name,
+  value,
+  original: Object.getOwnPropertyDescriptor(target, name),
+}));
+
+beforeAll(() => {
+  for (const { target, name, value } of geometry) {
+    Object.defineProperty(target, name, { configurable: true, value });
+  }
+});
+
+afterAll(() => {
+  for (const { target, name, original } of geometry) {
+    if (original === undefined) Reflect.deleteProperty(target, name);
+    else Object.defineProperty(target, name, original);
+  }
+});
+
+it('focuses and scrolls the real editor selection without asynchronous layout errors', async () => {
+  const onSave = vi.fn(async () => {});
+  const mounted = await mount(
+    <RichTextEditor value="Words" surface="description" ariaLabel="Description" onSave={onSave} />,
+  );
+  try {
+    await act(async () => {
+      editorOf(mounted).commands.focus();
+      await new Promise<void>((resolve) => {
+        requestAnimationFrame(() => resolve());
+      });
+    });
+    expect(document.activeElement).toBe(mounted.find('[contenteditable]'));
+    expect(mounted.find('[contenteditable]')?.textContent).toBe('Words');
+    expect(onSave).not.toHaveBeenCalled();
+  } finally {
+    await mounted.unmount();
+  }
+});
 
 it.each([
   [GOOGLE_DOCS, '## Plan\n\nNormal ***bold italic*** ++underline++\n\n- First\n  - Nested'],
