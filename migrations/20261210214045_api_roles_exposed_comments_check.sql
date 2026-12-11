@@ -14,6 +14,7 @@ declare
   api pg_catalog.oid[];
   exposed pg_catalog.text[] := array['public','graphql_public'];
   declaration pg_catalog.text;
+  postgrest_names pg_catalog.bool;
   token pg_catalog.text;
   identifiers pg_catalog.text[];
   quoted pg_catalog.bool;
@@ -25,10 +26,10 @@ begin
   select array_agg(oid) into api from pg_roles
    where rolname in ('anon','authenticated','service_role');
   if api is not null then
-    for declaration in
-      select current_setting('pgrst.db_schemas',true)
-      union select boot_val from pg_show_all_settings() where name='search_path'
-      union select substring(v from position('=' in v)+1)
+    for declaration, postgrest_names in
+      select current_setting('pgrst.db_schemas',true),true
+      union select boot_val,false from pg_show_all_settings() where name='search_path'
+      union select substring(v from position('=' in v)+1),split_part(v,'=',1)='pgrst.db_schemas'
         from pg_db_role_setting s cross join lateral unnest(s.setconfig) v
        where s.setdatabase in (0,(select oid from pg_database where datname=current_database()))
          and (s.setrole=0 or exists(select 1 from pg_roles r where r.oid=s.setrole
@@ -37,6 +38,13 @@ begin
          and split_part(v,'=',1) in ('pgrst.db_schemas','search_path')
     loop
       if declaration is null or declaration='' then continue; end if;
+      if postgrest_names then
+        -- PostgREST splits on commas and trims; case and quote marks are literal.
+        -- Keep these names in addition to the conservative SQL spellings below.
+        exposed := exposed || array(
+          select regexp_replace(name,'^[[:space:]]+|[[:space:]]+$','','g')
+            from unnest(string_to_array(declaration,',')) names(name));
+      end if;
       -- Split only commas outside quoted identifiers. parse_ident validates
       -- each complete token and resolves case and doubled quotes.
       token := ''; quoted := false; i := 1;
