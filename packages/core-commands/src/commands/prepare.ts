@@ -57,6 +57,7 @@ import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts
 import { refused, type Refused } from './outcome.ts';
 import { REVIEW_TARGET_LOOKUPS } from './review-lookups.ts';
 import { MEDIA_TARGET_LOOKUPS } from './media-lookups.ts';
+import { REFERENCE_TARGET_LOOKUPS, referenceScope } from './reference-lookups.ts';
 import { CLIENT_FIRST_LOOKUPS, CLIENT_TARGET_LOOKUPS } from './client-lookups.ts';
 import { deploymentCarrier, readTaskSpine, type CommandContext, type TaskRow } from './context.ts';
 import {
@@ -73,7 +74,6 @@ export const REVISION_FIXES: readonly string[] = [
   'Read the record and send the revision you are writing against as expected_revision.',
   'A write against a stale revision is refused, never merged.',
 ];
-
 const EXTERNAL_FIXES: readonly string[] = [
   'A person without a membership may read what was shared with them and nothing more.',
   'Ask an administrator of this business for a membership to do this.',
@@ -83,7 +83,6 @@ const EXTERNAL_FIXES: readonly string[] = [
 export function expectedRevisionOf(request: UncheckedRequest): number | undefined {
   return typeof request['expectedRevision'] === 'number' ? request['expectedRevision'] : undefined;
 }
-
 /**
  * The facts a caller may never state about their own request (D06).
  *
@@ -140,13 +139,11 @@ export const SYSTEM_OWNED_FIELDS: readonly string[] = [
   'updated_at',
   'updated_by_actor_id',
 ];
-
 export const SYSTEM_OWNED_FIXES: readonly string[] = [
   'These fields are derived by the server and cannot be sent: remove them and send the request again.',
   'The business comes from the path, the actor and the person from your authenticated session, the times from the server clock, and the revision from the record.',
   'To write against a revision, send expected_revision. To be a different actor, sign in as one.',
 ];
-
 /**
  * The installed field keys whose write mode is `system`, across every live
  * field of every record type in the business.
@@ -496,6 +493,7 @@ const TARGET_LOOKUPS: Readonly<Record<string, ScopeLookup>> = {
       ),
   ],
   ...CLIENT_TARGET_LOOKUPS,
+  ...REFERENCE_TARGET_LOOKUPS,
   'delegation.revoke': [
     'delegationId',
     (tx, id) =>
@@ -810,7 +808,9 @@ export async function prepareCommand(
       // From the declaration, never written in here: see `CommandDeclaration`.
       collection: declaration.collection,
       action: declaration.action,
-      scope: await SCOPE_OF[declaration.authorisedOn](tx, request, declaration),
+      scope:
+        (await referenceScope(tx, session, request)) ??
+        (await SCOPE_OF[declaration.authorisedOn](tx, request, declaration)),
     };
     const authorised = await askCovered(tx, session, request, declaration, asked);
     if ('refusal' in authorised) return authorised;

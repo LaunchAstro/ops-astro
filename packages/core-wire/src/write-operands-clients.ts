@@ -4,6 +4,16 @@
 // with the archive commands, #2209, to keep that file under the product line limit).
 
 export const CLIENT_OPERANDS = {
+  'reference.upload_start': {
+    clientId: 'id',
+    originalName: 'any',
+    type: 'any',
+    byteCount: 'any',
+    digest: 'any',
+  },
+  'reference.upload_parts': { referenceId: 'id' },
+  'reference.upload_complete': { referenceId: 'id' },
+  'reference.annotate': { referenceId: 'id', field: 'any', value: 'any' },
   // A client's login: the client, and for a new login the contact it is for.
   'client_login.invite': { clientId: 'id', contactRecordId: 'id' },
   'client_login.resend': { clientId: 'id' },

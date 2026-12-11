@@ -8,6 +8,11 @@ import type { Carry } from './duplicate-kinds.ts';
 export const CLIENT_KINDS: Readonly<
   Record<string, { readonly carry: Carry; readonly plant: string }>
 > = {
+  'reference.upload_start': { carry: 'not carried', plant: 'a private client reference' },
+  'reference.upload_parts': { carry: 'not carried', plant: 'a private client reference' },
+  'reference.upload_complete': { carry: 'not carried', plant: 'a private client reference' },
+  'reference.annotate': { carry: 'not carried', plant: 'a private client reference' },
+
   'client.set_privacy': { carry: 'not carried', plant: "a client's settings, not task content" },
   'client.bind_site': { carry: 'not carried', plant: "a client's site, not task content" },
   'client.archive': { carry: 'not carried', plant: 'a client set aside, not task content' },

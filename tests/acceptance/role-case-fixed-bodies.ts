@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { REFERENCE_UPLOAD } from './reference-bodies.ts';
 //
 // The positive control's fixed recipes: the declarations whose minimal valid
 // body is the same literal every time. `role-case-positive-body.ts` answers
@@ -124,6 +125,10 @@ const IMPORT_PROBE = {
  * and revision, so a refusal it measures is authority's and not the body's.
  */
 export function probeOperands(name: CommandName): Body {
+  if (name === 'reference.upload_start') return { clientId: randomUUID(), ...REFERENCE_UPLOAD };
+  if (name === 'reference.annotate')
+    return { referenceId: randomUUID(), field: 'likes', value: 'A probe' };
+  if (name.startsWith('reference.')) return { referenceId: randomUUID() };
   if (READ_OPERANDS.has(name) || name === 'agent.create') return FIXED_BODIES[name] ?? {};
   if (name === 'task.receipt') return { attemptId: randomUUID() };
   if (name === 'review.read') return { reviewId: randomUUID() };

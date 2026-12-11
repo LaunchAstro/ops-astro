@@ -39,6 +39,7 @@ import { foreignInvitation } from './foreign-invitation.ts';
 import { foreignLaunch } from './foreign-launch.ts';
 import { serverUrl, type AgentIdentity, type Caller } from './world.ts';
 import { seedForeignAsset, UPLOAD } from './media-bodies.ts';
+import { seedForeignReference, REFERENCE_UPLOAD } from './reference-bodies.ts';
 import { createIdentWorld, type IdentWorld, type RawAnswer } from './ident-audit-cases.ts';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -633,6 +634,20 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       clientId,
       templateKey: 'standard',
     }));
+    const reference = await seedForeignReference(db, w.h.world.bravo, f.clientId, f.admin);
+    byAda('reference.upload_start', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      ...REFERENCE_UPLOAD,
+    }));
+    byAda('reference.upload_parts', 'referenceId', reference, (referenceId) => ({ referenceId }));
+    byAda('reference.upload_complete', 'referenceId', reference, (referenceId) => ({
+      referenceId,
+    }));
+    byAda('reference.annotate', 'referenceId', reference, (referenceId) => ({
+      referenceId,
+      field: 'likes',
+      value: 'A probe',
+    }));
     // #2715: bravo's client named in an alpha brand voice answer and read.
     byAda('questionnaire.answer', 'clientId', f.clientId, (clientId) => ({
       clientId,
@@ -857,11 +872,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 171 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 175 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(171);
-    expect(names).toHaveLength(171);
+    expect(new Set(names).size, 'distinct operations').toBe(175);
+    expect(names).toHaveLength(175);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();

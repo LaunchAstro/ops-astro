@@ -13,6 +13,11 @@
 import type { ObjectTransfers } from './storage.ts';
 import type { DeclaredAsset, MediaKind } from './media.ts';
 import { probeMp4, type MediaProbe } from './mp4-probe.ts';
+import { DOCUMENT_TYPES, sniffDocument } from './document-kinds.ts';
+
+export type UploadDeclaration = Omit<DeclaredAsset, 'kind'> & {
+  readonly kind: MediaKind | 'document';
+};
 
 const MIB = 1024 * 1024;
 
@@ -76,8 +81,12 @@ const SNIFFED: Readonly<
 
 /** A declaration the contract refuses before an upload starts, or none. */
 export function refusalAtStart(
-  declared: DeclaredAsset,
+  declared: UploadDeclaration,
 ): 'TYPE_UNSUPPORTED' | 'TOO_LARGE_FOR_CLASS' | null {
+  if (declared.kind === 'document') {
+    if (!(DOCUMENT_TYPES as readonly string[]).includes(declared.type)) return 'TYPE_UNSUPPORTED';
+    return declared.byteCount > 25 * MIB ? 'TOO_LARGE_FOR_CLASS' : null;
+  }
   if (!Object.hasOwn(SNIFFED[declared.kind], declared.type)) return 'TYPE_UNSUPPORTED';
   if (declared.byteCount > MOST_BYTES_BY_KIND[declared.kind]) return 'TOO_LARGE_FOR_CLASS';
   return null;
@@ -127,9 +136,14 @@ export function rangeReader(
 export async function admitCompleted(
   store: ObjectTransfers,
   key: string,
-  declared: Pick<DeclaredAsset, 'kind' | 'type' | 'codec' | 'byteCount'>,
+  declared: Pick<UploadDeclaration, 'kind' | 'type' | 'codec' | 'byteCount'>,
 ): Promise<Admission> {
   const read = rangeReader(store, key, declared.byteCount);
+  if (declared.kind === 'document') {
+    return (await sniffDocument(declared.type, read, declared.byteCount))
+      ? { verdict: 'quarantined', probe: null }
+      : { verdict: 'refused', refusal: 'TYPE_MISMATCH' };
+  }
   const sniff = SNIFFED[declared.kind][declared.type];
   if (sniff === undefined || !sniff(await read(0, 16)))
     return { verdict: 'refused', refusal: 'TYPE_MISMATCH' };

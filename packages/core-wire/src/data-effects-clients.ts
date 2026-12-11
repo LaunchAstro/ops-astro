@@ -8,6 +8,22 @@ import { business, client, writing, type DataEffects } from './data-effects-type
 import { READ } from './data-effects-shapes.ts';
 
 export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects } = {
+  'reference.upload_start': {
+    ...writing(client('client_references')),
+    intake: ['upload'],
+    outside: [{ provider: 'media-store', forClient: true }],
+  },
+  'reference.upload_parts': {
+    ...writing([]),
+    intake: ['upload'],
+    outside: [{ provider: 'media-store', forClient: true }],
+  },
+  'reference.upload_complete': {
+    ...writing(client('client_references')),
+    intake: ['upload'],
+    outside: [{ provider: 'media-store', forClient: true }],
+  },
+  'reference.annotate': writing(client('client_references')),
   'client.set_privacy': writing(client('clients')),
   'client.bind_site': writing(client('party_sites', 'party_site_pages')),
   'client.archive': writing(client('clients')),

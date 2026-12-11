@@ -24,6 +24,7 @@
 // (`register-unproduced.ts`) names them, so a later part closing one shows as a diff to
 // this file rather than as nothing at all.
 
+import { REFERENCE_REFUSAL_ROWS } from './voice/reference-refusal-rows.ts';
 import { DEFINITION_ROWS } from './register-definitions.ts';
 import { EFFECT_ROWS } from './register-effects.ts';
 import { HANDBACK_ROWS } from './register-handback.ts';
@@ -850,6 +851,7 @@ const ROWS_HEAD = [
  * effect codes, the launch, C80's, C35's, the bin's, the logins'.
  */
 type Row = (
+  | typeof REFERENCE_REFUSAL_ROWS
   | typeof ROWS_HEAD
   | typeof HANDBACK_ROWS
   | typeof DEFINITION_ROWS
@@ -886,6 +888,7 @@ export interface RegisterEntry {
 
 export const REFUSAL_REGISTER: readonly RegisterEntry[] = [
   ...ROWS_HEAD,
+  ...REFERENCE_REFUSAL_ROWS,
   ...HANDBACK_ROWS,
   ...DEFINITION_ROWS,
   ...EFFECT_ROWS,
