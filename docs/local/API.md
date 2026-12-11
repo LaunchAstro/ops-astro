@@ -3030,6 +3030,24 @@ Each create and update appends one row to `docs_page_versions`; the answer's
 `detail` carries `folderId`, or `pageId` and `version`. No agent reaches them
 yet, although the key catalogue allows `docs:write` inside a delegation.
 
+`docs.create_folder` with `clientId` instead of `name` and `parentId` opens that
+client's own folder (#2930): the first one makes it at the top of the tree, named by
+the client, and every one after answers the same folder; its `detail` carries
+`folderId` and `created` (`true` the first time). Each client has one folder, even
+when two first opens race. A client not of this business is `NOT_FOUND` naming
+`clientId`; a `name` or `parentId` beside it is `COMMAND_BODY_INVALID` naming that
+field, and so is an agent's `clientId`: a person opens a client's folder. A
+client's folder is neither renamed nor moved (`FIELD_VALUE_INVALID` naming
+`folderId`); the folders and pages inside it are, as any others. An agent reaches
+no client's folder yet: its `docs.tree` leaves out every client's folder and
+everything under one, a page there is `NOT_FOUND` to it, and its write naming such a
+folder or page, or moving a page out of one, is `NOT_FOUND` naming that field. An
+agent's standing credential (API-2) reaches no Docs read
+(`DELEGATION_EXCLUDES_OPERATION` 403). Its Docs writes run as its person within
+its ticked keys, as before: it opens no client's folder (`COMMAND_BODY_INVALID`
+naming `clientId`), and its write naming a client's folder or a page in one, or
+moving a page out of one, is `NOT_FOUND` naming that field.
+
 `docs.rename_folder` (`folderId`, `name`) and `docs.move_folder` (`folderId`,
 `parentId?`; none moves it to the top) take `docs:write` the same way (#2514),
 and `docs.update_page` takes a `folderId?` that moves the page, as a save that
@@ -3040,7 +3058,8 @@ Their `detail` carries `folderId`.
 
 `docs.tree` (no operands) and `docs.page` (`pageId`) take `docs:read`, asked of
 the business. The tree answers `folders` (`id`, `name`, `parentId`, `null` at
-the top) and `pages` (`id`, `folderId`, `title`, `version`), never a body. The
+the top, and `clientId` on a client's own folder, whose `name` is the client's)
+and `pages` (`id`, `folderId`, `title`, `version`), never a body. The
 page answers `document` (`id`, `folderId`, `title`, `body` as Markdown text,
 `version`, `updatedAt`); a save names that `version`. Another business's page
 is `NOT_FOUND` naming `pageId`, as a missing one is, and a grant held at one

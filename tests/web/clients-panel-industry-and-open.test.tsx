@@ -5,8 +5,9 @@
 // shows the client's industry under its name, a search finds a client by
 // industry as well as by name, the count line reads "n of m clients · n open"
 // from the open tasks `client.list` counted for this reader, and each row has
-// the mockup's three doors, Portal and Docs drawn disabled with a tooltip
-// naming what brings them.
+// the mockup's three doors: Portal drawn disabled with a tooltip naming what
+// brings it, Tasks the board filtered to that client, and Docs that client's
+// own folder (`/docs/?client=<id>`).
 
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ClientListResult } from '../../packages/core-wire/src/index.ts';
@@ -92,16 +93,28 @@ describe('Clients panel count line reads clients and open tasks from the read', 
 });
 
 describe("Clients panel row doors are the mockup's three", () => {
-  it('Portal and Docs are disabled with their tooltips, and Tasks is the one live door', async () => {
+  it('Portal is disabled with its tooltip; Tasks and Docs are live doors', async () => {
     const page = await book(TEAM.slice(0, 1));
     const doors = page.all('.clbook__item .clbook__door');
-    expect(doors.map((door) => door.tagName)).toEqual(['BUTTON', 'A', 'BUTTON']);
-    const [portal, tasks, docs] = doors;
+    expect(doors.map((door) => door.tagName)).toEqual(['BUTTON', 'A', 'A']);
+    const [portal, tasks] = doors;
     expect(portal?.hasAttribute('disabled')).toBe(true);
     expect(portal?.getAttribute('title')).toBe('Coming with the full client view');
-    expect(docs?.hasAttribute('disabled')).toBe(true);
-    expect(docs?.getAttribute('title')).toBe("Coming with the client's Docs folder");
     expect(tasks?.getAttribute('aria-label')).toBe("Open Tasks, Harbour Smiles's work");
     expect(tasks?.getAttribute('href')).toContain('/tasks/?');
+  });
+
+  it("the Docs door opens that client's own folder, and only that client's", async () => {
+    const page = await book(TEAM);
+    const docs = page.all('.clbook__item .clbook__door:last-child');
+    const rows = names(page).map((name, at) => [name, docs[at]?.getAttribute('href')]);
+    expect(rows).toEqual([
+      ['Harbour Smiles', '/docs/?client=c-harbour'],
+      ['Quiet Plumbing', '/docs/?client=c-quiet'],
+      ['Tide Physio', '/docs/?client=c-tide'],
+    ]);
+    expect(docs[0]?.hasAttribute('disabled')).toBe(false);
+    expect(docs[0]?.getAttribute('aria-label')).toBe("Open Docs, Harbour Smiles's folder");
+    expect(docs[0]?.getAttribute('title')).toBe("Open Docs, Harbour Smiles's folder");
   });
 });

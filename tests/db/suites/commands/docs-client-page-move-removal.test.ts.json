@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Moving an existing page within a client's Docs and erasing that client both complete without a deadlock, leaving no folders, pages or saved versions for that client."
+}

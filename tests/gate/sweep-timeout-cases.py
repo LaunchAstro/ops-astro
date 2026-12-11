@@ -99,6 +99,10 @@ os.execv({self.real_git!r}, [{self.real_git!r}, *args])
 
     def test_a_real_first_push_refuses_a_timed_out_scan_without_a_receipt(self):
         root = Path(__file__).resolve().parents[2]
+        remote = self.repo / "remote.git"
+        self.git("init", "-q", "--bare", str(remote))
+        self.git("remote", "add", "origin", str(remote))
+        self.git("push", "origin", "HEAD:refs/heads/main")
         shutil.copytree(GATE.parent, self.repo / "scripts")
         canaries = self.repo / "tests/gate"
         canaries.mkdir(parents=True)
@@ -108,9 +112,6 @@ os.execv({self.real_git!r}, [{self.real_git!r}, *args])
         # Only publication inputs, never the shim or private synthetic list.
         self.git("add", "scripts", "tests", ".gitleaks.toml")
         self.git("-c", "commit.gpgsign=false", "commit", "-qm", "synthetic scanners")
-        remote = self.repo / "remote.git"
-        self.git("init", "-q", "--bare", str(remote))
-        self.git("remote", "add", "origin", str(remote))
         hook = self.repo / ".git/hooks/pre-push"
         # Git prepends its own exec directory before invoking a hook.
         hook.write_text(f'#!/bin/sh\nPATH={shlex.quote(str(self.bin))}:"$PATH"\nexport PATH\n'
@@ -129,7 +130,8 @@ os.execv({self.real_git!r}, [{self.real_git!r}, *args])
         self.assertIn("Git rev-list read took longer than", output)
         self.assertIn("Refusing the push", output)
         self.assertFalse((self.repo / ".git/gate-passed").exists())
-        published = subprocess.run([self.real_git, "--git-dir=" + str(remote), "show-ref"],
+        published = subprocess.run([self.real_git, "--git-dir=" + str(remote), "show-ref",
+                                    "--verify", "--quiet", "refs/heads/proof"],
                                    capture_output=True)
         self.assertEqual(published.returncode, 1)
 

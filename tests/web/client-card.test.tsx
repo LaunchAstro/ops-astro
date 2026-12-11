@@ -58,8 +58,12 @@ describe('the client card on the Clients panel', () => {
     const [portal, tasks, docs] = routes;
     expect(portal?.matches('button:disabled')).toBe(true);
     expect(portal?.getAttribute('title')).toBe('Coming with the full client view');
-    expect(docs?.matches('button:disabled')).toBe(true);
-    expect(docs?.getAttribute('title')).toBe('Coming with the client’s Docs folder');
+    expect(docs?.matches('a')).toBe(true);
+    expect(docs?.getAttribute('href')).toBe(`/docs/?client=${CLIENT.clientId}`);
+    expect((docs as HTMLElement | undefined)?.dataset['dockOpen']).toBe('docs');
+    expect((docs as HTMLElement | undefined)?.dataset['dockPlace']).toBe(
+      `/docs/?client=${CLIENT.clientId}`,
+    );
     expect((tasks as HTMLElement | undefined)?.dataset['dockOpen']).toBe('todos');
     expect(textOf(page, '[data-open-count]')).toBe('3');
     expect(textOf(page, '.clcard__nextv')).toBe('Fix the booking form — Tue 15 Dec');

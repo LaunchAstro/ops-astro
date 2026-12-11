@@ -21,7 +21,8 @@ const AND_AN_AGENT = (identifiers: readonly string[]) =>
   ({ ...ON_THE_BUSINESS([...identifiers, 'taskId']), agent: 'delegated' }) as const;
 
 export const DOCS_SURFACE: readonly CommandDeclaration[] = [
-  declare('docs.create_folder', 'write', AND_AN_AGENT(['parentId'])),
+  // #2930: a `clientId` opens that client's own folder, made the first time; a person's alone.
+  declare('docs.create_folder', 'write', AND_AN_AGENT(['parentId', 'clientId'])),
   declare('docs.create_page', 'write', AND_AN_AGENT(['folderId'])),
   declare('docs.update_page', 'write', AND_AN_AGENT(['pageId', 'folderId'])),
   // #2514: a folder renamed or moved inside the business, by a person only.

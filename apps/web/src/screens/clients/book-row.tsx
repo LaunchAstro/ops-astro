@@ -4,12 +4,14 @@
 // draws over the rows (`../Clients.tsx`). A row shows the client's initials,
 // its name (a door into its record where the panel opens one) and, under it,
 // the industry its record holds. Its three doors are the mockup's: Tasks is
-// the board filtered to that client, and Portal and Docs are drawn disabled,
-// each with a tooltip naming what brings it (R56).
+// the board filtered to that client, Docs is that client's own folder (made
+// the first time it is opened), and Portal is drawn disabled, with a tooltip
+// naming what brings it (R56).
 
 import type { ReactElement } from 'react';
 import { Icon, clientFacetId } from '@launchastro/ui';
 import type { ClientListResult } from '../../../../../packages/core-wire/src/index.ts';
+import { clientDocsAt } from '../../client-address.ts';
 import { pathTo } from '../../routes.ts';
 
 /** One client of the book, with the facts the read gave a team member. */
@@ -79,11 +81,16 @@ function ComingDoor(props: {
 }
 
 /**
- * A row's three doors: Portal and Docs to come, and Tasks to `place` by the
- * dock's gesture law, or as a link without a dock.
+ * A row's three doors: Portal to come, Tasks to `place` by the dock's gesture
+ * law, or as a link without a dock, and Docs to the client's own folder.
  */
-function Doors(props: { readonly name: string; readonly place: string }): ReactElement {
+function Doors(props: {
+  readonly name: string;
+  readonly place: string;
+  readonly clientId: string;
+}): ReactElement {
   const tasks = `Open Tasks, ${props.name}'s work`;
+  const docs = `Open Docs, ${props.name}'s folder`;
   return (
     <span className="clbook__go">
       <ComingDoor
@@ -101,11 +108,14 @@ function Doors(props: { readonly name: string; readonly place: string }): ReactE
       >
         <Icon name="briefcase" size="sm" />
       </a>
-      <ComingDoor
-        icon="document"
-        label={`${props.name}'s docs`}
-        reason="Coming with the client's Docs folder"
-      />
+      <a
+        className="clbook__door"
+        href={clientDocsAt(props.clientId)}
+        aria-label={docs}
+        title={docs}
+      >
+        <Icon name="document" size="sm" />
+      </a>
     </span>
   );
 }
@@ -145,7 +155,7 @@ export function ClientRow(props: {
           {industry === null ? null : <span className="clbook__industry">{industry}</span>}
         </span>
       </div>
-      <Doors name={name} place={boardOf(name)} />
+      <Doors name={name} place={boardOf(name)} clientId={clientId} />
     </>
   );
 }

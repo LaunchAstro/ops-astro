@@ -20,6 +20,7 @@ import type { Subject } from '../authority/grants.ts';
 import { coveredAt, holdCoveringGrants, type Covering } from '../site/covering.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { isUuid } from '../tenancy/ids.ts';
+import { holdDocsFolder } from './hold-folder.ts';
 
 export const DOCS_COLLECTION = 'docs';
 
@@ -48,18 +49,6 @@ export async function readStands(tx: TenantQuery, subjects: readonly Subject[]):
   return await coveredAt(tx, covering, null);
 }
 
-async function folderHere(tx: TenantQuery, folderId: string): Promise<boolean> {
-  if (!isUuid(folderId)) return false;
-  // No row lock: no folder is ever deleted, and the insert's foreign key key-share locks the
-  // folder it names, so one read here is still there at the insert. A folder moved meanwhile
-  // (#2514) is still the business's, and a new folder or page under it makes no cycle.
-  const rows = await tx.query<{ readonly id: string }>(
-    'select id from public.docs_folders where business_id = $1 and id = $2::uuid',
-    [tx.businessId, folderId],
-  );
-  return rows.length > 0;
-}
-
 export interface DocsWriter {
   readonly actorId: string;
   readonly subjects: readonly Subject[];
@@ -85,7 +74,7 @@ export async function createDocsFolder(
   | { readonly kind: 'taken' }
   | Lost
 > {
-  if (input.parentId !== null && !(await folderHere(tx, input.parentId))) {
+  if (input.parentId !== null && !(await holdDocsFolder(tx, input.parentId))) {
     return { kind: 'no-parent' };
   }
   if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
@@ -93,7 +82,8 @@ export async function createDocsFolder(
     `insert into public.docs_folders
        (business_id, id, parent_id, name, created_by_actor_id, task_id, delegation_id)
      values ($1, $2, $3::uuid, $4, $5, $6::uuid, $7::uuid)
-     on conflict (business_id, coalesce(parent_id, business_id), lower(name)) do nothing
+     on conflict (business_id, coalesce(parent_id, business_id), lower(name))
+       where client_id is null do nothing
      returning id`,
     [
       tx.businessId,
@@ -143,7 +133,7 @@ export async function createDocsPage(
   | { readonly kind: 'no-folder' }
   | Lost
 > {
-  if (!(await folderHere(tx, input.folderId))) return { kind: 'no-folder' };
+  if (!(await holdDocsFolder(tx, input.folderId))) return { kind: 'no-folder' };
   if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
   const id = randomUUID();
   await tx.query(
@@ -192,6 +182,8 @@ export async function updateDocsPage(
   | Lost
 > {
   if (!isUuid(input.pageId)) return { kind: 'no-page' };
+  const moving = input.folderId;
+  const destination = moving === undefined || (await holdDocsFolder(tx, moving));
   const [page] = await tx.query<{
     readonly id: string;
     readonly title: string;
@@ -203,8 +195,7 @@ export async function updateDocsPage(
     [tx.businessId, input.pageId.toLowerCase()],
   );
   if (page === undefined) return { kind: 'no-page' };
-  const moving = input.folderId;
-  if (moving !== undefined && !(await folderHere(tx, moving))) return { kind: 'no-folder' };
+  if (!destination) return { kind: 'no-folder' };
   if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
   if (page.version !== input.expectedVersion) return { kind: 'stale', version: page.version };
   const next = {
@@ -217,11 +208,12 @@ export async function updateDocsPage(
   return { kind: 'updated', version: next.number };
 }
 
-/** A folder in the tree: its parent folder, or none at the top. */
+/** A folder in the tree: its parent, or none at the top; a client's (#2930) names its client. */
 export interface DocsFolderRow {
   readonly id: string;
   readonly name: string;
   readonly parentId: string | null;
+  readonly clientId?: string;
 }
 
 /** A page in the tree: its folder, title and version, never its body. */
@@ -238,23 +230,35 @@ export interface DocsPageRow extends DocsPageEntry {
   readonly updatedAt: string;
 }
 
-/** The business's folders and page titles (#2493 piece 2), by name, filtered to the business. */
+/**
+ * The business's folders and page titles (#2493 piece 2), by name; a client's by its client's. One
+ * statement, one snapshot: a page filed in a folder just moved into a client's folder is never read
+ * beside that folder's place before the move (#2930).
+ */
 export async function readDocsTree(
   tx: TenantQuery,
 ): Promise<{ readonly folders: DocsFolderRow[]; readonly pages: DocsPageEntry[] }> {
-  const folders = await tx.query<DocsFolderRow>(
-    `select id::text as "id", name, parent_id::text as "parentId"
-       from public.docs_folders where business_id = $1 order by lower(name), id`,
-    [tx.businessId],
-  );
-  const pages = await tx.query<DocsPageEntry>(
-    `select id::text as "id", folder_id::text as "folderId", title, version
-       from public.docs_pages where business_id = $1 order by lower(title), id`,
+  const [tree] = await tx.query<{
+    readonly folders: readonly (Omit<DocsFolderRow, 'clientId'> & { clientId: string | null })[];
+    readonly pages: DocsPageEntry[];
+  }>(
+    `select coalesce((select json_agg(json_build_object('id', f.id::text, 'name', coalesce(c.name, f.name),
+                     'parentId', f.parent_id::text, 'clientId', f.client_id::text)
+                     order by lower(coalesce(c.name, f.name)), f.id)
+              from public.docs_folders f
+              left join public.clients c on c.business_id = f.business_id and c.id = f.client_id
+             where f.business_id = $1), '[]'::json) as folders,
+            coalesce((select json_agg(json_build_object('id', p.id::text, 'folderId', p.folder_id::text,
+                     'title', p.title, 'version', p.version)
+                     order by lower(p.title), p.id)
+              from public.docs_pages p where p.business_id = $1), '[]'::json) as pages`,
     [tx.businessId],
   );
   return {
-    folders: folders.map(({ id, name, parentId }) => ({ id, name, parentId })),
-    pages: pages.map(({ id, folderId, title, version }) => ({ id, folderId, title, version })),
+    folders: (tree?.folders ?? []).map(({ id, name, parentId, clientId }) =>
+      clientId === null ? { id, name, parentId } : { id, name, parentId, clientId },
+    ),
+    pages: tree?.pages ?? [],
   };
 }
 

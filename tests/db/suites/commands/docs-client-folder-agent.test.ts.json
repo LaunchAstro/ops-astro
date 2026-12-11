@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "An agent reaches no client's Docs folder (#2930): under a docs read and write delegation on a task with no client, its tree names no client folder, nothing under one, nor the client's name or id; a page in one is NOT_FOUND as a made-up page is; a write naming a client folder or a page in it is refused NOT_FOUND and writes nothing; a clientId is refused; the business's own Docs read and write as before."
+}
