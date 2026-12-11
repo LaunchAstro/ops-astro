@@ -12,7 +12,7 @@ const probe = (id: string, mockup: string, app: string, props: readonly string[]
   app: {
     page: 'agency:clients',
     open: [
-      '[aria-label="Open Harbour Physio\'s record"], .clcard__back, [data-client-record] > button',
+      '[aria-label="Open Harbour Physio\'s record"], .clientboard__name:text-is("Harbour Physio"), .clcard__back, [data-client-record] > button',
       '[data-contact-chip="00000000-0000-4000-8000-0000000000a1"]',
     ],
     selector: app,

@@ -16,7 +16,10 @@ const MOCKUP = { path: '/clients/', open: 'tr[data-client="Meridian Dental"]' } 
 // read in its hover state where the name button stood.
 const APP = {
   page: 'agency:clients',
-  open: ['[aria-label="Open Harbour Physio\'s record"], .clcard__back', '.clcard__backt'],
+  open: [
+    '[aria-label="Open Harbour Physio\'s record"], .clientboard__name:text-is("Harbour Physio"), .clcard__back',
+    '.clcard__backt',
+  ],
 } as const;
 const P = '.dpanel[data-dock-panel="clients"]';
 
