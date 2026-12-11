@@ -49,7 +49,11 @@ export interface KeySetRefusal {
 
 export type KeySetVerdict =
   | { readonly outcome: 'verified'; readonly claims: Readonly<Record<string, unknown>> }
-  | { readonly outcome: 'expired' }
+  | {
+      readonly outcome: 'expired';
+      /** Only when asked (`KeySetVerifier`'s `withExpiredClaims`): the claims, every other check passed. */
+      readonly claims?: Readonly<Record<string, unknown>>;
+    }
   | {
       readonly outcome: 'refused';
       readonly reason:
@@ -75,7 +79,12 @@ export interface KeySetVerifierOptions {
   readonly refusedKid?: string;
 }
 
-export type KeySetVerifier = (token: string) => Promise<KeySetVerdict>;
+/**
+ * Verify `token`. `withExpiredClaims` is the session renewal's alone:
+ * an expired token whose signature and every other check verify comes back
+ * with its claims, so the renewal can name the session it belongs to.
+ */
+export type KeySetVerifier = (token: string, withExpiredClaims?: boolean) => Promise<KeySetVerdict>;
 
 type Refused = Extract<KeySetVerdict, { outcome: 'refused' }>['reason'];
 type Checks = Parameters<typeof verify>[2];
@@ -130,7 +139,10 @@ export function createKeySetVerifier(options: KeySetVerifierOptions): KeySetVeri
     return keys.get(kid) ?? 'unknown_key';
   }
 
-  return async function verifyWithKeySet(token: string): Promise<KeySetVerdict> {
+  return async function verifyWithKeySet(
+    token: string,
+    withExpiredClaims = false,
+  ): Promise<KeySetVerdict> {
     const header = headerOf(token);
     if (header === undefined) return refused('header');
     if (header['alg'] !== 'ES256') return refused('algorithm');
@@ -153,7 +165,10 @@ export function createKeySetVerifier(options: KeySetVerifierOptions): KeySetVeri
     // nothing about who signed. Only a token that verifies with every other
     // check still on is a genuine expired session.
     const again = await attempt(token, key, { ...expected, exp: false });
-    return again.ok ? { outcome: 'expired' } : refused(reasonOf(again.error));
+    if (!again.ok) return refused(reasonOf(again.error));
+    return withExpiredClaims && typeof again.claims['exp'] === 'number'
+      ? { outcome: 'expired', claims: again.claims }
+      : { outcome: 'expired' };
   };
 }
 

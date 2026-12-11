@@ -75,7 +75,7 @@ through `admit` (`apps/api/app.ts`), which asks in this order:
 1. A missing, forged, unsigned or subject-less bearer is `AUTH_UNKNOWN_LOGIN` 401.
 2. An expired bearer is `AUTH_SESSION_EXPIRED` 401, before the business key or
    the body is read. So is a session past its 12-hour absolute limit (C58,
-   "Sessions" below).
+   "Sessions" below), or a renewable one idle past 8 hours.
 3. A body that is not a JSON object is `COMMAND_BODY_INVALID` 400, whatever
    business the key names. Admission writes one `authentication_attempts` row
    only when the key resolved to a business. Its owner is `person_login` or
@@ -269,6 +269,63 @@ bearer beside it, or a forged or lapsed token, ends nothing but the cookie,
 and the answer is `{ ok: true }` whatever the provider says. A bearer is read
 first.
 
+**A renewable sign-in** stays signed in while it is used and ends after
+8 hours with no input (`SESSION_IDLE_SECONDS`), with no fixed end while it
+is used and no 12-hour limit; a sign-out, an ending or the person's access ended still end it at
+once. Only
+a sign-in the page asks to renew is one: the trade's body
+`{ renewable: true, businessKey, refreshToken? }` (any body without
+`renewable` is today's trade; a malformed ask is `COMMAND_BODY_INVALID` 400).
+The API keeps the provider's refresh token in `ops.session_renewals` and
+answers none. The row holds that token and the cookie's access token only
+sealed under `SESSION_RENEWAL_KEY` (32 random bytes, base64; AES-256-GCM
+bound to the session and the column, `renewal-sealing.ts`), so a reader of
+the table finds ciphertext. With no key set no sign-in renews: the trade
+answers today's cookie, the renewal answers 503, and the give-back below
+writes nothing and only deletes the cookie. A key of the wrong size stops the
+server. A row whose tokens do not open under the key (the key was changed) is
+`AUTH_SESSION_EXPIRED` at its next renewal; not opening ends nothing itself,
+and the row still ends as any row does.
+The refresh token comes from the code step that asked to renew, or, for
+a login with no second factor, from `refreshToken` in that one body. With a
+refresh token kept, the trade sets `ops-astro-session-r-<id>` (`id` a digest
+of the provider session) with no `Max-Age`, so closing the browser drops it,
+and answers `{ ok: true, session, renewable: true, expiresAt, idleEndsAt }`
+(`idleEndsAt` when the idle limit ends, so the page can warn before it);
+with none, it sets today's cookie. The door serves that cookie by the idle
+rule (`ops.session_refusal`) and keeps it when its token's `exp` passes. A
+session already renewing trades a live token past the 12 hours too (a
+step-up's, late in a long day), judged by the idle rule; any other token past
+them is `AUTH_SESSION_EXPIRED` 401 as before. At sign-out the page gives the
+renewable cookie back at `POST /api/b/<key>/account/sessions/renew/end` (the
+cookie is sent only under `/api/b/`, never to `/api/session/end`): its session
+ends in every business, even when its token has expired, so no copy of the
+cookie renews after a sign-out the door refused, and the answer deletes the
+cookie. A token that does not verify ends nothing; the answer is `{ ok: true }`.
+
+`POST /api/b/<key>/account/sessions/renew`, with the renewable cookie, its
+session header and the CSRF header, takes `{}` or `{ inputSecondsAgo }`
+(whole seconds, 0 to the idle limit: when the person last gave input) and
+answers `{ ok: true, expiresAt, idleEndsAt }`. The cookie's token must be the
+session's current one or the one before it. The current one is renewed at the
+provider once it has under 15 minutes left, and the new token set as the
+cookie; the one before gets the current token back. No renewal raises a
+cookie's assurance: the token a step-up's trade replaced never renews again
+(`AUTH_SESSION_EXPIRED`, no provider call, nothing ended), even after a late
+answer put it back in the browser; and when the provider's new token carries
+a newer second factor than the cookie's (a step-up not yet traded), the
+session keeps it and that cookie is refused the same way, then and after, so
+no pre-step-up cookie ever holds a token that passes a money action's
+step-up check. Any older token is
+`AUTH_SESSION_EXPIRED` 401 and ends nothing, and raises the
+`renewal-cookie-replayed` security alert, which names no one: the browser
+keeps one cookie for every tab, so such a token is a kept copy. The renewal resolves the login as
+the door does, before asking the provider and again after; a session idle
+past the limit, or whose refresh token the provider refuses (a 400), is
+ended in every business, without a further provider call when idle. A provider that does not answer, or answers any other
+status (a rate limit, a refused project key) or tokens past what the row
+holds, is 503 and changes nothing.
+
 Nothing else reaches identity. Not a body field, not a host or forwarded
 header, not an `apikey`, not a query parameter. A request carrying `actorId` or
 `businessId` alongside its token is a request with those fields nowhere to go.
@@ -357,8 +414,9 @@ query or a header, and every answer is `private, no-store`
   with no membership, gets `{ answer: 'business', key }`. A login with a
   verified factor and a password-only token gets `{ answer: 'code' }` and no
   key.
-- `/api/session/factor` takes `{ code }` and nothing else (another field is
-  `COMMAND_BODY_INVALID` 400). It runs `account.factor.verify` in that one
+- `/api/session/factor` takes `{ code }`, and `renewable: true` beside it to
+  keep the session's refresh token for a renewable trade, and nothing else
+  (another field is `COMMAND_BODY_INVALID` 400). It runs `account.factor.verify` in that one
   business and answers `{ accessToken }`, the upgraded token, alone. A wrong
   code is the factor step's own refusal, with no business named.
 - `/api/session/abandon` ends a half-made sign-in. It answers `{ ok: true }`
@@ -3450,11 +3508,11 @@ factor of its own and answers `FACTOR_NOT_ENROLLED`. Replacing the app is a
 `remove` with a code from the old one, then a new `enrol`; the web app opens
 the removal when `enrol` answers `FACTOR_ALREADY_ENROLLED` (`WEB.md`).
 
-| Route                    | Body                   | Answer                                                                                             | Refusals                                                                                                                                                                                                      |
-| ------------------------ | ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/account/factor/enrol`  | `{}`                   | `{ factorId, qrCode, secret, uri }`, shown once                                                    | `FRESH_SIGN_IN_REQUIRED` 403 (no password sign-in in the last 60 minutes), `FACTOR_ALREADY_ENROLLED` 409, `VERSION_STALE` 409 (a newer enrolment recorded first), `PROVIDER_ANSWER_INVALID` 502               |
-| `/account/factor/verify` | `{ code }`, six digits | `{ accessToken, refreshToken, expiresIn }` at `aal2`; completing an enrolment adds `otherSessions` | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `FACTOR_ALREADY_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422 (recorded as the failed attempt), `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502 |
-| `/account/factor/remove` | `{ code }`, six digits | `{ removed: true, otherSessions }`                                                                 | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422, `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502                                                                 |
+| Route                    | Body                   | Answer                                                                                                                   | Refusals                                                                                                                                                                                                      |
+| ------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/account/factor/enrol`  | `{}`                   | `{ factorId, qrCode, secret, uri }`, shown once                                                                          | `FRESH_SIGN_IN_REQUIRED` 403 (no password sign-in in the last 60 minutes), `FACTOR_ALREADY_ENROLLED` 409, `VERSION_STALE` 409 (a newer enrolment recorded first), `PROVIDER_ANSWER_INVALID` 502               |
+| `/account/factor/verify` | `{ code }`, six digits | `{ accessToken, expiresIn }` at `aal2`, never the provider's refresh token; completing an enrolment adds `otherSessions` | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `FACTOR_ALREADY_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422 (recorded as the failed attempt), `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502 |
+| `/account/factor/remove` | `{ code }`, six digits | `{ removed: true, otherSessions }`                                                                                       | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422, `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502                                                                 |
 
 Five wrong codes in fifteen minutes answer `SECOND_FACTOR_LOCKED` 429 on
 `verify` and `remove` without asking the provider, so a caller holding only the
