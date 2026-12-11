@@ -80,7 +80,9 @@ describe('a renewing tab woken past its token’s end renews before it ends', ()
     expect(signedIn(view)).toBe(false);
     expect(view.host.textContent).toContain('no activity for 8 hours');
   });
+});
 
+describe('a renewing tab woken past the idle end with input it never reported', () => {
   it.each([
     ['woken just past the idle end', 8 * HOUR - 3 * MINUTE],
     ['woken a night later', 16 * HOUR],
