@@ -14,7 +14,7 @@ import type { PanelRegistry } from '../../apps/web/src/panels.ts';
 import { SessionStore, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const pending = (() => new Promise<Response>(() => {})) as typeof globalThis.fetch;
 
 const REGISTRY: PanelRegistry = {

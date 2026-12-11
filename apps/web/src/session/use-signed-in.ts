@@ -9,6 +9,7 @@ import { pathTo } from '../routes.ts';
 import { heldAddressOffer, type HeldOffer } from '../held-address.tsx';
 import type { AppProps } from '../app-props.ts';
 import type { Interruption, Session } from './token.ts';
+import { landingOf } from '../client-frame.tsx';
 
 /** Why the board was reached instead of the address that was held, and the server's offer. */
 export interface HeldNotice {
@@ -31,6 +32,8 @@ export function useSignedIn(
       setSession(next);
       setNotice(null);
       setSignedOut(false);
+      // A client's login lands where its portal says, whatever was held; the interruption is spent.
+      if (next.portal !== null) return props.navigate(landingOf(next.portal));
       if (back === null) {
         props.navigate(pathTo('agency:projects-board'));
         return;

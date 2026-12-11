@@ -39,6 +39,7 @@ it.each(['business', 'person', 'signout'] as const)(
     if (departure === 'signout') app.sessions.clear();
     else
       app.sessions.set({
+        portal: null,
         businessKey: departure === 'business' ? 'bravo' : 'alpha',
         email: departure === 'person' ? 'other@example.test' : 'draft-entry@example.test',
       });
@@ -48,7 +49,7 @@ it.each(['business', 'person', 'signout'] as const)(
     expect(away.view.find('[data-draft-panel]')).toBeNull();
     expect(removals).toContain(DRAFT_KEY);
     expect(away.storage.getItem(DRAFT_KEY)).toBe(raw);
-    away.sessions.set({ businessKey: 'alpha', email: 'draft-entry@example.test' });
+    away.sessions.set({ portal: null, businessKey: 'alpha', email: 'draft-entry@example.test' });
     server.person('draft-entry@example.test');
     const next = await reload(server, away);
     expect(next.view.find('#panel-draft-name')).toHaveProperty('value', '');

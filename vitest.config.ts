@@ -8,9 +8,10 @@ import { localFileShards, readShardPlan } from './scripts/ci-shards.ts';
 
 // With a database, the database-bound suites run. Each file's fresh database
 // is a clone of one template the run migrates from empty once
-// (tests/support/migrated-template.ts); the few that migrate from empty still
-// queue on migration 0008, which comments on a cluster-wide role inside the
-// migration transaction, behind every other migration on the server. A loaded
+// (tests/support/migrated-template.ts). The runner, prefix and template suites
+// use migration-test-server.ts for file-private clusters outside named
+// conformance. Other from-empty callers can still
+// queue on 0008's cluster-wide role comment until the whole batch commits. A loaded
 // machine turned that queue into 5 s test timeouts and 60 s hook timeouts that
 // passed alone (product issue 56). So a database run uses four workers, the
 // hosted runner's cores, and times sized for it. Without a database those
@@ -72,10 +73,12 @@ const config: ViteUserConfig = defineConfig({
       'tests/support/ci-must-run.ts',
       'tests/support/global-setup.ts',
       'tests/support/temp-guard.ts',
+      'tests/support/migration-test-server-setup.ts',
     ],
     // The capture chain's longer timeout, file by file (see the file); a second
     // project would label the `vitest list` lines scripts/db-conformance.mjs reads.
     setupFiles: [
+      'tests/support/audit-keys.ts',
       'tests/support/capture-chain-timeout.ts',
       'tests/support/container-proof-timeout.ts',
     ],

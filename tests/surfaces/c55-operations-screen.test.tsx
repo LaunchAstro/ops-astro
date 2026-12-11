@@ -13,7 +13,12 @@ import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
-const SESSION = { token: 'the-live-token', businessKey: 'alpha', email: 'ada@alpha.local' };
+const SESSION = {
+  portal: null,
+  token: 'the-live-token',
+  businessKey: 'alpha',
+  email: 'ada@alpha.local',
+};
 
 const UNATTENDED = {
   id: '5b0a4c1e-0000-4000-8000-000000000001',
@@ -75,6 +80,7 @@ const frameJson = (body: unknown): Response =>
 
 /** The frame's reads, answered empty; undefined for every other address. */
 const frameAnswer = (url: string): Response | undefined => {
+  if (url.endsWith('/time/running')) return frameJson({ ok: true, running: null });
   if (url.endsWith('/session/person')) return frameJson({ ok: true, person: {} });
   if (url.endsWith('/preference/read')) return frameJson({ ok: true, preferences: {} });
   if (url.endsWith('/inbox/count')) return frameJson({ ok: true, owed: 0 });

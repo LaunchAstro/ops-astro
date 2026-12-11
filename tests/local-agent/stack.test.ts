@@ -6,9 +6,11 @@
 // through a symlink, and writes the API's settings for a `local-gpt` broker
 // that the composition root accepts as they stand.
 
+import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
   existsSync,
+  lstatSync,
   readdirSync,
   readFileSync,
   statSync,
@@ -58,6 +60,19 @@ function notSignedIn(w: World): string {
   return bin;
 }
 
+it('refuses a Codex file that cannot execute without writing or echoing its path', async () => {
+  const w = fresh();
+  const bin = join(w.userHome, 'not-executable');
+  writeFileSync(bin, '#!/bin/sh\nexit 0\n', { mode: 0o600 });
+  const before = tree(w.agentHome);
+  expect(await start(w, { OPS_LOCAL_AGENT_CODEX_BIN: bin })).toMatchObject({
+    ok: false,
+    code: 'CODEX_NOT_FOUND',
+  });
+  expect(tree(w.agentHome)).toEqual(before);
+  expect(printed.join('\n')).not.toContain(bin);
+});
+
 describe('what the stack refuses before writing anything', () => {
   it('refuses a first start with no Codex login, and the home it names stays absent', async () => {
     const w = fresh({ absentHome: true });
@@ -68,6 +83,19 @@ describe('what the stack refuses before writing anything', () => {
   });
 
   it.each([
+    ['with no Codex to run', { OPS_LOCAL_AGENT_CODEX_BIN: '/no/codex' }, {}, 'CODEX_NOT_FOUND'],
+    [
+      'a key custody cannot file',
+      { OPS_LOCAL_AGENT_KEY: `a key with spaces ${RUNNER_KEY}` },
+      {},
+      'KEY_REFUSED',
+    ],
+    [
+      'a session-token-like runner key',
+      { OPS_LOCAL_AGENT_KEY: `sess-${RUNNER_KEY}` },
+      {},
+      'KEY_REFUSED',
+    ],
     ['off the laptop', { OPS_ENVIRONMENT: 'staging' }, {}, 'LOCAL_ONLY'],
     ['with a Codex home that is not signed in', {}, { login: 'none' }, 'CODEX_NOT_SIGNED_IN'],
     ['on an API-key login, which bills', {}, { login: 'apikey' }, 'CODEX_NOT_SIGNED_IN'],
@@ -83,11 +111,17 @@ describe('what the stack refuses before writing anything', () => {
     const before = tree(w.agentHome);
     expect(await start(w, overrides)).toMatchObject({ ok: false, code });
     expect(tree(w.agentHome)).toEqual(before);
+    if ('OPS_LOCAL_AGENT_KEY' in overrides) {
+      expect(printed.join('\n')).not.toContain(overrides.OPS_LOCAL_AGENT_KEY);
+    }
   });
+});
 
+describe('invalid home permissions and ports', () => {
   it.each([
     ['a home others can write to', 0o777, {}, 'HOME_NOT_PRIVATE'],
     ['a home its group can write to', 0o770, {}, 'HOME_NOT_PRIVATE'],
+    ['a home only others can write to', 0o702, {}, 'HOME_NOT_PRIVATE'],
     ['a port that is not a port', 0o700, { OPS_LOCAL_AGENT_PORT: '70000' }, 'SETTING_MALFORMED'],
   ])('refuses %s', async (_label, mode, overrides, code) => {
     const w = fresh();
@@ -96,6 +130,28 @@ describe('what the stack refuses before writing anything', () => {
     expect(await start(w, overrides)).toMatchObject({ ok: false, code });
     expect(tree(w.agentHome)).toEqual(before);
   });
+});
+
+it.skipIf(process.getuid?.() === 0)(
+  'refuses a home someone else owns before checking login',
+  async () => {
+    const w = fresh();
+    expect(await start(w, { OPS_LOCAL_AGENT_HOME: '/' })).toMatchObject({
+      ok: false,
+      code: 'HOME_NOT_OWNED',
+    });
+  },
+);
+
+it('names an unfinished takeover file when the home cannot be claimed', async () => {
+  const w = fresh();
+  const { pid } = spawnSync(process.execPath, ['-e', '']);
+  writeFileSync(join(w.agentHome, 'runner.lock'), String(pid));
+  const takeover = join(w.agentHome, 'runner.lock.takeover');
+  writeFileSync(takeover, '1 left');
+  const started = await start(w);
+  expect(started).toMatchObject({ ok: false, code: 'LOCAL_HOME_IN_USE' });
+  expect(started.ok ? '' : started.message).toContain(`remove ${takeover}`);
 });
 
 describe('what the stack refuses once signed in, before it files the key', () => {
@@ -183,7 +239,7 @@ describe('a started stack', () => {
     const started = await start(w, { OPS_LOCAL_AGENT_PORT: String(port) });
     if (!started.ok) throw new Error(started.code);
     expect(started.stack.runner.origin).toBe(`http://127.0.0.1:${String(port)}`);
-    expect(printed.join('\n')).toMatch(/source .*api\.env.*restart the API/u);
+    expect(printed.join('\n')).toContain(`(. '${started.stack.apiEnvFile}' && pnpm api:up)`);
   });
 
   it('a second start on a live home is refused, the filed key still the one the runner serves', async () => {
@@ -194,6 +250,17 @@ describe('a started stack', () => {
     const second = await start(w, { OPS_LOCAL_AGENT_KEY: `other-${RUNNER_KEY}` });
     expect(second).toMatchObject({ ok: false, code: 'LOCAL_HOME_IN_USE' });
     expect(readFileSync(first.stack.credentialsFile, 'utf8')).toBe(filed);
+  });
+
+  it('replaces an old credentials file that anyone can read with a private regular file', async () => {
+    const w = fresh();
+    const file = join(w.agentHome, 'credentials.json');
+    writeFileSync(file, 'old', { mode: 0o644 });
+    expect(lstatSync(file).mode & 0o777).toBe(0o644);
+    const started = await start(w);
+    if (!started.ok) throw new Error(started.code);
+    expect(lstatSync(file).isFile()).toBe(true);
+    expect(lstatSync(file).mode & 0o777).toBe(0o600);
   });
 
   it('replaces a credentials file left at 0644, and never writes through a symlink there', async () => {

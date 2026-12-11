@@ -30,6 +30,7 @@ const EMPTY: readonly CommandName[] = [
   'settings.read',
   'session.capabilities',
   'session.person',
+  'session.portal',
   'session.end',
   'preference.read',
   // The caller's own running timer (#636): no operand.
@@ -37,8 +38,11 @@ const EMPTY: readonly CommandName[] = [
   'access.read',
   'operations.read',
   'client.list',
+  'client.board',
   // #2703: the business's services, no operand.
   'service.list',
+  // The business's client tags, no operand.
+  'client_tag.list',
   'inbox.read',
   'inbox.count',
   'inbox.unattended',

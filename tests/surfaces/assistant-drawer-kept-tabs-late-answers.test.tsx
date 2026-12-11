@@ -27,7 +27,7 @@ import {
 
 afterEach(unmountAll);
 
-const ANA = { businessKey: 'alpha', email: 'ana@example.test' };
+const ANA = { portal: null, businessKey: 'alpha', email: 'ana@example.test' };
 
 /** `client`, with its first `conversation.read` answered as the server had it then, once `release` is called. */
 function holdingFirstRead(client: OperationsClient) {

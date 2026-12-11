@@ -12,6 +12,7 @@
 // create until the test answers it.
 
 import { act, type ReactElement } from 'react';
+import { editDescription, saveDescription } from './rich-description-support.tsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { Session } from '../../apps/web/src/session/token.ts';
@@ -26,7 +27,7 @@ afterEach(async () => {
   dropOtherDrafts(null, null);
 });
 
-const ADA: Session = { businessKey: 'alpha', email: 'ada@example.test' };
+const ADA: Session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
 
 /** A server whose top-level `task.create` waits for `land`; every read names its task by key. */
 function server() {
@@ -183,7 +184,7 @@ describe('A11-1 a Create that lands after the session changed opens nothing', ()
     const api = server();
     const storage = store();
     const view = await createInFlight(api, storage);
-    const bravo: Session = { businessKey: 'bravo', email: 'ada@example.test' };
+    const bravo: Session = { portal: null, businessKey: 'bravo', email: 'ada@example.test' };
     await view.render(
       <Dock client={api.client} session={bravo} grantKey="bravo:ada:0" storage={storage} />,
     );
@@ -233,7 +234,8 @@ describe('an edited draft survives door remounts without browser storage', () =>
       );
       await view.click('[data-file="Site health"]');
       await view.type('#panel-draft-name', 'Kept name');
-      await view.type('#panel-draft-description', 'Kept description');
+      await editDescription(view, 'Kept description');
+      await saveDescription(view);
       await view.choose('#panel-draft-category', 'seo');
       const first = view.find('[data-draft-panel]');
       await view.click('[data-file="Inbox"]');
@@ -260,12 +262,12 @@ describe('owner changes clear drafts without browser storage', () => {
     { name: 'sign-out', session: null, grantKey: 'signed-out' },
     {
       name: 'person switch',
-      session: { businessKey: 'alpha', email: 'bea@example.test' },
+      session: { portal: null, businessKey: 'alpha', email: 'bea@example.test' },
       grantKey: 'alpha:bea:0',
     },
     {
       name: 'business switch',
-      session: { businessKey: 'bravo', email: ADA.email },
+      session: { portal: null, businessKey: 'bravo', email: ADA.email },
       grantKey: 'bravo:ada:0',
     },
   ])(

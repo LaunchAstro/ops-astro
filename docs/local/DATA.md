@@ -741,8 +741,8 @@ and `task.read` answers it `sharedTask` rather than the task
 
 ## The seed
 
-`scripts/local-seed.mjs` creates businesses `alpha` and `bravo`, the five
-identities the slice contract names, their `logins` on provider `supabase`,
+`scripts/local-seed.mjs` creates businesses `alpha` and `bravo`, the
+synthetic identities listed in [Signing in](README.md#signing-in), their `logins` on provider `supabase`,
 memberships and grants. It also installs each business's task spine and
 business settings, enrols one agent login per business with a budget cap
 (recorded in `.local/synthetic-agents.json`), and creates `.local/gate.env` and
@@ -843,6 +843,9 @@ an alert kept already is not written twice; the send that deletes the
 #1435): each forwarder pass deletes older rows, judging age by
 `clock_timestamp()` after it holds the forwarder lock (20261114112100). The
 forwarder may insert the kind column, select `at` and delete, nothing else.
+A row policy limits its deletes to rows older than ninety days by
+`clock_timestamp()`, even with no age filter in the request
+(20261210114810). The table owner retains migration and administration access.
 The application group may select `kind` and `at` only, and
 changes nothing; it still holds nothing on `ops.api_alerts`. The table belongs
 to no business, so the operations view reads it only for the business that
@@ -910,9 +913,10 @@ grants, privacy and archive name. `client_record_type(business)` installs the
 type and its seventeen `field_defs` once (trading name, legal name, ABN,
 industry, address, website, phone, billing email, type, package, client since,
 onboarded, owner, tier, lifecycle, source, monthly value), each a generic write
-with no slot, so every value lives in `records.data` (the free slots carry no
-index); `packages/core-records/src/clients/client-fields.ts` gives each its
-format and layout place. The trigger `clients_record_made` makes the record in
+with no slot, so every value lives in `records.data`; since 20261210164800
+each field's definition carries its kind, place and tracked mark, which
+`packages/core-records/src/clients/client-fields.ts` still holds for the
+client record to draw. The trigger `clients_record_made` makes the record in
 the transaction that makes the client, and the migration made one for every
 client before it. `record_field_changes` keeps one row per field a
 `record.update` changed, of a client's record or (#2644) a contact's person
@@ -939,6 +943,21 @@ holds as it was. The type is the preset's, as the client type is, never the
 task spine's: the migration writes it for each business that has the client
 type, and any other business gets it with the first service it makes
 (`createService`); a business that keeps no clients has none.
+
+A client tag (#2928) is a `records` row of the `agency` preset's `client_tag`
+type (origin `preset`, one `field_defs` row, `name`, in `data` with no slot),
+its name once per business in any letter case, found or made under a lock on
+the type's row. A client carries a tag by a `record_links` row of link type
+`tag` from the client's record to the tag's; removing it deletes that row. A
+business gets the type with its first client tag (`addClientTagNamed`), so
+there is no migration. Client tags are not task tags: the task tag list is the
+`tags` table (0081), and neither is read for the other. Rename retains the
+record id and increments its revision. Delete removes all assignments and
+sets the trash timestamp, deleting actor and batch id together, also incrementing
+the revision. Name creation and management
+share the type row lock. Link and unlink hold the live tag row `FOR SHARE`;
+delete holds it `FOR UPDATE`, so a late link rechecks `deleted_at` after waiting.
+Management locks type then tag, never clients; assignments lock client first.
 
 #2643 (20261208234500) adds a record's external identifiers.
 `record_external_ids` keeps an outside system's id for a record, source
@@ -985,7 +1004,17 @@ after it. Submitting again adds a row, and the table keeps one row per person
 and operation (`questionnaire_submissions_operation_key`). The application role
 holds `select` and `insert` only, so a submission is never changed or removed;
 the table carries the tenancy policy and composite keys to its business, client
-and actor.
+and actor. A second key ties it to the client's record and cascades
+(`questionnaire_submissions_client_record_fkey`, 20261210133305, #2842), so the
+privacy runbook's erasure of a client record takes the client's submissions of
+either form with it, as its brand voice and website onboarding records take
+their answer history; the application
+still never deletes a submission itself. The key is validated as added unless an
+erasure before it left a submission behind, which leaves it unvalidated, still
+checked on new rows and still cascading, and deletes nothing. A submission no
+client-record delete takes (a client record kept for its Xero contact, or one an
+earlier erasure left) goes by the runbook's one statement on the owner's
+connection; the application role never holds a delete on submissions.
 
 A submission copied from the voice app (`questionnaire.import`, migration
 `20261209170303_questionnaire_submission_copied`) is the same row with
@@ -1008,6 +1037,56 @@ the migration). The same migration adds `questionnaire_submissions.form`,
 every row before it, and every insert naming none, is a brand voice submission.
 A website submit writes a `website_onboarding` row under the same client row
 lock.
+
+A client's consent receipts copied from the voice app (migration
+`20261210051710_client_voice_consents`) are one `client_voice_consents` row
+per voice receipt and client, keyed by its revision in the voice app
+(`client_voice_consents_receipt_key`), so copying it again writes nothing:
+the notice version, the terms agreed and privacy acknowledged, the AI choice
+made there (`allow_external_ai`), when it was accepted and recorded there, the
+privacy notice's and terms' versions, sources and digests, and who copied it,
+under which operation and when. The voice account's own id is not copied. The
+rows are history only: nothing reads `allow_external_ai` as the client's model
+use, which stays `clients.model_egress`. The application role holds `select`
+and `insert` only; the key to the client cascades, so erasing a client takes
+its receipts. The standalone Scaling Roadmap's answers are not a table of
+their own: `questionnaire.import` writes them as the client's answers to the
+brand voice questionnaire's Scaling Roadmap section.
+
+### A record type's shape (20261210164800)
+
+A field's own properties live on its `field_defs` row. `kind` says how it is
+drawn and checked (`text`, `long_text`, `email`, `url`, `phone`, `abn`,
+`date`, `number`, `money`, `flag`, `person` or `choice`), one way of showing
+its value type and never a second type (`field_defs_kind_matches_value_type`);
+null means drawn by the value type, as the task type's fields are. `position`
+is its place in its type's layout (null sorts after every placed field, by
+label), and `tracked` says the record shows its history (eight live fields per
+type at most, held by the conformance set). The origin `business` marks a field
+a person added; a preset upgrade never touches one, and one is always generic,
+internal, unsearchable and not unique (`field_defs_business_field_is_plain`).
+The migration writes the client type's seventeen preset fields their kind,
+place and mark on every business that has the type, and
+`client_record_type()` writes them for every new one. The free slots have
+carried an index since 0009, whatever 20261208100000's header says.
+A field's origin never changes (`field_defs_immutable` now names it).
+`record_types.shape_revision` starts at 1; each applied shape change raises it,
+and the trigger `record_types_shape_revision_steps` lets it rise only by one at a
+time, never fall.
+
+`field_choices` holds a choice field's options: a key (never changed, and what
+a record stores), a label (unique among the field's live options, ignoring case
+and surrounding spaces) and a position. An option is retired, naming who
+retired it, never deleted, and keeps labelling the values that hold it; the
+retirement is final, and who retired it and when never change
+(`field_choices_retirement_is_final`). Its
+foreign key names the field and the field's kind (`field_kind`, held to
+`choice` by its check), so an option only ever points at a choice field of its own
+business, and a field holding options stays a choice. The application holds
+`select`, `insert` and `update`. `shape_changes` keeps one row per applied
+shape change: the type, the revision it made, the actor, the operation and
+every action; `select` and `insert` only, written once. Both tables carry the
+restrictive tenancy policy and composite keys to their business.
 
 ## Access endings (0056, C58)
 

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// These receipt proofs exercise the conservative path for other destinations.
+// Normal origin pushes have separate bounded-range and nightly-history proofs.
 // #2507 (DECISIONS 130, after #2504): main reaches origin through merges this
 // machine never pushed, so no gate-passed receipt covers it and a new branch's
 // first push scanned all of history. scripts/gate/pass-main.sh scans
@@ -84,7 +86,7 @@ test('a new branch one commit past a receipted main scans that one commit', (t) 
   assert.match(recorded(f), new RegExp(`^${f.base} `, 'mu'));
   f.git('checkout', '-q', '-b', 'fresh');
   const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
-  const result = f.push('origin', 'fresh');
+  const result = f.push('mirror', 'fresh');
   assert.equal(result.status, 0, result.output);
   assert.deepEqual(scanned(result.output), [`${f.base}..${tip}`]);
 });
@@ -94,7 +96,7 @@ test('a denylisted blob in that one new commit is still refused', (t) => {
   assert.equal(receipt(f).status, 0);
   f.git('checkout', '-q', '-b', 'fresh');
   const tip = f.commit('notes/fresh.txt', `a note about ${canary}\n`, 'fresh');
-  const result = f.push('origin', 'fresh');
+  const result = f.push('mirror', 'fresh');
   assert.equal(result.status, 1, result.output);
   assert.deepEqual(scanned(result.output), [`${f.base}..${tip}`]);
   assert.equal(f.published('origin', 'fresh'), '');
@@ -108,7 +110,7 @@ test('a key in main from before any receipt is found by pass-main, which records
   // So the first push still scans everything and refuses.
   f.git('checkout', '-q', '-b', 'fresh');
   const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
-  const result = f.push('origin', 'fresh');
+  const result = f.push('mirror', 'fresh');
   assert.equal(result.status, 1, result.output);
   assert.deepEqual(scanned(result.output), [tip]);
 });
@@ -120,7 +122,7 @@ test('a changed private list voids the receipt: the first push scans everything'
   writeFileSync(f.terms, `${readFileSync(f.terms, 'utf8')}zq${randomBytes(6).toString('hex')}\n`);
   f.git('checkout', '-q', '-b', 'fresh');
   const tip = f.commit('fresh.txt', 'clean\n', 'fresh');
-  const result = f.push('origin', 'fresh');
+  const result = f.push('mirror', 'fresh');
   assert.equal(result.status, 0, result.output);
   assert.deepEqual(scanned(result.output), [tip]);
 });
@@ -145,7 +147,11 @@ test('a failed fetch names neither a key nor a denied term from the remote URL, 
   // Booleans, not the output: a failure here must not print what it checks for.
   assert.notEqual(passed.status, 0, 'pass-main exits non-zero');
   assert.equal(passed.output.includes(key), false, 'the key reached the output');
-  assert.equal(passed.output.toLowerCase().includes(canary.toLowerCase()), false, 'the term reached the output');
+  assert.equal(
+    passed.output.toLowerCase().includes(canary.toLowerCase()),
+    false,
+    'the term reached the output',
+  );
   assert.equal(passed.output.includes('pass-main: '), true, 'pass-main says why it stopped');
   assert.equal(recorded(f), '');
 });

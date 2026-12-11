@@ -47,6 +47,7 @@ function suppliedSessionState(): void {
               {
                 name: 'ops-astro.session',
                 value: JSON.stringify({
+                  portal: null,
                   token: 'synthetic-token',
                   businessKey: 'alpha',
                   email: 'a@example.invalid',

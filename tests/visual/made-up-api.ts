@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
 // Made-up answers for the width-and-theme harness (UI-POLISH).
-//
 // The harness serves the app with its API at a dead port, so every data screen used to be
 // photographed on its "could not be read" state: no sideways scroll proven on an error, nothing
 // about the look. These answers let each screen draw rows. They are typed against the wire
@@ -34,6 +32,7 @@ import type { ReadName } from '../../apps/web/src/operations/read-names.ts';
 import { ACCESS_READS, HARBOUR, MERIDIAN, MIA, NATHAN, OPERATIONS } from './made-up-access.ts';
 import { AGENT_READS } from './made-up-agent.ts';
 import { BIN_READS } from './made-up-bin.ts';
+import { CLIENT_BOARD } from './made-up-client-board.ts';
 import { CLIENT_READS } from './made-up-client-record.ts';
 import { DOCS_READS } from './made-up-docs.ts';
 import { AUTOMATION_HISTORY, AUTOMATION_REGISTRY } from './made-up-automations.ts';
@@ -159,6 +158,7 @@ const READS = {
   } satisfies InboxReadResult,
   'inbox.count': { ok: true, owed: 2 } satisfies InboxCountResult,
   'session.person': { ok: true, person: { name: NATHAN.name } } satisfies SessionPersonResult,
+  'session.portal': { ok: true, portal: null },
   'team.list': {
     ok: true,
     you: NATHAN.personId,
@@ -186,6 +186,7 @@ const READS = {
     },
   } satisfies AllowanceResult,
   ...CLIENT_READS,
+  'client.board': CLIENT_BOARD,
   'chat.conversations': CONVERSATIONS,
   // Answered by the conversation asked for (below); this is the direct one's.
   'chat.messages': DIRECT_MESSAGES,

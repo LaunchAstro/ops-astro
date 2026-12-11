@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Three real stops, top-ups and replacement pickups precede the terminal reserve or pickup stop; exact totals prove spend is counted once."
+}

@@ -24,7 +24,10 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { connect, connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
-import { configuredCredentialKeys } from '../../packages/core-records/src/authority/credential-keys.ts';
+import {
+  configuredCredentialKeys,
+  withCredentialKeys,
+} from '../../packages/core-records/src/authority/credential-keys.ts';
 import { productionSigns } from './made-up-only.ts';
 import { ADMIN, BUSINESS, MEMBER, Refusal, seedClickThrough } from './click-through-work.mjs';
 
@@ -74,7 +77,7 @@ if (!explicit) {
     refuse("no delegation keyring file: run local-seed first, or name the deployment's.");
   }
 }
-const keyring = configuredCredentialKeys();
+const keyring = configuredCredentialKeys({ ...process.env });
 if (!keyring.ok) refuse(`the delegation keyring: ${keyring.problem}`);
 
 // Staging holds made-up data only (S0-1): judged as local-seed judges it, and
@@ -93,7 +96,8 @@ try {
   // One run at a time, for the whole run: the lock is the admin session's.
   const [held] = await admin.execute(`select pg_try_advisory_lock(hashtext($1)) as held`, [LOCK]);
   if (held?.held !== true) throw new Refusal('another click-through seed is running.');
-  const made = await seedClickThrough(database, await readCast());
+  const cast = await readCast();
+  const made = await withCredentialKeys(keyring, () => seedClickThrough(database, cast));
   console.log(
     `click-through-seed: ${BUSINESS} ` +
       (made.length === 0

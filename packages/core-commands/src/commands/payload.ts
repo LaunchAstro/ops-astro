@@ -21,10 +21,10 @@ export const UNKEPT_ATTEMPTS: ReadonlySet<string> = new Set([
   'questionnaire.import',
 ]);
 
-/** Whether the catalogue's effects class this command `client-data`; a name it lacks counts. */
-export function holdsClientData(command: string): boolean {
+/** Whether the effects admit client data or a person; an unknown command also withholds values. */
+function holdsPrivateData(command: string): boolean {
   if (!Object.hasOwn(COMMAND_EFFECTS, command)) return true;
-  return classOf(COMMAND_EFFECTS[command as CommandName]) === 'client-data';
+  return classOf(COMMAND_EFFECTS[command as CommandName]) !== 'made-up-safe';
 }
 
 /**
@@ -42,7 +42,7 @@ const textless = (value: unknown): boolean =>
 
 /**
  * What a refused audit row keeps of the fields an attempt carried. An unkept command keeps
- * nothing. A client-data command keeps the field names alone, as `{ keys: [...] }`, sorted,
+ * nothing. A client-data or invitation command keeps the field names alone, as `{ keys: [...] }`, sorted,
  * never their values: a value sent to it may be a client's own text, and the audit chain is
  * kept and copied far longer than the record it was meant for. Beside the names it keeps a
  * server fact's value, and only where that value can hold no text, whoever sent it. Every
@@ -53,8 +53,15 @@ export function keptAttempt(
   attempted: Readonly<Record<string, unknown>> | undefined,
 ): Readonly<Record<string, unknown>> | null {
   if (attempted === undefined || UNKEPT_ATTEMPTS.has(command)) return null;
-  if (!holdsClientData(command)) return attempted;
+  if (!holdsPrivateData(command)) return attempted;
   return namesBeside(attempted, (key, value) => SERVER_FACTS.has(key) && textless(value));
+}
+
+/** A read's attempted fields are all caller input, including numbers and identifiers. */
+export function keptReadAttempt(
+  attempted: Readonly<Record<string, unknown>> | undefined,
+): Readonly<Record<string, unknown>> | null {
+  return attempted === undefined ? null : { keys: Object.keys(attempted).toSorted() };
 }
 
 /**

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Record shape migration on installed businesses: the client type's seventeen preset fields take the kind, place and tracked mark the preset held in code, and the upgrade drill's comparison finds no row changed in a column it had before."
+}

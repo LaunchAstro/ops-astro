@@ -48,6 +48,7 @@ import {
   databaseUrlFromEnvironment,
   type FreshDatabase,
 } from '../support/fresh-database.ts';
+import * as credentialKeys from '../../packages/core-records/src/authority/credential-keys.ts';
 import { tenancyConformance } from '../../packages/core-records/src/tenancy/conformance.ts';
 import * as shippedEnvelope from '../../packages/core-commands/src/commands/envelope.ts';
 import * as shippedRefusal from '../../packages/core-commands/src/commands/refusal.ts';
@@ -269,11 +270,19 @@ describe.skipIf(serverUrl === undefined)('I14: the production lookup under mutat
 
   beforeAll(async () => {
     mutant = createSourceMutant(PREDICATE_MUTATION);
+    const envelope = await mutant.load<typeof shippedEnvelope>(
+      'packages/core-commands/src/commands/envelope.ts',
+    );
+    const { withCredentialKeys } = await mutant.load<typeof credentialKeys>(
+      'packages/core-records/src/authority/credential-keys.ts',
+    );
     removed = {
       lockTask: (await mutant.load<typeof shippedPrepare>(PREDICATE_MUTATION.file)).lockTask,
-      executeCommand: (
-        await mutant.load<typeof shippedEnvelope>('packages/core-commands/src/commands/envelope.ts')
-      ).executeCommand,
+      // The copied module has its own key scope, so hand over this fixture's ring explicitly.
+      executeCommand: (...args) =>
+        withCredentialKeys(credentialKeys.handedCredentialKeys(), () =>
+          envelope.executeCommand(...args),
+        ),
       isCommandRefusal: (
         await mutant.load<typeof shippedRefusal>('packages/core-commands/src/commands/refusal.ts')
       ).isCommandRefusal,

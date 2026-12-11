@@ -28,7 +28,9 @@ import {
 } from './fixture.ts';
 import { grantTo, WHOLE_BUSINESS } from '../commands/fixture.ts';
 import { SYSTEM_OWNED_FIELDS } from '../../packages/core-commands/src/commands/prepare.ts';
-import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts';
+import { auditPayloadDigest } from '../../packages/core-commands/src/commands/audit-digest.ts';
+import { payloadDigest } from '../../packages/core-digest/src/index.ts';
+import { COMMAND_EFFECTS, classOf, declarationOf } from '../../packages/core-wire/src/index.ts';
 import { pathOf, type CommandName } from '../../packages/core-wire/src/surface.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { INSTALLED_SYSTEM_FIELDS } from '../acceptance/d06-cases.ts';
@@ -60,18 +62,26 @@ describe.skipIf(serverUrl === undefined)('installed system fields at the top lev
 
   /**
    * The audit rows written after `seq` that carry this call's own attempted
-   * value or operation id. A neighbour's late write carries neither, so it is
+   * digest or operation id. A neighbour's late write carries neither, so it is
    * never counted as this test's (product issue 56).
    */
-  const ownAudit = async (seq: string | undefined, attempted: object, operationId: unknown) => [
+  const ownAudit = async (seq: string | undefined, digest: string, operationId: unknown) => [
     ...(await fixture.db.admin.execute<Record<string, unknown>>(
       `select command, outcome, refusal_code, attempted from public.audit_events
         where business_id = $1 and seq > $2::bigint
-          and (attempted = $3::jsonb or operation_id = $4)
+          and (payload_digest = $3 or operation_id = $4)
         order by seq`,
-      [fixture.business, seq, attempted, operationId ?? null],
+      [fixture.business, seq, digest, operationId ?? null],
     )),
   ];
+
+  const readDigest = (name: CommandName, body: Record<string, unknown>) =>
+    auditPayloadDigest(fixture.business, {
+      actorId: fixture.member.actorId,
+      command: name,
+      outcome: 'refused',
+      payloadDigest: payloadDigest({ read: name, ...body }),
+    });
 
   /** The task's revision as it is now, so an update's control is never stale. */
   const refresh = async () => {
@@ -155,10 +165,12 @@ describe.skipIf(serverUrl === undefined)('installed system fields at the top lev
     const after = await state();
     expect(after['records']).toBe(before['records']);
     expect(after['xmin']).toBe(before['xmin']);
-    // A client-data command's refused row keeps the field's name and never its value; a read
-    // and any other command keep both.
-    const namesOnly = classOf(COMMAND_EFFECTS[name]) === 'client-data';
-    expect(await ownAudit(before['seq'], { [key]: value }, body['operationId'])).toStrictEqual([
+    // Reads, client-data and invitation commands retain names without caller values.
+    const namesOnly =
+      declarationOf(name).kind === 'read' || classOf(COMMAND_EFFECTS[name]) !== 'made-up-safe';
+    expect(
+      await ownAudit(before['seq'], readDigest(name, body), body['operationId']),
+    ).toStrictEqual([
       {
         command: name,
         outcome: 'refused',
@@ -189,6 +201,16 @@ describe.skipIf(serverUrl === undefined)('installed system fields at the top lev
     // Both refusals and the control landed in the window, so the business
     // count moved by three; the case above still counted only its own.
     expect(await audited()).toBe(start + 3);
+  });
+
+  it('distinguishes two refused reads with the same field names by their payload digests', async () => {
+    await refusedAlone('task.read', 'completed_at', async () => {
+      const neighbour = await call('task.read', {
+        ...bodies['task.read']!(),
+        completed_at: '2001-01-01T00:00:00.000Z',
+      });
+      expect(neighbour.status).toBe(422);
+    });
   });
 
   it('names every system key a body carries, installed and envelope alike, sorted', async () => {

@@ -21,7 +21,7 @@ export const CASE = {
   agent: 'refuses the agent alike on foreign, fabricated and in-business operands',
   pickup: 'refuses a pickup alike on a foreign, a fabricated and a claimed reservation',
   time: 'refuses a foreign and a fabricated task or time entry alike on the time commands',
-  tag: 'refuses a foreign and a fabricated task alike on the tag commands',
+  tag: 'refuses foreign and fabricated task or client tags alike',
   duplicate: 'refuses a duplicate of a foreign and a fabricated task alike',
   targetFree: 'refuses a target a target-free operation has no use for (SC2 reading)',
   liveCorrection: 'refuses a foreign and a fabricated correction or task alike (C80)',
@@ -113,6 +113,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'task.add_tag': ['recordId', 'tag'],
   'task.remove_tag': ['recordId', 'tag'],
   // #2209: a tag archived or brought back, by itself.
+  'client_tag.rename': ['tagRecordId', 'tag'],
+  'client_tag.delete': ['tagRecordId', 'tag'],
   'tag.archive': ['tagId', 'tag'],
   'tag.unarchive': ['tagId', 'tag'],
   'docs.create_folder': ['parentId', 'docs'],

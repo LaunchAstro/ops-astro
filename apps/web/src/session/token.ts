@@ -10,18 +10,14 @@
 // drive the whole session without a browser, and it means this module is a
 // plain `.ts` file with no DOM in it.
 //
-// **Where a person was when the session ended is kept here too.** The token
-// lasts an hour, and the API refuses one it will not act on with either
-// `AUTH_SESSION_EXPIRED` (it verifies and its `exp` has passed) or
-// `AUTH_UNKNOWN_LOGIN` (anything else). Either way the handling is to end the
-// session and ask again — and asking again is only usable if the address
-// survives it. It is the same store
-// because it has the same lifetime and the same rule: `sessionStorage`, never
-// `localStorage`, gone when the tab is.
-
-// Storage access moved whole to storage-slot.ts to keep this file under the
-// line limit; it is re-exported so every importer reads it from here as before.
+// **Where a person was when the session ended is kept here too.** A refused
+// session ends and is asked for again, and asking again is only usable if the
+// address survives it. Same lifetime, same rule: `sessionStorage`, never
+// `localStorage`, gone when the tab is. Storage access is `storage-slot.ts`,
+// re-exported so every importer reads it from here as before.
+import type { SessionPortal } from '../../../../packages/core-wire/src/index.ts';
 import { isRecord, jsonSlot, type JsonSlot, type StorageLike } from './storage-slot.ts';
+import { keepFor, settleKept, type KeptFor } from './kept-drafts.ts';
 
 export { isRecord, jsonSlot, tabStorage } from './storage-slot.ts';
 export type { JsonSlot, StorageLike } from './storage-slot.ts';
@@ -32,6 +28,11 @@ export interface Session {
   readonly email: string;
   /** The id the API gave this tab's sign-in, sent on every call; absent, refused. */
   readonly sessionId?: string;
+  /** The sign-in's face (`session.portal`): null for a teammate, else the client's portal. A
+   * session kept without it predates the mark and is dropped at load: its person signs in again. */
+  readonly portal: SessionPortal | null;
+  /** The API set a renewable cookie (`renewal.ts`): the tab renews it while it is used. */
+  readonly renewable?: true;
 }
 
 const KEY = 'ops-astro.session';
@@ -39,11 +40,7 @@ const KEY = 'ops-astro.session';
 /** Exact timer custody belongs to this tab's admitted owner, and ends on departure. */
 export const taskTimerKey = 'ops-astro.task-timer';
 
-/**
- * Where `/settings` keeps the last write this session had confirmed, per
- * business. It is named here because sign-out removes it: the tab outlives the
- * session, and the next person to sign in to it must not inherit the value.
- */
+/** `/settings`' last confirmed write, per business: sign-out removes it, so no next person inherits it. */
 export const settingsCacheKey = (businessKey: string): string =>
   `ops-astro.settings.${businessKey}`;
 
@@ -124,24 +121,21 @@ export function grantKeyOf(session: Session | null): string {
  * What was interrupted: the address the person was on, the business that
  * address meant, and the server's word for why they are being asked again.
  *
- * The code is carried rather than translated. The API answers
- * `AUTH_SESSION_EXPIRED` for a bearer whose signature verifies and whose `exp`
- * has passed, and `AUTH_UNKNOWN_LOGIN` for a missing, forged, unsigned or
- * subject-less one (`docs/local/WEB.md`). The server's own word is the one
- * kept, so a client never claims more, or less, than the server said.
+ * The code is carried rather than translated (`AUTH_SESSION_EXPIRED`,
+ * `AUTH_UNKNOWN_LOGIN`, `docs/local/WEB.md`): the server's own word is kept, so
+ * a client never claims more, or less, than the server said.
  *
  * **The business is part of the address, even though it is not in it.** A task
- * address is `/task/<key>` and the key is business-local: the business is what
- * the client puts in the path prefix. So `/task/T-12` names one record in
- * Bravo and a different one in Alpha, and an address remembered without its
- * business is a string that may resolve to somebody else's task. It is kept
- * here because it is not a credential -- it is the word in the URL prefix and
- * the word printed in the top bar.
+ * key is business-local, so an address remembered without its business may
+ * resolve to somebody else's task. The business is not a credential: it is the
+ * word in the URL prefix and the word printed in the top bar.
  */
 export interface Interruption {
   readonly address: string;
   readonly businessKey: string;
   readonly code: string;
+  /** A renewable sign-in's idle end, whose drafts the tab kept (`kept-drafts.ts`). */
+  readonly idle?: true;
 }
 
 export class SessionStore {
@@ -163,9 +157,11 @@ export class SessionStore {
     endings = Math.max(endings, this.#endings.read() ?? 0);
     // A session kept before the cookie (S0-6c) also held its bearer: only the
     // fields a session has now are taken, and written back over the old copy.
+    // One kept without the face's mark (`portal`) is dropped, never read as a teammate's.
     const kept = this.#kept.read();
     this.#session = kept === null ? null : cookieEra(kept);
-    if (this.#session !== null) this.#kept.write(this.#session);
+    if (this.#session === null) this.#kept.remove();
+    else this.#kept.write(this.#session);
     this.#interruption = this.#returnTo.read();
   }
 
@@ -186,8 +182,9 @@ export class SessionStore {
    * the remembered address with the sign-in screen it is already on.
    */
   end(interruption: Interruption): void {
-    if (this.#session === null) return;
-    this.clear();
+    const ending = this.#session;
+    if (ending === null) return;
+    this.clear(interruption.idle === true ? ending : undefined);
     this.#interruption = interruption;
     // A storage that refuses leaves the tab working; it lands on the board.
     this.#returnTo.write(interruption);
@@ -218,13 +215,16 @@ export class SessionStore {
       owners += 1;
       jsonSlot(this.#storage, taskTimerKey, isRecord).remove();
     }
+    const dropped = settleKept(this.#storage, session);
+    if (dropped !== null) forgetBusiness(this.#storage, dropped);
     const held = businessesIn(this.#held.read() ?? []);
     if (!held.includes(session.businessKey)) this.#held.write([...held, session.businessKey]);
     this.#session = session;
     this.#kept.write(session);
   }
 
-  clear(): void {
+  /** The session goes; `keeping`, an idle end's person, keeps their drafts in its business. */
+  clear(keeping?: KeptFor): void {
     const ending = this.#session;
     endings += 1;
     this.#endings.write(endings);
@@ -235,8 +235,12 @@ export class SessionStore {
     this.#kept.remove();
     const held = new Set(businessesIn(this.#held.read() ?? []));
     if (ending !== null) held.add(ending.businessKey);
+    const dropped = settleKept(this.#storage, keeping ?? null);
+    if (dropped !== null) held.add(dropped);
+    held.delete(keeping?.businessKey ?? '');
     for (const businessKey of held) forgetBusiness(this.#storage, businessKey);
     this.#held.remove();
+    if (keeping !== undefined) keepFor(this.#storage, keeping);
   }
 
   #forgetInterruption(): void {
@@ -256,7 +260,8 @@ function isInterruption(value: unknown): value is Interruption {
     body['address'].startsWith('/') &&
     !body['address'].startsWith('//') &&
     typeof body['businessKey'] === 'string' &&
-    typeof body['code'] === 'string'
+    typeof body['code'] === 'string' &&
+    (body['idle'] === undefined || body['idle'] === true)
   );
 }
 
@@ -266,11 +271,28 @@ function isSession(value: unknown): value is Session {
   return (
     typeof body['businessKey'] === 'string' &&
     typeof body['email'] === 'string' &&
-    (body['sessionId'] === undefined || typeof body['sessionId'] === 'string')
+    (body['sessionId'] === undefined || typeof body['sessionId'] === 'string') &&
+    (body['portal'] === null || isPortal(body['portal'])) &&
+    (body['renewable'] === undefined || body['renewable'] === true)
+  );
+}
+
+/** A client's portal as `session.portal` answers it: its one client by id and name, or none. */
+export function isPortal(value: unknown): value is SessionPortal {
+  if (!isRecord(value)) return false;
+  const client = value['client'];
+  return (
+    client === null ||
+    (isRecord(client) && typeof client['id'] === 'string' && typeof client['name'] === 'string')
   );
 }
 
 /** A kept session with nothing but the fields a session has. */
-function cookieEra({ businessKey, email, sessionId }: Session): Session {
-  return sessionId === undefined ? { businessKey, email } : { businessKey, email, sessionId };
+function cookieEra({ businessKey, email, sessionId, portal, renewable }: Session): Session {
+  const face =
+    portal === null || portal.client === null
+      ? portal
+      : { client: { id: portal.client.id, name: portal.client.name } };
+  const kept = { businessKey, email, portal: face, ...(renewable === true ? { renewable } : {}) };
+  return sessionId === undefined ? kept : { ...kept, sessionId };
 }

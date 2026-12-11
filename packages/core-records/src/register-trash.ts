@@ -126,6 +126,13 @@ export const TRASH_ROWS = [
     meaning: 'The business already has a service of that name, in any letter case',
     source: '#2646',
   },
+  // A tag named on a client must be one of this business's client tags.
+  {
+    code: 'CLIENT_TAG_NOT_FOUND',
+    status: 404,
+    meaning: 'The tag is not a client tag of this business',
+    source: '#2928',
+  },
   // #2209: a tag of the vocabulary set aside and brought back.
   {
     code: 'TAG_ARCHIVED',

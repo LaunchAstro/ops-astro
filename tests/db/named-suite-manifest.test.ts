@@ -38,6 +38,8 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
   'tests/api/c40-password-set-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/login-provision-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/address-release-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
+  'tests/access/hosted-first-password-owner.test.ts':
+    'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/first-password-owner.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/first-password-ban.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/runtime/aw-13-local-target.test.ts':
@@ -65,6 +67,8 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
   'tests/journey/budgets-bundle-and-person-crossing.test.ts':
     'pure: a stubbed fetch and a typed stand-in world, counter 0',
   'tests/api/function-agent-quota.test.ts':
+    'pure: the function handler with no database, counter 0',
+  'tests/api/no-sign-in-renews-until-the-server-holds-its-renewal-key.test.ts':
     'pure: the function handler with no database, counter 0',
   'tests/custody/c31-secret-set-not-task-content.test.ts':
     "pure: the S0-5 world's content list only, counter 0",

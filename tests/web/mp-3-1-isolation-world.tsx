@@ -169,7 +169,12 @@ export async function signedIn(
   const sessionId = sessionIdOf(reader.token);
   storage.setItem(
     'ops-astro.session',
-    JSON.stringify({ sessionId, businessKey: reader.businessKey, email: reader.email }),
+    JSON.stringify({
+      portal: null,
+      sessionId,
+      businessKey: reader.businessKey,
+      email: reader.email,
+    }),
   );
   // The tab holds only the sign-in's id; the browser adds its cookie and nothing else.
   const through = (async (url: string | URL, init?: RequestInit) => {

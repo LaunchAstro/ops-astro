@@ -317,6 +317,18 @@ The pre-pickup pair is not a grant and is not reported. A credential that is
 presented but not live stays `DELEGATION_NOT_LIVE`, or `DELEGATION_NARROWED`
 when it was revoked for `authority_lost` (`resolveDelegation`).
 
+Every serving row in `AGENT_OPERATIONS` returns `JudgedLast`: a success must
+provide `lastCheck`. `workJudged` runs the handler inside a savepoint, holds
+the delegation, actor, login and audit chain, then calls that check. The check
+asks the row's lease, grants and delegation again at the current clock.
+A refusal rolls back the handler's work. Pickup checks the authority it just
+minted, and a launch take checks the authority it hands over. Docs also asks
+the delegating person's business-scope key. Queue and capabilities refresh
+their projections after the waits. A handback may settle its own delegation,
+an observation may settle money after lease expiry, and a helper handback
+checks its credential binding even when that credential has expired or been
+revoked. These exceptions confer no new authority.
+
 The same holds on replay. A bare agent replay of a handback, with no credential,
 answers `DELEGATION_EXCLUDES_OPERATION` without receipt content, and a presented
 credential that is not live stays `DELEGATION_NOT_LIVE` (`replaySettledHandback`,
@@ -458,6 +470,9 @@ fields and client-audience comments only".
   identity. Any live business grant disqualifies. A scoped `comment` or
   `write` row alone is no standing, and the login answers
   `AUTH_NO_MEMBERSHIP`.
+  An access expiry between the envelope's last ask, `askedAtCommit` in
+  `commands/prepare.ts` using `statement_timestamp()`, and `COMMIT` is not
+  caught, and no check before commit can catch an expiry in that remaining interval.
 - **The one write on business records is a client comment.** A session with
   no membership reaches no write except those in `EXTERNAL_WRITES`
   (core-wire `surface.ts`, checked in `commands/prepare.ts` before the
@@ -882,9 +897,15 @@ reaches the rows an agent may reach under a delegation that need no lease
 `task.edit_comment`, `task.delete_comment`, `task.propose`,
 `run.child_handback`, `onboarding.step_result` and `session.capabilities`), held
 to a delegated agent's limits where the handler has them (`updateTask`,
-`assignTask`, `commentOnTask`, and `onboarding.step_result`'s agent steps only);
-anything else is `DELEGATION_EXCLUDES_OPERATION`,
-`run.revise_state` included by name (`OUTSIDE_REACH`), though a run's delegation
+`assignTask`, `commentOnTask`, and `onboarding.step_result`'s agent steps only).
+Other operations are `DELEGATION_EXCLUDES_OPERATION`, except `client.list`,
+`record.get`, `docs.tree` and `docs.page`. Those four remain closed and return
+`CLIENT_MODEL_USE_OFF` with empty names because standing credentials have no
+server-bound model provider. The refusal does not look up the supplied client
+or page, so it reveals no content or existence. A client's AI permission alone
+cannot enable these reads. Task-delegated reads keep their existing behaviour.
+The excluded operations include
+`run.revise_state` by name (`OUTSIDE_REACH`), though a run's delegation
 reaches it.
 A create asks the person's business-wide `task:write` within the ticked keys; it
 is audited against the agent and the task's `source` is `agent:api`.
@@ -968,6 +989,18 @@ holds it. A teammate's ended login keeps its address. A client's services
 must be one of this business's or the write is `SERVICE_NOT_FOUND`; making a
 service (`record.create` of type `service`) is `record:write` asked of the
 whole business, never an agent's, so a grant held at one client makes none. A
+client's tags (#2928: `record.create` of type `client_tag` naming the client in
+`clientRecordId`, and `record.link` and `record.unlink` naming the tag in
+`tagRecordId`) are `record:write` asked at that client, an agent's only under a
+delegation for that client's record or a standing credential with
+`record:write`, and refused on a client with "no agent edits" on. A tag named
+by id must be one of this business's client tags or the write is
+`CLIENT_TAG_NOT_FOUND`. Adding an existing tag by name needs the same client authority.
+Making a new name requires a person with business-wide `record:write`, checked
+again before commit; client-scoped people and both agent surfaces cannot mint.
+`client_tag.rename` and `client_tag.delete` require that same business-wide
+person authority. The tag list exposes names and revisions to teammates who
+reach a client, plus `canManage` for the management controls. A
 client's brand voice answers (#2715) are `questionnaire:write` asked at that
 client's party scope: a client person's, on their own client, issued with the
 client login (#2723) and never through Settings ▸ Access, which offers
@@ -991,7 +1024,8 @@ grants reach that client, as `client.list` does. The business's services, the
 list a client's card picks from (`service.list`, #2703), ask a live grant
 that can reach a client, as `client.list` reaches them: one over the whole
 business, or one at a live client. A grant at a task alone reads none. Names only, this business's alone, never an outside
-party's or an agent's.
+party's or an agent's. The business's client tags (`client_tag.list`, #2928)
+are read the same way.
 Pasting, changing or clearing a client's Xero ContactID
 (`record.set_external_id`, #2643) is `billing:manage`, a money key with the
 step-up, asked at that client's party scope, never an agent's: no delegation

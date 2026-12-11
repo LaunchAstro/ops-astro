@@ -14,7 +14,7 @@ import { mount } from '../surfaces/mount.tsx';
 import { granted } from './mp-2-1-support.tsx';
 import { tick } from './task-page-stub.tsx';
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const pending = (() => new Promise<Response>(() => {})) as typeof globalThis.fetch;
 
 function memory(): StorageLike {

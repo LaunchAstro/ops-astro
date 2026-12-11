@@ -261,6 +261,8 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   // The caller's own name, served without a grant (`reads/dispatch.ts`). Never
   // an agent's: the person menu is a person's.
   read('session.person', SESSION_COLLECTION, { authorisedOn: 'self' }),
+  // Which face the session is drawn in, asked at sign-in: about the caller alone, as above.
+  read('session.portal', SESSION_COLLECTION, { authorisedOn: 'self' }),
   // `manage` on `access`, the key the Access screen's grants are changed under
   // (C32): the answer is every person's authority, so reading it is not a
   // member's everyday read. An agent never holds it.

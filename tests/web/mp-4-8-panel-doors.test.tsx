@@ -30,7 +30,7 @@ function storage(seed: Record<string, string>): StorageLike {
   };
 }
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 
 /** One task on a server that turns Ad hoc when told to, counting its reads. */
 function server(): { readonly fetch: typeof globalThis.fetch; readonly reads: () => number } {

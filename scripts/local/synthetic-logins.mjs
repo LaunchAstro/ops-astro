@@ -2,10 +2,10 @@
 //
 // The synthetic logins `auth:seed` creates, in one place: auth-seed.mjs makes
 // them, and db-admit.mjs lets the made-up guard admit exactly these sign-ins
-// until `db:seed` has judged the database.
+// across every later seed run, including the agents and external party.
 
 /**
- * The contract's five, and bravo's administrator. `business` is the
+ * The contract's five, bravo's administrator and a local trial owner. `business` is the
  * contract's A/B label; `businessKey` is the same business as the path prefix
  * spells it, so the consumer does not have to carry the mapping in its head.
  *
@@ -25,6 +25,14 @@ export const PEOPLE = [
     businessKey: 'alpha',
     person: 'Ada Alpha',
     role: 'admin',
+  },
+  {
+    email: 'owen@alpha.local',
+    business: 'A',
+    businessKey: 'alpha',
+    person: 'Owen Alpha',
+    role: 'owner',
+    grants: [['conversation', 'write']],
   },
   {
     email: 'mia@alpha.local',
@@ -65,3 +73,18 @@ export const PEOPLE = [
     role: 'admin',
   },
 ];
+
+/** The same business keys feed the seed and its sign-in list. */
+export const BUSINESS_KEYS = { A: 'alpha', B: 'bravo' };
+
+export const agentAddress = (businessKey) => `agent@${businessKey}.local`;
+export const externalAddress = (businessKey) => `ext@${businessKey}.local`;
+
+/** Every sign-in the local seed steps may create, from their own constructors. */
+export function signInAddresses() {
+  return [
+    ...PEOPLE.map((person) => person.email),
+    ...Object.values(BUSINESS_KEYS).map((key) => agentAddress(key)),
+    externalAddress(BUSINESS_KEYS.A),
+  ];
+}

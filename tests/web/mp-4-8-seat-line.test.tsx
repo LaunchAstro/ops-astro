@@ -67,7 +67,7 @@ describe('MP-4-8 seat line: the floor, 1440 and the sheets', () => {
 });
 
 const KEY = 'Proj-Verity-Pacing';
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const DOOR = '#perspective-panel-team [data-panel-door="log"]';
 
 function storage(seed: Record<string, string>): StorageLike {

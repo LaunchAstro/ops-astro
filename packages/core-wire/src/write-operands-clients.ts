@@ -4,6 +4,9 @@
 // with the archive commands, #2209, to keep that file under the product line limit).
 
 export const CLIENT_OPERANDS = {
+  'client.import': { row: 'map', apply: 'flag?' },
+  'client_tag.rename': { tagRecordId: 'id', name: 'any', expectedRevision: 'any' },
+  'client_tag.delete': { tagRecordId: 'id', expectedRevision: 'any' },
   // A client's login: the client, and for a new login the contact it is for.
   'client_login.invite': { clientId: 'id', contactRecordId: 'id' },
   'client_login.resend': { clientId: 'id' },
@@ -22,9 +25,21 @@ export const CLIENT_OPERANDS = {
     fields: 'map',
   },
   // #2644: a client's contact links, the client record as `recordId`. #2646: or its service
-  // links, the service as `serviceRecordId`; the door takes one of the two, never both.
-  'record.link': { recordId: 'id', contactRecordId: 'id?', serviceRecordId: 'id?', role: 'any?' },
-  'record.unlink': { recordId: 'id', contactRecordId: 'id?', serviceRecordId: 'id?' },
+  // links, the service as `serviceRecordId`; or its tags, the tag as `tagRecordId`. The
+  // door takes exactly one of the three.
+  'record.link': {
+    recordId: 'id',
+    contactRecordId: 'id?',
+    serviceRecordId: 'id?',
+    tagRecordId: 'id?',
+    role: 'any?',
+  },
+  'record.unlink': {
+    recordId: 'id',
+    contactRecordId: 'id?',
+    serviceRecordId: 'id?',
+    tagRecordId: 'id?',
+  },
   'record.set_main_contact': { recordId: 'id', contactRecordId: 'id' },
   // #2643: the client record's id (checked by the handler, as record.update's is), the outside
   // system and its id (null clears it).
@@ -42,7 +57,8 @@ export const CLIENT_OPERANDS = {
   'questionnaire.submit': { clientId: 'id', form: 'any?' },
   // The client's answers moved to a later release, named by its version.
   'questionnaire.upgrade': { clientId: 'id', toVersion: 'any' },
-  // One space of the voice app's export; its shape is checked by the handler, the rest by the store.
+  // One space of the voice app's export, its brand voice answers or its other sections; its shape
+  // is checked by the handler, the rest by the store.
   'questionnaire.import': {
     clientId: 'id',
     spaceCode: 'any',
@@ -52,6 +68,10 @@ export const CLIENT_OPERANDS = {
     submittedAt: 'any',
     referenceCount: 'any',
     apply: 'flag?',
+    website: 'any?',
+    roadmap: 'any?',
+    consents: 'any?',
+    brandVoiceCodes: 'any?',
   },
   'client.set_privacy': {
     clientId: 'id',

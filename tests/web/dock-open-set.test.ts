@@ -18,7 +18,12 @@ import {
 } from '../../apps/web/src/dock/open-set.ts';
 import { dockKey, type Session, type StorageLike } from '../../apps/web/src/session/token.ts';
 
-const mia: Session = { sessionId: 'sid-mia', businessKey: 'alpha', email: 'mia@alpha.local' };
+const mia: Session = {
+  sessionId: 'sid-mia',
+  portal: null,
+  businessKey: 'alpha',
+  email: 'mia@alpha.local',
+};
 
 function memory(): StorageLike & { readonly held: Map<string, string> } {
   const held = new Map<string, string>();

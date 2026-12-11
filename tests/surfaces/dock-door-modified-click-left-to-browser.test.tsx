@@ -16,7 +16,7 @@ import { Dock, type DockPanel } from '../../packages/ui/src/surfaces/Dock.tsx';
 import { dockOf } from './dock-props.ts';
 import { mount, type Mounted } from './mount.tsx';
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const REGISTRY: PanelRegistry = {
   todos: { label: 'Projects', ariaLabel: 'Projects', route: 'agency:projects-board' },
   settings: { label: 'Settings', ariaLabel: 'Business settings', route: 'agency:settings' },

@@ -75,7 +75,7 @@ through `admit` (`apps/api/app.ts`), which asks in this order:
 1. A missing, forged, unsigned or subject-less bearer is `AUTH_UNKNOWN_LOGIN` 401.
 2. An expired bearer is `AUTH_SESSION_EXPIRED` 401, before the business key or
    the body is read. So is a session past its 12-hour absolute limit (C58,
-   "Sessions" below).
+   "Sessions" below), or a renewable one idle past 8 hours.
 3. A body that is not a JSON object is `COMMAND_BODY_INVALID` 400, whatever
    business the key names. Admission writes one `authentication_attempts` row
    only when the key resolved to a business. Its owner is `person_login` or
@@ -269,6 +269,80 @@ bearer beside it, or a forged or lapsed token, ends nothing but the cookie,
 and the answer is `{ ok: true }` whatever the provider says. A bearer is read
 first.
 
+**A renewable sign-in** stays signed in while it is used and ends after
+8 hours with no input (`SESSION_IDLE_SECONDS`), with no fixed end while it
+is used and no 12-hour limit; a sign-out, an ending or the person's access ended still end it at
+once. Only
+a sign-in the page asks to renew is one: the trade's body
+`{ renewable: true, businessKey, refreshToken? }` (any body without
+`renewable` is today's trade; a malformed ask is `COMMAND_BODY_INVALID` 400).
+The API keeps the provider's refresh token in `ops.session_renewals` and
+answers none. The row holds that token and the cookie's access token only
+sealed under `SESSION_RENEWAL_KEY` (32 random bytes, base64; AES-256-GCM
+bound to the session and the column, `renewal-sealing.ts`), so a reader of
+the table finds ciphertext. With no key set no sign-in renews: the trade
+answers today's cookie, the renewal answers 503, and the give-back below
+writes nothing and only deletes the cookie. A key of the wrong size stops the
+server. A row whose tokens do not open under the key (the key was changed) is
+`AUTH_SESSION_EXPIRED` at its next renewal; not opening ends nothing itself,
+and the row still ends as any row does.
+The refresh token comes from the code step that asked to renew, or, for
+a login with no second factor, from `refreshToken` in that one body. With a
+refresh token kept, the trade sets `ops-astro-session-r-<id>` (`id` a digest
+of the provider session) with no `Max-Age`, so closing the browser drops it,
+and answers `{ ok: true, session, renewable: true, expiresAt, idleEndsAt }`
+(`idleEndsAt` when the idle limit ends, so the page can warn before it);
+with none, it sets today's cookie. The door serves that cookie by the idle
+rule (`ops.session_refusal`) and keeps it when its token's `exp` passes. A
+session already renewing trades a live token past the 12 hours too (a
+step-up's, late in a long day), judged by the idle rule; any other token past
+them is `AUTH_SESSION_EXPIRED` 401 as before. At sign-out the page gives the
+renewable cookie back at `POST /api/b/<key>/account/sessions/renew/end` (the
+cookie is sent only under `/api/b/`, never to `/api/session/end`): its session
+ends in every business, even when its token has expired, so no copy of the
+cookie renews after a sign-out the door refused, and the answer deletes the
+cookie. A token that does not verify ends nothing; the answer is `{ ok: true }`.
+
+`POST /api/b/<key>/account/sessions/renew`, with the renewable cookie, its
+session header and the CSRF header, takes `{}` or `{ inputSecondsAgo }`
+(whole seconds, 0 to the idle limit: when the person last gave input) and
+answers `{ ok: true, expiresAt, idleEndsAt }`. The cookie's token must be the
+session's current one or the one before it. The current one is renewed at the
+provider once it has under 15 minutes left, and the new token set as the
+cookie; the one before gets the current token back. No renewal raises a
+cookie's assurance: the token a step-up's trade replaced never renews again
+(`AUTH_SESSION_EXPIRED`, no provider call, nothing ended), even after a late
+answer put it back in the browser; and when the provider's new token carries
+a newer second factor than the cookie's (a step-up not yet traded), the
+session keeps it and that cookie is refused the same way, then and after, so
+no pre-step-up cookie ever holds a token that passes a money action's
+step-up check. Any older token is
+`AUTH_SESSION_EXPIRED` 401 and ends nothing, and raises the
+`renewal-cookie-replayed` security alert, which names no one: the browser
+keeps one cookie for every tab, so such a token is a kept copy. The renewal resolves the login as
+the door does, before asking the provider and again after; a session idle
+past the limit, or whose refresh token the provider refuses (a 400), is
+ended in every business, without a further provider call when idle. A provider that does not answer, or answers any other
+status (a rate limit, a refused project key) or tokens past what the row
+holds, is 503 and changes nothing.
+
+**Which ending.** The page keeps the person's unsaved drafts at the idle end
+alone, so the renewal tells that ending from every other one. A session ended
+at its idle end, by this renewal or by the sweep that each new sign-in's row
+runs, is kept as one (`ops.idle_ended_sessions`, the session id and the time,
+nothing else), and its renewal is refused `AUTH_SESSION_IDLE` 401 then and at
+every renewal after, also once its row is gone. A sign-out, the cookie given
+back, a password reset, a revocation, a second-factor change, a kept copy or a
+kept token that does not open is `AUTH_SESSION_EXPIRED` 401, as before. So is
+a session ended any of those ways and then left past its idle time: an ending
+elsewhere leaves the renewal row, so the idle end keeps no session whose
+provider session already ended, and the renewal answers idle only when no
+ending of the person's (other sessions ended from another device, a password
+reset) covers the token's sign-in. A person-wide ending after the idle end is
+read as that ending. Only the renewal answers `AUTH_SESSION_IDLE`, and only to
+a verified token of that session; the door answers `AUTH_SESSION_EXPIRED` for
+every ending, and the page hands that refusal to its renewal.
+
 Nothing else reaches identity. Not a body field, not a host or forwarded
 header, not an `apikey`, not a query parameter. A request carrying `actorId` or
 `businessId` alongside its token is a request with those fields nowhere to go.
@@ -357,8 +431,9 @@ query or a header, and every answer is `private, no-store`
   with no membership, gets `{ answer: 'business', key }`. A login with a
   verified factor and a password-only token gets `{ answer: 'code' }` and no
   key.
-- `/api/session/factor` takes `{ code }` and nothing else (another field is
-  `COMMAND_BODY_INVALID` 400). It runs `account.factor.verify` in that one
+- `/api/session/factor` takes `{ code }`, and `renewable: true` beside it to
+  keep the session's refresh token for a renewable trade, and nothing else
+  (another field is `COMMAND_BODY_INVALID` 400). It runs `account.factor.verify` in that one
   business and answers `{ accessToken }`, the upgraded token, alone. A wrong
   code is the factor step's own refusal, with no business named.
 - `/api/session/abandon` ends a half-made sign-in. It answers `{ ok: true }`
@@ -1266,9 +1341,26 @@ authority.** A `reservationId` that is not a string is `COMMAND_BODY_INVALID`
 `person_id`, `created_at`, `updated_at`, `revision`, `source`, `author` and
 their camel-case spellings are all derived by the server, and the check is in
 `prepareCommand`, which every command goes through. The response never holds
-the attempted values. The audit event keeps them only for a command that is not
-`client-data`; a client-data command's event keeps the field names alone, as
+the attempted values. The audit event keeps them only for a `made-up-safe` command. Reads,
+client-data and invitation commands keep the field names alone, as
 `{ keys: [...] }`, since a value sent to it may be a client's own text.
+
+New audit `payload_digest` values use HMAC-SHA256 under a separate audit subkey
+of the server-held delegation keyring. The fingerprint binds the business,
+actor, command and request digest, so an audit reader cannot confirm a guessed
+email or name by hashing a candidate body. Every writer uses this boundary,
+including reads, refusals and background work. The writer accepts only the
+keyring handed over by the composition root; it never reads or creates a key
+file. Without a key, successful and replayed writes fail before audit insertion;
+refused or failed attempts retain a value-free zero digest.
+The standalone access-endings loop has a refusal-only audit path for a login
+held elsewhere. It holds no audit keyring and deliberately stores that zero
+digest while retaining the command, actor, login subject and refusal code.
+
+The operation register keeps its existing replay fingerprint. Audit readers and
+chain verification need no key and accept both old and new rows. Historical
+rows are unchanged. The operation register and historical digests still permit
+dictionary guesses by table or backup readers, tracked in #3073.
 
 A text field value holding a NUL or an unpaired surrogate, and a json field
 value holding either in any string or key, is refused `FIELD_VALUE_INVALID`
@@ -2003,7 +2095,7 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `task.set_category`                        | `setCategory` (`commands/tasks-category.ts`)                                              | served under a live delegation, on its own task (`serve`)                                                                                                                              |
 | `task.share_with_client`                   | `shareWithClient` (`commands/tasks-client-access.ts`)                                     | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `task.revoke_client_share`                 | `revokeClientShare` (`commands/tasks-client-access.ts`)                                   | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
-| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, under a live delegation for that client record; never a client                                                                  |
+| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, or a tag on that client (#2928), under a live delegation for that client record; never a client                                 |
 | `record.link`                              | `recordLink` (`commands/service-handlers.ts`)                                             | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.unlink`                            | `recordUnlink` (`commands/service-handlers.ts`)                                           | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.set_main_contact`                  | `recordSetMainContact` (`commands/contact-handlers.ts`)                                   | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
@@ -2065,6 +2157,7 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `chat.conversations`                       | `readChatConversations` (`reads/chat.ts`)                                                 | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `chat.messages`                            | `readChatMessages` (`reads/chat.ts`)                                                      | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `session.person`                           | `readOwnName` (`reads/people.ts`)                                                         | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
+| `session.portal`                           | `portalOf` (`reads/session-portal.ts`)                                                    | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `session.end`                              | `endOwnSession` (`commands/session-end.ts`)                                               | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `settings.set_money_step_up`               | `setBusinessSetting` (`commands/settings-write.ts`)                                       | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `settings.set_conversation_window`         | `setBusinessSetting` (`commands/settings-write.ts`)                                       | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
@@ -2599,6 +2692,7 @@ exactly the one task it was minted for.
 | ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `AUTH_NO_AGENT_IDENTITY`        | 401    | the login is not an agent login in this business                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `AUTH_SESSION_EXPIRED`          | 401    | the bearer's signature verifies and its `exp` has passed, or its session is past the 12-hour limit or was ended (C58)                                                                                                                                                                                                                                                                                                                                  |
+| `AUTH_SESSION_IDLE`             | 401    | the renewal of a renewable session that ended at its idle end (8 hours with no input); the door answers `AUTH_SESSION_EXPIRED`                                                                                                                                                                                                                                                                                                                         |
 | `DELEGATION_NOT_LIVE`           | 401    | a presented credential that answers to no live delegation                                                                                                                                                                                                                                                                                                                                                                                              |
 | `DELEGATION_OUT_OF_PURPOSE`     | 403    | a sibling task, a collection or an action the purpose does not carry, or a call over the whole business (`task.create`)                                                                                                                                                                                                                                                                                                                                |
 | `DELEGATION_NARROWED`           | 403    | the purpose reaches the call and the person's live grants no longer cover it, or the delegation was revoked for `authority_lost`                                                                                                                                                                                                                                                                                                                       |
@@ -3121,6 +3215,17 @@ refusal, the shared answer and an agent's read carry none.
 | `session.capabilities` | `/session/capabilities` | `{}`; it takes no fields | `{ ok: true, personId, businessKey, grants: [{ collection, action }] }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `SCOPE_NOT_GRANTED` 403, `FIELD_NOT_WRITABLE` 422, `AUTH_NO_MEMBERSHIP` 403, `AUTH_SESSION_EXPIRED` 401    |
 | `access.read`          | `/access/read`          | `{}`; it takes no fields | `{ ok: true, team, clients, agents, clientRecords, clientPrivacy }` (`clientRecords`: every client `{ clientId, name }`; `clientPrivacy`: each client's settings, C60): each person `{ personId, name, permissions: [{ collection, action, scope, stepUp }], grants: [{ grantId, collection, action, scope }] }` (`stepUp`: per key, the money step-up is asked before that key, by `asksMoneyStepUp`, C59; switching the money step-up off is asked on its own and is not marked; `grants`: their live grant rows in this business, each revocable by `access.revoke`), each agent its `person`, `purpose`, `expiresAt` and `permissions` | `SCOPE_NOT_GRANTED` 403 without `access:manage`, `FIELD_NOT_WRITABLE` 422, `AUTH_NO_MEMBERSHIP` 403        |
 | `session.person`       | `/session/person`       | `{}`; it takes no fields | `{ ok: true, person: { name } }`, the caller's own name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `FIELD_NOT_WRITABLE` 422, `COMMAND_BODY_INVALID` 400, `AUTH_NO_MEMBERSHIP` 403, `AUTH_SESSION_EXPIRED` 401 |
+| `session.portal`       | `/session/portal`       | `{}`; it takes no fields | `{ ok: true, portal }`: `null` for a teammate; `{ client: { id, name } }` for a client's login reaching one client; `{ client: null }` for one reaching none or several                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `FIELD_NOT_WRITABLE` 422, `COMMAND_BODY_INVALID` 400, `AUTH_NO_MEMBERSHIP` 403, `AUTH_SESSION_EXPIRED` 401 |
+
+`session.portal` is the sign-in's face read (#2724): asked after
+`session.person`, it says whether the session is drawn in the team's frame
+(`null`) or a client's, and which one client it opens. Like `session.person` it
+asks no grant, takes no identifier and is never an agent's; a person with no
+membership and a business-wide grant is refused at the door as before. It and
+`questionnaire.get` are served from one snapshot, as `task.read` is
+(`reads/execute.ts`): standing, grant and rows at one instant, so a revoke
+committed during the read leaves an answer true at that instant and the next
+request is refused.
 
 `session.person` and the command `session.end` are the person menu's (C23).
 Neither asks the grant model: `session.person` answers anyone signed in with
@@ -3230,8 +3335,8 @@ rather than a second copy, so `actor_id`, `business_id`, `revision`,
 exactly as they are on a write (D06). This used to be a silent drop with a `200`
 on top, which is the weaker answer the accepted ledger rules out. A client that
 believed it had set `actor_id` got a success and no correction, so the mistake
-lived in the client and the server looked fine. The attempted values go to
-the audit row's `attempted` column and never to the response.
+lived in the client and the server looked fine. The audit row's `attempted` column keeps only the sorted field names,
+never their values. No attempted value reaches the response either.
 
 **A read takes only its own identifier.** `task.read` takes `recordId`,
 `chat.messages` takes `conversationId`, `task.mentionable` takes `recordId`; `task.board` takes `board`, or `mode: "aggregate"`, with optional `person` and `client`; `task.todos` takes `person`, `client`, or both as an intersection;
@@ -3438,11 +3543,11 @@ factor of its own and answers `FACTOR_NOT_ENROLLED`. Replacing the app is a
 `remove` with a code from the old one, then a new `enrol`; the web app opens
 the removal when `enrol` answers `FACTOR_ALREADY_ENROLLED` (`WEB.md`).
 
-| Route                    | Body                   | Answer                                                                                             | Refusals                                                                                                                                                                                                      |
-| ------------------------ | ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/account/factor/enrol`  | `{}`                   | `{ factorId, qrCode, secret, uri }`, shown once                                                    | `FRESH_SIGN_IN_REQUIRED` 403 (no password sign-in in the last 60 minutes), `FACTOR_ALREADY_ENROLLED` 409, `VERSION_STALE` 409 (a newer enrolment recorded first), `PROVIDER_ANSWER_INVALID` 502               |
-| `/account/factor/verify` | `{ code }`, six digits | `{ accessToken, refreshToken, expiresIn }` at `aal2`; completing an enrolment adds `otherSessions` | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `FACTOR_ALREADY_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422 (recorded as the failed attempt), `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502 |
-| `/account/factor/remove` | `{ code }`, six digits | `{ removed: true, otherSessions }`                                                                 | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422, `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502                                                                 |
+| Route                    | Body                   | Answer                                                                                                                   | Refusals                                                                                                                                                                                                      |
+| ------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/account/factor/enrol`  | `{}`                   | `{ factorId, qrCode, secret, uri }`, shown once                                                                          | `FRESH_SIGN_IN_REQUIRED` 403 (no password sign-in in the last 60 minutes), `FACTOR_ALREADY_ENROLLED` 409, `VERSION_STALE` 409 (a newer enrolment recorded first), `PROVIDER_ANSWER_INVALID` 502               |
+| `/account/factor/verify` | `{ code }`, six digits | `{ accessToken, expiresIn }` at `aal2`, never the provider's refresh token; completing an enrolment adds `otherSessions` | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `FACTOR_ALREADY_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422 (recorded as the failed attempt), `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502 |
+| `/account/factor/remove` | `{ code }`, six digits | `{ removed: true, otherSessions }`                                                                                       | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422, `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502                                                                 |
 
 Five wrong codes in fifteen minutes answer `SECOND_FACTOR_LOCKED` 429 on
 `verify` and `remove` without asking the provider, so a caller holding only the
@@ -3514,7 +3619,8 @@ password with a reset link's one-time token (C40, ORCH77-C40B,
 businesses and the broker; `main()` mounts it only with `PASSWORD_SET=on`
 and `PASSWORD_SET_CREDENTIALS_FILE`, custody holding the provider's service
 key for the issuer alone, its admin route under the issuer's own path; the
-hosted function refuses the switch, as it never holds that key). No provider
+hosted function uses the [auth-admin Edge Function](AUTH-ADMIN.md), which holds
+the key and consumes the API's one-use dispatch receipt). No provider
 session is read, trusted, opened or answered: the token is the authority, and
 no cookie or bearer is read or set. A token is 32 random bytes, base64url,
 kept only as its SHA-256 in `password_reset_tokens` (20261005144947), for one
@@ -4038,8 +4144,8 @@ linked from the client's record:
 serviceRecordId }`, the client record and the service, add the service to the
   client and remove it (the link is deleted; the service stays). A second add
   or removal answers `linked: false` or `removed: false` and writes nothing.
-  A link command names `contactRecordId` or `serviceRecordId`, never both or
-  neither (`FIELD_VALUE_INVALID`).
+  A link command names exactly one of `contactRecordId`, `serviceRecordId` and
+  `tagRecordId` (`FIELD_VALUE_INVALID`, all three named, otherwise).
 
 The grant (or an agent's delegation) is asked at the client first, as for a
 contact; then the service must be a live service record of this business, or
@@ -4056,6 +4162,55 @@ reach a client (as `client.list` reaches them: the whole business, or a live
 client) reads it; a caller holding none,
 or whose grants reach no client, is refused `SCOPE_NOT_GRANTED`, a client
 login is refused `NOT_FOUND`, and an agent never reads it.
+
+A client's tags (#2928) are records of the `client_tag` type linked from the
+client's record by `tag` links. They are their own list: task tags
+(`tag.create`, `tag.list`) are never offered or taken for a client, nor a
+client tag for a task.
+
+- `record.create` with `{ operationId, type: 'client_tag', clientRecordId,
+fields: { name } }` adds the business's tag of that name to the client,
+  making it first when the business has none of that name in any letter case
+  only for a person holding business-wide `record:write`. A client-scoped person
+  or agent may select an existing name; a new name is `SCOPE_NOT_GRANTED`.
+  It is asked at the client, as a contact is, and an agent's under its
+  delegation. The name is 1 to 40 characters, trimmed, on one line; anything
+  else is `FIELD_VALUE_INVALID` naming `fields`. It answers `{ recordId,
+clientRecordId, made, linked }`: the tag's id, whether the tag was made, and
+  whether the client did not carry it already. Two adds of one name at once
+  leave one tag. A business without the `agency` preset's client tag type
+  gets it with its first tag.
+- `record.link` and `record.unlink` with `{ operationId, recordId,
+tagRecordId }` add a tag the business has to the client and remove it (the
+  link is deleted; the tag stays). A second add or removal answers `linked:
+false` or `removed: false` and writes nothing.
+
+The grant (or an agent's delegation) is asked at the client first; then a
+named tag must be a live client tag of this business, or the write is
+`CLIENT_TAG_NOT_FOUND` 404 with nothing written: another business's tag, a
+task tag, a service, a person, a client and a made-up id alike. The client's
+archive and "no agent edits" switches are read under its lock before anything
+is written, so `CLIENT_ARCHIVED` and `CLIENT_NO_AGENT_EDITS` (an agent, by
+delegation or standing credential) make no tag. Each change is audited
+against the client. `record.get` of a client answers `tags`, `{ recordId,
+name }` by name.
+
+`client_tag.list` takes `{}` and answers `{ tags, canManage }`, the business's client
+tags as `{ recordId, name, revision }` by name: the list a client's tag box offers as a
+teammate types, this business's alone. It is read as `service.list` is: a team
+member whose grants can reach a client reads it; a caller holding none is
+refused `SCOPE_NOT_GRANTED`, a client login `NOT_FOUND`, and an agent never
+reads it.
+
+`canManage` is true only for a person with business-wide `record:write`.
+`client_tag.rename` takes `{ operationId, tagRecordId, name, expectedRevision }`;
+`client_tag.delete` takes `{ operationId, tagRecordId, expectedRevision }`.
+Both require that authority. Rename keeps assignments and rejects another live
+tag's name in any letter case. Delete removes all assignments and soft-deletes
+the tag. Both compare the list's revision (`VERSION_STALE` on a mismatch) and
+return `{ tagRecordId, oldRevision, newRevision, clientRecordIds }` as detail.
+The tag and affected clients receive audit events without the name. A link
+waiting behind deletion rechecks that the tag is live before it can be added.
 
 ### A client's Xero contact (#2643)
 
@@ -4239,8 +4394,9 @@ untouched, until Nathan says otherwise. The export is one JSON object:
   alike; an archived client is `CLIENT_ARCHIVED` 409. A client that already
   has brand voice answers is refused 409, so a copy never overwrites and a
   second run copies nothing: `VOICE_ALREADY_COPIED` when an earlier
-  `questionnaire.import` wrote them (any field of the client's records changed
-  under one of its operations, by the same actor), even if they were changed
+  `questionnaire.import` copied them (any field of the client's records changed
+  under one of its operations that copied brand voice answers, by the same
+  actor), even if they were changed
   or moved to a later release since, and `VOICE_ALREADY_ANSWERED` when they
   were given here. An answer
   its question cannot take is `VOICE_ANSWER_REFUSED` 422 naming the question,
@@ -4262,6 +4418,145 @@ submission, referenceCount }`: counts, never an answer.
   3 when the server did not answer and 4 on a fault; a file it cannot read is
   2, named by its fault alone. Running it on production is a switch-on step on
   Nathan's go, after the first-client gate.
+
+#### The space's other sections: website, Scaling Roadmap and consent receipts
+
+A space may also carry the client's standalone Scaling Roadmap answers and the
+consent receipts the client's voice account recorded:
+
+```json
+{
+  "clientId": "<the Ops Astro client's id>",
+  "spaceCode": "<the voice space's code>",
+  "answers": {},
+  "roadmap": {
+    "version": "roadmap-2026-10-13-v1",
+    "answers": { "roadmap-attract-search": { "main": "Yes", "followup": "", "note": "" } }
+  },
+  "consents": [
+    {
+      "revision": 3,
+      "noticeVersion": "voice-consent-2026-10-11-v1",
+      "termsAgreed": true,
+      "privacyAcknowledged": true,
+      "allowExternalAi": false,
+      "acceptedAt": "2026-10-11T04:05:06.000Z",
+      "recordedAt": "2026-10-12T04:05:06.000Z",
+      "privacyVersion": "<the privacy notice's version>",
+      "privacySourceUrl": "<its address>",
+      "privacySourceSha256": "<64 hex>",
+      "termsSourceUrl": "<the terms' address>",
+      "termsPolicyId": "<the terms' policy id>",
+      "termsSnapshotSha256": "<64 hex>"
+    }
+  ]
+}
+```
+
+- `roadmap.answers` are keyed by question source id, which the standalone
+  roadmap and the brand voice questionnaire's Scaling Roadmap section share
+  (`roadmap-attract-search` and its 23 siblings). `consents` are the voice
+  app's `voice_consent_events` rows for the client's voice account, at most
+  100, each once by `revision`, the voice account's own id left out. A space
+  with no brand voice answers sends `answers: {}` or leaves `answers` and
+  `unmapped` out.
+- The command line sends a space's sections as a second `questionnaire.import`
+  for the same client, `{ operationId, clientId, spaceCode, roadmap?,
+consents?, apply? }`, in its own transaction, after the brand voice answers:
+  only when those were copied, copied earlier, already given in Ops Astro
+  (`VOICE_ALREADY_ANSWERED`), or the space has none. Otherwise the sections
+  are skipped as `BRAND_VOICE_NOT_COPIED`, so a roadmap answer never makes the
+  brand voice record that a refused copy still has to make. A call carrying
+  `roadmap` or `consents` with any of `answers`, `unmapped`, `version`,
+  `submittedAt` or `referenceCount` is `FIELD_VALUE_INVALID` naming that
+  field.
+- A dry run writes no brand voice answers, so after a space's answers would
+  copy, its sections call also sends `brandVoiceCodes`: the codes of the
+  questions those answers fill (any with text). The server counts those
+  questions as answered, so a roadmap answer to a question the space's brand
+  voice answers also fill is counted kept, as the apply counts it. On an apply,
+  or when it is not a list of at most 500 question codes, `brandVoiceCodes` is
+  `FIELD_VALUE_INVALID` naming it.
+- A roadmap copied onto a client before any brand voice answers makes the
+  client's brand voice record, so a later brand voice copy for that client is
+  refused as `VOICE_ALREADY_ANSWERED`, never as `VOICE_ALREADY_COPIED`, which
+  only a copy of brand voice answers earns.
+- Under the client row's lock, a roadmap answer is written only where the
+  client has no answer to that question; one the client has is kept and
+  counted, never overwritten, so a second run copies nothing. Each is checked
+  as the client's own answer is: one it cannot take is `VOICE_ANSWER_REFUSED`
+  naming the question, and a source id naming no Scaling Roadmap question is
+  the same refusal naming `roadmap`, never the id. Either refuses the whole
+  call, receipts included. The written answers' changes are kept as any copy's.
+- A receipt is copied once per client and `revision`
+  (`client_voice_consents`), read only. It is history: copying a receipt
+  whose `allowExternalAi` is true never switches the client's model use on;
+  the client marks that again, or a teammate sets it on the client's written
+  request.
+- The call answers `{ clientId, spaceCode, applied, roadmap: { copied, kept },
+consents: { copied, already } }`: counts, never an answer or a receipt's
+  text. Refusals, authority and the gate are the brand voice call's, above.
+- `questionnaire.get` adds `consentHistory`: the copied receipts, latest
+  revision first, each with `copiedFrom: "voice_app"` and `copiedAt`.
+- The receipt adds `sections: { copied, skipped, totals }`: per client the
+  roadmap answers copied and kept and the receipts copied and already held,
+  so a second run says per client why nothing was copied; `totals` holds
+  `spaces`, `roadmapCopied`, `roadmapKept`, `consentsCopied`,
+  `consentsAlready` and `skipped`. A skipped sections call counts toward the
+  exit as a skipped space does.
+
+#### Website answers in the same sections call
+
+A space may also carry `website`. The CLI sends it with the space's other
+sections, after its brand voice answers and under the same continuation rule.
+A refused brand voice copy leaves the website section waiting with
+`BRAND_VOICE_NOT_COPIED`. The export format remains `ops-astro-voice-export-1`.
+
+```json
+{
+  "website": {
+    "version": "website-2026-11-30-v1",
+    "answers": { "q_website_code": { "main": "Draft answer", "followup": "", "note": "" } },
+    "submission": {
+      "submittedAt": "2026-12-01T03:04:05.000Z",
+      "answers": { "q_website_code": { "main": "Submitted answer", "followup": "", "note": "" } }
+    }
+  }
+}
+```
+
+Replace `q_website_code` with a question code from that released website
+form. `submission` is null when the source was never submitted. Its answer
+snapshot is separate from the current draft, so later edits do not rewrite
+what the client submitted. Either map may be empty, but both cannot be empty.
+Unknown keys, unrecognised versions, malformed answers and future or invalid
+submission dates are refused by field name. Every answer is checked against
+its complete map, independent of key order. These checks apply before any
+section writes, so a refused website section takes back the whole sections
+call. The copied snapshot need not meet today's submit readiness; a client's
+later normal submission still must.
+
+The client row stays locked through the copy. An existing website record is
+left untouched, even if the client cleared its answers. The counts-only
+applied detail adds `website: { answers, submission, reason }`, where `answers`
+is the number of draft answers copied and `submission` says whether the latest
+snapshot copied. `reason` is `copied`, `already_copied` or `already_answered`.
+An existing website does not stop fresh roadmap answers or consent receipts.
+A second apply copies nothing from the website and explains why, including a
+source with an empty draft and only a submitted snapshot.
+
+The CLI adds the same website detail per client and `websiteAnswers` and
+`websiteSubmissions` to its section totals when the file carries website data.
+A dry run gives the same planned counts and writes no client data. Every
+applied copy leaves the source file unchanged. Running this on production
+remains a separate operator switch-on step after the first-client gate.
+
+`questionnaire.get` with `form: "website_onboarding"` and `snapshots: true`
+reads the copied draft and the separate snapshot through the existing client
+permission. Its submission has `copiedFrom: "voice_app"`, `copiedAt` and the
+original `submittedAt`; a normal submission has null copy provenance. Website
+and brand voice submission lists remain separate. There is no new export
+command or permission.
 
 ### A client's login (C39-C)
 
@@ -4331,11 +4626,19 @@ voice one (`packages/core-records/src/voice/website-store.ts`).
   `questionnaire.get` lists its own submissions only.
 - `questionnaire.get` with `form: website_onboarding` answers `{ questionnaire:
 { clientId, form, version, archived, recordId, answers, shows, followups,
-progress, submissions } }`, `history` with `history: true`, naming a client's
-  own login's changes only, as for brand voice. `shows`
+progress, submissions, offers } }`, `history` with `history: true`, naming a
+  client's own login's changes only, as for brand voice. `shows`
   holds a fallback question only while its link question shows and holds no
   valid link; `progress` counts the shown questions and adds `missingLinks`,
-  the required link questions still unmet. Reading writes nothing.
+  the required link questions still unmet. `offers` are the prefill offers ("Use
+  this"), by question code: `{ code, value, text, from }`, worked out from that
+  client's own brand voice answers and earlier website answers only, never into
+  a question that holds an answer or was answered in the latest website
+  submission, and none for an archived client. `value` is `null` when nothing
+  can be filled: an address that will not split is only shown as written in
+  `text`, never filled. Reading writes nothing;
+  accepting an offer is an ordinary `questionnaire.answer` of its `value`. The
+  account's sign-in email is not offered.
 
 ### Ending a person's access (C58)
 
@@ -4378,7 +4681,8 @@ mapped after the stamp. The wait for that lock is bounded
 cannot take it in time is left unstamped and owed for the next pass, and
 counted as a fault, so `--once` exits 1. Under the lock the ending's stamps are read again with its row locked,
 so a step another retry stamped while this one waited is never asked again. The calls carry the
-admin key, `SUPABASE_SERVICE_KEY` (hosted, the project's service key; with none
+admin key, `SUPABASE_SERVICE_KEY` (loopback tests only; hosted jobs use the
+[auth-admin Edge Function](AUTH-ADMIN.md); with none
 set on a local stack, a five-minute `service_role` bearer signed with the local
 auth key, minted per call); with neither, nothing is sent and both steps stay
 owed. Sign-in never reads the key (`apps/api/server.ts`, `providerAdminKey`,
@@ -4397,7 +4701,7 @@ still owed, one another retry holds included. `pnpm endings --once` runs one
 pass and exits 1 if it could not finish or a step ended on a fault, so
 a scheduler sees the backlog. It refuses to start without `DATABASE_URL`,
 `DATABASE_ADMIN_URL`, `GOTRUE_URL` (https or loopback) and
-`SUPABASE_SERVICE_KEY`, and refuses a database setting postgres.js would not
+`AUTH_ADMIN_SECRET` for the hosted Edge Function, and refuses a database setting postgres.js would not
 read as written (a host list, or a raw comma or second `@` before the host),
 naming the setting and never its value. Each owed ending is claimed for 30
 seconds just before its own calls, so two retries never call the provider at
@@ -4483,6 +4787,12 @@ not read the classes. C62's retention table and the privacy-request workflows
 read the same rows through the records package (`readDataClasses`).
 
 ## Agent credentials (API-2)
+
+An API-2 bearer receives `CLIENT_MODEL_USE_OFF` (403) for `client.list`,
+`record.get`, `docs.tree` and `docs.page`. Each returns the same empty `names`
+and explanation that the credential has no trusted model provider. No client
+or page is looked up, even when its AI permission is on. Other credential
+operations and task-delegated reads keep their existing behaviour.
 
 Two tracked actions on the person prefix only, each under `credential:write`
 and never an agent's (an agent is refused `DELEGATION_EXCLUDES_OPERATION`):

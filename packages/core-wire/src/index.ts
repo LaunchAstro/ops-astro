@@ -6,6 +6,7 @@
 // records for types only and nothing else of the product, so a browser bundle
 // can load it without the database.
 
+export type { ClientBoardRow, ClientBoardResult } from './views-client-board.ts';
 export {
   COMMAND_SURFACE,
   CSRF_HEADER,
@@ -37,6 +38,7 @@ export { WAYFINDER_MAP_LOCK } from './surface-wayfinder.ts';
 export { minorDigits } from './currency.ts';
 // What a task's page link may hold, for the server's check and the web's door.
 export { PAGE_LINK_LIMIT, isInProductLink } from './page-link.ts';
+export * from './rich-text/index.ts';
 export { TASK_STAGES, priorityStageIds, type TaskStage } from './task-stages.ts';
 export { TASK_CATEGORIES, type TaskCategory } from './task-categories.ts';
 export { HISTORY_FIELDS, HISTORY_OPERATIONS } from './history-words.ts';
@@ -262,6 +264,7 @@ export {
   type SitePlan,
 } from './site-plan.ts';
 export type { ClientLoginGetResult, ClientLoginView } from './surface-client-login.ts';
+export type { SessionPortal, SessionPortalResult } from './views-session-portal.ts';
 // the command catalogue and its parity check (API-1)
 export * from './catalogue.ts';
 // each command's data effects and its class, read by the first-client gate (S0-5)

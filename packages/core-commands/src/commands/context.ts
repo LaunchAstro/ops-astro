@@ -12,6 +12,7 @@
 // exported surface check reads it from.
 
 import { AsyncLocalStorage } from 'node:async_hooks';
+import type { ImportCommandRunner } from './client-import-runner.ts';
 import type { Carrier } from '../../../core-custody/src/index.ts';
 import {
   readTaskStates,
@@ -56,6 +57,8 @@ export interface TaskRow {
 }
 
 export interface CommandContext {
+  /** Only the person client.import handler receives this bounded command composition. */
+  readonly importCommand?: ImportCommandRunner;
   readonly session: Session;
   readonly declaration: CommandDeclaration;
   readonly entryPoint: EntryPoint;

@@ -154,7 +154,7 @@ by kind. A copy not on the list is a copy the reply missed.
 <business> and id = <record> for update`), so no command writes under it
      while it goes; then its `record_unique_values` rows, its links (either
      end, ended ones included) with `select public.delete_record_links(<record
-     ids>)`, since the application holds nothing on `record_links` itself,
+ids>)`, since the application holds nothing on `record_links` itself,
      then the `records` row, which takes its search column with it, and its
      field history (`record_field_changes`, each edited fact's old and new
      value, #2681). A record other rows still reference (a run's proposals,
@@ -165,6 +165,43 @@ by kind. A copy not on the list is a copy the reply missed.
      change log of a money mapping is never deleted on the application's
      connection, and its key to the record refuses the delete, so keep the
      record, with the reason recorded, until C84.
+   - a client record (the `records` row sharing the client's id): first lock
+     the client (`select 1 from clients where business_id = <business> and
+id = <client> for update`), the lock every brand voice and website
+     answer and submit takes, then the client record (`select 1 from records
+where business_id = <business> and id = <client> for update`), and check
+     whether it holds or held a Xero contact (a `record_external_ids` or
+     `record_external_id_changes` row with `record_id = <client>`). Either
+     way, erase each record it links to by a `brand_voice` or
+     `website_onboarding` link (read from `live_record_links`, from the client
+     record), each as a record above: those hold the client's brand voice and
+     website onboarding answers, and each takes its answer history
+     (`record_field_changes`) with it. Then, with no Xero contact, erase the
+     client record as a record above: its delete takes the client's
+     submissions of either form (`questionnaire_submissions`, each a snapshot
+     of the answers, #2842) with it. A Xero-held client record is kept, with
+     the reason recorded, until C84 (as a record above), and so are its Xero
+     rows; its submissions go by the owner's statement below.
+   - submissions no client-record delete takes: those of a client record kept
+     for its Xero contact, and any an erasure under the earlier runbook left
+     behind in this business (a submission whose client record is gone). The
+     application can never delete a submission, so after the transaction above
+     commits, open one transaction on the owner's connection
+     (`DATABASE_ADMIN_URL`, the finder's login, not the application's) and run
+     `set local row_security = off` first, so a login that cannot pass row
+     security errors instead of seeing no rows. List the business's left-over
+     clients with `select distinct client_id from questionnaire_submissions s where s.business_id = <business> and not exists (select 1 from records r where r.business_id = s.business_id and r.id = s.client_id)`,
+     then for the kept client and each client listed run
+     `delete from questionnaire_submissions where business_id = <business> and client_id = <client> returning client_id`.
+     Check each delete against a count from outside it: the kept client's
+     delete returns as many rows as the step 1 export holds for that client in
+     `questionnaire_submissions` (none if it never submitted), and a listed
+     client's returns at least one. Any other result means the wrong business
+     or client: roll back and look. Then commit, and after the commit check
+     the kept client's submissions count 0 (`select count(*) from
+questionnaire_submissions where business_id = <business> and client_id =
+<client>`) and the list is empty. Record the clients and the counts with
+     the request.
 3. Search every copy again, and a backup restored from before the erasure, for
    the person: the finder with each `--text` of step 1 and its `--id` flags,
    so a row naming the person by id alone is still found once their own rows

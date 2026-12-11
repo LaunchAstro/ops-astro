@@ -24,9 +24,24 @@ const memory = (): StorageLike => {
   };
 };
 
-const ADA_ALPHA = { businessKey: 'alpha', email: 'ada@example.test', sessionId: 's-ada' };
-const ADA_BRAVO = { businessKey: 'bravo', email: 'ada@example.test', sessionId: 's-ada' };
-const BEN_ALPHA = { businessKey: 'alpha', email: 'ben@example.test', sessionId: 's-ben' };
+const ADA_ALPHA = {
+  portal: null,
+  businessKey: 'alpha',
+  email: 'ada@example.test',
+  sessionId: 's-ada',
+};
+const ADA_BRAVO = {
+  portal: null,
+  businessKey: 'bravo',
+  email: 'ada@example.test',
+  sessionId: 's-ada',
+};
+const BEN_ALPHA = {
+  portal: null,
+  businessKey: 'alpha',
+  email: 'ben@example.test',
+  sessionId: 's-ben',
+};
 
 const ownerOfSession = (session: typeof ADA_ALPHA): Owner => ({
   business: session.businessKey,

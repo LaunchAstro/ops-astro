@@ -2,12 +2,12 @@
 //
 // I13 and I08 over the whole exported surface, through the real boundary.
 //
-// **I13** (CONTRACT-LEDGER I13). For each of the 240 `COMMAND_SURFACE`
+// **I13** (CONTRACT-LEDGER I13). For each of the independently pinned `COMMAND_SURFACE`
 // declarations, one call that applies and one that is refused, and what each
 // wrote to `audit_events` in *every* business: one row, in the caller's own,
 // naming actor, command, operation, outcome and code, the request as a digest
 // only. A refused call also leaves both businesses' domain tables alone. The
-// refused call is R2's (`noah`, no grant: contract 8.2 case 3) on all 240; on
+// refused call is R2's (`noah`, no grant: contract 8.2 case 3) on every operation; on
 // the two that are his own account (C23) he is refused for naming someone. For
 // the seven lease operations he names real work in his own business: an
 // approved reservation, and a live lease and its fence held by ada. The agent's
@@ -21,6 +21,7 @@
 // `grant.revoke` takes it, the next call is `DELEGATION_NARROWED`, audited.
 
 import { randomUUID } from 'node:crypto';
+import { PINNED_OPERATION_NAMES } from './operation-inventory.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   COMMAND_SURFACE,
@@ -410,6 +411,7 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     const noah = w.h.world.noah;
     switch (name) {
       case 'session.person':
+      case 'session.portal':
       case 'session.end':
         // His own account (C23) needs no grant, so what he is refused for is
         // aiming it at something: a record id, which neither takes.
@@ -481,6 +483,15 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     return undefined;
   }
 
+  function refusedBody(declaration: CommandDeclaration): object {
+    // Preview rolls back audit too; exercise a refused apply attempt here.
+    if (declaration.name === 'client.import') {
+      return { row: { name: 'Example refused import' }, apply: true };
+    }
+    const { operationId: _identity, ...probe } = w.h.probeBody(declaration);
+    return probe;
+  }
+
   async function refused(declaration: CommandDeclaration): Promise<Cell> {
     const { name } = declaration;
     const noah = w.h.world.noah;
@@ -523,8 +534,7 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
         // `session.capabilities` included: contract 8.2 case 3 names every
         // endpoint, and the root's routing (ROOT-REVIEW-74d583c-ROUTING) says
         // the membership-only answer is to be repaired, not waived.
-        const { operationId: _identity, ...probe } = w.h.probeBody(declaration);
-        return personCell(noah, name, probe, 'SCOPE_NOT_GRANTED');
+        return personCell(noah, name, refusedBody(declaration), 'SCOPE_NOT_GRANTED');
       }
     }
   }
@@ -635,12 +645,12 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     );
   }
 
-  it('covered all 240 exported operations both ways', () => {
+  it('covered every independently pinned operation both ways', () => {
     const names = COMMAND_SURFACE.map((declaration) => declaration.name).toSorted();
-    expect(names).toHaveLength(240);
+    expect(names).toStrictEqual(PINNED_OPERATION_NAMES);
     expect([...covered.applied].toSorted()).toStrictEqual(names);
     expect([...covered.refused].toSorted()).toStrictEqual(names);
-    // R2 (`noah`, no grant) is the refused caller on every one of the 240.
+    // R2 (`noah`, no grant) is the refused caller on every operation.
     expect([...r2].toSorted()).toStrictEqual(names);
   });
 

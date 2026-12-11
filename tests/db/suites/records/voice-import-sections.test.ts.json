@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Copying the voice app's roadmap answers and consent receipts: two made-up clients copy theirs and read them back, the receipt counts match the file and the file's digest is unchanged; a dry run writes nothing and a second apply copies nothing, saying why; a roadmap answer never overwrites one the client has; a voice app yes to outside AI never switches model use on; another business's client, an unknown id and an archived client are refused by name while the rest copies; malformed sections, a teammate without the key, a client person and an agent are refused."
+}

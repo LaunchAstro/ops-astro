@@ -16,7 +16,12 @@ import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { SessionStore, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
-const SESSION = { token: 'the-live-token', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = {
+  portal: null,
+  token: 'the-live-token',
+  businessKey: 'alpha',
+  email: 'mia@alpha.local',
+};
 
 const refusal = (code: string, extra: Record<string, unknown> = {}) => ({
   refused: true,

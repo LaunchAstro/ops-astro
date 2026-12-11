@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Website import preserves distinct draft and submitted snapshots, source bytes and client answers; dry runs and repeat copies write no product rows; receipts count copies; malformed data writes nothing."
+}

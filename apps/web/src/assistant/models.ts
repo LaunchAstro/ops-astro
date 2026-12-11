@@ -135,9 +135,9 @@ export function useModelChoice(client: OperationsClient, store: Store) {
       store.update((current) => markSwitch(current, key, server, since));
     if (server !== model && latest) store.update((current) => chooseModel(current, key, server));
   };
-  const choose = (key: string, model: string, written: Written): void => {
+  const choose = (key: string, model: string, written: Written, replay = false): void => {
     const chat = store.chat(key);
-    const since = switching(chat, model) ? askedSoFar(chat) : null;
+    const since = replay || switching(chat, model) ? askedSoFar(chat) : null;
     const was = tabs.get(key) ?? { kept: chat?.model ?? null, last: 0 };
     const choice = was.last + 1;
     tabs.set(key, { ...was, last: choice });
@@ -145,15 +145,15 @@ export function useModelChoice(client: OperationsClient, store: Store) {
     const write = (conversationId: string) =>
       client.mutate('conversation.set_model', { conversationId, model });
     written(key, write, async (outcome, conversationId) => {
+      // A replay restores a conversation whose server choice predates the tab's held choice.
+      const recheck = outcome === 'unknown' || (replay && outcome === 'refused');
       const read =
-        outcome === 'unknown' && conversationId !== null
-          ? await keptOn(client, conversationId)
-          : undefined;
+        recheck && conversationId !== null ? await keptOn(client, conversationId) : undefined;
       const now = tabs.get(key) ?? was;
       const latest = now.last === choice;
-      if (outcome === 'unknown' && read === undefined)
+      if (recheck && read === undefined)
         tabs.set(key, { ...now, kept: undefined, unread: { model, since } });
-      else if (outcome === 'unknown') settled(key, read ?? null, { model, since }, latest);
+      else if (recheck) settled(key, read ?? null, { model, since }, latest);
       else if (outcome === 'refused' && now.kept !== undefined)
         settled(key, now.kept, { model, since: null }, latest);
       else if (outcome !== 'refused')
@@ -171,4 +171,26 @@ export function useModelChoice(client: OperationsClient, store: Store) {
     return true;
   };
   return { choose, confirm };
+}
+
+/** Reconcile a replay's model correction through the ordinary switch outcome and read-back. */
+export async function correctModel(
+  choose: ReturnType<typeof useModelChoice>['choose'],
+  report: (key: string, sent: Promise<CallResult<CommandOutcome>>) => Promise<Outcome>,
+  key: string,
+  conversationId: string,
+  model: string,
+): Promise<void> {
+  let completion = Promise.resolve();
+  choose(
+    key,
+    model,
+    (_key, write, after) => {
+      completion = report(key, write(conversationId)).then(async (outcome) => {
+        return await after?.(outcome, conversationId);
+      });
+    },
+    true,
+  );
+  await completion;
 }

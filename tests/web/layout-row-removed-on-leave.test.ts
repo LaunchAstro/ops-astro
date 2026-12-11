@@ -9,8 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { SessionStore, layoutKey } from '../../apps/web/src/session/token.ts';
 import { storage } from './mp-2-1-support.tsx';
 
-const ALPHA = { businessKey: 'alpha', email: 'mia@alpha.local', sessionId: 's-1' };
-const BRAVO = { businessKey: 'bravo', email: 'mia@alpha.local', sessionId: 's-1' };
+const ALPHA = { portal: null, businessKey: 'alpha', email: 'mia@alpha.local', sessionId: 's-1' };
+const BRAVO = { portal: null, businessKey: 'bravo', email: 'mia@alpha.local', sessionId: 's-1' };
 const KEPT = JSON.stringify({ who: 'mia@alpha.local', 'rail.width': 240, 'rail.collapsed': false });
 
 describe('MP-2-11 the tab keeps no layout of a business it left', () => {

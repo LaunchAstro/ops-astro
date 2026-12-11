@@ -9,6 +9,11 @@
 import type { AccessRequest } from './requests-access.ts';
 
 export type PrivacyRequest<E> =
+  | ({
+      readonly command: 'client.import';
+      readonly row: Readonly<Record<string, unknown>>;
+      readonly apply?: boolean;
+    } & E)
   // C55: a privacy incident record's day-0 facts, each checked by the handler
   // in its own words (`privacy-write.ts`), so every field is `unknown` here.
   | ({
@@ -78,12 +83,14 @@ export type PrivacyRequest<E> =
   // handler in its own words (`access-write.ts`).
   | ({ readonly command: 'client.create'; readonly name: unknown } & E)
   | ({ readonly command: 'client.archive' | 'client.unarchive'; readonly clientId: string } & E)
-  // #2644: a client's contact links, the client record as `recordId`; #2646: or its service links.
+  // #2644: a client's contact links, the client record as `recordId`; #2646: or its service
+  // links; or its tags.
   | ({
       readonly command: 'record.link' | 'record.unlink';
       readonly recordId: string;
       readonly contactRecordId?: string;
       readonly serviceRecordId?: string;
+      readonly tagRecordId?: string;
       readonly role?: unknown;
     } & E)
   | ({
@@ -112,7 +119,8 @@ export type PrivacyRequest<E> =
       readonly clientId: string;
       readonly toVersion: unknown;
     } & E)
-  // One space of the voice app's export copied onto its client, its shape checked by the handler.
+  // One space of the voice app's export copied onto its client, its brand voice answers or its
+  // other sections (roadmap, consents), its shape checked by the handler.
   | ({
       readonly command: 'questionnaire.import';
       readonly clientId: string;
@@ -123,6 +131,10 @@ export type PrivacyRequest<E> =
       readonly submittedAt: unknown;
       readonly referenceCount: unknown;
       readonly apply?: unknown;
+      readonly website?: unknown;
+      readonly roadmap?: unknown;
+      readonly consents?: unknown;
+      readonly brandVoiceCodes?: unknown;
     } & E)
   // #2642: a client's facts, each value checked against its field by the store.
   | ({

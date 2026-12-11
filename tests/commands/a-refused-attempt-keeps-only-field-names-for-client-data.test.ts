@@ -2,9 +2,9 @@
 //
 // A refused attempt's audit row, for every command the catalogue holds, as `settle` hands it to
 // the database: every refusal, on the person and the agent surfaces alike, is settled there. A
-// client-data command's row keeps the names of the fields the attempt carried and none of their
+// client-data or invitation command's row keeps the names of the fields the attempt carried and none of their
 // values, since a value sent to one may be a client's own text and the audit chain outlives the
-// record. Any other command's row keeps names and values, for spoof forensics. A sealed body and
+// record. A made-up-safe command's row keeps names and values, for spoof forensics. A sealed body and
 // a voice app copy keep nothing. The transaction records the insert and stands in for nothing
 // else. Made-up ids and text only.
 
@@ -21,8 +21,8 @@ import { COMMAND_EFFECTS, classOf, type CommandName } from '../../packages/core-
 
 const COMMANDS = Object.keys(COMMAND_EFFECTS) as CommandName[];
 const KEPT = COMMANDS.filter((name) => !UNKEPT_ATTEMPTS.has(name));
-const CLIENT_DATA = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) === 'client-data');
-const OTHER = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) !== 'client-data');
+const CLIENT_DATA = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) !== 'made-up-safe');
+const OTHER = KEPT.filter((name) => classOf(COMMAND_EFFECTS[name]) === 'made-up-safe');
 
 /** Two system-owned fields, one holding a client's text as the voice app's answers do. */
 function spoof(canary: string): Record<string, unknown> {
@@ -61,12 +61,14 @@ async function refusedRow(command: string, attempted: Record<string, unknown>): 
   return inserted[0];
 }
 
-describe('a refused attempt keeps only field names for client-data commands', () => {
+describe('a refused attempt keeps only field names for client-data and invitation commands', () => {
   it('reads its classes from the catalogue, the voice answer and the task writes among client data', () => {
     expect(CLIENT_DATA).toContain('questionnaire.answer');
     expect(CLIENT_DATA).toContain('task.update');
     expect(CLIENT_DATA).toContain('task.decide');
     expect(CLIENT_DATA).toContain('task.observe');
+    expect(CLIENT_DATA).toContain('client_login.invite');
+    expect(CLIENT_DATA).toContain('client_login.resend');
     expect(OTHER.length).toBeGreaterThan(0);
   });
 
@@ -82,6 +84,14 @@ describe('a refused attempt keeps only field names for client-data commands', ()
     const row = await refusedRow('made.up_command', spoof(canary));
     expect(row).toStrictEqual({ keys: ['actorId', 'createdAt'] });
   });
+
+  it.each(['client_tag.rename', 'client_tag.delete'] as const)(
+    '%s keeps no caller-supplied tag name in a refused audit row',
+    async (name) => {
+      const canary = `client-tag-${randomUUID()}`;
+      expect(await refusedRow(name, { name: canary })).toStrictEqual({ keys: ['name'] });
+    },
+  );
 
   it.each(OTHER)('%s keeps the field names with their values', async (name) => {
     const attempted = spoof(`canary-${randomUUID()}`);

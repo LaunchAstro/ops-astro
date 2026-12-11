@@ -4,13 +4,15 @@
 // `client.create`, one attempt per name until it is answered (moved whole
 // from `Clients.tsx` for its line cap, #2642).
 
-import { useRef, useState, type FormEvent, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
 import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
 
 interface AddClientProps {
   readonly client: OperationsClient;
   readonly onAdded: () => void;
+  readonly onCreated?: (clientId: string) => void;
+  readonly submitLabel?: string;
 }
 
 /** The typed name through `client.create`, one attempt per name until it is answered. */
@@ -20,6 +22,13 @@ function useAddClient(props: AddClientProps) {
   // Each typed name's attempt id, kept until that attempt is answered.
   // A Map, so a name like `constructor` never finds an inherited value.
   const held = useRef(new Map<string, string>());
+  const current = useRef(true);
+  useEffect(() => {
+    current.current = true;
+    return () => {
+      current.current = false;
+    };
+  }, []);
   const submit = (event: FormEvent<HTMLFormElement>): void => {
     event.preventDefault();
     const wanted = name.trim();
@@ -38,9 +47,13 @@ function useAddClient(props: AddClientProps) {
       },
       (settlement) => {
         if (settlement.kind !== 'ok') return;
+        // A closed form still refreshes its board; a retired read ignores reload.
+        props.onAdded();
+        if (!current.current) return;
         // Only the name it sent: one typed while it was out stays.
         setName((now) => (now.trim() === wanted ? '' : now));
-        props.onAdded();
+        const clientId = settlement.value.detail?.['clientId'];
+        if (typeof clientId === 'string') props.onCreated?.(clientId);
       },
     );
   };
@@ -63,7 +76,7 @@ export function AddClient(props: AddClientProps): ReactElement {
         }}
       />
       <button className="btn btn--secondary btn--sm" type="submit" disabled={busy}>
-        Add client
+        {props.submitLabel ?? 'Add client'}
       </button>
       {because === null ? null : (
         <p className="field__error" role="alert">

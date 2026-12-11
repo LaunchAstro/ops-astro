@@ -8,6 +8,17 @@ import { business, client, writing, type DataEffects } from './data-effects-type
 import { READ } from './data-effects-shapes.ts';
 
 export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects } = {
+  'client.import': writing([
+    ...client(
+      'clients',
+      'records',
+      'people',
+      'person_identifiers',
+      'record_links',
+      'record_field_changes',
+    ),
+    ...business('record_types', 'field_defs'),
+  ]),
   'client.set_privacy': writing(client('clients')),
   'client.bind_site': writing(client('party_sites', 'party_site_pages')),
   'client.archive': writing(client('clients')),
@@ -18,6 +29,7 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     client('records', 'record_field_changes', 'people', 'person_identifiers', 'record_links'),
   ),
   'record.get': READ,
+  'client.board': READ,
   // #2644: a client's contact links, brought back, ended and marked main.
   'record.link': writing(client('record_links')),
   'record.unlink': writing(client('record_links')),
@@ -31,6 +43,10 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'questionnaire.get': READ,
   // #2703: the business's services, read.
   'service.list': READ,
+  // The business's client tags, read.
+  'client_tag.list': READ,
+  'client_tag.rename': writing(client('records')),
+  'client_tag.delete': writing(client('records', 'record_links')),
   // #2643: a client's Xero ContactID, each change's old and new id beside it.
   'record.set_external_id': writing(client('record_external_ids', 'record_external_id_changes')),
   // #2716: one submission of the client's answers, a snapshot beside them, never changed.
@@ -45,16 +61,26 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   // outsider (the gate's invitation class); ending it only withdraws access, a stop control
   // the gate never holds.
   'client_login.invite': { ...writing(client('invitations')), access: true },
-  'client_login.resend': { ...writing(client('invitations')), access: true },
+  'client_login.resend': {
+    ...writing(client('invitations', 'first_password_links', 'password_reset_tokens')),
+    access: true,
+  },
   'client_login.revoke': writing([
     ...client('invitations'),
     ...business('grants', 'delegations', 'actors', 'access_endings'),
   ]),
   'client_login.get': READ,
-  // A voice app space copied: the client's record, link, answers with their changes and the
-  // copied submission; the preset's type and the unmapped answers' field come with the first.
+  // A voice app space copied: the client's record, link, answers with their changes, the copied
+  // submission and consent receipts; the preset's type and the unmapped answers' field come with
+  // the first.
   'questionnaire.import': writing([
-    ...client('records', 'record_links', 'record_field_changes', 'questionnaire_submissions'),
+    ...client(
+      'records',
+      'record_links',
+      'record_field_changes',
+      'questionnaire_submissions',
+      'client_voice_consents',
+    ),
     ...business('record_types', 'field_defs'),
   ]),
 };

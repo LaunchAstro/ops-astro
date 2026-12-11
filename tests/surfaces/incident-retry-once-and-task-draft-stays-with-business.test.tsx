@@ -115,6 +115,8 @@ it('business to business switching cannot carry a confidential new-task draft in
       if (request.path === '/session/capabilities')
         return Promise.resolve(Response.json({ ok: true, grants: [] }));
       if (request.path === '/session/person') return Promise.resolve(Response.json({ ok: true }));
+      if (request.path === '/session/portal')
+        return Promise.resolve(Response.json({ ok: true, portal: null }));
       return Promise.resolve(draftReply(request));
     },
   });

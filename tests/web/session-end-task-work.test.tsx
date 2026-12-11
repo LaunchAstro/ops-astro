@@ -109,7 +109,7 @@ describe('a draft key from another person or business is removed, never read', (
     );
   });
 });
-const ADA = { businessKey: 'alpha', email: 'ada@example.test' };
+const ADA = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
 const ADA_OPEN = 'ops-astro.task-open.alpha:ada@example.test';
 const KEY = 'Proj-Verity-Pacing';
 const OPEN_CANARY = 'client-A-open-task-canary';
@@ -142,7 +142,7 @@ describe('R07 own open-task pointer and client read refusal through the App', ()
 
   it('a client-B reader’s own saved pointer cannot display client A after the read is refused', async () => {
     const storage = window.sessionStorage;
-    const session = { businessKey: 'alpha', email: 'client-b-reader@example.test' };
+    const session = { portal: null, businessKey: 'alpha', email: 'client-b-reader@example.test' };
     const own = `ops-astro.task-open.alpha:${session.email}`;
     storage.setItem(own, JSON.stringify({ taskKey: KEY, door: 'open', tab: null }));
     const reads = vi.spyOn(Storage.prototype, 'getItem');

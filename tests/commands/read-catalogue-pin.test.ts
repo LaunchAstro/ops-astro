@@ -8,12 +8,10 @@
 // subject and authority mode pinned beside them. The refusal order is pinned by
 // `tests/acceptance/identifier-timing` and `identifier-negatives`. This suite moves the database
 // counter by zero, so it is a unit suite and must not be named in `tests/db/named-suites.json`.
-
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
 import { READ_CATALOGUE, type ReadName } from '../../packages/core-commands/src/reads/catalogue.ts';
 import { PINNED_OUTSIDER_NOT_FOUND, PINNED_SHAPE } from './read-catalogue-shape.ts';
-
 const rows = Object.entries(READ_CATALOGUE) as [ReadName, (typeof READ_CATALOGUE)[ReadName]][];
 const READ_IDENTIFIERS = Object.fromEntries(rows.map(([name, row]) => [name, row.identifiers]));
 const OUTSIDER_NOT_FOUND = rows.filter(([, row]) => row.outsiderNotFound).map(([name]) => name);
@@ -25,8 +23,10 @@ const PINNED_IDENTIFIERS = {
   'automation.registry': [],
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
+  'client.board': [],
   'client.list': [],
   'client_login.get': ['clientId'],
+  'client_tag.list': [],
   'connection.fleet': [],
   'connection.graduation': [],
   'connection.signal': [],
@@ -64,6 +64,7 @@ const PINNED_IDENTIFIERS = {
   'service.list': [],
   'session.capabilities': [],
   'session.person': [],
+  'session.portal': [],
   'settings.read': [],
   'tag.list': [],
   'task.bin': [],
@@ -214,6 +215,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
     fixes: ['Send digest as the file’s sha-256, 64 lowercase hex characters.'],
   })),
   'session.person': BODIES.map(() => null),
+  'session.portal': BODIES.map(() => null),
   'preference.read': BODIES.map(() => null),
   'time.running': BODIES.map(() => null),
   'agent.mine': BODIES.map(() => null),
@@ -221,20 +223,20 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'access.read': BODIES.map(() => null),
   'operations.read': BODIES.map(() => null),
   'privacy.draft_breach_notices': BODIES.map(() => INCIDENT_ID),
+  'client.board': BODIES.map(() => null),
   'client.list': BODIES.map(() => null),
-  // #2642: a client's id, which none of these bodies carries as one.
+  // #2642, #2715: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
-  // #2715: a client's id, which none of these bodies carries.
   'questionnaire.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'client_login.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   // #2703: the business's services take nothing.
   'service.list': BODIES.map(() => null),
+  'client_tag.list': BODIES.map(() => null),
   'inbox.read': BODIES.map(() => null),
   'inbox.count': BODIES.map(() => null),
   'inbox.unattended': BODIES.map(() => null),
-  // C80's correction, which none of these bodies carries.
+  // C80's correction, which none of these bodies carries; #1694: the list takes nothing.
   'live_correction.read': unsent('correctionId', 'Send correctionId as the correction.'),
-  // #1694: the list takes nothing; the receipts read takes the correction.
   'live_correction.list': BODIES.map(() => null),
   'live_correction.receipts': unsent('correctionId', 'Send correctionId as the correction.'),
   // C35's review, which none of these bodies carries.
@@ -263,8 +265,7 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same sixty-one reads', () => {
-    expect(READS).toHaveLength(61);
+  it('names exactly the independently pinned reads', () => {
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 
@@ -272,7 +273,7 @@ describe('the per-read facts at 06ab232', () => {
     expect({ ...READ_IDENTIFIERS }).toStrictEqual(PINNED_IDENTIFIERS);
   });
 
-  it('tells an outsider NOT_FOUND on the same fourteen', () => {
+  it('tells an outsider NOT_FOUND on the same reads', () => {
     expect([...OUTSIDER_NOT_FOUND].toSorted()).toStrictEqual(PINNED_OUTSIDER_NOT_FOUND);
   });
 

@@ -117,17 +117,32 @@ corepack pnpm db:up && corepack pnpm db:migrate && corepack pnpm auth:up \
   The seed's made-up guard (`scripts/ops/made-up-only.ts`) opens an unmarked
   database only while no tenant or sign-in table has ever held a row, so this
   step puts the guard on every tenant table and on `auth.users` and marks the
-  database. Until `db:seed` has judged it, the guard admits only the sign-ins
-  `auth:seed` makes (`scripts/local/synthetic-logins.mjs`), so `db:seed`
-  refuses a database holding any other sign-in, even at a `.local` address.
+  database. The guard keeps the local seed's address list across later seed
+  runs, including its agent and external-party addresses. A sign-in at a listed
+  address still waits for the seed step that created it to vouch for its ID.
+  `db:seed` refuses an owner-written sign-in even at a seed address, and the
+  next `db:admit` refuses an extra sign-in written between runs.
   `LOCAL_SEED_MADE_UP=confirm` is you saying the database is new and made-up;
   once it is marked, the step judges it again and keeps the mark. It refuses a
   database that has held a row, or whose guard has noted a write it cannot
   vouch for.
 - `auth:seed` mints the synthetic logins and writes `.local/synthetic-users.json`.
+  It uses `DATABASE_ADMIN_URL`, or `.local/db.env`, to vouch for each ID returned
+  by a successful create. Finding an existing login or resetting its password
+  never vouches for it.
 - `db:seed` maps those subjects to people, memberships and grants. It seeds no
   task. Nobody would have created a seeded task, and it would make the
   acceptance cases pass without the product working.
+
+An interrupted create can leave a sign-in waiting for provenance. A rerun then
+refuses with `rebuild the local database`. Extra local sign-ins created by
+`tests/browser/c58-no-draft-world.mjs` or `scripts/security/scan-login.mjs` with
+`SCAN_LOGIN_PLACE=local` also make the next seed refuse. Run those tools on a
+disposable stack. Rebuild only a local database whose contents may be discarded,
+then follow the full start order above. Restarting `db:up` or confirming again
+keeps the existing database and does not clear the refusal. The guard does not
+inspect sign-ins written before it was installed. Use a fresh local database for
+provenance checks.
 
 Before the API starts, name the deployment's businesses for restart
 recovery in `.local/recovery.env`. The file is gitignored, and
@@ -200,25 +215,26 @@ The synthetic logins live in `.local/synthetic-users.json`, written by
 and GoTrue subjects; read it there. No password appears in this repository,
 and none should be pasted into one.
 
-`auth:seed` writes six of them:
+`auth:seed` writes seven of them:
 
 | Login                | Business |
 | -------------------- | -------- |
 | `ada@alpha.local`    | alpha    |
+| `owen@alpha.local`   | alpha    |
 | `mia@alpha.local`    | alpha    |
 | `noah@alpha.local`   | alpha    |
 | `orphan@alpha.local` | alpha    |
 | `bea@bravo.local`    | bravo    |
 | `ben@bravo.local`    | bravo    |
 
-The staging reset (`scripts/ops/staging-reset.ts`) adds a seventh on staging
-only, its made-up operator `olive@alpha.local` (alpha), who holds
+The staging reset (`scripts/ops/staging-reset.ts`) also uses the made-up
+operator `olive@alpha.local` (alpha), who holds
 `operations:manage` there.
 
 These are addresses, not contact details. RFC 6762 reserves `.local` for
 multicast DNS and it cannot be delegated, so none of them reaches a mailbox.
-The public content check allows exactly these seven by name
-(`scripts/public-content-check.mjs`, `publishedAddresses`). It reports an eighth
+The public content check allows exactly these eight by name
+(`scripts/public-addresses.mjs`, `publishedAddresses`). It reports a ninth
 invented login until that login is added here and to that list.
 
 There are two businesses, keys `alpha` and `bravo`. The business you type on
@@ -226,9 +242,34 @@ the sign-in page chooses the `/api/b/<key>` route prefix. That only picks a
 route. The API resolves who you are and what you may see on the server.
 [DATA.md](DATA.md) names which identities carry which negative case.
 
+### The local trial owner
+
+`owen@alpha.local` is a made-up alpha owner with only `conversation:write`.
+Ada remains an administrator, Noah remains a member with no grants, and the
+orphan login still has no membership. The fixture changes no runtime owner check.
+
+Run the [start sequence](#start-it), including `auth:seed` then `db:seed`, to
+add the owner to a new or existing confirmed made-up stack. Read the owner's
+credentials from `.local/synthetic-users.json` and sign in to alpha. Each
+rerun finds the same owner membership; no membership edit is needed. The
+made-up-data guard refuses seeding a real installation.
+
+The owner-only offer can be checked without a model call:
+
+```sh
+corepack pnpm exec vitest run tests/db/local-seed-owner.test.ts --maxWorkers=2
+```
+
+Export `DATABASE_ADMIN_URL` for a disposable test Postgres first. The test
+creates its own database, runs the documented seed order twice and reads
+`conversation.models` with a synthetic plan route. It asserts both plan models
+are offered to the owner, Ada is ineligible, the negative fixtures still
+refuse, and no model call is recorded. This proves the offer, not a connected
+subscription or a model answer.
+
 ### The external party's login
 
-`db:seed` adds a seventh login to the same file, the external party (R4), with
+`db:seed` adds another login to the same file, the external party (R4), with
 `role: 'external'` (`scripts/local-seed.mjs`, `ensureExternalEntry` and
 `seedAgentUser`). Its address is built at seed time rather than written
 down, so it is not listed above. Read it from the file.

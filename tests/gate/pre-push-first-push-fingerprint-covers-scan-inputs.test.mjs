@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+// These receipt proofs exercise the conservative path for other destinations.
+// Normal origin pushes have separate bounded-range and nightly-history proofs.
 // A passed commit vouches for a later first push only under the same scan
 // regime. Each test passes a commit holding a key while one input the scans
 // depend on lets everything through, puts that input back the way a real scan
@@ -41,7 +43,7 @@ test('a .gitleaksignore in the checkout during one push does not vouch for a lat
   rmSync(join(f.repo, '.gitleaksignore'));
 
   f.commit('notes.txt', 'later\n', 'later');
-  refused(f, f.push('origin', 'locked'), 'locked');
+  refused(f, f.push('mirror', 'locked'), 'locked');
 });
 
 test('a gitleaks config the checkout extends does not vouch once it changes', (t) => {
@@ -56,7 +58,7 @@ test('a gitleaks config the checkout extends does not vouch once it changes', (t
   // The checkout's own .gitleaks.toml is unchanged; only the file it extends.
   writeFileSync(extended, '[extend]\nuseDefault = true\n');
   f.commit('notes.txt', 'later\n', 'later');
-  refused(f, f.push('origin', 'locked'), 'locked');
+  refused(f, f.push('mirror', 'locked'), 'locked');
 });
 
 test('a quoted TOML extend path cannot cache a scan that skips a credential', (t) => {
@@ -73,7 +75,7 @@ test('a quoted TOML extend path cannot cache a scan that skips a credential', (t
   // Same top-level config, now a strict external rule set. The remote is fresh.
   writeFileSync(extended, '[extend]\nuseDefault = true\n');
   const tip = f.commit('notes.txt', 'later\n', 'later');
-  const result = f.push('origin', 'locked');
+  const result = f.push('mirror', 'locked');
   assert.equal(
     result.status,
     1,
@@ -106,7 +108,7 @@ for (const config of [
 
     writeFileSync(extended, '[extend]\nuseDefault = true\n');
     f.commit('notes.txt', 'later\n', 'later');
-    refused(f, f.push('origin', 'locked'), 'locked');
+    refused(f, f.push('mirror', 'locked'), 'locked');
   });
 }
 
@@ -127,7 +129,7 @@ test('a scanner command whose file changes does not vouch under its unchanged co
     `exec node ${join(source, 'scripts/public-content-check.mjs')} "$@"\n`,
   );
   f.commit('notes.txt', 'later\n', 'later');
-  refused(f, f.push('origin', 'wip', commands), 'wip');
+  refused(f, f.push('mirror', 'wip', commands), 'wip');
 });
 
 test('python and node start-up settings during one push do not vouch for a later push without them', (t) => {
@@ -144,7 +146,7 @@ test('python and node start-up settings during one push do not vouch for a later
   assert.equal(first.status, 0, first.output);
 
   f.commit('notes.txt', 'later\n', 'later');
-  refused(f, f.push('origin', 'wip'), 'wip');
+  refused(f, f.push('mirror', 'wip'), 'wip');
 });
 
 test('a helper earlier on PATH during one push does not vouch for a later push without it', (t) => {
@@ -177,7 +179,7 @@ test('a helper earlier on PATH during one push does not vouch for a later push w
   assert.equal(first.status, 0, first.output);
 
   f.commit('notes.txt', 'later\n', 'later');
-  refused(f, f.push('origin', 'wip'), 'wip');
+  refused(f, f.push('mirror', 'wip'), 'wip');
 });
 
 // oxlint-disable-next-line max-lines-per-function -- a proof kept as written
@@ -234,7 +236,7 @@ test('a rule edit during a scan cannot cache unscanned credentials under the ear
   }
   assert.equal(output.includes(key), false, 'the synthetic credential must remain redacted');
   f.commit('pnpm-lock.yaml', "lockfileVersion: '9.0'\n", 'remove key from tip');
-  const result = f.push('origin', 'locked');
+  const result = f.push('mirror', 'locked');
   assert.equal(
     result.status,
     1,

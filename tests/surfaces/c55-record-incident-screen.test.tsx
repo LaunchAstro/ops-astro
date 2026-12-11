@@ -17,7 +17,12 @@ import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { INFORMATION_KINDS } from '../../packages/core-records/src/index.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
-const SESSION = { token: 'the-live-token', businessKey: 'alpha', email: 'ada@alpha.local' };
+const SESSION = {
+  portal: null,
+  token: 'the-live-token',
+  businessKey: 'alpha',
+  email: 'ada@alpha.local',
+};
 const READ_URL = '/api/b/alpha/operations/read';
 const RECORD_URL = '/api/b/alpha/privacy/record_incident';
 
@@ -61,6 +66,7 @@ const frameJson = (body: unknown): Response =>
 
 /** The frame's reads, answered empty; undefined for every other address. */
 const frameAnswer = (url: string): Response | undefined => {
+  if (url.endsWith('/time/running')) return frameJson({ ok: true, running: null });
   if (url.endsWith('/session/person')) return frameJson({ ok: true, person: {} });
   if (url.endsWith('/preference/read')) return frameJson({ ok: true, preferences: {} });
   if (url.endsWith('/inbox/count')) return frameJson({ ok: true, owed: 0 });

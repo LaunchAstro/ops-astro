@@ -74,12 +74,18 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
   'apps/web/src/held-address.tsx': "threads the page's fetch to the product's own API",
   'apps/local-agent/codex.ts': 'LA-1, laptop only: spawns `codex`, which calls its vendor',
   'apps/local-agent/runner.ts': "LA-1, laptop only: listens on loopback for custody's dispatch",
+  'apps/local-agent/runner-listener.ts':
+    'binds the local runner only to 127.0.0.1; startup opens no outbound connection',
   // C80: not a model call, so not via custody's broker; whether it should be is open for Sol.
   'packages/core-connectors/src/capture/transport.ts':
     "C80's pinned HTTPS transport: only to an address already checked, no redirect",
   // Main's, taken at the a352c11 join (reviewed in batch 2):
   'apps/api/auth/factors.ts':
     "the sign-in provider's second-factor calls at its one fixed address (C59)",
+  'apps/api/auth-admin-client.ts':
+    'recorded jobs to the auth issuer’s fixed HTTPS Edge Function, no redirect',
+  'apps/auth-admin/password.ts':
+    'one claimed password dispatch to the provider’s fixed admin user path, no redirect',
   'apps/api/auth/logins.ts': "the sign-in provider's admin calls for an ended login (C58)",
   'apps/api/auth/provider-logins.ts':
     "names the `https` issuer C58's admin key is for; it calls nothing (a comment's word)",

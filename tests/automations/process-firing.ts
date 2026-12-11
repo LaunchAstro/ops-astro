@@ -14,7 +14,11 @@ export interface StartedProcess {
   stop(): Promise<void>;
 }
 
-function launch(w: AutomationWorld, firing: string | undefined, folder: string): ChildProcess {
+function launch(
+  w: Pick<AutomationWorld, 'db'>,
+  firing: string | undefined,
+  folder: string,
+): ChildProcess {
   const server = databaseUrlFromEnvironment();
   if (server === undefined) throw new Error('process-firing: no test database server');
   const admin = new URL(server);
@@ -72,7 +76,10 @@ async function terminate(child: ChildProcess, observed: ReturnType<typeof observ
 }
 
 /** The actual API process, with only this fixture's settings. */
-export async function startProcess(w: AutomationWorld, firing?: string): Promise<StartedProcess> {
+export async function startProcess(
+  w: Pick<AutomationWorld, 'db'>,
+  firing?: string,
+): Promise<StartedProcess> {
   const folder = mkdtempSync(join(tmpdir(), 'process-firing-'));
   const child = launch(w, firing, folder);
   const observed = observe(child);

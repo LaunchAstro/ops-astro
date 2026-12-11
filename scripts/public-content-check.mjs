@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { checkCandidate, indexFiles, options } from './candidate-snapshot.mjs';
 import { addressRules } from './public-addresses.mjs';
 import { historyReader } from './history-objects.mjs';
-import { branchHistorySelection } from './gate/public-branch.mjs';
+import { branchHistorySelection, boundedBranchHistorySelection } from './gate/public-branch.mjs';
 
 // This small public-foundation policy supplements the existing contamination
 // and secret scanners. Hashes avoid publishing excluded names and identities.
@@ -126,8 +126,15 @@ export function scanPublicFiles(entries) {
     const approvedShapes =
       path === 'tests/gate/shape-canary.txt' &&
       approvedShapeDigests.has(createHash('sha256').update(bytes).digest('hex'));
+    // This upstream notice retains its attribution only at its vendored path
+    // and exact bytes. Other content rules still apply to the notice.
+    const approvedNotice =
+      path === 'packages/ui/assets/licences/THIRD-PARTY-tiptap-pm.txt' &&
+      createHash('sha256').update(bytes).digest('hex') ===
+        'eabc218716e37c2439772ed9133ac7ac1e593b6a5c60370dc1295282c93c9b09';
     for (const rule of contentRules(text, scope)) {
       if ((rule === 'personal-path' || rule === 'contributor-address') && approvedShapes) continue;
+      if (rule === 'contributor-address' && approvedNotice) continue;
       findings.push({ file: display, rule });
     }
   }
@@ -156,9 +163,11 @@ export function publicHistory(repository, range, branch) {
     });
     selection = [commits.join('..')];
   }
-  const chosen = branch
-    ? branchHistorySelection(git, range, branch)
-    : { selection, seen: new Set() };
+  const chosen = branch?.baseline
+    ? boundedBranchHistorySelection(git, range, branch.baseline)
+    : branch
+      ? branchHistorySelection(git, range, branch)
+      : { selection, seen: new Set() };
   selection = chosen.selection;
   const seen = chosen.seen;
   const commits = git(['rev-list', ...selection])
@@ -207,6 +216,10 @@ export function publicHistory(repository, range, branch) {
 if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href) {
   try {
     const args = process.argv.slice(2);
+    if (args.length === 1 && args[0] === '--supports-bounded-branch') {
+      console.log('branch-v2');
+      process.exit(0);
+    }
     if (args.length === 1 && args[0] === '--supports-branch') {
       console.log('branch-v1');
       process.exit(0);
@@ -220,13 +233,18 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
       'manifest',
       'range',
       'branch',
+      'baseline',
       'fingerprint',
       'main',
     ]);
     if (
       (opts.range && outgoing) ||
-      (opts.branch && (opts.range || outgoing || !opts.repo || !opts.fingerprint || !opts.main)) ||
-      (!opts.branch && (opts.fingerprint || opts.main)) ||
+      (opts.branch &&
+        (opts.range ||
+          outgoing ||
+          !opts.repo ||
+          (opts.baseline ? opts.fingerprint || opts.main : !opts.fingerprint || !opts.main))) ||
+      (!opts.branch && (opts.fingerprint || opts.main || opts.baseline)) ||
       (opts.repo
         ? opts.candidate || opts.manifest
         : !opts.candidate || !opts.manifest || opts.range || outgoing)
@@ -236,7 +254,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(realpathSync(process.ar
       );
     }
     const history = opts.branch
-      ? publicHistory(opts.repo, opts.branch, { fingerprint: opts.fingerprint, main: opts.main })
+      ? publicHistory(opts.repo, opts.branch, {
+          baseline: opts.baseline,
+          fingerprint: opts.fingerprint,
+          main: opts.main,
+        })
       : opts.range || outgoing
         ? publicHistory(opts.repo, opts.range)
         : undefined;

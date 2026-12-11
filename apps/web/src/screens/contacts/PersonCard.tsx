@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// ONE CONTACT'S CARD (CS-7.10 to CS-7.12; CR-23, CR-24): their name, role and
-// the main-contact mark, email and phone as mail and phone links, and the
-// person type's lines with their labels. Edit opens every line's box; Done
-// sends the changed lines as one `record.update` against the revision the
-// card was read at, Cancel throws them away. Make main moves the mark here;
-// Remove ends the link and keeps the person. A refusal shows in the server's
-// words and the boxes stay open. An archived client's card offers no control.
-
+// One contact, with in-place editing. Done sends changed lines at the read
+// revision; a refused or unanswered write leaves the draft open for retry.
 import { useState, type ReactElement } from 'react';
 import { ContactBoxes, changedLines, type Draft } from './contact-boxes.tsx';
 import type { ContactCard } from './ClientContacts.tsx';
@@ -30,38 +23,32 @@ const telOf = (phone: string): string => `tel:${phone.replaceAll(/[^\d+]/gu, '')
 function CardView(props: { readonly card: ContactCard }): ReactElement {
   const { card } = props;
   return (
-    <dl className="tf__grid">
-      {card.role === null ? null : (
-        <div className="tf__row">
-          <dt className="tf__k">Role</dt>
-          <dd className="clbook__fact">{card.role}</dd>
-        </div>
+    <>
+      <h4 className="contact-card__name">{card.name}</h4>
+      {card.role === null && !card.isMain ? null : (
+        <p className="contact-card__role" data-main={card.isMain ? '' : undefined}>
+          {[card.role, card.isMain ? 'main contact' : null].filter(Boolean).join(' · ')}
+        </p>
       )}
       {card.email === null ? null : (
-        <div className="tf__row">
-          <dt className="tf__k">Email</dt>
-          <dd className="clbook__fact">
-            <a href={`mailto:${card.email}`}>{card.email}</a>
-          </dd>
-        </div>
+        <a className="contact-card__link" href={`mailto:${card.email}`}>
+          {card.email}
+        </a>
       )}
       {card.phone === null ? null : (
-        <div className="tf__row">
-          <dt className="tf__k">Phone</dt>
-          <dd className="clbook__fact">
-            <a href={telOf(card.phone)}>{card.phone}</a>
-          </dd>
-        </div>
+        <a className="contact-card__link" href={telOf(card.phone)}>
+          {card.phone}
+        </a>
       )}
       {card.lines.map((line) =>
         line.value === null ? null : (
-          <div className="tf__row" key={line.key}>
-            <dt className="tf__k">{line.label}</dt>
-            <dd className="clbook__fact">{line.value}</dd>
-          </div>
+          <p className="contact-card__line" key={line.key}>
+            <span>{line.label}: </span>
+            {line.value}
+          </p>
         ),
       )}
-    </dl>
+    </>
   );
 }
 
@@ -74,19 +61,10 @@ function CardControls(props: {
 }): ReactElement {
   const { busy } = props.write;
   return (
-    <div className="form__actions">
-      <button
-        className="btn btn--secondary btn--sm"
-        type="button"
-        data-contact-edit
-        disabled={busy}
-        onClick={props.onEdit}
-      >
-        ✎ Edit
-      </button>
+    <div className="contact-card__actions">
       {props.card.isMain ? null : (
         <button
-          className="btn btn--secondary btn--sm"
+          className="contact-card__action"
           type="button"
           data-contact-make-main
           disabled={busy}
@@ -96,7 +74,16 @@ function CardControls(props: {
         </button>
       )}
       <button
-        className="btn btn--text btn--sm"
+        className="contact-card__action"
+        type="button"
+        data-contact-edit
+        disabled={busy}
+        onClick={props.onEdit}
+      >
+        ✎ Edit
+      </button>
+      <button
+        className="contact-card__action contact-card__remove"
         type="button"
         data-contact-remove
         disabled={busy}
@@ -117,7 +104,7 @@ function CardEdit(props: {
   const { card } = props;
   const [draft, setDraft] = useState<Draft>(() => draftOf(card));
   return (
-    <div className="taskform">
+    <div className="contact-card__edit">
       <ContactBoxes
         scope={card.personId}
         lines={card.lines}
@@ -127,9 +114,9 @@ function CardEdit(props: {
           setDraft((before) => ({ ...before, [key]: value }));
         }}
       />
-      <div className="form__actions">
+      <div className="contact-card__actions">
         <button
-          className="btn btn--secondary btn--sm"
+          className="contact-card__action"
           type="button"
           data-contact-done
           disabled={props.write.busy}
@@ -140,7 +127,7 @@ function CardEdit(props: {
           ✓ Done
         </button>
         <button
-          className="btn btn--text btn--sm"
+          className="contact-card__action"
           type="button"
           data-contact-cancel
           onClick={props.onCancel}
@@ -193,13 +180,7 @@ export function PersonCard(props: {
   const [editing, setEditing] = useState(false);
   const target = { recordId: clientId, contactRecordId: card.personId };
   return (
-    <li className="card" data-contact={card.personId}>
-      <h3 className="card__title">{card.name}</h3>
-      {card.isMain ? (
-        <p className="card__sub" data-main>
-          ★ Main contact
-        </p>
-      ) : null}
+    <article className="contact-card" data-contact={card.personId} aria-label={card.name}>
       <CardBody
         clientId={clientId}
         card={card}
@@ -226,6 +207,6 @@ export function PersonCard(props: {
           }}
         />
       )}
-    </li>
+    </article>
   );
 }

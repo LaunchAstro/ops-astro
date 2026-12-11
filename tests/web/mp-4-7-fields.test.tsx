@@ -11,14 +11,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BriefField, DescriptionField } from '../../apps/web/src/screens/task/Writing.tsx';
 import { TASK_ID } from './task-page-stub.tsx';
 import { mount, press, typeInto, unmountAll } from './perspective-support.tsx';
-import { BRIEF, blur, field, pressWith, settleWrites, textOf } from './writing-support.tsx';
+import { DESCRIPTION_BOX, editDescription, saveDescription } from './rich-description-support.tsx';
+import { BRIEF, blur, field, pressWith, settleWrites } from './writing-support.tsx';
 
 afterEach(async () => {
   await unmountAll();
 });
 
-describe('MP-4-7 CS-4.24 write the description', () => {
-  it('a changed description is saved on leaving the field, against the revision it was read at', async () => {
+describe('MP-4-7 CS-4.24 write the rich description', () => {
+  it('uses the shared editor and saves on leaving at the revision editing started from', async () => {
     const { sent, saved, client, onSaved } = field();
     const view = await mount(
       <DescriptionField
@@ -29,8 +30,8 @@ describe('MP-4-7 CS-4.24 write the description', () => {
         onSaved={onSaved}
       />,
     );
-    await typeInto(view, 'textarea[data-writing="description"]', 'Fix the pacing.');
-    await blur(view, 'textarea[data-writing="description"]');
+    await editDescription(view, 'Fix the pacing.');
+    await blur(view, DESCRIPTION_BOX);
     await settleWrites();
     expect(sent).toMatchObject([
       { recordId: TASK_ID, expectedRevision: 4, fields: { description: 'Fix the pacing.' } },
@@ -38,7 +39,7 @@ describe('MP-4-7 CS-4.24 write the description', () => {
     expect(saved).toHaveLength(1);
   });
 
-  it('Ctrl or Cmd and Enter saves; Escape puts the saved text back and sends nothing', async () => {
+  it('Escape restores saved prose; Ctrl or Cmd and Enter saves a later edit', async () => {
     const { sent, client, onSaved } = field();
     const view = await mount(
       <DescriptionField
@@ -49,50 +50,49 @@ describe('MP-4-7 CS-4.24 write the description', () => {
         onSaved={onSaved}
       />,
     );
-    const at = 'textarea[data-writing="description"]';
-    await typeInto(view, at, 'typed');
-    await press(view, at, 'Escape');
-    expect(textOf(view, at)).toBe('old');
-    await blur(view, at);
-    await settleWrites();
+    await editDescription(view, 'typed');
+    await press(view, DESCRIPTION_BOX, 'Escape');
+    expect(view.find('[data-writing="description"] .md')?.textContent).toBe('old');
     expect(sent).toStrictEqual([]);
-    await typeInto(view, at, 'sent');
-    await pressWith(view, at, { key: 'Enter', metaKey: true });
+    await editDescription(view, 'sent');
+    await pressWith(view, DESCRIPTION_BOX, { key: 'Enter', metaKey: true });
     await settleWrites();
     expect(sent).toMatchObject([{ fields: { description: 'sent' } }]);
   });
 });
 
-describe('MP-4-7 CS-4.24 write the description: clearing and refusal', () => {
-  it('an emptied description is cleared, not saved as blank text; an unchanged one sends nothing', async () => {
+describe('Rich description clearing and refusal', () => {
+  it('does not rewrite an unchanged legacy value and clears an emptied value', async () => {
     const { sent, client, onSaved } = field();
     const view = await mount(
       <DescriptionField
         client={client}
         recordId={TASK_ID}
         revision={4}
-        value="old"
+        value="__old__\n"
         onSaved={onSaved}
       />,
     );
-    const at = 'textarea[data-writing="description"]';
-    await blur(view, at);
+    await editDescription(view);
+    await blur(view, DESCRIPTION_BOX);
     await settleWrites();
     expect(sent).toStrictEqual([]);
-    await typeInto(view, at, '  ');
-    await blur(view, at);
+    await editDescription(view, '');
+    await saveDescription(view);
     await settleWrites();
     expect(sent).toMatchObject([{ fields: { description: null } }]);
   });
 
-  it('a refused save keeps the typing and quotes the server', async () => {
-    const refusal = {
-      refused: true,
-      code: 'SCOPE_NOT_GRANTED',
-      names: ['task:write'],
-      fixes: ['Ask for write on this task.'],
-    };
-    const { saved, client, onSaved } = field({ status: 403, body: refusal });
+  it('a refused save retains the document and quotes the server', async () => {
+    const { saved, client, onSaved } = field({
+      status: 403,
+      body: {
+        refused: true,
+        code: 'SCOPE_NOT_GRANTED',
+        names: ['task:write'],
+        fixes: ['Ask for write on this task.'],
+      },
+    });
     const view = await mount(
       <DescriptionField
         client={client}
@@ -102,12 +102,11 @@ describe('MP-4-7 CS-4.24 write the description: clearing and refusal', () => {
         onSaved={onSaved}
       />,
     );
-    const at = 'textarea[data-writing="description"]';
-    await typeInto(view, at, 'mine');
-    await blur(view, at);
+    await editDescription(view, 'mine');
+    await saveDescription(view);
     await settleWrites();
-    expect(textOf(view, at)).toBe('mine');
-    expect(view.find('[role="alert"]')?.textContent).toContain('SCOPE_NOT_GRANTED');
+    expect(view.host.querySelector(DESCRIPTION_BOX)?.textContent).toBe('mine');
+    expect(view.find('.field__error')?.textContent).toContain('SCOPE_NOT_GRANTED');
     expect(saved).toStrictEqual([]);
   });
 });

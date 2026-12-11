@@ -13,7 +13,12 @@ import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
-const SESSION = { token: 'the-live-token', businessKey: 'alpha', email: 'ada@alpha.local' };
+const SESSION = {
+  portal: null,
+  token: 'the-live-token',
+  businessKey: 'alpha',
+  email: 'ada@alpha.local',
+};
 
 const SECTION = {
   checkedAt: '2026-09-30T08:00:00.000Z',
@@ -66,6 +71,8 @@ function server(answer: () => Response) {
     // The frame's held keys (#2579); unanswered, so nothing is hidden.
     if (String(url).endsWith('/session/capabilities'))
       return Promise.resolve(new Response(null, { status: 503 }));
+    if (String(url).endsWith('/time/running'))
+      return Promise.resolve(json({ ok: true, running: null }));
     urls.push(String(url));
     return Promise.resolve(answer());
   }) as unknown as typeof globalThis.fetch;

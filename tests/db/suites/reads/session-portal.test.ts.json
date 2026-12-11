@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "the caller's own face, from one snapshot: a teammate none, a client's login its one client, an outsider or a revoked login refused, a revoke inside either snapshot answered at one instant and ended at the next read (#2724)"
+}

@@ -47,6 +47,7 @@ describe.skipIf(serverUrl === undefined)('MP-3-1 isolation', () => {
   it('draws the task for its own reader: the canary is detectable', async () => {
     const storage = memory();
     const session = {
+      portal: null,
       token: await tokenFor(w.clientOne.presented.subject),
       businessKey: 'alpha',
       email: 'one@example.test',
@@ -63,6 +64,7 @@ describe.skipIf(serverUrl === undefined)('MP-3-1 isolation', () => {
     plant(storage, 'alpha', 'one@example.test', `/task/${w.taskOne}`);
     const heard: Heard[] = [];
     const session = {
+      portal: null,
       token: await tokenFor(w.clientTwo.presented.subject),
       businessKey: 'alpha',
       email: 'two@example.test',
@@ -76,6 +78,7 @@ describe.skipIf(serverUrl === undefined)('MP-3-1 isolation', () => {
   it('another client in the same business: a row naming their task is refused by the server', async () => {
     const storage = memory();
     const session = {
+      portal: null,
       token: await tokenFor(w.clientTwo.presented.subject),
       businessKey: 'alpha',
       email: 'two@example.test',
@@ -97,7 +100,7 @@ describe.skipIf(serverUrl === undefined)('MP-3-1 isolation', () => {
     const token = await tokenFor(w.both.presented.subject);
     plant(storage, 'alpha', 'both@example.test', `/task/${w.taskOne}`);
     const heard: Heard[] = [];
-    const bravo = { token, businessKey: 'bravo', email: 'both@example.test' };
+    const bravo = { portal: null, token, businessKey: 'bravo', email: 'both@example.test' };
     const page = await signedIn(w, bravo, storage, heard);
     expect(page.all('.dpanel')).toHaveLength(0);
     expect(readsOf(w, heard)).toEqual([]);
@@ -118,6 +121,7 @@ describe.skipIf(serverUrl === undefined)('MP-3-1 isolation', () => {
   it('another person under a live delegation: the agent reads none of it', async () => {
     const storage = memory();
     const session = {
+      portal: null,
       token: await tokenFor(w.fixture.agent.subject),
       businessKey: 'alpha',
       email: 'agent@example.test',
@@ -216,6 +220,7 @@ describe.skipIf(serverUrl === undefined)('MP-3-1 isolation', () => {
   it('MP-3-1 no audit: the dock adds no audit event of its own', async () => {
     const storage = memory();
     const session = {
+      portal: null,
       token: await tokenFor(w.clientOne.presented.subject),
       businessKey: 'alpha',
       email: 'one@example.test',

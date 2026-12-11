@@ -276,21 +276,9 @@ export async function mintDelegation(
   // `now()` is when the transaction began, and a pickup that waited on its
   // locks past the expiry of the lease this delegation was minted with would
   // still see the delegation live and refuse the agent's own replacement.
-  const blocking = await tx.query<{ readonly id: string }>(
-    `select id from public.delegations
-      where business_id = $1 and agent_actor_id = $2 and purpose = $3
-        and revoked_at is null and settled_at is null
-      for update`,
-    [tx.businessId, request.agentActorId, request.purpose],
-  );
-  const held = blocking[0];
+  const held = await lockPurposeDelegation(tx, request.agentActorId, request.purpose);
   if (held !== undefined) {
-    const judged = await tx.query<{ readonly expired: boolean }>(
-      `select (expires_at <= clock_timestamp()) as expired from public.delegations
-        where business_id = $1 and id = $2`,
-      [tx.businessId, held.id],
-    );
-    if (judged[0]?.expired !== true) {
+    if (!held.expired) {
       return refuse(
         'DELEGATION_ALREADY_LIVE',
         `this agent already holds a live delegation for the purpose ${request.purpose}`,
@@ -985,4 +973,25 @@ export async function settleDelegation(tx: TenantQuery, delegationId: string): P
       where business_id = $1 and id = $2 and settled_at is null`,
     [tx.businessId, delegationId],
   );
+}
+
+/** Lock the unsettled purpose row, then judge expiry after any wait. */
+export async function lockPurposeDelegation(
+  tx: TenantQuery,
+  agentActorId: string,
+  purpose: string,
+): Promise<{ readonly id: string; readonly expired: boolean } | undefined> {
+  const [held] = await tx.query<{ readonly id: string }>(
+    `select id from public.delegations
+      where business_id = $1 and agent_actor_id = $2 and purpose = $3
+        and revoked_at is null and settled_at is null for update`,
+    [tx.businessId, agentActorId, purpose],
+  );
+  if (held === undefined) return undefined;
+  const [judged] = await tx.query<{ readonly expired: boolean }>(
+    `select expires_at <= clock_timestamp() as expired from public.delegations
+      where business_id = $1 and id = $2`,
+    [tx.businessId, held.id],
+  );
+  return { id: held.id, expired: judged?.expired === true };
 }

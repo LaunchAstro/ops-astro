@@ -46,17 +46,36 @@ deploy that carries the own-site migration (`20261018020000_own_business_site`).
 
 ## The nightly parts run on the M5
 
-`nightly-parts.sh` runs the suites `tests/db/shard-plan.json` splits into parts
+`nightly-parts.sh` first scans the whole history at its pinned main revision,
+then runs the suites `tests/db/shard-plan.json` splits into parts
 on `main`'s head at 02:00 (#2302), each through `scripts/db-conformance.mjs` on
 its own throwaway Postgres, once the M5's load is under 27 and a gate slot in
 `~/.oa-gate-slots` is free. A red suite opens one `nightly-parts` issue, or
 comments on the one open for it, as the plist's `NIGHTLY_GH_USER`. Logs:
-`~/Library/Logs/ops-astro-nightly-parts/<date>.log`. To install on the M5, copy
+`~/Library/Logs/ops-astro-nightly-parts/<date>.log`. Detailed history findings
+stay in `<date>-history.log` beside it, and never enter an issue body. Configure
+`HUB_GATE_TERMS` with the external private-list path and, where required,
+`HUB_GATE_LITERAL_HISTORY_RECEIPT` with the external approval receipt path in
+the LaunchAgent environment. A missing list is a failed history scan.
+If no approval receipt is needed, replace
+`@NIGHTLY_GATE_LITERAL_HISTORY_RECEIPT@` with an empty string, or omit both
+the `HUB_GATE_LITERAL_HISTORY_RECEIPT` key and its string from the plist.
+Do not leave the placeholder text as the variable's value.
+To install on the M5, copy
 the script outside any checkout (to
 `~/Library/Application Support/ops-astro-nightly-parts/`), fill the plist's
 `@...@` fields into `~/Library/LaunchAgents/`, then
 `launchctl bootstrap gui/501 <plist>`: through `gui/501`, never bare ssh, since
 only there does `gh` reach the keychain.
+
+For a manual history check, the installed copy supports
+`bash "/path/to/installed/nightly-parts.sh" --history "/path/to/repo" FULL_COMMIT_SHA`.
+It uses `scripts/gate/full-history.sh` and the scanners in the supplied
+checkout, so use a trusted, complete checkout at the revision being checked.
+The repository path may be absolute or relative to your current directory.
+Set the same private-list and optional receipt variables in your terminal.
+Keep its output private, since it contains detailed scan findings. This
+manual mode runs only the history check and does not change the schedule.
 
 ## Fill a business with demo data, and take it out again
 

@@ -53,6 +53,7 @@ export type PreferenceKey =
   | 'rail.width'
   | 'rail.collapsed'
   | 'dock.width'
+  | 'task.chatWidth'
   | 'dock.sheetHeight'
   | 'columns.widths'
   | 'todos.sort'
@@ -70,6 +71,7 @@ export const PREFERENCE_KEYS: { readonly [K in PreferenceKey]: (value: unknown) 
   /** The rail folded to its icon strip (MP-2-3); open, the default, is false or no row. */
   'rail.collapsed': (value) => typeof value === 'boolean',
   'dock.width': isLength,
+  'task.chatWidth': isLength,
   'dock.sheetHeight': isLength,
   /** One width per column id. */
   'columns.widths': isColumnWidths,

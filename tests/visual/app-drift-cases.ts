@@ -94,6 +94,7 @@ try {
 
   const file = join(out, 'session.json');
   const value = JSON.stringify({
+    portal: null,
     token: 'made-up',
     businessKey: 'alpha',
     email: 'a@example.invalid',

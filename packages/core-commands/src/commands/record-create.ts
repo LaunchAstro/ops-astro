@@ -2,10 +2,13 @@
 //
 // `record.create` (C41-A, U38, RC-13): a new client, as `client.create` makes one; the detail carries ids alone.
 // #2644: or a person, a contact of a client (`contact-handlers.ts`). #2646: or a service the
-// business sells, its name once per business whatever its case, never an agent's.
+// business sells, its name once per business whatever its case, never an agent's. Or a
+// client's tag by name, the business's tag of that name taken or made (`client-tag-handlers.ts`),
+// asked of that client and an agent's under its delegation, as a contact is.
 
 import {
   CLIENT_NAME_MOST,
+  CLIENT_TAG_TYPE_KEY,
   createClient,
   createService,
   PERSON_TYPE_KEY,
@@ -14,6 +17,8 @@ import {
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import { createContact, personCaller } from './contact-handlers.ts';
+import { clientTagManagementLost } from './client-tag-authority.ts';
+import { createClientTag } from './client-tag-handlers.ts';
 import type { CommandContext } from './context.ts';
 import { refuseCommand } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
@@ -21,7 +26,7 @@ import { applied, refused, type HandlerOutcome } from './outcome.ts';
 const CLIENT_TYPE_KEY = 'client';
 
 const FIXES: Readonly<Record<string, string>> = {
-  type: 'Send type as client or service, or as person with the clientRecordId of the client they are a contact of.',
+  type: 'Send type as client or service, or as person or client_tag with the clientRecordId of the client it is for.',
   clientRecordId: 'Send clientRecordId only with type person: a client is made on its own.',
   agent: 'An agent makes a person, with the clientRecordId of the client they are a contact of.',
   fields: `Send fields as { name }: the client name, 1 to ${String(CLIENT_NAME_MOST)} characters.`,
@@ -70,6 +75,14 @@ export async function createRecord(
 ): Promise<HandlerOutcome> {
   if (request.type === PERSON_TYPE_KEY && request.clientRecordId !== undefined) {
     return await createContact(tx, personCaller(context), request);
+  }
+  if (request.type === CLIENT_TAG_TYPE_KEY && request.clientRecordId !== undefined) {
+    return await createClientTag(
+      tx,
+      personCaller(context),
+      request,
+      async () => await clientTagManagementLost(tx, context.session),
+    );
   }
   // An agent never makes a client: a standing credential reaches this command for a contact
   // only, and is refused before a name is read, so a taken name is never told apart.

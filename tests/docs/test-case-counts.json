@@ -1,6 +1,6 @@
 {
   "measured": "vitest 5.0.0 JSON reporter, DATABASE_URL unset so database cases count as skipped rather than vanish; files keyed by their name at this head",
-  "total": 6685,
+  "total": 6687,
   "before": {
     "head": "5116fbdd6dde77b88f4dd0716ce79ef9d8703898",
     "total": 6649,
@@ -639,7 +639,7 @@
     }
   },
   "added": {
-    "total": 36,
+    "total": 38,
     "files": [
       {
         "file": "tests/docs/test-files-by-behaviour.test.ts",
@@ -670,6 +670,14 @@
           },
           {
             "title": "counts an import only where the code makes one",
+            "cases": 1
+          },
+          {
+            "title": "counts re-exports, type imports and nested dynamic imports in source order",
+            "cases": 1
+          },
+          {
+            "title": "refuses a source file that cannot be parsed even if its imports are valid",
             "cases": 1
           },
           {
@@ -723,6 +731,8 @@
           "test files named by what they prove reads a title however it is cased, joined or imported",
           "test files named by what they prove no test file name contains final-r, review-fixes or a round number, and no test title cites a review id",
           "product source holds what the product uses counts an import only where the code makes one",
+          "product source holds what the product uses counts re-exports, type imports and nested dynamic imports in source order",
+          "product source holds what the product uses refuses a source file that cannot be parsed even if its imports are valid",
           "product source holds what the product uses nothing in packages/ or apps/ is imported only by tests",
           "the docs history test in a clone and in a source export the docs history test passes in a clone and skips (not fails) in a source export",
           "the docs history test in a clone and in a source export reads history in the docs test only on a full clone",

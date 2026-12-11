@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
 // What a caller sends to read, and what comes back.
-//
 // A read is not a small write. It carries no `operation_id`, because there is nothing to
 // replay, and no `expected_revision`, because there is nothing to be stale against. Giving it
 // either would have made the envelope's two strongest rules -- every mutation is identified,
@@ -14,13 +12,13 @@
 // it never comes back as an empty list, because empty and denied are different answers.
 //
 // A read does write an audit event. See `dispatch.ts`.
-//
 // What a read *has* gained is the commands' D06 refusal. A payload naming a fact the server
 // owns -- `actor_id`, `business_id`, `updated_at` and the rest of `prepare.ts`'s
 // `SYSTEM_OWNED_FIELDS` -- is `FIELD_NOT_WRITABLE`, naming the keys. Ignoring it is the answer
 // the accepted ledger rules out: a client that believed it had set `actor_id` would get a
 // `200` and no correction, so the bug would live in the client.
 
+import type { TaskReadOperands } from './task-plain.ts';
 import type { PresetField } from '../../../core-records/src/index.ts';
 import type { HistoryOperands } from './history-operands.ts';
 import type { CorrectionReadOperands, CorrectionReadResult } from './correction-read-operands.ts';
@@ -35,8 +33,10 @@ import type {
   ChatMessagesResult,
   BreachNoticesResult,
   ClientListResult,
+  ClientBoardResult,
   CapabilitiesResult,
   SessionPersonResult,
+  SessionPortalResult,
   TimeRunningResult,
   OperationsReadResult,
   InboxCountResult,
@@ -92,7 +92,7 @@ export type {
  * the wire body, so a field a read uses is a field its `parse` checked.
  */
 export interface ReadOperands extends CorrectionReadOperands, SectionReadOperands, DecideReads {
-  readonly 'task.read': { readonly recordId: string; readonly historyEventId?: string } & Paging;
+  readonly 'task.read': TaskReadOperands;
   /** `null` is the business's unboarded tasks, which is where a created task starts. */
   readonly 'task.board': ({ readonly board: string | null } | { readonly mode: 'aggregate' }) & {
     readonly person?: string;
@@ -167,11 +167,7 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   readonly 'finance.skill_costs': NoOperands;
   /** The agents' cost log for a period, same scopes (MP-14-6). */
   readonly 'finance.agent_costs': CostPeriodOperands;
-  /**
-   * What the caller may do here. The one read whose answer is about the caller
-   * rather than about the business, and the one that takes no grant: every
-   * pair it returns is a pair the caller already holds.
-   */
+  /** What the caller may do here: about the caller, not the business, so it takes no grant. */
   readonly 'session.capabilities': NoOperands;
   /** What an observed effect came from, asked on its attempt (T2c2). */
   readonly 'task.receipt': { readonly attemptId: string };
@@ -193,8 +189,9 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   readonly 'conversation.models': { readonly conversationId: unknown };
   /** The runs that read one file, by its digest: pre-review (AW-04). */
   readonly 'definition.attribution': { readonly digest: string };
-  /** Who is signed in: the caller's own name (C23). It takes no grant either. */
+  /** Who is signed in (C23), and which face their session is drawn in. No grant either. */
   readonly 'session.person': NoOperands;
+  readonly 'session.portal': NoOperands;
   /** The caller's own saved preferences (MP-2-11a). */
   readonly 'preference.read': NoOperands;
   readonly 'time.running': NoOperands;
@@ -202,6 +199,7 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   /** Who may do what here: Team, Clients and Agents with their previews (C32). */
   readonly 'access.read': NoOperands;
   readonly 'client.list': NoOperands;
+  readonly 'client.board': NoOperands;
   /** What needs the operator's eye (C55), with the runbook a link pins, both or neither. */
   readonly 'operations.read': Partial<Record<'runbookVersion' | 'runbookDigest', string>>;
   /**
@@ -269,11 +267,13 @@ export type ReadResult =
   | ConversationReadResult
   | ConversationListResult
   | SessionPersonResult
+  | SessionPortalResult
   | { readonly ok: true; readonly preferences: Readonly<Record<string, unknown>> }
   | TimeRunningResult
   | AgentMineResult
   | AccessReadResult
   | ClientListResult
+  | ClientBoardResult
   | OperationsReadResult
   | BreachNoticesResult
   | AllowanceResult

@@ -1,12 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
 // The records package's one way in: tenancy, identity, authority, the records engine, the task type
 // and the refusal register. It is the bottom layer. It imports neither the runtime nor the command
 // package, and every other package reaches it through this file (`.dependency-cruiser.cjs`).
 //
 // Two names are renamed here because two modules use them for different things: `Refusal` is the
 // authority check's, and the identity layer's is `IdentityRefusal`.
-
 export * from './authority/agent-credential-surface.ts';
 export { readEnvFile } from './env-file.ts';
 export {
@@ -20,6 +18,7 @@ export {
   mintChildDelegation,
   mintPickupChild,
   mintDelegation,
+  lockPurposeDelegation,
   parentStanding,
   resolveDelegation,
   resolveHistoricalDelegation,
@@ -63,6 +62,7 @@ export {
   type AccessGrant,
 } from './authority/access.ts';
 export * from './clients/clients.ts';
+export { clientBoard } from './clients/client-board.ts';
 export * from './clients/client-record.ts';
 export * from './clients/client-record-read.ts';
 export * from './clients/client-fields.ts';
@@ -293,7 +293,7 @@ export * from './mandates/mandates.ts';
 export * from './mandates/question.ts';
 export * from './mandates/writes.ts';
 export * from './docs/index.ts';
-// A client's contacts (#2644), services (#2646), voice rules (#2714) and answers (#2715, #2716).
+// A client's contacts (#2644), services (#2646), tags, voice rules (#2714), answers (#2715, #2716).
 export * from './people/index.ts';
 export * from './services/index.ts';
 export * from './voice/index.ts';

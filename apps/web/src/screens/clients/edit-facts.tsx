@@ -1,12 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client record's edit mode (#2642, MP-7-8): every field's box at once,
-// drawn by its format; Save sends the lines that changed as one
-// `record.update` against the revision the record was read at, Cancel throws
-// them away. One set of changes is one attempt: an answer lost on the way
-// keeps its `operationId` until an answer comes back, so Save again replays
-// rather than writing twice. While a save is on its way the boxes take no
-// typing, so nothing typed after it is dropped when it closes.
+// A client card's facts edited in place (MP-7-8; DOCK.md CR-04): the
+// pencil turns every fact into its box where it stands, drawn by its format;
+// Save sends the lines that changed as one `record.update` against the
+// revision the record was read at, so one save is one version, and Cancel
+// throws them away. Someone else's save meanwhile is refused as stale in the
+// server's words and nothing is written. One set of changes is one attempt:
+// an answer lost on the way keeps its `operationId` until an answer comes
+// back, so Save again replays rather than writing twice. While a save is on
+// its way the boxes take no typing, so nothing typed after it is dropped.
 
 import { useRef, useState, type ReactElement } from 'react';
 import type {
@@ -24,16 +26,18 @@ const INPUT_TYPE: Partial<Record<RecordFieldView['format'], string>> = {
   date: 'date',
 };
 
-interface BoxProps {
+export interface FactBoxProps {
   readonly field: RecordFieldView;
   readonly value: string;
   readonly team: readonly TeamMemberView[];
   readonly disabled: boolean;
   readonly onChange: (value: string) => void;
+  /** The id of a list of values offered as the box is typed in. */
+  readonly offers?: string | undefined;
 }
 
 /** A choice of fixed options: yes or no, or a team member. */
-function ChoiceBox(props: BoxProps & { readonly id: string }): ReactElement {
+function ChoiceBox(props: FactBoxProps & { readonly id: string }): ReactElement {
   const options =
     props.field.format === 'flag'
       ? [
@@ -45,6 +49,7 @@ function ChoiceBox(props: BoxProps & { readonly id: string }): ReactElement {
     <select
       className="tf"
       id={props.id}
+      aria-label={props.field.label}
       value={props.value}
       disabled={props.disabled}
       onChange={(event) => {
@@ -62,7 +67,7 @@ function ChoiceBox(props: BoxProps & { readonly id: string }): ReactElement {
 }
 
 /** A box typed into: long text as a text area, the rest as one line of their kind. */
-function TypedBox(props: BoxProps & { readonly id: string }): ReactElement {
+function TypedBox(props: FactBoxProps & { readonly id: string }): ReactElement {
   const { field, id, value, disabled } = props;
   const change = (event: { readonly target: { readonly value: string } }): void => {
     props.onChange(event.target.value);
@@ -72,6 +77,7 @@ function TypedBox(props: BoxProps & { readonly id: string }): ReactElement {
       <textarea
         className="tf"
         id={id}
+        aria-label={field.label}
         rows={3}
         value={value}
         disabled={disabled}
@@ -84,8 +90,11 @@ function TypedBox(props: BoxProps & { readonly id: string }): ReactElement {
     <input
       className="tf"
       id={id}
+      aria-label={field.label}
       type={INPUT_TYPE[field.format] ?? 'text'}
       inputMode={numeric ? 'decimal' : field.format === 'url' ? 'url' : undefined}
+      list={props.offers}
+      autoComplete={props.offers === undefined ? undefined : 'off'}
       value={value}
       disabled={disabled}
       onChange={change}
@@ -93,18 +102,11 @@ function TypedBox(props: BoxProps & { readonly id: string }): ReactElement {
   );
 }
 
-function FieldBox(props: BoxProps): ReactElement {
-  const { field } = props;
-  const id = `client-field-${field.key}`;
-  const choice = field.format === 'flag' || field.format === 'person';
-  return (
-    <div className="tf__row" data-field={field.key}>
-      <label className="tf__k" htmlFor={id}>
-        {field.label}
-      </label>
-      {choice ? <ChoiceBox {...props} id={id} /> : <TypedBox {...props} id={id} />}
-    </div>
-  );
+/** One fact's box, where the fact stands; its id is `client-field-<key>`. */
+export function FactBox(props: FactBoxProps): ReactElement {
+  const id = `client-field-${props.field.key}`;
+  const choice = props.field.format === 'flag' || props.field.format === 'person';
+  return choice ? <ChoiceBox {...props} id={id} /> : <TypedBox {...props} id={id} />;
 }
 
 type Sent = string | boolean | null;
@@ -128,18 +130,37 @@ function changedFields(
   );
 }
 
-/** Save: the changed lines as one `record.update`, one operation id per set of changes until answered. */
-function useSave(
+export interface FactEdit {
+  /** Each field's box text, by key. */
+  readonly drafts: Readonly<Record<string, string>>;
+  readonly setDraft: (key: string, value: string) => void;
+  /** A save is on its way: the boxes take no typing. */
+  readonly busy: boolean;
+  /** The server's words for the last refused save, or null. */
+  readonly because: string | null;
+  /** Send the changed lines as one version; with none changed, close without sending. */
+  readonly save: () => void;
+}
+
+/** The card's boxes for `record`, and Save: the changed lines as one `record.update`, or nothing. */
+export function useFactEdit(
   client: OperationsClient,
   record: ClientRecordView,
-  changed: Readonly<Record<string, Sent>>,
   onSaved: () => void,
-) {
+): FactEdit {
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(() =>
+    Object.fromEntries(record.fields.map((field) => [field.key, draftOf(field.value)])),
+  );
   const { busy, because, run } = useCommand();
   // The attempt these changes are, kept until it is answered (one intent, one id).
   const attempt = useRef<{ readonly sent: string; readonly operationId: string } | null>(null);
   const save = (): void => {
-    if (busy || Object.keys(changed).length === 0) return;
+    if (busy) return;
+    const changed = changedFields(record, drafts);
+    if (Object.keys(changed).length === 0) {
+      onSaved();
+      return;
+    }
     const sent = JSON.stringify([record.revision, changed]);
     const operationId =
       attempt.current?.sent === sent ? attempt.current.operationId : client.newOperationId();
@@ -159,77 +180,13 @@ function useSave(
       },
     );
   };
-  return { busy, because, save };
-}
-
-/** The server's words for a refused save, then Save and Cancel. */
-function SaveBar(props: {
-  readonly because: string | null;
-  readonly busy: boolean;
-  readonly onCancel: () => void;
-}): ReactElement {
-  return (
-    <>
-      {props.because === null ? null : (
-        <p className="field__error" role="alert">
-          {props.because}
-        </p>
-      )}
-      <div className="form__actions">
-        <button
-          className="btn btn--text btn--sm"
-          type="button"
-          disabled={props.busy}
-          onClick={props.onCancel}
-        >
-          Cancel
-        </button>
-        <button className="btn btn--primary btn--sm" type="submit" disabled={props.busy}>
-          Save
-        </button>
-      </div>
-    </>
-  );
-}
-
-/** The fields' boxes, Save and Cancel: the changed lines as one version, or nothing. */
-export function EditFacts(props: {
-  readonly client: OperationsClient;
-  readonly record: ClientRecordView;
-  readonly team: readonly TeamMemberView[];
-  readonly onSaved: () => void;
-  readonly onCancel: () => void;
-}): ReactElement {
-  const { record } = props;
-  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(() =>
-    Object.fromEntries(record.fields.map((field) => [field.key, draftOf(field.value)])),
-  );
-  const changed = changedFields(record, drafts);
-  const { busy, because, save } = useSave(props.client, record, changed, props.onSaved);
-  return (
-    <form
-      className="taskform"
-      data-client-edit
-      onSubmit={(event) => {
-        event.preventDefault();
-        save();
-      }}
-    >
-      <div className="tf__grid">
-        {record.fields.map((field) => (
-          <FieldBox
-            key={field.key}
-            field={field}
-            team={props.team}
-            disabled={busy}
-            value={drafts[field.key] ?? ''}
-            onChange={(value) => {
-              setDrafts((now) => ({ ...now, [field.key]: value }));
-            }}
-          />
-        ))}
-      </div>
-      <SaveBar because={because} busy={busy} onCancel={props.onCancel} />
-    </form>
-  );
+  return {
+    drafts,
+    setDraft: (key, value) => {
+      setDrafts((now) => ({ ...now, [key]: value }));
+    },
+    busy,
+    because,
+    save,
+  };
 }

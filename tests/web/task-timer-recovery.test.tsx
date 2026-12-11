@@ -171,7 +171,7 @@ it('another admitted owner cannot inherit a persisted timer or replay its intent
   await first.view.unmount();
   storage.setItem(
     'ops-astro.session',
-    JSON.stringify({ businessKey: 'bravo', email: 'other@example.test' }),
+    JSON.stringify({ portal: null, businessKey: 'bravo', email: 'other@example.test' }),
   );
   const before = world.writes().length;
   const second = await realm(world.fetch, storage, '/projects');

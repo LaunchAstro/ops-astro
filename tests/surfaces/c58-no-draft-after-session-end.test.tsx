@@ -31,8 +31,8 @@ import { sessionIdFor, signInStandIn } from '../web/sign-in-stand-in.ts';
 /** The typing that must not outlive the session, in every store the tab has. */
 const DRAFT_TITLE = 'c58-unsaved-title-canary';
 const DRAFT_COMMENT = 'c58-unsaved-comment-canary';
-const SESSION = { token: 'the-live-token', businessKey: 'alpha', email: 'mia@alpha.local' };
-
+const MIA = { businessKey: 'alpha', email: 'mia@alpha.local', portal: null };
+const SESSION = { ...MIA, token: 'the-live-token' };
 const TASK = {
   id: '11111111-1111-4111-8111-111111111111',
   key: 'TSK-1',

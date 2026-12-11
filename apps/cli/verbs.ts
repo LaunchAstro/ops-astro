@@ -30,7 +30,7 @@ export interface VerbRow {
 const EXIT = { ok: 0, refused: 1, usage: 2, transport: 3, fault: 4 } as const;
 const REPLAY = '; send the same line with --operation <that id> to replay';
 const DETAILS = new Set(['brief', 'standard', 'full']);
-const SWITCHES = new Set(['json']);
+const SWITCHES = new Set(['json', 'plain']);
 
 export class UsageError extends Error {}
 
@@ -104,7 +104,8 @@ export const VERB_TABLE: readonly VerbRow[] = [
   {
     verb: 'task get',
     command: 'task.read',
-    usage: '<id> [--detail brief|standard|full] [--history-event <id>] [--fields a,b] [--json]',
+    usage:
+      '<id> [--detail brief|standard|full] [--history-event <id>] [--plain] [--fields a,b] [--json]',
     // One history entry is looked up in the full detail, which carries the history.
     body: (id, flags) => {
       const event = maybe(flags, 'history-event');
@@ -112,6 +113,7 @@ export const VERB_TABLE: readonly VerbRow[] = [
         recordId: target(id),
         detail: detail(flags, event === undefined ? 'standard' : 'full'),
         ...optional('historyEventId', event),
+        ...(flags['plain'] === true ? { plain: true } : {}),
       };
     },
   },
@@ -396,6 +398,8 @@ export function prepare(argv: readonly string[], agent: boolean): Prepared | Ver
     const row = VERB_TABLE.find((one) => one.verb === `${group} ${verb ?? ''}`);
     if (row === undefined) throw new UsageError(`no verb ${group} ${verb ?? ''}; run help`);
     if (extra.length > 0) throw new UsageError(`unexpected ${extra[0] as string}`);
+    if (flags['plain'] === true && row.command !== 'task.read')
+      throw new UsageError('--plain is for task get');
     const operation = operationOf(row, flags, agent);
     return { row, flags, request: { ...row.body(id, flags), ...operation } };
   } catch (cause) {

@@ -245,7 +245,12 @@ describe('MP-4-8 close uses the frame', () => {
       if (String(url).endsWith('/time/stop')) stops.push('time.stop');
       return answer(url, init);
     }) as typeof globalThis.fetch;
-    const session = JSON.stringify({ token: 't', businessKey: 'alpha', email: 'mia@alpha.local' });
+    const session = JSON.stringify({
+      portal: null,
+      token: 't',
+      businessKey: 'alpha',
+      email: 'mia@alpha.local',
+    });
     const seed = new Map([['ops-astro.session', session]]);
     const sessions = new SessionStore({
       getItem: (key) => seed.get(key) ?? null,

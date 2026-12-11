@@ -104,7 +104,7 @@ async function lands(): Promise<void> {
 
 /** Settings as Cleo in `sid-old`, every frame React commits recorded with the session it drew under. */
 async function signedIn(server: ReturnType<typeof api>) {
-  const seed = { businessKey: 'alpha', email: EMAIL, sessionId: 'sid-old' };
+  const seed = { portal: null, businessKey: 'alpha', email: EMAIL, sessionId: 'sid-old' };
   const sessions = new SessionStore(storage({ 'ops-astro.session': JSON.stringify(seed) }).like);
   const frames: { readonly session: string | undefined; readonly text: string }[] = [];
   let host: HTMLElement | null = null;

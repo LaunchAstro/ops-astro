@@ -13,8 +13,8 @@ import { SessionStore, grantKeyOf, type Session } from '../../apps/web/src/sessi
 import { mount } from '../surfaces/mount.tsx';
 import { fourEyesWorld, tick, writesOf } from '../surfaces/settings-four-eyes-world.tsx';
 
-const ALPHA: Session = { businessKey: 'alpha', email: 'ada@example.test' };
-const BRAVO: Session = { businessKey: 'bravo', email: 'ada@example.test' };
+const ALPHA: Session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
+const BRAVO: Session = { portal: null, businessKey: 'bravo', email: 'ada@example.test' };
 
 /** Alpha's API, with its first threshold write held until the test answers it. */
 function heldAlpha() {

@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
+import signal
 import subprocess
 from pathlib import Path
 
@@ -26,16 +28,49 @@ class GitTimeout(Exception):
 
 
 def run_git(args: list[str], cwd: Path, env: dict[str, str]) -> subprocess.CompletedProcess:
-    bound = float(os.environ.get(GIT_TIMEOUT_ENV) or GIT_TIMEOUT)
-    if not bound > 0:
-        raise ValueError(f"{GIT_TIMEOUT_ENV} must be a number of seconds above 0")
     try:
-        return subprocess.run(args, cwd=cwd, capture_output=True, timeout=bound, env=env)
-    except subprocess.TimeoutExpired:
-        raise GitTimeout(
-            f"a Git read for the historical literal check took longer than {bound:g} s; "
-            f"the machine may be busy: push again when it is quieter, or set {GIT_TIMEOUT_ENV} higher"
-        ) from None
+        bound = float(env.get(GIT_TIMEOUT_ENV) or GIT_TIMEOUT)
+        if not math.isfinite(bound) or bound <= 0:
+            raise ValueError
+    except ValueError:
+        raise ValueError(f"{GIT_TIMEOUT_ENV} must be finite seconds above 0") from None
+    termination_pending = False
+
+    def defer_termination(_signum, _frame):
+        nonlocal termination_pending
+        termination_pending = True
+
+    # Keep ownership until Popen has returned its PID. Raising from a signal
+    # handler during construction can otherwise strand the newly started read.
+    previous_handler = signal.signal(signal.SIGTERM, defer_termination)
+    try:
+        process = subprocess.Popen(args, cwd=cwd, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, env=env, start_new_session=True)
+        try:
+            signal.signal(signal.SIGTERM, previous_handler)
+            if termination_pending:
+                signal.raise_signal(signal.SIGTERM)
+            stdout, stderr = process.communicate(timeout=bound)
+            return subprocess.CompletedProcess(args, process.returncode, stdout, stderr)
+        except BaseException as exc:
+            # A Git helper can retain the pipes after Git exits. Stop the entire
+            # read, then close the pipes without waiting for another writer's EOF.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.stdout.close()
+            process.stderr.close()
+            process.wait()
+            if not isinstance(exc, subprocess.TimeoutExpired):
+                raise
+            operation = next(arg for arg in args[1:] if not arg.startswith("-"))
+            raise GitTimeout(
+                f"Git {operation} read took longer than {bound:g} s; "
+                f"the machine may be busy: push again when it is quieter, or set {GIT_TIMEOUT_ENV} higher"
+            ) from None
+    finally:
+        signal.signal(signal.SIGTERM, previous_handler)
 
 
 def checked_git(repo: Path, *args: str) -> subprocess.CompletedProcess:

@@ -82,11 +82,11 @@ export type CommandName =
   // why it takes no grant beyond membership: every pair in it is a pair the
   // caller already holds, so returning them confers nothing.
   | 'session.capabilities'
-  // Who is signed in (C23): the caller's own name and nothing else, for the
-  // person menu. Like `session.capabilities` it is about the caller, so it takes
-  // no grant; unlike it, it answers a person who holds none, because anyone
-  // signed in may see their own name.
+  // Who is signed in (C23), the caller's own name for the person menu, and which
+  // face their session is drawn in: about the caller alone, so no grant, and
+  // answered to a person who holds none, unlike `session.capabilities`.
   | 'session.person'
+  | 'session.portal'
   // Settings ▸ Access (C32): Team, Clients and Agents from the one set of
   // person records, each with what its grants and delegations allow now.
   | 'access.read'

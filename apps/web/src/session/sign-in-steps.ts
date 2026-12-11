@@ -2,9 +2,9 @@
 //
 // The sign-in page's steps (#1999 D4): `credentials`, `granting` (the
 // password grant), `checking` (the login's one business), `code` where the
-// login has an authenticator app, and `opening` (the cookie and the first
-// read). The person gives an email and a password; the server names the one
-// business the login belongs to, after its factor and standing there, and the
+// login has an authenticator app, and `opening` (the cookie, the person's
+// first read and the face the session is drawn in). The person gives an
+// email and a password; the server names the one business the login belongs to, after its factor and standing there, and the
 // page never names one before it lands.
 //
 // **One attempt, one owner.** Each submit makes one attempt record, held in a
@@ -28,7 +28,9 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { isRefusal, isUnavailable, OperationsClient } from '../operations/client.ts';
+import type { SessionPortal } from '../../../../packages/core-wire/src/index.ts';
 import { cleanUp, type Departure } from './sign-in-cleanup.ts';
+import { isPortal, isRecord } from './token.ts';
 import {
   adoptToken,
   askBusiness,
@@ -47,6 +49,10 @@ export interface Landed {
   readonly businessKey: string;
   readonly email: string;
   readonly sessionId?: string;
+  /** The face it lands in (`session.portal`): null for a teammate, else the client's portal. */
+  readonly portal: SessionPortal | null;
+  /** The API set a renewable cookie: the tab renews it while it is used. */
+  readonly renewable?: true;
 }
 
 /** The attempt in hand. */
@@ -54,6 +60,12 @@ interface Attempt {
   readonly n: number;
   readonly email: string;
   token?: string | undefined;
+  /**
+   * The password grant's refresh token, for the one trade that asks to renew,
+   * dropped once traded or once a code step has kept the session's own on the
+   * server. Never shown, stored or sent anywhere else.
+   */
+  refreshToken?: string | undefined;
   key?: string;
   sessionId?: string;
 }
@@ -95,6 +107,14 @@ const leftBy = (mine: Attempt) => ({
   ...(mine.key === undefined ? {} : { key: mine.key }),
   ...(mine.sessionId === undefined ? {} : { sessionId: mine.sessionId }),
 });
+
+/** `session.portal`'s answer: null for a teammate, the client's portal, or undefined for neither. */
+function portalIn(value: unknown): SessionPortal | null | undefined {
+  if (!isRecord(value) || value['ok'] !== true) return undefined;
+  const portal = value['portal'];
+  if (portal === null) return null;
+  return isPortal(portal) ? portal : undefined;
+}
 
 /** `reading`'s answer, or `null` once the sign-in steps' answer time has passed first. */
 async function inTime<T>(reading: Promise<T>): Promise<T | null> {
@@ -161,7 +181,11 @@ export function useSignInSteps(
   const open = async (mine: Attempt, token: string, key: string): Promise<void> => {
     mine.key = key;
     show({ ...AT_CREDENTIALS, step: 'opening' });
-    const traded = await adoptToken(kept.current.route, token);
+    const { refreshToken } = mine;
+    mine.refreshToken = undefined;
+    const renew =
+      refreshToken === undefined ? { businessKey: key } : { businessKey: key, refreshToken };
+    const traded = await adoptToken(kept.current.route, token, renew);
     if (traded.answer === 'issued') mine.sessionId = traded.sessionId;
     if (!still(mine)) return;
     if (traded.answer !== 'issued') return retire(WORDS[traded.answer]);
@@ -177,11 +201,21 @@ export function useSignInSteps(
     // Only an admitted read lands: any refusal, whatever its code, is not a sign-in.
     if (answer === null || isUnavailable(answer)) return retire(UNAVAILABLE);
     if (isRefusal(answer)) return retire(NOT_SIGNED_IN);
+    // Then which face the session is drawn in, asked the same way: only an admitted answer of
+    // its own shape lands, so a client's login is never drawn a teammate's frame by default.
+    const face = await inTime(client.read<unknown>('session.portal', {}));
+    if (!still(mine)) return;
+    if (face === null || isUnavailable(face)) return retire(UNAVAILABLE);
+    if (isRefusal(face)) return retire(NOT_SIGNED_IN);
+    const portal = 'value' in face ? portalIn(face.value) : undefined;
+    if (portal === undefined) return retire(UNAVAILABLE);
     // Ownership passes to App here, once: nothing of this attempt is cleaned up after.
     current.current = null;
     busy.current = false;
     mine.token = undefined;
-    kept.current.land({ businessKey: key, email: mine.email, sessionId: traded.sessionId });
+    const renewing = traded.renewable ? { renewable: true as const } : {};
+    const landed = { businessKey: key, email: mine.email, sessionId: traded.sessionId, portal };
+    kept.current.land({ ...landed, ...renewing });
   };
 
   /** The login's one business; `recheck` once a code was accepted, when `code` is a refusal. */
@@ -206,8 +240,17 @@ export function useSignInSteps(
     show({ ...AT_CREDENTIALS, step: 'granting' });
     void (async () => {
       const via = kept.current.route;
-      const granted = await signIn({ gotrueUrl: via.gotrueUrl, email, password, fetch: via.fetch });
-      if (granted.ok) mine.token = granted.token;
+      const granted = await signIn({
+        gotrueUrl: via.gotrueUrl,
+        email,
+        password,
+        fetch: via.fetch,
+        withRefreshToken: true,
+      });
+      if (granted.ok) {
+        mine.token = granted.token;
+        mine.refreshToken = granted.refreshToken;
+      }
       if (!still(mine)) return;
       if (!granted.ok) return retire(grantWords(granted));
       await find(mine, granted.token, false);
@@ -223,8 +266,12 @@ export function useSignInSteps(
     show({ ...AT_CREDENTIALS, step: 'code', checking: true });
     void (async () => {
       const given = await giveCode(kept.current.route, token, code);
-      // The same provider session, upgraded: from here it is ended by this token.
-      if (given.answer === 'token') mine.token = given.token;
+      // The same provider session, upgraded: from here it is ended by this token, and the
+      // server keeps its refresh token for the trade, so the grant's is dropped.
+      if (given.answer === 'token') {
+        mine.token = given.token;
+        mine.refreshToken = undefined;
+      }
       if (!still(mine)) return;
       if (given.answer === 'token') return await find(mine, given.token, true);
       if (given.answer === 'wrong' || given.answer === 'unavailable') {

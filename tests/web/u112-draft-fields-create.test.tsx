@@ -7,6 +7,7 @@
 // longer puts on the draft: its client and the rest are picked by hand.
 
 import { act } from 'react';
+import { editDescription, saveDescription } from './rich-description-support.tsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { json, typeInto, unmountAll } from './perspective-support.tsx';
@@ -77,7 +78,8 @@ async function chooseAll(view: Awaited<ReturnType<typeof draft>>['view']): Promi
   await typeInto(view, '#panel-draft-name', 'Rebuild the booking page');
   await pickClient(view);
   await view.choose('#panel-draft-stage', 'enquiries');
-  await typeInto(view, '#panel-draft-description', 'The booking form drops mobile users.');
+  await editDescription(view, 'The booking form drops mobile users.');
+  await saveDescription(view);
   await view.click('[data-page-link="set"]');
 }
 
@@ -138,7 +140,8 @@ describe('Core 04 4: client scope is set before any content part', () => {
       await typeInto(view, '#panel-draft-name', 'Scoped work');
       await pickClient(view);
       await view.choose('#panel-draft-stage', 'sales');
-      await typeInto(view, '#panel-draft-description', 'Client words.');
+      await editDescription(view, 'Client words.');
+      await saveDescription(view);
       await create(view);
       const sent = server.writes().map((one) => one.to);
       expect(sent.at(-1)).toBe(path);

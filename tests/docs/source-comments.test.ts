@@ -518,7 +518,9 @@ describe('a source comment cites no review, lane or finding id', () => {
     expect(commentLines(svg, 'x.svg').map(({ line }) => line)).toEqual([2, 3]);
   });
 
-  it('holds over every comment in packages/ and apps/', () => {
+  it('holds over every comment in packages/ and apps/', ({ task }) => {
+    // Keep twice the observed M5 load-time floor before scanning the real tree.
+    expect(task.timeout).toBeGreaterThanOrEqual(5_000 * 2);
     // Mode and path of every tracked file, so a symlink is refused rather than
     // read through, and a file in a format with no reader fails instead of
     // being skipped by its extension.
@@ -550,7 +552,7 @@ describe('a source comment cites no review, lane or finding id', () => {
     }
     expect(unread).toEqual([]);
     expect(found).toEqual([]);
-  });
+  }, 60_000);
 
   it('rejects review citations in SQL comments', () => {
     const source = [

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "The actual API process must hand its keyring to the conversation sweep before auditing a due purge."
+}

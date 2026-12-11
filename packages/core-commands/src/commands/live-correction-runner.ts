@@ -88,7 +88,6 @@ async function recordSeen(
   correction: LiveCorrection,
   landed: Seen,
   ports: RunnerPorts,
-  unlessAsked?: string,
 ): Promise<RunResult> {
   const unserved = landed.state === 'unknown';
   const observations = {
@@ -98,7 +97,9 @@ async function recordSeen(
     effect_operation_id: seen(correctionEffectId(correction.id, 'publish')),
   };
   const result = { step: 'publish', outcome: landed.state, observations } as const;
-  return await record(db, run, result, ports, unlessAsked);
+  if (landed.state !== 'accepted') return await record(db, run, result, ports);
+  const asked = landed.deploymentId === undefined ? 'DEPLOYMENT_NOT_FOUND' : 'OUTCOME_UNKNOWN';
+  return await record(db, run, result, ports, asked);
 }
 
 /**
@@ -125,7 +126,7 @@ async function observe(
   }
   // Still not found before the last pass: accepted again, unless a last pass already asked.
   if (found.value === undefined) {
-    return await recordSeen(db, run, correction, accepted, ports, 'DEPLOYMENT_NOT_FOUND');
+    return await recordSeen(db, run, correction, accepted, ports);
   }
   const landed = await observeLanded(
     { ...accepted, deploymentId: found.value },

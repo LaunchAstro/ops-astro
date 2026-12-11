@@ -15,7 +15,7 @@ import { SessionStore, dockKey, type StorageLike } from '../../apps/web/src/sess
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { granted } from './mp-2-1-support.tsx';
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 
 function memory(): StorageLike & { readonly held: Map<string, string> } {
   const held = new Map([['ops-astro.session', JSON.stringify(SESSION)]]);

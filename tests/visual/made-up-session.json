@@ -6,7 +6,7 @@
       "localStorage": [
         {
           "name": "ops-astro.session",
-          "value": "{\"token\":\"made-up\",\"businessKey\":\"alpha\",\"email\":\"a@example.invalid\"}"
+          "value": "{\"token\":\"made-up\",\"businessKey\":\"alpha\",\"email\":\"a@example.invalid\",\"portal\":null}"
         }
       ]
     }

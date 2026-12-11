@@ -49,6 +49,7 @@ import { expireDue } from './invitation-expiry.ts';
 import { ADMIN_ROLE, managedToTheEnd, notManager } from './invitation-manage.ts';
 import { heldElsewhere, lockLoginAddress } from './login-address.ts';
 import { checksAfterRoom, heldElsewhereCounted, overLimit } from './invitation-limit.ts';
+import { renewPasswordLink } from '../../../core-custody/src/index.ts';
 
 export { INVITATION_LIMITS } from './invitation-limit.ts';
 
@@ -207,7 +208,8 @@ async function resend(
   if (seen === undefined) return notFound();
   await lockLoginAddress(tx, seen.address);
   // Judged after the address's lock: a resend queued behind another sees its extension.
-  if (seen.state !== 'pending' || !(await liveNow(tx, seen.id))) return notPending();
+  if (seen.state !== 'accepted' && (seen.state !== 'pending' || !(await liveNow(tx, seen.id))))
+    return notPending();
   const unmanaged = seen.role_key === ADMIN_ROLE ? await notManager(tx, context) : undefined;
   if (unmanaged !== undefined) return unmanaged;
   const limit = await overLimit(tx, seen.address, context.session.actorId);
@@ -215,6 +217,15 @@ async function resend(
   await checksAfterRoom(tx);
   const found = await invitation(tx, seen.id, true);
   if (found === undefined) return notFound();
+  if (found.state === 'accepted') {
+    if (!(await renewPasswordLink(tx, found.id))) return notPending();
+    const done = applied(found.id, null, {
+      invitationId: found.id,
+      state: 'accepted',
+      passwordLink: 'owed',
+    });
+    return managedToTheEnd(tx, context, found.role_key, done);
+  }
   if (found.state !== 'pending' || !found.live) return notPending();
   if (await heldElsewhere(tx, found.address)) return await heldElsewhereCounted(tx);
   const [moved] = await tx.query<{ revision: number; state: string }>(

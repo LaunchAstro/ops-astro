@@ -11,8 +11,8 @@ import { SessionStore, grantKeyOf, type Session } from '../../apps/web/src/sessi
 import { mount } from '../surfaces/mount.tsx';
 import { fourEyesWorld, tick, writesOf } from '../surfaces/settings-four-eyes-world.tsx';
 
-const ALPHA: Session = { businessKey: 'alpha', email: 'ada@alpha.local' };
-const BRAVO: Session = { businessKey: 'bravo', email: 'ada@alpha.local' };
+const ALPHA: Session = { portal: null, businessKey: 'alpha', email: 'ada@alpha.local' };
+const BRAVO: Session = { portal: null, businessKey: 'bravo', email: 'ada@alpha.local' };
 
 it('a Bravo save never reuses a lost Alpha intent', async () => {
   window.sessionStorage.clear();

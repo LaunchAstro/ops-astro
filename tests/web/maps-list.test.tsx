@@ -51,7 +51,7 @@ async function registeredMaps(fetch: typeof globalThis.fetch): Promise<Mounted> 
 
 function ReaderSwitch(props: {
   readonly sessions: SessionStore;
-  readonly next: { businessKey: string; email: string };
+  readonly next: { businessKey: string; email: string; portal: null };
   readonly fetch: typeof globalThis.fetch;
   readonly onSwitch: () => void;
 }): ReactElement {
@@ -206,8 +206,8 @@ it('an unavailable read stays distinct from an empty list and can be retried', a
 });
 
 it.each([
-  { businessKey: 'bravo', email: 'ada@alpha.local', boundary: 'business' },
-  { businessKey: 'alpha', email: 'noah@alpha.local', boundary: 'person' },
+  { portal: null, businessKey: 'bravo', email: 'ada@alpha.local', boundary: 'business' },
+  { portal: null, businessKey: 'alpha', email: 'noah@alpha.local', boundary: 'person' },
 ])('a late map list cannot repopulate the page after a $boundary switch', async (next) => {
   let answerLate: ((answer: Response) => void) | undefined;
   const sessions = new SessionStore(

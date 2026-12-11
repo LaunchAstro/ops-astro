@@ -716,3 +716,38 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* A client's login's frame: the client's strip over its one page, with no
+   rail, so the fixed strip runs from the window's left edge, and Sign out
+   sits at its right end. */
+.clientframe {
+  --rail-w: 0px;
+  --app-strip: 45px;
+  min-height: 100vh;
+}
+.clientframe__home {
+  color: inherit;
+  text-decoration: none;
+}
+.clientframe .clientframe__out {
+  margin-left: auto;
+  border-color: color-mix(in oklch, var(--on-dark) 45%, transparent);
+  background: none;
+  color: var(--on-dark);
+}
+.clientframe .clientframe__out:hover {
+  background: color-mix(in oklch, var(--on-dark) 10%, transparent);
+}
+
+/* A renewable sign-in's idle warning (`use-renewal.tsx`): over every page, above the shell. */
+.idle-warning {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  z-index: 95;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  width: min(640px, calc(100vw - 2rem));
+  transform: translateX(-50%);
+}

@@ -15,7 +15,7 @@ import {
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, settle } from './mount.tsx';
 
-const session = { businessKey: 'alpha', email: 'ana@example.test' };
+const session = { portal: null, businessKey: 'alpha', email: 'ana@example.test' };
 
 const list = (unread: number): Response =>
   Response.json({

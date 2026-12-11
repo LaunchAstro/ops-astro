@@ -192,6 +192,7 @@ export async function drawSignedIn(
 ): Promise<Drawn> {
   const store = storage({
     'ops-astro.session': JSON.stringify({
+      portal: null,
       businessKey: 'alpha',
       email: EMAIL,
       sessionId: 'sid-old',
