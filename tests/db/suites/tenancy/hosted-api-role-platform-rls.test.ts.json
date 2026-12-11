@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "API-readable outside tables and directly granted partitions require row security regardless of platform ownership, PUBLIC or column grants and role membership; inaccessible tables and parent-only access remain unchanged."
+}
