@@ -41,6 +41,29 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels'
     );
   }
 
+  it('a channel mention names its channel in the recipient inbox', async () => {
+    const name = `mention-${randomUUID()}`;
+    const conversationId = await channel(name);
+    expect((await join(g.zed, conversationId)).status).toBe(200);
+    const sent = await g.as(g.chat.tess, 'chat.send_group', {
+      conversationId,
+      body: 'Please take a look',
+      mentions: [g.zed.personId],
+    });
+    expect(sent.status, sent.text).toBe(200);
+    const inbox = await g.as(g.zed, 'inbox.read');
+    expect(inbox.status, inbox.text).toBe(200);
+    expect(inbox.body['inbox']).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          reason: 'mention',
+          subjectRecordId: conversationId,
+          conversation: { conversationId, kind: 'channel', name },
+        }),
+      ]),
+    );
+  });
+
   it('staff discover channel metadata before joining, then read and post only from their join window', async () => {
     const conversationId = await channel();
     expect((await g.say(g.chat.tess, 'before joining', conversationId)).status).toBe(200);
