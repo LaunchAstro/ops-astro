@@ -95,7 +95,7 @@ export async function runRead(
  * person was given after the ending; this later statement sees that ending (`accessEndedSince`).
  * `task.read`, handed in served from one snapshot that asked standing again, needs none.
  */
-async function servedWhileStanding(
+export async function servedWhileStanding(
   tx: TenantQuery,
   session: Session,
   request: ReadRequest,

@@ -129,6 +129,9 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // its grant and page-read re-asks come after every wait.
   'packages/core-commands/src/commands/conversation-context.ts',
   'packages/core-commands/src/commands/conversation-lifecycle.ts',
+  // API-2 reads take the chain after their first serve's locks, then re-serve
+  // and audit the final answer while the chain is held.
+  'packages/core-commands/src/commands/credential-not-live.ts',
   // #932: the operation identity's key, first in every identified call.
   'packages/core-commands/src/commands/envelope.ts',
   // C80 (#1002 F3-F6): a correction write takes the audit chain's key after

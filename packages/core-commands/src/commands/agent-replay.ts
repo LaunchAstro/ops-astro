@@ -13,7 +13,7 @@ import {
 } from '../../../core-records/src/index.ts';
 import type { TenantQuery, VerifiedSubject } from '../../../core-records/src/index.ts';
 import { delegationCredentialKeys } from '../../../core-runtime/src/index.ts';
-import { isCommandRefusal, refuseCommand, type CommandRefusal } from './refusal.ts';
+import { refuseCommand } from './refusal.ts';
 import type { CommandHandle, CommandResult } from './register-store.ts';
 import { authorise } from './agent-authority.ts';
 import { isOperandRefusal, type AgentOperation, type TypedOperation } from './agent-operations.ts';
@@ -44,7 +44,7 @@ async function releaseReplay(
     case 'pickup':
       return await replayPickup(tx, call, stored);
     case 'serveAgain':
-      return await operation.open(async (row) => await serveAgain(tx, call, row));
+      return await operation.open(async (row) => await serveAgain(tx, call, row, presented));
     case 'takeLaunch':
       return await operation.open(
         async (row) => await replayTake(tx, call, row, stored, presented),
@@ -97,7 +97,11 @@ export function replaying(
     released = stored;
     return await releaseReplay(tx, call, operation, stored, presented);
   };
-  const again = operation.replay === 'serveAgain' ? servedAgain : JUDGED_AGAIN[operation.replay];
+  const again =
+    operation.replay === 'serveAgain'
+      ? async (query: TenantQuery, call: AgentCall, current: AgentOperation) =>
+          await current.open(async (row) => await serveAgain(query, call, row, presented))
+      : JUDGED_AGAIN[operation.replay];
   if (again === undefined) return { release };
   const lastCheck = async (request: IdentifiedRequest) =>
     released && (await again(tx, callOf(request), operation, released));
@@ -113,6 +117,7 @@ async function serveAgain<O extends object>(
   tx: TenantQuery,
   call: AgentCall,
   operation: TypedOperation<O>,
+  presented: VerifiedSubject,
 ): Promise<CommandResult> {
   const authorised = await authorise(tx, call, operation);
   if ('refusal' in authorised) return authorised.refusal;
@@ -120,25 +125,12 @@ async function serveAgain<O extends object>(
   // read none, so this is its `{}`, typed as the row's own.
   const operands = operation.operands(call.request);
   if (isOperandRefusal(operands)) return operands.refusal;
-  const served = await authorised.run(operands);
+  const judged = { call, presented, asked: authorised.asked };
+  const served = await workJudged(tx, judged, async () => await authorised.run(operands));
+  if ('ended' in served) return served.ended;
   if (isRefused(served)) return served.refusal;
-  return { command: call.request.command, ...served };
-}
-
-/**
- * A row served again on replay answers to its whole serve after the replay's
- * audit wait too, not to authority on its task alone: a Docs read's
- * business-scope `docs:read` can run out in that wait while the task's own
- * grant stands. Served again for the rights held now; a refusal takes the
- * event back.
- */
-async function servedAgain(
-  tx: TenantQuery,
-  call: AgentCall,
-  operation: AgentOperation,
-): Promise<CommandRefusal | undefined> {
-  const served = await operation.open(async (row) => await serveAgain(tx, call, row));
-  return isCommandRefusal(served) ? served : undefined;
+  const { recordId, revision, detail } = served;
+  return { command: call.request.command, recordId, revision, detail };
 }
 
 /**
