@@ -7,8 +7,11 @@
 // sign-in's insert, and when it is asked again after the row is gone. The
 // server keeps that an idle end ended it; the door still answers
 // `AUTH_SESSION_EXPIRED`, which sends the page to its renewal. Every other
-// ending (a sign-out, the cookie given back, a password reset) and a kept
-// token that does not open stay `AUTH_SESSION_EXPIRED`, never idle.
+// ending (a sign-out, the cookie given back, a password reset, every other
+// session ended from another device) and a kept token that does not open stay
+// `AUTH_SESSION_EXPIRED`, never idle, also when the session is then left past
+// its idle time: an ending elsewhere in the last minute before the idle end
+// leaves the renewal row, and neither its renewal nor the sweep reads it idle.
 
 import { randomBytes } from 'node:crypto';
 import { expect, it } from 'vitest';
@@ -32,6 +35,7 @@ import {
   useRenewalWorld,
   world,
   type Answered,
+  type Session,
 } from './renewal-world.ts';
 
 useRenewalWorld('renewalidle');
@@ -113,21 +117,61 @@ it.skipIf(serverUrl === undefined)(
   },
 );
 
+/**
+ * Signed out from the page, without the cookie given back, 30 seconds before
+ * the idle end; the renewal row stays, and is then left past its idle time.
+ */
+async function signedOutThenIdle(session: Session): Promise<void> {
+  await idleFor(session.sessionId, SESSION_IDLE_SECONDS - 30);
+  const out = await send(
+    personPath('alpha', '/account/sessions/sign-out'),
+    cookieHeaders(session.token),
+    {},
+  );
+  expect(out.status, out.text).toBe(200);
+  expect(await rowOf(session.sessionId)).toBeDefined();
+  await idleFor(session.sessionId, SESSION_IDLE_SECONDS + 1);
+}
+
 it.skipIf(serverUrl === undefined)(
-  'a session ended elsewhere and then left past its idle time is still refused expired',
+  'a session signed out in the last minute before its idle end, then left past it, is refused expired by its renewal and after the sweep',
   async () => {
-    const session = await adopted();
-    await idleFor(session.sessionId, SESSION_IDLE_SECONDS - 60);
-    const out = await send(
-      personPath('alpha', '/account/sessions/sign-out'),
-      cookieHeaders(session.token),
+    const renewed = await adopted();
+    const swept = await adopted();
+    await signedOutThenIdle(renewed);
+    await signedOutThenIdle(swept);
+    // The renewal itself meets the row past its idle time.
+    expect(refusedAs(await renew(renewed.token, { inputSecondsAgo: 0 }))).toEqual(EXPIRED);
+    // Another sign-in's insert sweeps the other first.
+    await adopted();
+    expect(await rowOf(swept.sessionId)).toBeUndefined();
+    expect(refusedAs(await renew(swept.token, { inputSecondsAgo: 0 }))).toEqual(EXPIRED);
+    expect(await keptIdle(renewed.sessionId)).toBe(false);
+    expect(await keptIdle(swept.sessionId)).toBe(false);
+    expect(refusedAs(await renew(renewed.token))).toEqual(EXPIRED);
+  },
+);
+
+it.skipIf(serverUrl === undefined)(
+  'a password reset, or every other session ended from another device, then the idle time passed, is refused expired',
+  async () => {
+    const reset = await adopted();
+    await world.db.app.withBusiness(world.alpha, async (tx) => {
+      await settleResetWindow(tx, await openResetWindow(tx, reset.subject));
+    });
+    await idleFor(reset.sessionId, SESSION_IDLE_SECONDS + 1);
+    expect(refusedAs(await renew(reset.token, { inputSecondsAgo: 0 }))).toEqual(EXPIRED);
+
+    const left = await adopted();
+    const phone = await adopted({ subject: left.subject });
+    const endedOthers = await send(
+      personPath('alpha', '/account/sessions/end-others'),
+      cookieHeaders(phone.token),
       {},
     );
-    expect(out.status, out.text).toBe(200);
-    // Another sign-in's insert sweeps; this session's row is already gone.
-    await adopted();
-    expect(refusedAs(await renew(session.token, { inputSecondsAgo: 0 }))).toEqual(EXPIRED);
-    expect(await keptIdle(session.sessionId)).toBe(false);
+    expect(endedOthers.status, endedOthers.text).toBe(200);
+    await idleFor(left.sessionId, SESSION_IDLE_SECONDS + 1);
+    expect(refusedAs(await renew(left.token, { inputSecondsAgo: 0 }))).toEqual(EXPIRED);
   },
 );
 

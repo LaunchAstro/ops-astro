@@ -7,7 +7,8 @@
 // server, it refuses input reported as older than the idle limit
 // `COMMAND_BODY_INVALID` before it looks at the session, and it refuses a
 // session it ended at the idle end `AUTH_SESSION_IDLE`, then and after, and
-// one ended any other way `AUTH_SESSION_EXPIRED`. A business
+// one ended any other way `AUTH_SESSION_EXPIRED`, also once it is past its
+// idle time, as the server does. A business
 // call made with a token past its end is refused `AUTH_SESSION_EXPIRED`, as
 // the door refuses it, and the session goes on. Everything else goes to the
 // session-end harness's stand-in, whose business calls are refused once the
