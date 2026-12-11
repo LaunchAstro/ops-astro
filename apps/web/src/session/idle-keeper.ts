@@ -19,6 +19,11 @@
 // - **A call refused as expired** (the token ran out while the tab slept, or
 //   through a renewal outage) is handed here too: the keeper renews at once,
 //   and the tab ends only if the renewal says the session ended.
+// - **Which ending** it was is the keeper's to say, since the server refuses
+//   a renewal alike for the idle end, a session ended elsewhere (another
+//   device, a second-factor change, a password reset) and a replayed cookie:
+//   a refusal from the warning on, by the idle end the server last answered,
+//   is the idle end; any earlier one is an ordinary ending.
 //
 // Times are the page's clock (`Date.now()`), the server's ends moved by its
 // `Date` (`renewal-calls.ts`). The keeper holds one timer and one call at a
@@ -44,8 +49,8 @@ export interface KeeperHooks {
   readonly renew: (inputSecondsAgo?: number) => Promise<Renewal>;
   /** The warning shows (with the idle end, page clock) or goes (null). */
   readonly onWarning: (idleEndsAtMs: number | null) => void;
-  /** The server ended the session. Called once; the keeper stops. */
-  readonly onEnded: (refusal: WireRefusal) => void;
+  /** The server ended the session, `idle` when at its idle end. Called once; the keeper stops. */
+  readonly onEnded: (refusal: WireRefusal, idle: boolean) => void;
 }
 
 export class IdleKeeper {
@@ -106,8 +111,9 @@ export class IdleKeeper {
     this.#asking = false;
     if (this.#stopped) return;
     if (answer.answer === 'ended') {
+      const idle = Date.now() >= this.#idleEndsAtMs - WARN_BEFORE_MS;
       this.stop();
-      this.#hooks.onEnded(answer.refusal);
+      this.#hooks.onEnded(answer.refusal, idle);
       return;
     }
     if (answer.answer === 'unavailable') {

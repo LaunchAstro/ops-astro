@@ -33,6 +33,9 @@ import { PageFreshnessProvider, StripFreshness } from './views/freshness.tsx';
 import { AssistantView } from './views/assistant.tsx';
 import type { AppProps } from './app-props.ts';
 
+/** A renewable session's ending reached through its keeper's renewal. */
+type Ended = { readonly idle: boolean };
+
 export function App(props: AppProps): ReactElement {
   const [session, setSession] = useState<Session | null>(props.sessions.session);
   const navigate = props.navigate;
@@ -72,18 +75,19 @@ export function App(props: AppProps): ReactElement {
   // whole action, not only the storage clear, is gated on it still being the
   // one in hand. Identity is the test: `setSession` is the only way a session
   // gets here, and every sign-in mints a new object.
-  const endedRef = useRef<(from: Session, refusal: WireRefusal, renewed?: true) => void>(() => {});
+  // `renewal` is set when the keeper's renewal was refused, and says whether at the idle end.
+  const endedRef = useRef<(from: Session, refusal: WireRefusal, renewal?: Ended) => void>(() => {});
   const hereRef = useRef(here);
   hereRef.current = here;
   const sessionRef = useRef(session);
   sessionRef.current = session;
-  endedRef.current = (from, refusal, renewed) => {
+  endedRef.current = (from, refusal, renewal) => {
     if (sessionRef.current !== from) return;
     const expired = from.renewable === true && refusal.code === 'AUTH_SESSION_EXPIRED';
     // A renewable token runs out every hour: its keeper renews first, and only its refusal ends.
-    if (expired && renewed === undefined && renewing.refused(from)) return;
-    // Refused by the renewal itself, that is the idle end: the drafts stay in the tab.
-    const idle = expired && renewed === true;
+    if (expired && renewal === undefined && renewing.refused(from)) return;
+    // Only the idle end keeps the drafts in the tab: the keeper tells it from an ending elsewhere.
+    const idle = expired && renewal?.idle === true;
     props.sessions.end({
       address: hereRef.current,
       businessKey: from.businessKey,
@@ -143,8 +147,8 @@ export function App(props: AppProps): ReactElement {
   const kept = { session, sessionRef, setSession };
   const { stepUp, signInAgain } = useStepUps(props, kept, client, route);
   // A renewable sign-in is renewed while used, warned before its idle end, and ended by the server.
-  const renewing = useRenewal(session, props, (from, refusal) => {
-    endedRef.current(from, refusal, true);
+  const renewing = useRenewal(session, props, (from, refusal, idle) => {
+    endedRef.current(from, refusal, { idle });
   });
   const { idleWarning } = renewing;
 
