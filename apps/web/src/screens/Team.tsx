@@ -68,7 +68,9 @@ function useNotice(client: OperationsClient, grantKey: string) {
   }
   const setBecause = useCallback(
     (because: string | null) => {
-      setNotice({ owner: grantKey, client, because });
+      setNotice((was) =>
+        was.owner === grantKey && was.client === client ? { ...was, because } : was,
+      );
     },
     [client, grantKey],
   );

@@ -205,4 +205,25 @@ describe('obsolete chat answers do not change the current screen', () => {
     expect(drawn.length).toBeGreaterThan(0);
     expect(drawn.every((text) => text === '')).toBe(true);
   });
+  it('an old availability answer cannot erase the current reader’s chat refusal', async () => {
+    const { api, m } = await team();
+    const pending = deferred();
+    vi.spyOn(api.client, 'setAvailability').mockReturnValue(pending.promise);
+    await m.click('.tmc__me button.tmc__set');
+    await m.type('.tmc__me input[name="reason"]', 'Out for lunch');
+    await m.click('.tmc__me button[type="submit"]');
+    const bravo = heldServer('bravo');
+    await m.render(<TeamScreen client={bravo.client} grantKey="bravo:ana:0" />);
+    await until(() => m.all('.tmc__conv .msg').length > 0);
+    await m.click(`[data-group="${GROUP}"]`);
+    bravo.settings.reply = 'refuse';
+    await m.click('.tmc__leave');
+    await until(() => m.find('[role="alert"]') !== null);
+    const refusal = m.find('[role="alert"]')?.textContent;
+    await act(async () => {
+      pending.release(NO);
+      await pending.promise;
+    });
+    expect(m.find('[role="alert"]')?.textContent).toBe(refusal);
+  });
 });
