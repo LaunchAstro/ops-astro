@@ -6,7 +6,6 @@ export const REFERENCE_SURFACE: readonly CommandDeclaration[] = [
   declare('reference.import', 'manage', {
     collection: 'questionnaire',
     targetsExistingRecord: false,
-    serialise: 'reference-import',
     untargetedIdentifiers: ['clientId'],
   }),
   read('reference.list', 'questionnaire', { agent: 'delegated' }),
