@@ -242,15 +242,6 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [keep, setStepUp] = useKeep(held, identity, denied);
   // An open time note keeps the page drawn through its save's reread.
   const editing = useKeepTaskRead();
-  const splitOptions = {
-    split,
-    bin,
-    onBin: setBin,
-    layoutStore: props.layoutStore,
-    dockHistory: props.dockHistory,
-    onNewTask: props.onNewTask,
-  };
-
   const page = (
     <div className="stack">
       {split ? null : (
@@ -261,21 +252,15 @@ function TaskPage(props: TaskDetailProps): ReactElement {
         (MP-4-1). Every other refusal is the denied state, quoting its code.
       */}
       {state.outcome === 'denied' && state.refusal.code === 'NOT_FOUND' ? (
-        split && bin !== null ? (
-          <HeldOperations value={operations.current}>
-            <BinReceipt
-              client={client}
-              bin={bin}
-              absent
-              onRestored={() => {
-                setBin(null);
-                reload();
-              }}
-            />
-          </HeldOperations>
-        ) : (
-          <TaskUnknown typed={props.taskKey} refusal={state.refusal} />
-        )
+        <AbsentTask
+          client={client}
+          bin={split ? bin : null}
+          operations={operations.current}
+          typed={props.taskKey}
+          refusal={state.refusal}
+          onBin={setBin}
+          onChanged={reload}
+        />
       ) : (
         <HeldOperations value={operations.current}>
           <RecordState
@@ -289,7 +274,12 @@ function TaskPage(props: TaskDetailProps): ReactElement {
                 <SharedTaskDetail task={value.sharedTask} />
               ) : (
                 <LoadedView
-                  {...splitOptions}
+                  split={split}
+                  bin={bin}
+                  onBin={setBin}
+                  layoutStore={props.layoutStore}
+                  dockHistory={props.dockHistory}
+                  onNewTask={props.onNewTask}
                   client={client}
                   grantKey={props.grantKey}
                   task={withPageDefaults(value.task)}
@@ -339,6 +329,33 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     </div>
   );
   return <KeepTaskRead value={editing.take}>{page}</KeepTaskRead>;
+}
+
+/** A missing task shows its deletion receipt only while this page still owns it. */
+function AbsentTask(props: {
+  readonly client: OperationsClient;
+  readonly bin: DeletedTaskReceipt | null;
+  readonly operations: Held;
+  readonly typed: string;
+  readonly refusal: WireRefusal;
+  readonly onBin: (bin: DeletedTaskReceipt | null) => void;
+  readonly onChanged: () => void;
+}): ReactElement {
+  return props.bin === null ? (
+    <TaskUnknown typed={props.typed} refusal={props.refusal} />
+  ) : (
+    <HeldOperations value={props.operations}>
+      <BinReceipt
+        client={props.client}
+        bin={props.bin}
+        absent
+        onRestored={() => {
+          props.onBin(null);
+          props.onChanged();
+        }}
+      />
+    </HeldOperations>
+  );
 }
 
 function LoadedView(

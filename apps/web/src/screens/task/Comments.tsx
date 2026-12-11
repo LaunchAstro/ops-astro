@@ -173,23 +173,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
   const hostDraft = props.draft ?? EMPTY;
   const draft = useCommentDraft(props, held);
   const { body, tab, pending } = draft.current;
-  const section = useRef<HTMLElement>(null);
-  const [navigation, setNavigation] = useState<NonNullable<CommentsProps['focusComment']> | null>(
-    null,
-  );
-  useEffect(() => {
-    const next = props.focusComment ?? null;
-    if (next !== null) setNavigation(next);
-  }, [props.focusComment]);
-  useEffect(() => {
-    if (navigation === null) return;
-    const target = [
-      ...(section.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []),
-    ].find((row) => row.dataset['commentId'] === navigation.id);
-    target?.setAttribute('tabindex', '-1');
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
-  }, [navigation, props.comments]);
+  const { section, navigation, setNavigation } = useCommentNavigation(props);
   const { audience, kind, parentId } = draft.intent;
   // `closed` is set when the server has said this reader may not comment. It
   // disables the control rather than merely reporting, so the same refusal is
@@ -321,6 +305,28 @@ function OwnedComments(props: CommentsProps): ReactElement {
       ) : null}
     </section>
   );
+}
+
+/** Jumping to activity keeps the composer draft and audience in place. */
+function useCommentNavigation(props: CommentsProps) {
+  const section = useRef<HTMLElement>(null);
+  const [navigation, setNavigation] = useState<NonNullable<CommentsProps['focusComment']> | null>(
+    null,
+  );
+  useEffect(() => {
+    const next = props.focusComment ?? null;
+    if (next !== null) setNavigation(next);
+  }, [props.focusComment]);
+  useEffect(() => {
+    if (navigation === null) return;
+    const target = [
+      ...(section.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []),
+    ].find((row) => row.dataset['commentId'] === navigation.id);
+    target?.setAttribute('tabindex', '-1');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [navigation, props.comments]);
+  return { section, navigation, setNavigation };
 }
 
 /**
