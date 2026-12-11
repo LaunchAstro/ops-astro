@@ -36,6 +36,17 @@ const tableFor = (owner: string): IntentTable => ({
   windows: new Map(),
 });
 
+/** Only edits to the same name or person's membership supersede an unanswered edit. */
+function targetsFor(name: ChatCommand, body: Body): readonly string[] {
+  const id = body['conversationId'];
+  if (typeof id !== 'string') return [];
+  if (name === 'chat.rename_group') return [JSON.stringify([name, id])];
+  if (name !== 'chat.change_members') return [];
+  const add = Array.isArray(body['add']) ? body['add'] : [];
+  const remove = Array.isArray(body['remove']) ? body['remove'] : [];
+  return [...add, ...remove].map((person) => JSON.stringify([name, id, person]));
+}
+
 /** A different action on the same target starts a new intent, even if an earlier answer was lost. */
 function intentFor(
   table: IntentTable,
@@ -51,10 +62,11 @@ function intentFor(
   const key =
     options?.operationId ?? JSON.stringify([name, body, options?.expectedRevision, window]);
   if (options?.operationId === undefined) {
-    const scope = JSON.stringify([name, body['conversationId']]);
-    const previous = table.latest.get(scope);
-    if (previous !== undefined && previous !== key) table.attempts.delete(previous);
-    table.latest.set(scope, key);
+    for (const target of targetsFor(name, body)) {
+      const previous = table.latest.get(target);
+      if (previous !== undefined && previous !== key) table.attempts.delete(previous);
+      table.latest.set(target, key);
+    }
   }
   const attempt = table.attempts.get(key) ?? {
     operationId: options?.operationId ?? client.newOperationId(),
