@@ -115,3 +115,27 @@ describe.skipIf(serverUrl === undefined)('MP-4-7 isolation under a live delegati
     expect(await held(picked.taskId)).toStrictEqual(before);
   });
 });
+
+describe.skipIf(serverUrl === undefined)('Rich descriptions under a live delegation', () => {
+  it('canonicalises a delegated agent description and refuses an unsafe or oversized replacement', async () => {
+    const { picked, otherId } = await scene('rich text decider');
+    const saved = await agentWrite(
+      picked.taskId,
+      { description: '__Agent text__\n' },
+      picked.credential,
+    );
+    expect(codeOf(saved)).toBe('not-a-refusal');
+    expect(detailOf(saved)).toMatchObject({ normalised: true });
+    expect((await held(picked.taskId)).description).toBe('**Agent text**');
+    const before = await held(picked.taskId);
+    for (const description of ['[bad](javascript:alert(1))', 'x'.repeat(50_001)]) {
+      // eslint-disable-next-line no-await-in-loop -- each refusal must leave the same task unchanged
+      const refused = await agentWrite(picked.taskId, { description }, picked.credential);
+      expect(codeOf(refused)).toBe('FIELD_VALUE_INVALID');
+    }
+    expect(await held(picked.taskId)).toStrictEqual(before);
+    const foreign = await agentWrite(otherId, { description: '__Foreign__' }, picked.credential);
+    expect(codeOf(foreign)).not.toBe('not-a-refusal');
+    expect(JSON.stringify(foreign)).not.toContain(CANARY);
+  });
+});
