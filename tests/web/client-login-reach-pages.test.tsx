@@ -4,6 +4,7 @@
 /* oxlint-disable max-lines-per-function -- the complete website save/submit journey stays together */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { useSignInWorld } from '../api/sign-in-world.ts';
@@ -12,6 +13,8 @@ import { clientOf, type Opened } from './client-login-lands-world.tsx';
 import { loginReach, pendingReference, valueOf } from './client-login-reach-world.tsx';
 import { WEBSITE_V1, websiteReadiness } from '../../packages/core-records/src/voice/index.ts';
 import { sampleAnswers } from '../records/website-onboarding-samples/answers.ts';
+import { referencesApi } from '../../apps/web/src/screens/brand-voice/references/api.ts';
+import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 
 useSignInWorld('clientreachpages');
 let page: Opened | undefined;
@@ -90,16 +93,16 @@ it.skipIf(serverUrl === undefined)(
     const answers = sampleAnswers(
       JSON.parse(
         readFileSync(
-          new URL(
+          join(
+            import.meta.dirname,
             '../../packages/core-records/src/voice/website-onboarding-v1.json',
-            import.meta.url,
           ),
           'utf8',
         ),
       ),
       JSON.parse(
         readFileSync(
-          new URL('../records/website-onboarding-samples/health.json', import.meta.url),
+          join(import.meta.dirname, '../records/website-onboarding-samples/health.json'),
           'utf8',
         ),
       ),
@@ -151,6 +154,42 @@ it.skipIf(serverUrl === undefined)(
         await login.operations.mutate('questionnaire.submit', { ...form, clientId }),
       ).toMatchObject({ refused: true });
     }
+  },
+  60_000,
+);
+
+it.skipIf(serverUrl === undefined).each(['alpha', 'bravo'] as const)(
+  'a client login cannot read or change a reference owned by another client in %s',
+  async (key) => {
+    const owner = await loginReach(key);
+    page = owner.page;
+    const upload = await pendingReference(owner);
+    valueOf(await owner.refs.complete(upload.referenceId, randomUUID()));
+    await page.view.unmount();
+    page = undefined;
+    sessionStorage.clear();
+    const other = await loginReach('alpha');
+    page = other.page;
+    const wrongClient = referencesApi(other.operations, owner.at.clientId);
+    const calls = MEDIA_STORE.calls.length;
+    const denied = await Promise.all([
+      wrongClient.list(),
+      wrongClient.start(upload.file, randomUUID()),
+      other.refs.signRead(upload.referenceId),
+      other.refs.parts(upload.referenceId),
+      other.refs.complete(upload.referenceId, randomUUID()),
+      other.refs.annotate(upload.referenceId, 'likes', 'Must not be saved', randomUUID()),
+      other.refs.remove(upload.referenceId, randomUUID()),
+    ]);
+    for (const answer of denied) {
+      expect(answer).toMatchObject({ refused: true });
+      expect(JSON.stringify(answer)).not.toContain(upload.file.originalName);
+    }
+    expect(MEDIA_STORE.calls).toHaveLength(calls);
+    expect(valueOf(await other.refs.list()).references).toEqual([]);
+    expect(valueOf(await owner.refs.list()).references).toEqual([
+      expect.objectContaining({ referenceId: upload.referenceId, status: 'ready', likes: '' }),
+    ]);
   },
   60_000,
 );

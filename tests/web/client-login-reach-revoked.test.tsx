@@ -5,10 +5,11 @@ import { afterEach, expect, it } from 'vitest';
 import { serverUrl } from '../acceptance/world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import { useSignInWorld, world } from '../api/sign-in-world.ts';
-import { holdClient } from '../records/brand-voice-submit-racers.ts';
+import { codeOf, holdClient, sendOwn } from '../records/brand-voice-submit-racers.ts';
 import { PASS_SCAN } from '../records/client-references-world.ts';
 import { gate, waitingOn } from '../support/lock-waits.ts';
-import { revoked, type Opened } from './client-login-lands-world.tsx';
+import { revoked, type Opened, type Seated } from './client-login-lands-world.tsx';
+import type { Member } from '../commands/fixture.ts';
 import { loginReach, pendingReference, valueOf } from './client-login-reach-world.tsx';
 import { until } from './sign-in-page-world.tsx';
 
@@ -21,6 +22,17 @@ afterEach(async () => {
 });
 const test = it.skipIf(serverUrl === undefined);
 const ended = { refused: true, code: 'AUTH_ACCESS_ENDED' };
+
+async function revokeOwn(at: Seated): Promise<string> {
+  const owner = (at.key === 'alpha' ? world.ada : world.bea) as unknown as Member;
+  return codeOf(
+    await sendOwn(world.db.appUrl, at.business, owner, {
+      command: 'client_login.revoke',
+      operationId: randomUUID(),
+      clientId: at.clientId,
+    }),
+  );
+}
 
 test('ending the login during upload refuses completion, replay and URL renewal, and ends the page session', async () => {
   const login = await loginReach('alpha');
@@ -58,7 +70,7 @@ test('revoke owns the access lock first: completion cannot seal or replay after 
   page = login.page;
   const upload = await pendingReference(login);
   const hold = await holdClient(world.db.appUrl, login.at.business, login.at.clientId);
-  const ending = revoked(login.at);
+  const ending = revokeOwn(login.at);
   let completion: ReturnType<typeof login.refs.complete> | undefined;
   const operationId = randomUUID();
   const calls = MEDIA_STORE.calls.length;
@@ -71,7 +83,8 @@ test('revoke owns the access lock first: completion cannot seal or replay after 
     await Promise.allSettled([ending, completion]);
   }
   expect(await ending).toBe('applied');
-  expect(await completion).toMatchObject(ended);
+  // The request resolved its login before waiting; its post-lock authority check sees no grant.
+  expect(await completion).toMatchObject({ refused: true, code: 'SCOPE_NOT_GRANTED' });
   expect(await login.refs.complete(upload.referenceId, operationId)).toMatchObject(ended);
   expect(MEDIA_STORE.calls).toHaveLength(calls);
 });
@@ -99,7 +112,7 @@ test('completion owns the access lock first: it finishes before revoke, then can
         throw new Error(`Completion answered before scanning: ${JSON.stringify(result)}`);
       }),
     ]);
-    ending = revoked(login.at);
+    ending = revokeOwn(login.at);
     await waitingOn(world.db.admin, 'advisory', 'pg_advisory_xact_lock');
   } finally {
     resume.release();

@@ -3,8 +3,9 @@ import { declare, read } from './surface-builders.ts';
 import type { CommandDeclaration } from './surface-declaration.ts';
 
 export const REFERENCE_SURFACE: readonly CommandDeclaration[] = [
-  read('reference.list', 'questionnaire', { agent: 'delegated' }),
-  read('reference.sign_read', 'questionnaire'),
+  // The read handlers check the requested client and uploader after the standing check.
+  read('reference.list', 'questionnaire', { agent: 'delegated', authority: [] }),
+  read('reference.sign_read', 'questionnaire', { authority: [] }),
   declare('reference.remove', 'manage', {
     collection: 'questionnaire',
     targetsExistingRecord: false,

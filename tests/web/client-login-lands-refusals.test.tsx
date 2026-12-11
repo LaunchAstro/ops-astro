@@ -92,6 +92,9 @@ async function walk(
     const screen = Object.entries(OWN_PAGES).find(([path]) => address === filled(path, own))?.[1];
     if (screen !== undefined) {
       await until(() => page.view.find(`[data-screen="${screen}"]`) !== null, 'its own opens');
+      if (screen === 'brand-voice') {
+        await until(() => page.view.find('[data-ai-permission]') !== null, 'its permission loads');
+      }
       expect(page.view.find('[data-outcome="denied"]'), address).toBeNull();
       continue;
     }
@@ -122,6 +125,7 @@ describe.skipIf(serverUrl === undefined)('a client login is refused everywhere e
     await signedInAs(opened, cal);
     const page = opened;
     await until(() => page.view.find('[data-screen="brand-voice"]') !== null, 'it lands');
+    await until(() => page.view.find('[data-ai-permission]') !== null, 'its permission loads');
     await walk(page, first, own.clientId, [sibling, theirs.clientId]);
     await page.view.unmount();
     window.sessionStorage.clear();
@@ -131,6 +135,7 @@ describe.skipIf(serverUrl === undefined)('a client login is refused everywhere e
     await signedInAs(opened, ben);
     const next = opened;
     await until(() => next.view.find('[data-screen="brand-voice"]') !== null, 'it lands');
+    await until(() => next.view.find('[data-ai-permission]') !== null, 'its permission loads');
     await walk(next, second, theirs.clientId, [own.clientId, sibling]);
   }, 240_000);
 });

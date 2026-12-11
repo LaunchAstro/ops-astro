@@ -21,7 +21,8 @@ export async function loginReach(key: 'alpha' | 'bravo', scanner: MediaScanner =
     );
   const page = await openApp({ ...using, fetch });
   await signedInAs(page, who);
-  await until(() => page.view.find('[data-screen="brand-voice"]') !== null, 'client welcome');
+  await until(() => page.view.find('[data-voice-mode="answer"]') !== null, 'client welcome');
+  await until(() => page.view.find('[data-ai-permission]') !== null, 'client permission loaded');
   expect(page.sessions.session?.portal?.client?.id).toBe(at.clientId);
   const sessionId = page.sessions.session?.sessionId;
   if (sessionId === undefined) throw new Error('The client login did not establish a session.');
