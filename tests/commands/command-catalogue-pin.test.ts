@@ -813,6 +813,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'chat.start_group',
   'client.archive',
   'client.bind_site',
+  'client.board',
   'client.create',
   'client.import',
   'client.list',

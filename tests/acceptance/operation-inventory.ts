@@ -36,6 +36,7 @@ export const PINNED_OPERATIONS = {
   'chat.start_group': 'identifier',
   'client.archive': 'identifier',
   'client.bind_site': 'identifier',
+  'client.board': 'target-free',
   'client.create': 'target-free',
   'client.import': 'target-free',
   'client.list': 'target-free',

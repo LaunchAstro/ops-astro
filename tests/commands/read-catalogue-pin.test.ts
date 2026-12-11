@@ -8,12 +8,10 @@
 // subject and authority mode pinned beside them. The refusal order is pinned by
 // `tests/acceptance/identifier-timing` and `identifier-negatives`. This suite moves the database
 // counter by zero, so it is a unit suite and must not be named in `tests/db/named-suites.json`.
-
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
 import { READ_CATALOGUE, type ReadName } from '../../packages/core-commands/src/reads/catalogue.ts';
 import { PINNED_OUTSIDER_NOT_FOUND, PINNED_SHAPE } from './read-catalogue-shape.ts';
-
 const rows = Object.entries(READ_CATALOGUE) as [ReadName, (typeof READ_CATALOGUE)[ReadName]][];
 const READ_IDENTIFIERS = Object.fromEntries(rows.map(([name, row]) => [name, row.identifiers]));
 const OUTSIDER_NOT_FOUND = rows.filter(([, row]) => row.outsiderNotFound).map(([name]) => name);
@@ -25,6 +23,7 @@ const PINNED_IDENTIFIERS = {
   'automation.registry': [],
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
+  'client.board': [],
   'client.list': [],
   'client_login.get': ['clientId'],
   'client_tag.list': [],
@@ -224,6 +223,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'access.read': BODIES.map(() => null),
   'operations.read': BODIES.map(() => null),
   'privacy.draft_breach_notices': BODIES.map(() => INCIDENT_ID),
+  'client.board': BODIES.map(() => null),
   'client.list': BODIES.map(() => null),
   // #2642, #2715: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),

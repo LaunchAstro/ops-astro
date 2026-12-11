@@ -10,7 +10,6 @@
 
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Gallery } from '@launchastro/ui';
-import { clientNamedIn } from './client-address.ts';
 import { type AuthenticatedRouteId, type ParamsOf, type RouteMatch } from './routes.ts';
 import type { PanelId } from './panels.ts';
 export { drawOpenScreen, type OpenContext } from './open-screens.tsx';
@@ -22,7 +21,7 @@ import { WebsiteScreen } from './screens/website-onboarding/WebsiteScreen.tsx';
 import { ConnectionsScreen } from './screens/Connections.tsx';
 import { ConversationScreen } from './screens/Conversation.tsx';
 import { AccessScreen } from './screens/Access.tsx';
-import { ClientsScreen } from './screens/Clients.tsx';
+import { ClientsRoute } from './screens/clients/ClientsRoute.tsx';
 import { InboxScreen } from './screens/Inbox.tsx';
 import { MapsScreen } from './screens/Maps.tsx';
 import { DocsScreen } from './screens/Docs.tsx';
@@ -148,13 +147,7 @@ export const SCREENS: {
       {...(context.taskPanel === undefined ? {} : { taskPanel: context.taskPanel })}
     />
   ),
-  'agency:clients': (context) => (
-    <ClientsScreen
-      client={context.client}
-      grantKey={context.grantKey}
-      at={clientNamedIn(context.address)}
-    />
-  ),
+  'agency:clients': (context) => <ClientsRoute {...context} />,
   'agency:team': (context) => (
     <TeamScreen
       client={context.client}

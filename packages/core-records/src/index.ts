@@ -6,7 +6,6 @@
 //
 // Two names are renamed here because two modules use them for different things: `Refusal` is the
 // authority check's, and the identity layer's is `IdentityRefusal`.
-
 export * from './authority/agent-credential-surface.ts';
 export { readEnvFile } from './env-file.ts';
 export {
@@ -63,6 +62,7 @@ export {
   type AccessGrant,
 } from './authority/access.ts';
 export * from './clients/clients.ts';
+export { clientBoard } from './clients/client-board.ts';
 export * from './clients/client-record.ts';
 export * from './clients/client-record-read.ts';
 export * from './clients/client-fields.ts';
