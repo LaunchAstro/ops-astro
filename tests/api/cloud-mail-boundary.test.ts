@@ -3,7 +3,7 @@ import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { createCloudMailHandler } from '../../apps/mail/handler.ts';
 import { cloudResend } from '../../apps/mail/resend.ts';
-import { cloudMailSettings } from '../../apps/mail/cloud-settings.ts';
+import { addressOnDomain, cloudMailSettings } from '../../apps/mail/cloud-settings.ts';
 
 const trigger = randomBytes(32).toString('base64url');
 const signing = randomBytes(32);
@@ -152,5 +152,26 @@ it('lost, malformed and oversized answers remain uncertain; secrets never enter 
 it('the cloud configuration refuses old product domains before opening any connection', () => {
   expect(() => cloudMailSettings({ MAIL_APP_ORIGIN: 'https://old.example.test' })).toThrow(
     'MAIL_APP_ORIGIN is not approved',
+  );
+});
+
+it.each([
+  'exampleXtest',
+  'send.example.test',
+  'example.test.invalid',
+  '.example.test',
+  'example.tes',
+])('the address check compares the full domain literally against %s', (domain) => {
+  expect(addressOnDomain('MAIL_FROM', 'fixture@example.test', 'example.test')).toBe(
+    'fixture@example.test',
+  );
+  expect(() => addressOnDomain('MAIL_FROM', 'fixture@example.test', domain)).toThrow(
+    'approved Agency domain',
+  );
+  expect(() => addressOnDomain('MAIL_FROM', 'example.test', 'example.test')).toThrow(
+    'approved Agency domain',
+  );
+  expect(() => addressOnDomain('MAIL_FROM', '@example.test', 'example.test')).toThrow(
+    'approved Agency domain',
   );
 });
