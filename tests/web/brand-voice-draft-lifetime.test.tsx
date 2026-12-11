@@ -6,11 +6,16 @@ import { act } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { draftStore } from '../../apps/web/src/screens/brand-voice/drafts.ts';
+import { websiteDrafts } from '../../apps/web/src/screens/website-onboarding/drafts.ts';
+import {
+  matchingSources,
+  websiteSources,
+} from '../../apps/web/src/screens/website-onboarding/accepted-sources.ts';
 import {
   useVoiceSaves,
   type VoiceSaves,
 } from '../../apps/web/src/screens/brand-voice/use-voice-saves.ts';
-import { SessionStore, voiceDraftKey } from '../../apps/web/src/session/token.ts';
+import { SessionStore, grantKeyOf, voiceDraftKey } from '../../apps/web/src/session/token.ts';
 import { mount } from '../surfaces/mount.tsx';
 
 const value = (main: string) => ({ main, followup: '', note: '' });
@@ -186,4 +191,44 @@ describe('questionnaire draft lifetime', () => {
     expect(draftStore(sessionStorage, 'alpha').of('client-b')).toEqual({});
     expect(draftStore(sessionStorage, 'bravo').of('client-a')).toEqual({});
   });
+
+  it.each(['put', 'drop'] as const)(
+    'a brand-voice %s preserves website retry data and accepted sources',
+    (change) => {
+      const sessions = new SessionStore(sessionStorage);
+      sessions.set({ portal: null, businessKey: 'alpha', email: 'first@example.test' });
+      const owner = grantKeyOf(sessions.session);
+      const voice = draftStore(sessionStorage, 'alpha');
+      voice.put('client-a', 'name', value('Before'));
+      const website = () => websiteDrafts(sessionStorage, 'alpha', owner, 'client-a', 'v1');
+      const sources = () => websiteSources(sessionStorage, 'alpha', owner, 'client-a', 'v1');
+      const pending = { answer: value('Unsent website answer'), operationId: 'op-12345678' };
+      website().write(new Map([['q1', pending]]));
+      sources().change('q2', value('Accepted answer'), ['brand_voice']);
+      const key = voiceDraftKey('alpha');
+      const held = JSON.parse(sessionStorage.getItem(key)!);
+      sessionStorage.setItem(
+        key,
+        JSON.stringify({
+          ...held,
+          'legacy-client': { name: value('Unstamped private draft') },
+          'another-screen/draft': { text: 'Keep this too' },
+        }),
+      );
+
+      if (change === 'put') voice.put('client-a', 'name', value('Newest'));
+      else voice.drop('client-a', 'name');
+
+      expect(website().read()).toEqual(new Map([['q1', pending]]));
+      expect(matchingSources(sources().read(), { q2: value('Accepted answer') })).toEqual({
+        q2: ['brand_voice'],
+      });
+      expect(draftStore(sessionStorage, 'alpha').of('client-a')).toEqual(
+        change === 'put' ? { name: value('Newest') } : {},
+      );
+      const stored = JSON.parse(sessionStorage.getItem(key)!);
+      expect(stored['legacy-client']).toBeUndefined();
+      expect(stored['another-screen/draft']).toEqual({ text: 'Keep this too' });
+    },
+  );
 });
