@@ -13,6 +13,7 @@ export type ChatName = Extract<
   | 'chat.send_direct'
   | 'chat.messages'
   | 'chat.mark_read'
+  | 'chat.join'
   | 'chat.start_group'
   | 'chat.send_group'
   | 'chat.rename_group'
@@ -24,6 +25,7 @@ const CHAT_NAMES: ReadonlySet<string> = new Set<ChatName>([
   'chat.send_direct',
   'chat.messages',
   'chat.mark_read',
+  'chat.join',
   'chat.start_group',
   'chat.send_group',
   'chat.rename_group',
@@ -39,6 +41,14 @@ const conversationOf = (body: Readonly<Record<string, unknown>>): string =>
 
 /** A group the admin starts with two new members of the business. */
 async function groupBody(name: ChatName, context: BodyContext): Promise<Prepared> {
+  if (name === 'chat.join') {
+    const started = await context.asPerson('chat.start_group', {
+      name: 'matrix-open',
+      members: [],
+      open: true,
+    });
+    return { body: { conversationId: conversationOf(started.body) } };
+  }
   const { freshMember } = context;
   if (freshMember === undefined) return { exception: 'no member maker here' };
   const members = [await freshMember(), await freshMember()];

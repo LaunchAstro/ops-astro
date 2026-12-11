@@ -97,8 +97,13 @@ export type TeamConversation = DirectThread | GroupThread;
  * command. `read` moves only the reader's own marker.
  */
 export type GroupAction =
-  | { readonly do: 'start'; readonly name: string; readonly members: readonly string[] }
-  | { readonly do: 'rename'; readonly id: string; readonly name: string }
+  | {
+      readonly do: 'start';
+      readonly name: string;
+      readonly members: readonly string[];
+      readonly open?: boolean;
+    }
+  | { readonly do: 'rename'; readonly id: string; readonly name?: string; readonly about?: string }
   | {
       readonly do: 'members';
       readonly id: string;
