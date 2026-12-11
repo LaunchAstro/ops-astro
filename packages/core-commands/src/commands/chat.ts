@@ -139,23 +139,25 @@ export async function writeMessage(
     body: words,
     source: context.entryPoint,
   });
-  // The item is about the conversation (its members alone are shown it), raised as the message
-  // is posted, under the lock, so a member who reads the message is shown its mention too.
-  const posted = await tx.query<{ readonly at: string }>(
-    'select ts_1::text as at from public.records where business_id = $1 and id = $2',
-    [tx.businessId, commentId],
+  await mentionMessage(
+    tx,
+    { taskId: conversationId, commentId, authorActorId, audience },
+    mentioned,
   );
-  const postedAt = posted[0]?.at;
-  const about = {
-    taskId: conversationId,
-    commentId,
-    authorActorId,
-    audience,
-    postedAt,
-  };
-  await raiseMentions(tx, about, mentioned);
   await moveReadMarker(tx, conversationId, context.session.personId, 'now');
   return applied(conversationId, null, { conversationId, commentId });
+}
+
+async function mentionMessage(
+  tx: TenantQuery,
+  about: Omit<Parameters<typeof raiseMentions>[1], 'postedAt'>,
+  named: Parameters<typeof raiseMentions>[2],
+): Promise<void> {
+  const posted = await tx.query<{ readonly at: string }>(
+    'select ts_1::text as at from public.records where business_id = $1 and id = $2',
+    [tx.businessId, about.commentId],
+  );
+  await raiseMentions(tx, { ...about, postedAt: posted[0]?.at }, named);
 }
 
 async function parentAllowed(
