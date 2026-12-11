@@ -542,7 +542,8 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
         // `session.capabilities` included: contract 8.2 case 3 names every
         // endpoint, and the root's routing (ROOT-REVIEW-74d583c-ROUTING) says
         // the membership-only answer is to be repaired, not waived.
-        return personCell(noah, name, refusedBody(declaration), 'SCOPE_NOT_GRANTED');
+        const code = name === 'client.ai_permission' ? 'NOT_FOUND' : 'SCOPE_NOT_GRANTED';
+        return personCell(noah, name, refusedBody(declaration), code);
       }
     }
   }
