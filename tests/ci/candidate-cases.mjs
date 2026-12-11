@@ -336,6 +336,45 @@ test('receipt refuses an annotated tag before running scans or writing a receipt
     assert.equal(existsSync(output), false);
   }));
 
+function checkPythonPicture(candidate, data, allowed) {
+  fixture(({ dir, repo, git }) => {
+    mkdirSync(join(repo, candidate, '..'), { recursive: true });
+    writeFileSync(join(repo, candidate), data);
+    git('add', '.');
+    const result = spawnSync('python3', [join(source, 'scripts/gate/sweep.py'), '--staged'], {
+      env: { ...process.env, HUB_GATE_REPO: repo },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, allowed ? 0 : 1, result.stdout + result.stderr);
+    git(
+      '-c',
+      'core.hooksPath=/dev/null',
+      '-c',
+      'commit.gpgsign=false',
+      ...author,
+      'commit',
+      '-qm',
+      'chore: disposable picture fixture',
+    );
+    const terms = join(dir, 'terms.txt');
+    writeFileSync(terms, 'synthetic private organisation\n');
+    const literal = spawnSync(
+      'python3',
+      [join(source, 'scripts/gate/sweep.py'), '--literal', 'HEAD'],
+      {
+        env: {
+          ...process.env,
+          HUB_GATE_REPO: repo,
+          HUB_GATE_TERMS: terms,
+          HUB_GATE_LITERAL_HISTORY_RECEIPT: '',
+        },
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(literal.status, allowed ? 0 : 1, literal.stdout + literal.stderr);
+  });
+}
+
 // Public demo pictures are reviewed bytes, never a blanket image or filename exception.
 test('only the three approved website pictures pass both content guards at their exact paths', () => {
   const styles = ['bold-energetic', 'earthy-natural', 'premium-refined'];
@@ -357,42 +396,7 @@ test('only the three approved website pictures pass both content guards at their
         allowed,
         candidate,
       );
-      fixture(({ dir, repo, git }) => {
-        mkdirSync(join(repo, candidate, '..'), { recursive: true });
-        writeFileSync(join(repo, candidate), data);
-        git('add', '.');
-        const result = spawnSync('python3', [join(source, 'scripts/gate/sweep.py'), '--staged'], {
-          env: { ...process.env, HUB_GATE_REPO: repo },
-          encoding: 'utf8',
-        });
-        assert.equal(result.status, allowed ? 0 : 1, result.stdout + result.stderr);
-        git(
-          '-c',
-          'core.hooksPath=/dev/null',
-          '-c',
-          'commit.gpgsign=false',
-          ...author,
-          'commit',
-          '-qm',
-          'chore: disposable picture fixture',
-        );
-        const terms = join(dir, 'terms.txt');
-        writeFileSync(terms, 'synthetic private organisation\n');
-        const literal = spawnSync(
-          'python3',
-          [join(source, 'scripts/gate/sweep.py'), '--literal', 'HEAD'],
-          {
-            env: {
-              ...process.env,
-              HUB_GATE_REPO: repo,
-              HUB_GATE_TERMS: terms,
-              HUB_GATE_LITERAL_HISTORY_RECEIPT: '',
-            },
-            encoding: 'utf8',
-          },
-        );
-        assert.equal(literal.status, allowed ? 0 : 1, literal.stdout + literal.stderr);
-      });
+      checkPythonPicture(candidate, data, allowed);
     }
   }
 });
