@@ -82,9 +82,14 @@ const serializer = new MarkdownSerializer(
   { hardBreakNodeName: 'hardBreak', escapeExtraCharacters: /(?<!\\)[+|#]/gu },
 );
 
+/** Unsaved host custody must retain typed text even when a later save refuses its size. */
+export function serialiseEditorDraft(doc: Node): string {
+  return serializer.serialize(doc, { tightLists: true });
+}
+
 export function serialiseEditorMarkdown(
   doc: Node,
   surface: RichTextSurface,
 ): ReturnType<typeof canonicaliseRichText> {
-  return canonicaliseRichText(serializer.serialize(doc, { tightLists: true }), surface);
+  return canonicaliseRichText(serialiseEditorDraft(doc), surface);
 }

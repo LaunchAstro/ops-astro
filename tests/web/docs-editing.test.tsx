@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
+/* eslint-disable require-await -- React act flushes effects through its async form. */
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Docs piece 4b (#2515, round DECISIONS 129): Edit, New, Rename and Move on the Docs screen.
-// Edit opens the page's Markdown in a plain textarea with the rendered preview beside it; Save
+// Edit opens the shared rich text editor; Save
 // sends docs.update_page with the version the page was opened at, and a page that moved on is
 // the plain "This page changed since you opened it" with the draft kept. One operation id per
 // intent, reused on a retry; a business switch drops the draft. The controls show only with
 // docs:write; the server still asks it on every write.
 
 import { afterEach, expect, it, vi } from 'vitest';
+import { act } from 'react';
 import { typeDocs, docsText } from './docs-editor.tsx';
 import { open, json, settle } from './mp-2-1-support.tsx';
 import { mount } from '../surfaces/mount.tsx';
@@ -61,6 +63,7 @@ function docsFetch(
     Record<string, (body: Record<string, unknown>) => Response | Promise<Response>>
   > = {},
 ) {
+  let document = PAGE.document;
   return async (input: unknown, init?: RequestInit) => {
     const path = String(input instanceof Request ? input.url : input);
     const match = /\/([a-z_]+)\/([a-z_]+)$/u.exec(path);
@@ -69,10 +72,16 @@ function docsFetch(
     sent.push({ name, body });
     if (name === 'session.capabilities') return json(capabilities(actions));
     if (name === 'docs.tree') return json(TREE);
-    if (name === 'docs.page') return json(PAGE);
+    if (name === 'docs.page') return json({ ok: true, document });
     const write = writes[name];
     if (write !== undefined) return await write(body);
-    return json({ ok: true, detail: { folderId: 'f-new', pageId: 'p-new', version: 3 } });
+    if (name === 'docs.update_page' && typeof body['body'] === 'string') {
+      document = { ...document, body: body['body'], version: document.version + 1 };
+    }
+    return json({
+      ok: true,
+      detail: { folderId: 'f-new', pageId: 'p-new', version: document.version },
+    });
   };
 }
 
@@ -126,6 +135,17 @@ it('Edit opens the shared editor and Save round-trips headings and formatted Mar
   });
   expect(page.view.find('[contenteditable]')).toBeNull();
   expect(writesOf(sent, 'docs.page').length).toBeGreaterThan(1);
+  expect(page.view.find('article .rich-text-view strong')?.textContent).toBe('Clear');
+  expect(
+    page.view
+      .all('article .rich-text-view h2, article .rich-text-view h3, article .rich-text-view h4')
+      .map((heading) => heading.textContent),
+  ).toEqual(['Welcome', 'Brand voice', 'Tone']);
+  await page.view.click('[data-docs-act="edit"]');
+  await expect.poll(() => page.view.find('[contenteditable]')).not.toBeNull();
+  await page.view.click('[data-docs-act="save"]');
+  await settle();
+  expect(writesOf(sent, 'docs.update_page')[1]?.body).toMatchObject({ expectedVersion: 3, body });
 });
 
 it('Cancel closes the editor and sends nothing', async () => {
@@ -269,4 +289,24 @@ it('a refused act shows the server’s words and keeps what was typed', async ()
   expect((page.view.find('input[data-docs-field="name"]') as HTMLInputElement | null)?.value).toBe(
     'Handbook',
   );
+});
+
+it('leaving the document does not save, and Control Enter saves through the shared editor', async () => {
+  const sent: Sent[] = [];
+  const page = await openPage(sent, ['read', 'write']);
+  await page.view.click('[data-docs-act="edit"]');
+  await typeDocs(page.view, 'Draft words');
+  await act(async () => {
+    page.view
+      .find('[contenteditable]')
+      ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+  expect(writesOf(sent, 'docs.update_page')).toHaveLength(0);
+  await act(async () => {
+    page.view
+      .find('[contenteditable]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+  });
+  await settle();
+  expect(writesOf(sent, 'docs.update_page')[0]?.body['body']).toBe('Draft words');
 });

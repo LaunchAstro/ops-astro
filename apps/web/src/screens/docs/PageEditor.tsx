@@ -1,47 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// Editing one Docs page (#2515, piece 4b; round DECISIONS 129): its Markdown in a plain
-// textarea, the rendered preview beside it (the task brief's renderer: nothing the text says
-// becomes markup), Save and Cancel. Save sends docs.update_page with the version the page was
-// opened at; a page that moved on in between is refused, shown as "changed since you opened
-// it", and the draft stays so nothing typed is lost and nothing is overwritten.
-//
-// The draft lives with the screen (`Draft`, held by `Docs.tsx`), not in this editor: a routine
-// re-read redraws the page and this editor with it, and the words come back as they were
-// (S2527-1). A save closes the editor only when nothing was typed while it was in flight; words
-// typed meanwhile stay, and the next save starts from the version that save made (S2527-2).
+// Docs owns draft custody and versioned writes; the shared editor owns formatting.
 
-import { useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
-import { Markdown } from '../task/Markdown.tsx';
+import { useRef, useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
+import { RichTextEditorLazy } from '@launchastro/ui';
+import { canonicaliseRichText } from '../../../../../packages/core-wire/src/index.ts';
 import type { DocsSend } from './docs-write.ts';
-
-/** The draft and its preview, side by side on a desktop. */
-function DraftAndPreview(props: {
-  readonly pageId: string;
-  readonly draft: string;
-  readonly onType: (draft: string) => void;
-}): ReactElement {
-  const { pageId, draft } = props;
-  return (
-    <div className="docs__edit">
-      <div className="field">
-        <label className="tf__k" htmlFor={`docs-draft-${pageId}`}>
-          Markdown
-        </label>
-        <textarea
-          id={`docs-draft-${pageId}`}
-          className="input docs__draft"
-          data-docs-draft=""
-          value={draft}
-          onChange={(event) => props.onType(event.target.value)}
-        />
-      </div>
-      <div className="card" data-docs-preview="" aria-label="Preview">
-        <Markdown source={draft} />
-      </div>
-    </div>
-  );
-}
 
 /** The server's words for the last refused press, Save and Cancel. */
 export function SendRow(props: {
@@ -103,22 +66,35 @@ function afterSave(current: Draft | null, sent: Draft, version: unknown): Draft 
   return typeof version === 'number' ? { ...current, version, words: null } : current;
 }
 
-export function PageEditor(props: {
+interface PageEditorProps {
   readonly draft: Draft;
   readonly set: Drafting['set'];
   readonly send: DocsSend;
   readonly onSaved: () => void;
-}): ReactElement {
+}
+
+function usePageSave(props: PageEditorProps) {
   const { draft, set, send } = props;
   const { pageId } = draft;
   const [busy, setBusy] = useState(false);
-  const save = async () => {
+  const pending = useRef(false);
+  const save = async (text: string = draft.text): Promise<string | undefined> => {
+    if (pending.current) return undefined;
+    const checked = canonicaliseRichText(text, 'docs_page');
+    if (!checked.ok) {
+      set((current) =>
+        current?.opened === draft.opened ? { ...current, words: checked.reason } : current,
+      );
+      return checked.reason;
+    }
+    pending.current = true;
     setBusy(true);
     const answer = await send(`save:${pageId}`, 'docs.update_page', {
       pageId,
       expectedVersion: draft.version,
-      body: draft.text,
+      body: checked.markdown,
     });
+    pending.current = false;
     setBusy(false);
     if (answer.kind === 'done') {
       set((current) => afterSave(current, draft, answer.detail['version']));
@@ -127,14 +103,32 @@ export function PageEditor(props: {
     if (answer.kind === 'refused') {
       const { words } = answer;
       set((current) => (current?.opened === draft.opened ? { ...current, words } : current));
+      return words;
     }
+    return undefined;
   };
+  return { busy, save };
+}
+
+export function PageEditor(props: PageEditorProps): ReactElement {
+  const { draft, set } = props;
+  const { busy, save } = usePageSave(props);
   return (
     <div className="stack" data-docs-editor="">
-      <DraftAndPreview
-        pageId={pageId}
-        draft={draft.text}
-        onType={(text) => set((current) => (current === null ? null : { ...current, text }))}
+      <RichTextEditorLazy
+        key={draft.opened}
+        value={draft.text}
+        surface="docs_page"
+        ariaLabel="Document"
+        saveOnBlur={false}
+        onChange={(text) =>
+          set((current) => (current?.opened === draft.opened ? { ...current, text } : current))
+        }
+        onSave={async (text) => {
+          const words = await save(text);
+          if (words !== undefined) throw new Error(words);
+        }}
+        onCancel={() => set(null)}
       />
       <SendRow
         words={draft.words}
