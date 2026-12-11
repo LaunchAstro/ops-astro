@@ -80,12 +80,27 @@ begin
         perform public.ops_live_emit('live:' || business::text || ':services', 'changed');
       end if;
       perform public.live_client_read_record(business, (row_data ->> 'id')::uuid);
+    elsif tg_table_name in ('field_defs', 'record_types') then
+      subject := (row_data ->> case when tg_table_name = 'record_types' then 'id' else 'record_type_id' end)::uuid;
+      for subject in select r.id from public.records r
+        join public.record_types t on t.business_id = r.business_id and t.id = r.record_type_id
+        where r.business_id = business and r.record_type_id = subject
+          and t.key in ('client','person','service','client_tag','brand_voice','website_onboarding')
+      loop
+        perform public.live_client_read_record(business, subject);
+      end loop;
     elsif tg_table_name = 'people' then
       for subject in select i.client_id from public.invitations i
         where i.business_id = business and i.person_id = (row_data ->> 'id')::uuid
           and i.client_id is not null
       loop
         perform public.ops_live_emit('live:' || business::text || ':client-login:' || subject::text, 'changed');
+      end loop;
+      for subject in select distinct f.record_id from public.record_field_changes f
+        join public.actors a on a.business_id = f.business_id and a.id = f.actor_id
+        where f.business_id = business and a.person_id = (row_data ->> 'id')::uuid
+      loop
+        perform public.live_client_read_record(business, subject);
       end loop;
     else
       subject := (row_data ->> case when tg_table_name = 'clients' then 'id' else 'record_id' end)::uuid;
@@ -113,6 +128,10 @@ for each row execute function public.live_client_read_emit();
 create trigger live_questionnaire_submissions after insert or update or delete on public.questionnaire_submissions
 for each row execute function public.live_client_read_emit();
 create trigger live_questionnaire_consents after insert or update or delete on public.client_voice_consents
+for each row execute function public.live_client_read_emit();
+create trigger live_client_layout_fields after insert or update or delete on public.field_defs
+for each row execute function public.live_client_read_emit();
+create trigger live_client_layout_types after insert or update or delete on public.record_types
 for each row execute function public.live_client_read_emit();
 create trigger live_client_login_name after update on public.people
 for each row execute function public.live_client_read_emit();
