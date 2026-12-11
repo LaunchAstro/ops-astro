@@ -122,7 +122,7 @@ test('a pending file and a failed scan cannot produce a signed download', async 
   }
 });
 
-test('removal deletes bytes before the row, invalidates a signed link and replays safely', async () => {
+test('removal deletes bytes and the row, invalidates a signed link and replays safely', async () => {
   const file = await ready();
   const signed = await sign(file.referenceId);
   const operationId = randomUUID();
@@ -147,7 +147,10 @@ test('an object removal failure keeps the row and a later retry removes it', asy
     const answer = await remove(file.referenceId, harness.world.ada.token);
     expect(answer.code).toBe('STORE_REFUSED');
     expect(answer.text).not.toContain('PRIVATE_STORE_CANARY');
-    expect(await rows(file.clientId)).toHaveLength(1);
+    expect(answer.text).toContain('Removal could not be confirmed.');
+    expect(await rows(file.clientId)).toMatchObject([
+      { referenceId: file.referenceId, status: 'pending' },
+    ]);
   } finally {
     spy.mockRestore();
   }

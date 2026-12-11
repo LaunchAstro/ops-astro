@@ -66,7 +66,10 @@ const REFERENCE_LIST: ReferenceAgentRow = {
       allClients: false,
       clients: [clientId],
     });
-    return applied(null, null, { clientId, references });
+    return applied(null, null, {
+      clientId,
+      references: references.filter((reference) => reference.status === 'ready'),
+    });
   }, 'party'),
 };
 

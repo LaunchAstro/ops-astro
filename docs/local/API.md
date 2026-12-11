@@ -5221,10 +5221,14 @@ with detail `{ referenceId, clientId, removed: true }`. An outside login may rem
 upload under `questionnaire:write`; a teammate needs `questionnaire:manage`.
 Removal waits for note saves and signing reads, removes the stored object, then
 deletes the row. An unfinished multipart upload is aborted first. A storage
-failure returns `STORE_REFUSED` and keeps the row for retry. Archived clients
-cannot have references removed.
+failure returns `STORE_REFUSED` and keeps the row as pending for removal retry,
+with no scan evidence. The uploader can still see that pending row; downloads
+and handoff attachments exclude it. A previously ready file loses its upload
+completion handle, so completion cannot make an uncertain deletion ready again.
+The refusal does not claim the bytes survived. Archived clients cannot have
+references removed.
 
-A delegated agent can list files and notes only while the client allows its trusted
+A delegated agent can list ready files and notes only while the client allows its trusted
 server-bound provider. The reader holds that permission until its transaction ends;
 withdrawal waits for an in-flight read, and a later read or replay is refused.
 A missing provider binding fails closed pending #2954. A request cannot choose
