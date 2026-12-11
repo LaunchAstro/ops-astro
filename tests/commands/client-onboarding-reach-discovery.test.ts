@@ -40,6 +40,7 @@ it('discovery for the two party-scoped questionnaire grants lists the exact clie
     (row) => row.kind !== 'read' && available.includes(row.name),
   );
   expect(writes.map((row) => row.name).toSorted()).toEqual([...CLIENT_WRITES].toSorted());
+  expect(available).toContain('questionnaire.get');
   expect(available.filter((name) => name.startsWith('reference.')).toSorted()).toEqual([
     'reference.annotate',
     'reference.list',
@@ -50,4 +51,15 @@ it('discovery for the two party-scoped questionnaire grants lists the exact clie
     'reference.upload_start',
   ]);
   expect(available).not.toContain('voice_review.create');
+});
+
+it('does not offer onboarding reads when the person holds no live grant', () => {
+  const available = reachableBy(buildCatalogue([]), {
+    kind: 'person',
+    member: false,
+    grants: [],
+  }).map((row) => row.command);
+  expect(available).not.toContain('questionnaire.get');
+  expect(available).not.toContain('reference.list');
+  expect(available).not.toContain('reference.sign_read');
 });
