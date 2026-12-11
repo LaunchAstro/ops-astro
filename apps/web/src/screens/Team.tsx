@@ -12,7 +12,7 @@
 // they first answer, so it opens on the first unread (R36). A teammate's name
 // as the door to their work waits on a view of a person's work: plain for now.
 
-import { useState, type ReactElement } from 'react';
+import { useCallback, useState, type ReactElement } from 'react';
 import { TeamPanel, type AvailabilityChange, type Teammate } from '@launchastro/ui';
 import type { TeamListResult, TeamMemberView } from '../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../operations/client.ts';
@@ -56,6 +56,26 @@ function useSetAvailability(
   };
 }
 
+/** Refusals belong to the reader and transport that asked, including the first switched render. */
+function useNotice(client: OperationsClient, grantKey: string) {
+  const [notice, setNotice] = useState<{
+    readonly owner: string;
+    readonly client: OperationsClient;
+    readonly because: string | null;
+  }>({ owner: grantKey, client, because: null });
+  if (notice.owner !== grantKey || notice.client !== client) {
+    setNotice({ owner: grantKey, client, because: null });
+  }
+  const setBecause = useCallback(
+    (because: string | null) => {
+      setNotice({ owner: grantKey, client, because });
+    },
+    [client, grantKey],
+  );
+  const because = notice.owner === grantKey && notice.client === client ? notice.because : null;
+  return [because, setBecause] as const;
+}
+
 export function TeamScreen(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
@@ -71,7 +91,7 @@ export function TeamScreen(props: {
     isEmpty: (value) => value.people.length === 0,
     deps: [],
   });
-  const [because, setBecause] = useState<string | null>(null);
+  const [because, setBecause] = useNotice(client, props.grantKey);
   const chat = useChat(client, props.grantKey, setBecause);
   const outboxed = useOutboxed(client, props.grantKey, props.storage ?? null, chat.run);
   const onSetAvailability = useSetAvailability(client, props.grantKey, setBecause, reload);
