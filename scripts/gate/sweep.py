@@ -788,7 +788,7 @@ def mode_self_test(hashes, shapes, exemptions) -> int:
     return 0
 
 
-def mode_literal(revs, patterns: list[str], reveal: bool) -> int:
+def mode_literal(revs, patterns: list[str], binary_allow: dict[str, str], reveal: bool) -> int:
     """The maintainer-only clear-text sweep. Second layer, not the only one.
 
     It needs the private list and refuses to pretend when it is absent.
@@ -856,6 +856,14 @@ def mode_literal(revs, patterns: list[str], reveal: bool) -> int:
     for (path, sha), occurrences in progress(list(pairs.items()), "literal blob(s)"):
         where = f"{min(occurrences)[:9]}:{shown[path]}"
         data = cat_blob(sha)
+        if path in binary_allow:
+            if data is not None and hashlib.sha256(data).hexdigest() == binary_allow[path]:
+                continue
+            violations.append(
+                (where, "unapproved binary contents", "approved path requires its exact bytes",
+                 "approved path requires its exact bytes")
+            )
+            continue
         text = decode(data) if data is not None else None
         if text is None:
             violations.append(
@@ -913,7 +921,7 @@ def main() -> int:
         binary_allow = load_binary_pins()
 
         if args.literal:
-            return mode_literal(args.revs, patterns, args.reveal)
+            return mode_literal(args.revs, patterns, binary_allow, args.reveal)
 
         hashes = load_hashes()
         shapes = load_shape_rules()

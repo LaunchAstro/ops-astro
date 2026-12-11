@@ -357,7 +357,7 @@ test('only the three approved website pictures pass both content guards at their
         allowed,
         candidate,
       );
-      fixture(({ repo, git }) => {
+      fixture(({ dir, repo, git }) => {
         mkdirSync(join(repo, candidate, '..'), { recursive: true });
         writeFileSync(join(repo, candidate), data);
         git('add', '.');
@@ -366,6 +366,32 @@ test('only the three approved website pictures pass both content guards at their
           encoding: 'utf8',
         });
         assert.equal(result.status, allowed ? 0 : 1, result.stdout + result.stderr);
+        git(
+          '-c',
+          'core.hooksPath=/dev/null',
+          '-c',
+          'commit.gpgsign=false',
+          ...author,
+          'commit',
+          '-qm',
+          'chore: disposable picture fixture',
+        );
+        const terms = join(dir, 'terms.txt');
+        writeFileSync(terms, 'synthetic private organisation\n');
+        const literal = spawnSync(
+          'python3',
+          [join(source, 'scripts/gate/sweep.py'), '--literal', 'HEAD'],
+          {
+            env: {
+              ...process.env,
+              HUB_GATE_REPO: repo,
+              HUB_GATE_TERMS: terms,
+              HUB_GATE_LITERAL_HISTORY_RECEIPT: '',
+            },
+            encoding: 'utf8',
+          },
+        );
+        assert.equal(literal.status, allowed ? 0 : 1, literal.stdout + literal.stderr);
       });
     }
   }
