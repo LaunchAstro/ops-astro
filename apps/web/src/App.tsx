@@ -21,10 +21,10 @@ import { useAskOpensAgent } from './dock/agent-dock.ts';
 import { useDockPanel } from './screens/task/DockPanel.tsx';
 import { TaskPinsProvider } from './screens/task/task-pins-context.tsx';
 import { OperationsClient, type WireRefusal } from './operations/client.ts';
-import { grantKeyOf, sessionGeneration, type Session } from './session/token.ts';
+import { grantKeyOf, type Session } from './session/token.ts';
 import { useSignedIn, type HeldNotice } from './session/use-signed-in.ts';
-import { stepUpSession, type StepUpResult } from './session/step-up.ts';
-import { signInAgainSession } from './session/sign-in-again.ts';
+import { useStepUps } from './session/use-step-ups.ts';
+import { useRenewal } from './session/use-renewal.tsx';
 import { StepUpProviders } from './records/step-up-providers.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 import { endThenSignOut } from './sign-out.ts';
@@ -32,6 +32,9 @@ import { PagePresenceProvider, StripPresence } from './views/presence.tsx';
 import { PageFreshnessProvider, StripFreshness } from './views/freshness.tsx';
 import { AssistantView } from './views/assistant.tsx';
 import type { AppProps } from './app-props.ts';
+
+/** A renewable session's ending reached through its keeper's renewal. */
+type Ended = { readonly idle: boolean };
 
 export function App(props: AppProps): ReactElement {
   const [session, setSession] = useState<Session | null>(props.sessions.session);
@@ -72,17 +75,24 @@ export function App(props: AppProps): ReactElement {
   // whole action, not only the storage clear, is gated on it still being the
   // one in hand. Identity is the test: `setSession` is the only way a session
   // gets here, and every sign-in mints a new object.
-  const endedRef = useRef<(from: Session, refusal: WireRefusal) => void>(() => {});
+  // `renewal` is set when the keeper's renewal was refused, and says whether at the idle end.
+  const endedRef = useRef<(from: Session, refusal: WireRefusal, renewal?: Ended) => void>(() => {});
   const hereRef = useRef(here);
   hereRef.current = here;
   const sessionRef = useRef(session);
   sessionRef.current = session;
-  endedRef.current = (from, refusal) => {
+  endedRef.current = (from, refusal, renewal) => {
     if (sessionRef.current !== from) return;
+    const expired = from.renewable === true && refusal.code === 'AUTH_SESSION_EXPIRED';
+    // A renewable token runs out every hour: its keeper renews first, and only its refusal ends.
+    if (expired && renewal === undefined && renewing.refused(from)) return;
+    // Only the idle end keeps the drafts in the tab: the keeper tells it from an ending elsewhere.
+    const idle = expired && renewal?.idle === true;
     props.sessions.end({
       address: hereRef.current,
       businessKey: from.businessKey,
       code: refusal.code,
+      ...(idle ? { idle } : {}),
     });
     setSession(null);
     props.navigate(pathTo('agency:sign-in'));
@@ -132,39 +142,15 @@ export function App(props: AppProps): ReactElement {
     void endThenSignOut(() => client.mutate('session.end', {}), props, ended);
   };
 
-  // The money step-up (C59): the tab moves to the new sign-in without going anywhere, and only
-  // while the session that asked is still the one in hand. A password sign-in (a client's, or a
-  // set-up's) is a new provider session, so the old one is signed out once the tab has moved.
+  // The money step-up and signing in again (C59): `use-step-ups.ts`.
   const route = { apiOrigin: props.apiOrigin, fetch: props.fetch };
-  const heldFrom = (from: Session) => {
-    const generation = sessionGeneration();
-    return {
-      from: from.sessionId,
-      current: () => generation === sessionGeneration() && sessionRef.current === from,
-      adopt: (sessionId: string) => {
-        const next = { ...from, sessionId };
-        props.sessions.set(next);
-        sessionRef.current = next;
-        setSession(next);
-      },
-    };
-  };
-  const signInFirst: StepUpResult = { ok: false, because: 'Sign in first.' };
-  const stepUp = async (code: string): Promise<StepUpResult> =>
-    session === null
-      ? signInFirst
-      : await stepUpSession({ code, client, route, ...heldFrom(session) });
-  const signInAgain = async (password: string): Promise<StepUpResult> =>
-    session === null
-      ? signInFirst
-      : await signInAgainSession({
-          ...heldFrom(session),
-          gotrueUrl: props.gotrueUrl,
-          email: session.email,
-          password,
-          route,
-          businessKey: session.businessKey,
-        });
+  const kept = { session, sessionRef, setSession };
+  const { stepUp, signInAgain } = useStepUps(props, kept, client, route);
+  // A renewable sign-in is renewed while used, warned before its idle end, and ended by the server.
+  const renewing = useRenewal(session, props, (from, refusal, idle) => {
+    endedRef.current(from, refusal, { idle });
+  });
+  const { idleWarning } = renewing;
 
   const personName = usePersonName(client, team, props.storage);
   const onSwitch = (businessKey: string, address: string): void => {
@@ -219,7 +205,14 @@ export function App(props: AppProps): ReactElement {
   if (content === signIn) return signIn;
   const title = refused ? 'Not available' : (match?.route.title ?? at?.page.label ?? 'Not found');
   const shown = { title, navigate, onSignOut, refused };
-  if (portal !== null) return <ClientFrame portal={portal} page={content} {...shown} />;
+  if (portal !== null) {
+    return (
+      <>
+        {idleWarning}
+        <ClientFrame portal={portal} page={content} {...shown} />
+      </>
+    );
+  }
   // The client face has no dock (R17), and nobody signed out has one.
   const dockScreen = session === null || face === 'client' ? null : { ...screen, notice: null };
   // The Agent drawer (MP-7-11): a dock panel with no address, carrying this
@@ -238,6 +231,7 @@ export function App(props: AppProps): ReactElement {
     );
   const framed = (
     <StepUpProviders on={session !== null} stepUp={stepUp} signInAgain={signInAgain}>
+      {idleWarning}
       <TaskPinsProvider client={client} grantKey={grantKey} active={session !== null && agency}>
         <SignedInName value={personName}>
           <PageFreshnessProvider>
