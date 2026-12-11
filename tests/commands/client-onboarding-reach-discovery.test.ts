@@ -53,13 +53,16 @@ it('discovery for the two party-scoped questionnaire grants lists the exact clie
   expect(available).not.toContain('voice_review.create');
 });
 
-it('does not offer onboarding reads when the person holds no live grant', () => {
-  const available = reachableBy(buildCatalogue([]), {
-    kind: 'person',
-    member: false,
-    grants: [],
-  }).map((row) => row.command);
-  expect(available).not.toContain('questionnaire.get');
-  expect(available).not.toContain('reference.list');
-  expect(available).not.toContain('reference.sign_read');
-});
+it.each([{ keys: [] }, { keys: ['task:read'] }])(
+  'does not offer onboarding reads without a questionnaire grant: $keys',
+  ({ keys }) => {
+    const available = reachableBy(buildCatalogue([]), {
+      kind: 'person',
+      member: false,
+      grants: keys.map((key) => ({ key, scope: { kind: 'party', id: randomUUID() } })),
+    }).map((row) => row.command);
+    expect(available).not.toContain('questionnaire.get');
+    expect(available).not.toContain('reference.list');
+    expect(available).not.toContain('reference.sign_read');
+  },
+);

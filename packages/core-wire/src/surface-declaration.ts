@@ -48,7 +48,7 @@ export interface CommandDeclaration {
    *   party-scoped grant on that task answers it. Work control names its task
    *   without writing it, so it is `record` with no revision.
    * - `business`: the business as a whole; nothing in the body is the target.
-   * - `target`: the row the command revokes (a grant, a delegation), asked at
+   * - `target`: the row the operation reads or changes (a client, a grant, a delegation), asked at
    *   that row's own scope. A business-wide check would refuse a manager whose
    *   authority is exactly the target's scope; the handler then asks the full
    *   ceiling against the same row.
