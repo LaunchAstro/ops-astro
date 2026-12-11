@@ -377,6 +377,15 @@ function clearNamedCookie(context: Context): void {
   deleteCookie(context, cookieNameFor(session), SESSION_COOKIE_OPTIONS);
 }
 
+/** A domain unsupported by SSE selects the existing hosted mint through a bare 404. */
+function streamTopics(context: Context, asked: readonly string[]) {
+  const named = topicsOf(asked);
+  if (named === undefined) {
+    return refuse(context, refuseCommand('FIELD_VALUE_INVALID', ['topic'], [TOPICS]));
+  }
+  return named.domains.length > 0 ? context.body(null, 404) : named;
+}
+
 export function createApi(options: ApiOptions): Hono {
   const api = new Hono();
   const now = options.agentCredentials?.now ?? (() => new Date());
@@ -597,10 +606,8 @@ export function createApi(options: ApiOptions): Hono {
       const { businessId } = admitted;
       const asked = context.req.queries('topic');
       if (asked === undefined) return await boardStream(options, live, context, businessId);
-      const named = topicsOf(asked);
-      if (named === undefined) {
-        return refuse(context, refuseCommand('FIELD_VALUE_INVALID', ['topic'], [TOPICS]));
-      }
+      const named = streamTopics(context, asked);
+      if (named instanceof Response) return named;
       const asks = watching(options, live, context, businessId);
       const tasks = named.watches;
       const answers =
