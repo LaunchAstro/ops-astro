@@ -13,7 +13,7 @@
 // - MP-11-1 portal isolation: a client's login, signed in, walks every portal
 //   address the manifest and the registry answer, for its own client, a
 //   client of the same business and the other login's client: only its own
-//   brand voice page opens, and every other address draws the refusal and
+//   onboarding pages open, and every other address draws the refusal and
 //   sends no read.
 //
 // The product has no client records yet (they arrive with MP-10-1), so the
@@ -150,7 +150,7 @@ async function asClientLogin(address: string, login: (typeof LOGINS)[number]) {
 
 function clientLoginsWalkThePortal(): void {
   it.each(LOGINS)(
-    'the $business client login opens only its own brand voice page across every portal address',
+    'the $business client login opens only its own onboarding pages across every portal address',
     async (login) => {
       const paths = portalPaths();
       expect(paths.length).toBeGreaterThan(20);
@@ -159,11 +159,20 @@ function clientLoginsWalkThePortal(): void {
         for (const client of [login.own, ...login.others]) {
           const address = filled(path, client);
           const { view, sent } = await asClientLogin(address, login);
-          const opens = client === login.own && path === ROUTES['portal:brand-voice'].path;
+          const opens =
+            client === login.own &&
+            [
+              'portal:brand-voice',
+              'portal:brand-voice-references',
+              'portal:website',
+              'portal:brand-voice-roadmap',
+            ].some((id) => ROUTES[id as keyof typeof ROUTES].path === path);
           if (opens) {
             expect(view.find('[data-outcome="denied"]'), address).toBeNull();
             expect(
-              sent.every((url) => /\/(questionnaire\/get|session\/capabilities)$/u.test(url)),
+              sent.every((url) =>
+                /\/(questionnaire\/get|session\/capabilities|reference\/list)$/u.test(url),
+              ),
               address,
             ).toBe(true);
             expect(sent.length, address).toBeGreaterThan(0);
