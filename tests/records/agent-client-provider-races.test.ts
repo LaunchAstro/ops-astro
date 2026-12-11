@@ -8,6 +8,7 @@ import {
   FORMS,
   admittedClient,
   deniedClient,
+  permitClient,
   providerClient,
   readProviderClient,
   type Form,
@@ -16,7 +17,7 @@ import {
 
 useClientsWorld();
 
-type Withdrawal = 'permission' | 'binding';
+type Withdrawal = 'permission' | 'binding' | 'provider';
 
 /** Each writer owns a separate connection and commits only when the test releases it. */
 async function withdraw(client: ProviderClient, kind: Withdrawal): Promise<Held> {
@@ -34,9 +35,9 @@ async function withdraw(client: ProviderClient, kind: Withdrawal): Promise<Held>
         `agent-model-binding:${alpha}:${agent.actorId.toLowerCase()}`,
       ]);
       await execute(
-        `update public.agent_model_bindings set provider = null, updated_at = clock_timestamp()
+        `update public.agent_model_bindings set provider = $3, updated_at = clock_timestamp()
           where business_id = $1 and agent_actor_id = $2`,
-        [alpha, agent.actorId],
+        [alpha, agent.actorId, kind === 'provider' ? 'chatgpt' : null],
       );
     }
   });
@@ -61,6 +62,7 @@ async function contentReader(holder: Held): Promise<Held> {
 
 async function writerFirst(form: Form, kind: Withdrawal): Promise<void> {
   const client = await providerClient('Writer First');
+  await permitClient(client.clientId, { providers: ['claude'] });
   admittedClient(await readProviderClient(client, form), form);
   const writer = await withdraw(client, kind);
   let reading: Promise<Answer> | undefined;
@@ -77,6 +79,7 @@ async function writerFirst(form: Form, kind: Withdrawal): Promise<void> {
 
 async function readerFirst(form: Form, kind: Withdrawal): Promise<void> {
   const client = await providerClient('Reader First');
+  await permitClient(client.clientId, { providers: ['claude'] });
   const { db } = harness.world;
   const content = await hold(db, async (execute) => {
     await execute("set local statement_timeout = '10s'");
@@ -120,6 +123,14 @@ describe.skipIf(serverUrl === undefined)(
 
     it.each(FORMS)('binding revocation waits for an admitted %s read to finish', async (form) => {
       await readerFirst(form, 'binding');
+    });
+
+    it.each(FORMS)('provider change before the %s read prevents disclosure', async (form) => {
+      await writerFirst(form, 'provider');
+    });
+
+    it.each(FORMS)('provider change waits for an admitted %s read to finish', async (form) => {
+      await readerFirst(form, 'provider');
     });
   },
 );
