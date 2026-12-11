@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { CONTENT } from './s0-5-client-lock-content.ts';
@@ -9,17 +9,19 @@ it('client import is outside the task-content command inventory', () => {
   expect(CONTENT.map(({ name }) => name)).not.toContain('client.import');
 });
 
-describe.skipIf(serverUrl === undefined)('client import beside existing tasks', () => {
-  let harness: Harness;
-  beforeAll(async () => {
-    harness = await createHarness('import_not_content');
-    useHarness(harness);
-  }, 180_000);
-  afterAll(async () => {
-    await harness?.close();
-  });
+let harness: Harness;
+beforeAll(async () => {
+  if (serverUrl === undefined) return;
+  harness = await createHarness('import_not_content');
+  useHarness(harness);
+}, 180_000);
+afterAll(async () => {
+  await harness?.close();
+});
 
-  it('creates a client and contact without changing task history or the client lock', async () => {
+it.skipIf(serverUrl === undefined)(
+  'creates a client and contact without changing task history or the client lock',
+  async () => {
     const empty = await harness.freshTask('Example empty task beside import');
     const populated = await harness.freshTask('Example populated task beside import');
     expect(
@@ -36,8 +38,8 @@ describe.skipIf(serverUrl === undefined)('client import beside existing tasks', 
     const snapshot = async () =>
       await harness.world.db.admin.execute(
         `select r.id, r.revision, r.data,
-           (select count(*) from audit_events a where a.subject_record_id = r.id) as events
-         from records r where r.id = any($1::uuid[]) order by r.id`,
+         (select count(*) from audit_events a where a.subject_record_id = r.id) as events
+       from records r where r.id = any($1::uuid[]) order by r.id`,
         [tasks],
       );
     const before = await snapshot();
@@ -64,5 +66,5 @@ describe.skipIf(serverUrl === undefined)('client import beside existing tasks', 
     );
     expect([refused.status, refused.code]).toStrictEqual([409, 'CLIENT_LOCKED']);
     expect(await revisionOf(populated.id)).toBe(revision);
-  });
-});
+  },
+);
