@@ -39,7 +39,14 @@ async function drawn(version: string, answers: Record<string, unknown>): Promise
     earlier: [],
     unmapped: [],
   });
-  const client = { read: () => Promise.resolve({ ok: true, value: answer }) };
+  const client = {
+    read: (name: string) =>
+      Promise.resolve(
+        name === 'questionnaire.get'
+          ? { ok: true, value: answer }
+          : { unavailable: true, because: 'This fixture only serves the questionnaire.' },
+      ),
+  };
   const page = await mount(
     <BrandVoiceSection
       client={client as unknown as OperationsClient}
