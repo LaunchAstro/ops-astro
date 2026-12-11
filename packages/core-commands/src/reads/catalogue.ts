@@ -24,7 +24,7 @@ import {
   subjectsOf,
 } from '../../../core-records/src/index.ts';
 import { readAlerts, readOutages, readTaskTrace } from '../../../core-runtime/src/index.ts';
-import type { TenantQuery, Session, PresetField } from '../../../core-records/src/index.ts';
+import type { TenantQuery, Session } from '../../../core-records/src/index.ts';
 import {
   isCommandRefusal,
   refuseCommand,
@@ -76,7 +76,7 @@ import {
   readAutomationHistory,
   readAutomationRegistry,
 } from './automations.ts';
-import { invalid, isFieldMap } from '../commands/operands.ts';
+import { invalid } from '../commands/operands.ts';
 import { isKnownTimeZone, readLedger } from './ledger.ts';
 import { boardPage, readerBlockers, sharedRead, taskAt, withPaging } from './detail.ts';
 import { readChatConversations, readChatMessages } from './chat.ts';
@@ -92,22 +92,7 @@ export type {
   SpineRow,
 } from './read-row.ts';
 import type { ReadName, ReadRow } from './read-row.ts';
-import { COMMAND_SURFACE } from '../../../core-wire/src/index.ts';
-
-/** The writes a preset field may name as its owning operations (#142). */
-const PRESET_OWNERS: ReadonlySet<string> = new Set(
-  COMMAND_SURFACE.filter((row) => row.kind === 'write').map((row) => row.name),
-);
-
-/**
- * An array of field maps. That is all a read checks of a preset's fields: the
- * keys each one carries are the planner's to refuse, in its own words, so the
- * narrowing to `PresetField` is the wire's promise and not this check's. It is
- * made once, here, so `serve` hands the planner its own type without a cast.
- */
-function isFieldList(value: unknown): value is readonly PresetField[] {
-  return Array.isArray(value) && value.every(isFieldMap);
-}
+import { isFieldList, PRESET_FIELDS_FIX, PRESET_OWNERS } from './preset-fields.ts';
 
 /** A body refused on one operand, in the command path's words (`commands/operands.ts`). */
 function rejected(
@@ -149,9 +134,6 @@ function isCalendarDay(value: unknown): value is string {
   const day = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(day.getTime()) && day.toISOString().slice(0, 10) === value;
 }
-
-/** The planner reads each preset field as an object; which keys it needs is its own question. */
-const PRESET_FIELDS_FIX = 'Send fields as an array of field objects, which may be empty.';
 
 /**
  * `session.capabilities` for a caller holding no live grant, in the words
