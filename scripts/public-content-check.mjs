@@ -63,13 +63,8 @@ const approvedImages = new Map([
   ],
 ]);
 
-// The trailers that carry an identity, and so may carry a GitHub no-reply
-// address as provenance. `Signed-off-by` is the human certification
-// CONTRIBUTING.md and AI_POLICY.md describe; `Co-authored-by` is GitHub's
-// co-author trailer, allowed in tests/ci/public-history-cases.mjs since the
-// address policy was scoped. No other key is an identity: the repository's
-// own trailers (`Assisted-by`, `Agent-model`, `Agent-tool`, .gitmessage)
-// name a model and a tool, not a person.
+// Only Signed-off-by and Co-authored-by trailers allow GitHub no-reply provenance.
+// Model and tool trailers remain ordinary published content.
 const identityTrailer = /^(?:Co-authored-by|Signed-off-by): /iu;
 
 // A raw commit object is headers, a blank line, then the message. Only the
