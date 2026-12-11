@@ -1,39 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// Team conversations, the group half (C71-G, CS-7.41), on C71-D's rows
-// (`core-records/src/team/groups.ts`). Each command is audited by its
-// envelope in this transaction, recording that it ran and never a message or
-// a name. Staff only: a client's person and an agent are never a member, and
-// any name that is not staff here gets the one NOT_FOUND.
-//
-// - `chat.start_group`: `chat:comment`, asked by the envelope; a name and two
-//   or more teammates, the creator not among them. `conversation started
-//   (audience: group)`.
-// - `chat.send_group`: a member's message, through `writeMessage`, the one
-//   path a direct message takes too. `comment created (audience: group)`.
-// - `chat.rename_group`, `chat.change_members`: its creator while a member,
-//   or a holder of `chat:manage` (the owner and administrators), in it or
-//   not; a member who is neither gets the grant refusal, anyone else outside
-//   it NOT_FOUND. They change the name and who else is in it, so a manager
-//   outside it learns who is in it from the answers, never a message.
-//   `conversation renamed`, `conversation members changed`.
-// - `chat.leave`: the person's own membership, no grant asked.
-//
-// Every one of them takes the conversation's lock before it reads who is in
-// it (`lockGroup`), so sends, member changes and leaves serialise there.
-// **Authority is read again after that lock wait**, as a direct message's is
-// (`standsNow`, `chat.ts`): a send, rename or member change reads the
-// caller's membership and the declaration's grant under the access lock
-// (shared) before it writes, and a start does before it reads its teammates
-// (the lock it then takes is a new conversation's, which no one else can
-// hold). A leave asks none: it only ends the caller's own membership.
-// Lock order: a start or a send holds the access lock (shared) from the door,
-// which asks its grant (`prepareCommand`), before the conversation's; a rename
-// or member change asks its grant here, so it takes the access lock, shared,
-// after the conversation's.
+// Staff groups and open channels share conversation records and membership windows.
+// Every write uses the command envelope's audit transaction, without names or messages.
+// Sends, joins and member changes serialise on the conversation lock. Creation and
+// channel rename also lock the normalised name, then recheck authority before writing.
+// Creators and chat:manage holders may edit metadata; only members read messages.
 
 import {
   allStaff,
+  availableChannelName,
+  channelAboutOf,
+  channelNameOf,
   changeGroupMembers,
   checkAuthority,
   GROUP_NAME_LIMIT,
@@ -119,6 +95,14 @@ async function managedGroup(
 ): Promise<Locked> {
   const found = await lockedGroup(tx, context, conversationId);
   if ('refusal' in found) return found;
+  return await mayManageGroup(tx, context, found);
+}
+
+async function mayManageGroup(
+  tx: TenantQuery,
+  context: CommandContext,
+  found: Exclude<Locked, { readonly refusal: HandlerOutcome }>,
+): Promise<Locked> {
   const { session } = context;
   const member = found.group.members.includes(session.personId);
   // A lost standing tells an outsider nothing of the group: NOT_FOUND.
@@ -139,21 +123,40 @@ export async function startGroupConversation(
   context: CommandContext,
   name: unknown,
   members: unknown,
+  open?: unknown,
 ): Promise<HandlerOutcome> {
   const { session } = context;
   if (!isInternalReader(session.roleKey)) return refused(refuseNotFound());
-  const named = groupNameOf(name);
+  if (open !== undefined && typeof open !== 'boolean')
+    return invalid('open', ['Send open as true or false.']);
+  const named = open === true ? channelNameOf(name) : groupNameOf(name);
   if (named === undefined) return invalid('name', NAME_FIXES);
   const teammates = peopleOf(members);
-  if (teammates === undefined || teammates.length < 2 || teammates.includes(session.personId)) {
+  if (
+    teammates === undefined ||
+    (open !== true && teammates.length < 2) ||
+    teammates.includes(session.personId)
+  ) {
     return invalid('members', MEMBERS_FIXES);
   }
   const types = await conversationTypesFor(tx, context);
   if (!('conversationTypeId' in types)) return types;
+  if (open === true && !(await availableChannelName(tx, types, named))) {
+    return invalid('name', [
+      'Choose an unused channel name with lowercase letters, digits and hyphens.',
+    ]);
+  }
   const lost = await standsNow(tx, context, null);
   if (lost !== undefined) return refused(lost);
   if (!(await allStaff(tx, teammates))) return refused(refuseNotFound());
-  const conversationId = await startGroup(tx, types, session.personId, named, teammates);
+  const conversationId = await startGroup(
+    tx,
+    types,
+    session.personId,
+    named,
+    teammates,
+    open === true ? 'channel' : 'group',
+  );
   return applied(conversationId, null, { conversationId });
 }
 
@@ -181,13 +184,52 @@ export async function renameGroupConversation(
   context: CommandContext,
   conversationId: string,
   name: unknown,
+  about?: unknown,
 ): Promise<HandlerOutcome> {
   if (!isInternalReader(context.session.roleKey)) return refused(refuseNotFound());
-  const named = groupNameOf(name);
-  if (named === undefined) return invalid('name', NAME_FIXES);
+  if (name === undefined && about === undefined)
+    return invalid('name', ['Send name, about or both.']);
+  const description = about === undefined ? undefined : channelAboutOf(about);
+  if (about !== undefined && description === undefined)
+    return invalid('about', [
+      'Send at most 2,000 characters of plain text, with no control characters except newlines.',
+    ]);
   const managed = await managedGroup(tx, context, conversationId);
   if ('refusal' in managed) return managed.refusal;
-  await renameGroup(tx, conversationId, named);
+  const named =
+    name === undefined
+      ? undefined
+      : managed.group.kind === 'channel'
+        ? channelNameOf(name)
+        : groupNameOf(name);
+  if (name !== undefined && named === undefined) return invalid('name', NAME_FIXES);
+  if (named !== undefined && managed.group.kind === 'channel') {
+    if (!(await availableChannelName(tx, managed.types, named, conversationId)))
+      return invalid('name', ['Choose an unused channel name.']);
+    const current = await mayManageGroup(tx, context, managed);
+    if ('refusal' in current) return current.refusal;
+  }
+  await renameGroup(tx, conversationId, {
+    ...(named === undefined ? {} : { name: named }),
+    ...(description === undefined ? {} : { about: description }),
+  });
+  return applied(conversationId, null, { conversationId });
+}
+
+export async function joinChannel(
+  tx: TenantQuery,
+  context: CommandContext,
+  conversationId: string,
+): Promise<HandlerOutcome> {
+  if (!isInternalReader(context.session.roleKey)) return refused(refuseNotFound());
+  const found = await lockedGroup(tx, context, conversationId);
+  if ('refusal' in found) return found.refusal;
+  if (found.group.kind !== 'channel') return refused(refuseNotFound());
+  const lost = await standsNow(tx, context, null);
+  if (lost !== undefined) return refused(lost);
+  if (!found.group.members.includes(context.session.personId)) {
+    await changeGroupMembers(tx, conversationId, { add: [context.session.personId], remove: [] });
+  }
   return applied(conversationId, null, { conversationId });
 }
 

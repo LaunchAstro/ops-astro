@@ -9,15 +9,32 @@
 
 import {
   listConversations,
+  listChannels,
   readConversation,
   readConversationTypes,
   subjectsOf,
   type Session,
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
-import type { ChatConversationsResult, ChatMessagesResult } from '../../../core-wire/src/index.ts';
+import type {
+  ChatChannelsResult,
+  ChatConversationsResult,
+  ChatMessagesResult,
+} from '../../../core-wire/src/index.ts';
 import { refuseNotFound, type CommandRefusal } from '../commands/refusal.ts';
 import { isInternalReader } from './tasks.ts';
+
+export async function readChatChannels(
+  tx: TenantQuery,
+  session: Session,
+): Promise<ChatChannelsResult | CommandRefusal> {
+  if (!isInternalReader(session.roleKey)) return refuseNotFound();
+  const types = await readConversationTypes(tx);
+  return {
+    ok: true,
+    channels: types === undefined ? [] : await listChannels(tx, types, session.personId),
+  };
+}
 
 export async function readChatConversations(
   tx: TenantQuery,

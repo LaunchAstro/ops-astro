@@ -18,7 +18,7 @@ export function talkFor(chat: ChatModel, me: string, address?: string): Talk | n
   if (talk === null || asked === null || list === null || list === 'none') return talk;
   const wanted = list.find((view) => view.conversationId === asked);
   if (wanted === undefined) return talk;
-  if (wanted.kind === 'group')
+  if (wanted.kind !== 'direct')
     return { ...talk, asked: { kind: 'group', id: wanted.conversationId } };
   const other = wanted.members.find((person) => person !== me);
   return other === undefined ? talk : { ...talk, asked: { kind: 'person', id: other } };
