@@ -489,6 +489,14 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     const own = refusedOwn(name) ?? refusedOwnGroup(name) ?? refusedOwnAgent(name);
     if (own !== undefined) return own;
     switch (name) {
+      case 'client.import':
+        // Preview rolls back audit too; exercise a refused apply attempt here.
+        return personCell(
+          noah,
+          name,
+          { row: { name: 'Example refused import' }, apply: true },
+          'SCOPE_NOT_GRANTED',
+        );
       // R2 against work that exists and would admit its owner, so the refusal
       // is authority's and not a missing reservation's or a stranger's lease.
       case 'task.pickup': {
