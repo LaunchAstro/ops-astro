@@ -49,8 +49,11 @@ export const systemResolver: Resolver = async (host) =>
 
 // Two lists, because one list checks an IPv4 address against its IPv6 rules
 // as the mapped form, and the mapped prefix below would deny every address.
+// IPv6 must also be in 2000::/3; the denies outside it stay as defence in depth.
 const DENIED_V4 = new BlockList();
 const DENIED_V6 = new BlockList();
+const GLOBAL_UNICAST_V6 = new BlockList();
+GLOBAL_UNICAST_V6.addSubnet('2000::', 3, 'ipv6');
 for (const [network, prefix] of [
   ['0.0.0.0', 8],
   ['10.0.0.0', 8],
@@ -82,6 +85,7 @@ for (const [network, prefix] of [
   ['2001::', 23],
   ['2001:db8::', 32],
   ['2002::', 16],
+  ['3fff::', 20],
   ['fc00::', 7],
   ['fe80::', 10],
   ['fec0::', 10],
@@ -93,11 +97,13 @@ for (const [network, prefix] of [
 /** The family a checked address is connected to by, as a transport request carries it. */
 export const familyOf = (address: string): 4 | 6 => (isIP(address) === 6 ? 6 : 4);
 
-/** The hard denies: private, loopback, link-local, metadata, reserved and embedded forms. */
+/** IPv6 must be in 2000::/3; both families also exclude their special-purpose denies. */
 export function isDeniedAddress(address: string): boolean {
   const family = isIP(address);
   if (family === 0) return true;
-  return family === 4 ? DENIED_V4.check(address, 'ipv4') : DENIED_V6.check(address, 'ipv6');
+  return family === 4
+    ? DENIED_V4.check(address, 'ipv4')
+    : !GLOBAL_UNICAST_V6.check(address, 'ipv6') || DENIED_V6.check(address, 'ipv6');
 }
 
 function flatten(headers: Record<string, string | string[] | undefined>): Record<string, string> {
