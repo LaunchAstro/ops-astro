@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // The chosen Docs page (#2493 piece 2), read on its own so a slow page never holds the tree,
-// drawn read-only by the task brief's renderer. With docs:write (#2515), Edit opens the editor
+// drawn read-only by the shared rich text renderer. With docs:write (#2515), Edit opens the editor
 // on the version it read (`PageEditor.tsx`) and Move opens the page's move act; after a save the
 // page and the tree are read again. The draft is the screen's (`Drafting`), so a re-read that
 // redraws this page brings the editor back with it.
@@ -12,7 +12,7 @@ import { useRead } from '../../data/use-read.ts';
 import type { RollupFloor } from '../../data/rollup-floor.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
-import { Markdown } from '../task/Markdown.tsx';
+import { RichTextView } from '@launchastro/ui';
 import { PageEditor, type Drafting } from './PageEditor.tsx';
 import type { Writing } from './DocsTree.tsx';
 
@@ -74,9 +74,15 @@ function PageBody(props: {
         <PageActs document={document} writing={writing} onEdit={edit} />
       ) : null}
       {open ? (
-        <PageEditor draft={draft} set={drafting.set} send={writing.send} onSaved={props.onSaved} />
+        <PageEditor
+          key={draft.opened}
+          draft={draft}
+          set={drafting.set}
+          send={writing.send}
+          onSaved={props.onSaved}
+        />
       ) : (
-        <Markdown source={document.body} />
+        <RichTextView source={document.body} audience="team" />
       )}
     </article>
   );
