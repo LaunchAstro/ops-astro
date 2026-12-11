@@ -8,7 +8,9 @@ import { serverUrl, call, agentPath, bearer } from '../acceptance/world.ts';
 import { DELEGATION_HEADER } from '../../packages/core-wire/src/index.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import { freshClient } from './client-record-world.ts';
-import { harness, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { as, harness, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { grantAtClient } from './brand-voice-world.ts';
+import { startBody } from './client-references-world.ts';
 import { agentList, agentReference } from './client-references-agent-world.ts';
 
 useClientsWorld();
@@ -152,4 +154,20 @@ test('an agent never receives a reusable signed reference download', async () =>
   expect(answer.code).toBe('DELEGATION_EXCLUDES_OPERATION');
   expect(answer.text).not.toContain('X-Amz');
   expect(MEDIA_STORE.calls).toHaveLength(before);
+});
+
+test("an agent does not inherit its delegate person's pending uploads", async () => {
+  const file = await agentReference();
+  await grantAtClient(harness.world.ada, file.clientId, 'questionnaire', 'write');
+  const pending = await as('/reference/upload_start', startBody(file.clientId));
+  expect(pending.status).toBe(200);
+  const own = await as('/reference/list', { clientId: file.clientId });
+  expect(own.status).toBe(200);
+  expect(own.body['references']).toHaveLength(2);
+  const answer = await agentList(file.clientId, file.credential);
+  expect(answer.status).toBe(200);
+  expect(answer.body).toMatchObject({
+    detail: { references: [{ referenceId: file.referenceId, status: 'ready' }] },
+  });
+  expect(answer.body['detail']).toHaveProperty('references.length', 1);
 });

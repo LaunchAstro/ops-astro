@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { withSession } from '../../packages/core-records/src/index.ts';
 import { withMediaStore } from '../../packages/core-commands/src/index.ts';
 import { serveQuestionnaireHandoff } from '../../packages/core-commands/src/reads/questionnaire-handoff.ts';
 import type { HandoffReference } from '../../packages/core-wire/src/index.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
-import { as, harness, useClientsWorld } from '../authority/c32-clients-world.ts';
-import { clientPerson } from './brand-voice-world.ts';
+import { as, harness, tia, tiaToken, useClientsWorld } from '../authority/c32-clients-world.ts';
+import { clientPerson, grantAtClient } from './brand-voice-world.ts';
 import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
+import { getRecord } from './client-record-world.ts';
 import { PDF, referenceClient, scannedComplete, send, start } from './client-references-world.ts';
 
 useClientsWorld();
@@ -94,3 +95,67 @@ test('the handoff refuses a reader that returns a file from another client', asy
   expect(JSON.stringify(answer)).not.toContain('CROSS_CLIENT_CANARY');
   expect(JSON.stringify(answer)).not.toContain('CANARY-handoff');
 });
+
+test.each(['lost', 'late'] as const)(
+  'a deleted object with a %s acknowledgement is withheld until removal is retried',
+  async (acknowledgement) => {
+    const file = await submittedFile();
+    await grantAtClient(tia, file.clientId, 'questionnaire', 'read');
+    const signed = await as('/reference/sign_read', { referenceId: file.referenceId });
+    expect(signed.status).toBe(200);
+    const original = MEDIA_STORE.remove.bind(MEDIA_STORE);
+    const clock = vi.spyOn(Date, 'now');
+    const erase = vi
+      .spyOn(MEDIA_STORE, 'remove')
+      .mockImplementationOnce(async (key: string, deadline?: number) => {
+        expect(await original(key)).toBe(true);
+        if (acknowledgement === 'lost') throw new Error('PRIVATE_DELETE_CANARY');
+        if (deadline === undefined) throw new Error('Expected the command deadline');
+        clock.mockReturnValue(deadline + 1);
+        return true;
+      });
+    try {
+      const removed = await as('/reference/remove', {
+        operationId: randomUUID(),
+        referenceId: file.referenceId,
+      });
+      expect(removed.code).toBe('STORE_REFUSED');
+      expect(removed.text).not.toContain('PRIVATE_DELETE_CANARY');
+      expect(MEDIA_STORE.send('GET', String(signed.body['url']), new Uint8Array()).status).toBe(
+        404,
+      );
+    } finally {
+      erase.mockRestore();
+      clock.mockRestore();
+    }
+    expect((await as('/reference/list', { clientId: file.clientId }, tiaToken)).body).toMatchObject(
+      {
+        references: [{ referenceId: file.referenceId, status: 'pending' }],
+      },
+    );
+    expect((await as('/reference/list', { clientId: file.clientId })).body).toMatchObject({
+      references: [],
+    });
+    expect((await getRecord(file.clientId)).body).toHaveProperty('referenceCount', 0);
+    expect((await as('/reference/sign_read', { referenceId: file.referenceId })).code).toBe(
+      'REFERENCE_NOT_READY',
+    );
+    const handoff = await as('/questionnaire/handoff', { clientId: file.clientId });
+    expect(handoff.status).toBe(200);
+    expect(handoff.body).toHaveProperty('handoff.references', []);
+    expect((await scannedComplete(file.referenceId)).code).toBe('STORE_REFUSED');
+    expect(
+      (
+        await as('/reference/remove', {
+          operationId: randomUUID(),
+          referenceId: file.referenceId,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await as('/reference/list', { clientId: file.clientId }, tiaToken)).body).toMatchObject(
+      {
+        references: [],
+      },
+    );
+  },
+);
