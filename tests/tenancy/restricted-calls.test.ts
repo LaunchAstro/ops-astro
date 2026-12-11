@@ -275,6 +275,11 @@ const UNREACHED: Readonly<Record<string, string>> = {
        from public.actors p join agent a on a.business_id = p.business_id
       where p.kind = 'person'
       order by p.id limit 1 returning 1`,
+  // No journey declares a provider; use the credential's own agent and issuer.
+  'public.agent_model_bindings': `insert into public.agent_model_bindings
+       (business_id, agent_actor_id, provider, operator_person_id)
+     select business_id, agent_actor_id, 'claude', issued_by_person_id
+       from public.agent_credentials where business_id = $1 order by id limit 1 returning 1`,
   // C32: no journey makes a client, so one is written here.
   'public.clients': `insert into public.clients (business_id, id, name, created_by_actor_id)
      select business_id, gen_random_uuid(), 'restricted calls seed', id

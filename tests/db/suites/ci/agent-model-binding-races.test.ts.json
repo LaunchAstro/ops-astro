@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Separate connections prove reader/binding/grant-revocation order, session ending on both sides of the audit-chain hold, and bearer expiry; no timeout counts as successful proof and no refused binding or audit commits."
+}

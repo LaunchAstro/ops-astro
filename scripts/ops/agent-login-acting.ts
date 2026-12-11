@@ -14,18 +14,14 @@
 import { heldElsewhere, lockLoginAddress } from '../../packages/core-commands/src/index.ts';
 import {
   advisoryLock,
-  checkAuthority,
   connect,
   lockLoginFactors,
-  OPERATIONS_MANAGE,
-  resolveLogin,
-  subjectsOf,
   type AdminConnection,
   type BusinessId,
   type Database,
   type VerifiedSubject,
 } from '../../packages/core-records/src/index.ts';
-import { sessionEndedHeld } from '../../packages/core-records/src/identity/sessions.ts';
+import { stillOperator } from './operator-authority.ts';
 import type { Gate } from './operator.ts';
 import { businessOf } from './operator-runtime.ts';
 import { Refusal } from './staging-reset.ts';
@@ -78,43 +74,6 @@ const OWNER_LEFT =
 const ROLLBACK = Symbol('rollback');
 const NOTHING = async (): Promise<void> => {};
 
-const KEY = [OPERATIONS_MANAGE.collection, OPERATIONS_MANAGE.action];
-/**
- * Every live grant of the key any of the session's subjects holds (the
- * person's and the actor's, as the gate accepts either), with the grants it
- * stands on, held for share: its revocation waits until the step commits.
- */
-const HELD_GRANTS = `
-  with recursive held as (
-    select id, parent_grant_id from public.grants
-     where subject_id = any($1::uuid[]) and collection = $2 and action = $3 and revoked_at is null
-    union
-    select g.id, g.parent_grant_id from public.grants g join held h on g.id = h.parent_grant_id
-  )
-  select id from public.grants where id in (select id from held) order by id for share`;
-
-/** Whether the operator still holds the grant, the sign-in and the session, read in `tx`. */
-async function stillOperator(
-  tx: Parameters<Parameters<Database['withBusiness']>[1]>[0],
-  run: Run,
-  presented: VerifiedSubject,
-): Promise<boolean> {
-  const session = await resolveLogin(tx, presented);
-  if ('refused' in session || session.personId !== run.gate.operator.personId) return false;
-  await tx.query(HELD_GRANTS, [subjectsOf(session).map((subject) => subject.id), ...KEY]);
-  // The session's ending keys are the hold's last wait: an ending in progress commits first.
-  if (await sessionEndedHeld(tx, presented)) return false;
-  // What was resolved before those waits is stale: the membership, the person
-  // and the login are read again, and the grant judged on the clock, after them.
-  const now = await resolveLogin(tx, presented);
-  if ('refused' in now || now.personId !== session.personId || now.actorId !== session.actorId)
-    return false;
-  const subjects = subjectsOf(now);
-  const scope = { kind: 'business', id: null } as const;
-  const decision = await checkAuthority(tx, subjects, { ...OPERATIONS_MANAGE, scope });
-  return decision.ok;
-}
-
 /**
  * The operator judged again on the runtime login, holding their grant for
  * share and their session's ending keys shared until the returned release:
@@ -129,7 +88,8 @@ async function holdOperator(run: Run, presented: VerifiedSubject): Promise<() =>
     gates.taken = (why) => (why === undefined ? resolve() : reject(why as Error));
   });
   const hold = run.runtime.withBusiness(run.businessId, async (tx) => {
-    if (!(await stillOperator(tx, run, presented))) throw new Refusal(NO_LONGER);
+    if ((await stillOperator(tx, run.gate.operator.personId, presented)) === undefined)
+      throw new Refusal(NO_LONGER);
     gates.taken();
     await released;
     throw ROLLBACK;

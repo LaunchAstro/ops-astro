@@ -578,6 +578,12 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     credential_key_id: 'seed',
     expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
   },
+  // The operator's provider declaration, read-only to application roles.
+  'public.agent_model_bindings': {
+    agent_actor_id: randomUUID(),
+    provider: 'claude',
+    operator_person_id: randomUUID(),
+  },
   // 0055 (C32): no journey makes a client.
   'public.clients': {
     name: `restricted calls seed ${randomUUID()}`,
