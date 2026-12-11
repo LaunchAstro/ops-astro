@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "a committed chat send retains its outbox identity through a lost answer and an access-denied replay, then resolves once access returns without posting twice"
+}

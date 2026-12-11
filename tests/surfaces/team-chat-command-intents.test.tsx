@@ -62,6 +62,21 @@ async function runner(client = heldServer().client, owner = 'alpha:ana:0') {
     },
   };
 }
+function start(host: Awaited<ReturnType<typeof runner>>, ...args: Parameters<ChatModel['run']>) {
+  let pending!: ReturnType<ChatModel['run']>;
+  act(() => {
+    pending = host.run(...args);
+  });
+  return pending;
+}
+async function releaseAnswer(api: ReturnType<typeof heldServer>) {
+  await act(async () => {
+    api.letGo();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 10);
+    });
+  });
+}
 async function run(host: Awaited<ReturnType<typeof runner>>, options?: { operationId: string }) {
   let result: Result = LOST;
   await act(async () => {
@@ -89,7 +104,7 @@ describe('chat commands keep one identity for each intent', () => {
     await m.click('.tmc__remove');
     await settle();
     expect(commands(api, '/chat/change_members')).toHaveLength(1);
-    api.letGo();
+    await releaseAnswer(api);
   });
 
   it('a second click on the conversation while mark_read is in flight sends one marker', async () => {
@@ -102,7 +117,7 @@ describe('chat commands keep one identity for each intent', () => {
     await m.click('.tmc__conv .tmc__scroll');
     await settle();
     expect(commands(api, '/chat/mark_read')).toHaveLength(1);
-    api.letGo();
+    await releaseAnswer(api);
   });
 
   it('a Remove retried after a lost answer presents its original operation id', async () => {
@@ -175,9 +190,9 @@ describe('chat commands keep one identity for each intent', () => {
       const body = { conversationId: GROUP, teammateId: 'p-bo', body: 'Same words' };
       const firstId = client.newOperationId();
       const secondId = client.newOperationId();
-      const first = host.run(name, body, { operationId: firstId });
-      const duplicate = host.run(name, body, { operationId: firstId });
-      const second = host.run(name, body, { operationId: secondId });
+      const first = start(host, name, body, { operationId: firstId });
+      const duplicate = start(host, name, body, { operationId: firstId });
+      const second = start(host, name, body, { operationId: secondId });
       expect(mutate.mock.calls.map((call) => call[2]?.operationId)).toEqual([firstId, secondId]);
       await act(async () => {
         pending.release(OK);
@@ -197,7 +212,7 @@ describe('obsolete chat answers do not change the current screen', () => {
     await until(() => api.heldCount() === 1);
     const bravo = heldServer('bravo');
     await m.render(<TeamScreen client={bravo.client} grantKey="bravo:ana:0" />);
-    api.letGo();
+    await releaseAnswer(api);
     await settle();
     expect(m.find('[role="alert"]')).toBeNull();
   });
@@ -213,7 +228,7 @@ describe('obsolete chat answers do not change the current screen', () => {
       const newReads = vi.spyOn(second, 'read');
       const nudge = vi.spyOn(counts, 'nudgeTeamUnread');
       const host = await runner(first);
-      const command = host.run('chat.leave', { conversationId: GROUP });
+      const command = start(host, 'chat.leave', { conversationId: GROUP });
       if (change === 'unmount') await host.m.unmount();
       else await host.replace(second, change === 'business' ? 'bravo:ana:0' : undefined);
       await settle();
@@ -252,6 +267,7 @@ describe('obsolete chat answers do not change the current screen', () => {
     await until(() => m.find('[role="alert"]') !== null);
     drawn.length = 0;
     await m.render(<Inspect client={heldServer('bravo').client} owner="bravo:ana:0" />);
+    await m.render(<Inspect client={api.client} owner="alpha:ana:0" />);
     expect(drawn.length).toBeGreaterThan(0);
     expect(drawn.every((text) => text === '')).toBe(true);
   });
