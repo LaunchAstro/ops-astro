@@ -716,6 +716,10 @@ const UNREACHED: Readonly<Record<string, string>> = {
        from public.people where business_id = $1 order by id limit 1 returning 1`,
   // 20261006074341: nothing in the journey opens a team conversation (C71-D); the member
   // row names a record and a person of the business.
+  'public.chat_reactions': `insert into public.chat_reactions (business_id, message_id, person_id, emoji)
+     select r.business_id, r.id, p.id, '👍' from public.records r
+       join public.people p on p.business_id = r.business_id
+      where r.business_id = $1 order by r.id, p.id limit 1 returning 1`,
   'public.team_conversation_members': `insert into public.team_conversation_members
        (business_id, conversation_id, person_id)
      select r.business_id, r.id, p.id

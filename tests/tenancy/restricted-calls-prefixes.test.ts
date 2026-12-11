@@ -702,6 +702,7 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     outcome: 'activation_off',
   },
   // 20261006074341: nothing in the journey opens a team conversation (C71-D).
+  'public.chat_reactions': { message_id: randomUUID(), person_id: randomUUID(), emoji: '👍' },
   'public.team_conversation_members': { conversation_id: randomUUID(), person_id: randomUUID() },
   // WF-1: the journey charts no map.
   'public.map_components': {

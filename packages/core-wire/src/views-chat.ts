@@ -59,6 +59,11 @@ export interface ChatMessageView {
   readonly author: string;
   readonly at: string;
   readonly body: string;
+  readonly reactions?: readonly {
+    readonly emoji: string;
+    readonly count: number;
+    readonly mine: boolean;
+  }[];
 }
 
 export interface ChatMessagesResult {
