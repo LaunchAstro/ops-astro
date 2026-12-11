@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { act, useLayoutEffect, useState } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   CallResult,
   CommandOutcome,
@@ -14,6 +14,10 @@ import * as counts from '../../apps/web/src/data/dock-counts.ts';
 import { mount } from './mount.tsx';
 import { heldServer } from './team-chat-held-stand-in.ts';
 import { GROUP } from './team-chat-stand-in.ts';
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 type Result = CallResult<CommandOutcome>;
 const OK: Result = { ok: true, value: { recordId: GROUP, revision: 1 } };
@@ -89,7 +93,9 @@ describe('chat commands keep one identity for each intent', () => {
   });
 
   it('a second click on the conversation while mark_read is in flight sends one marker', async () => {
-    const { api, m } = await team();
+    const api = heldServer();
+    const m = await mount(<TeamScreen client={api.client} grantKey="alpha:ana:0" />);
+    await until(() => m.all('.tmc__conv .msg').length > 0);
     api.settings.holdCommands = true;
     await m.click('.tmc__conv .tmc__scroll');
     await until(() => api.heldCount() === 1);
@@ -145,6 +151,7 @@ describe('chat commands keep one identity for each intent', () => {
     await run(host);
     await host.replace(second);
     await run(host);
+    expect(before.mock.calls[0]?.[2]?.operationId).toBeTypeOf('string');
     expect(after.mock.calls[0]?.[2]?.operationId).toBe(before.mock.calls[0]?.[2]?.operationId);
   });
 
@@ -225,7 +232,6 @@ describe('obsolete chat answers do not change the current screen', () => {
         newReads.mock.calls.length,
         nudge.mock.calls.length,
       ]).toEqual(baseline);
-      vi.restoreAllMocks();
     },
   );
 
