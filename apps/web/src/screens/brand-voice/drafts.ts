@@ -17,6 +17,19 @@ function isAnswer(value: unknown): value is VoiceAnswer {
   );
 }
 
+/** Remove legacy client answer maps, preserving the other screens' namespaced entries. */
+function sharedEntries(record: Record<string, unknown>): Record<string, unknown> {
+  return Object.fromEntries(
+    Object.entries(record).filter(
+      ([name, value]) =>
+        name.includes('/') ||
+        !isRecord(value) ||
+        Object.keys(value).length === 0 ||
+        !Object.values(value).every((answer) => isAnswer(answer)),
+    ),
+  );
+}
+
 export interface DraftStore {
   readonly of: (clientId: string) => Drafts;
   readonly put: (clientId: string, code: string, answer: VoiceAnswer) => void;
@@ -55,7 +68,11 @@ export function draftStore(storage: Storage | null, businessKey: string): DraftS
     if (!current()) return;
     memory.set(clientId, drafts);
     const all = { ...clients(), ...Object.fromEntries(memory) };
-    const stored = verifiedJsonWrite(storage, key, { generation, clients: all });
+    const stored = verifiedJsonWrite(storage, key, {
+      ...sharedEntries(slot.read() ?? {}),
+      generation,
+      clients: all,
+    });
     kept.set(clientId, new Set(stored ? Object.keys(drafts) : []));
   };
   return {
