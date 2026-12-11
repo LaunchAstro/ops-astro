@@ -34,6 +34,22 @@ const REVIEWED_PLATFORM_CASES = [
   ['the exact Realtime subscription platform grants', SUBSCRIPTIONS],
 ];
 const PLATFORM_DRIFTS = [
+  [
+    'authenticated membership of the Vault grantee',
+    `${VAULT}; grant service_role to authenticated`,
+  ],
+  ['anon membership of the Vault grantee', `${VAULT}; grant service_role to anon`],
+  ['anon membership of a Realtime grantee', `${SUBSCRIPTIONS}; grant authenticated to anon`],
+  [
+    'indirect SET-only membership of the Vault grantee',
+    `${VAULT}; create role R_bridge nologin; grant service_role to R_bridge;
+      grant R_bridge to anon with inherit false, set true`,
+  ],
+  [
+    'indirect membership of a Realtime grantee',
+    `${SUBSCRIPTIONS}; create role R_bridge nologin; grant authenticated to R_bridge;
+      grant R_bridge to anon`,
+  ],
   ['an extra Vault privilege', `${VAULT}; grant insert on vault.secrets to service_role`],
   ['a partial Vault privilege set', `${VAULT}; revoke delete on vault.secrets from service_role`],
   ['an extra Vault grantee', `${VAULT}; grant select on vault.secrets to anon`],
