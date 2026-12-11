@@ -116,6 +116,8 @@ function parse(argv: readonly string[]): Parsed {
       continue;
     }
     const [name = '', inline] = argument.slice(2).split(/=(.*)/su);
+    if (name === 'apply' && inline !== undefined)
+      throw new UsageError('--apply takes no value; omit it for a dry run');
     if (SWITCHES.has(name)) flags[name] = true;
     else if (VALUED.has(name)) {
       const value = inline ?? argv[(at += 1)];
