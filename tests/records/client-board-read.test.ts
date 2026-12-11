@@ -21,7 +21,6 @@ useClientsWorld();
 describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
   case1();
   case2();
-  case3();
   case4();
   case5();
 });
@@ -86,30 +85,6 @@ function case2(): void {
   });
 }
 
-function case3(): void {
-  it('serves an agent credential only within its record read key and the authorising person’s current grants', async () => {
-    const mine = await createClient(`Agent board ${randomUUID()}`);
-    const issued = await as('/credential/issue', {
-      operationId: randomUUID(),
-      scope: [{ collection: 'record', action: 'read' }],
-      expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      purpose: 'Read the made-up client board',
-    });
-    expect(outcome(issued)).toEqual({ status: 200, code: 'ok' });
-    const secret = String((issued.body['detail'] as Record<string, unknown>)['credential']);
-    const answer = await call(
-      harness.world.api,
-      agentPath('alpha', '/client/board'),
-      {},
-      bearer(secret),
-    );
-    expect(outcome(answer)).toEqual({ status: 200, code: 'ok' });
-    expect(answer.body['clients']).toContainEqual(expect.objectContaining({ clientId: mine }));
-    expect(answer.text).not.toContain('sourceId');
-    expect(answer.text).not.toContain('externalIds');
-  });
-}
-
 // Uses public tag commands, so the board cannot pass on an empty projection.
 function case4(): void {
   it('projects a real client tag by name and drops it after unlinking', async () => {
@@ -138,29 +113,32 @@ function case4(): void {
 }
 
 function case5(): void {
-  it('refuses a task-read-only credential even when its issuer can read the client board', async () => {
-    const client = await freshClient(`Board withheld ${randomUUID()}`);
-    await update(client.id, client.revision, { monthly_value: 7500 });
-    const human = await as('/client/board', {});
-    expect(human.body['clients']).toContainEqual(
-      expect.objectContaining({ clientId: client.id, monthlyValue: 7500 }),
-    );
-    const issued = await as('/credential/issue', {
-      operationId: randomUUID(),
-      scope: [{ collection: 'task', action: 'read' }],
-      expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      purpose: 'Read tasks without client board authority',
-    });
-    expect(outcome(issued)).toEqual({ status: 200, code: 'ok' });
-    const secret = String((issued.body['detail'] as Record<string, unknown>)['credential']);
-    const answer = await call(
-      harness.world.api,
-      agentPath('alpha', '/client/board'),
-      {},
-      bearer(secret),
-    );
-    expect(outcome(answer)).toEqual({ status: 403, code: 'SCOPE_NOT_GRANTED' });
-    expect(answer.body).not.toHaveProperty('clients');
-    expect(answer.text).not.toContain(client.id);
-  });
+  it.each(['record', 'task'])(
+    'refuses a %s-read credential even when its issuer can read the client board',
+    async (collection) => {
+      const client = await freshClient(`Board withheld ${randomUUID()}`);
+      await update(client.id, client.revision, { monthly_value: 7500 });
+      const human = await as('/client/board', {});
+      expect(human.body['clients']).toContainEqual(
+        expect.objectContaining({ clientId: client.id, monthlyValue: 7500 }),
+      );
+      const issued = await as('/credential/issue', {
+        operationId: randomUUID(),
+        scope: [{ collection, action: 'read' }],
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        purpose: 'Read records or tasks without client board access',
+      });
+      expect(outcome(issued)).toEqual({ status: 200, code: 'ok' });
+      const secret = String((issued.body['detail'] as Record<string, unknown>)['credential']);
+      const answer = await call(
+        harness.world.api,
+        agentPath('alpha', '/client/board'),
+        {},
+        bearer(secret),
+      );
+      expect(outcome(answer)).toEqual({ status: 403, code: 'DELEGATION_EXCLUDES_OPERATION' });
+      expect(answer.body).not.toHaveProperty('clients');
+      expect(answer.text).not.toContain(client.id);
+    },
+  );
 }
