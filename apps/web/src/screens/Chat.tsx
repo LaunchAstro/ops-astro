@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import {
   ChatPage,
   ChatCreateDialog,
   ChatPeopleDialog,
+  ChatDescription,
   Empty,
   type ChatPageProps,
   type Teammate,
@@ -17,6 +18,8 @@ import { useChat, talkOf } from './team/chat.ts';
 import { useChatOutbox } from './team/outbox.ts';
 import { useChatTasks } from './team/chat-tasks.ts';
 import { commandOf } from './team/commands.ts';
+import { useChannelWrite } from './team/channel-write.ts';
+import { ChannelBrowse } from './team/channel-browse.tsx';
 import { editedMentions, seedMentions } from './task/mention-bindings.ts';
 import { pathTo } from '../routes.ts';
 import type { TaskPanelHost } from './task/panel-host.ts';
@@ -57,6 +60,7 @@ function useChatScreen(props: ChatScreenProps, members: TeamListResult) {
   const requested = address.searchParams.get('conversation');
   const creating = address.searchParams.get('create') === 'channel';
   const [showPeople, setShowPeople] = useState<string | null>(null);
+  const [description, setDescription] = useState<string | null>(null);
   const talk = talkOf(chat, members.you);
   const view =
     chat.list === null || chat.list === 'none'
@@ -64,7 +68,7 @@ function useChatScreen(props: ChatScreenProps, members: TeamListResult) {
       : chat.list.find((one) => one.conversationId === requested);
   const other = view?.members.find((id) => id !== members.you);
   const thread =
-    view?.kind === 'group'
+    view !== undefined && view.kind !== 'direct'
       ? talk?.groups.find((one) => one.id === requested)
       : talk?.threads.find((one) => one.with === other);
   const tasks = useChatTasks(props.client, props.grantKey, thread?.messages ?? []);
@@ -73,7 +77,7 @@ function useChatScreen(props: ChatScreenProps, members: TeamListResult) {
   const group = talk?.groups.find((one) => one.id === requested);
   const close = (): void => props.navigate(pathTo('agency:chat'));
   const name =
-    view?.kind === 'group'
+    view !== undefined && view.kind !== 'direct'
       ? (view.name ?? 'A channel you left')
       : (people.find((person) => person.personId === other)?.name ?? 'Teammate');
   return {
@@ -85,6 +89,8 @@ function useChatScreen(props: ChatScreenProps, members: TeamListResult) {
     creating,
     showPeople,
     setShowPeople,
+    description,
+    setDescription,
     view,
     other,
     thread,
@@ -98,18 +104,35 @@ function useChatScreen(props: ChatScreenProps, members: TeamListResult) {
 }
 
 type Model = ReturnType<typeof useChatScreen>;
+function markLatestRead({ view, thread, chat }: Model): void {
+  if (view === undefined || thread === undefined) return;
+  const newest = thread.messages.at(-1)?.at;
+  if (
+    newest !== undefined &&
+    (thread.lastRead === null || Date.parse(newest) > Date.parse(thread.lastRead))
+  )
+    void chat.run('chat.mark_read', { conversationId: view.conversationId, upTo: newest });
+}
+
 function pageFor(
   props: ChatScreenProps,
   members: TeamListResult,
   model: Model,
 ): ChatPageProps | null {
-  const { view, thread, other, outbox, chat } = model;
+  const { view, thread, other, outbox } = model;
   if (view === undefined || thread === undefined) return null;
-  const to = view.kind === 'group' ? view.conversationId : other;
+  const to = view.kind === 'direct' ? other : view.conversationId;
   return {
     name: model.name,
     conversationId: view.conversationId,
     kind: view.kind,
+    about: view.about ?? null,
+    createdAt: view.createdAt ?? null,
+    startedBy:
+      view.creatorId === members.you
+        ? 'you'
+        : (model.people.find((one) => one.personId === view.creatorId)?.name ?? null),
+    onDescription: view.canManage ? () => model.setDescription(view.conversationId) : null,
     me: members.you,
     people: model.people.filter((person) => view.members.includes(person.personId)),
     messages: thread.messages,
@@ -118,14 +141,7 @@ function pageFor(
     target: model.address.hash.slice(1) || null,
     canSend: view.members.includes(members.you),
     onPeople: view.canManage ? () => model.setShowPeople(view.conversationId) : null,
-    onRead: () => {
-      const newest = thread.messages.at(-1)?.at;
-      if (
-        newest !== undefined &&
-        (thread.lastRead === null || Date.parse(newest) > Date.parse(thread.lastRead))
-      )
-        void chat.run('chat.mark_read', { conversationId: view.conversationId, upTo: newest });
-    },
+    onRead: () => markLatestRead(model),
     waiting: {
       unsent: outbox.unsent.filter((one) => one.to === to),
       onResend: outbox.onResend,
@@ -146,35 +162,6 @@ function pageFor(
   };
 }
 
-function useCreateChannel(props: ChatScreenProps, model: Model) {
-  const [pending, setPending] = useState(false);
-  const generation = useRef(0);
-  useEffect(() => {
-    setPending(false);
-    return () => {
-      generation.current += 1;
-    };
-  }, [props.client, props.grantKey, model.creating]);
-  const create: Parameters<typeof ChatCreateDialog>[0]['onGroup'] = (action) => {
-    if (pending) return;
-    const asked = generation.current;
-    setPending(true);
-    void model.chat
-      .run(...commandOf(action))
-      .then((result: Awaited<ReturnType<OperationsClient['mutate']>>) => {
-        if (generation.current === asked) {
-          setPending(false);
-          if ('value' in result)
-            props.navigate(
-              `${pathTo('agency:chat')}?conversation=${encodeURIComponent(result.value.recordId)}`,
-            );
-        }
-        return result;
-      });
-  };
-  return { pending, create };
-}
-
 function ChannelDialogs({
   props,
   members,
@@ -184,8 +171,13 @@ function ChannelDialogs({
   readonly members: TeamListResult;
   readonly model: Model;
 }) {
-  const { pending, create } = useCreateChannel(props, model);
-  const { group } = model;
+  const write = useChannelWrite(props.client, props.grantKey);
+  const create: Parameters<typeof ChatCreateDialog>[0]['onGroup'] = (action) => {
+    if (action.do !== 'start') return;
+    write.run('chat.start_group', commandOf(action)[1], (id) =>
+      props.navigate(`${pathTo('agency:chat')}?conversation=${encodeURIComponent(id)}`),
+    );
+  };
   const people = model.people.filter((one) => one.personId !== members.you);
   return (
     <>
@@ -193,11 +185,41 @@ function ChannelDialogs({
         <ChatCreateDialog
           onClose={model.close}
           people={people}
-          because={model.because}
-          pending={pending}
+          because={write.because}
+          pending={write.pending}
           onGroup={create}
         />
       ) : null}
+      {model.description === model.view?.conversationId && model.view?.canManage ? (
+        <ChatDescription
+          key={model.description}
+          about={model.view.about ?? ''}
+          pending={write.pending}
+          because={write.because}
+          onClose={() => model.setDescription(null)}
+          onSave={(about) =>
+            write.run('chat.rename_group', { conversationId: model.description, about }, () =>
+              model.setDescription(null),
+            )
+          }
+        />
+      ) : null}
+      <PeopleDialog model={model} members={members} />
+    </>
+  );
+}
+
+function PeopleDialog({
+  model,
+  members,
+}: {
+  readonly model: Model;
+  readonly members: TeamListResult;
+}) {
+  const { group } = model;
+  const people = model.people.filter((one) => one.personId !== members.you);
+  return (
+    <>
       {model.showPeople === model.view?.conversationId && group !== undefined && group.canManage ? (
         <ChatPeopleDialog
           group={group}
@@ -224,7 +246,9 @@ function ChatSession({
   const page = pageFor(props, members, model);
   return (
     <>
-      {page === null ? (
+      {model.address.searchParams.get('browse') === 'channels' ? (
+        <ChannelBrowse {...props} />
+      ) : page === null ? (
         <Empty
           look="inline"
           title={
@@ -236,7 +260,7 @@ function ChatSession({
       ) : (
         <ChatPage key={`${props.grantKey}:${page.conversationId}`} {...page} />
       )}
-      <ChannelDialogs props={props} members={members} model={model} />
+      <ChannelDialogs key={props.address} props={props} members={members} model={model} />
       {model.creating || model.because === null ? null : (
         <p className="field__error" role="alert">
           {model.because}

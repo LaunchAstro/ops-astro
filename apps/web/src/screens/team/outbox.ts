@@ -36,7 +36,7 @@ export type Sent = 'taken' | 'refused' | 'unanswered';
 
 /** An unsent message and which chat command sends it. */
 export interface Entry extends Unsent {
-  readonly kind: 'direct' | 'group';
+  readonly kind: 'direct' | 'group' | 'channel';
 }
 
 interface Kept {
@@ -57,7 +57,7 @@ const isEntry = (value: unknown): value is Entry =>
   (value['mentions'] === undefined ||
     (Array.isArray(value['mentions']) &&
       value['mentions'].every((id) => typeof id === 'string'))) &&
-  (value['kind'] === 'direct' || value['kind'] === 'group');
+  (value['kind'] === 'direct' || value['kind'] === 'group' || value['kind'] === 'channel');
 
 const withState = (entry: Entry, state: Entry['state']): Entry => ({ ...entry, state });
 

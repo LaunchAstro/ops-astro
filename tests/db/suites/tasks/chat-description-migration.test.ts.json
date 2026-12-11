@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Chat descriptions install without an indexed slot, upgrade existing businesses idempotently, and refuse a conflicting non-core field."
+}

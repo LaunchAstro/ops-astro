@@ -2,12 +2,8 @@
 //
 // Team conversations (C71-D; C71-G builds its groups on the same rows).
 //
-// A conversation is a record of its own type, `team_conversation`: its kind, a group's name, who
-// started it and, for a direct conversation, the pair it is between. Its messages are comments on
-// the one comment record (`tasks/comments.ts`), anchored by the comment's `conversation` field in
-// place of a task, so no other table or store holds a message body (RA-12). Who is in it is
-// `team_conversation_members` (20261006074341): each member from `joined_at` to `left_at`, with
-// their own read marker.
+// Conversations use team_conversation records; messages use task_comment records.
+// team_conversation_members carries each person's joined_at, left_at and read marker.
 //
 // **Membership is the filter, inside every query.** A conversation is read, listed and counted only
 // through the reader's own member row, so another person's conversation, or another business's, is
@@ -28,7 +24,7 @@ import { conversationClock, messageTypeOf } from './conversation-clock.ts';
 /** The conversation type's key, beside `task_comment`. */
 export const CONVERSATION_TYPE_KEY = 'team_conversation';
 
-export type ConversationKind = 'direct' | 'group';
+export type ConversationKind = 'direct' | 'group' | 'channel';
 
 const SYSTEM = { writeMode: 'system', owningOperations: [], escalatingOperation: null } as const;
 
@@ -43,6 +39,7 @@ export const CONVERSATION_SPINE: readonly SpineField[] = [
   // The two person ids of a direct conversation, in order: the one per pair.
   { key: 'chat_pair', label: 'Pair', valueType: 'text', slot: 'txt_3', ...SYSTEM },
   { key: 'chat_creator', label: 'Started by', valueType: 'uuid', slot: 'uuid_1', ...SYSTEM },
+  { key: 'chat_about', label: 'Description', valueType: 'text', slot: null, ...SYSTEM },
 ];
 
 /** The record type ids a conversation read needs, or undefined where either is not installed. */
@@ -179,6 +176,9 @@ const MEMBER_READS = `
   and (m.left_at is null or c.ts_1 <= m.left_at)`;
 
 export interface ConversationSummary {
+  readonly about: string | null;
+  readonly creatorId: string | null;
+  readonly createdAt: string | null;
   readonly conversationId: string;
   readonly kind: ConversationKind;
   /** A group's name; null on a direct conversation, and to a member who has left. */
@@ -210,8 +210,11 @@ export async function listConversations(
   return await tx.query<ConversationSummary>(
     `select m.conversation_id as "conversationId", r.txt_1 as kind, ${LAST_READ},
             case when m.left_at is null then r.txt_2 end as name,
+            case when m.left_at is null then r.data ->> 'chat_about' end as about,
+            case when m.left_at is null then r.uuid_1::text end as "creatorId",
+            case when m.left_at is null then ${iso('r.created_at')} end as "createdAt",
             case when m.left_at is null then ${iso('m.joined_at')} end as "joinedAt",
-            r.txt_1 = 'group' and m.left_at is null and (r.uuid_1 = m.person_id or $5) as "canManage",
+            r.txt_1 in ('group', 'channel') and m.left_at is null and (r.uuid_1 = m.person_id or $5) as "canManage",
             case when m.left_at is null then array(
               select o.person_id::text from public.team_conversation_members o
                where o.business_id = m.business_id and o.conversation_id = m.conversation_id

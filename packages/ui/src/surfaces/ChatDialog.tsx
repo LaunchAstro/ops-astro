@@ -67,6 +67,7 @@ export function ChatCreateDialog(props: {
         closeOnSubmit={false}
         submitLabel="Create"
         busy={props.pending}
+        allowOpen
       />
       {props.because === null ? null : (
         <p className="field__error" role="alert">
