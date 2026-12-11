@@ -1,10 +1,10 @@
-# Binary and undecodable files this repository has deliberately approved.
+# Approved binary bytes, bound to exact repository-relative paths.
+# Format: <sha256>  <path>. No globs or bare file names.
+# Missing/unreadable files and changed bytes are refused.
 #
-# The gate fails closed: anything it cannot read as UTF-8 text is a violation,
-# because a scanner that skips what it cannot parse is not a scanner. A file
-# only leaves that rule by being written here, on purpose, with a reason.
-#
-# One glob per line, matched against the repository-relative path and against
-# the bare file name.
-#
-# No binary paths are currently approved. Unlisted non-UTF-8 content is rejected.
+# Generic website demos, no people or client material.
+# Source: LaunchAstro/voice-generator, public/website-styles/ at
+# 0cef403e2d448a08a369d94f7f50aa1dd387d3fb. Other styles remain unapproved.
+d65a2d41182a403f7f8a37153bedf0cb144497935b94ab3632b45caa742207b0  packages/ui/assets/website-styles/bold-energetic.jpg
+0fcba72dafe57badc5a15555b6dae59594996a5395ab6e028d9e0fd75f968ca5  packages/ui/assets/website-styles/earthy-natural.jpg
+0d83237b3bd4e6b260d7ce7cd2c07311ae95046c388916592af5b45d671fc745  packages/ui/assets/website-styles/premium-refined.jpg

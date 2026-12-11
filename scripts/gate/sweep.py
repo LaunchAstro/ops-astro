@@ -153,6 +153,24 @@ def load_globs(path: Path, what: str) -> list[str]:
     return out
 
 
+def load_binary_pins() -> dict[str, str]:
+    """Only approved bytes at an exact repository-relative path may be binary."""
+    out: dict[str, str] = {}
+    for line in load_globs(BINARY_ALLOWLIST, "binary allowlist"):
+        parts = line.split()
+        if len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[0]):
+            die("binary approval must be '<sha256>  <exact path>'")
+        digest, path = parts
+        if (
+            any(char in path for char in "\\*?[]")
+            or any(part in {"", ".", ".."} for part in path.split("/"))
+            or path in out
+        ):
+            die("binary approval must name a unique, exact relative path")
+        out[path] = digest
+    return out
+
+
 def load_exemptions() -> dict[str, set[str]]:
     """path -> every sha256 the gate will skip at that path.
 
@@ -511,7 +529,7 @@ def path_texts(paths, hashes: set[str], shapes) -> tuple[dict[str, str], list[Vi
 
 
 def content_violations(
-    items, hashes: set[str], shapes, binary_allow: list[str], exemptions: dict[str, set[str]]
+    items, hashes: set[str], shapes, binary_allow: dict[str, str], exemptions: dict[str, set[str]]
 ) -> list[Violation]:
     """items: an iterable of (where, rel, bytes-or-None)."""
     out: list[Violation] = []
@@ -531,13 +549,19 @@ def content_violations(
                     "scanned like any other file; update approved-exemptions.sha256 on purpose",
                 )
             )
-        name = rel.rsplit("/", 1)[-1]
-        allowed_binary = any(
-            fnmatch.fnmatch(rel, p) or fnmatch.fnmatch(name, p) for p in binary_allow
-        )
-        if data is None:
-            if allowed_binary:
+        if rel in binary_allow:
+            if data is not None and hashlib.sha256(data).hexdigest() == binary_allow[rel]:
                 continue
+            out.append(
+                (
+                    where,
+                    "unapproved binary contents",
+                    "approved path requires its exact bytes",
+                    "approved path requires its exact bytes",
+                )
+            )
+            continue
+        if data is None:
             out.append(
                 (
                     where,
@@ -549,8 +573,6 @@ def content_violations(
             continue
         text = decode(data)
         if text is None:
-            if allowed_binary:
-                continue
             out.append(
                 (
                     where,
@@ -888,7 +910,7 @@ def main() -> int:
 
     try:
         patterns = load_globs(PATH_DENYLIST, "path denylist")
-        binary_allow = load_globs(BINARY_ALLOWLIST, "binary allowlist")
+        binary_allow = load_binary_pins()
 
         if args.literal:
             return mode_literal(args.revs, patterns, args.reveal)

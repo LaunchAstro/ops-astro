@@ -5,7 +5,7 @@
 // Website links are checked while typing, fallbacks follow validity, opening days reveal their
 // own hours, and style examples carry the released option labels. The shared cards hold edits.
 
-import { useState, type ReactElement } from 'react';
+import { act, useState, type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-definition.ts';
 import { websiteQuestionShows } from '../../packages/core-records/src/voice/website-rules.ts';
@@ -81,12 +81,14 @@ describe('website answer controls', () => {
     expect(page.find(`[data-question="${question('w-file-logo-none').code}"]`)).not.toBeNull();
   });
 
-  // Unapproved pictures are separate from this screen. It
-  // must still draw all five style examples when no picture is approved or available.
-  it('draws five named style swatches without pictures and holds every input in preview', async () => {
+  // Every style stays named when its picture is unapproved or cannot load.
+  it('draws five named style swatches after image failures and holds every input in preview', async () => {
     const page = await mount(<Cards sources={['w-look-style']} disabled />);
     const style = question('w-look-style');
     expect(page.all('[data-website-style]')).toHaveLength(5);
+    await act(async () => {
+      for (const picture of page.all('img')) picture.dispatchEvent(new Event('error'));
+    });
     expect(page.all('img')).toHaveLength(0);
     for (const option of style.options) {
       expect(

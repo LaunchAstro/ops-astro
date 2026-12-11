@@ -124,7 +124,7 @@ These rules apply to all four:
   for a merge commit unless asked, so a value invented while resolving a
   conflict appeared in no diff and sailed into the history.
 - **It fails closed.** Anything the gate cannot read as UTF-8 text is a
-  violation until someone writes that path into `binary-allowlist.txt` on
+  violation until someone pins its exact path and SHA256 in `binary-allowlist.txt` on
   purpose. A scanner that skips what it cannot parse is not a scanner.
 
 ## Two layers, on purpose
