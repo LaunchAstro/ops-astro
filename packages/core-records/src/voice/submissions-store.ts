@@ -13,6 +13,7 @@
 // Who may reach which client is asked by the caller first; here another business's client and
 // an id naming nothing are NOT_FOUND.
 
+import { pendingReferenceRefusal } from './references.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { readVoiceAnswers } from './answers-store.ts';
@@ -78,6 +79,8 @@ export async function submitVoiceQuestionnaire(
   const held = await readVoiceAnswers(tx, submit.clientId, { lock: true });
   if (held === undefined) return { ok: false, refusal: NOT_FOUND };
   if (held.archived) return { ok: false, refusal: ARCHIVED };
+  const pending = await pendingReferenceRefusal(tx, submit.clientId, submit.actorId);
+  if (pending !== undefined) return { ok: false, refusal: pending };
   const release = questionnaireRelease(BRAND_VOICE_FORM, held.version);
   const readiness = voiceReadiness(release?.definition ?? UNRELEASED, held.answers);
   if (!readiness.ready || held.recordId === null || held.revision === null) {

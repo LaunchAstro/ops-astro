@@ -179,6 +179,10 @@ export const IDENTIFIER_BEARING: Readonly<
 /** Identifier-bearing operations compared in their own isolation suite, not identifier-negatives. */
 const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string, suite: string]>>> =
   {
+    'reference.upload_start': ['clientId', '../records/client-references'],
+    'reference.upload_parts': ['referenceId', '../records/client-references'],
+    'reference.upload_complete': ['referenceId', '../records/client-references'],
+    'reference.annotate': ['referenceId', '../records/client-references'],
     'chat.send_direct': ['teammateId', 'c71-d'],
     'chat.messages': ['conversationId', 'c71-d'],
     'chat.mark_read': ['conversationId', 'c71-d'],

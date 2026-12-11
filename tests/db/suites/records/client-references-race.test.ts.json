@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Separate database connections order completing, annotating and submitting against uploads through the client lock."
+}

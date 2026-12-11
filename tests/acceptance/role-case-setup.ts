@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { REFERENCE_NAMES, referencePositiveBody } from './reference-bodies.ts';
 //
 // The role-case matrix's positive bodies for setup's commands: custody (C31),
 // the connector fleet (MP-14-7a) and standing mandates (MP-14-10a).
@@ -60,6 +61,7 @@ export async function tableBody(name: CommandName, context: BodyContext): Promis
   if (isInvitation(name)) return await invitationBody(name, context);
   if (C80_NAMES.has(name)) return await c80PositiveBody(name, context);
   if (C35_NAMES.has(name)) return await c35PositiveBody(name, context);
+  if (REFERENCE_NAMES.has(name)) return await referencePositiveBody(name, context);
   if (MEDIA_NAMES.has(name)) return await mediaPositiveBody(name, context);
   // Docs (#2493): the admin's own folder and page.
   const docs = await docsBody(name, context);
