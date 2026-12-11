@@ -15,7 +15,7 @@ import { closeAll, close, isOwnAddress, press, ranked, visit } from './open-set.
 import { grantKeyOf, type Session, type StorageLike } from '../session/token.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { useOwedCount, useTeamUnread } from '../data/dock-counts.ts';
-import { useLayoutStore } from '../shell/layout-store.ts';
+import { useLayoutStore, type LayoutStore } from '../shell/layout-store.ts';
 import { railFrom, useRail, type RailModel } from '../shell/use-rail.ts';
 import { useDock, type DockModel } from './use-dock.ts';
 import { useDockLayout, type DockLayoutModel } from './use-layout.ts';
@@ -25,6 +25,7 @@ import { pageName } from '../screens/task/task-prefill.ts';
 
 /** The person's dock, rail and the layout they make together, for one signed-in tab. */
 interface DockShell {
+  readonly store: LayoutStore;
   readonly registry: PanelRegistry;
   readonly dock: DockModel;
   readonly nav: RailModel;
@@ -70,7 +71,7 @@ export function useDockShell(
     ...(owed === null ? {} : { notifs: owed }),
     ...(unread === null ? {} : { team: unread }),
   };
-  return { registry, dock, nav, layout, task, counts };
+  return { registry, dock, nav, layout, task, counts, store };
 }
 
 type ShellDock = Pick<

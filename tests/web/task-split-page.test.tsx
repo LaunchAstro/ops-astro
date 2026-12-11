@@ -5,16 +5,23 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from '../surfaces/mount.tsx';
-import { task, tick } from './task-page-stub.tsx';
+import { task, tick, NOT_FOUND } from './task-page-stub.tsx';
 import { json } from './perspective-support.tsx';
+import { TaskSplit } from '../../apps/web/src/screens/task/TaskSplit.tsx';
+import { useLayoutStore } from '../../apps/web/src/shell/layout-store.ts';
+import type { Session } from '../../apps/web/src/session/token.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
 function serving(over: Record<string, unknown> = {}) {
+  let absent = false;
   const sent: { path: string; body: Record<string, unknown> }[] = [];
   const fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
     const path = String(url);
-    if (path.endsWith('/task/read')) return json({ task: task(over) });
+    if (path.endsWith('/task/read'))
+      return absent
+        ? new Response(JSON.stringify(NOT_FOUND), { status: 404 })
+        : json({ task: task(over) });
     if (path.endsWith('/preference/read')) return json({ preferences: {} });
     if (path.endsWith('/client/list')) return json({ clients: [] });
     if (path.endsWith('/person/list') || path.endsWith('/task/mentionable'))
@@ -33,7 +40,13 @@ function serving(over: Record<string, unknown> = {}) {
     signedIn: true,
     fetch: fetch as typeof globalThis.fetch,
   });
-  return { client, sent };
+  return {
+    client,
+    sent,
+    disappear: () => {
+      absent = true;
+    },
+  };
 }
 
 async function page(over: Record<string, unknown> = {}) {
@@ -92,6 +105,24 @@ it('copies the task address with a receipt', async () => {
   expect(view.text()).toContain('Link copied.');
 });
 
+it('keeps the restore batch after a reread sees its own deletion without showing task content', async () => {
+  const { view, client, sent, disappear } = await page();
+  await view.click('[aria-label="More actions"]');
+  await view.click('[data-task-action="delete"]');
+  await view.click('[data-confirm-delete]');
+  disappear();
+  await view.render(
+    <TaskDetailScreen client={client} grantKey="alpha:member" taskKey={task().key} changes={1} />,
+  );
+  await tick();
+  expect(view.text()).toContain('In the bin.');
+  expect(view.find('[data-panel-field="name"]')).toBeNull();
+  await view.click('[data-task-restore]');
+  expect(sent.find((entry) => entry.path.endsWith('/task/restore'))?.body['batchId']).toBe(
+    'batch-one',
+  );
+});
+
 it('groups recorded activity by day and filters conversation out of Work only', async () => {
   const { view } = await page({
     history: [
@@ -106,15 +137,21 @@ it('groups recorded activity by day and filters conversation out of Work only', 
     comments: [
       {
         id: 'comment-one',
-        at: '2026-12-10T02:00:00Z',
+        posted_at: '2026-12-10T02:00:00Z',
         actorName: 'Ada',
         actorKind: 'person',
         personId: 'ada',
         audience: 'internal',
-        kind: 'note',
+        comment_type: 'note',
         body: 'A message',
         signals: [],
-        parentId: null,
+        parent: null,
+        author: 'actor-ada',
+        authorName: 'Ada',
+        signal: null,
+        own: false,
+        source: 'person',
+        edited_at: null,
       },
     ],
   });
@@ -138,4 +175,89 @@ it('sizes the chat from the left edge by keyboard and resets on Home and double 
   expect(Number(grip?.getAttribute('aria-valuenow'))).toBe(start + 64);
   await act(() => grip?.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
   expect(Number(grip?.getAttribute('aria-valuenow'))).toBe(start);
+});
+
+it('clamps stored widths, saves on release, restores on reload and drops another person’s layout', async () => {
+  const stored = new Map<string, string>();
+  const storage = {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      stored.set(key, value);
+    },
+    removeItem: (key: string) => {
+      stored.delete(key);
+    },
+  };
+  const requests: Record<string, unknown>[] = [];
+  const client = new OperationsClient({
+    origin: '',
+    businessKey: 'alpha',
+    signedIn: true,
+    fetch: (async (url, init) => {
+      if (String(url).endsWith('/preference/read')) return new Promise<Response>(() => {});
+      requests.push(JSON.parse(String(init?.body)) as Record<string, unknown>);
+      return json({ recordId: null, revision: null });
+    }) as typeof fetch,
+  });
+  const ada: Session = { businessKey: 'alpha', email: 'ada@example.test', portal: null };
+  function Layout(props: { readonly session: Session }) {
+    const store = useLayoutStore(client, props.session, storage);
+    return <TaskSplit store={store} task="Task" chat="Conversation" binned={false} />;
+  }
+  const view = await mount(<Layout session={ada} />);
+  const value = () => Number(view.find('[role="separator"]')?.getAttribute('aria-valuenow'));
+  const key = async (name: string, shiftKey = false) =>
+    act(() =>
+      view
+        .find('[role="separator"]')
+        ?.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: name, shiftKey })),
+    );
+  const initial = value();
+  await key('ArrowLeft', true);
+  expect(value()).toBe(initial + 64);
+  expect(requests[0]).toMatchObject({ preference: 'task.chatWidth', value: initial + 64 });
+  expect(requests[0]).not.toHaveProperty('person');
+  await view.unmount();
+  const reloaded = await mount(<Layout session={ada} />);
+  expect(Number(reloaded.find('[role="separator"]')?.getAttribute('aria-valuenow'))).toBe(
+    initial + 64,
+  );
+  await reloaded.render(<Layout session={{ ...ada, email: 'bo@example.test' }} />);
+  expect(Number(reloaded.find('[role="separator"]')?.getAttribute('aria-valuenow'))).toBe(initial);
+  const clamped = await mount(
+    <TaskSplit
+      store={{ layout: { 'task.chatWidth': 100000 }, save: vi.fn() }}
+      task="Task"
+      chat="Conversation"
+      binned={false}
+    />,
+  );
+  expect(Number(clamped.find('[role="separator"]')?.getAttribute('aria-valuenow'))).toBe(
+    Math.floor(window.innerWidth * 0.6),
+  );
+});
+
+it('moves keyboard focus through the menu and returns it on Escape and cancel', async () => {
+  const { view, sent } = await page();
+  await view.click('[aria-label="More actions"]');
+  expect(document.activeElement?.textContent).toBe('Copy link');
+  await act(() =>
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'End' }),
+    ),
+  );
+  expect(document.activeElement?.textContent).toBe('Delete…');
+  await act(() =>
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),
+    ),
+  );
+  expect(view.find('[role="menu"]')).toBeNull();
+  expect(document.activeElement?.getAttribute('aria-label')).toBe('More actions');
+  await view.click('[aria-label="More actions"]');
+  await view.click('[data-task-action="delete"]');
+  expect(document.activeElement?.textContent).toBe('Cancel');
+  await act(() => (document.activeElement as HTMLButtonElement).click());
+  expect(view.find('[data-confirm-delete]')).toBeNull();
+  expect(sent).toHaveLength(0);
 });

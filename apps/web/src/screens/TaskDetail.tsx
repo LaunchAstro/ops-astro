@@ -84,6 +84,12 @@
 // else to fill it. Refresh and the denied state are shared by both, so a
 // revoked share empties the page the same way a revoked grant does.
 
+import {
+  SplitTaskPage,
+  type SplitPageOptions,
+  type SplitPageState,
+} from './task/SplitTaskPage.tsx';
+import { BinReceipt, type DeletedTaskReceipt } from './task/BinReceipt.tsx';
 import { Icon, usePageToolbar } from '@launchastro/ui';
 import { createPortal } from 'react-dom';
 import { useAssignments } from './task/assignment-context.tsx';
@@ -154,7 +160,7 @@ import { ScoreFields } from './task/ScoreFields.tsx';
 import type { Draft, DraftBase, LoadedProps } from './task/loaded-props.ts';
 export type { LoadedProps } from './task/loaded-props.ts';
 
-export interface TaskDetailProps {
+export interface TaskDetailProps extends SplitPageOptions {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly taskKey: string;
@@ -179,6 +185,7 @@ export function TaskDetailScreen(props: TaskDetailProps): ReactElement {
 
 function TaskPage(props: TaskDetailProps): ReactElement {
   const client = props.client;
+  const split = import.meta.env.VITE_OPS_TASK_SPLIT === 'true';
   const hub = hubOf(client);
   const timerRead = useTimerRead(client, props.taskKey);
   const assignments = useAssignments(client, props.grantKey);
@@ -204,6 +211,10 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   // inputs. A different task, grant or denied read still drops the prior authority.
   const identity = `${props.grantKey}\u0000${props.taskKey}`;
   const denied = state.outcome === 'denied';
+  const [bin, setBin] = useHeld<DeletedTaskReceipt>(
+    identity,
+    denied && state.refusal.code !== 'NOT_FOUND',
+  );
   if (draft !== null && (draft.identity !== identity || denied)) setDraft(null);
   const held = draft !== null && draft.identity === identity ? draft : null;
 
@@ -234,13 +245,29 @@ function TaskPage(props: TaskDetailProps): ReactElement {
 
   const page = (
     <div className="stack">
-      <RefreshRow held={held !== null} outcome={state.outcome} onRefresh={reload} />
+      {split ? null : (
+        <RefreshRow held={held !== null} outcome={state.outcome} onRefresh={reload} />
+      )}
       {/*
         An id nothing is filed under is said as that, quoting the id as typed
         (MP-4-1). Every other refusal is the denied state, quoting its code.
       */}
       {state.outcome === 'denied' && state.refusal.code === 'NOT_FOUND' ? (
-        <TaskUnknown typed={props.taskKey} refusal={state.refusal} />
+        split && bin !== null ? (
+          <HeldOperations value={operations.current}>
+            <BinReceipt
+              client={client}
+              bin={bin}
+              absent
+              onRestored={() => {
+                setBin(null);
+                reload();
+              }}
+            />
+          </HeldOperations>
+        ) : (
+          <TaskUnknown typed={props.taskKey} refusal={state.refusal} />
+        )
       ) : (
         <HeldOperations value={operations.current}>
           <RecordState
@@ -253,7 +280,12 @@ function TaskPage(props: TaskDetailProps): ReactElement {
               'sharedTask' in value ? (
                 <SharedTaskDetail task={value.sharedTask} />
               ) : (
-                <Loaded
+                <LoadedView
+                  split={split}
+                  bin={bin}
+                  onBin={setBin}
+                  layoutStore={props.layoutStore}
+                  onNewTask={props.onNewTask}
                   client={client}
                   grantKey={props.grantKey}
                   task={withPageDefaults(value.task)}
@@ -303,6 +335,12 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     </div>
   );
   return <KeepTaskRead value={editing.take}>{page}</KeepTaskRead>;
+}
+
+function LoadedView(
+  props: LoadedProps & SplitPageOptions & SplitPageState & { readonly split: boolean },
+): ReactElement {
+  return props.split ? <SplitTaskPage {...props} /> : <Loaded {...props} />;
 }
 
 /** The draft's callbacks for `Loaded`, bound to one task under one grant. */

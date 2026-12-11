@@ -160,7 +160,15 @@ export function App(props: AppProps): ReactElement {
   };
 
   const [taskPanel, openPanel] = [taskDock.host, docked.dock.open];
-  const screen = { client, grantKey, storage: props.storage, navigate, taskPanel, openPanel };
+  const screen = {
+    client,
+    grantKey,
+    storage: props.storage,
+    navigate,
+    taskPanel,
+    openPanel,
+    layoutStore: docked.store,
+  };
   const searchable = session !== null && agency;
   useSearchKey(searchable, search.open);
 

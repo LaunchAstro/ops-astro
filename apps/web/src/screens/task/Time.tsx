@@ -14,7 +14,7 @@ import { Elapsed, TaskTimerButton, useTimerState } from './task-timer-context.ts
 import { useState, type KeyboardEvent, type ReactElement } from 'react';
 import type { TaskTimeView, TimeEntryView } from '../../../../../packages/core-wire/src/index.ts';
 import { useSignedInName } from '../../app-state.ts';
-import { Avatar } from '@launchastro/ui';
+import { Avatar, Icon } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { holding, useHeldOperations, useHoldTaskRead } from './held-operations.ts';
@@ -206,6 +206,7 @@ function timerTask(props: {
 }
 
 interface TimeLogProps {
+  readonly compact?: boolean;
   readonly client: OperationsClient;
   readonly taskId: string;
   readonly taskKey?: string;
@@ -226,12 +227,37 @@ export function TimeLog(props: TimeLogProps): ReactElement {
   };
   const log = (duration: string, operationId: string, done: (kind: string) => void): void =>
     run(() => client.mutate('time.log', { taskId, duration }, { operationId }), after(done));
-  const shown = props.showAll ? time.entries : time.entries.slice(0, LATEST_TIME_ENTRIES);
+  const shown =
+    props.compact === true
+      ? props.showAll
+        ? time.entries
+        : []
+      : props.showAll
+        ? time.entries
+        : time.entries.slice(0, LATEST_TIME_ENTRIES);
   return (
     <div className="sb__steplist" data-time-log-section>
-      <Totals total={time.totalMinutes} estimate={props.estimateMinutes} />
+      {props.compact === true ? null : (
+        <Totals total={time.totalMinutes} estimate={props.estimateMinutes} />
+      )}
       <TimeControls
         task={timerTask(props)}
+        summary={
+          props.compact === true ? (
+            <div className="dchat__sum">
+              <Totals total={time.totalMinutes} estimate={props.estimateMinutes} />
+              <button
+                className="ibtn"
+                type="button"
+                aria-label="Time entries"
+                aria-expanded={props.showAll}
+                onClick={() => props.onShowAll(!props.showAll)}
+              >
+                <Icon name="more" size="sm" />
+              </button>
+            </div>
+          ) : undefined
+        }
         busy={busy}
         taskId={taskId}
         mint={() => client.newOperationId()}
@@ -249,7 +275,9 @@ export function TimeLog(props: TimeLogProps): ReactElement {
           />
         ))}
       </ul>
-      <Fold count={time.entries.length} open={props.showAll} onOpen={props.onShowAll} />
+      {props.compact === true ? null : (
+        <Fold count={time.entries.length} open={props.showAll} onOpen={props.onShowAll} />
+      )}
       {because === null ? null : (
         <p className="field__error" role="alert">
           {because}
@@ -260,6 +288,7 @@ export function TimeLog(props: TimeLogProps): ReactElement {
 }
 
 function TimeControls(props: {
+  readonly summary?: ReactElement | undefined;
   readonly task: ReturnType<typeof timerTask>;
   readonly busy: boolean;
   readonly taskId: string;
@@ -288,6 +317,7 @@ function TimeControls(props: {
           <Elapsed startedAt={running.startedAt} className="ttime__clock" clock="panel" />
         </div>
       )}
+      {props.summary}
     </div>
   );
 }

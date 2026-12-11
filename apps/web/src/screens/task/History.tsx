@@ -55,7 +55,7 @@ function ago(at: string, now: number): string {
 }
 
 /** The fields a change set, "Due date and priority changed", or what its command did. */
-function whatOf(entry: Entry): string {
+export function whatOf(entry: Entry): string {
   const labels = (entry.changed ?? []).flatMap((key) => HISTORY_FIELDS[key] ?? []);
   const [first, ...rest] = labels;
   if (first === undefined) return HISTORY_OPERATIONS[entry.operation] ?? 'Changed';
@@ -70,7 +70,7 @@ function whatOf(entry: Entry): string {
  * nothing to a person reading the page. `?? null`: a task read from a server
  * that predates the names carries neither field.
  */
-const whoOf = (entry: Entry): string => {
+export const whoOf = (entry: Entry): string => {
   const kind = entry.actorKind ?? null;
   if (kind === 'agent') return entry.actorName ?? 'AI agent';
   if (kind === 'worker') return 'The system';

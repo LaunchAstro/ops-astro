@@ -82,6 +82,7 @@ function ownRowAndWidths(): void {
       'rail.width': 240,
       'dock.width': 420,
       'dock.sheetHeight': 480,
+      'task.chatWidth': 444,
       'columns.widths': { title: 320, state: 120 },
     };
     for (const [key, value] of Object.entries(widths)) {
@@ -128,6 +129,8 @@ function savesAndRefusals(): void {
       ['appearance', 'sepia'],
       ['rail.width', -4],
       ['rail.width', '240'],
+      ['task.chatWidth', -1],
+      ['task.chatWidth', '444'],
       ['columns.widths', { title: 'wide' }],
       ['appearance', { nested: 'dark' }],
     ] as const) {
