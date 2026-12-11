@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A live child may spend on its parent lease at the final judgement, but cannot renew it, change its fence or spend after expiry during an identity wait."
+}
