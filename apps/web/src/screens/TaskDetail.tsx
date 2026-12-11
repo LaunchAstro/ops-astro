@@ -101,7 +101,6 @@ import type {
   TaskReadResult,
 } from '../../../../packages/core-wire/src/index.ts';
 import { useLiveRefresh } from '../data/live-refresh.ts';
-import { tabRollupFloor } from '../data/rollup-floor.ts';
 import { useRead, type UseReadResult } from '../data/use-read.ts';
 import type { ReadState } from '../data/authorised-read.ts';
 import { hubOf } from '../data/live.ts';
@@ -191,9 +190,9 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     grantKey: props.grantKey,
     run: timerRead.run,
     deps: [props.taskKey, props.changes ?? 0],
-    rollup: tabRollupFloor(),
     live: {
       hub,
+      floor: false,
       topic: (read) => ('task' in read ? `task:${read.task.id}` : undefined),
     },
   });

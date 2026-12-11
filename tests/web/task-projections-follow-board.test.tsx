@@ -9,7 +9,8 @@ import { DeletedTasks } from '../../apps/web/src/screens/projects/DeletedTasks.t
 import { WorkLog } from '../../apps/web/src/screens/projects/WorkLog.tsx';
 import { FrontierView } from '../../apps/web/src/screens/map/Frontier.tsx';
 import { SearchPalette } from '../../apps/web/src/search.tsx';
-import { useBoardProjectionRead } from '../../apps/web/src/data/board-live.ts';
+import { useTaskDependencies, useBoardProjectionRead } from '../../apps/web/src/data/board-live.ts';
+import { useRead } from '../../apps/web/src/data/use-read.ts';
 import type { RollupFloor } from '../../apps/web/src/data/rollup-floor.ts';
 import type { MapListResult } from '../../packages/core-wire/src/index.ts';
 import { tabRollupFloor } from '../../apps/web/src/data/rollup-floor.ts';
@@ -281,4 +282,32 @@ it('a retained projection floor reads once when the shared BOARD transport is un
   expect(reads).toBe(2);
   await view.unmount();
   expect(vi.getTimerCount()).toBe(0);
+});
+
+it('task vocabulary dependencies retain one floor supplied by their owning read', async () => {
+  vi.useFakeTimers();
+  vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  const client = new OperationsClient({
+    origin: '',
+    businessKey: 'synthetic',
+    signedIn: true,
+    fetch: () => Promise.resolve(new Response(null, { status: 404 })),
+  });
+  let reads = 0;
+  function Host() {
+    const read = useRead({
+      grantKey: 'reader',
+      deps: [client],
+      run: async () => ({ ok: true as const, value: ++reads }),
+      rollup: tabRollupFloor(),
+    });
+    useTaskDependencies(client, 'reader', read.refresh, 'admitted');
+    return null;
+  }
+  const view = await mount(<Host />);
+  await settle();
+  expect(reads).toBe(1);
+  await settle(30_000);
+  expect(reads).toBe(2);
+  await view.unmount();
 });

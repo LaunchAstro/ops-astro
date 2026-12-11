@@ -10,9 +10,9 @@
 // purges the read carries no messages, so the address draws the wrap-up and
 // never a transcript. Navigation only: nothing here writes or audits.
 //
-// No live topic reaches a conversation, so the read follows the tab's floor
-// (LIVE-SYNC.md): a grant revoked elsewhere, or a purge, shows on the next
-// re-read instead of the first answer staying drawn for the life of the tab.
+// The exact conversation topic invalidates this read; the tab's floor also
+// recovers missed changes. Grant withdrawal or a purge is answered by a fresh
+// authorised read before the screen draws the replacement transcript.
 
 import type { ReactElement } from 'react';
 import { ConversationRecord } from '@launchastro/ui';

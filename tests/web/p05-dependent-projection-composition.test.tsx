@@ -33,7 +33,7 @@ it('waits for the first compact task admission despite already permitted vocabul
   await tick();
   expect(server.requests('/person/list')).toHaveLength(1);
   expect(server.requests('/client/list')).toHaveLength(1);
-  expect(server.streams()).toHaveLength(0);
+  expect(server.streams()).toEqual([['account', 'clients', 'people']]);
   await act(() => {
     server.release();
   });
@@ -52,7 +52,7 @@ it('withdraws compact BOARD on task denial while vocabulary remains permitted', 
   await frame(server);
   expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
   expect(view.all('[data-todo-row]')).toHaveLength(0);
-  expect(server.streams()).toHaveLength(0);
+  expect(server.streams()).toEqual([['account', 'clients', 'people']]);
   const before = server.sent.length;
   await frame(server);
   expect(server.sent).toHaveLength(before);
@@ -125,7 +125,7 @@ it('cancels a queued compact refresh when its admitted owner departs', async () 
     await tick();
     expect(server.sent).toHaveLength(before);
     expect(view.all('[data-todo-row]')).toHaveLength(0);
-    expect(next.streams()).toHaveLength(0);
+    expect(next.streams()).toEqual([['account', 'clients', 'people']]);
   } finally {
     queue.mockRestore();
     await view.unmount();

@@ -81,7 +81,7 @@ export function useTaskDependencies(
       if (change !== 'inbox') refresh();
     },
     admitted,
-    true,
+    false,
     TASK_DEPENDENCIES,
   );
 }
