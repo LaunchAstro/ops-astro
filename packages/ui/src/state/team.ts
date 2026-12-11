@@ -86,6 +86,7 @@ export interface GroupThread extends Readable {
  * server takes them or the reader lets them go; the composer may hold them too.
  */
 export interface Unsent {
+  readonly parentId?: string;
   readonly id: string;
   /** The conversation's key, as `Conversation` takes it: a teammate's person id or a group's id. */
   readonly to: string;
