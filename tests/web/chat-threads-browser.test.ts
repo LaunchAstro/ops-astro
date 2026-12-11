@@ -11,8 +11,8 @@ const CHANNEL = '11111111-1111-4111-8111-111111111111';
 const ROOT = '22222222-2222-4222-8222-222222222222';
 const REPLY = '33333333-3333-4333-8333-333333333333';
 type Write = Record<string, unknown>;
-async function threadApi(context: BrowserContext, writes: Write[]): Promise<void> {
-  const messages = [
+function threadMessages() {
+  return [
     {
       id: ROOT,
       parentId: null,
@@ -30,6 +30,9 @@ async function threadApi(context: BrowserContext, writes: Write[]): Promise<void
       body: 'Existing reply',
     },
   ];
+}
+async function threadApi(context: BrowserContext, writes: Write[]): Promise<void> {
+  const messages = threadMessages();
   await context.route(/\/chat\//u, async (route) => {
     const name = new URL(route.request().url()).pathname.split('/').at(-1);
     const body = route.request().postDataJSON() as Write;
