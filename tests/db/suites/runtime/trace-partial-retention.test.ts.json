@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Committed terminal receipts survive exporter interruption and retention restores only nonterminal spans under the trace role."
+}

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The forward receipt migration executes as a non-superuser owner and preserves existing multi-event gap rows."
+}
