@@ -17,6 +17,7 @@
 //
 // Registered through `tests/tenancy/restricted-calls.test.ts`, after its own cases.
 
+import { SCREEN_DEFINERS, screenCall } from './restricted-calls-screens.ts';
 import { READ_DOMAIN_DEFINERS, readDomainCall } from './restricted-calls-read-domains.ts';
 import { describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
@@ -34,6 +35,7 @@ export const LIVE_DEFINERS: readonly {
   readonly path: string;
 }[] = [
   ...READ_DOMAIN_DEFINERS,
+  ...SCREEN_DEFINERS,
   {
     signature: 'live_access_emit()',
     reason: "a row someone's access is read from changed: that person mints again",
@@ -212,7 +214,7 @@ function itCallsEachAsEveryCaller(state: LiveState): void {
         ? `select public.ops_live_emit('${topicOf(beta.id, 'board')}', 'changed')`
         : signature === 'ops_live_may_receive(text)'
           ? `select public.ops_live_may_receive('${topicOf(alpha.id, 'board')}')`
-          : readDomainCall(signature);
+          : (screenCall(signature) ?? readDomainCall(signature));
     for (const { signature } of LIVE_DEFINERS) {
       for (const caller of CALLERS) {
         // oxlint-disable-next-line no-await-in-loop -- one call at a time, each against the state the last left
