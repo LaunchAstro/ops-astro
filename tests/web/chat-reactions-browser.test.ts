@@ -75,9 +75,9 @@ async function exercise(page: Page, name: string, writes: Write[]): Promise<void
   await page.goto(new URL(`/chat?conversation=${CHANNEL}`, page.url()).href);
   await page.getByText('Ready for the team launch', { exact: true }).waitFor();
   const action = page.getByRole('button', { name: 'Add reaction', exact: true });
-  if ((page.viewportSize()?.width ?? 0) > 900) await page.locator('[data-message]').hover();
-  expect(await action.isVisible()).toBe(true);
   await action.focus();
+  expect(await action.isVisible()).toBe(true);
+  expect(await action.locator('..').evaluate((bar) => getComputedStyle(bar).opacity)).toBe('1');
   await page.keyboard.press('Enter');
   const picker = page.getByRole('dialog', { name: 'Add reaction' });
   expect(await picker.locator('[aria-label="Choose a reaction"] button').count()).toBe(6);
