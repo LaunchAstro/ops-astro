@@ -103,7 +103,11 @@ async function exercise(page: Page, name: string, writes: Write[]): Promise<void
     .getByRole('textbox', { name: 'Message thread', exact: true })
     .fill('New threaded reply');
   await panel.getByRole('button', { name: 'Send', exact: true }).click();
-  await panel.getByText('New threaded reply', { exact: true }).waitFor();
+  await panel
+    .getByRole('region', { name: 'Thread messages', exact: true })
+    .getByText('New threaded reply', { exact: true })
+    .waitFor();
+  await expect.poll(async () => await rootAction.textContent()).toBe('2 replies');
   expect(writes.map((body) => [body['conversationId'], body['parentId'], body['body']])).toEqual([
     [CHANNEL, ROOT, 'New threaded reply'],
   ]);
