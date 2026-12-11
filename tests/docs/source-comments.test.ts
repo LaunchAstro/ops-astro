@@ -9,11 +9,24 @@
 // not in the set: they name the rule.
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseSync } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 const root = new URL('../../', import.meta.url);
+const approvedBinaries = new Map(
+  readFileSync(new URL('scripts/gate/binary-allowlist.txt', root), 'utf8')
+    .split('\n')
+    .flatMap((line): [string, string][] => {
+      const match = /^([0-9a-f]{64})\s+(\S+)\s*$/u.exec(line);
+      return match === null ? [] : [[match[2]!, match[1]!]];
+    }),
+);
+
+function approvedBinary(file: string, bytes: Buffer): boolean {
+  return approvedBinaries.get(file) === createHash('sha256').update(bytes).digest('hex');
+}
 
 /** What a comment may not cite, by the label a failure reports. */
 const CITATIONS: readonly (readonly [string, RegExp])[] = [
@@ -541,7 +554,9 @@ describe('a source comment cites no review, lane or finding id', () => {
       .map(({ file }) => file)
       .filter((file) => !NO_COMMENTS.has(file.slice(file.lastIndexOf('.') + 1)));
     for (const file of files) {
-      const { lines, errors } = readComments(readFileSync(new URL(file, root), 'utf8'), file);
+      const bytes = readFileSync(new URL(file, root));
+      if (approvedBinary(file, bytes)) continue;
+      const { lines, errors } = readComments(bytes.toString('utf8'), file);
       if (errors.length > 0) unread.push(`${file}: ${errors.length} unread`);
       for (const { line, comment } of passages(lines)) {
         const citation = citationIn(comment);
@@ -553,6 +568,15 @@ describe('a source comment cites no review, lane or finding id', () => {
     expect(unread).toEqual([]);
     expect(found).toEqual([]);
   }, 60_000);
+
+  it('skips only the approved binary bytes at their exact paths', () => {
+    const file = 'packages/ui/assets/website-styles/bold-energetic.jpg';
+    const bytes = readFileSync(new URL(file, root));
+    expect(approvedBinary(file, bytes)).toBe(true);
+    expect(approvedBinary(`${file}.copy`, bytes)).toBe(false);
+    expect(approvedBinary(file, Buffer.concat([bytes, Buffer.from('changed')]))).toBe(false);
+    expect(approvedBinary(file, Buffer.from('ordinary text'))).toBe(false);
+  });
 
   it('rejects review citations in SQL comments', () => {
     const source = [
