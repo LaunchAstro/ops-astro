@@ -79,6 +79,27 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('C71 chat mentions',
     await g?.chat.harness.close();
   });
 
+  it('a channel mention names its channel in the recipient inbox', async () => {
+    const name = `mention-${randomUUID()}`;
+    const started = await g.as(g.chat.tess, 'chat.start_group', { name, members: [], open: true });
+    expect(started.status, started.text).toBe(200);
+    const conversationId = String(detailOf(started)['conversationId']);
+    expect((await g.as(g.zed, 'chat.join', { conversationId })).status).toBe(200);
+    const sent = await g.as(g.chat.tess, 'chat.send_group', {
+      conversationId,
+      body: 'Please take a look',
+      mentions: [g.zed.personId],
+    });
+    expect(sent.status, sent.text).toBe(200);
+    expect(await mentionsOf(g.zed, conversationId)).toEqual([
+      expect.objectContaining({
+        reason: 'mention',
+        subjectRecordId: conversationId,
+        conversation: { conversationId, kind: 'channel', name },
+      }),
+    ]);
+  });
+
   it('CS-7.42 an @mention in a group conversation lands in the inbox exactly as a task mention does, and nothing is emailed', async () => {
     const { world } = g.chat.harness;
     const owed = await owedOf(world.ada);
