@@ -61,7 +61,7 @@ async function open(kind: StorageKind = 'working', stalledEnd = false) {
       if (reply === 'failure') throw new Error('Still offline');
       if (reply === 'refusal')
         return new Response(
-          JSON.stringify({ refused: true, code: 'AUTH_SESSION_ENDED', names: [], fixes: [] }),
+          JSON.stringify({ refused: true, code: 'AUTH_SESSION_EXPIRED', names: [], fixes: [] }),
           { status: 401 },
         );
       return json({ ok: true });
