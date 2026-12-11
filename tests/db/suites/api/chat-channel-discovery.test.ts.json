@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Channel discovery exposes only allowed live metadata and membership windows survive removal, rejoining and authority loss during a rename lock wait."
+}
