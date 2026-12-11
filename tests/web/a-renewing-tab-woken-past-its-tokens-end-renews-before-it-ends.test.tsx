@@ -8,13 +8,15 @@
 // ends only when the renewal says the session ended: woken well inside the
 // idle end, it renews and stays signed in; through a renewal outage past the
 // token's end it stays signed in and asks again; woken past the idle end it
-// signs out as an idle end, the drafts kept. Through the real App over the
-// renewing stand-in.
+// signs out as an idle end, the drafts kept, even with input it typed before
+// the laptop closed and never reported: woken just past the idle end, or a
+// whole night later, when that input is older than the server takes. Through
+// the real App over the renewing stand-in.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { unmountAll } from './perspective-support.tsx';
 import { go, open, TITLES, type View } from './session-end-support.tsx';
-import { HOUR, MINUTE, pass, renewingMia, renewingServer } from './renewing-tab-support.tsx';
+import { HOUR, input, MINUTE, pass, renewingMia, renewingServer } from './renewing-tab-support.tsx';
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -78,4 +80,24 @@ describe('a renewing tab woken past its token’s end renews before it ends', ()
     expect(signedIn(view)).toBe(false);
     expect(view.host.textContent).toContain('no activity for 8 hours');
   });
+
+  it.each([
+    ['woken just past the idle end', 8 * HOUR - 3 * MINUTE],
+    ['woken a night later', 16 * HOUR],
+  ])(
+    'with input typed before the laptop closed and never reported, %s it signs out as an idle end',
+    async (_, asleep) => {
+      const api = renewingServer();
+      const { view } = await open('/projects/', renewingMia, api);
+      // Reported at once; a second key 5 minutes on waits for the next report.
+      await input('keydown');
+      await pass(5 * MINUTE);
+      await input('keydown');
+      asleepFor(asleep);
+      await go('/task/TSK-1');
+      await pass(1000);
+      expect(signedIn(view)).toBe(false);
+      expect(view.host.textContent).toContain('no activity for 8 hours');
+    },
+  );
 });

@@ -3,7 +3,9 @@
 // A stand-in API that renews a sign-in as the server does: the trade that
 // asks to renew answers a renewable session with its token's end and its
 // idle end, and the renewal records the input the page reports, ends the
-// session once 8 hours pass with none, and answers the new ends. A business
+// session once 8 hours pass with none, and answers the new ends. As the
+// server, it refuses input reported as older than the idle limit
+// `COMMAND_BODY_INVALID` before it looks at the session. A business
 // call made with a token past its end is refused `AUTH_SESSION_EXPIRED`, as
 // the door refuses it, and the session goes on. Everything else goes to the
 // session-end harness's stand-in, whose business calls are refused once the
@@ -57,12 +59,15 @@ function endsOf(state: State) {
 /** The renewal as the server judges it: ended once idle, the input recorded, the new ends. */
 function renewal(state: State, inner: Inner, body: Record<string, unknown>): Response {
   if (state.down) return json({ refused: true, code: 'AUTH_PROVIDER_UNAVAILABLE' }, 503);
+  const ago = body['inputSecondsAgo'];
+  if (ago !== undefined && !(Number.isSafeInteger(ago) && Number(ago) <= IDLE_SECONDS)) {
+    return json({ refused: true, code: 'COMMAND_BODY_INVALID', names: [], fixes: [] }, 400);
+  }
   if (state.ended || seconds() >= state.activeAt + IDLE_SECONDS) {
     state.ended = true;
     inner.end();
     return expired();
   }
-  const ago = body['inputSecondsAgo'];
   if (typeof ago === 'number') state.activeAt = Math.max(state.activeAt, seconds() - ago);
   return json({ ok: true, ...endsOf(state) });
 }
@@ -141,3 +146,14 @@ export const HOUR = 60 * MINUTE;
 /** The idle warning on the page, if it is showing. */
 export const warning = (host: HTMLElement): HTMLElement | null =>
   host.querySelector<HTMLElement>('[data-idle-warning]');
+
+/** The person's input: a key or the mouse, as the page hears it. */
+export async function input(kind: 'keydown' | 'mousemove'): Promise<void> {
+  await act(() => {
+    const event =
+      kind === 'keydown'
+        ? new KeyboardEvent('keydown', { key: 'a', bubbles: true })
+        : new MouseEvent('mousemove', { bubbles: true });
+    document.body.dispatchEvent(event);
+  });
+}

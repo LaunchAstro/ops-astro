@@ -9,12 +9,12 @@
 // end the tab asks the server, so input in another tab keeps it, and a
 // server that does not answer never signs anybody out.
 
-import { act } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { unmountAll } from './perspective-support.tsx';
 import { open, type View } from './session-end-support.tsx';
 import {
   HOUR,
+  input,
   MINUTE,
   pass,
   renewingMia,
@@ -34,16 +34,6 @@ afterEach(async () => {
 const signedIn = (view: View): boolean => view.find('#signin-email') === null;
 const reported = (api: ReturnType<typeof renewingServer>) =>
   api.renewals().filter((one) => 'inputSecondsAgo' in one.body);
-
-async function input(kind: 'keydown' | 'mousemove'): Promise<void> {
-  await act(() => {
-    const event =
-      kind === 'keydown'
-        ? new KeyboardEvent('keydown', { key: 'a', bubbles: true })
-        : new MouseEvent('mousemove', { bubbles: true });
-    document.body.dispatchEvent(event);
-  });
-}
 
 describe('a renewing tab warns five minutes before the idle end', () => {
   it('renews its token while idle, reports no input, and warns at 7 h 55 min with a button', async () => {
