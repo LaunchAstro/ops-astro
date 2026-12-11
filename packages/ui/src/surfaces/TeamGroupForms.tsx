@@ -44,7 +44,7 @@ export function StartGroup(props: {
         if (props.closeOnSubmit !== false) props.onClose();
       }}
     >
-      <NameField value={name} onChange={setName} />
+      <NameField value={name} onChange={setName} channel={open} />
       {props.allowOpen === true ? (
         <Visibility open={open} onChange={setOpen} busy={props.busy} />
       ) : null}
@@ -116,6 +116,7 @@ function Visibility(props: {
 }
 
 function NameField(props: {
+  readonly channel?: boolean;
   readonly value: string;
   readonly onChange: (value: string) => void;
 }): ReactElement {
@@ -124,6 +125,9 @@ function NameField(props: {
       Name
       <input
         name="name"
+        maxLength={80}
+        pattern={props.channel ? '[a-zA-Z0-9-]{1,80}' : undefined}
+        title={props.channel ? 'Use letters, numbers and hyphens.' : undefined}
         value={props.value}
         onChange={(event) => {
           props.onChange(event.target.value);
