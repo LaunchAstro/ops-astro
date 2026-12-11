@@ -792,6 +792,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       ['chat.rename_group', { name: 'timing' }],
       ['chat.change_members', { add: [mia] }],
       ['chat.leave', {}],
+      ['chat.join', {}],
     ];
     for (const [op, extra] of inGroup) {
       byAda(op, 'conversationId', bravoGroup, (conversationId) => ({ conversationId, ...extra }));
