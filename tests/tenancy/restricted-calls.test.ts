@@ -984,8 +984,12 @@ const DEFINERS: readonly string[] = [
   // `LIVE_DEFINERS`, called on a hosted world as anon, authenticated and every caller here.
   'live_access_emit()',
   'live_changes_emit()',
+  'live_client_read_changed(uuid,uuid)',
+  'live_client_read_emit()',
+  'live_client_read_record(uuid,uuid)',
   'live_conversation_joined()',
   'live_inbox_emit()',
+  'live_public_legal_emit()',
   'live_scope_left()',
   'live_settings_emit()',
   // #2717: the address check the commands that make logins call (#2718), and the sign-in's one
@@ -1340,7 +1344,7 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     const definer = (signature: string): CatalogueFunction | undefined =>
       definers().find((fn) => fn.signature === signature);
 
-    it('are exactly thirty-five, each with its search path pinned', () => {
+    it('are exactly the recorded definers, each with its search path pinned', () => {
       expect(definers().map((fn) => fn.signature)).toStrictEqual(DEFINERS);
       expect(DEFINERS).toStrictEqual(
         expect.arrayContaining(LIVE_DEFINERS.map((fn) => fn.signature)),
