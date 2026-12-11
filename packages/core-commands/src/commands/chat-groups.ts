@@ -35,6 +35,7 @@ const MEMBER_LIMIT = 100;
 const NAME_FIXES: readonly string[] = [
   `Send name as text of 1 to ${String(GROUP_NAME_LIMIT)} characters, with no control character.`,
 ];
+const CHANNEL_NAME_FIXES = ['Use 1 to 80 letters, digits or hyphens for a channel name.'];
 const MEMBERS_FIXES: readonly string[] = [
   'Send members as a list of two or more teammates’ person ids, each once, yourself not among them.',
 ];
@@ -130,7 +131,7 @@ export async function startGroupConversation(
   if (open !== undefined && typeof open !== 'boolean')
     return invalid('open', ['Send open as true or false.']);
   const named = open === true ? channelNameOf(name) : groupNameOf(name);
-  if (named === undefined) return invalid('name', NAME_FIXES);
+  if (named === undefined) return invalid('name', open === true ? CHANNEL_NAME_FIXES : NAME_FIXES);
   const teammates = peopleOf(members);
   if (
     teammates === undefined ||
@@ -202,7 +203,8 @@ export async function renameGroupConversation(
       : managed.group.kind === 'channel'
         ? channelNameOf(name)
         : groupNameOf(name);
-  if (name !== undefined && named === undefined) return invalid('name', NAME_FIXES);
+  if (name !== undefined && named === undefined)
+    return invalid('name', managed.group.kind === 'channel' ? CHANNEL_NAME_FIXES : NAME_FIXES);
   if (named !== undefined && managed.group.kind === 'channel') {
     if (!(await availableChannelName(tx, managed.types, named, conversationId)))
       return invalid('name', ['Choose an unused channel name.']);
