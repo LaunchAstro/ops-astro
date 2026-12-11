@@ -132,6 +132,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'access.reset_factor': ['holderId', 'control'],
   // C60: a client's privacy settings, by its client.
   'client.set_privacy': ['clientId', 'control'],
+  'client.set_ai_permission': ['clientId', 'control'],
+  'client.ai_permission': ['clientId', 'control'],
   // #2316: a client's site and pages, by its client.
   'client.bind_site': ['clientId', 'control'],
   // #2209: a client archived or brought back, by its client.
@@ -151,8 +153,6 @@ export const IDENTIFIER_BEARING: Readonly<
   'questionnaire.answer': ['clientId', 'control'],
   'questionnaire.get': ['clientId', 'control'],
   'questionnaire.handoff': ['clientId', 'control'],
-  'client.ai_permission': ['clientId', 'control'],
-  'client.set_ai_permission': ['clientId', 'control'],
   'questionnaire.submit': ['clientId', 'control'],
   'questionnaire.upgrade': ['clientId', 'control'],
   // A client's login to its questionnaire: invited, resent, revoked and read by the client.

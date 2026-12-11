@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { grantTo } from '../commands/fixture.ts';
+import { enrol, grantTo } from '../commands/fixture.ts';
 import { asLogin, readAs } from './c39-c-world.ts';
 import {
   c,
@@ -35,6 +36,26 @@ async function foreignBusinessIsolation(): Promise<void> {
     enabled: false,
   });
   expect(codeOf(crossed)).toBe('AUTH_NO_MEMBERSHIP');
+}
+
+async function internalReach(): Promise<void> {
+  const hidden = await clientWithLogin();
+  const reached = await clientWithLogin();
+  const foreign = await clientWithLogin(w.bravo);
+  const reader = await enrol(w.db.app, w.alpha, 'Permission Reader');
+  const fabricated = { ...hidden, clientId: randomUUID() };
+  const absent = await permission(fabricated, reader);
+  expect(codeOf(absent)).toBe('NOT_FOUND');
+  expect(await permission(hidden, reader)).toStrictEqual(absent);
+  await w.db.app.withBusiness(w.alpha, async (tx) => {
+    await grantTo(tx, reader, 'read', { kind: 'party', id: reached.clientId }, false, 'task');
+  });
+  expect(await permission(reached, reader)).toMatchObject({
+    permission: { clientId: reached.clientId, canChange: false },
+  });
+  expect(await permission(hidden, reader)).toStrictEqual(absent);
+  expect(await permission({ ...foreign, business: w.alpha }, reader)).toStrictEqual(absent);
+  expect(await permission(fabricated, reader)).toStrictEqual(absent);
 }
 
 async function teammateRefusal(): Promise<void> {
@@ -74,6 +95,10 @@ describe.skipIf(noDatabase)('only the bound client login records its AI choice',
   it(
     'refuses a foreign client and a client login entering another business',
     foreignBusinessIsolation,
+  );
+  it(
+    'hides an unreached client like a fabricated one, with no grants or another client grant',
+    internalReach,
   );
   it('refuses a teammate even with a questionnaire write grant at the client', teammateRefusal);
   it('refuses a revoked client login before recording a new request', revokedLogin);

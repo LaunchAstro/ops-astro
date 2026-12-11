@@ -10,7 +10,6 @@
 // asks the real API; nothing here is a back end.
 //
 // The rows (made-up-rows.ts) follow the pinned mockup's Projects board; every name is made up.
-
 import type {
   AgentMineResult,
   AllowanceResult,

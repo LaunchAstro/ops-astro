@@ -3916,6 +3916,17 @@ handlesHealth, noAgentEdits }`, and never the written requests.
 C78): `CLIENT_NO_AGENT_EDITS` while "no agent edits" is on, else
 `checkClientModelUse`'s answer for the run's provider.
 
+### A client's AI permission
+
+`client.ai_permission { clientId }` returns the choice and request history to
+that client's bound live login, or to a teammate whose live grants reach the
+client. Agents cannot read it. A client outside that reach, a foreign client
+and a fabricated identifier all return `NOT_FOUND` 404 without permission
+or request data. The same refusal applies to a teammate holding no grants.
+An identity outside the business is still refused at business admission with
+`AUTH_NO_MEMBERSHIP`. The read holds access authority through its response,
+so login revocation waits for an already admitted read.
+
 ### A client's site and pages (#2316)
 
 `client.bind_site` takes `{ operationId, clientId, repository, defaultBranch,
