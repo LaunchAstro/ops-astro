@@ -5314,7 +5314,7 @@ The manifest format for voice-generator's file exporter is:
 
 The example's size and digest are placeholders. Each real entry must match
 its bytes. Files are 1 byte to 25 MiB; manifests are at most 16 MiB and
-10,000 entries. Names are at most 255 characters. `kind` is `writing`,
+10,000 entries. Names are non-blank and at most 255 characters. `kind` is `writing`,
 `visual`, `brand_asset` or `other`; `direction` is `keep`, `partly`,
 `move_away` or `unsure`; `currentFit` is `current`, `dated`, `moved_on` or
 `unsure`. The other three notes are each at most 10,000 characters.

@@ -28,7 +28,9 @@ const text = (maximum: number): z.ZodString =>
 export const referenceExportFileSchema: z.ZodType<ReferenceExportFile> = z.strictObject({
   voiceReferenceId: uuid,
   clientId: uuid,
-  originalName: text(255).min(1),
+  originalName: text(255)
+    .min(1)
+    .refine((name) => name.trim() !== ''),
   type: z
     .string()
     .max(127)
