@@ -18,6 +18,7 @@ import { MADE_UP_READS, madeUpAnswer, MOCKUP_TASK_KEY, TASKS } from './made-up-a
 // is drawn "could not be read" if asked. The task page's run has a receipt, so
 // `task.receipt` is drawn here, and the task's client field asks the client list.
 const NOT_DRAWN = new Set([
+  'questionnaire.handoff',
   'preset.plan',
   'inbox.unattended',
   'definition.attribution',

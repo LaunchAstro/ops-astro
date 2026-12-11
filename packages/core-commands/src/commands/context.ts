@@ -11,6 +11,7 @@
 // here, in the module both sides depend on, and the dispatch stays where the
 // exported surface check reads it from.
 
+import { commandMediaStore } from '../../../core-records/src/index.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Carrier } from '../../../core-custody/src/index.ts';
 import {
@@ -83,15 +84,26 @@ export function withCarrier<T>(carrier: Carrier | undefined, run: () => T): T {
 /** The carrier of the composition this command runs under, if it has one. */
 export const deploymentCarrier = (): Carrier | undefined => deployment.getStore();
 
-const mediaStores = new AsyncLocalStorage<ObjectTransfers | undefined>();
+export type MediaStoreSource = ObjectTransfers | ((businessId: string) => ObjectTransfers);
+const mediaStores = new AsyncLocalStorage<{
+  store: MediaStoreSource | undefined;
+  budgetMs: number;
+}>();
 
-/** Runs `run` with the deployment's media store (#2123), as `withCarrier` runs it with the carrier. */
-export function withMediaStore<T>(store: ObjectTransfers | undefined, run: () => T): T {
-  return mediaStores.run(store, run);
+export function withMediaStore<T>(
+  store: MediaStoreSource | undefined,
+  run: () => T,
+  budgetMs = 30_000,
+): T {
+  return mediaStores.run({ store, budgetMs }, run);
 }
 
-/** The media store of the composition this command runs under; none until one is set up. */
-export const deploymentMediaStore = (): ObjectTransfers | undefined => mediaStores.getStore();
+export function deploymentMediaStore(businessId: string): ObjectTransfers | undefined {
+  const configuration = mediaStores.getStore();
+  if (configuration?.store === undefined) return undefined;
+  const { store, budgetMs } = configuration;
+  return commandMediaStore(typeof store === 'function' ? store(businessId) : store, budgetMs);
+}
 
 /**
  * The type's identifiers for this business.

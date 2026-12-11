@@ -68,6 +68,7 @@ import {
 import { retainLateHandback } from './agent-late-handback.ts';
 import { contactAgentRows } from './contact-agent.ts';
 import { questionnaireAgentRows } from './questionnaire-agent.ts';
+import { referenceAgentRows } from './reference-agent.ts';
 import { modelCallOperands, type ModelCallOperands } from './model-call-operands.ts';
 import {
   childHandbackOperands,
@@ -863,6 +864,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
   ['record.update', row(RECORD_UPDATE)],
   ...contactAgentRows(row),
   ...questionnaireAgentRows(row),
+  ...referenceAgentRows(row),
   ...reviewAgentRows(row),
   ...docsAgentRows(row),
   [

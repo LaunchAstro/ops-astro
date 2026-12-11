@@ -16,6 +16,7 @@ type Body = Readonly<Record<string, unknown>>;
  * foreign target to compare with a fabricated one, so their matrix row is "not applicable".
  */
 export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
+  ['media.store_read_back', { hint: 'oc' }],
   ['task.create', { fields: { title: 'a task made while bravo is watched' } }],
   // WF-2: a chart files a new map and its tickets, naming no existing record.
   ['map.chart', { title: 'a map charted while bravo is watched' }],

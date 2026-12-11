@@ -215,7 +215,7 @@ async function completeReferenceObject(
   try {
     if (
       completed.byteCount !== Number(row.declared_bytes) ||
-      completed.digest !== row.declared_digest
+      (completed.digest !== null && completed.digest !== row.declared_digest)
     )
       refused = failure('UPLOAD_MISMATCH');
     else {

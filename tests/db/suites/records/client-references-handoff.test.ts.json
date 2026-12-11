@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Proves the submitted handoff signs only its client references and rejects a cross-client reader result."
+}

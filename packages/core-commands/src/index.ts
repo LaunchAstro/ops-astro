@@ -23,7 +23,8 @@ export {
   type CredentialQuota,
   type QuotaSlot,
 } from './commands/credential-envelope.ts';
-export { withCarrier, withMediaStore } from './commands/context.ts';
+export { withMediaReadBack } from './commands/media-readback-context.ts';
+export { withCarrier, withMediaStore, type MediaStoreSource } from './commands/context.ts';
 export { describeFault, executeCommand } from './commands/envelope.ts';
 export { runLiveRevert } from './commands/live-correction-revert.ts';
 export {
@@ -183,4 +184,4 @@ export {
   refuseHeldElsewhere,
 } from './commands/login-address.ts';
 
-export { withReferenceScanner } from './commands/reference-runtime.ts';
+export { withReferenceScanner, withReferenceAgentProvider } from './commands/reference-runtime.ts';

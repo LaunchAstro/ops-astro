@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A real client login changes model-use permission and retains written on/off requests through the command and read paths."
+}

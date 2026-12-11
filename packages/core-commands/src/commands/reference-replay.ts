@@ -39,7 +39,7 @@ export async function replayReferenceUpload(
     return command === 'reference.upload_parts'
       ? refuseCommand('UPLOAD_NOT_OPEN', [], ['This upload is no longer pending.'])
       : { ...stored, detail: { ...stored.detail, status: 'ready', parts: [] } };
-  const store = deploymentMediaStore();
+  const store = deploymentMediaStore(tx.businessId);
   if (store === undefined)
     return refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']);
   try {

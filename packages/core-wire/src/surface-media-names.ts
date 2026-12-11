@@ -8,4 +8,8 @@
  * into a revision of the task's media review, or abandons it.
  */
 export type MediaCommandName =
-  'media.upload_start' | 'media.upload_parts' | 'media.upload_complete' | 'media.upload_abandon';
+  | 'media.store_read_back'
+  | 'media.upload_start'
+  | 'media.upload_parts'
+  | 'media.upload_complete'
+  | 'media.upload_abandon';

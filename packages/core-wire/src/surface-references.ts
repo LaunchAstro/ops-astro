@@ -1,8 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { declare } from './surface-builders.ts';
+import { declare, read } from './surface-builders.ts';
 import type { CommandDeclaration } from './surface-declaration.ts';
 
 export const REFERENCE_SURFACE: readonly CommandDeclaration[] = [
+  read('reference.list', 'questionnaire', { agent: 'delegated' }),
+  read('reference.sign_read', 'questionnaire'),
+  declare('reference.remove', 'manage', {
+    collection: 'questionnaire',
+    targetsExistingRecord: false,
+    authorisedOn: 'self',
+    untargetedIdentifiers: ['referenceId'],
+  }),
   declare('reference.upload_start', 'write', {
     collection: 'questionnaire',
     targetsExistingRecord: false,

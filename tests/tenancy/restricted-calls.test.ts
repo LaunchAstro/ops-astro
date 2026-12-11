@@ -453,6 +453,9 @@ const UNREACHED: Readonly<Record<string, string>> = {
        join public.records r on r.business_id = p.business_id
       where p.business_id = $1 order by p.id, a.id, r.id limit 1 returning 1`,
   // U89: the journey uploads no media. One started upload on the seeded media review.
+  'public.media_store_install': `insert into public.media_store_install
+    (business_id, bucket, hint, reported_location, abort_incomplete_days, read_at)
+    values ($1, 'review-media', 'oc', 'oc', 7, now()) returning 1`,
   'public.review_media_assets': `insert into public.review_media_assets
        (business_id, id, review_id, planned_revision_id, kind, declared_type, declared_bytes,
         declared_digest, object_key, upload_id, created_by_actor_id, created_by_person_id)

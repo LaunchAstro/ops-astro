@@ -259,6 +259,13 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     expires_at: '2026-11-08T00:00:00Z',
   },
   // U89: the journey uploads no media; one started upload.
+  'public.media_store_install': {
+    bucket: 'review-media',
+    hint: 'oc',
+    reported_location: 'oc',
+    abort_incomplete_days: 7,
+    read_at: '2026-12-10T00:00:00Z',
+  },
   'public.review_media_assets': {
     review_id: randomUUID(),
     planned_revision_id: randomUUID(),

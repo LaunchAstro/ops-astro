@@ -99,7 +99,8 @@ function outcomeOf<T extends object>(
 }
 
 /** The deployment's store, or the refusal for an installation with none. */
-const storeOr = (): ObjectTransfers | CommandRefusal => deploymentMediaStore() ?? STORE_OFF;
+const storeOr = (businessId: string): ObjectTransfers | CommandRefusal =>
+  deploymentMediaStore(businessId) ?? STORE_OFF;
 
 const isStore = (value: ObjectTransfers | CommandRefusal): value is ObjectTransfers =>
   'partBytes' in value;
@@ -140,7 +141,7 @@ export async function startUpload(
       'Send taskId as an identifier; kind as video, audio, image or pdf; type as a media type; byteCount as a whole number of bytes; codec as its RFC 6381 name or null; digest as sha256: and 64 lower-case hex digits.',
     );
   }
-  const store = storeOr();
+  const store = storeOr(tx.businessId);
   if (!isStore(store)) return refused(store);
   const started = await startMediaUpload(
     tx,
@@ -178,7 +179,7 @@ export async function uploadParts(
   const { want } = request;
   if (!Number.isSafeInteger(want) || (want as number) < 1 || (want as number) > MOST_PARTS_SIGNED)
     return invalid(['want'], `Send want as a whole number from 1 to ${String(MOST_PARTS_SIGNED)}.`);
-  const store = storeOr();
+  const store = storeOr(tx.businessId);
   if (!isStore(store)) return refused(store);
   const answered = await mediaUploadParts(
     tx,
@@ -196,7 +197,7 @@ export async function completeUpload(
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;
-  const store = storeOr();
+  const store = storeOr(tx.businessId);
   if (!isStore(store)) return refused(store);
   const { covering, writer } = actingOf(context);
   const done = await completeMediaUpload(
@@ -227,7 +228,7 @@ export async function abandonUpload(
 ): Promise<HandlerOutcome> {
   const assetId = assetIdOf(request.assetId);
   if (typeof assetId !== 'string') return assetId;
-  const store = storeOr();
+  const store = storeOr(tx.businessId);
   if (!isStore(store)) return refused(store);
   const done = await abandonMediaUpload(
     tx,

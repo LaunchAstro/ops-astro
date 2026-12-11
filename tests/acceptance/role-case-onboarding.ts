@@ -78,12 +78,18 @@ async function voiceReadyClient(context: BodyContext): Promise<string> {
 async function questionnaireBody(
   name:
     | 'questionnaire.get'
+    | 'questionnaire.handoff'
     | 'questionnaire.answer'
     | 'questionnaire.submit'
     | 'questionnaire.upgrade'
     | 'questionnaire.import',
   context: BodyContext,
 ): Promise<Record<string, unknown>> {
+  if (name === 'questionnaire.handoff') {
+    const clientId = await voiceReadyClient(context);
+    await context.asPerson('questionnaire.submit', { clientId });
+    return { clientId };
+  }
   if (name === 'questionnaire.submit') return { clientId: await voiceReadyClient(context) };
   if (name === 'questionnaire.upgrade')
     return { clientId: await voiceReadyClient(context), toVersion: laterVoiceRelease() };
@@ -146,12 +152,29 @@ async function readyStep(context: BodyContext): Promise<string> {
   return steps?.find((one) => one.state === 'ready')?.taskId ?? randomUUID();
 }
 
+async function aiPermissionBody(name: CommandName, context: BodyContext): Promise<Prepared> {
+  return {
+    body: {
+      clientId: await newClient(context),
+      ...(name === 'client.set_ai_permission' ? { enabled: false } : {}),
+    },
+  };
+}
+
+async function stepResultBody(context: BodyContext): Promise<Prepared> {
+  return {
+    body: { recordId: await readyStep(context), outcome: 'done', result: 'the matrix closed it' },
+  };
+}
+
 /** The recipe for an onboarding operation; any other name has no recipe. */
 export async function onboardingBody(
   name: CommandName,
   context: BodyContext,
   target: Target,
 ): Promise<Prepared> {
+  if (name === 'client.ai_permission' || name === 'client.set_ai_permission')
+    return await aiPermissionBody(name, context);
   if (isClientLogin(name)) return { body: await clientLoginBody(name, context) };
   switch (name) {
     case 'record.create':
@@ -178,19 +201,14 @@ export async function onboardingBody(
         body: { recordId: await newClient(context), sourceSystem: 'xero', sourceId: randomUUID() },
       };
     case 'questionnaire.get':
+    case 'questionnaire.handoff':
     case 'questionnaire.answer':
     case 'questionnaire.submit':
     case 'questionnaire.upgrade':
     case 'questionnaire.import':
       return { body: await questionnaireBody(name, context) };
     case 'onboarding.step_result':
-      return {
-        body: {
-          recordId: await readyStep(context),
-          outcome: 'done',
-          result: 'the matrix closed it',
-        },
-      };
+      return await stepResultBody(context);
     default:
       return { body: await laterBody(name, context, target) };
   }

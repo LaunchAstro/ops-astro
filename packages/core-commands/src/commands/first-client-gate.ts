@@ -91,8 +91,10 @@ export function gateDecision(effects: DataEffects, readiness: Readiness | null):
 export async function firstClientGate(
   tx: TenantQuery,
   name: CommandName,
+  operands?: Readonly<Record<string, unknown>>,
 ): Promise<CommandRefusal | undefined> {
   if (STOP_CONTROLS.has(name)) return undefined;
+  if (name === 'client.set_ai_permission' && operands?.['enabled'] === false) return undefined;
   return await effectsGate(tx, COMMAND_EFFECTS[name]);
 }
 

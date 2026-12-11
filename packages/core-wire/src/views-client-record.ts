@@ -111,6 +111,7 @@ export interface RecordGetResult {
   readonly tags: readonly RecordTagView[];
   /** #2715: the client's brand voice record, through its link; null before the first answer. */
   readonly brandVoiceRecordId: string | null;
+  readonly referenceCount?: number;
 }
 
 /** #2715: one brand voice answer, in the voice app's shape. */

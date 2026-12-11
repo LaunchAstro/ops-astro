@@ -60,6 +60,9 @@ interface Upload {
 }
 
 export class MediaStoreDouble implements ObjectTransfers {
+  readBack(): Promise<{ bucket: string; location: string; abortDays: number }> {
+    return Promise.resolve({ bucket: DOUBLE_CREDENTIAL.bucket, location: 'oc', abortDays: 7 });
+  }
   /** Completed objects by key. */
   readonly objects: Map<string, Uint8Array> = new Map();
   /** Each port call by name, in order. */
@@ -145,14 +148,19 @@ export class MediaStoreDouble implements ObjectTransfers {
     return Promise.resolve(true);
   }
 
-  signRead(key: string, lifeSeconds: number): Promise<SignedTransfer | TransferRefusal> {
+  signRead(
+    key: string,
+    lifeSeconds: number,
+    _deadlineAt?: number,
+    disposition?: 'attachment',
+  ): Promise<SignedTransfer | TransferRefusal> {
     this.calls.push('signRead');
     if (!this.objects.has(key)) return Promise.resolve(UNKNOWN);
-    const { now } = this.clock;
+    const now = new Date(Math.floor(this.clock.now.getTime() / 1000) * 1000);
     const url = signTransfer(DOUBLE_CREDENTIAL, {
       method: 'GET',
       key,
-      query: {},
+      query: disposition === 'attachment' ? { 'response-content-disposition': 'attachment' } : {},
       at: now,
       lifeSeconds,
     });
@@ -207,7 +215,7 @@ export class MediaStoreDouble implements ObjectTransfers {
     if (at === undefined) return { status: 403, why: 'no date' };
     const [y = 0, mo = 1, d = 0, h = 0, mi = 0, s = 0] = at;
     const life = Number(url.searchParams.get('X-Amz-Expires'));
-    if (this.clock.now.getTime() > Date.UTC(y, mo - 1, d, h, mi, s) + life * 1000) {
+    if (this.clock.now.getTime() >= Date.UTC(y, mo - 1, d, h, mi, s) + life * 1000) {
       return { status: 403, why: 'expired' };
     }
     const key = url.pathname

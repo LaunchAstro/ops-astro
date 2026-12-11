@@ -174,3 +174,5 @@ export {
 export { carriedCustody, type CarriedCustodyOptions } from './carried-custody.ts';
 export { realtimeCarriage, type RealtimeCarriageOptions } from './realtime-carriage.ts';
 export { standsOutside } from './outside-carriage.ts';
+export { custodyObjectStore } from './media-custody.ts';
+export { startMediaCustody, type MediaCustody } from './media-process.ts';
