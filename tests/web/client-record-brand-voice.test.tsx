@@ -266,7 +266,6 @@ describe("a client's brand voice on the client record", () => {
       expect(page.text()).not.toContain('Brand voice');
     },
   );
-
   it('asks for the opened client with its history, and sends nothing but reads', async () => {
     const stand = standIn(() => json(questionnaireOf({ answers: { [LINE]: said('Harbour') } })));
     await opened(stand);
@@ -290,7 +289,6 @@ describe("a client's brand voice on the client record", () => {
       [],
     );
   });
-
   it('draws no box, button or link that could change an answer', async () => {
     const page = await opened(
       standIn(() =>
