@@ -80,6 +80,28 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('public legal live a
     }
   });
 
+  it('the installation address follows only its operator pointer, with no fallback to another publication', async () => {
+    const installation = '/api/public/legal/privacy-policy/live/realtime';
+    const pointer = async (business: string | null) =>
+      await world.fixture.db.admin.execute('update ops.installation set operator_business_id=$1', [
+        business,
+      ]);
+    await pointer(null);
+    expect((await post(installation)).status).toBe(404);
+    await pointer(world.bravo);
+    expect((await post(installation)).status).toBe(404);
+    await pointer(world.alpha);
+    try {
+      const response = await post(installation);
+      expect(response.status).toBe(200);
+      const body = (await response.json()) as { topics: unknown };
+      expect(body.topics).toEqual({ legal: [`public-legal:${world.alpha}:privacy-policy`] });
+      expect((await post(`${installation}?digest=ignored`)).status).toBe(404);
+    } finally {
+      await pointer(null);
+    }
+  });
+
   it('the receive function accepts only the listed public document, never an internal or sibling topic', async () => {
     const response = await post(route);
     const body = (await response.json()) as { token: string };
