@@ -117,4 +117,4 @@ export {
   RichTextEditorLazy,
   RichTextEditorLazy as RichTextEditor,
 } from './rich-text/RichTextEditorLazy.tsx';
-export type { RichTextEditorProps } from './rich-text/RichTextEditor.tsx';
+export type { RichTextEditorProps, RichTextDraftStatus } from './rich-text/RichTextEditor.tsx';

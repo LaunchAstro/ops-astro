@@ -16,6 +16,7 @@ import type { TenantQuery, Delegation } from '../../../core-records/src/index.ts
 import { READ_CATALOGUE } from '../reads/catalogue.ts';
 import { READ_BODY_FIXES, ReadIntegrityFault } from '../reads/dispatch.ts';
 import { DecisionIntegrityError } from '../reads/verified-decisions.ts';
+import { plainTask } from '../reads/task-plain.ts';
 import { readTaskDetail } from '../reads/tasks.ts';
 import { historyEventOperand } from '../reads/task-history.ts';
 import { blockersFor, isRefusal, parsePaging, taskAt } from '../reads/detail.ts';
@@ -705,6 +706,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
           throw cause;
         }
         if (task === undefined) return NOT_FOUND();
+        if (body['plain'] === true) task = plainTask(task);
         if (level === undefined)
           return { recordId: task.id, revision: task.revision, detail: { task } };
         // Its delegation reaches this task alone, so every blocker is withheld by count.

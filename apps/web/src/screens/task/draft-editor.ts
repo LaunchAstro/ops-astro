@@ -1,5 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+  type RefObject,
+} from 'react';
 import { adoptFormerCreate } from './former-create.ts';
 import type { Prefill } from './task-prefill.ts';
 import {
@@ -93,21 +100,50 @@ function useOnOpen(props: DraftEditorProps, draft: TaskDraft, attempt: Attempt |
 
 /** The draft as kept for the person: read once, and written on every change (DN-04). */
 export function useKeptDraft(props: DraftEditorProps) {
+  const descriptionStatus = useRef<import('@launchastro/ui').RichTextDraftStatus>({
+    dirty: false,
+    valid: true,
+    saving: false,
+  });
   const { storage, person } = props;
   const [opened] = useState(() => openedDraft(props));
   const [draft, setDraft] = useState<TaskDraft>(opened.draft);
   const { begun, prefill } = useGuess(props, draft, setDraft);
-  // The create's identity, kept across an unknown outcome and a remount until settled or cancelled.
-  const [attempt, setAttempt] = useState<Attempt | null>(() => readAttempt(storage, person));
-  const name = useOnOpen(props, draft, attempt);
+  const creating = useDraftAttempt(props, draft, setDraft, begun);
+  const name = useOnOpen(props, draft, creating.attempt);
   const put = (next: Partial<TaskDraft>): void => {
     // A Create with no answer yet holds the draft as it sent it (U112).
-    if (attempt !== null) return;
+    if (creating.attempt !== null) return;
     const merged = { ...draft, ...next };
     setDraft(merged);
-    setAttempt(null);
     keepDraft(storage, person, merged);
   };
+  const cancel = (): void => {
+    discardDraft(storage, person);
+    props.onClose();
+  };
+  const { fresh } = opened;
+  return {
+    draft,
+    put,
+    prefill,
+    fresh,
+    name,
+    ...creating,
+    cancel,
+    descriptionStatus,
+  };
+}
+
+/** The stored attempt owns retries and progress independently of the editable draft. */
+function useDraftAttempt(
+  props: DraftEditorProps,
+  draft: TaskDraft,
+  setDraft: Dispatch<SetStateAction<TaskDraft>>,
+  begun: RefObject<boolean>,
+) {
+  const { storage, person } = props;
+  const [attempt, setAttempt] = useState<Attempt | null>(() => readAttempt(storage, person));
   // Stored before Create goes out, with each part's id and count; cleared once its outcome is
   // known. An attempt storage refuses is not taken up: a reload could not bring the draft back.
   const begin = (next: Attempt, sent: TaskDraft = draft): boolean => {
@@ -128,16 +164,11 @@ export function useKeptDraft(props: DraftEditorProps) {
     setDraft(shownOnly);
     saveAttempt(storage, person, id, null);
   };
-  const cancel = (): void => {
-    discardDraft(storage, person);
-    props.onClose();
-  };
   // A Create another mount sent has answered: its identity is as it left it.
   const reread = (): void => {
     const now = readAttempt(storage, person);
     setAttempt(now);
     if (now === null) setDraft(shownOnly);
   };
-  const { fresh } = opened;
-  return { draft, put, prefill, fresh, name, attempt, begin, progress, settled, cancel, reread };
+  return { attempt, begin, progress, settled, reread };
 }

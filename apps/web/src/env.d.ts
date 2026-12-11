@@ -5,4 +5,5 @@
 
 interface ImportMetaEnv {
   readonly VITE_OPS_ASTRO_BUILD?: string;
+  readonly VITE_OPS_TASK_SPLIT?: string;
 }
