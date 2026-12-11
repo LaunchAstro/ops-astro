@@ -162,7 +162,7 @@ async function seed(): Promise<void> {
     await tx.query(set, [tx.businessId, randomUUID(), w.otherTask]);
     const granted = await issueGrant(tx, [], {
       subject: { kind: 'person', id: w.person },
-      scope: { kind: 'party', id: clientA },
+      scope: { kind: 'record', id: w.task },
       collection: 'task',
       action: 'read',
       parentGrantId: null,

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, it as vitestIt } from 'vitest';
+import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import { issueShare } from '../../packages/core-records/src/authority/shares.ts';
 import { sendInboxEmail } from '../../packages/core-custody/src/index.ts';
 import { attemptsOf, itemFor, MAIL, noDatabase, useEmailWorld, w } from './email-world.ts';
@@ -12,6 +13,27 @@ it('a client identity grant sends no task email until that task is explicitly sh
     "update public.grants set revoked_at = now() where business_id = $1 and subject_id = $2 and scope_kind = 'record'",
     [w.alpha, w.person],
   );
+  await w.db.app.withBusiness(w.alpha, async (tx) => {
+    const [row] = await tx.query<{ client: string; actor: string }>(
+      `select r.uuid_7 as client, a.id as actor from public.records r
+        join public.actors a on a.business_id = r.business_id and a.person_id = $3
+       where r.business_id = $1 and r.id = $2`,
+      [tx.businessId, w.task, w.person],
+    );
+    if (row === undefined) throw new Error('fixture client identity missing');
+    expect(
+      (
+        await issueGrant(tx, [], {
+          subject: { kind: 'person', id: w.person },
+          collection: 'task',
+          action: 'read',
+          scope: { kind: 'party', id: row.client },
+          parentGrantId: null,
+          grantedByActorId: row.actor,
+        })
+      ).ok,
+    ).toBe(true);
+  });
   const item = await itemFor(w.task, 'mention');
   const before = w.provider.received.length;
   expect(await sendInboxEmail(w.db.app, w.alpha, item, w.broker, MAIL)).toEqual({

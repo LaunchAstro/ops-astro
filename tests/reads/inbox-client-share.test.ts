@@ -5,12 +5,14 @@ import { checkItem } from '../../packages/core-custody/src/broker-email.ts';
 import { readTaskTrace } from '../../packages/core-runtime/src/trace-read.ts';
 import { shareRecord } from '../../packages/core-records/src/authority/shares.ts';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
-import { readScopes, taskAccess } from '../../packages/core-records/src/inbox/access.ts';
+import { taskAccess } from '../../packages/core-records/src/inbox/access.ts';
 import { raiseInboxItem, readInboxItems } from '../../packages/core-records/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { hold, waitingOn } from '../support/lock-waits.ts';
 import { enrol, grantTo } from '../commands/fixture.ts';
 import { clearingWorld, ok } from '../commands/inbox-clearing-world.ts';
+import { insertActor, insertMembership, insertPerson } from '../identity/fixture.ts';
+import { seenBy } from '../../packages/core-records/src/inbox/mentions.ts';
 import { tokenFor } from '../api/fixture.ts';
 
 // eslint-disable-next-line max-lines-per-function -- one database world and its boundary cases
@@ -55,7 +57,6 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('client inbox task s
       task: await taskAccess(tx, f.reader.personId, f.task.id),
       mail: await checkItem(tx, f.item),
       trace: await readTaskTrace(tx, f.task.id, f.reader.personId),
-      scopes: await readScopes(tx, f.reader.personId),
     }));
   }
 
@@ -104,7 +105,6 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('client inbox task s
       task: 'withheld',
       mail: 'ITEM_WITHHELD',
       trace: null,
-      scopes: { parties: [] },
     });
   });
 
@@ -144,7 +144,6 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('client inbox task s
       task: 'readable',
       mail: 'NO_ADDRESS',
       trace: { spans: [], complete: true },
-      scopes: { parties: [], records: [f.task.id] },
     });
     ok(await w.call('inbox.seen', { itemId: f.item }, f.token));
     for (const itemId of [ids.ownOther, ids.anotherPerson]) {
@@ -179,7 +178,6 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('client inbox task s
         task: 'readable',
         mail: 'NO_ADDRESS',
         trace: { spans: [] },
-        scopes: { parties: [f.client] },
       });
       ok(await w.call('inbox.seen', { itemId: f.item }, f.token));
       expect((await w.call('inbox.seen', { itemId: otherItem }, f.token)).body['code']).toBe(
@@ -210,7 +208,6 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('client inbox task s
         task: 'withheld',
         mail: 'ITEM_WITHHELD',
         trace: null,
-        scopes: { parties: [] },
       });
       const rows = await w.fixture.db.app.withBusiness(w.fixture.business, (tx) =>
         readInboxItems(tx, f.reader.personId),
@@ -218,6 +215,70 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('client inbox task s
       expect(rows.find((row) => row.id === f.item)?.access).toBe('withheld');
     },
   );
+
+  it('an active staff actor grant reads its client task until the membership becomes external', async () => {
+    const f = await fixture('member', true);
+    expect(await access(f)).toMatchObject({
+      task: 'readable',
+      mail: 'NO_ADDRESS',
+      trace: { spans: [] },
+    });
+    await w.fixture.db.admin.execute(
+      "update public.memberships set role_key = 'external' where business_id = $1 and person_id = $2",
+      [w.fixture.business, f.reader.personId],
+    );
+    expect(await access(f)).toMatchObject({ task: 'withheld', mail: 'ITEM_WITHHELD', trace: null });
+  });
+
+  it('a staff membership in another business cannot turn an external client into staff here', async () => {
+    const f = await fixture();
+    await w.fixture.db.app.withBusiness(w.bravo, async (tx) => {
+      await tx.query(
+        "insert into public.people (business_id, id, display_name) values ($1, $2, 'Foreign staff')",
+        [tx.businessId, f.reader.personId],
+      );
+      await insertMembership(tx, f.reader.personId);
+    });
+    expect(await access(f)).toMatchObject({ task: 'withheld', mail: 'ITEM_WITHHELD', trace: null });
+    expect(ok(await w.send('inbox.read', f.token)).body['inbox']).toEqual([]);
+    expect((await w.call('inbox.seen', { itemId: f.item }, f.token)).body['code']).toBe(
+      'NOT_FOUND',
+    );
+    await noAttention(f.item);
+  });
+
+  it('staff party history keeps a trashed task gone and discloses no task pointers', async () => {
+    const f = await fixture('member');
+    await w.fixture.db.admin.execute(
+      "update public.inbox_items set work_state = 'withdrawn', closed_at = now() where id = $1",
+      [f.item],
+    );
+    ok(await w.call('task.trash', { recordId: f.task.id, expectedRevision: f.task.rev }));
+    const listed = ok(await w.send('inbox.read', f.token));
+    expect(listed.body['inbox']).toMatchObject([{ id: f.item, access: 'gone', counted: false }]);
+    expect(JSON.stringify(listed.body)).not.toContain(f.task.id);
+    expect(JSON.stringify(listed.body)).not.toContain(f.factId);
+  });
+
+  it('client identity still names people of the same client without sharing their tasks', async () => {
+    const f = await fixture();
+    await w.fixture.db.app.withBusiness(w.fixture.business, async (tx) => {
+      const same = await insertPerson(tx, 'Same client person');
+      const other = await insertPerson(tx, 'Other client person');
+      const sameActor = await insertActor(tx, same);
+      const otherActor = await insertActor(tx, other);
+      await grantTo(tx, { ...f.reader, personId: same, actorId: sameActor }, 'read', {
+        kind: 'party',
+        id: f.client,
+      });
+      await grantTo(tx, { ...f.reader, personId: other, actorId: otherActor }, 'read', {
+        kind: 'party',
+        id: randomUUID(),
+      });
+      expect(await seenBy(tx, f.reader.actorId, [same, other])).toEqual(new Set([same]));
+    });
+    expect(ok(await w.send('inbox.read', f.token)).body['inbox']).toEqual([]);
+  });
 
   it('a staff role lost during an attention lock wait refuses the stamp and writes nothing', async () => {
     const f = await fixture('member');

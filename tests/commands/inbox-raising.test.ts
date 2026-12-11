@@ -30,6 +30,7 @@ import {
   type InboxItem,
   type InboxReason,
 } from '../../packages/core-records/src/index.ts';
+import { issueShare } from '../../packages/core-records/src/authority/shares.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { replayRecordedTransitions } from '../../packages/core-runtime/src/index.ts';
 import { insertActor, insertLogin, insertMapping, insertPerson } from '../identity/fixture.ts';
@@ -519,6 +520,13 @@ describe.skipIf(serverUrl === undefined)('INB-1 raised on transition', () => {
         return personId;
       });
       const task = await newTask('client A free contact', clientA);
+      await fixture.db.app.withBusiness(fixture.business, (tx) =>
+        issueShare(tx, fixture.member.actorId, {
+          collection: 'task',
+          recordId: task.id,
+          personId: freeWithLogin,
+        }),
+      );
       ok(await comment(task, [freeWithLogin], 'client'));
       expect(
         (await open(freeWithLogin, 'client_comment'))
@@ -529,6 +537,13 @@ describe.skipIf(serverUrl === undefined)('INB-1 raised on transition', () => {
 
     it('an outside party without paid-client status gets no client comment item', async () => {
       const onA = await newTask('client A without paid status', clientA);
+      await fixture.db.app.withBusiness(fixture.business, (tx) =>
+        issueShare(tx, fixture.member.actorId, {
+          collection: 'task',
+          recordId: onA.id,
+          personId: outsider,
+        }),
+      );
       ok(await comment(onA, [outsider], 'client'));
       expect(
         (await open(outsider, 'client_comment'))

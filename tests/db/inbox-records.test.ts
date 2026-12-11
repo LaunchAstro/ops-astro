@@ -36,6 +36,7 @@ import {
   insertAgentActor,
   insertBusiness,
   insertPerson,
+  insertMembership,
 } from '../identity/fixture.ts';
 import { createTask } from '../tasks/fixture.ts';
 
@@ -137,6 +138,8 @@ describe.skipIf(serverUrl === undefined)('INB-1 three records', () => {
       const spine = await installTaskSpine(tx);
       ada = await insertPerson(tx, 'Ada');
       bea = await insertPerson(tx, 'Bea');
+      await insertMembership(tx, ada);
+      await insertMembership(tx, bea);
       adaActor = await insertActor(tx, ada);
       taskA = await createTask(tx, spine, { title: 'client A work', parentId: null });
       taskB = await createTask(tx, spine, { title: 'client B work', parentId: null });
