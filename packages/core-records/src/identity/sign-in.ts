@@ -113,11 +113,13 @@ const ADMISSION_ATTEMPTS = 3;
 
 /**
  * Whether a grant of the login's person lapsed after the transaction began.
- * The share rule reads `now()`, the transaction's start, which comes before
- * any wait for the endings' keys; a grant whose expiry falls between that and
- * the clock was judged live when it no longer is, so the admission starts
- * again and its `now()` sees it lapsed. The session rule reads the clock
- * itself. Keyed by the login, as `standingOf` finds the person.
+ * The share rule reads its statement's time, but a grant can lapse after that
+ * statement. This conservative interval starts at the transaction's `now()`,
+ * so it can also match a lapse the share rule already saw; that only costs a
+ * retry, whose start is past the lapse. Keep the check after standing so an
+ * admission retries when a grant lapsed during those reads. The
+ * session rule reads the clock itself. Keyed by the login, as `standingOf`
+ * finds the person.
  */
 const LAPSED_SINCE_START = `
   select exists (
@@ -151,8 +153,8 @@ async function admit(
     await advisoryLock(tx, subjectKey(presented.subject), 'shared');
     await advisoryLock(tx, sessionKey(sessionId), 'shared');
     const standing = await standingOf(tx, presented, rule);
-    // An admission, or the code it waits on, was judged by the start; a refusal
-    // that ends the sign-in stands, for it was true then and leaves no key.
+    // An admission, or the code it waits on, may outlast a grant it read; a
+    // refusal that ends the sign-in stands, for it was true and leaves no key.
     const goesOn = !('refused' in standing) || standing.code === 'AUTH_SECOND_FACTOR_REQUIRED';
     if (goesOn && (await lapsedSinceStart(tx, presented))) return undefined;
     if ('refused' in standing) {
