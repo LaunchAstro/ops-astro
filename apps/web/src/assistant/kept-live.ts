@@ -93,9 +93,13 @@ function useConversationTopics(
       ids === ''
         ? []
         : ids.split(' ').map((id) =>
-            hubOf(client).follow(`agent-conversation:${id}`, () => {
-              if (active && owner.current === at) refreshRef.current();
-            }),
+            hubOf(client).follow(
+              `agent-conversation:${id}`,
+              () => {
+                if (active && owner.current === at) refreshRef.current();
+              },
+              { floor: false },
+            ),
           );
     return () => {
       active = false;
