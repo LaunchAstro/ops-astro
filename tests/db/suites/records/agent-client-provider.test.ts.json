@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Real agent API reads require client AI permission and a provider bound to the acting identity."
+}
