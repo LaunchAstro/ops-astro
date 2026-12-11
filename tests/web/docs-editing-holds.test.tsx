@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/* eslint-disable require-await -- React act flushes effects through its async form. */
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Docs piece 4b (#2515), Sol's round 1 on #2527: what a person typed is never lost to a refresh
@@ -10,7 +11,7 @@
 
 import { afterEach, expect, it, vi } from 'vitest';
 import { typeDocs, docsText } from './docs-editor.tsx';
-import { useState, type ReactElement } from 'react';
+import { act, useState, type ReactElement } from 'react';
 import { open, json, settle } from './mp-2-1-support.tsx';
 import { mount } from '../surfaces/mount.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -245,4 +246,23 @@ it('an answer for an owner the screen has left draws nothing', async () => {
   await settle();
   expect((view.find('button') as HTMLButtonElement | null)?.dataset['answer']).toBe('left');
   await view.unmount();
+});
+
+it('leaving the document does not save, and Control Enter saves through the shared editor', async () => {
+  const sent: Sent[] = [];
+  const page = await editing(sent);
+  await typeDocs(page.view, 'Draft words');
+  await act(async () => {
+    page.view
+      .find('[contenteditable]')
+      ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+  expect(writesOf(sent, 'docs.update_page')).toHaveLength(0);
+  await act(async () => {
+    page.view
+      .find('[contenteditable]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+  });
+  await settle();
+  expect(writesOf(sent, 'docs.update_page')[0]?.body['body']).toBe('Draft words');
 });
