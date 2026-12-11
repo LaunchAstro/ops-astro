@@ -51,6 +51,9 @@ begin
       having count(*) = (select count(*) from reviewed r
                           where r.schema_name = c.nspname and r.relation_name = c.relname)
          and bool_and(a.attnum = 0 and not a.is_grantable and a.grantor = c.relowner
+           -- A pinned grantee must not become a route for another API role.
+           and not exists (select 1 from unnest(api) x
+                            where x <> a.grantee and pg_has_role(x, a.grantee, 'member'))
            and exists (select 1 from reviewed r
                         where r.schema_name = c.nspname and r.relation_name = c.relname
                           and r.owner_name = pg_get_userbyid(c.relowner)
