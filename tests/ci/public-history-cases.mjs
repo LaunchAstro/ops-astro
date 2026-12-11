@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import test from 'node:test';
 import './public-history-batch-cases.mjs';
+import './public-vendored-notice-cases.mjs';
 import { exportCandidate } from '../../scripts/candidate-snapshot.mjs';
 import { addressRules } from '../../scripts/public-addresses.mjs';
 
