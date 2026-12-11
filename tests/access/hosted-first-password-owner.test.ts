@@ -28,14 +28,13 @@ import {
 
 useClientLoginWorld();
 const issuer = process.env['C40_AUTH_URL'];
+const keysPath = process.env['SOL_AUTH_KEYS'] ?? '';
 
 describe.skipIf(noDatabase || issuer === undefined)(
   'hosted first-password setup at the real provider',
   () => {
     it('provisions a teammate and a client by recorded jobs, sets each password through the function boundary, and serves their sign-in', async () => {
-      const key = String(
-        await serviceToken(JSON.parse(readFileSync(process.env['SOL_AUTH_KEYS'] ?? '', 'utf8'))),
-      );
+      const key = String(await serviceToken(JSON.parse(readFileSync(keysPath, 'utf8'))));
       const secret = randomBytes(32).toString('base64url');
       const password = randomBytes(24).toString('base64url');
       const edge = connect(w.db.appUrl, { source: 'runtime', max: 2 });

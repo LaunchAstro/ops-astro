@@ -50,10 +50,7 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   // the gate never holds.
   'client_login.invite': { ...writing(client('invitations')), access: true },
   'client_login.resend': {
-    ...writing([
-      ...client('invitations'),
-      ...business('first_password_links', 'password_reset_tokens'),
-    ]),
+    ...writing(client('invitations', 'first_password_links', 'password_reset_tokens')),
     access: true,
   },
   'client_login.revoke': writing([
