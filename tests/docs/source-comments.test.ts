@@ -534,6 +534,14 @@ describe('a source comment cites no review, lane or finding id', () => {
   it('holds over every comment in packages/ and apps/', ({ task }) => {
     // Keep twice the observed M5 load-time floor before scanning the real tree.
     expect(task.timeout).toBeGreaterThanOrEqual(5_000 * 2);
+    const picture = 'packages/ui/assets/website-styles/bold-energetic.jpg';
+    const pictureBytes = readFileSync(new URL(picture, root));
+    expect(approvedBinary(picture, pictureBytes)).toBe(true);
+    expect(approvedBinary(`${picture}.copy`, pictureBytes)).toBe(false);
+    expect(approvedBinary(picture, Buffer.concat([pictureBytes, Buffer.from('changed')]))).toBe(
+      false,
+    );
+    expect(approvedBinary(picture, Buffer.from('ordinary text'))).toBe(false);
     // Mode and path of every tracked file, so a symlink is refused rather than
     // read through, and a file in a format with no reader fails instead of
     // being skipped by its extension.
@@ -568,15 +576,6 @@ describe('a source comment cites no review, lane or finding id', () => {
     expect(unread).toEqual([]);
     expect(found).toEqual([]);
   }, 60_000);
-
-  it('skips only the approved binary bytes at their exact paths', () => {
-    const file = 'packages/ui/assets/website-styles/bold-energetic.jpg';
-    const bytes = readFileSync(new URL(file, root));
-    expect(approvedBinary(file, bytes)).toBe(true);
-    expect(approvedBinary(`${file}.copy`, bytes)).toBe(false);
-    expect(approvedBinary(file, Buffer.concat([bytes, Buffer.from('changed')]))).toBe(false);
-    expect(approvedBinary(file, Buffer.from('ordinary text'))).toBe(false);
-  });
 
   it('rejects review citations in SQL comments', () => {
     const source = [
