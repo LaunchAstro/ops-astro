@@ -14,21 +14,12 @@ import {
 import { join } from 'node:path';
 import { z } from 'zod';
 
-export interface ReferenceExportFile {
-  readonly voiceReferenceId: string;
-  readonly clientId: string;
-  readonly originalName: string;
-  readonly type: string;
-  readonly byteCount: number;
-  readonly digest: string;
-  readonly uploadedAt: string;
-  readonly kind: 'writing' | 'visual' | 'brand_asset' | 'other';
-  readonly direction: 'keep' | 'partly' | 'move_away' | 'unsure';
-  readonly currentFit: 'current' | 'dated' | 'moved_on' | 'unsure';
-  readonly likes: string;
-  readonly dislikes: string;
-  readonly desiredChanges: string;
-}
+import {
+  referenceExportFileSchema as fileSchema,
+  referenceExportIdSchema as uuid,
+  type ReferenceExportFile,
+} from '../../packages/core-wire/src/reference-import.ts';
+export type { ReferenceExportFile } from '../../packages/core-wire/src/reference-import.ts';
 
 export type ReferenceExportEntry =
   | { readonly kind: 'file'; readonly file: ReferenceExportFile }
@@ -39,7 +30,13 @@ export type ReferenceExportEntry =
     };
 
 export type ReferenceExportFault =
-  'EXPORT_UNREADABLE' | 'INVALID_MANIFEST' | 'FILE_UNREADABLE' | 'FILE_MISMATCH';
+  | 'EXPORT_UNREADABLE'
+  | 'INVALID_MANIFEST'
+  | 'FILE_UNREADABLE'
+  | 'FILE_MISMATCH'
+  | 'IMPORT_REFUSED'
+  | 'IMPORT_UNAVAILABLE'
+  | 'TRANSFER_FAILED';
 
 export class ReferenceExportError extends Error {
   readonly code: ReferenceExportFault;
@@ -55,37 +52,6 @@ export interface ReferenceExport {
   readonly entries: readonly ReferenceExportEntry[];
   readFile(voiceReferenceId: string): Uint8Array;
 }
-
-const uuid = z.string().regex(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u);
-const text = (maximum: number): z.ZodString =>
-  z
-    .string()
-    .max(maximum)
-    .refine((value) => !value.includes('\u0000'))
-    .regex(/^[^\uD800-\uDFFF]*$/u);
-
-const fileSchema: z.ZodType<ReferenceExportFile> = z.strictObject({
-  voiceReferenceId: uuid,
-  clientId: uuid,
-  originalName: text(255).min(1),
-  type: z
-    .string()
-    .max(127)
-    .regex(/^[a-z0-9][a-z0-9!#$&^_.+-]*\/[a-z0-9][a-z0-9!#$&^_.+-]*$/u),
-  byteCount: z
-    .number()
-    .int()
-    .min(1)
-    .max(25 * 1024 * 1024),
-  digest: z.string().regex(/^sha256:[0-9a-f]{64}$/u),
-  uploadedAt: z.iso.datetime().refine((value) => Date.parse(value) <= Date.now()),
-  kind: z.enum(['writing', 'visual', 'brand_asset', 'other']),
-  direction: z.enum(['keep', 'partly', 'move_away', 'unsure']),
-  currentFit: z.enum(['current', 'dated', 'moved_on', 'unsure']),
-  likes: text(10_000),
-  dislikes: text(10_000),
-  desiredChanges: text(10_000),
-});
 
 const manifestSchema = z.strictObject({
   format: z.literal('ops-astro-reference-export-1'),
