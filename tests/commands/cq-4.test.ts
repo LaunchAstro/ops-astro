@@ -11,6 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as commands from '../../packages/core-commands/src/index.ts';
+import * as credentialKeys from '../../packages/core-records/src/authority/credential-keys.ts';
 import { insertBusiness } from '../identity/fixture.ts';
 import { enrol, grantTo, installSpine, type Member } from './fixture.ts';
 import { agentWorld, codeOf, type AgentWorld } from './agent-fixture.ts';
@@ -127,7 +128,18 @@ describe.skipIf(serverUrl === undefined)('CQ-4 the command package entry', () =>
     bravo = await party('bravo');
     charlie = await party('charlie');
     mutant = createSourceMutant(GRANT_CHECK);
-    mutated = await mutant.load<Entry>('packages/core-commands/src/index.ts');
+    const copied = await mutant.load<Entry>('packages/core-commands/src/index.ts');
+    const { withCredentialKeys } = await mutant.load<typeof credentialKeys>(
+      'packages/core-records/src/authority/credential-keys.ts',
+    );
+    mutated = {
+      ...copied,
+      // The copy owns a separate key scope; hand it the caller's current decision.
+      executeCommand: (...args) =>
+        withCredentialKeys(credentialKeys.handedCredentialKeys(), () =>
+          copied.executeCommand(...args),
+        ),
+    };
   }, 120_000);
 
   afterAll(async () => {
