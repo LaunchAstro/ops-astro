@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Only staff in the same business discover and join open channels, joining retains message windows, names stay unique under concurrency and only managers edit descriptions."
+}
