@@ -10,6 +10,7 @@ export const PINNED_SHAPE = {
   'map.view': { spine: true, subject: true, authority: 'declared' },
   'map.list': { spine: true, subject: false, authority: 'holds-any-grant' },
   'access.read': { spine: false, subject: false, authority: 'declared' },
+  'chat.channels': { spine: false, subject: false, authority: 'declared' },
   'chat.conversations': { spine: false, subject: false, authority: 'declared' },
   'chat.messages': { spine: false, subject: false, authority: 'declared' },
   'automation.registry': { spine: false, subject: false, authority: 'declared' },
@@ -76,6 +77,7 @@ export const PINNED_SHAPE = {
 // C71-D's two conversation reads, the bin (#2346), and the business's
 // services (#2703) and client tags.
 export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
+  'chat.channels',
   'chat.conversations',
   'chat.messages',
   'client.board',
