@@ -9,6 +9,7 @@
 // docs:write; the server still asks it on every write.
 
 import { afterEach, expect, it, vi } from 'vitest';
+import { typeDocs, docsText } from './docs-editor.tsx';
 import { open, json, settle } from './mp-2-1-support.tsx';
 import { mount } from '../surfaces/mount.tsx';
 import { DocsScreen } from '../../apps/web/src/screens/Docs.tsx';
@@ -103,30 +104,27 @@ async function openPage(sent: Sent[], actions: readonly string[], writes = {}) {
 
 it('without docs:write the screen draws no Edit, New, Rename or Move', async () => {
   const page = await openPage([], ['read']);
-  expect(page.view.find('article .md__h')?.textContent).toBe('Welcome');
+  expect(page.view.find('article .rich-text-view h2')?.textContent).toBe('Welcome');
   expect(page.view.find('[data-docs-act]')).toBeNull();
   expect(page.view.find('textarea')).toBeNull();
 });
 
-it('Edit opens the Markdown in a textarea beside its preview, and Save sends the version it opened', async () => {
+it('Edit opens the shared editor and Save round-trips headings and formatted Markdown', async () => {
   const sent: Sent[] = [];
   const page = await openPage(sent, ['read', 'write']);
   await page.view.click('[data-docs-act="edit"]');
-  const area = page.view.find('textarea[data-docs-draft]') as HTMLTextAreaElement | null;
-  expect(area?.value).toBe('# Welcome');
-  await page.view.type('textarea[data-docs-draft]', '# Welcome\n\n<script>alert(1)</script>');
-  expect(page.view.find('[data-docs-preview] .md__h')?.textContent).toBe('Welcome');
-  expect(page.view.find('[data-docs-preview] script')).toBeNull();
+  const body = '# Welcome\n\n## Brand voice\n\n### Tone\n\n**Clear** and *warm*';
+  await typeDocs(page.view, body);
+  expect(page.view.all('[role="toolbar"]')).toHaveLength(1);
+  expect(page.view.find('textarea')).toBeNull();
   await page.view.click('[data-docs-act="save"]');
   await settle();
-  const [save] = writesOf(sent, 'docs.update_page');
-  expect(save?.body).toMatchObject({
+  expect(writesOf(sent, 'docs.update_page')[0]?.body).toMatchObject({
     pageId: 'p-one',
     expectedVersion: 2,
-    body: '# Welcome\n\n<script>alert(1)</script>',
+    body,
   });
-  expect(page.view.find('textarea[data-docs-draft]')).toBeNull();
-  // The page is read again after the save, never patched from the draft.
+  expect(page.view.find('[contenteditable]')).toBeNull();
   expect(writesOf(sent, 'docs.page').length).toBeGreaterThan(1);
 });
 
@@ -134,9 +132,9 @@ it('Cancel closes the editor and sends nothing', async () => {
   const sent: Sent[] = [];
   const page = await openPage(sent, ['read', 'write']);
   await page.view.click('[data-docs-act="edit"]');
-  await page.view.type('textarea[data-docs-draft]', 'changed');
+  await typeDocs(page.view, 'changed');
   await page.view.click('[data-docs-act="cancel"]');
-  expect(page.view.find('textarea[data-docs-draft]')).toBeNull();
+  expect(page.view.find('[contenteditable]')).toBeNull();
   expect(writesOf(sent, 'docs.update_page')).toHaveLength(0);
 });
 
@@ -144,13 +142,11 @@ it('a page that changed since it was opened is the plain message, and the draft 
   const sent: Sent[] = [];
   const page = await openPage(sent, ['read', 'write'], { 'docs.update_page': stale });
   await page.view.click('[data-docs-act="edit"]');
-  await page.view.type('textarea[data-docs-draft]', 'my words');
+  await typeDocs(page.view, 'my words');
   await page.view.click('[data-docs-act="save"]');
   await settle();
   expect(page.view.text()).toContain('This page changed since you opened it');
-  expect((page.view.find('textarea[data-docs-draft]') as HTMLTextAreaElement | null)?.value).toBe(
-    'my words',
-  );
+  expect(docsText(page.view)).toBe('my words');
 });
 
 it('a save whose answer never arrived goes again under the same operation id', async () => {
@@ -164,7 +160,7 @@ it('a save whose answer never arrived goes again under the same operation id', a
   };
   const page = await openPage(sent, ['read', 'write'], { 'docs.update_page': lost });
   await page.view.click('[data-docs-act="edit"]');
-  await page.view.type('textarea[data-docs-draft]', 'once');
+  await typeDocs(page.view, 'once');
   await page.view.click('[data-docs-act="save"]');
   await settle();
   await page.view.click('[data-docs-act="save"]');
@@ -194,14 +190,14 @@ it('a business switch drops the draft', async () => {
   await view.click('[data-page-id="p-one"]');
   await settle();
   await view.click('[data-docs-act="edit"]');
-  await view.type('textarea[data-docs-draft]', 'alpha words');
+  await typeDocs(view, 'alpha words');
   await view.render(screen('bravo'));
   await settle();
   await settle();
   // Bravo's own tree has drawn, and nothing chosen, opened or typed for alpha carried over.
   expect(view.find('[data-page-id="p-one"]')).not.toBeNull();
   expect(view.find('article')).toBeNull();
-  expect(view.find('textarea[data-docs-draft]')).toBeNull();
+  expect(view.find('[contenteditable]')).toBeNull();
   expect(view.text()).not.toContain('alpha words');
   await view.unmount();
 });
