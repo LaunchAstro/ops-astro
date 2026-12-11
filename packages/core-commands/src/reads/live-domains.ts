@@ -74,7 +74,7 @@ export async function domainAdmissions(
       if (!isInternalReader(session.roleKey)) continue;
       // eslint-disable-next-line no-await-in-loop -- one transaction's authority reads in order.
       const channels = await clientChannels(tx, session);
-      if (channels !== undefined) served.set(topic, channels);
+      if (channels !== undefined) served.set(topic, [...channels, `person:${session.personId}`]);
       continue;
     }
     const [kind = '', id] = topic.split(':');

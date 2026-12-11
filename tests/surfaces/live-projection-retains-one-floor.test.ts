@@ -22,11 +22,7 @@ it('a projection keeping its own floor still hears live changes and withdrawal b
   );
   const projected = vi.fn();
   const ordinary = vi.fn();
-  const stopProjected = Reflect.apply(hub.follow.bind(hub), null, [
-    'docs',
-    projected,
-    { floor: false },
-  ]) as () => void;
+  const stopProjected = hub.follow('docs', projected, { floor: false });
   const stopOrdinary = hub.follow('docs', ordinary);
   await vi.advanceTimersByTimeAsync(FLOOR_MS);
   expect(projected).not.toHaveBeenCalled();
