@@ -98,6 +98,7 @@ export async function preparePasswordResets(
   stop?: AbortSignal,
   limit = 5,
 ): Promise<void> {
+  const first = typeof timing === 'function' ? await timing() : timing;
   const rows = await database.withBusiness(
     business,
     async (tx) =>
@@ -105,8 +106,16 @@ export async function preparePasswordResets(
         `select r.login_id, l.subject, r.address from public.password_reset_requests r
       join public.logins l on l.business_id = r.business_id and l.id = r.login_id
       where r.business_id = $1 and r.token_id is null and r.handled_at is null and r.requested_at > clock_timestamp() - interval '30 minutes'
+        and ($3::text[] is null or exists (
+          select 1 from public.person_logins m
+          where m.business_id = r.business_id and m.login_id = r.login_id and m.active
+            and case when exists (
+              select 1 from public.memberships staff
+              where staff.business_id = m.business_id and staff.person_id = m.person_id
+                and staff.active and staff.role_key in ('owner', 'admin', 'member')
+            ) then 'staff' else 'client' end = any($3)))
       order by r.requested_at, r.login_id limit $2`,
-        [business, limit],
+        [business, limit, first.mail.recipientClasses ?? null],
       ),
   );
   for (const row of rows) {
