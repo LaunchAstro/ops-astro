@@ -4,6 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { bearer, call, personPath, type Answer } from '../acceptance/world.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { createGroupWorld, detailOf, type GroupWorld, type Who } from './c71-g-world.ts';
+import { enrolCaller } from '../acceptance/cast.ts';
+import { CHAT, writeAcrossChange } from './c71-d-lock-world.ts';
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels', () => {
   let g: GroupWorld;
@@ -101,6 +103,33 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels'
     expect(await g.bodiesOf(g.zed, id)).toEqual([]);
     expect((await g.say(g.chat.tess, 'new window', id)).status).toBe(200);
     expect(await g.bodiesOf(g.zed, id)).toEqual(['new window']);
+  });
+
+  it('a join waiting on the conversation lock rechecks a revoked grant before adding the caller', async () => {
+    const conversationId = await channel();
+    const { world } = g.chat.harness;
+    const who = await enrolCaller(world.db, world.alpha, 'alpha', 'late-joiner', CHAT);
+    const answer = await writeAcrossChange(
+      g.chat,
+      `chat.conversation:${world.alpha}:${conversationId}`,
+      async () => await join(who, conversationId),
+      async () => {
+        const changed = await world.db.admin.execute(
+          `update public.grants set revoked_at = greatest(now(), granted_at)
+           where business_id = $1 and subject_id = $2 and collection = 'chat'
+             and action = 'comment' and revoked_at is null returning id`,
+          [world.alpha, who.personId],
+        );
+        expect(changed).toHaveLength(1);
+      },
+    );
+    expect(answer.code, answer.text).toBe('SCOPE_NOT_GRANTED');
+    const rows = await world.db.admin.execute(
+      `select 1 from public.team_conversation_members where business_id = $1
+       and conversation_id = $2 and person_id = $3`,
+      [world.alpha, conversationId, who.personId],
+    );
+    expect(rows).toHaveLength(0);
   });
 
   it('channel names are normalised and unique, including concurrent creates and renames', async () => {
