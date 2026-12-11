@@ -23,9 +23,13 @@
 //   a renewal alike for the idle end, a session ended elsewhere (another
 //   device, a second-factor change, a password reset) and a replayed cookie.
 //   A refusal is the idle end only from a minute before the idle end the
-//   server last answered, and only when the call reported no input made before
-//   that minute: the server keeps a session for such input, so its refusal
-//   then is an ending elsewhere. Any other refusal is an ordinary ending.
+//   server last answered, and not when the call, made before that idle end,
+//   reported input made before that minute: the server keeps a session for
+//   such input, so its refusal then is an ending elsewhere. Past the idle end
+//   the server ends the session before it records any input. Any other
+//   refusal is an ordinary ending.
+// - **Input older than the idle limit** is never reported (the server takes
+//   none older): a tab woken a night later asks with none, and is answered.
 //
 // Times are the page's clock (`Date.now()`), the server's ends moved by its
 // `Date` (`renewal-calls.ts`). The keeper holds one timer and one call at a
@@ -47,6 +51,8 @@ export const RETRY_MS = 30_000;
 const ASK_AGAIN_MS = MINUTE_MS;
 /** The server judges the idle end by its own clock: a refusal this near it may be the idle end. */
 const IDLE_EDGE_MS = MINUTE_MS;
+/** The server's idle limit: it takes no input reported as older than this. */
+const IDLE_LIMIT_MS = 8 * 60 * MINUTE_MS;
 
 export interface KeeperHooks {
   /** One renewal call: with the seconds since the latest input to report, or none. */
@@ -109,14 +115,16 @@ export class IdleKeeper {
     this.#asking = true;
     clearTimeout(this.#timer);
     const input = this.#inputAtMs;
-    const unreported = input !== null && input > this.#reportedAtMs;
-    const ago = unreported ? Math.max(0, Math.floor((Date.now() - input) / 1000)) : undefined;
+    const askedAt = Date.now();
+    const unreported =
+      input !== null && input > this.#reportedAtMs && askedAt - input < IDLE_LIMIT_MS;
+    const ago = unreported ? Math.max(0, Math.floor((askedAt - input) / 1000)) : undefined;
     const answer = await this.#hooks.renew(ago);
     this.#asking = false;
     if (this.#stopped) return;
     if (answer.answer === 'ended') {
       const edge = this.#idleEndsAtMs - IDLE_EDGE_MS;
-      const kept = unreported && input < edge;
+      const kept = unreported && input < edge && askedAt < this.#idleEndsAtMs;
       const idle = !kept && Date.now() >= edge;
       this.stop();
       this.#hooks.onEnded(answer.refusal, idle);
