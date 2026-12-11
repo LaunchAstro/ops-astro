@@ -164,6 +164,7 @@ export function probeOperands(name: CommandName): Body {
     return { leaseId: randomUUID(), fence: 1, ...childProbe(randomUUID()) };
   }
   if (name === 'run.child_handback') return { outcome: 'completed' };
+  if (name === 'chat.react') return { messageId: randomUUID(), emoji: '👍', present: true };
   if (name === 'chat.messages' || name === 'chat.join') return { conversationId: randomUUID() };
   if (name === 'automation.history') return { activationId: randomUUID() };
   if (name === 'privacy.draft_breach_notices') return breachDrillBody();

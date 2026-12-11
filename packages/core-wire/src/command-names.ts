@@ -260,6 +260,7 @@ export type CommandName =
   | 'chat.conversations'
   | 'chat.channels'
   | 'chat.join'
+  | 'chat.react'
   | 'chat.messages'
   | 'chat.mark_read'
   // Group and channel writes.
