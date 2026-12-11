@@ -2,9 +2,16 @@
 import { expect, it as vitestIt } from 'vitest';
 import { emailDailyBatch } from '../../packages/core-custody/src/email-timing.ts';
 import { whomToTry } from '../../packages/core-custody/src/mail-candidates.ts';
-import { recordDeliveryAttempt } from '../../packages/core-records/src/index.ts';
+import { raiseInboxItem, recordDeliveryAttempt } from '../../packages/core-records/src/index.ts';
 import { attemptsOf, itemFor, noDatabase, useEmailWorld, w } from './email-world.ts';
-import { choices, extra, freshInbox, timing, useTimingWorld } from './email-timing-world.ts';
+import {
+  choices,
+  commentBy,
+  extra,
+  freshInbox,
+  timing,
+  useTimingWorld,
+} from './email-timing-world.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
 useEmailWorld();
@@ -91,4 +98,98 @@ it('bounded daily discovery leaves inaccessible tasks behind without occupying i
   await itemFor(w.otherTask, 'mention');
   await itemFor(w.task, 'mention', { id: w.alpha, person: extra.clientA2 });
   expect(await dailyPeople(1)).toEqual([extra.clientA2]);
+});
+
+it('bounded instant discovery pages past ordinary items and honours a chosen instant category', async () => {
+  await freshInbox();
+  choices.set(`${w.person}/mention`, 'off');
+  choices.set(`${w.person}/assignment`, 'instant');
+  for (let n = 0; n < 101; n += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- exceed one discovery page with valid distinct facts
+    await itemFor(w.task, 'mention');
+  }
+  const eligible = await itemFor(w.task, 'assignment');
+  const picked = await w.db.app.withBusiness(
+    w.alpha,
+    async (tx) => await whomToTry(tx, timing(), 'at_once', 1),
+  );
+  expect(picked).toEqual([eligible]);
+});
+
+it('bounded daily discovery skips a person whose only waiting category is switched off', async () => {
+  await freshInbox();
+  choices.set(`${w.person}/mention`, 'off');
+  await itemFor(w.task, 'mention');
+  await itemFor(w.task, 'mention', { id: w.alpha, person: extra.clientA2 });
+  expect(await dailyPeople(1)).toEqual([extra.clientA2]);
+});
+
+async function relationshipItem(task: string, to: string): Promise<string> {
+  const comment = await commentBy(task, 'agent');
+  return await w.db.app.withBusiness(
+    w.alpha,
+    async (tx) =>
+      await raiseInboxItem(tx, {
+        recipientPersonId: to,
+        subjectRecordId: task,
+        reason: 'client_comment',
+        fact: { kind: 'record', id: comment },
+      }),
+  );
+}
+
+async function spendClientWeek(): Promise<void> {
+  const item = await relationshipItem(w.task, w.person);
+  await w.db.app.withBusiness(w.alpha, async (tx) => {
+    await recordDeliveryAttempt(tx, {
+      itemId: item,
+      channel: 'email',
+      state: 'asked',
+      evidence: 'class:relationship',
+      observedAt: new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString(),
+    });
+  });
+}
+
+it('a capped client cannot occupy the bounded daily or instant slot ahead of another client', async () => {
+  await freshInbox();
+  await spendClientWeek();
+  await relationshipItem(w.task, w.person);
+  const available = await relationshipItem(w.otherTask, extra.clientB);
+  expect(await dailyPeople(1)).toEqual([extra.clientB]);
+  choices.set(`${w.person}/client_comment`, 'instant');
+  choices.set(`${extra.clientB}/client_comment`, 'instant');
+  const picked = await w.db.app.withBusiness(
+    w.alpha,
+    async (tx) => await whomToTry(tx, timing(), 'at_once', 1),
+  );
+  expect(picked).toEqual([available]);
+});
+
+it('a bounded batch reaches an uncapped item after earlier capped relationship items', async () => {
+  await freshInbox();
+  await spendClientWeek();
+  const ids = [];
+  for (let n = 0; n < 6; n += 1) {
+    // oxlint-disable-next-line no-await-in-loop -- valid relationship items under the spent cap
+    ids.push(await relationshipItem(w.task, w.person));
+  }
+  const eligible = ids.toSorted().at(-1);
+  if (!eligible) throw new Error('Missing fixture item.');
+  await w.db.admin.execute('update public.inbox_items set reason = $1 where id = $2', [
+    'mention',
+    eligible,
+  ]);
+  const settings = timing();
+  expect(
+    await emailDailyBatch(w.db.app, w.alpha, w.person, {
+      ...settings,
+      mail: { ...settings.mail, maxBatchItems: 1 },
+    }),
+  ).toMatchObject({ ok: true, items: 1 });
+  expect((await attemptsOf(eligible)).map((row) => row.state)).toEqual(['asked', 'accepted']);
+  for (const id of ids.filter((candidate) => candidate !== eligible)) {
+    // oxlint-disable-next-line no-await-in-loop
+    expect(await attemptsOf(id)).toEqual([]);
+  }
 });

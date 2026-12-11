@@ -112,7 +112,10 @@ export async function claimMailJob(
       if (job === undefined) return;
       const uncertain =
         job.uncertain_since ?? (job.state === 'dispatching' ? job.first_possible_at : null);
-      if (uncertain !== null && uncertain.getTime() + MAIL_UNCERTAIN_MS <= Date.now()) {
+      if (
+        uncertain !== null &&
+        (job.kind === 'owner_test' || uncertain.getTime() + MAIL_UNCERTAIN_MS <= Date.now())
+      ) {
         await tx.query(
           `update ops.mail_jobs set state = 'held', ciphertext = null, needs_attention = true,
         updated_at = clock_timestamp() where business_id = $1 and id = $2`,
