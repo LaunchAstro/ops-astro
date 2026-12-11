@@ -1,8 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { expect, it } from 'vitest';
 import { withMediaStore, withReferenceScanner } from '../../packages/core-commands/src/index.ts';
-import { grantTo } from '../commands/fixture.ts';
-import { asLogin, readAs, w } from '../access/c39-c-world.ts';
+import { asLogin, readAs } from '../access/c39-c-world.ts';
 import {
   c,
   clientWithLogin,
@@ -23,19 +22,7 @@ it.skipIf(noDatabase)(
       withMediaStore(MEDIA_STORE, () => asLogin(at.login, at.business, name, body));
     const read = (name: string, body: Readonly<Record<string, unknown>>) =>
       withMediaStore(MEDIA_STORE, () => readAs(at.login, at.business, name, body));
-    await w.db.app.withBusiness(at.business, async (tx) => {
-      await grantTo(
-        tx,
-        c.admin,
-        'write',
-        { kind: 'party', id: at.clientId },
-        false,
-        'questionnaire',
-      );
-    });
-    const setupCommand = (name: string, body: Readonly<Record<string, unknown>>) =>
-      withMediaStore(MEDIA_STORE, () => asLogin(c.admin, at.business, name, body));
-    const opened = await setupCommand('reference.upload_start', startBody(at.clientId));
+    const opened = await command('reference.upload_start', startBody(at.clientId));
     expect(codeOf(opened)).toBe('applied');
     if ('refused' in opened) throw new Error('Client upload refused');
     const referenceId = String(opened.detail['referenceId']);
@@ -43,13 +30,9 @@ it.skipIf(noDatabase)(
     expect(parts).toHaveLength(1);
     expect(MEDIA_STORE.send('PUT', parts[0]!.url, PDF).status).toBe(200);
     const completed = await withReferenceScanner(PASS_SCAN, () =>
-      setupCommand('reference.upload_complete', { referenceId }),
+      command('reference.upload_complete', { referenceId }),
     );
     expect(codeOf(completed)).toBe('applied');
-    await w.db.admin.execute(
-      `update public.client_references set uploaded_by_person_id = $2, uploaded_by_actor_id = $3 where id = $1`,
-      [referenceId, at.login.personId, at.login.actorId],
-    );
     expect(await read('reference.list', { clientId: at.clientId })).toMatchObject({
       references: [{ referenceId }],
     });
