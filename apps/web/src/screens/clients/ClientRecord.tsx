@@ -127,7 +127,7 @@ function FactsOrEdit(props: BodyProps): ReactElement {
   if (props.editing && !record.archived) {
     return (
       <EditFacts
-        key={record.revision}
+        key={record.recordId}
         client={props.client}
         record={record}
         team={props.team}

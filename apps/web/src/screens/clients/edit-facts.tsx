@@ -200,7 +200,8 @@ export function EditFacts(props: {
   readonly onSaved: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
-  const { record } = props;
+  // A background read must not replace this draft's comparison or save revision.
+  const [record] = useState(props.record);
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(() =>
     Object.fromEntries(record.fields.map((field) => [field.key, draftOf(field.value)])),
   );
