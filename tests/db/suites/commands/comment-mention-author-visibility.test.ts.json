@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "mentions require author visibility as well as recipient readability, refuse without writing or notifying, and preserve formatted words for admitted recipients"
+}
