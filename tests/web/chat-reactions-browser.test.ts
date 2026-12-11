@@ -77,7 +77,11 @@ async function exercise(page: Page, name: string, writes: Write[]): Promise<void
   const action = page.getByRole('button', { name: 'Add reaction', exact: true });
   await action.focus();
   expect(await action.isVisible()).toBe(true);
-  expect(await action.locator('..').evaluate((bar) => getComputedStyle(bar).opacity)).toBe('1');
+  expect(await action.evaluate((button) => document.activeElement === button)).toBe(true);
+  await expect
+    .poll(async () => await action.locator('..').evaluate((bar) => getComputedStyle(bar).opacity))
+    .toBe('1');
+  expect(await action.evaluate((button) => document.activeElement === button)).toBe(true);
   await page.keyboard.press('Enter');
   const picker = page.getByRole('dialog', { name: 'Add reaction' });
   expect(await picker.locator('[aria-label="Choose a reaction"] button').count()).toBe(6);
