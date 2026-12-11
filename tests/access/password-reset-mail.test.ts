@@ -13,7 +13,7 @@ import { preparePasswordResets } from '../../packages/core-custody/src/broker-re
 import { dispatchMailJob } from '../../packages/core-custody/src/mail-dispatch.ts';
 import { claimMailJob } from '../../packages/core-custody/src/mail-store.ts';
 import { runCloudMail } from '../../packages/core-custody/src/mail-run.ts';
-import { made, teamAccepted, type Accepted } from './first-password-world.ts';
+import { clientAccepted, made, teamAccepted, type Accepted } from './first-password-world.ts';
 import {
   cipher,
   cloud,
@@ -143,6 +143,38 @@ describe.skipIf(noDatabase)('password recovery through cloud mail', () => {
       [login.subject],
     );
     expect(windows).toEqual([{ settled: true }]);
+  });
+  it('queues a released teammate reset behind an unreleased client without consuming the limit', async () => {
+    const client = await clientAccepted();
+    await made(client);
+    const team = await teamAccepted();
+    await made(team);
+    await requestPasswordReset(w.db.app, [w.alpha], client.address);
+    await requestPasswordReset(w.db.app, [w.alpha], team.address);
+    await w.db.admin.execute(
+      "update password_reset_requests set requested_at = clock_timestamp() - interval '5 minutes' where login_id = $1",
+      [client.login],
+    );
+    const lease = await liveLease();
+    await w.db.admin.execute("update ops.mail_control set release_classes = '{staff}'");
+    const timing = {
+      broker: w.broker,
+      mail: { ...stagedMail(lease), recipientClasses: ['staff'] },
+      preferences: {
+        mock: true as const,
+        choice: async () => await Promise.resolve('daily_batch' as const),
+      },
+    };
+    await preparePasswordResets(cloud.database, w.alpha, cloud.worker, timing, undefined, 1);
+    expect(
+      await w.db.admin.execute("select source_id from ops.mail_jobs where kind = 'reset'"),
+    ).toEqual([{ source_id: team.login }]);
+    expect(
+      await w.db.admin.execute(
+        'select token_id, handled_at from password_reset_requests where login_id = $1',
+        [client.login],
+      ),
+    ).toEqual([{ token_id: null, handled_at: null }]);
   });
   it('leaves mail off and never prepares or sends while the release gate is off', async () => {
     const login = await teamAccepted();
