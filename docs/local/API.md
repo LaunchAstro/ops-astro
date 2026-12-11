@@ -4739,6 +4739,12 @@ read the same rows through the records package (`readDataClasses`).
 
 ## Agent credentials (API-2)
 
+An API-2 bearer receives `CLIENT_MODEL_USE_OFF` (403) for `client.list`,
+`record.get`, `docs.tree` and `docs.page`. Each returns the same empty `names`
+and explanation that the credential has no trusted model provider. No client
+or page is looked up, even when its AI permission is on. Other credential
+operations and task-delegated reads keep their existing behaviour.
+
 Two tracked actions on the person prefix only, each under `credential:write`
 and never an agent's (an agent is refused `DELEGATION_EXCLUDES_OPERATION`):
 
