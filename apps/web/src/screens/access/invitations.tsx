@@ -64,7 +64,8 @@ interface ActsProps {
 }
 
 function Acts(props: ActsProps & { readonly row: InvitationView }) {
-  if (props.row.state !== 'pending') return null;
+  const pending = props.row.state === 'pending';
+  if (!pending && props.row.canRenewPassword !== true) return null;
   const resendable = props.canManage || props.row.role !== 'admin';
   return (
     <span data-invitation-acts={props.row.invitationId}>
@@ -75,7 +76,7 @@ function Acts(props: ActsProps & { readonly row: InvitationView }) {
             disabled={props.busy}
             onClick={() => props.onAct('invitation.resend', props.row)}
           >
-            Resend
+            {pending ? 'Resend' : 'Send password link'}
           </Button>
         </span>
       ) : (
@@ -83,11 +84,13 @@ function Acts(props: ActsProps & { readonly row: InvitationView }) {
           Resending an administrator&apos;s invitation needs access:manage.
         </span>
       )}
-      <span data-act="revoke">
-        <Button disabled={props.busy} onClick={() => props.onAct('invitation.revoke', props.row)}>
-          Revoke
-        </Button>
-      </span>
+      {pending ? (
+        <span data-act="revoke">
+          <Button disabled={props.busy} onClick={() => props.onAct('invitation.revoke', props.row)}>
+            Revoke
+          </Button>
+        </span>
+      ) : null}
     </span>
   );
 }
