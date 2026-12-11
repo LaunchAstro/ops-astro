@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "One-level replies require a same-conversation readable root across join windows, deletion and tenant boundaries."
+}
