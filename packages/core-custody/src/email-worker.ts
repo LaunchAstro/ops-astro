@@ -83,12 +83,13 @@ async function whomToTry(
   tx: TenantQuery,
   timing: EmailTiming,
   kind: 'at_once' | 'daily',
+  limit: number | null,
 ): Promise<string[]> {
   const due = await tx.query<{
     readonly id: string;
     readonly recipient: string;
     readonly reason: InboxReason;
-  }>(DUE, [tx.businessId, [...NOTHING_SENT]]);
+  }>(`${DUE} limit $3`, [tx.businessId, [...NOTHING_SENT], limit]);
   if (kind === 'daily') {
     return [...new Set(due.filter((row) => !toldAtOnce(row.reason)).map((row) => row.recipient))];
   }
@@ -118,10 +119,11 @@ export async function deliverDue(
   timing: PassTiming,
   kind: 'at_once' | 'daily',
   stop?: AbortSignal,
+  limit: number | null = null,
 ): Promise<DeliveryPass> {
   const first = await read(timing);
   const targets = await database.withBusiness(businessId, async (tx) =>
-    (await activeWorker(tx, workerActorId)) ? await whomToTry(tx, first, kind) : undefined,
+    (await activeWorker(tx, workerActorId)) ? await whomToTry(tx, first, kind, limit) : undefined,
   );
   if (targets === undefined) return { ok: false, code: 'WORKER_REQUIRED' };
   let emails = 0;
@@ -156,12 +158,17 @@ export async function deliverOwedInvitations(
   workerActorId: string,
   timing: PassTiming,
   stop?: AbortSignal,
+  limit: number | null = null,
 ): Promise<DeliveryPass> {
   const owed = await database.withBusiness(businessId, async (tx) =>
     (await activeWorker(tx, workerActorId))
-      ? (await tx.query<{ readonly id: string }>(OWED, [tx.businessId, INVITATION_SEND_ACTS])).map(
-          (row) => row.id,
-        )
+      ? (
+          await tx.query<{ readonly id: string }>(`${OWED} limit $3`, [
+            tx.businessId,
+            INVITATION_SEND_ACTS,
+            limit,
+          ])
+        ).map((row) => row.id)
       : undefined,
   );
   if (owed === undefined) return { ok: false, code: 'WORKER_REQUIRED' };
