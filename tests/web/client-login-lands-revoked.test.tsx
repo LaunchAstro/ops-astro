@@ -67,6 +67,7 @@ describe.skipIf(serverUrl === undefined)("a client's login revoked while its pag
       () => page.view.find('[data-voice-mode="answer"]') !== null,
       'the questionnaire is open for answering',
     );
+    await until(() => page.view.find('[data-ai-permission]') !== null, 'welcome reads have ended');
     await page.view.click(`[data-voice-section="${FIRST_SECTION}"] [data-voice-open] button`);
     await until(() => page.view.find(card(YES_NO)) !== null, 'the section is open');
 
