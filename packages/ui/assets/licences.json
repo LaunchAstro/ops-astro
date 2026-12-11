@@ -38,6 +38,52 @@
       "source": "https://lucide.dev"
     },
     {
+      "id": "library-tiptap-core",
+      "kind": "library",
+      "package": "@tiptap/core",
+      "version": "3.35.1",
+      "licence": "MIT",
+      "licenceFile": "licences/MIT-tiptap.txt",
+      "source": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "id": "library-tiptap-extensions",
+      "kind": "library",
+      "package": "@tiptap/extensions",
+      "version": "3.35.1",
+      "licence": "MIT",
+      "licenceFile": "licences/MIT-tiptap.txt",
+      "source": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "id": "library-tiptap-pm",
+      "kind": "library",
+      "package": "@tiptap/pm",
+      "version": "3.35.1",
+      "licence": "MIT",
+      "licenceFile": "licences/MIT-tiptap.txt",
+      "source": "https://github.com/ueberdosis/tiptap",
+      "noticeFiles": ["licences/THIRD-PARTY-tiptap-pm.txt"]
+    },
+    {
+      "id": "library-tiptap-react",
+      "kind": "library",
+      "package": "@tiptap/react",
+      "version": "3.35.1",
+      "licence": "MIT",
+      "licenceFile": "licences/MIT-tiptap.txt",
+      "source": "https://github.com/ueberdosis/tiptap"
+    },
+    {
+      "id": "library-tiptap-starter-kit",
+      "kind": "library",
+      "package": "@tiptap/starter-kit",
+      "version": "3.35.1",
+      "licence": "MIT",
+      "licenceFile": "licences/MIT-tiptap.txt",
+      "source": "https://github.com/ueberdosis/tiptap"
+    },
+    {
       "id": "brand-wordmark",
       "kind": "brand-mark",
       "path": "src/brand/wordmark.svg",
