@@ -37,7 +37,6 @@ import { areaOf } from './ci-areas.ts';
 import {
   FOLDER,
   ISOLATION,
-  keptSuites,
   message,
   readSuiteFiles,
   refuse,
@@ -263,6 +262,7 @@ export function suitesToFiles(root: string): void {
 
 async function main(argv: readonly string[]): Promise<void> {
   if (argv[0] === 'kept' && argv.length <= 2) {
+    const { keptSuites } = await import('./kept-suites.ts');
     const readers = { readNamedSuites, readIsolationSuites };
     console.log(`named-suites: ${keptSuites(argv[1], process.env['GITHUB_EVENT_NAME'], readers)}`);
     return;
