@@ -25,6 +25,9 @@ export interface RichTextEditorProps {
   readonly onCancel?: () => void;
   /** Complete current text for local custody; this callback never persists to the server. */
   readonly onDraftChange?: (value: string, status: RichTextDraftStatus) => void;
+  /** A host with explicit Save retains unsaved Markdown across editor remounts. */
+  readonly onChange?: (markdown: string) => void;
+  readonly saveOnBlur?: boolean;
   readonly placeholder?: string;
   readonly ariaLabel: string;
 }
@@ -62,6 +65,9 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const editor = useEditor({
     extensions,
     content: initial.toJSON(),
+    onUpdate({ editor: changed }) {
+      latest.current.onChange?.(editorDraftMarkdown(changed.state.doc));
+    },
     editable: !saving,
     immediatelyRender: true,
     editorProps: {
@@ -168,14 +174,15 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     latest.current.onCancel?.();
   };
   actions.current.save = (): void => {
-    if (editor === null || pending.current || editor.state.doc.eq(baseline.current.doc)) return;
+    if (editor === null || pending.current) return;
+    if (latest.current.onChange === undefined && editor.state.doc.eq(baseline.current.doc)) return;
     const checked = serialiseEditorMarkdown(editor.state.doc, latest.current.surface);
     if (!checked.ok) {
       setError(checked.reason);
       return;
     }
     const loaded = canonicaliseRichText(baseline.current.value, latest.current.surface);
-    if (loaded.ok && loaded.markdown === checked.markdown) {
+    if (latest.current.onChange === undefined && loaded.ok && loaded.markdown === checked.markdown) {
       baseline.current = { ...baseline.current, doc: editor.state.doc };
       actions.current.notify();
       return;
@@ -214,7 +221,10 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       aria-busy={saving}
       data-save-state={saving ? 'saving' : error === undefined ? 'idle' : 'refused'}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null))
+        if (
+          latest.current.saveOnBlur !== false &&
+          !event.currentTarget.contains(event.relatedTarget as Node | null)
+        )
           actions.current.save();
       }}
       onKeyDown={(event) => {

@@ -1,3 +1,4 @@
+/* eslint-disable require-await -- React act flushes effects through its async form. */
 // SPDX-License-Identifier: AGPL-3.0-only
 import { act } from 'react';
 import { expect } from 'vitest';

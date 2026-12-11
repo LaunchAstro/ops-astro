@@ -11,6 +11,12 @@ pending draft cannot move between records. Pass the host's saved Markdown as
 with a useful message on refusal. The host keeps its business, grant and
 revision checks. It also owns navigation and whether to close after saving.
 
+A host that retains an explicit Save button can pass `onChange` to hold the
+unsaved Markdown and feed it back as `value`, with `saveOnBlur={false}`.
+The draft callback retains over-limit typing; every save still validates it.
+Keyboard Save calls `onSave` even after the host has received its draft.
+The host's own Save must validate with `canonicaliseRichText` too.
+
 While a save is pending, the editor and formatting toolbar are read-only for
 that submitted snapshot. Editing resumes when the save settles; a refusal
 keeps the draft. Escape restores the draft but cannot undo a server write
