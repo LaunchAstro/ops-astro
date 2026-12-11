@@ -70,7 +70,6 @@ const INSIDE = `case when ${IS_CONVERSATION}
   then ${inConversation('i.recipient_person_id', 'i.raised_at')} end`;
 
 type OpenRow = UnattendedItem & {
-  readonly clientId: string | null;
   /** Null unless the item is about a conversation; then whether its recipient was in it since. */
   readonly inside: boolean | null;
   /** The task's map when it was a map's ticket at the list's read (W12), else null. */
@@ -99,7 +98,7 @@ export async function readUnattended(
     `${REACH}
      select i.id, i.recipient_person_id as "recipientPersonId",
             i.subject_record_id as "subjectRecordId", i.reason, i.fact_kind as "factKind",
-            i.fact_id as "factId", i.raised_at as "raisedAt", r.uuid_7 as "clientId",
+            i.fact_id as "factId", i.raised_at as "raisedAt",
             ${INSIDE} as inside,
             case when ${mapTicketCondition('r')} then r.uuid_4 end as "mapId",
             ${wayfinderCondition('r')} as wayfinder,
@@ -158,18 +157,18 @@ async function reaches(tx: TenantQuery, row: OpenRow): Promise<boolean> {
   if (row.internal === null && !(await standsOnShares(tx, row.recipientPersonId))) return false;
   if (row.inside !== null) return row.inside;
   if (row.wayfinder && row.internal !== true) return false;
-  const task = { id: row.subjectRecordId, clientId: row.clientId };
+  const taskId = row.subjectRecordId;
   if (
-    !(await holdsOnTask(tx, row.recipientPersonId, task, 'read')) &&
-    !(row.mapId !== null && (await readsThroughMap(tx, row.recipientPersonId, task.id)))
+    !(await holdsOnTask(tx, row.recipientPersonId, taskId, 'read')) &&
+    !(row.mapId !== null && (await readsThroughMap(tx, row.recipientPersonId, taskId)))
   ) {
     return false;
   }
   if (row.reason !== 'decision') return true;
-  if (await assignedTo(tx, task.id, row.recipientPersonId, row.factId)) return false;
+  if (await assignedTo(tx, taskId, row.recipientPersonId, row.factId)) return false;
   // task.decide is authorised on the task itself (GATE_TASK), so neither its
   // map's decide grant nor its client's is a path.
   return row.escalated
     ? await holdsAcrossBusiness(tx, row.recipientPersonId, 'decide')
-    : await holdsOnTask(tx, row.recipientPersonId, { id: task.id, clientId: null }, 'decide');
+    : await holdsOnTask(tx, row.recipientPersonId, taskId, 'decide');
 }

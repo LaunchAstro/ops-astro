@@ -43,6 +43,9 @@ type ItemRow = InboxItemAxes &
  */
 const CLIENT_SAFE = `((select internal from reach) or not ${wayfinderCondition('r')})`;
 
+/** Client scope reaches task content only for active staff. */
+const CLIENT_TASK = `((select internal from reach) and r.uuid_7 = any((select parties from reach)::uuid[]))`;
+
 /**
  * A ticket of a map the recipient reads (W12): a map grant covers its tickets,
  * never a nested map, as `task.read` admits them. Read with the row, so the
@@ -56,7 +59,7 @@ const MAP_TICKET = `(r.uuid_4 = any((select records from reach)::uuid[]) and ${m
  * row. Item `i`, task `r`; the unattended list asks it of its viewer.
  */
 export const HELD: string = `(((select business from reach) or i.subject_record_id = any((select records from reach)::uuid[])
-         or r.uuid_7 = any((select parties from reach)::uuid[]) or ${MAP_TICKET}) and ${CLIENT_SAFE})`;
+         or ${CLIENT_TASK} or ${MAP_TICKET}) and ${CLIENT_SAFE})`;
 
 /**
  * `HELD`, but a conversation's item (C71) is held by its current members
@@ -119,7 +122,7 @@ const pageOf = (chats: boolean): string => `select * from (
                order by i.closed_at desc, i.id desc
                limit $3) h
            where not (select business from reach) and r.business_id = $1
-             and (r.id = any((select records from reach)::uuid[]) or r.uuid_7 = any((select parties from reach)::uuid[])
+             and (r.id = any((select records from reach)::uuid[]) or ${CLIENT_TASK}
                   or ${MAP_TICKET})
              and ${CLIENT_SAFE}
            order by h.closed_at desc, h.id desc

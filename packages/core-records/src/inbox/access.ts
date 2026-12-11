@@ -10,6 +10,7 @@ import {
   type Scope,
   type Subject,
 } from '../authority/grants.ts';
+import { clientTaskRead } from '../authority/client-task-read.ts';
 import { INTERNAL_ROLE_KEYS } from '../authority/internal-roles.ts';
 import { grantedScopes } from '../authority/grant-reach.ts';
 import { isWayfinderRecord, wayfinderFacts } from '../tasks/wayfinder.ts';
@@ -81,7 +82,7 @@ export const readableNow = (person: string, since: string): string => `(r.delete
      select 1 from effective e
       where e.business_id = r.business_id and e.collection = 'task' and e.action = 'read'
         and (e.scope_kind = 'business' or (e.scope_kind = 'record' and e.scope_id = r.id)
-             or (e.scope_kind = 'party' and e.scope_id = r.uuid_7)
+             or ${clientTaskRead('e', 'r')}
              or (e.scope_kind = 'record' and e.scope_id = r.uuid_4 and ${mapTicketCondition('r')}))
         and ${heldBy(person)}) and (${staff(person)} or not ${wayfinderCondition('r')}) end)`;
 
@@ -94,11 +95,10 @@ export async function taskAccess(
 ): Promise<InboxAccess> {
   const rows = await tx.query<{
     readonly trashed: boolean;
-    readonly clientId: string | null;
     readonly conversation: boolean;
     readonly member: boolean;
   }>(
-    `select r.deleted_at is not null as trashed, r.uuid_7 as "clientId",
+    `select r.deleted_at is not null as trashed,
             ${IS_CONVERSATION} as conversation,
             ${inConversation('$3::uuid', `coalesce($4::timestamptz, 'infinity')`)} as member
        from public.records r where r.business_id = $1 and r.id = $2`,
@@ -107,11 +107,10 @@ export async function taskAccess(
   const task = rows[0];
   if (task === undefined) return 'gone';
   if (task.conversation) return task.member ? (task.trashed ? 'gone' : 'readable') : 'withheld';
-  // A business grant, a grant on this task, or a party grant on the task's
-  // own client: a party grant on another client reaches nothing here, which
-  // is the client separation.
+  // The record check includes client-scoped read for active staff only.
+  // An external client's party identity does not share its tasks.
   if (
-    !(await holdsOnTask(tx, personId, { id: taskId, clientId: task.clientId }, 'read')) &&
+    !(await holdsOnTask(tx, personId, taskId, 'read')) &&
     !(await readsThroughMap(tx, personId, taskId))
   ) {
     return 'withheld';
@@ -133,8 +132,7 @@ export async function readsThroughMap(
 ): Promise<boolean> {
   const map = (await wayfinderFacts(tx, taskId))?.mapId ?? null;
   if (map === null || map === taskId) return false;
-  if (!(await holdsOnTask(tx, personId, { id: map, clientId: null }, 'read', 'exact')))
-    return false;
+  if (!(await holdsOnTask(tx, personId, map, 'read', 'exact'))) return false;
   return (await wayfinderFacts(tx, taskId, true))?.mapId === map;
 }
 
@@ -167,25 +165,18 @@ async function recipientSubjects(tx: TenantQuery, personId: string): Promise<rea
 export async function holdsOnTask(
   tx: TenantQuery,
   personId: string,
-  task: { readonly id: string; readonly clientId: string | null },
+  taskId: string,
   action: Action,
   reach: 'task-client' | 'exact' = 'task-client',
 ): Promise<boolean> {
   const subjects = await recipientSubjects(tx, personId);
-  const scopes: Scope[] = [{ kind: 'record', id: task.id }];
-  if (reach !== 'exact' && task.clientId !== null)
-    scopes.push({ kind: 'party', id: task.clientId });
-  for (const scope of scopes) {
-    // oxlint-disable-next-line no-await-in-loop
-    const grants = await effectiveGrants(
-      tx,
-      subjects,
-      { collection: 'task', action, scope },
-      reach,
-    );
-    if (grants.length > 0) return true;
-  }
-  return false;
+  const grants = await effectiveGrants(
+    tx,
+    subjects,
+    { collection: 'task', action, scope: { kind: 'record', id: taskId } },
+    reach,
+  );
+  return grants.length > 0;
 }
 
 /**
