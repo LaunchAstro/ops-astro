@@ -2,6 +2,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
+import { stripVTControlCharacters } from 'node:util';
 import { expect, it } from 'vitest';
 
 it.skipIf(process.env['DATABASE_URL'] === undefined)(
@@ -15,7 +16,7 @@ it.skipIf(process.env['DATABASE_URL'] === undefined)(
       ['node_modules/vitest/vitest.mjs', 'run', 'tests/ci/named-service-stop-proof-two-urls.test.ts'],
       { cwd: root, env, encoding: 'utf8' },
     );
-    expect(`${run.stdout}${run.stderr}`).toMatch(/Tests\s+1 skipped/u);
+    expect(stripVTControlCharacters(`${run.stdout}${run.stderr}`)).toMatch(/Tests\s+3 skipped/u);
     expect(run.status).not.toBe(0);
   },
   30_000,
