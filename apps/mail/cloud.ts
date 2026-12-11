@@ -54,10 +54,13 @@ async function usingDatabase(
     for (const key of settings.businessKeys) {
       // oxlint-disable-next-line no-await-in-loop -- lookup role can read only id and key
       const rows = await lookup.transaction(
-        async (query) =>
-          await query<{ id: string }>('select id from public.businesses where key = $1 limit 2', [
-            key,
-          ]),
+        async (query) => {
+          await query('set local role ops_astro_lookup');
+          return await query<{ id: string }>(
+            'select id from public.businesses where key = $1 limit 2',
+            [key],
+          );
+        },
         { deadline: Date.now() + 3000 },
       );
       const id = rows[0]?.id;

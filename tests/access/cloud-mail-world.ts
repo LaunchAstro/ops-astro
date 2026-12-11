@@ -10,6 +10,10 @@ import {
 } from '../../packages/core-custody/src/mail-outbox.ts';
 import { acquireMailPass, type MailPassLease } from '../../packages/core-custody/src/mail-store.ts';
 import type { MailTransport } from '../../packages/core-custody/src/mail-dispatch.ts';
+import {
+  recordMailObservation,
+  type MailJob,
+} from '../../packages/core-custody/src/mail-authority.ts';
 import { noDatabase, useClientLoginWorld, w } from './c39-c-world.ts';
 import { MAIL, workerOf } from './first-password-world.ts';
 
@@ -38,6 +42,7 @@ export function useCloudMailWorld(): void {
   });
   beforeEach(async () => {
     if (noDatabase) return;
+    await finishPreviousMail();
     await w.db.admin.execute(
       "update ops.mail_control set mode = 'off', owner_test_job = null, owner_test_address_digest = null, lease_id = null, lease_until = null, next_pass_at = now(), release_classes = '{}', day_reserved = 0",
     );
@@ -47,6 +52,22 @@ export function useCloudMailWorld(): void {
   afterAll(async () => {
     await cloud.database?.close();
   });
+}
+
+/** End the previous scenario's fake calls before removing its retry ledger. */
+async function finishPreviousMail(): Promise<void> {
+  for (const business of [w.alpha, w.bravo]) {
+    // oxlint-disable-next-line no-await-in-loop -- each fixture tenant has its own observations
+    await cloud.database.withBusiness(business, async (tx) => {
+      const jobs = await tx.query<MailJob>('select * from ops.mail_jobs');
+      for (const job of jobs) {
+        // Keep append-only domain observations, but do not leave prior fake calls in flight.
+        // This is deliberately not a proven-unsent code that could make an old token owed again.
+        // oxlint-disable-next-line no-await-in-loop
+        await recordMailObservation(tx, job, { state: 'failed', evidence: 'fixture_finished' });
+      }
+    });
+  }
 }
 
 export async function liveLease(): Promise<MailPassLease> {

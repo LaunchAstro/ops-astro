@@ -20,6 +20,8 @@ await build({
       external: [...builtinModules, ...builtinModules.map((name) => `node:${name}`)],
       output: {
         entryFileNames: 'index.js',
+        // Bundled Node dependencies use these globals; Edge provides them as explicit modules.
+        banner: "import { Buffer } from 'node:buffer'; import process from 'node:process';",
         paths: (id) => (builtinModules.includes(id) && !id.startsWith('node:') ? `node:${id}` : id),
       },
     },

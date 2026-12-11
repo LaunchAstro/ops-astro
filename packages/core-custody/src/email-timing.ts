@@ -32,6 +32,7 @@ import {
   type TenantQuery,
 } from '../../core-records/src/index.ts';
 import type { Broker } from './broker-types.ts';
+import { clientWeekAvailable } from './mail-candidates.ts';
 import {
   askOne,
   checkItem,
@@ -145,6 +146,7 @@ async function batchable(
       where i.business_id = $1 and i.recipient_person_id = $2 and i.work_state = 'open' and i.owed
         and ($3::integer is null or (
           i.reason = any($4::text[])
+          and ${clientWeekAvailable('$5')}
           and exists (select 1 from public.records r
             where r.business_id = i.business_id and r.id = i.subject_record_id
               and ${readableNow('i.recipient_person_id', 'i.raised_at')})
