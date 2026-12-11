@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Cloud mail expires retained payloads while off, fences stale leases and reclaimed dispatch generations, closes the one owner test after uncertainty, and reconciles early and duplicate receipts without undoing a bounce."
+}

@@ -45,8 +45,7 @@ function queueBroker(): Broker {
   };
 }
 
-/** Bounded discovery reuses all four existing broker paths and their checks. */
-export async function prepareCloudMail(options: {
+interface MailPreparation {
   readonly database: Database;
   readonly business: BusinessId;
   readonly workerActorId: string;
@@ -57,7 +56,10 @@ export async function prepareCloudMail(options: {
   readonly deadline: number;
   readonly limit: number;
   readonly classes: readonly string[];
-}): Promise<number> {
+}
+
+/** Bounded discovery reuses all four existing broker paths and their checks. */
+export async function prepareCloudMail(options: MailPreparation): Promise<number> {
   let count = 0;
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), Math.max(0, options.deadline - Date.now()));

@@ -86,6 +86,20 @@ async function settle(tx: TenantQuery, job: MailJob, decision: MailDecision): Pr
     });
 }
 
+async function payloadOrHold(
+  tx: TenantQuery,
+  job: MailJob,
+  business: BusinessId,
+  settings: MailDispatchSettings,
+): Promise<string | undefined> {
+  try {
+    return checkedPayload(job, business, settings);
+  } catch {
+    await settle(tx, job, { state: 'held' });
+    return undefined;
+  }
+}
+
 async function deliverHeld(
   tx: TenantQuery,
   business: BusinessId,
@@ -95,7 +109,6 @@ async function deliverHeld(
   deadline: number,
   allowed: boolean,
 ): Promise<void> {
-  const now = Date.now();
   const unknown = job.uncertain_since?.getTime() ?? null;
   let outcome: MailOutcome = { kind: 'unsent' };
   if (
@@ -106,13 +119,8 @@ async function deliverHeld(
     sender.subdomain === 'send.agencyastro.com' &&
     Date.now() + 1000 < deadline
   ) {
-    let payload: string;
-    try {
-      payload = checkedPayload(job, business, settings);
-    } catch {
-      await settle(tx, job, { state: 'held' });
-      return;
-    }
+    const payload = await payloadOrHold(tx, job, business, settings);
+    if (payload === undefined) return;
     // Refresh the domain's own asked evidence before handoff. A renewal sees this latest attempt.
     await recordMailObservation(tx, job, { state: 'asked', evidence: 'mail_dispatch' });
     const sendDeadline = Math.min(
@@ -135,7 +143,7 @@ async function deliverHeld(
           now: Date.now(),
           attempt: job.attempts,
           expiresAt: job.expires_at.getTime(),
-          firstPossibleAt: job.first_possible_at?.getTime() ?? now,
+          firstPossibleAt: job.first_possible_at?.getTime() ?? Date.now(),
           uncertainSince: unknown,
           outcome,
         });
