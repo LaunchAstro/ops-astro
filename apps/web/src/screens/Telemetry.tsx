@@ -16,6 +16,8 @@
 import type { ReactElement, ReactNode } from 'react';
 import { Card, Empty, StatusMark, Table, type MarkTone } from '@launchastro/ui';
 import { useRead } from '../data/use-read.ts';
+import { hubOf } from '../data/live.ts';
+import { tabRollupFloor } from '../data/rollup-floor.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { pathTo } from '../routes.ts';
@@ -142,6 +144,8 @@ export function TelemetryScreen(props: TelemetryScreenProps): ReactElement {
   const { client, grantKey } = props;
   const { state, reload } = useRead<OperationsReadResult>({
     grantKey,
+    live: { hub: hubOf(client), floor: false, topic: () => 'operations' },
+    rollup: tabRollupFloor(),
     run: () => client.read<OperationsReadResult>('operations.read', {}),
     deps: [client],
   });
@@ -155,7 +159,7 @@ export function TelemetryScreen(props: TelemetryScreenProps): ReactElement {
         </a>
         .
       </p>
-      <RecordState state={state} subject="service health" onRetry={reload}>
+      <RecordState state={state} subject="service health" onRetry={reload} keep>
         {(result) => <Health result={result} />}
       </RecordState>
     </div>

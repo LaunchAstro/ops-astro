@@ -13,9 +13,9 @@
 // reader has seen them act on any page read here, earlier days included, so a
 // new answer cannot turn a person back into a word (`work-log-typed.ts`).
 //
-// No topic reaches the ledger, so it re-reads on the tab's rollup floor (C4
-// CS-1.2): every day loaded, as one window (`work-log-window.ts`). A refusal or
-// an outage on any page withdraws every drawn day. `Load earlier days` asks for
+// The ledger follows board changes and retains the tab's rollup floor (C4
+// CS-1.2), reading every day loaded as one window (`work-log-window.ts`).
+// A refusal or an outage on any page withdraws every drawn day. `Load earlier days` asks for
 // the page before the last day drawn and adds it below; a new reader or search
 // starts again from the newest days.
 
@@ -23,8 +23,8 @@ import { useLayoutEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, Ledger, SearchBox } from '@launchastro/ui';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import type { ReadState } from '../../data/authorised-read.ts';
-import { tabRollupFloor } from '../../data/rollup-floor.ts';
-import { useRead, type UseReadLive } from '../../data/use-read.ts';
+import { useBoardProjectionRead } from '../../data/board-live.ts';
+import type { UseReadLive } from '../../data/use-read.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { PageTip } from '../../views/page-tip.tsx';
 import { pathTo } from '../../routes.ts';
@@ -127,11 +127,10 @@ interface WindowRead {
 /** The window, re-read on the tab's floor one run at a time. */
 function useWindow(client: OperationsClient, grantKey: string, query: string | null): WindowRead {
   const through = useRef<string | null>(null);
-  const read = useRead<LedgerRead>({
+  const read = useBoardProjectionRead<LedgerRead>(client, {
     grantKey,
     run: () => readWindow(client, ownZone(), query, through.current),
     deps: [query],
-    rollup: tabRollupFloor(),
     coalesce: true,
   });
   return { read, ...useEpoch(grantKey, query, through), through };

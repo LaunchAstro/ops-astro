@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRereadOn } from './reread-on.ts';
 import { timerCustody } from './task-timer-custody.ts';
 import type { StorageLike } from '../../session/storage-slot.ts';
@@ -25,6 +26,24 @@ export { Elapsed, type TimerTaskDoor } from './task-timer-clock.tsx';
 const Context = createContext<TaskTimer | null>(null);
 export const useTaskTimer = (): TaskTimer | null => useContext(Context);
 
+function useLiveTimerRefresh(
+  props: Parameters<typeof TaskTimerProvider>[0],
+  timer: TaskTimer,
+  current: () => boolean,
+): void {
+  const refresh = (): void => {
+    const held = timer.snapshot();
+    const taskId = held.attempt?.task.id ?? held.binding?.task.id;
+    const request = taskId === undefined ? timer.recover() : timer.read(taskId, current);
+    // A read cannot settle a held write; failed recovery retains ID-only custody.
+    void request.catch(() => {});
+  };
+  useEffect(() => {
+    if (timer.snapshot().unavailable) refresh();
+  }, [timer, props.client]);
+  useLiveRefresh(props.client, props.grantKey, 'account', refresh, props.active !== false);
+}
+
 export function TaskTimerProvider(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
@@ -47,22 +66,12 @@ export function TaskTimerProvider(props: {
   );
   timer.rebind(props.client);
   useEffect(() => {
-    const held = timer.snapshot();
-    if (!held.unavailable) return;
-    const taskId = held.attempt?.task.id ?? held.binding?.task.id;
-    if (taskId !== undefined)
-      void timer
-        .read(taskId, () => owner.active && latest.current === owner)
-        .catch(() => {
-          // A failed recovery read leaves ID-only custody unavailable, never idle.
-        });
-  }, [timer, props.client, owner]);
-  useEffect(() => {
     owner.active = true;
     return () => {
       owner.active = false;
     };
   }, [owner]);
+  useLiveTimerRefresh(props, timer, () => owner.active && latest.current === owner);
   return (
     <Context.Provider value={props.active === false ? null : timer}>
       {props.children}

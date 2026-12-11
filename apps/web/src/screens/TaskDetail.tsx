@@ -100,6 +100,7 @@ import type {
   QueueResult,
   TaskReadResult,
 } from '../../../../packages/core-wire/src/index.ts';
+import { useLiveRefresh } from '../data/live-refresh.ts';
 import { useRead, type UseReadResult } from '../data/use-read.ts';
 import type { ReadState } from '../data/authorised-read.ts';
 import { hubOf } from '../data/live.ts';
@@ -191,9 +192,11 @@ function TaskPage(props: TaskDetailProps): ReactElement {
     deps: [props.taskKey, props.changes ?? 0],
     live: {
       hub,
+      floor: false,
       topic: (read) => ('task' in read ? `task:${read.task.id}` : undefined),
     },
   });
+  useLiveRefresh(client, props.grantKey, 'account', refresh);
   const timerRefresh = useTimerRefresh(timerRead.changed, state.outcome, reload);
   useTaskDependencies(client, props.grantKey, refresh, taskDependencyAdmission(state, own));
   useRereadOn(assignments.state.changed, refresh);

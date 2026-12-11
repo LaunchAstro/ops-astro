@@ -174,7 +174,7 @@ describe.skipIf(serverUrl === undefined)(
         ).toStrictEqual([]);
       });
 
-      it("an inbox item tells its recipient's person topic alone", async () => {
+      it('an inbox item tells its recipient and the operations projection', async () => {
         await hosted.app.withBusiness(alpha.id, async (tx) => {
           await tx.query(
             `insert into public.inbox_items
@@ -183,7 +183,8 @@ describe.skipIf(serverUrl === undefined)(
             [tx.businessId, randomUUID(), alpha.ada.person, alpha.tasks[0]],
           );
         });
-        expect(said(await signals(hosted.admin))).toStrictEqual([
+        expect(said(await signals(hosted.admin)).toSorted()).toStrictEqual([
+          `changed ${topicOf(alpha.id, 'operations')}`,
           `inbox ${topicOf(alpha.id, 'person', alpha.ada.person)}`,
         ]);
       });

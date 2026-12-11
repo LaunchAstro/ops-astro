@@ -22,8 +22,9 @@ import type {
   CostAttachment,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import type { RollupFloor } from '../../data/rollup-floor.ts';
+import { tabRollupFloor, type RollupFloor } from '../../data/rollup-floor.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { money } from '../../views/proposal-record.tsx';
 
@@ -273,7 +274,8 @@ export function AgentCostSection(props: {
   const { state, reload } = useRead<AgentCostsResult>({
     grantKey: props.grantKey,
     run: () => client.read<AgentCostsResult>('finance.agent_costs', period),
-    ...(props.rollup === undefined ? {} : { rollup: props.rollup }),
+    rollup: props.rollup ?? tabRollupFloor(),
+    live: { hub: hubOf(client), floor: false, topic: () => 'finance' },
     deps: [],
   });
   // A caller who may not see costs is shown no section at all.

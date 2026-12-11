@@ -46,9 +46,14 @@ const LIVES = [
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export const holdsCredentialWrite = (state: ReadState<CapabilitiesResult>): boolean =>
-  state.outcome === 'ready' &&
-  state.value.grants.some((grant) => grant.collection === 'credential' && grant.action === 'write');
+export const holdsCredentialWrite = (state: ReadState<CapabilitiesResult>): boolean => {
+  const held =
+    state.outcome === 'loading' ? state.previous : state.outcome === 'ready' ? state.value : null;
+  return (
+    held?.grants.some((grant) => grant.collection === 'credential' && grant.action === 'write') ??
+    false
+  );
+};
 
 interface Made {
   readonly credentialId: string;

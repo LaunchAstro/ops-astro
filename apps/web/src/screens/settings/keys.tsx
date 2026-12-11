@@ -9,76 +9,14 @@
 // emptied as soon as the set is sent, and no answer the server gives carries a value to draw.
 // What a row shows is its name, its scope, whether it is set, and when it was last used.
 
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  type ReactElement,
-  type RefObject,
-  type SyntheticEvent,
-} from 'react';
+import { useKeys, type Listing } from './use-keys.ts';
+import { useRef, useState, type ReactElement, type RefObject, type SyntheticEvent } from 'react';
 import { Chip, Empty } from '@launchastro/ui';
-import type { SecretListResult, SecretView } from '../../../../../packages/core-wire/src/index.ts';
-import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
-
-type Listing =
-  | { readonly state: 'loading' }
-  | {
-      readonly state: 'shown';
-      readonly secrets: readonly SecretView[];
-      /** The key held business-wide: only then are Set and Clear offered. */
-      readonly canChange: boolean;
-    }
-  | { readonly state: 'refused'; readonly because: string }
-  | { readonly state: 'unavailable'; readonly because: string };
+import type { SecretView } from '../../../../../packages/core-wire/src/index.ts';
+import type { OperationsClient } from '../../operations/client.ts';
 
 function when(at: string | null): string {
   return at === null ? 'never' : new Date(at).toLocaleString();
-}
-
-function useKeys(client: OperationsClient): {
-  readonly listing: Listing;
-  readonly because: string | null;
-  readonly act: (run: () => ReturnType<OperationsClient['mutate']>) => Promise<void>;
-} {
-  const [listing, setListing] = useState<Listing>({ state: 'loading' });
-  const [because, setBecause] = useState<string | null>(null);
-  // Only the latest read draws: an older answer, authorised or not, is dropped.
-  const latest = useRef(0);
-
-  const load = useCallback(async (): Promise<void> => {
-    latest.current += 1;
-    const mine = latest.current;
-    const answer = await client.read<SecretListResult>('secret.list', {});
-    if (mine !== latest.current) return;
-    if (isUnavailable(answer)) setListing({ state: 'unavailable', because: answer.because });
-    else if (isRefusal(answer))
-      setListing({ state: 'refused', because: answer.fixes[0] ?? answer.code });
-    else
-      setListing({
-        state: 'shown',
-        secrets: answer.value.secrets,
-        canChange: answer.value.canChange,
-      });
-  }, [client]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const act = async (run: () => ReturnType<OperationsClient['mutate']>): Promise<void> => {
-    const answer = await run();
-    if (isUnavailable(answer)) setBecause(answer.because);
-    else if (isRefusal(answer)) setBecause(`${answer.code}: ${answer.names.join(', ')}`);
-    else setBecause(null);
-    // A newer denial drops the rows and controls at once, whatever the reread does.
-    if (isRefusal(answer) && answer.code === 'SCOPE_NOT_GRANTED')
-      setListing({ state: 'refused', because: answer.fixes[0] ?? answer.code });
-    await load();
-  };
-
-  return { listing, because, act };
 }
 
 function KeyRows(props: {

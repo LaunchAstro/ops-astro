@@ -9,6 +9,7 @@
 import type { ReactElement } from 'react';
 import type { DocsPageResult } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
 import type { RollupFloor } from '../../data/rollup-floor.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
@@ -97,9 +98,10 @@ export function DocsPage(props: {
     run: () => client.read<DocsPageResult>('docs.page', { pageId }),
     deps: [client, pageId],
     rollup: props.rollup,
+    live: { hub: hubOf(client), floor: false, topic: () => 'docs' },
   });
   return (
-    <RecordState state={state} subject="page" onRetry={reload}>
+    <RecordState state={state} subject="page" onRetry={reload} keep>
       {({ document }) => (
         <PageBody
           document={document}

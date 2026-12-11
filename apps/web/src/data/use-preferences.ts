@@ -4,6 +4,7 @@
 // General ▸ You (`settings/you.tsx`), the board's column widths and the
 // to-do list's sort draw and save them through it.
 
+import { useLiveRefresh } from './live-refresh.ts';
 import { useEffect, useRef, useState } from 'react';
 import { ownerOf, useDesk, type Desk, type Tag } from './owned.ts';
 import { savedSince, savePreference } from './preference-saves.ts';
@@ -59,11 +60,8 @@ function changed(before: Held, of: string, key: string, value: unknown): Held {
  */
 export function usePreferences(client: OperationsClient, grantKey: string) {
   const [held, setHeld] = useState<Held>(null);
-  // A refusal is said to one owner, as `held` is held for one.
   const [said, setSaid] = useState<Said>(null);
   const desk = useDesk(ownerOf(client, grantKey));
-  // Any reread that draws runs every refused save's restore: a newer reread
-  // that superseded the one a refusal asked for does not lose it.
   const restores = useRef<Restore[]>([]);
   const reread = () => {
     setSaid((before) => (before?.unread === true ? null : before));
@@ -87,6 +85,8 @@ export function usePreferences(client: OperationsClient, grantKey: string) {
       desk.drop();
     };
   }, [client, grantKey]);
+  useLiveRefresh(client, grantKey, 'account', reread);
+
   const save = (preference: string, value: unknown, back?: (stored: unknown) => void): void => {
     const tag = desk.save();
     setHeld((before) => changed(before, grantKey, preference, value));

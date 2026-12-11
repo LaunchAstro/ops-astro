@@ -31,6 +31,7 @@
 // for a read of that version before Approve (`correction-list.ts`). A decision's refusal is said with the read that follows it, so it
 // lands or is dropped with that read.
 
+import { useLiveRefresh } from '../data/live-refresh.ts';
 import { useEffect, useState } from 'react';
 import type {
   LiveCorrectionListResult,
@@ -42,7 +43,9 @@ import { settle, type Failure, type Settlement } from '../records/use-command.ts
 import { cardState, refusalWords, type CorrectionAsk, type ProposePort } from './correction.ts';
 import type { Correction } from './correction-desks.ts';
 import { withListed } from './correction-list.ts';
-import { useOrder, type Order } from './correction-order.ts';
+import type { Order } from './correction-order.ts';
+import { useHeld, requestCorrection, EMPTY, type Change, type Amend } from './correction-held.ts';
+import { useFollowing } from './correction-follow.ts';
 
 export interface Corrections {
   readonly list: readonly Correction[];
@@ -59,41 +62,7 @@ export interface Corrections {
   readonly reread: (correctionId: string) => void;
 }
 
-/** How often an approved or accepted card reads its correction again. */
-export const FOLLOW_MS = 3000;
-
-interface Held {
-  readonly list: readonly Correction[];
-  readonly refusal: string | null;
-  readonly listRefusal: string | null;
-  readonly busy: number;
-}
-
-const EMPTY: Held = { list: [], refusal: null, listRefusal: null, busy: 0 };
-
-type Change = (key: string, move: (desk: Held) => Held) => void;
-type Amend = (key: string, correctionId: string, patch: Partial<Correction>) => void;
-
-/** Every desk (business and grant), each changed under its own key only, and its answers' order. */
-function useHeld(): {
-  readonly held: ReadonlyMap<string, Held>;
-  change: Change;
-  amend: Amend;
-  order: Order;
-} {
-  const [held, setHeld] = useState<ReadonlyMap<string, Held>>(new Map());
-  const order = useOrder();
-  const change: Change = (key, move) => {
-    setHeld((now) => new Map(now).set(key, move(now.get(key) ?? EMPTY)));
-  };
-  const amend: Amend = (key, id, patch) => {
-    change(key, (desk) => ({
-      ...desk,
-      list: desk.list.map((each) => (each.correctionId === id ? { ...each, ...patch } : each)),
-    }));
-  };
-  return { held, change, amend, order };
-}
+export { FOLLOW_MS } from './correction-follow.ts';
 
 /** A failure's code; an answer of the wrong shape is no answer. */
 const failedCode = (settled: Settlement<unknown>): string =>
@@ -117,12 +86,17 @@ async function readInto(
   correctionId: string,
   lands: () => boolean,
   said: string | null,
+  withdraw: (key: string) => void,
 ): Promise<boolean> {
   const sentAt = performance.now();
   const settled = settle(
     await client.read<LiveCorrectionReadResult>('live_correction.read', { correctionId }),
   );
   if (!lands()) return settled.kind === 'ok';
+  if (settled.kind === 'closed') {
+    withdraw(key);
+    return false;
+  }
   if (settled.kind !== 'ok') {
     amend(key, correctionId, { refusal: failureWords(settled) });
     return false;
@@ -148,27 +122,23 @@ function tracked(change: Change, key: string, work: Promise<void>): void {
   });
 }
 
-/** A correction just asked for, before its first read answers. */
-const askedOf = (correctionId: string, ask: CorrectionAsk): Correction => ({
-  correctionId,
-  ask,
-  state: 'requested',
-  approver: null,
-  versionId: null,
-  verifiedForMs: 0,
-  readAt: null,
-  reason: null,
-  refusal: null,
-  reviewMissingFor: null,
-  receipts: null,
-});
-
 /** The key a desk is held under: the business, then the grant on top. */
 const deskKey = (business: string, grantKey: string | undefined): string =>
   JSON.stringify([business, grantKey ?? null]);
 
 /** Fills the desk under `at` from `live_correction.list` each time it is drawn. */
-function useListed(client: OperationsClient, at: string, change: Change, order: Order): void {
+function useListed(
+  client: OperationsClient,
+  at: string,
+  change: Change,
+  order: Order,
+  withdraw: (key: string) => void,
+  refreshDetails: () => void,
+): void {
+  const [version, setVersion] = useState(0);
+  useLiveRefresh(client, at, 'corrections', () => {
+    setVersion((n) => n + 1);
+  });
   useEffect(() => {
     const listing = async (): Promise<void> => {
       const nth = order.next();
@@ -176,7 +146,11 @@ function useListed(client: OperationsClient, at: string, change: Change, order: 
         await client.read<LiveCorrectionListResult>('live_correction.list', {}),
       );
       // A person with no grant on corrections is shown no desks, not a refusal.
-      if (settled.kind === 'closed') return;
+      if (!order.lands(at, '$list', nth)) return;
+      if (settled.kind === 'closed') {
+        withdraw(at);
+        return;
+      }
       // An answer without a list is said as no answer, never drawn or thrown on.
       const items = settled.kind === 'ok' ? settled.value.corrections : null;
       if (!Array.isArray(items)) {
@@ -187,32 +161,10 @@ function useListed(client: OperationsClient, at: string, change: Change, order: 
       change(at, (desk) => ({ ...desk, listRefusal: null, list: withListed(desk.list, landing) }));
     };
     void listing();
+    if (version > 0) refreshDetails();
     // Read each time the desk is drawn; `change` and `order` only set state, so the first serve.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [at]);
-}
-
-/** Reads each approved or accepted correction under `at` again every `FOLLOW_MS`. */
-function useFollowing(
-  list: readonly Correction[],
-  at: string,
-  read: (key: string, id: string) => Promise<boolean>,
-): void {
-  const following = list
-    .filter((each) => each.state === 'approved')
-    .map((each) => each.correctionId)
-    .join(' ');
-  useEffect(() => {
-    if (following === '') return;
-    const timer = setInterval(() => {
-      for (const id of following.split(' ')) void read(at, id);
-    }, FOLLOW_MS);
-    return () => {
-      clearInterval(timer);
-    };
-    // The timer restarts only when the desk or the followed corrections change.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [at, following]);
+  }, [at, version]);
 }
 
 /** A correction's receipts, under `key`, or the read's failure as the card's refusal. */
@@ -221,10 +173,17 @@ async function receiptsInto(
   amend: Amend,
   key: string,
   correctionId: string,
+  lands: () => boolean,
+  withdraw: (key: string) => void,
 ): Promise<void> {
   const settled = settle(
     await client.read<LiveCorrectionReceiptsResult>('live_correction.receipts', { correctionId }),
   );
+  if (!lands()) return;
+  if (settled.kind === 'closed') {
+    withdraw(key);
+    return;
+  }
   amend(
     key,
     correctionId,
@@ -236,33 +195,51 @@ async function receiptsInto(
 
 /** `readInto`, in `order`: an answer overtaken by a newer one already landed is dropped. */
 const orderedRead =
-  (client: OperationsClient, amend: Amend, order: Order) =>
+  (client: OperationsClient, amend: Amend, order: Order, withdraw: (key: string) => void) =>
   (key: string, id: string, said: string | null = null): Promise<boolean> => {
     const nth = order.next();
-    return readInto(client, amend, key, id, () => order.lands(key, id, nth), said);
+    return readInto(client, amend, key, id, () => order.lands(key, id, nth), said, withdraw);
   };
+
+function useCorrectionReads(
+  client: OperationsClient,
+  at: string,
+  list: readonly Correction[],
+  held: ReturnType<typeof useHeld>,
+) {
+  const { change, amend, order, withdraw } = held;
+  const read = orderedRead(client, amend, order, withdraw);
+  const receipts = (key: string, id: string): Promise<void> => {
+    const nth = order.next();
+    return receiptsInto(
+      client,
+      amend,
+      key,
+      id,
+      () => order.lands(key, `${id}:receipts`, nth),
+      withdraw,
+    );
+  };
+  useListed(client, at, change, order, withdraw, () => {
+    for (const correction of list) {
+      void read(at, correction.correctionId);
+      if (correction.receipts !== null) void receipts(at, correction.correctionId);
+    }
+  });
+  useFollowing(list, at, read);
+  return { read, receipts };
+}
 
 export function useCorrections(
   client: OperationsClient,
   propose: ProposePort | undefined,
   grantKey?: string,
 ): Corrections {
-  const { held, change, amend, order } = useHeld();
+  const heldState = useHeld();
+  const { held, change, amend } = heldState;
   const at = deskKey(client.businessKey, grantKey);
   const mine = held.get(at) ?? EMPTY;
-  const read = orderedRead(client, amend, order);
-  useListed(client, at, change, order);
-  useFollowing(mine.list, at, read);
-  const request = async (key: string, ask: CorrectionAsk, port: ProposePort): Promise<void> => {
-    const answer = await port(ask);
-    if (!answer.ok) {
-      change(key, (desk) => ({ ...desk, refusal: refusalWords(answer.code) }));
-      return;
-    }
-    const asked = askedOf(answer.correctionId, ask);
-    change(key, (desk) => ({ ...desk, refusal: null, list: [asked, ...desk.list] }));
-    await read(key, answer.correctionId);
-  };
+  const { read, receipts } = useCorrectionReads(client, at, mine.list, heldState);
   const decide = async (key: string, id: string, decision: 'approve' | 'reject'): Promise<void> => {
     const versionId = mine.list.find((each) => each.correctionId === id)?.versionId;
     if (versionId === null || versionId === undefined) return;
@@ -282,13 +259,13 @@ export function useCorrections(
       ? {}
       : {
           request: (ask: CorrectionAsk) => {
-            tracked(change, at, request(at, ask, propose));
+            tracked(change, at, requestCorrection(heldState, read, at, ask, propose));
           },
         }),
     decide: (id, decision) => {
       tracked(change, at, decide(at, id, decision));
     },
-    openReceipts: (id) => tracked(change, at, receiptsInto(client, amend, at, id)),
+    openReceipts: (id) => tracked(change, at, receipts(at, id)),
     reread: (id) => void read(at, id),
   };
 }

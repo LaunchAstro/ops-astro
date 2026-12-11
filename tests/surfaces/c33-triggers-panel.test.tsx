@@ -97,6 +97,7 @@ function server(options: { readonly refuse?: boolean; readonly lose?: number } =
   };
   const fetch = (async (url: string | URL, init?: RequestInit) => {
     const at = String(url);
+    if (at.includes('/live')) return await new Promise<Response>(() => {});
     if (at.endsWith('/activation/change') && lose > 0) {
       // The change is not applied and the answer never arrives.
       lose -= 1;
@@ -178,9 +179,9 @@ describe('C33 Workflow triggers panel', () => {
 
   it('C33 a business switch drops the last business rows and its late answer', async () => {
     const held: ((response: Response) => void)[] = [];
-    const slow = (() =>
+    const slow = ((url: string | URL) =>
       new Promise<Response>((resolve) => {
-        held.push(resolve);
+        if (!String(url).includes('/live')) held.push(resolve);
       })) as typeof globalThis.fetch;
     const page = await mount(<TriggersPanel client={clientOf(slow)} />);
     await tick();

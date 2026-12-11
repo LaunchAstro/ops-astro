@@ -18,6 +18,8 @@ export interface Vocabulary {
   readonly people: PersonListResult['persons'];
   readonly clients: readonly ClientView[];
 }
+const PEOPLE: readonly string[] = ['people'];
+const CLIENTS: readonly string[] = ['clients'];
 const PEOPLE_KEY = 'person:read';
 
 /**
@@ -53,6 +55,7 @@ export function useTodoVocabulary(
       keep: listsPeople ? 'todos person.list' : undefined,
     },
     'floor-only',
+    PEOPLE,
   );
   const clients = useBoardProjectionRead<ClientListResult>(
     client,
@@ -63,6 +66,7 @@ export function useTodoVocabulary(
       keep: 'todos client.list',
     },
     'floor-only',
+    CLIENTS,
   );
   useRereadOn(changes, people.reload);
   useRereadOn(changes, clients.reload);

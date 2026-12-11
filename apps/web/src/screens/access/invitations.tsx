@@ -13,6 +13,8 @@
 
 import { useEffect, useRef, type ReactElement } from 'react';
 import { Button, Card, Chip, Table, type MarkTone } from '@launchastro/ui';
+import { hubOf } from '../../data/live.ts';
+import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
@@ -127,6 +129,8 @@ export function Invitations(props: {
     run: () => client.read<InvitationListResult>('invitation.list', {}),
     isEmpty: (value) => value.invitations.length === 0,
     deps: [client],
+    live: { hub: hubOf(client), floor: false, topic: () => 'access' },
+    rollup: tabRollupFloor(),
   });
   // Read again in place after each act, keeping the rows drawn meanwhile.
   const seen = useRef(props.version);
@@ -138,7 +142,7 @@ export function Invitations(props: {
   return (
     <div data-access="invitations">
       <Card title="Invitations" sub="Each pending until accepted, resent, revoked or expired" flush>
-        <RecordState state={state} subject="invitations" onRetry={reload}>
+        <RecordState state={state} keep subject="invitations" onRetry={reload}>
           {(result) => (
             <Table
               caption="Invitations"

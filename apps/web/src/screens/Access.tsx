@@ -42,15 +42,14 @@
 // loading, so the section goes and its secret and what it made go with it.
 
 import { useState, type ReactElement } from 'react';
+import { useCapabilities } from '../data/use-capabilities.ts';
 import { useRead } from '../data/use-read.ts';
+import { hubOf } from '../data/live.ts';
+import { tabRollupFloor } from '../data/rollup-floor.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import type { SubmitResult } from '../records/submit.ts';
 import { RecordState } from '../views/record-state.tsx';
-import type {
-  AccessReadResult,
-  CapabilitiesResult,
-  PersonView,
-} from '../../../../packages/core-wire/src/index.ts';
+import type { AccessReadResult, PersonView } from '../../../../packages/core-wire/src/index.ts';
 import {
   ConfirmEnd,
   ConfirmRevokeDelegation,
@@ -252,15 +251,13 @@ function InviteSection(props: {
 export function AccessScreen(props: AccessScreenProps): ReactElement {
   const { client, grantKey } = props;
   const { state, reload } = useRead<AccessReadResult>({
+    live: { hub: hubOf(client), floor: false, topic: () => 'access' },
+    rollup: tabRollupFloor(),
     grantKey,
     run: () => client.read<AccessReadResult>('access.read', {}),
     deps: [client],
   });
-  const capabilities = useRead<CapabilitiesResult>({
-    grantKey,
-    run: () => client.read<CapabilitiesResult>('session.capabilities', {}),
-    deps: [client],
-  });
+  const capabilities = useCapabilities(client, grantKey);
   const lists = useAct(reload);
   const invites = useAct(reload);
   // The top bar names the page; the body is the page kit's sections (PAGE-MAP SH-40 to 44).

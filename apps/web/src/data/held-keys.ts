@@ -7,6 +7,7 @@
 // lands (or if it fails, or is refused) nothing is hidden, so a slow read never
 // hides a page the person may open.
 
+import { useLiveRefresh } from './live-refresh.ts';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import type { CapabilitiesResult } from '../../../../packages/core-wire/src/index.ts';
 import { isRefusal, type OperationsClient } from '../operations/client.ts';
@@ -19,9 +20,9 @@ export type HeldKeys = ReadonlySet<string> | null;
 /** Each client's keys, asked once when answered; a failed read is asked again. */
 const askedBy = new WeakMap<OperationsClient, Promise<HeldKeys>>();
 
-function keysOf(client: OperationsClient): Promise<HeldKeys> {
+function keysOf(client: OperationsClient, fresh = false): Promise<HeldKeys> {
   // A refused read is kept for its owner (#2617): the keys stay unknown, not asked again.
-  if (wasRefused(client, 'session.capabilities')) return Promise.resolve(null);
+  if (!fresh && wasRefused(client, 'session.capabilities')) return Promise.resolve(null);
   const known = askedBy.get(client);
   if (known !== undefined) return known;
   const asking = client.read<CapabilitiesResult>('session.capabilities', {}).then((answer) => {
@@ -35,6 +36,17 @@ function keysOf(client: OperationsClient): Promise<HeldKeys> {
 }
 
 export function useHeldKeys(client: OperationsClient, signedIn: boolean): HeldKeys {
+  const [version, setVersion] = useState(0);
+  useLiveRefresh(
+    client,
+    undefined,
+    'account',
+    () => {
+      askedBy.delete(client);
+      setVersion((n) => n + 1);
+    },
+    signedIn,
+  );
   const [held, setHeld] = useState<{ readonly of: OperationsClient; readonly keys: HeldKeys }>({
     of: client,
     keys: null,
@@ -42,17 +54,25 @@ export function useHeldKeys(client: OperationsClient, signedIn: boolean): HeldKe
   useEffect(() => {
     if (!signedIn) return;
     let live = true;
-    void keysOf(client)
+    void keysOf(client, version > 0)
       .then((keys) => {
-        answered(client, keys);
-        if (live) setHeld({ of: client, keys });
+        if (live) {
+          answered(client, keys);
+          setHeld({ of: client, keys });
+        }
         return null;
       })
-      .catch(() => null);
+      .catch(() => {
+        if (live) {
+          answered(client, null);
+          setHeld({ of: client, keys: null });
+        }
+        return null;
+      });
     return () => {
       live = false;
     };
-  }, [client, signedIn]);
+  }, [client, signedIn, version]);
   return held.of === client ? held.keys : null;
 }
 
@@ -69,8 +89,9 @@ const answeredBy = new WeakMap<OperationsClient, ReadonlySet<string>>();
 const onAnswer = new Set<() => void>();
 
 function answered(client: OperationsClient, keys: HeldKeys): void {
-  if (keys === null || answeredBy.get(client) === keys) return;
-  answeredBy.set(client, keys);
+  if (answeredBy.get(client) === keys) return;
+  if (keys === null) answeredBy.delete(client);
+  else answeredBy.set(client, keys);
   for (const tell of onAnswer) tell();
 }
 

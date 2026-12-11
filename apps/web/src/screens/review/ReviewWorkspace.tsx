@@ -20,7 +20,8 @@ import type {
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useRead } from '../../data/use-read.ts';
-import type { RollupFloor } from '../../data/rollup-floor.ts';
+import { tabRollupFloor, type RollupFloor } from '../../data/rollup-floor.ts';
+import { hubOf } from '../../data/live.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { CapturePane } from './CapturePane.tsx';
 import { PinForm } from './PinForm.tsx';
@@ -242,7 +243,7 @@ export function ReviewWorkspaceScreen(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly reviewId: string;
-  /** No topic reaches a review, so it re-reads on the tab's floor: a revoked grant clears it. */
+  /** Keep the tab's fallback floor alongside review invalidations. */
   readonly rollup?: RollupFloor;
 }): ReactElement {
   const read = useRead<ReviewReadResult>({
@@ -250,7 +251,8 @@ export function ReviewWorkspaceScreen(props: {
     run: async () =>
       await props.client.read<ReviewReadResult>('review.read', { reviewId: props.reviewId }),
     deps: [props.client, props.reviewId],
-    ...(props.rollup === undefined ? {} : { rollup: props.rollup }),
+    rollup: props.rollup ?? tabRollupFloor(),
+    live: { hub: hubOf(props.client), floor: false, topic: () => `review:${props.reviewId}` },
   });
   return (
     <div className="secs" data-screen="review-workspace">

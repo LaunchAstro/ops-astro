@@ -13,6 +13,8 @@
 import { useRef, useState, type ReactElement } from 'react';
 import type { AgentMineResult } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
+import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { describeFailure, type SubmitResult } from '../../records/submit.ts';
 import { RecordState } from '../../views/record-state.tsx';
@@ -143,6 +145,8 @@ export function AgentsGroup(props: {
 }): ReactElement {
   const { client } = props;
   const { state, reload } = useRead<AgentMineResult>({
+    live: { hub: hubOf(client), floor: false, topic: () => 'agents' },
+    rollup: tabRollupFloor(),
     grantKey: props.grantKey,
     run: () => client.read<AgentMineResult>('agent.mine', {}),
     deps: [client],
@@ -168,7 +172,7 @@ export function AgentsGroup(props: {
           someone changes it. Making or naming an agent starts no work.
         </p>
         {outcome === null ? null : <Outcome {...outcome} />}
-        <RecordState state={state} subject="list of your agents" onRetry={reload}>
+        <RecordState state={state} subject="list of your agents" onRetry={reload} keep>
           {(result) => (
             <AgentRows
               client={client}
