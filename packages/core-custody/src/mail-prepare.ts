@@ -9,6 +9,7 @@ import type { BusinessId, Database } from '../../core-records/src/index.ts';
 import type { Broker } from './broker-types.ts';
 import type { Custody } from './custody.ts';
 import { deliverDue, deliverOwedInvitations } from './email-worker.ts';
+import { preparePasswordResets } from './broker-reset-link.ts';
 import { deliverOwedPasswordLinks } from './broker-password-link.ts';
 import { createMailOutbox, MailQueueStopped, type MailIdentity } from './mail-outbox.ts';
 import type { MailCipher } from './mail-payload.ts';
@@ -87,6 +88,7 @@ export async function prepareCloudMail(options: MailPreparation): Promise<number
     for (const run of [
       async () => await deliverOwedInvitations(...args, stop.signal, 5),
       async () => await deliverOwedPasswordLinks(...args, stop.signal, 5),
+      async () => await preparePasswordResets(...args, stop.signal, 5),
       async () => await deliverDue(...args, 'at_once', stop.signal, 5),
       async () => await deliverDue(...args, 'daily', stop.signal, 5),
     ]) {

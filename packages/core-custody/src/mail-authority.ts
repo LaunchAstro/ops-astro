@@ -11,11 +11,12 @@ import { GATE_LETS_SEND, recordAttempt as invitationAttempt } from './invitation
 import { LIVE, recordAttempt as passwordAttempt } from './password-link-rows.ts';
 import { holdItem } from './email-item-lock.ts';
 import { mailAddressDigest } from './mail-outbox.ts';
+import { holdResetMail, resetMailAllowed } from './reset-mail-authority.ts';
 import { activeWorker } from './worker-standing.ts';
 
 export interface MailJob {
   readonly id: string;
-  readonly kind: 'invitation' | 'password' | 'inbox' | 'owner_test';
+  readonly kind: 'invitation' | 'password' | 'reset' | 'inbox' | 'owner_test';
   readonly source_id: string | null;
   readonly token_id: string | null;
   readonly item_ids: readonly string[];
@@ -51,6 +52,8 @@ export async function holdMailAuthority(tx: TenantQuery, job: MailJob): Promise<
     );
     if (login === undefined) return false;
     await lockLoginFactors(tx, login.subject);
+  } else if (job.kind === 'reset') {
+    if (!(await holdResetMail(tx, job.source_id))) return false;
   } else if (job.kind === 'inbox') {
     for (const item of [...job.item_ids].toSorted()) {
       // oxlint-disable-next-line no-await-in-loop -- the same task/item order as the broker
@@ -92,6 +95,7 @@ async function inboxAuthorityNow(tx: TenantQuery, job: MailJob): Promise<boolean
 export async function mailAuthorityNow(tx: TenantQuery, job: MailJob): Promise<boolean> {
   // The fixed intent/address is checked at the final gate.
   if (job.kind === 'owner_test') return true;
+  if (job.kind === 'reset') return await resetMailAllowed(tx, job);
   if (job.kind === 'inbox') return await inboxAuthorityNow(tx, job);
   const query =
     job.kind === 'invitation'
@@ -126,7 +130,7 @@ export async function recordMailObservation(
 ): Promise<void> {
   if (job.kind === 'invitation' && job.source_id !== null && job.token_id !== null) {
     await invitationAttempt(tx, { invitationId: job.source_id, tokenId: job.token_id }, seen);
-  } else if (job.kind === 'password' && job.token_id !== null) {
+  } else if ((job.kind === 'password' || job.kind === 'reset') && job.token_id !== null) {
     await passwordAttempt(tx, job.token_id, seen);
   } else if (job.kind === 'inbox') {
     for (const itemId of job.item_ids) {

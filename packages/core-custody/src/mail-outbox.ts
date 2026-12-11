@@ -2,11 +2,12 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { emailText } from '../../core-connectors/src/index.ts';
 import { isStaff, type TenantQuery } from '../../core-records/src/index.ts';
+import { resetMailDetails } from './password-reset-login.ts';
 import type { MailCipher } from './mail-payload.ts';
 
 export type MailSource =
   | {
-      readonly kind: 'invitation' | 'password';
+      readonly kind: 'invitation' | 'password' | 'reset';
       readonly sourceId: string;
       readonly tokenId: string;
     }
@@ -38,7 +39,7 @@ export function cloudMailPayload(identity: MailIdentity, draft: MailDraft): stri
   const allowedPath =
     draft.source.kind === 'invitation'
       ? /^\/enrol\/$/u
-      : draft.source.kind === 'password'
+      : draft.source.kind === 'password' || draft.source.kind === 'reset'
         ? /^\/password\/$/u
         : /^\/inbox(?:\/[a-f0-9-]{36})?$/u;
   if (
@@ -59,8 +60,14 @@ export function cloudMailPayload(identity: MailIdentity, draft: MailDraft): stri
     from: `Ops Astro <${identity.from}>`,
     to: [draft.to],
     reply_to: identity.replyTo,
-    subject: 'Ops Astro: something is waiting for you',
-    text: `${emailText(link.href)}\n\nOps Astro · Agency Astro`,
+    subject:
+      draft.source.kind === 'reset'
+        ? 'Reset your Ops Astro password'
+        : 'Ops Astro: something is waiting for you',
+    text:
+      draft.source.kind === 'reset'
+        ? `Reset your password using this link. It works once and expires after 30 minutes. If you did not request this, you can ignore this email.\n\n${link.href}\n\nOps Astro · Agency Astro`
+        : `${emailText(link.href)}\n\nOps Astro · Agency Astro`,
   });
 }
 
@@ -91,6 +98,11 @@ async function sourceDetails(
       expires: new Date(Date.now() + 7 * 86_400_000),
       recipientClass: (await isStaff(tx, rows[0]?.recipient ?? '')) ? 'staff' : 'client',
     };
+  }
+  if (source.kind === 'reset') {
+    const details = await resetMailDetails(tx, source.sourceId, source.tokenId);
+    if (details === undefined) throw new MailQueueStopped();
+    return details;
   }
   const query =
     source.kind === 'invitation'

@@ -121,3 +121,19 @@ expired or revoked links remain stopped. First-client and client-login gates
 still apply. Release does not regenerate old links or authorise new invitations.
 
 No paid plan, additional service or purchase is assumed by this setup.
+
+## Forgotten passwords
+
+The public `/forgot-password/` page posts an address to `/api/password/request`.
+The route is enabled with `PASSWORD_SET=on` and returns the same confirmation
+for unknown, unmapped and authenticator-protected logins. Authenticator users
+are directed to their administrator. The request stores no token and one row
+per mapped login limits repeated requests to one every 30 minutes.
+
+The cloud pass prepares recovery mail through the same encrypted outbox and
+release gate as other mail. Mode `off` sends nothing. Delivery requires the
+recipient class to be released; client recovery also requires first-client
+readiness. The worker rechecks the address, mapping, access and authenticator
+before sending. Each link lasts 30 minutes and uses the existing password-set
+endpoint, which spends it once and ends the login's sessions. No provider key
+or delivery credential is added to the website.

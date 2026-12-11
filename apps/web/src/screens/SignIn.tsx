@@ -206,6 +206,9 @@ export function SignIn(props: SignInProps): ReactElement {
           </>
         )}
       </form>
+      <p>
+        <a href={pathTo('agency:forgot-password')}>Forgot password?</a>
+      </p>
       {/* The installation's own legal documents (C81, #1999 D5), at addresses that name no business. */}
       <nav aria-label="Legal documents">
         {PUBLIC_DOCUMENTS.map(([document, words]) => (
