@@ -83,7 +83,9 @@ describe.skipIf(noDatabase)('the hosted first-password dispatch receipt', () => 
       const deps = {
         database: edge,
         provider: maker().provider,
-        setPassword: async (subject: string) => {
+        setPassword: async (subject: string, _password: string, deadlineAt: number) => {
+          expect(deadlineAt).toBeGreaterThan(Date.now());
+          expect(deadlineAt).toBeLessThanOrEqual(Date.now() + 60_000);
           expect(subject === accepted.subject).toBe(true);
           calls += 1;
           return await Promise.resolve('set' as const);

@@ -8,7 +8,7 @@ export function providerPassword(
   issuer: string,
   key: string,
   send: typeof fetch = globalThis.fetch,
-): (subject: string, password: string) => Promise<LoginPasswordSet> {
+): (subject: string, password: string, deadlineAt: number) => Promise<LoginPasswordSet> {
   const base = new URL(issuer);
   if (base.protocol !== 'https:' && !(base.protocol === 'http:' && base.hostname === '127.0.0.1')) {
     throw new Error('GOTRUE_URL must use TLS or loopback.');
@@ -16,10 +16,13 @@ export function providerPassword(
   if (base.username !== '' || base.password !== '' || base.search !== '' || base.hash !== '') {
     throw new Error('GOTRUE_URL must name only the provider.');
   }
-  return async (subject, password) => {
+  return async (subject, password, deadlineAt) => {
     if (!/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u.test(subject)) return 'fault';
     const url = new URL(`${base.pathname.replace(/\/+$/u, '')}/admin/users/${subject}`, base);
-    return await withinDeadline<LoginPasswordSet>(10_000, 'fault', async (signal) => {
+    if (!Number.isFinite(deadlineAt)) return 'fault';
+    const left = Math.min(10_000, deadlineAt - Date.now());
+    if (left <= 0) return 'fault';
+    return await withinDeadline<LoginPasswordSet>(left, 'fault', async (signal) => {
       const response = await send(url, {
         method: 'PUT',
         redirect: 'error',
