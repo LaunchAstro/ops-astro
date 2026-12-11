@@ -97,16 +97,10 @@ export async function renameGroup(
   change: { readonly name?: string; readonly about?: string },
 ): Promise<void> {
   await tx.query(
-    `update public.records set data = data || $3::jsonb
+    `update public.records set data = data || jsonb_strip_nulls(
+       jsonb_build_object('chat_name', $3::text, 'chat_about', $4::text))
       where business_id = $1 and id = $2`,
-    [
-      tx.businessId,
-      conversationId,
-      JSON.stringify({
-        ...(change.name === undefined ? {} : { chat_name: change.name }),
-        ...(change.about === undefined ? {} : { chat_about: change.about }),
-      }),
-    ],
+    [tx.businessId, conversationId, change.name ?? null, change.about ?? null],
   );
 }
 
