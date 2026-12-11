@@ -90,7 +90,7 @@ faces: it shows who is signed in (their name from `session.person`, the email
 until that answers), a link to `/settings` and Sign out
 (`packages/ui/src/surfaces/PersonMenu.tsx`). Sign out forgets the session in
 the tab first, so a server that never answers cannot keep anyone signed in,
-then gives the questionnaire's pending saves up to two seconds on that session's
+then gives the mounted questionnaire's pending and previously failed saves up to two seconds on that session's
 own client. It sends `session.end` next, waiting up to another two seconds, then
 ends the named account session and cookie through the existing sign-out routes.
 An empty save queue adds no wait. The signed-out page appears before these calls.
@@ -100,8 +100,13 @@ Questionnaire drafts carry the tab's session generation and client id inside
 the business key. A different person or ended session cannot restore them;
 legacy unstamped drafts are ignored. When storage refuses a write, the newest
 answer remains in memory for that page and Try again sends it. Its message says
-that the answer remains on this page. A failed save with no pending timer is
-not retried at sign-out. Once the drain deadline passes, unsent values are
+that the answer remains on this page. When the questionnaire is mounted and
+writable, sign-out also attempts its own client's newest held answers whose
+earlier saves failed, once, even when they have no pending timer. This uses
+memory when tab storage is missing or blocked. Drafts restored from tab storage
+are sent under the open questionnaire version, as with Try again. Leaving the
+questionnaire unregisters its saves; sign-out on another screen clears those
+drafts without sending them. Once the drain deadline passes, unsent values are
 cancelled. A request already sent may still finish under the server's existing
 authority checks, but its late reply cannot change a later session's drafts.
 
