@@ -87,6 +87,18 @@ describe('the hosted login administrator boundary', () => {
     }
   });
 
+  it('preserves an authenticated refusal so the API can reject the spent link', async () => {
+    const send = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json({ ok: false, code: 'REFUSED' }, { status: 403 })),
+    );
+    const client = createAuthAdminClient('https://project.example.test/auth/v1', secret, send);
+    expect(await client({ job: 'password', business, id, token, password })).toEqual({
+      ok: false,
+      code: 'REFUSED',
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+  });
+
   it('asks the provider to change the bound user password alone and never returns its response body', async () => {
     const send = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id })));
     const set = providerPassword('https://project.supabase.co/auth/v1', secret, send);
