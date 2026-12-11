@@ -57,6 +57,7 @@ export {
 } from './broker-invitation.ts';
 export { deliverAuthMessage, type AuthMessageOutcome } from './broker-auth-email.ts';
 export { deliverOwedPasswordLinks, PASSWORD_PATH } from './broker-password-link.ts';
+export { renewPasswordLink, PASSWORD_LINK_RENEWABLE } from './password-link-renewal.ts';
 export { callModelInConversation } from './broker-priced.ts';
 export type { ConversationCallRequest, ConversationScope } from './broker-conversation-types.ts';
 export type { PaidCaller, PaidSeams } from './broker-types.ts';
@@ -175,3 +176,7 @@ export {
 export { carriedCustody, type CarriedCustodyOptions } from './carried-custody.ts';
 export { realtimeCarriage, type RealtimeCarriageOptions } from './realtime-carriage.ts';
 export { standsOutside } from './outside-carriage.ts';
+export { mailCipher, type MailCipher } from './mail-payload.ts';
+export { decideMailRetry, type MailOutcome } from './mail-retry.ts';
+export { runCloudMail } from './mail-run.ts';
+export { rememberMailEvent, reconcileMailEvents } from './mail-events.ts';

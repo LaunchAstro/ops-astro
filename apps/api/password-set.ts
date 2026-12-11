@@ -23,6 +23,7 @@
 // (`password-set-settings.ts`). The same route sets an invited login's first
 // password from its mailed link (`first_password_links`).
 
+import { mountPasswordRequest } from './password-request.ts';
 import type { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
@@ -30,7 +31,7 @@ import {
   type PasswordReset,
   type PasswordResetCode,
 } from '../../packages/core-commands/src/index.ts';
-import type { Broker } from '../../packages/core-custody/src/index.ts';
+import type { ResetDependencies } from '../../packages/core-commands/src/commands/account-password.ts';
 import type { BusinessId, Database } from '../../packages/core-records/src/index.ts';
 
 export const PASSWORD_SET_PATH = '/api/password/set';
@@ -38,12 +39,10 @@ export const PASSWORD_SET_PATH = '/api/password/set';
 /** A token, a password and room for their JSON, no more. */
 const SET_MAX_BYTES = 1024;
 
-export interface PasswordSetOptions {
+export type PasswordSetOptions = ResetDependencies & {
   /** The deployment's businesses, the ones the token is looked for in. */
   readonly businesses: () => Promise<readonly BusinessId[]>;
-  /** The broker whose custody holds the login provider's service key. */
-  readonly broker: Broker;
-}
+};
 
 const STATUS: Readonly<Record<PasswordResetCode, 400 | 401 | 403 | 422 | 503>> = {
   RESET_LINK_INVALID: 401,
@@ -72,6 +71,7 @@ export function mountPasswordSet(
   database: Database,
   options: PasswordSetOptions,
 ): void {
+  mountPasswordRequest(server, database, options.businesses);
   const tooLarge = bodyLimit({
     maxSize: SET_MAX_BYTES,
     onError: (context) => context.json({ code: 'RESET_TOO_LARGE' }, 413),

@@ -1,21 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// The migrated catalogue read back for `restricted-calls-cases.ts`'s contract:
-// its tables, its functions and every column-level grant, with the column-grant
-// contract those are held against. Moved whole from that file to keep it under
-// the line limit; the contract and the catalogue reads are unchanged.
+// The migrated catalogue and the reviewed column-level grant contract.
 
 import { type AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import { OCCURRENCE_ROLE, PART_GRANTS, PART_UPDATES } from './restricted-calls-cases.ts';
 
-// The two columns an archive sets and clears together (#2209: tags, clients).
+import { MAIL_COLUMN_GRANTS } from './restricted-calls-mail.ts';
+
 const ARCHIVED = ['archived_at', 'archived_by_actor_id'];
 
-/**
- * Update granted column by column: the table, the columns, and the first migration that
- * grants them; a table a later migration grants more columns on has a row for each. Every
- * other column-level privilege, to any role, is outside the contract.
- */
+/** Column updates are allowed only from the migration that grants them. */
 const COLUMN_UPDATES: readonly {
   readonly table: string;
   readonly from: string;
@@ -24,8 +17,17 @@ const COLUMN_UPDATES: readonly {
   { table: 'public.planned_runs', from: '0086', columns: ['state'] },
   // C40B and C39-T: a reset or an enrolment token is spent by `spent_at` alone.
   { table: 'public.password_reset_tokens', from: '20261005144947', columns: ['spent_at'] },
+  {
+    table: 'public.password_reset_tokens',
+    from: '20261211010815',
+    columns: ['dispatch_window', 'dispatch_claimed_at'],
+  },
+  {
+    table: 'public.first_password_links',
+    from: '20261211010815',
+    columns: ['generation', 'completed_at'],
+  },
   { table: 'public.enrolment_tokens', from: '20261013053949', columns: ['spent_at'] },
-  // C33: an activation's setting, pin and switch, each change by a person.
   {
     table: 'public.activations',
     from: '20261005003850',
@@ -85,12 +87,7 @@ export function columnUpdatesAt(at?: string): readonly string[] {
     .toSorted();
 }
 
-/**
- * Every other column grant, from the migration that made it: the occurrence role reads a
- * task's revision for 0032's trigger and stamps the live change record for 0035's
- * (AW-01 J, 0097), the application writes the outbox's
- * four columns alone (S0-2, 0047), and the lookup reads a business's id and key (G2, 0046).
- */
+/** The non-table grants, named by role and the migration that first permits them. */
 const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: string }[] = [
   ...['business_id', 'id', 'revision'].map((column) => ({
     from: '0097',
@@ -187,6 +184,7 @@ const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: strin
     from: '20261114112200',
     line: `ops_astro_app ${act} ops.auth_hook_messages.message_digest`,
   })),
+  ...MAIL_COLUMN_GRANTS,
   ...PART_GRANTS,
 ];
 

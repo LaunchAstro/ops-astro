@@ -43,6 +43,8 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
     "threads that fetch to the held-address offer, the product's own API",
   'apps/web/src/screens/SignIn.tsx': "threads that fetch to the product's own sign-in route",
   'apps/web/src/screens/Enrol.tsx': "sends a link's token to the product's own enrol route",
+  'apps/web/src/screens/ForgotPassword.tsx':
+    'requests recovery at the fixed public API path, without cookies or redirects',
   'apps/web/src/screens/PasswordSet.tsx':
     "sends a first-password link's token and the new password to the product's own password route",
   'apps/web/src/screens/Legal.tsx':
@@ -80,6 +82,10 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
   // Main's, taken at the a352c11 join (reviewed in batch 2):
   'apps/api/auth/factors.ts':
     "the sign-in provider's second-factor calls at its one fixed address (C59)",
+  'apps/api/auth-admin-client.ts':
+    'recorded jobs to the auth issuer’s fixed HTTPS Edge Function, no redirect',
+  'apps/auth-admin/password.ts':
+    'one claimed password dispatch to the provider’s fixed admin user path, no redirect',
   'apps/api/auth/logins.ts': "the sign-in provider's admin calls for an ended login (C58)",
   'apps/api/auth/provider-logins.ts':
     "names the `https` issuer C58's admin key is for; it calls nothing (a comment's word)",

@@ -3526,7 +3526,8 @@ password with a reset link's one-time token (C40, ORCH77-C40B,
 businesses and the broker; `main()` mounts it only with `PASSWORD_SET=on`
 and `PASSWORD_SET_CREDENTIALS_FILE`, custody holding the provider's service
 key for the issuer alone, its admin route under the issuer's own path; the
-hosted function refuses the switch, as it never holds that key). No provider
+hosted function uses the [auth-admin Edge Function](AUTH-ADMIN.md), which holds
+the key and consumes the API's one-use dispatch receipt). No provider
 session is read, trusted, opened or answered: the token is the authority, and
 no cookie or bearer is read or set. A token is 32 random bytes, base64url,
 kept only as its SHA-256 in `password_reset_tokens` (20261005144947), for one
@@ -4575,7 +4576,8 @@ mapped after the stamp. The wait for that lock is bounded
 cannot take it in time is left unstamped and owed for the next pass, and
 counted as a fault, so `--once` exits 1. Under the lock the ending's stamps are read again with its row locked,
 so a step another retry stamped while this one waited is never asked again. The calls carry the
-admin key, `SUPABASE_SERVICE_KEY` (hosted, the project's service key; with none
+admin key, `SUPABASE_SERVICE_KEY` (loopback tests only; hosted jobs use the
+[auth-admin Edge Function](AUTH-ADMIN.md); with none
 set on a local stack, a five-minute `service_role` bearer signed with the local
 auth key, minted per call); with neither, nothing is sent and both steps stay
 owed. Sign-in never reads the key (`apps/api/server.ts`, `providerAdminKey`,
@@ -4594,7 +4596,7 @@ still owed, one another retry holds included. `pnpm endings --once` runs one
 pass and exits 1 if it could not finish or a step ended on a fault, so
 a scheduler sees the backlog. It refuses to start without `DATABASE_URL`,
 `DATABASE_ADMIN_URL`, `GOTRUE_URL` (https or loopback) and
-`SUPABASE_SERVICE_KEY`, and refuses a database setting postgres.js would not
+`AUTH_ADMIN_SECRET` for the hosted Edge Function, and refuses a database setting postgres.js would not
 read as written (a host list, or a raw comma or second `@` before the host),
 naming the setting and never its value. Each owed ending is claimed for 30
 seconds just before its own calls, so two retries never call the provider at

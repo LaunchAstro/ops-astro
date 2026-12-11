@@ -58,6 +58,13 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: false,
   },
+  'agency:forgot-password': {
+    namespace: 'agency',
+    path: '/forgot-password/',
+    title: 'Forgot password',
+    surface: 'none',
+    authenticated: false,
+  },
   // An invited login's first-password link: the token is in the fragment, so
   // the address the registry matches is the page alone, with no sign-in.
   'agency:password': {
