@@ -84,6 +84,9 @@ export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   // The business's client tags by name, the list a client's tag box
   // offers, asked as `service.list` is (`holds-any-grant`), never an agent's.
   read('client_tag.list', 'session', { authority: [] }),
+  ...(['client_tag.rename', 'client_tag.delete'] as const).map((name) =>
+    declare(name, 'write', { ...RECORD_WRITE, untargetedIdentifiers: ['tagRecordId'] }),
+  ),
   // #2643: a client's Xero ContactID pasted, replaced or cleared, the tracked
   // action `billing mapping changed (client, contact)` under `billing:manage`
   // asked of that client (party scope), with the money step-up. Never an

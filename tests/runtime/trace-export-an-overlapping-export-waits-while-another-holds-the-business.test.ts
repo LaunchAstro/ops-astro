@@ -9,6 +9,7 @@
 // waits while the slower holds the business; the slower's gap leaves the
 // cursor at its batch's place (E150), so the batch and the owed tail go again.
 
+import { usePrivateTraceCluster } from '../support/private-trace-cluster.ts';
 import { expect, it } from 'vitest';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import type { Deliver, ExpiryPorts, ExportOutcome } from '../../packages/core-runtime/src/index.ts';
@@ -22,11 +23,16 @@ import { liveWork, rows } from './schedules-harness.ts';
 import { age, append, eventIds } from './aw-13-retention-world.ts';
 import { awaitDue, drain, noDatabase, spanIds, t, TRACE_KEY, useAw13World } from './aw-13-world.ts';
 
+usePrivateTraceCluster();
+
 useAw13World('trexp_overlapping_resend');
 
 it.skipIf(noDatabase)(
   'Trace export: an overlapping export that stores only the first body of an owed resend leaves no tail missing',
-  async () => {
+  async ({ task }) => {
+    // The parallel run exhausted 30 s; retain room for the cluster horizon
+    // waits and custody round trips while other suites are active.
+    expect(task.timeout).toBeGreaterThanOrEqual(2 * 30_000);
     const s = t.alpha;
     const work = await liveWork(s, 'trace export overlapping resend', 1_000);
     const runId = String(work.picked['runId']);
@@ -132,4 +138,5 @@ it.skipIf(noDatabase)(
     expect(outcomeB, 'B waits while A holds the business').toEqual({ kind: 'held' });
     expect(fastBodies, 'and sends nothing').toEqual([]);
   },
+  120_000,
 );

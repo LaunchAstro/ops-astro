@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a renewable sign-in in use is served and renews 30 days after its first sign-in, and idle 8 hours is refused at the door and ended at its renewal without asking the provider; no answer names a fixed end"
+}

@@ -30,6 +30,7 @@ import {
 } from '../../packages/core-commands/src/index.ts';
 import type { CommandRefusal, FactorProvider } from '../../packages/core-commands/src/index.ts';
 import { bearerOf, sessionCookieOf } from './auth/session.ts';
+import { keepingRefresh, type RenewalOptions } from './auth/renewal-custody.ts';
 import { INSTALLATION_LEGAL_PREFIX, PUBLIC_PREFIX } from '../../packages/core-wire/src/index.ts';
 
 /** What the public legal read needs of the API's options. */
@@ -130,6 +131,37 @@ export async function signOutRefused(
   await factors.signOut(caller.accessToken, 'local');
 }
 
+/**
+ * A verify swaps the session's refresh token at the provider: a renewable
+ * session's kept one follows it, and the answer leaves without it.
+ */
+function keptThrough(
+  factors: FactorProvider,
+  options: { readonly database: Database; readonly renewal?: RenewalOptions },
+  caller: { readonly businessId: string; readonly presented: VerifiedSubject },
+): FactorProvider {
+  return keepingRefresh(factors, {
+    database: options.database,
+    businessId: caller.businessId,
+    presented: caller.presented,
+    ...(options.renewal === undefined ? {} : { renewal: options.renewal }),
+    startsRenewal: false,
+  });
+}
+
+/**
+ * A verify's answer as it leaves: the new access token for the page to trade,
+ * its life and the other sessions ended, never the provider's refresh token,
+ * which stays on the server.
+ */
+function withoutRefresh<T extends object>(
+  answer: T | CommandRefusal,
+): Omit<T, 'refreshToken'> | CommandRefusal {
+  if (isCommandRefusal(answer)) return answer;
+  const { refreshToken: _kept, ...shown } = answer as T & { readonly refreshToken?: unknown };
+  return shown;
+}
+
 /** What the API lends the account routes: its door on the person prefix, and its refusal. */
 export interface AccountDoor {
   readonly prefix: string;
@@ -151,18 +183,19 @@ export interface AccountDoor {
  */
 export function mountFactorRoutes(
   api: Hono,
-  options: { readonly database: Database },
+  options: { readonly database: Database; readonly renewal?: RenewalOptions },
   factors: FactorProvider,
   door: AccountDoor,
 ): void {
   const routes = new Hono();
   type Caller = Parameters<typeof enrolSecondFactor>[0];
+  const keeping = (caller: Caller): FactorProvider => keptThrough(factors, options, caller);
   const acts = {
     'factor/enrol': async (caller: Caller) => await enrolSecondFactor(caller, factors),
     'factor/verify': async (caller: Caller, body: unknown) =>
-      await verifySecondFactor(caller, body, factors),
+      withoutRefresh(await verifySecondFactor(caller, body, keeping(caller))),
     'factor/remove': async (caller: Caller, body: unknown) =>
-      await removeSecondFactor(caller, body, factors),
+      await removeSecondFactor(caller, body, keeping(caller)),
     'sessions/list': async (caller: Caller, body: unknown) => await listOwnSessions(caller, body),
     'sessions/end-others': async (caller: Caller, body: unknown) =>
       await endOtherSessions(caller, body, factors),

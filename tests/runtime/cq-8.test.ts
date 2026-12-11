@@ -168,6 +168,11 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // `resolveIdentifier` only when its lookup finds nobody, so two first
   // observations make one person.
   'packages/core-records/src/identity/identifier-resolution.ts',
+  // A renewable session's one renewal key (`session-renewal:<session>`), with
+  // a five-second lock timeout, held only inside a transaction that calls no
+  // provider; taken after the login's resolution and before the session's
+  // renewal row and its ending, and never by an ending's own writer.
+  'packages/core-records/src/identity/renewals.ts',
   // C59: a login's one factor lock (`second-factor-subject:<digest>`), keyed
   // by its subject's digest in every business, taken first in a factor
   // route's record transaction, before the person's row.

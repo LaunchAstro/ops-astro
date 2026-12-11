@@ -15,7 +15,7 @@
 // else: not into state, storage, a log or an error string. The token is read
 // from the answer, traded and dropped, as step-up's is.
 
-import { signIn, signOutOf, tradeForCookie, type ApiRoute } from './sign-in.ts';
+import { signIn, signOutOf, tradeForCookie, type ApiRoute, type RenewAsk } from './sign-in.ts';
 import type { StepUpResult } from './step-up.ts';
 
 export interface SignInAgainRequest {
@@ -28,10 +28,15 @@ export interface SignInAgainRequest {
   readonly businessKey: string;
   /** The sign-in's id now, signed out once the tab holds the new one. */
   readonly from: string | undefined;
+  /**
+   * A renewable session's business: the new sign-in asks to renew too, with
+   * its own grant's refresh token, and the old one's cookie goes back.
+   */
+  readonly renew?: RenewAsk;
   /** False once the session that asked has ended or been replaced. */
   readonly current: () => boolean;
-  /** The tab moves to the new sign-in. Called once, only on a successful trade. */
-  readonly adopt: (sessionId: string) => void;
+  /** The tab moves to the new sign-in (renewable or not). Called once, only on a successful trade. */
+  readonly adopt: (sessionId: string, renewable: boolean) => void;
 }
 
 const ENDED = 'This sign-in ended before the password was checked. Sign in again.';
@@ -43,6 +48,7 @@ export async function signInAgainSession(request: SignInAgainRequest): Promise<S
     email: request.email,
     password: request.password,
     fetch: route.fetch,
+    ...(request.renew === undefined ? {} : { withRefreshToken: true as const }),
   });
   if (!signedIn.ok) return signedIn;
   // Until the tab holds it, a refusal signs the new provider session out with its own token.
@@ -51,21 +57,31 @@ export async function signInAgainSession(request: SignInAgainRequest): Promise<S
     return result;
   };
   if (!request.current()) return await drop({ ok: false, because: ENDED });
-  const traded = await tradeForCookie(route, signedIn.token);
+  const { refreshToken } = signedIn;
+  const renew =
+    request.renew === undefined
+      ? undefined
+      : {
+          businessKey: request.renew.businessKey,
+          ...(refreshToken === undefined ? {} : { refreshToken }),
+        };
+  const traded = await tradeForCookie(route, signedIn.token, renew);
   if (!traded.ok) return await drop(traded);
   const { sessionId } = traded;
   if (sessionId === undefined) {
     return await drop({ ok: false, because: 'The API named no new sign-in.' });
   }
   // A new provider session nobody will use: ended where it lives, as the old one is below.
+  const renewed = traded.renewable === true ? { renewable: true as const } : {};
   if (!request.current()) {
-    await signOutOf(route, { sessionId, businessKey: request.businessKey });
+    await signOutOf(route, { sessionId, businessKey: request.businessKey, ...renewed });
     return { ok: false, because: ENDED };
   }
   // Moved first, so no call the tab makes from here names the sign-in being ended.
-  request.adopt(sessionId);
+  request.adopt(sessionId, traded.renewable === true);
   if (request.from !== undefined && request.from !== sessionId) {
-    await signOutOf(route, { sessionId: request.from, businessKey: request.businessKey });
+    const old = request.renew === undefined ? {} : { renewable: true as const };
+    await signOutOf(route, { sessionId: request.from, businessKey: request.businessKey, ...old });
   }
   return { ok: true, sessionId };
 }

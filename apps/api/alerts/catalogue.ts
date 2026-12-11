@@ -98,6 +98,11 @@ const WORDS = {
     'That person cannot sign in until the duplicate login is fixed; nothing was opened for them',
     'The owner runs the duplicate-login check from the data runbook, then ends the login in the business it does not belong to',
   ],
+  'renewal-cookie-replayed': [
+    'An old copy of a sign-in cookie was used on {place}',
+    "Someone may hold a copy of a person's sign-in; the copy was refused and nothing was shown for it",
+    'The owner asks the people signed in at that time whether they expected it; if not, a password reset ends every session of that login',
+  ],
   'maintenance-on': [
     '{Place} is showing its maintenance page',
     'Nobody can use the app on {place} while the page is up',

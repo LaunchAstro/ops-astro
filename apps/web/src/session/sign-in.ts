@@ -20,9 +20,11 @@
 
 import { signIn, type SignInRequest } from './password-grant.ts';
 import { refusalOf, send, STEP_TIMING } from './sign-in-route.ts';
+import { askedBy, giveBack, type RenewAsk } from './renewal-calls.ts';
 import { PREFIX, SESSION_HEADER, SESSION_PATH } from '../../../../packages/core-wire/src/index.ts';
 
 export { signIn, type SignInRequest, type SignInResult } from './password-grant.ts';
+export type { RenewAsk } from './renewal-calls.ts';
 export {
   abandonSignIn,
   askBusiness,
@@ -93,6 +95,7 @@ function rewriteOnceSignedOut(
   token: string,
   mine: number,
   named: Promise<{ readonly id?: string | undefined } | undefined>,
+  renew?: RenewAsk,
 ): void {
   if (signingOut.size === 0) return;
   const landed = Promise.allSettled(signingOut);
@@ -109,7 +112,10 @@ function rewriteOnceSignedOut(
     if (id !== undefined && endedCookies.has(id)) return;
     // Bounded like every sign-in call. Sent whether or not the trade named its id, as
     // before; listed by the id when it did, so that cookie's own end waits for it.
-    const sent = toApi(route, SESSION_PATH, { authorization: `Bearer ${token}` }, undefined, false);
+    // A renewable one asks again by its business alone: the server already keeps its refresh token.
+    const again = askedBy(renew === undefined ? undefined : { businessKey: renew.businessKey });
+    const bearer = { authorization: `Bearer ${token}` };
+    const sent = toApi(route, SESSION_PATH, bearer, again.body, false);
     if (id === undefined) return;
     rewriting.set(id, sent);
     await sent;
@@ -122,7 +128,7 @@ export const NOT_SIGNED_IN = 'Invalid login credentials';
 
 /** The cookie trade, typed: a usable cookie id, a refusal, or no usable answer. */
 export type Trade =
-  | { readonly answer: 'issued'; readonly sessionId: string }
+  | { readonly answer: 'issued'; readonly sessionId: string; readonly renewable?: true }
   | { readonly answer: 'refused' | 'unavailable' };
 
 /** A session id as the API makes one (`sessionIdOf`). */
@@ -132,24 +138,27 @@ const SESSION_ID = /^[0-9a-f]{32}$/u;
  * cookie id the API could have made is a cookie the page may go on with. The
  * rewrite after a sign-out in flight is `openSession`'s, by the same id.
  */
-export async function adoptToken(route: ApiRoute, token: string): Promise<Trade> {
+export async function adoptToken(route: ApiRoute, token: string, renew?: RenewAsk): Promise<Trade> {
   const mine = ++latest;
-  const traded = tradeTyped(route, token);
+  const traded = tradeTyped(route, token, renew);
   rewriteOnceSignedOut(
     route,
     token,
     mine,
     traded.then((trade) => (trade.answer === 'issued' ? { id: trade.sessionId } : undefined)),
+    renew,
   );
   return await traded;
 }
 
-async function tradeTyped(route: ApiRoute, token: string): Promise<Trade> {
+async function tradeTyped(route: ApiRoute, token: string, renew?: RenewAsk): Promise<Trade> {
+  const asked = askedBy(renew);
   const response = await send(
     route,
     SESSION_PATH,
-    { authorization: `Bearer ${token}` },
+    { authorization: `Bearer ${token}`, ...asked.headers },
     {
+      ...(asked.body === undefined ? {} : { body: asked.body }),
       signal: AbortSignal.timeout(STEP_TIMING.answerWithinMs),
     },
   );
@@ -159,9 +168,12 @@ async function tradeTyped(route: ApiRoute, token: string): Promise<Trade> {
     const refused = refusalOf({ status: response.status, body }) !== undefined;
     return { answer: refused ? 'refused' : 'unavailable' };
   }
-  const sessionId = (body as { session?: unknown } | undefined)?.session;
+  const { session: sessionId, renewable } = (body ?? {}) as {
+    session?: unknown;
+    renewable?: unknown;
+  };
   return typeof sessionId === 'string' && SESSION_ID.test(sessionId)
-    ? { answer: 'issued', sessionId }
+    ? { answer: 'issued', sessionId, ...(renewable === true ? { renewable } : {}) }
     : { answer: 'unavailable' };
 }
 
@@ -169,15 +181,22 @@ async function tradeTyped(route: ApiRoute, token: string): Promise<Trade> {
 export async function tradeForCookie(
   route: ApiRoute,
   token: string,
+  renew?: RenewAsk,
 ): Promise<
-  | { readonly ok: true; readonly sessionId?: string }
+  | { readonly ok: true; readonly sessionId?: string; readonly renewable?: true }
   | { readonly ok: false; readonly because: string }
 > {
-  const answer = await toApi(route, SESSION_PATH, { authorization: `Bearer ${token}` });
+  const asked = askedBy(renew);
+  const bearer = { authorization: `Bearer ${token}`, ...asked.headers };
+  const answer = await toApi(route, SESSION_PATH, bearer, asked.body);
   if (answer === undefined) return { ok: false, because: 'The API did not accept the sign-in.' };
   const body: unknown = await answer.json().catch(() => {});
-  const sessionId = (body as { session?: unknown } | undefined)?.session;
-  return typeof sessionId === 'string' ? { ok: true, sessionId } : { ok: true };
+  const { session: sessionId, renewable } = (body ?? {}) as {
+    session?: unknown;
+    renewable?: unknown;
+  };
+  if (typeof sessionId !== 'string') return { ok: true };
+  return renewable === true ? { ok: true, sessionId, renewable } : { ok: true, sessionId };
 }
 
 /** The API clears the named sign-in's cookie and no other. */
@@ -191,7 +210,11 @@ export async function endCookie(route: ApiRoute, sessionId: string): Promise<voi
  * to. Then the API clears the cookie. The page can do neither itself.
  */
 export async function signOut(
-  request: ApiRoute & { readonly sessionId?: string; readonly businessKey?: string },
+  request: ApiRoute & {
+    readonly sessionId?: string;
+    readonly businessKey?: string;
+    readonly renewable?: true;
+  },
 ): Promise<void> {
   latest += 1;
   // This session's own write, already sent, would set its cookie again after the end clears it.
@@ -203,6 +226,9 @@ export async function signOut(
   const sent = (async () => {
     if (request.sessionId !== undefined && businessKey !== undefined) {
       await toApi(request, `${account}/sign-out`, named, '{}');
+      // A renewable cookie goes back too, so no copy of it renews once the sign-out is refused.
+      if (request.renewable === true)
+        await giveBack(request, { businessKey, sessionId: request.sessionId });
     }
     await written;
     return await toApi(request, `${SESSION_PATH}/end`, named);
@@ -218,7 +244,7 @@ export async function signOut(
  */
 export async function signOutOf(
   route: ApiRoute,
-  ended: { readonly sessionId?: string; readonly businessKey: string },
+  ended: { readonly sessionId?: string; readonly businessKey: string; readonly renewable?: true },
 ): Promise<void> {
   const named = ended.sessionId === undefined ? {} : { sessionId: ended.sessionId };
   await signOut({
@@ -226,36 +252,8 @@ export async function signOutOf(
     fetch: route.fetch,
     ...named,
     businessKey: ended.businessKey,
+    ...(ended.renewable === true ? { renewable: true } : {}),
   });
-}
-
-/**
- * A half-made sign-in's cookie, ended by its cleanup (`sign-in-cleanup.ts`):
- * first its sign-in in every business and at the provider (C58), then, apart,
- * the cookie itself. Each says whether the API answered it; the cleanup sends
- * the cookie's end once the account's has settled, or both at once when the
- * page is going away. Neither moves `latest`
- * or joins `signingOut`: both name their session, so neither can clear a
- * newer sign-in's cookie, and a newer sign-in's rewrite goes on.
- */
-export async function endAccountSession(
-  route: ApiRoute,
-  left: { readonly sessionId: string; readonly businessKey: string },
-  keepalive: boolean,
-): Promise<boolean> {
-  const account = `${PREFIX.person}${encodeURIComponent(left.businessKey)}/account/sessions`;
-  const named = { [SESSION_HEADER]: left.sessionId, 'content-type': 'application/json' };
-  const response = await send(route, `${account}/sign-out`, named, {
-    body: '{}',
-    signal: AbortSignal.timeout(STEP_TIMING.answerWithinMs),
-    keepalive,
-  });
-  // Refused (its abandon landed first, or its standing has ended): the session admits nothing
-  // there, so nothing is left for this route to end, and sending it again changes nothing. A
-  // timeout or too many requests is no answer yet, and is sent again.
-  const later =
-    response === undefined || response.status >= 500 || [408, 429].includes(response.status);
-  return !later;
 }
 
 /**

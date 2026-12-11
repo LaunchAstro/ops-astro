@@ -27,4 +27,6 @@ export type ClientCommandName =
   | 'client.board'
   | 'service.list'
   | 'client_tag.list'
+  | 'client_tag.rename'
+  | 'client_tag.delete'
   | 'record.set_external_id';

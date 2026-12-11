@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "which renewable token a renewal renews: the current one rotates once, the one before gets it back, older ones are refused and end nothing; a refused refresh token ends the session, no answer from the provider changes nothing, a token minted for another session is never kept, and the factor time is carried unchanged"
+}

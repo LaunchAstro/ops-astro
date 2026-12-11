@@ -5,7 +5,7 @@
 // until `db:seed` has judged the database.
 
 /**
- * The contract's five, and bravo's administrator. `business` is the
+ * The contract's five, bravo's administrator and a local trial owner. `business` is the
  * contract's A/B label; `businessKey` is the same business as the path prefix
  * spells it, so the consumer does not have to carry the mapping in its head.
  *
@@ -25,6 +25,14 @@ export const PEOPLE = [
     businessKey: 'alpha',
     person: 'Ada Alpha',
     role: 'admin',
+  },
+  {
+    email: 'owen@alpha.local',
+    business: 'A',
+    businessKey: 'alpha',
+    person: 'Owen Alpha',
+    role: 'owner',
+    grants: [['conversation', 'write']],
   },
   {
     email: 'mia@alpha.local',
