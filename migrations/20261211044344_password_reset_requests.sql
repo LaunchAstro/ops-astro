@@ -1,5 +1,8 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- One bounded, coalescing request per login. Token creation remains the mail worker's work.
+alter table public.password_reset_tokens
+  add constraint password_reset_tokens_login_binding_key unique (business_id, id, login_id);
+
 create table public.password_reset_requests (
   business_id uuid not null,
   login_id uuid not null,
@@ -9,7 +12,7 @@ create table public.password_reset_requests (
   handled_at timestamptz,
   primary key (business_id, login_id),
   foreign key (business_id, login_id) references public.logins (business_id, id),
-  foreign key (business_id, token_id) references public.password_reset_tokens (business_id, id)
+  foreign key (business_id, token_id, login_id) references public.password_reset_tokens (business_id, id, login_id)
 );
 alter table public.password_reset_requests enable row level security;
 alter table public.password_reset_requests force row level security;

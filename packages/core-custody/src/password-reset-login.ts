@@ -22,7 +22,10 @@ const ADDRESSES = `select l.id, l.subject, i.address
   select l.id, l.subject, p.value as address from public.logins l
   join public.person_logins m on m.business_id = l.business_id and m.login_id = l.id and m.active
   join public.person_identifiers p on p.business_id = m.business_id and p.person_id = m.person_id
-  where l.business_id = $1 and l.provider = 'supabase' and p.kind = 'email' and p.review_state = 'confirmed'
+  where l.business_id = $1 and l.provider = 'supabase' and p.kind = 'email' and p.review_state = 'confirmed' and p.retired_at is null
+    and (select count(distinct lower(btrim(v.value))) from public.person_identifiers v
+      where v.business_id = m.business_id and v.person_id = m.person_id and v.kind = 'email'
+        and v.review_state = 'confirmed' and v.retired_at is null) = 1
     and not exists (select 1 from public.login_provisions provision
       where provision.business_id = l.business_id and provision.login_id = l.id)`;
 

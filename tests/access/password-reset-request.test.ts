@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- the suite keeps each public-request scenario together */
 import { describe, expect, it } from 'vitest';
 import { Hono } from 'hono';
 import { mountPasswordRequest } from '../../apps/api/password-request.ts';
 import { requestPasswordReset } from '../../packages/core-custody/src/password-reset-request.ts';
 import { useCloudMailWorld, w, noDatabase } from './cloud-mail-world.ts';
+import { enrol } from '../commands/fixture.ts';
+import { insertIdentifier } from '../identity/fixture.ts';
 import { teamAccepted, made, type Accepted } from './first-password-world.ts';
 
 useCloudMailWorld();
@@ -55,7 +58,7 @@ describe.skipIf(noDatabase)('password reset requests', () => {
     );
     expect(tokens).toHaveLength(0);
   });
-  it('does not request a reset for an unmapped login or an unconfirmed address', async () => {
+  it('does not request a reset for an unmapped login', async () => {
     const login = await teamAccepted();
     await made(login);
     await w.db.admin.execute(
@@ -64,6 +67,45 @@ describe.skipIf(noDatabase)('password reset requests', () => {
     );
     await requestPasswordReset(w.db.app, [w.alpha, w.bravo], login.address);
     expect(await requests(login)).toBe(0);
+  });
+  it('uses one confirmed legacy login address and refuses aliases or unconfirmed addresses', async () => {
+    const member = await enrol(w.db.app, w.alpha, 'legacy-recovery');
+    const address = 'legacy-recovery@example.test';
+    const id = await w.db.app.withBusiness(
+      w.alpha,
+      async (tx) => await insertIdentifier(tx, member.personId, address),
+    );
+    await requestPasswordReset(w.db.app, [w.alpha, w.bravo], address);
+    const count = async () =>
+      (
+        await w.db.admin.execute<{ n: number }>(
+          'select count(*)::int as n from password_reset_requests r join person_logins m on m.business_id = r.business_id and m.login_id = r.login_id where m.person_id = $1',
+          [member.personId],
+        )
+      )[0]?.n;
+    expect(await count()).toBe(0);
+    await w.db.admin.execute(
+      "update person_identifiers set review_state = 'confirmed' where id = $1",
+      [id],
+    );
+    await requestPasswordReset(w.db.app, [w.alpha, w.bravo], address);
+    expect(await count()).toBe(1);
+    const second = await enrol(w.db.app, w.alpha, 'ambiguous-recovery');
+    await w.db.app.withBusiness(w.alpha, async (tx) => {
+      await insertIdentifier(tx, second.personId, 'alias-one@example.test');
+      await insertIdentifier(tx, second.personId, 'alias-two@example.test');
+    });
+    await w.db.admin.execute(
+      "update person_identifiers set review_state = 'confirmed' where person_id = $1",
+      [second.personId],
+    );
+    await requestPasswordReset(w.db.app, [w.alpha, w.bravo], 'alias-one@example.test');
+    expect(
+      await w.db.admin.execute(
+        'select r.login_id from password_reset_requests r join person_logins m on m.business_id = r.business_id and m.login_id = r.login_id where m.person_id = $1',
+        [second.personId],
+      ),
+    ).toEqual([]);
   });
   it('refuses malformed and oversized bodies before querying a business', async () => {
     const app = route();
