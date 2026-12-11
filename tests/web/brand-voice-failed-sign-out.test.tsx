@@ -6,6 +6,7 @@ import { act, useState } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore, voiceDraftKey } from '../../apps/web/src/session/token.ts';
+import { draftStore } from '../../apps/web/src/screens/brand-voice/drafts.ts';
 import { PENDING_WRITE_WAIT_MS, SESSION_END_WAIT_MS } from '../../apps/web/src/sign-out.ts';
 import { SESSION_HEADER, SESSION_PATH } from '../../packages/core-wire/src/index.ts';
 import { CLIENT_READS } from '../visual/made-up-client-record.ts';
@@ -189,13 +190,18 @@ it.each(['success', 'failure', 'refusal'] as const)(
     expect(on.sessions.session?.email).toBe('second@example.test');
     await on.go();
     await on.page.click(SECTION);
-    expect((on.page.find(BOX) as HTMLInputElement).value).toBe('');
+    expect((on.page.find(BOX) as HTMLInputElement).value).toBe(
+      CLIENT_READS['questionnaire.get'].questionnaire.answers['q_9b3091711feb']?.main,
+    );
     expect(on.page.text()).not.toContain('Not saved.');
     await on.page.type(BOX, 'New login draft');
     await on.finish(reply);
     expect(on.sessions.session?.email).toBe('second@example.test');
     expect(on.cookie()).toBe(sessionIdFor('new-session'));
     expect((on.page.find(BOX) as HTMLInputElement).value).toBe('New login draft');
+    expect(draftStore(sessionStorage, 'alpha').of(CLIENT)['q_9b3091711feb']).toMatchObject({
+      main: 'New login draft',
+    });
     expect(on.page.text()).not.toContain('Not saved.');
     expect(paths(on.sent)).toEqual([ANSWER, ANSWER, END, `${SESSION_PATH}/end`]);
     expect(on.sent.every((call) => call.session === 'old-session')).toBe(true);
