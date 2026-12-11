@@ -67,6 +67,9 @@ it.skipIf(noDatabase)(
       // Keep even this synthetic verifier in Postgres; assertions receive only a boolean.
       await db.admin.execute(`create table ops.mail_verifier_fixture as
       select rolpassword from pg_authid where rolname = 'ops_astro_mail_login'`);
+      // PostgreSQL grants a non-superuser role creator administrative membership only.
+      await db.admin.execute(`grant ops_astro_mail_login to current_user
+        with admin true, inherit false, set false`);
       await provisionCloudMail(db.admin, business, 'synthetic-different-password-00000002');
       expect(
         await db.admin.execute(`select r.rolpassword = f.rolpassword as unchanged
@@ -82,6 +85,17 @@ it.skipIf(noDatabase)(
         { mode: 'off' },
       ]);
       expect(await db.admin.execute('select id from ops.mail_jobs')).toEqual([]);
+      await db.admin.execute(`grant ops_astro_mail_login to current_user with inherit true`);
+      await expect(provisionCloudMail(db.admin, business, PASSWORD)).rejects.toThrow(
+        'unexpected authority',
+      );
+      await db.admin.execute(`grant ops_astro_mail_login to current_user with inherit false`);
+      await db.admin.execute(`grant ops_astro_mail_login to "${db.restrictedRole}"
+        with admin true, inherit false, set false`);
+      await expect(provisionCloudMail(db.admin, business, PASSWORD)).rejects.toThrow(
+        'unexpected authority',
+      );
+      await db.admin.execute(`revoke ops_astro_mail_login from "${db.restrictedRole}"`);
       await db.admin.execute('alter role ops_astro_mail_login bypassrls');
       await expect(provisionCloudMail(db.admin, business, PASSWORD)).rejects.toThrow(
         'unexpected authority',
