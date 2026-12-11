@@ -61,8 +61,8 @@ it('Docs lists the folder tree and draws the chosen page read-only, with no mark
   await page.view.click('[data-page-id="p-one"]');
   await settle();
   expect(asked).toContain('docs.page');
-  expect(page.view.find('article .md__h')?.textContent).toBe('Welcome');
-  expect(page.view.find('article p:not(.md__h) strong')?.textContent).toBe('handbook');
+  expect(page.view.find('article .rich-text-view h2')?.textContent).toBe('Welcome');
+  expect(page.view.find('article .rich-text-view p strong')?.textContent).toBe('handbook');
   expect(page.view.find('article script')).toBeNull();
   expect(page.view.text()).toContain('<script>alert(1)</script>');
   expect(page.view.find('article textarea, article [contenteditable]')).toBeNull();
