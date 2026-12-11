@@ -86,6 +86,62 @@ async function settle(tx: TenantQuery, job: MailJob, decision: MailDecision): Pr
     });
 }
 
+async function deliverHeld(
+  tx: TenantQuery,
+  business: BusinessId,
+  job: MailJob,
+  settings: MailDispatchSettings,
+  sender: SenderReport,
+  deadline: number,
+  allowed: boolean,
+): Promise<void> {
+  const now = Date.now();
+  const unknown = job.uncertain_since?.getTime() ?? null;
+  let outcome: MailOutcome = { kind: 'unsent' };
+  if (
+    allowed &&
+    sender.verified &&
+    !sender.mock &&
+    senderFresh(sender) &&
+    sender.subdomain === 'send.agencyastro.com' &&
+    Date.now() + 1000 < deadline
+  ) {
+    let payload: string;
+    try {
+      payload = checkedPayload(job, business, settings);
+    } catch {
+      await settle(tx, job, { state: 'held' });
+      return;
+    }
+    // Refresh the domain's own asked evidence before handoff. A renewal sees this latest attempt.
+    await recordMailObservation(tx, job, { state: 'asked', evidence: 'mail_dispatch' });
+    const sendDeadline = Math.min(
+      deadline,
+      job.expires_at.getTime(),
+      unknown === null ? Infinity : unknown + MAIL_UNCERTAIN_MS,
+    );
+    if (
+      Date.now() + 1000 < sendDeadline &&
+      senderFresh(sender) &&
+      (await mailAuthorityNow(tx, job))
+    ) {
+      outcome = await settings.provider.send(payload, job.id, sendDeadline);
+    }
+  }
+  const decision =
+    job.kind === 'owner_test' && outcome.kind === 'uncertain'
+      ? { state: 'held' as const }
+      : decideMailRetry({
+          now: Date.now(),
+          attempt: job.attempts,
+          expiresAt: job.expires_at.getTime(),
+          firstPossibleAt: job.first_possible_at?.getTime() ?? now,
+          uncertainSince: unknown,
+          outcome,
+        });
+  await settle(tx, job, decision);
+}
+
 /** The only cloud send boundary: authority locks, final gate, identical bytes, and atomic evidence. */
 export async function dispatchMailJob(
   database: Database,
@@ -126,40 +182,7 @@ export async function dispatchMailJob(
         await settle(tx, job, { state: unknown === null ? 'cancelled' : 'held' });
         return;
       }
-      let outcome: MailOutcome = { kind: 'unsent' };
-      if (
-        gate?.allowed === true &&
-        sender.verified &&
-        !sender.mock &&
-        senderFresh(sender) &&
-        sender.subdomain === 'send.agencyastro.com' &&
-        Date.now() + 1000 < deadline
-      ) {
-        let payload: string;
-        try {
-          payload = checkedPayload(job, business, settings);
-        } catch {
-          await settle(tx, job, { state: 'held' });
-          return;
-        }
-        // Refresh the domain's own asked evidence before handoff. A renewal sees this latest attempt.
-        await recordMailObservation(tx, job, { state: 'asked', evidence: 'mail_dispatch' });
-        if (Date.now() + 1000 < deadline && senderFresh(sender)) {
-          outcome = await settings.provider.send(payload, job.id, deadline);
-        }
-      }
-      const decision =
-        job.kind === 'owner_test' && outcome.kind === 'uncertain'
-          ? { state: 'held' as const }
-          : decideMailRetry({
-              now: Date.now(),
-              attempt: job.attempts,
-              expiresAt: job.expires_at.getTime(),
-              firstPossibleAt: job.first_possible_at?.getTime() ?? now,
-              uncertainSince: unknown,
-              outcome,
-            });
-      await settle(tx, job, decision);
+      await deliverHeld(tx, business, job, settings, sender, deadline, gate?.allowed === true);
     },
     { deadline: Math.min(deadline + 2000, Date.now() + 14_000) },
   );

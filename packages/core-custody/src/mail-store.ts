@@ -120,18 +120,26 @@ export async function claimMailJob(
         );
         return;
       }
-      await tx.query(`update ops.mail_control set
-      day_reserved = case when day_start = (clock_timestamp() at time zone 'UTC')::date then day_reserved + 1 else 1 end,
-      day_start = (clock_timestamp() at time zone 'UTC')::date where singleton`);
-      const [claimed] = await tx.query<MailJob>(
-        `update ops.mail_jobs set state = 'dispatching', attempts = attempts + 1, generation = generation + 1,
-         first_possible_at = coalesce(first_possible_at, clock_timestamp()), uncertain_since = $3,
-         next_at = clock_timestamp() + interval '1 minute', updated_at = clock_timestamp()
-       where business_id = $1 and id = $2 returning *`,
-        [business, job.id, uncertain],
-      );
-      return claimed;
+      return await markDispatching(tx, job, uncertain);
     },
     { deadline },
   );
+}
+
+async function markDispatching(
+  tx: TenantQuery,
+  job: MailJob,
+  uncertain: Date | null,
+): Promise<MailJob | undefined> {
+  await tx.query(`update ops.mail_control set
+      day_reserved = case when day_start = (clock_timestamp() at time zone 'UTC')::date then day_reserved + 1 else 1 end,
+      day_start = (clock_timestamp() at time zone 'UTC')::date where singleton`);
+  const [claimed] = await tx.query<MailJob>(
+    `update ops.mail_jobs set state = 'dispatching', attempts = attempts + 1, generation = generation + 1,
+         first_possible_at = coalesce(first_possible_at, clock_timestamp()), uncertain_since = $3,
+         next_at = clock_timestamp() + interval '1 minute', updated_at = clock_timestamp()
+       where business_id = $1 and id = $2 returning *`,
+    [tx.businessId, job.id, uncertain],
+  );
+  return claimed;
 }

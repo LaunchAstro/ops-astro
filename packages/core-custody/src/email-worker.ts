@@ -25,86 +25,25 @@
 // person's day is their own window, read from their last batch, so a tick
 // exactly a day apart would miss a day by the previous send's own delay.
 
-import {
-  toldAtOnce,
-  type BusinessId,
-  type Database,
-  type InboxReason,
-  type TenantQuery,
-} from '../../core-records/src/index.ts';
+import { type BusinessId, type Database } from '../../core-records/src/index.ts';
 import { performance } from 'node:perf_hooks';
 import { SENDER_FRESH_MS } from '../../core-connectors/src/index.ts';
-import { INVITATION_SEND_ACTS, sendOwedInvitation } from './broker-invitation.ts';
+import { sendOwedInvitation } from './broker-invitation.ts';
 import { deliverOwedPasswordLinks } from './broker-password-link.ts';
-import { DAY_MS, NOTHING_SENT } from './email-class.ts';
+import { DAY_MS } from './email-class.ts';
 import { activeWorker } from './worker-standing.ts';
+import { whomToTry, owedInvitationIds } from './mail-candidates.ts';
 import { emailAtOnce, emailDailyBatch, type EmailTiming } from './email-timing.ts';
 
 export type DeliveryPass =
   | { readonly ok: true; readonly emails: number }
   | { readonly ok: false; readonly code: 'WORKER_REQUIRED' };
 
-/** Items that may still be emailed: open, owed, unseen, and no email that may have gone. */
-const DUE = `select i.id, i.recipient_person_id as recipient, i.reason
-   from public.inbox_items i
-  where i.business_id = $1 and i.work_state = 'open' and i.owed
-    and not exists (select 1 from public.inbox_attention s
-                     where s.business_id = i.business_id and s.item_id = i.id)
-    and coalesce((select a.state = 'failed' and a.evidence = any($2::text[])
-                    from public.inbox_delivery_attempts a
-                   where a.business_id = i.business_id and a.item_id = i.id
-                     and a.channel = 'email'
-                   order by a.observed_seq desc limit 1), true)
-  order by i.raised_at, i.id`;
-
-/**
- * Pending, live invitations whose applied `invitation.create` and `invitation.resend` acts outnumber
- * their enrolment tokens: an act no send has answered yet. The send counts the same two under the
- * invitation's lock (`broker-invitation.ts`), so this only chooses whom to try.
- */
-const OWED = `select i.id
-   from public.invitations i
-  where i.business_id = $1 and i.state = 'pending' and i.expires_at > clock_timestamp()
-    and (select count(*) from public.audit_events a
-          where a.business_id = i.business_id and a.subject_record_id = i.id
-            and a.outcome = 'applied' and a.command = any($2::text[]))
-      > (select count(*) from public.enrolment_tokens t
-          where t.business_id = i.business_id and t.invitation_id = i.id)
-  order by i.created_at, i.id`;
-
 /** A pass's timing: fixed, or read again before each send (a sender check grown stale is re-run). */
 export type PassTiming = EmailTiming | (() => Promise<EmailTiming>);
 
 const read = async (timing: PassTiming): Promise<EmailTiming> =>
   typeof timing === 'function' ? await timing() : timing;
-
-/** Whom this pass tries: the due items told at once, or the people waiting for the day's email. */
-async function whomToTry(
-  tx: TenantQuery,
-  timing: EmailTiming,
-  kind: 'at_once' | 'daily',
-  limit: number | null,
-): Promise<string[]> {
-  const due = await tx.query<{
-    readonly id: string;
-    readonly recipient: string;
-    readonly reason: InboxReason;
-  }>(`${DUE} limit $3`, [tx.businessId, [...NOTHING_SENT], limit]);
-  if (kind === 'daily') {
-    return [...new Set(due.filter((row) => !toldAtOnce(row.reason)).map((row) => row.recipient))];
-  }
-  const now: string[] = [];
-  for (const row of due) {
-    if (
-      toldAtOnce(row.reason) ||
-      // oxlint-disable-next-line no-await-in-loop
-      (await timing.preferences.choice(tx, row.recipient, row.reason)) === 'instant'
-    ) {
-      now.push(row.id);
-    }
-  }
-  return now;
-}
 
 /**
  * One pass over one business; how many emails it handed to custody. `stop`, once aborted, starts
@@ -160,15 +99,10 @@ export async function deliverOwedInvitations(
   stop?: AbortSignal,
   limit: number | null = null,
 ): Promise<DeliveryPass> {
+  const first = await read(timing);
   const owed = await database.withBusiness(businessId, async (tx) =>
     (await activeWorker(tx, workerActorId))
-      ? (
-          await tx.query<{ readonly id: string }>(`${OWED} limit $3`, [
-            tx.businessId,
-            INVITATION_SEND_ACTS,
-            limit,
-          ])
-        ).map((row) => row.id)
+      ? await owedInvitationIds(tx, limit, first.mail.recipientClasses)
       : undefined,
   );
   if (owed === undefined) return { ok: false, code: 'WORKER_REQUIRED' };
