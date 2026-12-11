@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "direct, bound and graph entries on one real worker share the broker call limit"
+}
