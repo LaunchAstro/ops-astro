@@ -2,8 +2,8 @@
 //
 // The client card's route cards and Next up (DOCK.md section 3). Unbuilt
 // doors are drawn and cannot be pressed, each saying in its tooltip what it
-// comes with (R56): Portal comes with the full client view,
-// Docs with the client's Docs folder. Tasks opens the client's work on the
+// comes with (R56): Portal comes with the full client view.
+// Docs opens the client's folder. Tasks opens the client's work on the
 // board, with its open count when the reader may read it, and Next up names
 // the client's open task due soonest.
 
@@ -11,11 +11,11 @@ import type { ReactElement } from 'react';
 import { Icon, clientFacetId } from '@launchastro/ui';
 import type { ClientRecordView } from '../../../../../packages/core-wire/src/index.ts';
 import { pathTo } from '../../routes.ts';
+import { clientDocsAt } from '../../client-address.ts';
 import type { ClientWork } from './card-reads.ts';
 import { nextLine } from './card-facts.ts';
 
 export const PORTAL_SOON = 'Coming with the full client view';
-export const DOCS_SOON = 'Coming with the client’s Docs folder';
 
 /** A route card that is not built yet: drawn, legible, and pressing it does nothing. */
 function Soon(props: {
@@ -37,7 +37,7 @@ function Soon(props: {
   );
 }
 
-/** Portal and Docs drawn not yet built; Tasks opens the client's work on the board, with its open count. */
+/** The client's Docs and Tasks, with the open task count; Portal is not built yet. */
 export function Routes(props: {
   readonly record: ClientRecordView;
   readonly work: ClientWork;
@@ -62,7 +62,16 @@ export function Routes(props: {
           </span>
         )}
       </a>
-      <Soon label="Docs" icon="document" soon={DOCS_SOON} />
+      <a
+        className="clcard__route"
+        href={clientDocsAt(record.recordId)}
+        data-dock-open="docs"
+        data-dock-place={clientDocsAt(record.recordId)}
+        aria-label={`Open Docs, ${record.name}'s folder`}
+      >
+        <Icon name="document" size="sm" />
+        <span className="clcard__rl">Docs</span>
+      </a>
     </div>
   );
 }

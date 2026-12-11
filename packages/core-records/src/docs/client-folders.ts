@@ -24,6 +24,7 @@ import { randomUUID } from 'node:crypto';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { isUuid } from '../tenancy/ids.ts';
 import { DOCS_NAME_LIMIT } from './text.ts';
+import { holdDocsFolder } from './hold-folder.ts';
 import {
   writeStands,
   type DocsFolderRow,
@@ -114,8 +115,10 @@ export async function clientFolderView(
 export async function holdDocsPage(
   tx: TenantQuery,
   pageId: string | undefined,
+  destination?: string,
 ): Promise<string | undefined> {
   if (pageId === undefined || !isUuid(pageId)) return undefined;
+  if (destination !== undefined) await holdDocsFolder(tx, destination);
   const [row] = await tx.query<{ readonly folderId: string }>(
     `select folder_id::text as "folderId" from public.docs_pages
       where business_id = $1 and id = $2 for update`,

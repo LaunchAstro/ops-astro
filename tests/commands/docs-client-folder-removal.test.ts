@@ -185,7 +185,7 @@ it.skipIf(serverUrl === undefined)(
 );
 
 /** A filing's own read of the folder it files into, before it writes. */
-const FOLDER_STATEMENT = 'select id from public.docs_folders where business_id';
+const FOLDER_STATEMENT = 'select folder.id from public.docs_folders folder';
 
 /** What a write answers, or the database error it threw. */
 const settled = async (run: () => Promise<unknown>): Promise<string> => {

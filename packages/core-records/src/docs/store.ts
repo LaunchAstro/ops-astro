@@ -20,6 +20,7 @@ import type { Subject } from '../authority/grants.ts';
 import { coveredAt, holdCoveringGrants, type Covering } from '../site/covering.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { isUuid } from '../tenancy/ids.ts';
+import { holdDocsFolder } from './hold-folder.ts';
 
 export const DOCS_COLLECTION = 'docs';
 
@@ -48,19 +49,6 @@ export async function readStands(tx: TenantQuery, subjects: readonly Subject[]):
   return await coveredAt(tx, covering, null);
 }
 
-async function folderHere(tx: TenantQuery, folderId: string): Promise<boolean> {
-  if (!isUuid(folderId)) return false;
-  // Held until the write commits: a client's removal deletes its folder (#2930), so a removal
-  // meanwhile waits and its cascade takes what is filed here, and one before is not found here.
-  // A folder moved meanwhile (#2514) is still the business's, and a new folder or page under it
-  // makes no cycle.
-  const rows = await tx.query<{ readonly id: string }>(
-    'select id from public.docs_folders where business_id = $1 and id = $2::uuid for key share',
-    [tx.businessId, folderId],
-  );
-  return rows.length > 0;
-}
-
 export interface DocsWriter {
   readonly actorId: string;
   readonly subjects: readonly Subject[];
@@ -86,7 +74,7 @@ export async function createDocsFolder(
   | { readonly kind: 'taken' }
   | Lost
 > {
-  if (input.parentId !== null && !(await folderHere(tx, input.parentId))) {
+  if (input.parentId !== null && !(await holdDocsFolder(tx, input.parentId))) {
     return { kind: 'no-parent' };
   }
   if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
@@ -145,7 +133,7 @@ export async function createDocsPage(
   | { readonly kind: 'no-folder' }
   | Lost
 > {
-  if (!(await folderHere(tx, input.folderId))) return { kind: 'no-folder' };
+  if (!(await holdDocsFolder(tx, input.folderId))) return { kind: 'no-folder' };
   if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
   const id = randomUUID();
   await tx.query(
@@ -194,6 +182,8 @@ export async function updateDocsPage(
   | Lost
 > {
   if (!isUuid(input.pageId)) return { kind: 'no-page' };
+  const moving = input.folderId;
+  const destination = moving === undefined || (await holdDocsFolder(tx, moving));
   const [page] = await tx.query<{
     readonly id: string;
     readonly title: string;
@@ -205,8 +195,7 @@ export async function updateDocsPage(
     [tx.businessId, input.pageId.toLowerCase()],
   );
   if (page === undefined) return { kind: 'no-page' };
-  const moving = input.folderId;
-  if (moving !== undefined && !(await folderHere(tx, moving))) return { kind: 'no-folder' };
+  if (!destination) return { kind: 'no-folder' };
   if (!(await writeStands(tx, writer.subjects))) return { kind: 'not-granted' };
   if (page.version !== input.expectedVersion) return { kind: 'stale', version: page.version };
   const next = {
