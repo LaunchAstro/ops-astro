@@ -79,8 +79,10 @@ async function exercise(page: Page, name: string, writes: Write[]): Promise<void
   expect(await page.locator('.chead__name').textContent()).not.toContain(ABOUT);
   await page.getByRole('button', { name: 'Edit description' }).click();
   await page.getByRole('textbox', { name: 'Description' }).fill('Updated plan');
+  await capture(page, `${name}-description`);
   await page.getByRole('button', { name: 'Save', exact: true }).click();
-  await page.getByText('Updated plan', { exact: true }).waitFor();
+  await page.getByRole('dialog', { name: 'Edit description' }).waitFor({ state: 'hidden' });
+  await expect.poll(() => page.locator('.intro__about').textContent()).toBe('Updated plan');
   await capture(page, `${name}-conversation`);
   const saved = writes.find((one) => one.name === 'rename_group');
   expect(saved?.body).toMatchObject({ conversationId: CHANNEL, about: 'Updated plan' });
