@@ -431,6 +431,16 @@ vi.mock('../../packages/core-commands/src/commands/record-external-id.ts', async
   ...(await original<object>()),
   setRecordExternalId: recorder('setRecordExternalId'),
 }));
+vi.mock('../../packages/core-commands/src/commands/reference-upload.ts', async (original) => ({
+  ...(await original<object>()),
+  startReference: recorder('startReference'),
+  referenceParts: recorder('referenceParts'),
+  completeReference: recorder('completeReference'),
+}));
+vi.mock('../../packages/core-commands/src/commands/reference-annotate.ts', async (original) => ({
+  ...(await original<object>()),
+  annotateClientReference: recorder('annotateClientReference'),
+}));
 vi.mock('../../packages/core-commands/src/commands/questionnaire-answer.ts', async (original) => ({
   ...(await original<object>()),
   answerQuestionnaire: recorder('answerQuestionnaire'),
@@ -629,6 +639,10 @@ const PINNED_RUNTIME_SHAPED = {
 };
 
 const PINNED_UNTARGETED_IDENTIFIERS = {
+  'reference.upload_start': ['clientId'],
+  'reference.upload_parts': ['referenceId'],
+  'reference.upload_complete': ['referenceId'],
+  'reference.annotate': ['referenceId'],
   'activation.change': ['activationId', 'versionId'],
   'definition.release': ['definitionId'],
   'activation.adopt': ['activationId', 'versionId'],
@@ -908,6 +922,10 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'record.set_main_contact',
   'record.unlink',
   'record.update',
+  'reference.annotate',
+  'reference.upload_complete',
+  'reference.upload_parts',
+  'reference.upload_start',
   'review.capture',
   'review.capture_claim',
   'review.capture_land',
@@ -1045,6 +1063,24 @@ const PINNED_BEFORE_PICKUP = ['task.pickup', 'task.queue', 'task.take_launch'];
 
 /** One request per write, each operand a distinct value so a dropped or swapped one shows. */
 const REQUESTS: readonly CommandRequest[] = [
+  {
+    command: 'reference.upload_start',
+    operationId: 'op',
+    clientId: 'c',
+    originalName: 'reference.pdf',
+    type: 'application/pdf',
+    byteCount: 12,
+    digest: 'sha256:' + '0'.repeat(64),
+  },
+  { command: 'reference.upload_parts', operationId: 'op', referenceId: 'ref' },
+  { command: 'reference.upload_complete', operationId: 'op', referenceId: 'ref' },
+  {
+    command: 'reference.annotate',
+    operationId: 'op',
+    referenceId: 'ref',
+    field: 'likes',
+    value: 'The tone',
+  },
   { command: 'task.create', operationId: 'op', fields: { title: 'f-create' } },
   { command: 'task.update', operationId: 'op', recordId: 'r', fields: { title: 'f-update' } },
   { command: 'task.complete', operationId: 'op', recordId: 'r' },
@@ -1510,6 +1546,10 @@ const REQUESTS: readonly CommandRequest[] = [
 
 /** Where each request went: `[handler, ...what it was handed after tx and context]`. */
 const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
+  'reference.upload_start': ['startReference', 'request'],
+  'reference.upload_parts': ['referenceParts', 'request'],
+  'reference.upload_complete': ['completeReference', 'request'],
+  'reference.annotate': ['annotateClientReference', 'request'],
   'task.create': ['createTask', 'request'],
   'task.update': ['updateTask', 'request'],
   'task.complete': ['setState', 'completed'],

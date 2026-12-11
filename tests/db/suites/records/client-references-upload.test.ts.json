@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Starts a private reference upload using a granted person and identifier-only signed part URLs."
+}

@@ -6,6 +6,8 @@
 // spread into `handlers.ts`'s table, which is at its line cap.
 
 import { manageClientTag } from './client-tag-handlers.ts';
+import { startReference, completeReference, referenceParts } from './reference-upload.ts';
+import { annotateClientReference } from './reference-annotate.ts';
 import type { Handler } from './handler-types.ts';
 import { setClientArchived } from './client-archive.ts';
 import { setClientPrivacy } from './client-privacy-write.ts';
@@ -23,6 +25,10 @@ import { importQuestionnaire } from './questionnaire-import.ts';
 export const CLIENT_HANDLERS: {
   readonly [
     K in
+      | 'reference.upload_start'
+      | 'reference.upload_parts'
+      | 'reference.upload_complete'
+      | 'reference.annotate'
       | 'client.set_privacy'
       | 'client.bind_site'
       | 'client_tag.rename'
@@ -43,6 +49,10 @@ export const CLIENT_HANDLERS: {
       | 'questionnaire.import'
   ]: Handler<K>;
 } = {
+  'reference.upload_start': startReference,
+  'reference.upload_parts': referenceParts,
+  'reference.upload_complete': completeReference,
+  'reference.annotate': annotateClientReference,
   'client.set_privacy': setClientPrivacy,
   'client.bind_site': bindClientSite,
   'client.archive': setClientArchived,

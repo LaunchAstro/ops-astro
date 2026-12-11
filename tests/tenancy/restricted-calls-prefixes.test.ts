@@ -82,6 +82,10 @@ import {
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
 import { SET_ANSWERS } from './restricted-calls-live-links.ts';
 import { CLIENT_RECORD_PREFIX_SEEDS } from './restricted-calls-client-records.ts';
+import {
+  CLIENT_REFERENCE_PREFIX_SEEDS,
+  clientReferencePrefixJson,
+} from './restricted-calls-client-references.ts';
 import { EXTERNAL_ID_PREFIX_SEEDS } from './restricted-calls-external-ids.ts';
 import { oneAtATime } from '../support/one-at-a-time.ts';
 
@@ -114,6 +118,7 @@ const SEED_PAGE_PARTY = randomUUID();
 const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   // #2642: a client's changed field; the journey edits no client's facts.
   ...CLIENT_RECORD_PREFIX_SEEDS,
+  ...CLIENT_REFERENCE_PREFIX_SEEDS,
   // #2643: a client's Xero contact and its change; the journey pastes none.
   ...EXTERNAL_ID_PREFIX_SEEDS,
   'public.person_identifiers': {
@@ -846,7 +851,7 @@ async function seedPrefix(
           .filter((name) => name in row || name === 'id' || name === 'business_id')
           .map((name) => `"${name}"`)
           .join(', ');
-        const values = JSON.stringify({ ...row, business_id: business, id: randomUUID() });
+        const values = clientReferencePrefixJson(table.qualified, row, business);
         try {
           // oxlint-disable-next-line no-await-in-loop
           await asOwner(

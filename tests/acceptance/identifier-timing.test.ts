@@ -40,6 +40,7 @@ import { foreignInvitation } from './foreign-invitation.ts';
 import { foreignLaunch } from './foreign-launch.ts';
 import { serverUrl, type AgentIdentity, type Caller } from './world.ts';
 import { seedForeignAsset, UPLOAD } from './media-bodies.ts';
+import { seedForeignReference, REFERENCE_UPLOAD } from './reference-bodies.ts';
 import { createIdentWorld, type IdentWorld, type RawAnswer } from './ident-audit-cases.ts';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -651,6 +652,20 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     byAda('onboarding.start', 'clientId', f.clientId, (clientId) => ({
       clientId,
       templateKey: 'standard',
+    }));
+    const reference = await seedForeignReference(db, w.h.world.bravo, f.clientId, f.admin);
+    byAda('reference.upload_start', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      ...REFERENCE_UPLOAD,
+    }));
+    byAda('reference.upload_parts', 'referenceId', reference, (referenceId) => ({ referenceId }));
+    byAda('reference.upload_complete', 'referenceId', reference, (referenceId) => ({
+      referenceId,
+    }));
+    byAda('reference.annotate', 'referenceId', reference, (referenceId) => ({
+      referenceId,
+      field: 'likes',
+      value: 'A probe',
     }));
     // #2715: bravo's client named in an alpha brand voice answer and read.
     byAda('questionnaire.answer', 'clientId', f.clientId, (clientId) => ({
