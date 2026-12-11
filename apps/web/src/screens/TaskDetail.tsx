@@ -285,6 +285,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
                   bin={bin}
                   onBin={setBin}
                   layoutStore={props.layoutStore}
+                  dockHistory={props.dockHistory}
                   onNewTask={props.onNewTask}
                   client={client}
                   grantKey={props.grantKey}

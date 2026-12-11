@@ -149,7 +149,9 @@ export function ActivityLog(props: {
           aria-expanded={earlier}
           onClick={() => setEarlier(!earlier)}
         >
-          {earlier ? 'Hide earlier days' : `Show ${grouped.length - 2} earlier days`}
+          {earlier
+            ? 'Hide earlier days'
+            : `Show ${grouped.length - 2} earlier ${grouped.length === 3 ? 'day' : 'days'}`}
         </button>
       )}
     </section>

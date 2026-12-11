@@ -24,8 +24,12 @@ import { PageWrites } from '../../records/page-writes.ts';
 import type { DeletedTaskReceipt } from './BinReceipt.tsx';
 import { realClientFacts, type ClientFactsSource } from './client-seam.ts';
 import { pathTo } from '../../routes.ts';
+import type { DockModel } from '../../dock/use-dock.ts';
+import { HistoryButton } from '../../../../../packages/ui/src/surfaces/DockPanel.tsx';
 
 export interface SplitPageOptions {
+  readonly dockHistory?:
+    Pick<DockModel['history'], 'canBack' | 'canForward' | 'back' | 'forward'> | undefined;
   readonly layoutStore?: LayoutStore | undefined;
   readonly onNewTask?: ((page: PageContext) => void) | undefined;
 }
@@ -110,6 +114,17 @@ function SplitBody(props: LoadedProps & SplitPageOptions & SplitPageState): Reac
           >
             <Icon name="list-check" />
           </button>
+          <span className="dpanel__div" aria-hidden="true" />
+          <HistoryButton
+            act="back"
+            able={props.dockHistory?.canBack ?? false}
+            onPress={() => props.dockHistory?.back()}
+          />
+          <HistoryButton
+            act="forward"
+            able={props.dockHistory?.canForward ?? false}
+            onPress={() => props.dockHistory?.forward()}
+          />
           <a
             className="dpanel__btn"
             aria-label="Close"

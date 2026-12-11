@@ -168,6 +168,7 @@ export function App(props: AppProps): ReactElement {
     taskPanel,
     openPanel,
     layoutStore: docked.store,
+    dockHistory: docked.dock.history,
   };
   const searchable = session !== null && agency;
   useSearchKey(searchable, search.open);

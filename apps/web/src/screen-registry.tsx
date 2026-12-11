@@ -43,6 +43,7 @@ import { TelemetryScreen } from './screens/Telemetry.tsx';
 import type { ConversationTab, PanelDoor } from './screens/task/Perspectives.tsx';
 import type { TaskPanelHost } from './screens/task/panel-host.ts';
 import type { PageContext } from './screens/task/task-prefill.ts';
+import type { SplitPageOptions } from './screens/task/SplitTaskPage.tsx';
 
 export type { TaskPanelHost };
 
@@ -56,6 +57,7 @@ export interface ScreenContext<Id extends AuthenticatedRouteId = AuthenticatedRo
   readonly notice: ReactNode;
   readonly storage: Storage | null;
   readonly layoutStore?: LayoutStore;
+  readonly dockHistory?: SplitPageOptions['dockHistory'];
   /** Absent where no panel can open, and then a door cannot be pressed. */
   readonly taskPanel?: TaskPanelHost;
   readonly fileTask?: ((page: PageContext) => void) | null;
@@ -198,6 +200,7 @@ export const SCREENS: {
       grantKey={context.grantKey}
       taskKey={context.params.key}
       layoutStore={context.layoutStore}
+      dockHistory={context.dockHistory}
       onNewTask={context.fileTask ?? undefined}
       {...(context.taskPanel === undefined
         ? {}

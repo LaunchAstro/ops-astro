@@ -13,7 +13,12 @@ import type { Session } from '../../apps/web/src/session/token.ts';
 
 afterEach(() => vi.unstubAllEnvs());
 
-function serving(over: Record<string, unknown> = {}) {
+interface ServerOptions {
+  readonly clients?: readonly { clientId: string; name: string }[];
+  readonly comment?: () => Promise<Response>;
+}
+
+function serving(over: Record<string, unknown> = {}, options: ServerOptions = {}) {
   let absent = false;
   const sent: { path: string; body: Record<string, unknown> }[] = [];
   const fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
@@ -23,7 +28,7 @@ function serving(over: Record<string, unknown> = {}) {
         ? new Response(JSON.stringify(NOT_FOUND), { status: 404 })
         : json({ task: task(over) });
     if (path.endsWith('/preference/read')) return json({ preferences: {} });
-    if (path.endsWith('/client/list')) return json({ clients: [] });
+    if (path.endsWith('/client/list')) return json({ clients: options.clients ?? [] });
     if (path.endsWith('/person/list') || path.endsWith('/task/mentionable'))
       return json({ persons: [] });
     if (path.endsWith('/task/board')) return json({ tasks: [] });
@@ -32,7 +37,12 @@ function serving(over: Record<string, unknown> = {}) {
     if (path.endsWith('/task/execution')) return json({ ok: false });
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     sent.push({ path, body });
-    return json({ recordId: task().id, revision: 5, detail: { batchId: 'batch-one', deleted: 1 } });
+    if (path.endsWith('/task/comment') && options.comment !== undefined) return options.comment();
+    return json({
+      recordId: task().id,
+      revision: 5,
+      detail: { batchId: 'batch-one', deleted: 1, key: 'T-49' },
+    });
   });
   const client = new OperationsClient({
     origin: '',
@@ -49,9 +59,9 @@ function serving(over: Record<string, unknown> = {}) {
   };
 }
 
-async function page(over: Record<string, unknown> = {}) {
+async function page(over: Record<string, unknown> = {}, options: ServerOptions = {}) {
   vi.stubEnv('VITE_OPS_TASK_SPLIT', 'true');
-  const server = serving(over);
+  const server = serving(over, options);
   const view = await mount(
     <TaskDetailScreen client={server.client} grantKey="alpha:member" taskKey={task().key} />,
   );
@@ -71,6 +81,102 @@ it('opens the preview as the dock field editors left and Internal conversation r
   expect(view.find('[data-history]')).toBeNull();
 });
 
+const clientMessage = {
+  id: 'client-message',
+  posted_at: '2026-12-10T02:00:00Z',
+  audience: 'client',
+  comment_type: 'client',
+  body: 'A client message',
+  parent: null,
+  author: 'actor-ada',
+  authorName: 'Ada',
+  signal: null,
+  own: false,
+  source: 'person',
+  edited_at: null,
+};
+
+it('jumps to a message without changing an internal draft or its unresolved send', async () => {
+  const { view, sent } = await page(
+    { comments: [clientMessage] },
+    {
+      comment: async () => {
+        throw new Error('Synthetic lost answer');
+      },
+    },
+  );
+  await view.type('#split-comment-body', 'Keep these internal words');
+  await view.click('#split-task-comment button[type="submit"]');
+  await tick();
+  const first = sent.find((entry) => entry.path.endsWith('/task/comment'));
+  expect(first?.body).toMatchObject({ body: 'Keep these internal words', audience: 'internal' });
+  await view.click('[data-activity-comment="client-message"]');
+  expect(document.activeElement?.getAttribute('data-comment-id')).toBe('client-message');
+  expect((view.find('#split-comment-body') as HTMLTextAreaElement).value).toBe(
+    'Keep these internal words',
+  );
+  expect(view.find('#split-comment-body')?.getAttribute('disabled')).not.toBeNull();
+  const internal = view
+    .all('.dsplit__chat [role="tab"]')
+    .find((tab) => tab.textContent?.startsWith('Internal'));
+  await act(() => (internal as HTMLButtonElement).click());
+  await view.click('#split-task-comment button[type="submit"]');
+  await tick();
+  const posts = sent.filter((entry) => entry.path.endsWith('/task/comment'));
+  expect(posts).toHaveLength(2);
+  expect(posts[1]?.body).toStrictEqual(first?.body);
+});
+
+it('folds earlier activity days without inventing completion dates', async () => {
+  const { view } = await page({
+    history: [1, 2, 3].map((day) => ({
+      at: `2026-12-0${day}T01:00:00Z`,
+      actorName: 'Ada',
+      actorKind: 'person',
+      operation: 'task.update',
+      changed: ['due'],
+    })),
+  });
+  expect(view.all('.dact__day')).toHaveLength(2);
+  expect(view.find('.dact .tt__more')?.textContent).toBe('Show 1 earlier day');
+  await view.click('.dact .tt__more');
+  expect(view.all('.dact__day')).toHaveLength(3);
+  await view.click('.dact .tt__more');
+  expect(view.all('.dact__day')).toHaveLength(2);
+});
+
+it('duplicates through the shared form with an edited shell and no description or conversation', async () => {
+  const { view, sent } = await page(
+    {
+      clientSet: true,
+      client: 'client-a',
+      description: 'Private contents',
+      comments: [clientMessage],
+    },
+    {
+      clients: [
+        { clientId: 'client-a', name: 'First client' },
+        { clientId: 'client-b', name: 'Second client' },
+      ],
+    },
+  );
+  await view.click('[aria-label="More actions"]');
+  await view.click('[data-task-action="duplicate"]');
+  expect(view.find('#duplicate-client option[value="client-a"]')).toBeNull();
+  await view.choose('#duplicate-client', 'client-b');
+  await view.type('#duplicate-title', 'An edited title');
+  await view.click('[data-duplicate="create"]');
+  const body = sent.find((entry) => entry.path.endsWith('/task/duplicate'))?.body;
+  expect(body).toMatchObject({
+    recordId: task().id,
+    client: 'client-b',
+    title: 'An edited title',
+    stepNames: [],
+  });
+  expect(JSON.stringify(body)).not.toMatch(/Private contents|client message/u);
+  expect(view.text()).toContain('Duplicated as T-49.');
+});
+
 it('leaves the existing task page active when the preview flag is off', async () => {
   const server = serving();
   const view = await mount(
@@ -78,6 +184,33 @@ it('leaves the existing task page active when the preview flag is off', async ()
   );
   expect(view.find('.dsplit')).toBeNull();
   expect(view.find('[data-history]')).not.toBeNull();
+});
+
+it('walks the existing dock history and keeps unavailable history controls focusable', async () => {
+  vi.stubEnv('VITE_OPS_TASK_SPLIT', 'true');
+  const server = serving();
+  const back = vi.fn();
+  const forward = vi.fn();
+  const view = await mount(
+    <TaskDetailScreen
+      client={server.client}
+      grantKey="alpha:member"
+      taskKey={task().key}
+      dockHistory={{ canBack: true, canForward: false, back, forward }}
+    />,
+  );
+  await tick();
+  const previous = view.find('.dpage__bar [data-act="back"]');
+  const next = view.find('.dpage__bar [data-act="forward"]') as HTMLButtonElement | null;
+  expect(previous).not.toBeNull();
+  expect(next?.getAttribute('aria-disabled')).toBe('true');
+  expect(next?.disabled).toBe(false);
+  await view.click('.dpage__bar [data-act="back"]');
+  await view.click('.dpage__bar [data-act="forward"]');
+  expect(back).toHaveBeenCalledOnce();
+  expect(forward).not.toHaveBeenCalled();
+  next?.focus();
+  expect(document.activeElement).toBe(next);
 });
 
 it('opens the keyboard menu with disabled Archive and confirms bin then restores its batch', async () => {
