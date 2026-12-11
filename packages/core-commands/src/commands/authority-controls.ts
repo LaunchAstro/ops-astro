@@ -12,8 +12,9 @@
 //    itself: `manage` on the grant's own collection *and* the grant's own
 //    (collection, action), both live and both at a scope covering the grant's.
 //    For a delegation the same test runs over every (collection, action) the
-//    delegation reaches, at its purpose scope. Nothing here issues, widens or
-//    re-scopes anything, so no actor gains a power it did not already hold.
+//    delegation reaches. Where a collection has no grantable manage key,
+//    revocation asks business-wide access management instead.
+//    The action pairs still require their own grants at their effective reach.
 // 3. **Re-evaluation.** Nothing is cached. `effectiveGrants` and
 //    `resolveDelegation` read `revoked_at` on every call, so the next operation
 //    on the same session is refused and one already admitted finishes in the
@@ -40,6 +41,7 @@ import {
   revokeGrant,
   subjectsOf,
   revokeDelegation,
+  withinDelegationCeiling,
   isUuid,
   lastManager,
   lockAccess,
@@ -50,7 +52,7 @@ import type { TenantQuery, Action, Scope } from '../../../core-records/src/index
 import { classifyAuthorityLoss, requireUnchanged } from '../../../core-runtime/src/index.ts';
 import type { Classification } from '../../../core-runtime/src/index.ts';
 import type { CommandContext } from './context.ts';
-import { declarationOf } from '../../../core-wire/src/index.ts';
+import { declarationOf, isGrantableKey } from '../../../core-wire/src/index.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
 import { applied, refused, type HandlerOutcome, type Refused } from './outcome.ts';
 
@@ -121,8 +123,10 @@ async function withinCeiling(
   action: Action,
   scope: Scope,
 ): Promise<boolean> {
+  const hasManagerKey = isGrantableKey(collection, 'manage');
+  const managementScope: Scope = hasManagerKey ? scope : { kind: 'business', id: null };
   return (
-    (await holds(tx, context, collection, 'manage', scope)) &&
+    (await holds(tx, context, hasManagerKey ? collection : 'access', 'manage', managementScope)) &&
     (await holds(tx, context, collection, action, scope))
   );
 }
@@ -401,10 +405,15 @@ export async function revokeDelegationAsManager(
     // no one holds `run:manage`, so its pair is judged on the claim's collection
     // at that scope (ORCH34): each run pair so judged is a task pair it also asks.
     for (const collection of delegation.collections) {
+      const actions = delegation.actions.filter((action) =>
+        withinDelegationCeiling(collection, action),
+      );
+      if (actions.length === 0) return false;
       const judged = collection === 'run' ? claimCollection() : collection;
-      for (const action of delegation.actions) {
+      const reach: Scope = collection === 'docs' ? { kind: 'business', id: null } : scope;
+      for (const action of actions) {
         // eslint-disable-next-line no-await-in-loop -- a handful of pairs, each one decisive
-        if (!(await withinCeiling(tx, context, judged, action, scope))) return false;
+        if (!(await withinCeiling(tx, context, judged, action, reach))) return false;
       }
     }
     return true;

@@ -6,33 +6,10 @@
 // Two names are renamed here because two modules use them for different things: `Refusal` is the
 // authority check's, and the identity layer's is `IdentityRefusal`.
 export * from './authority/agent-credential-surface.ts';
+export * from './authority/delegation-surface.ts';
 export { readEnvFile } from './env-file.ts';
-export {
-  checkDelegatedAuthority,
-  delegatingSubjects,
-  isLaunchDelegation,
-  DELEGATION_STANDS,
-  DELEGATION_STANDS_AT_CHECK,
-  delegationStandsAt,
-  digestOf,
-  mintChildDelegation,
-  mintPickupChild,
-  mintDelegation,
-  lockPurposeDelegation,
-  parentStanding,
-  resolveDelegation,
-  resolveHistoricalDelegation,
-  resolveLiveById,
-  resolveNarrowedDelegation,
-  resolveSettledByLease,
-  revokeDelegation,
-  settleDelegation,
-  type ChildMintRequest,
-  type Delegation,
-  type DelegationRefusalCode,
-  type MintedDelegation,
-  type PurposeScope,
-} from './authority/delegations.ts';
+// Keep the delegation digest's precedence over the identity surface.
+export { digestOf, lockPurposeDelegation } from './authority/delegations.ts';
 export {
   askedFor,
   checkAuthority,

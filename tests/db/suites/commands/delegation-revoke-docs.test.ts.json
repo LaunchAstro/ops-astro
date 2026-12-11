@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Revocation checks the effective delegation ceiling, requires every business-wide Docs permission, and refuses foreign or stale authority without retiring work."
+}
