@@ -17,7 +17,7 @@ export interface ChatComposerProps {
   readonly name: string;
   readonly people: readonly Teammate[];
   readonly waiting: Waiting;
-  readonly onSend: (body: string, mentions?: readonly string[]) => void;
+  readonly onSend: (body: string, mentions?: readonly string[], parentId?: string) => void;
   readonly searchTasks: (query: string) => Promise<readonly ChatHit[]>;
   readonly translateMentions: (
     before: string,
