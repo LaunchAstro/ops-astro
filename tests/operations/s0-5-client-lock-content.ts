@@ -33,6 +33,8 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'record.unlink': "a client's contact ended, not a task",
   'record.set_main_contact': "a client's main contact, not a task",
   'record.set_external_id': "a client's Xero contact on its record, not a task",
+  'client_tag.rename': "the business's shared client tag vocabulary, not a task",
+  'client_tag.delete': 'a shared client tag and its client links, not a task',
   // #2715: a client's brand voice answer, on the client's own record.
   'questionnaire.answer': "a client's brand voice answer, not a task",
   'questionnaire.submit': "a client's brand voice submission, not a task",
