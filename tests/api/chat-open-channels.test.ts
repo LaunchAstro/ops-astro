@@ -7,6 +7,7 @@ import { createGroupWorld, detailOf, type GroupWorld, type Who } from './c71-g-w
 import { enrolCaller } from '../acceptance/cast.ts';
 import { CHAT, writeAcrossChange } from './c71-d-lock-world.ts';
 
+// eslint-disable-next-line max-lines-per-function -- one isolated world exercises the channel lifecycle
 describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels', () => {
   let g: GroupWorld;
   beforeAll(async () => {
@@ -167,7 +168,6 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels'
     expect(view).toMatchObject({ creatorId: g.chat.tess.personId, createdAt: expect.any(String) });
     const changed = await g.as(g.chat.tess, 'chat.rename_group', {
       conversationId,
-      name: view?.name,
       about: 'Launch planning',
     });
     expect(changed.status, changed.text).toBe(200);
@@ -175,7 +175,6 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels'
     expect((await join(g.zed, conversationId)).status).toBe(200);
     const refused = await g.as(g.zed, 'chat.rename_group', {
       conversationId,
-      name: view?.name,
       about: 'taken over',
     });
     expect(refused.code).toBe('SCOPE_NOT_GRANTED');
@@ -185,5 +184,82 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels'
         expect.objectContaining({ conversationId, about: 'Launch planning' }),
       ]),
     );
+    const renamed = await g.as(g.chat.tess, 'chat.rename_group', {
+      conversationId,
+      name: `renamed-${randomUUID()}`,
+    });
+    expect(renamed.status, renamed.text).toBe(200);
+    const before = await g.viewOf(g.chat.tess, conversationId);
+    expect(
+      (
+        await g.as(g.chat.tess, 'chat.rename_group', {
+          conversationId,
+          about: 'After the rename',
+        })
+      ).status,
+    ).toBe(200);
+    expect(await g.viewOf(g.chat.tess, conversationId)).toMatchObject({
+      name: before?.name,
+      about: 'After the rename',
+    });
+  });
+
+  it('private group names do not reserve or disclose channel names', async () => {
+    const name = `private-${randomUUID()}`;
+    const { world } = g.chat.harness;
+    expect(
+      (await g.start(g.chat.tess, [world.ada.personId, world.mia.personId], name)).status,
+    ).toBe(200);
+    const id = await channel(name);
+    expect((await g.viewOf(g.chat.tess, id))?.name).toBe(name);
+    const otherName = `other-private-${randomUUID()}`;
+    expect(
+      (await g.start(g.chat.tess, [world.ada.personId, world.mia.personId], otherName)).status,
+    ).toBe(200);
+    expect(
+      (await g.as(g.chat.tess, 'chat.rename_group', { conversationId: id, name: otherName }))
+        .status,
+    ).toBe(200);
+  });
+
+  it('a create racing a rename to the same channel name has exactly one winner', async () => {
+    const id = await channel();
+    const name = `race-${randomUUID()}`;
+    const answers = await Promise.all([
+      g.as(g.chat.tess, 'chat.start_group', { name, members: [], open: true }),
+      g.as(g.chat.tess, 'chat.rename_group', { conversationId: id, name }),
+    ]);
+    expect(answers.filter((one) => one.status === 200)).toHaveLength(1);
+    expect(answers.filter((one) => one.code === 'FIELD_VALUE_INVALID')).toHaveLength(1);
+  });
+
+  it('description permissions, validation, departed metadata and audit text retain the existing privacy boundary', async () => {
+    const id = await channel();
+    const { world } = g.chat.harness;
+    const about = `description-canary-${randomUUID()}`;
+    expect((await g.as(world.ada, 'chat.rename_group', { conversationId: id, about })).status).toBe(
+      200,
+    );
+    expect(
+      (await g.as(g.zed, 'chat.rename_group', { conversationId: id, about: 'outsider' })).code,
+    ).toBe('NOT_FOUND');
+    const invalid = await Promise.all(
+      ['x'.repeat(2001), 'nul\u0000text'].map(
+        async (value) =>
+          await g.as(g.chat.tess, 'chat.rename_group', { conversationId: id, about: value }),
+      ),
+    );
+    expect(invalid.map((answer) => answer.code)).toEqual([
+      'FIELD_VALUE_INVALID',
+      'FIELD_VALUE_INVALID',
+    ]);
+    const events = await g.auditOf('chat.rename_group');
+    expect(events.every((event) => !event.t.includes(about))).toBe(true);
+    expect((await g.as(g.chat.tess, 'chat.leave', { conversationId: id })).status).toBe(200);
+    expect(await g.viewOf(g.chat.tess, id)).toMatchObject({
+      about: null,
+      creatorId: null,
+      createdAt: null,
+    });
   });
 });
