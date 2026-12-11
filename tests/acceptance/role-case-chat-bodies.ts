@@ -5,6 +5,7 @@
 // and the read marker (C71-D); a group the admin starts with two new members,
 // written to, renamed, its members changed and left (C71-G).
 
+import { randomUUID } from 'node:crypto';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import type { BodyContext, Prepared } from './role-case-bodies.ts';
 
@@ -43,7 +44,7 @@ const conversationOf = (body: Readonly<Record<string, unknown>>): string =>
 async function groupBody(name: ChatName, context: BodyContext): Promise<Prepared> {
   if (name === 'chat.join') {
     const started = await context.asPerson('chat.start_group', {
-      name: 'matrix-open',
+      name: `matrix-${randomUUID()}`,
       members: [],
       open: true,
     });
