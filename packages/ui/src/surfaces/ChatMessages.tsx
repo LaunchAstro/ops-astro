@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { AddReaction, ReactionCounts, type ReactToMessage } from './ChatReactions.tsx';
 import { IconButton } from '../kit/controls.tsx';
 import { Icon } from '../primitives/Icon.tsx';
 import { Spill } from '../primitives/Status.tsx';
@@ -121,6 +122,8 @@ interface ChatMessagesProps {
   readonly target: string | null;
   readonly onOpenTask: (key: string) => void;
   readonly onCopy: (messageId: string) => void;
+  readonly onReact?: ReactToMessage | undefined;
+  readonly reactionPending?: boolean;
 }
 
 function MessageActions({
@@ -132,6 +135,13 @@ function MessageActions({
 }): ReactElement {
   return (
     <div className="msg__bar" aria-label="Message actions">
+      {props.onReact ? (
+        <AddReaction
+          message={message}
+          onReact={props.onReact}
+          pending={props.reactionPending === true}
+        />
+      ) : null}
       <IconButton icon="link" label="Copy link" onClick={() => props.onCopy(message.id)} />
       <button
         type="button"
@@ -178,6 +188,11 @@ function Message({
           </div>
         )}
         <MessageWords {...props} body={message.body} />
+        <ReactionCounts
+          message={message}
+          onReact={props.onReact}
+          pending={props.reactionPending === true}
+        />
       </div>
       <MessageActions props={props} message={message} />
     </article>

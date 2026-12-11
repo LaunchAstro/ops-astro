@@ -9,6 +9,7 @@ import type { TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
 import type { CommandRequest } from './requests.ts';
 import type { HandlerOutcome } from './outcome.ts';
+import { reactToMessage } from './chat-reactions.ts';
 import { markOwnRead, sendDirect } from './chat.ts';
 import {
   changeGroupConversationMembers,
@@ -36,6 +37,8 @@ export const CHAT_HANDLERS: {
   // C71-G. The creator, the sender and the leaver are the session's.
   'chat.start_group': (tx, context, request) =>
     startGroupConversation(tx, context, request.name, request.members, request.open),
+  'chat.react': (tx, context, request) =>
+    reactToMessage(tx, context, request.messageId, request.emoji, request.present),
   'chat.join': (tx, context, request) => joinChannel(tx, context, request.conversationId),
   'chat.send_group': (tx, context, request) =>
     sendGroupMessage(tx, context, request.conversationId, request.body, ...mentioning(request)),

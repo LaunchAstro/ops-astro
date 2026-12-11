@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import type { ChatPageProps } from '@launchastro/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { type OperationsClient } from '../../operations/client.ts';
 import { describeFailure } from '../../records/submit.ts';
 import { useChatList } from './chat-list.tsx';
 
-type ChannelWrite = 'chat.start_group' | 'chat.join' | 'chat.rename_group';
+type ChannelWrite = 'chat.start_group' | 'chat.join' | 'chat.rename_group' | 'chat.react';
 
 /** Dialog writes retain their intent id across an unanswered retry and retire on a reader change. */
 export function useChannelWrite(client: OperationsClient, grantKey: string) {
   const list = useChatList();
-  const attempts = useMemo(() => new Map<string, string>(), [grantKey]);
+  const attempts = useMemo(() => new Map<string, { intent: string; id: string }>(), [grantKey]);
   const owner = useMemo(
     () => ({ client, grantKey, active: true, busy: false, attempts }),
     [client, grantKey, attempts],
@@ -27,11 +28,14 @@ export function useChannelWrite(client: OperationsClient, grantKey: string) {
     name: ChannelWrite,
     body: Readonly<Record<string, unknown>>,
     done: (id: string) => void,
+    slot?: string,
   ): Promise<void> => {
     if (owner.busy) return;
     const intent = JSON.stringify([name, body]);
-    const operationId = owner.attempts.get(intent) ?? client.newOperationId();
-    owner.attempts.set(intent, operationId);
+    const key = slot ?? intent;
+    const previous = owner.attempts.get(key);
+    const operationId = previous?.intent === intent ? previous.id : client.newOperationId();
+    owner.attempts.set(key, { intent, id: operationId });
     owner.busy = true;
     setState({ owner, pending: true, because: null });
     const answer = await client.mutate(name, body, { operationId });
@@ -39,7 +43,7 @@ export function useChannelWrite(client: OperationsClient, grantKey: string) {
     if (!owner.active || current.current !== owner) return;
     setState({ owner, pending: false, because: describeFailure(answer) });
     if ('value' in answer) {
-      owner.attempts.delete(intent);
+      owner.attempts.delete(key);
       list?.reload();
       done(answer.value.recordId);
     }
@@ -48,5 +52,24 @@ export function useChannelWrite(client: OperationsClient, grantKey: string) {
     pending: state.owner === owner && state.pending,
     because: state.owner === owner ? state.because : null,
     run,
+  };
+}
+
+export function reactionProps(
+  write: ReturnType<typeof useChannelWrite>,
+  canSend: boolean,
+): Pick<ChatPageProps, 'onReact' | 'reactionPending'> {
+  return {
+    reactionPending: write.pending,
+    onReact: canSend
+      ? (messageId, emoji, present) => {
+          void write.run(
+            'chat.react',
+            { messageId, emoji, present },
+            () => {},
+            `reaction:${messageId}:${emoji}`,
+          );
+        }
+      : undefined,
   };
 }

@@ -169,22 +169,22 @@ function useTopics(client: OperationsClient, reads: Reads | null, list: Listed):
         else reads.messages(id, leftIn(listRef.current, id));
       }),
     );
+    const timer = setInterval(() => {
+      for (const id of topics.split(' ')) reads.messages(id, leftIn(listRef.current, id));
+    }, 30_000);
     return () => {
+      clearInterval(timer);
       for (const stop of stops) stop();
     };
   }, [client, reads, topics]);
 }
 
 /** Reads what the list shows newer, and a departed group's archive once the list shows it departed. */
-function useMessageReads(reads: Reads | null, list: Listed, held: Held): void {
-  const heldRef = useRef(held);
-  heldRef.current = held;
+function useMessageReads(reads: Reads | null, list: Listed): void {
   useEffect(() => {
     if (reads === null || list === null || list === 'none') return;
     for (const view of list) {
-      const was = heldRef.current[view.conversationId];
-      if (stale(view, was) || (departed(view) && was?.departed !== true))
-        reads.messages(view.conversationId, departed(view));
+      reads.messages(view.conversationId, departed(view));
     }
   }, [reads, list]);
 }
@@ -200,7 +200,7 @@ export function useChat(
   const list: Listed = shared === null ? ownList : shared.listed;
   const [held, setHeld] = useState<Held>({});
   const reads = useReads(client, grantKey, setList, setHeld, shared?.reload);
-  useMessageReads(reads, list, held);
+  useMessageReads(reads, list);
   useTopics(client, reads, list);
 
   const settledRef = useRef(false);

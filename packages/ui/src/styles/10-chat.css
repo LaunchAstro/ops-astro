@@ -481,3 +481,16 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+.chat-reactions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.chat-reactions:empty {
+  display: none;
+}
+.chat-reactions [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
