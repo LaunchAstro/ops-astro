@@ -541,8 +541,10 @@ describe.skipIf(serverUrl === undefined)(
     });
 
     it('a remapped login stops hearing the previous person and hears the new person’s reads', async () => {
-      const { second, firstTask, secondTask, tab } = await remapped();
-      await still(tab);
+      const { second, firstTask, secondTask, tab, before } = await remapped();
+      // A quiet window can end before the recheck resync arrives under load.
+      // Take it in before the barrier and inbox changes establish their counts.
+      await within(2_000, () => moves(tab) > before, 'the rebind’s resync');
       // The new person's task and inbox are heard on their topic and read as them.
       await settled(tab, secondTask);
       const heard = await still(tab);
