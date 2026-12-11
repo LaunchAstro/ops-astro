@@ -23,6 +23,7 @@ const PINNED_IDENTIFIERS = {
   'agent.mine': [],
   'automation.history': ['activationId'],
   'automation.registry': [],
+  'chat.channels': [],
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
   'client.list': [],
@@ -244,6 +245,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'review.picture': unsent('pictureId', 'Send pictureId as the landed picture.'),
   'review.list': BODIES.map(() => null),
   // C71-D: a conversation is named by its id, which none of these bodies carries.
+  'chat.channels': BODIES.map(() => null),
   'chat.conversations': BODIES.map(() => null),
   'chat.messages': unsent('conversationId', 'Send conversationId as a conversation’s identifier.'),
   'invitation.list': BODIES.map(() => null),
@@ -265,8 +267,8 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same sixty-two reads', () => {
-    expect(READS).toHaveLength(62);
+  it('names the same sixty-three reads', () => {
+    expect(READS).toHaveLength(63);
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 
@@ -274,7 +276,7 @@ describe('the per-read facts at 06ab232', () => {
     expect({ ...READ_IDENTIFIERS }).toStrictEqual(PINNED_IDENTIFIERS);
   });
 
-  it('tells an outsider NOT_FOUND on the same fourteen', () => {
+  it('tells an outsider NOT_FOUND on the pinned eighteen', () => {
     expect([...OUTSIDER_NOT_FOUND].toSorted()).toStrictEqual(PINNED_OUTSIDER_NOT_FOUND);
   });
 

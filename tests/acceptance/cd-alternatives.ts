@@ -206,6 +206,12 @@ export function alternativeFor(name: CommandName): string | undefined {
       `and a fabricated ${operand} by status and raw bytes, audited at home (ledger I03)`
     );
   }
+  if (name === 'chat.join') {
+    return (
+      'executed alternative: chat-open-channels.test.ts compares a foreign and a fabricated ' +
+      'conversationId by status and raw bytes'
+    );
+  }
   const own = OWN_SUITE[name];
   if (own !== undefined) {
     return (
