@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "signed-out live admission covers only an existing published public legal document and cannot receive private, unpublished, sibling or pinned evidence activity"
+}
