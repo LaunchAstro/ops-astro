@@ -89,4 +89,32 @@ describe.skipIf(noDatabase)('renewing an invited login password link', () => {
     expect(await pass(worker)).toStrictEqual({ ok: true, emails: 1 });
     expect((await tokensOf(accepted)).filter((token) => !token.spent)).toHaveLength(1);
   });
+  it.each(['worker_lost', 'timeout', 'malformed'])(
+    'lets the owner recover a recorded uncertain %s outcome without an automatic resend',
+    async (evidence) => {
+      const worker = await workerOf();
+      await pass(worker);
+      const accepted = await teamAccepted();
+      await made(accepted);
+      const start = w.provider.received.length;
+      await pass(worker);
+      const old = mailedLinkIn(heardFor(accepted.address, start)[0]).token;
+      await w.db.admin.execute(
+        `insert into first_password_link_attempts (business_id, id, token_id, state, evidence, observed_at)
+      select business_id, gen_random_uuid(), id, 'failed', $2, clock_timestamp() - interval '2 minutes'
+      from password_reset_tokens where login_id = $1 and spent_at is null`,
+        [accepted.login, evidence],
+      );
+      expect(await pass(worker)).toStrictEqual({ ok: true, emails: 0 });
+      expect(
+        codeOf(
+          await as(c.admin, 'invitation.resend', { invitationId: await invitationOf(accepted) }),
+        ),
+      ).toBe('applied');
+      expect(await pass(worker)).toStrictEqual({ ok: true, emails: 1 });
+      const fresh = mailedLinkIn(heardFor(accepted.address, start).at(-1)).token;
+      expect((await setWith(old)).status).toBe(401);
+      expect((await setWith(fresh)).status).toBe(200);
+    },
+  );
 });
