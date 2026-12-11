@@ -25,6 +25,7 @@ import {
 import { writeTaskComment } from '../../packages/core-commands/src/commands/tasks-comment.ts';
 import type { TaskRow } from '../../packages/core-commands/src/commands/context.ts';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { issueShare } from '../../packages/core-records/src/authority/shares.ts';
 import {
   raiseMentions,
   readMentions,
@@ -181,22 +182,24 @@ async function comment(
   );
 }
 
-/** A client of client A: a read grant on that party only, and a confirmed address. */
+/** A client of client A: party identity, an explicit task share, and a confirmed address. */
 async function clientOfA(tx: TenantQuery): Promise<string> {
   const [row] = await tx.query<{ client: string }>(
     `select data->>'client' as client from public.records where business_id = $1 and id = $2`,
     [tx.businessId, w.task],
   );
   const client = await insertPerson(tx, 'Cleo');
+  const actor = await insertActor(tx, client);
   const granted = await issueGrant(tx, [], {
     subject: { kind: 'person', id: client },
     scope: { kind: 'party', id: row?.client ?? '' },
     collection: 'task',
     action: 'read',
     parentGrantId: null,
-    grantedByActorId: await insertActor(tx, client),
+    grantedByActorId: actor,
   });
   if (!granted.ok) throw new Error('mention case: the client grant was refused');
+  await issueShare(tx, actor, { collection: 'task', recordId: w.task, personId: client });
   await tx.query(
     `insert into public.person_identifiers
        (business_id, id, person_id, kind, value, observed_value, source_system, review_state)
