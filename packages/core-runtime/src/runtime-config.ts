@@ -22,6 +22,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   configuredCredentialKeys,
   loadSealingKey,
+  renewalKeyFrom,
   withCredentialKeys,
 } from '../../core-records/src/index.ts';
 import type {
@@ -41,6 +42,12 @@ export interface RuntimeKeys {
   readonly delegation: CredentialKeysDecision;
   /** The broker's public key custody seals to (C31); the application never holds the private half. */
   readonly custody: SealingKey | undefined;
+  /**
+   * The key a renewable sign-in's kept tokens are sealed under,
+   * `SESSION_RENEWAL_KEY` (`renewalKeyFrom`), or the problem with the setting.
+   * Absent, no sign-in renews.
+   */
+  readonly renewal?: Buffer | string;
 }
 
 export function runtimeKeys(settings: Settings): RuntimeKeys {
@@ -49,17 +56,24 @@ export function runtimeKeys(settings: Settings): RuntimeKeys {
     gateVerifying: gateVerifyingKeys(settings),
     delegation: configuredCredentialKeys(settings),
     custody: loadSealingKey(settings),
+    ...renewalKeyOf(settings),
   };
+}
+
+function renewalKeyOf(settings: Settings): { readonly renewal?: Buffer | string } {
+  const renewal = renewalKeyFrom(settings['SESSION_RENEWAL_KEY']);
+  return renewal === undefined ? {} : { renewal };
 }
 
 /**
  * Why a composition root must not start with these keys, or nothing: a
- * malformed delegation keyring or retained gate key setting. It names the
+ * malformed delegation keyring, retained gate key or renewal key setting. It names the
  * setting, never a key's bytes.
  */
 export function runtimeKeysProblem(keys: RuntimeKeys): string | undefined {
   if (!keys.delegation.ok) return `delegation credential keys: ${keys.delegation.problem}`;
   if (!keys.gateVerifying.ok) return `gate keys: ${keys.gateVerifying.problem}`;
+  if (typeof keys.renewal === 'string') return keys.renewal;
   return undefined;
 }
 

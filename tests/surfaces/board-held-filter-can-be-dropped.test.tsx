@@ -8,6 +8,8 @@
 
 import { act } from 'react';
 import { afterEach, expect, it } from 'vitest';
+import { TASK_CATEGORIES } from '../../packages/core-wire/src/index.ts';
+import { facetId } from '../../packages/ui/src/board/project-facets.ts';
 import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx';
 import type { ProjectRow } from '../../packages/ui/src/board/project-row.ts';
 import { mount, type Mounted } from './mount.tsx';
@@ -42,12 +44,12 @@ const launch = (assignee: ProjectRow['assignee']): ProjectRow => ({
   comments: { client: 0, mentions: 0, latest: null },
 });
 
-const board = (rows: readonly ProjectRow[]) => (
+const board = (rows: readonly ProjectRow[], address = 'f=') => (
   <ProjectsBoard
     rows={rows}
     stages={[]}
     href={(one) => `/tasks/${one.id}`}
-    address="f="
+    address={address}
     viewer={null}
     now={new Date(2026, 9, 4)}
     width={1400}
@@ -104,4 +106,36 @@ it('Clear all drops a held filter, and undo brings it back', async () => {
   expect(tags(on).some((one) => one.includes('Ben'))).toBe(false);
   await click(on.find('[data-undo]'));
   expect(tags(on).some((one) => one.includes('Ben'))).toBe(true);
+});
+
+it('the initial funnel lists every selected category even when more than five are on', async () => {
+  const categories = TASK_CATEGORIES.list().slice(3);
+  const ids = categories.map((category) => facetId('category', category.label));
+  view = await mount(board([launch(ANA)], new URLSearchParams({ f: ids.join(',') }).toString()));
+  await click(view.find('[data-funnel]'));
+  expect(view.all('[data-add]').map((one) => one.textContent)).toEqual(
+    categories.map((category) => category.label).toSorted(),
+  );
+  expect(view.all('[data-add]').every((one) => one.getAttribute('aria-pressed') === 'true')).toBe(
+    true,
+  );
+  await click(view.find('[data-showall]'));
+  const categoryNames = new Set(TASK_CATEGORIES.list().map((category) => category.label));
+  expect(
+    view.all('[data-add]').filter((one) => categoryNames.has(one.textContent ?? '')),
+  ).toHaveLength(9);
+  await click(view.find('[data-showall]'));
+  expect(view.all('[data-add]')).toHaveLength(categories.length);
+});
+
+it('finding filters narrows selected filters too and clearing the query brings them back', async () => {
+  const on = await heldBen();
+  await click(on.find('[data-funnel]'));
+  await on.type('#cbd-menu-q', 'ana');
+  expect(on.all('[data-add]').map((one) => one.textContent)).toEqual(['Ana']);
+  await on.type('#cbd-menu-q', 'ben');
+  expect(on.all('[data-add]').map((one) => one.textContent)).toEqual(['Ben']);
+  expect(on.find('[data-add]')?.getAttribute('aria-pressed')).toBe('true');
+  await on.type('#cbd-menu-q', '');
+  expect(on.all('[data-add]').some((one) => one.textContent === 'Ben')).toBe(true);
 });

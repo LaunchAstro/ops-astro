@@ -41,6 +41,9 @@
     "tests/review/staging-reset-keeps-revoked-session-proof.test.ts",
     "tests/review/staging-reset-write-after-admission-proof.test.ts",
     "tests/runtime/aw-13-local-target.test.ts",
-    "tests/runtime/aw-13-pinned-profile.test.ts"
+    "tests/runtime/aw-13-pinned-profile.test.ts",
+    "tests/runtime/trace-export-an-overlapping-export-waits-while-another-holds-the-business.test.ts",
+    "tests/runtime/trace-retention-fresh-export-test-rejects-a-lost-fresh-span.test.ts",
+    "tests/runtime/trace-retention-keeps-an-event-exported-after-its-due-check.test.ts"
   ]
 }

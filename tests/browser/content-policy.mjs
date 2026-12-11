@@ -7,7 +7,8 @@
 // through `built-page-refuses-planted-scripts.test.ts` in CI's own step.
 //
 // Run after `pnpm build`: `node tests/browser/content-policy.mjs`. It serves
-// `apps/web/dist` on a loopback port of its own and closes it, and answers
+// `apps/web/dist` or the optional directory argument on a loopback port of its
+// own and closes it, and answers
 // `/api/sign-in` as the API would, since the page asks it before drawing the form.
 
 import { readFileSync } from 'node:fs';
@@ -15,7 +16,9 @@ import { createServer, get } from 'node:http';
 import { extname, resolve as resolvePath, sep } from 'node:path';
 import { chromium } from 'playwright';
 
-const DIST = resolvePath(import.meta.dirname, '../../apps/web/dist');
+const DIST = resolvePath(
+  process.argv[2] ?? resolvePath(import.meta.dirname, '../../apps/web/dist'),
+);
 const PLANTED = [
   '<script>window.plantedInline = true;</script>',
   '<script src="OUTSIDE/planted.js"></script>',

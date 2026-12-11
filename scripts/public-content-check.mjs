@@ -126,8 +126,15 @@ export function scanPublicFiles(entries) {
     const approvedShapes =
       path === 'tests/gate/shape-canary.txt' &&
       approvedShapeDigests.has(createHash('sha256').update(bytes).digest('hex'));
+    // This upstream notice retains its attribution only at its vendored path
+    // and exact bytes. Other content rules still apply to the notice.
+    const approvedNotice =
+      path === 'packages/ui/assets/licences/THIRD-PARTY-tiptap-pm.txt' &&
+      createHash('sha256').update(bytes).digest('hex') ===
+        'eabc218716e37c2439772ed9133ac7ac1e593b6a5c60370dc1295282c93c9b09';
     for (const rule of contentRules(text, scope)) {
       if ((rule === 'personal-path' || rule === 'contributor-address') && approvedShapes) continue;
+      if (rule === 'contributor-address' && approvedNotice) continue;
       findings.push({ file: display, rule });
     }
   }

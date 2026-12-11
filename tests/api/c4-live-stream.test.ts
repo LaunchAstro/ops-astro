@@ -20,6 +20,7 @@ import {
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { startLiveTopics, type LiveTopics } from '../../apps/api/live.ts';
 import { tokenFor } from './fixture.ts';
+import { assertStreamSessionExpiry } from './c4-live-expiry.ts';
 import {
   carriesOnly,
   count,
@@ -144,15 +145,12 @@ async function streamScope(): Promise<void> {
   expect(crossed.refusal).toMatchObject({ refused: true, code: 'AUTH_NO_MEMBERSHIP' });
 
   // A session that expires closes every topic, then the stream.
-  const brief = await open(
-    [topic(mine), topic(await createTask(s, 'c4s-brief'))],
-    s.decider,
-    await tokenFor(s.decider.presented.subject, { expiresIn: 1 }),
-  );
-  expect(brief.status).toBe(200);
-  await within(4_000, () => brief.ended, 'the expired session closed');
-  expect(brief.heard.filter((h) => h.event === 'closed')).toHaveLength(2);
-  expect(brief.heard.at(-1)?.event).toBe('closed');
+  const expiringTopics = [topic(mine), topic(await createTask(s, 'c4s-brief'))];
+  await assertStreamSessionExpiry({
+    subject: s.decider.presented.subject,
+    named: expiringTopics,
+    open: async (token) => await open(expiringTopics, s.decider, token),
+  });
 }
 
 /** C4 stream scope, hostile topics: a malformed topic set is refused whole, before any read */

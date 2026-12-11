@@ -12,6 +12,11 @@ export interface SignInRequest {
   readonly email: string;
   readonly password: string;
   readonly fetch: typeof globalThis.fetch;
+  /**
+   * The browser's sign-in only: the answer carries the provider's refresh
+   * token, for the one trade that asks the API to renew. Nothing else asks.
+   */
+  readonly withRefreshToken?: true;
 }
 
 export type SignInResult =
@@ -20,6 +25,8 @@ export type SignInResult =
       readonly token: string;
       /** GoTrue's `expires_in`, the token's life in seconds, when it gave one. */
       readonly expiresIn?: number;
+      /** The provider's refresh token, when `withRefreshToken` asked and it gave one. */
+      readonly refreshToken?: string;
     }
   | {
       readonly ok: false;
@@ -61,10 +68,16 @@ export async function signIn(request: SignInRequest): Promise<SignInResult> {
       because: 'Sign-in succeeded and returned no access token.',
       status: response.status,
     };
-  const expiresIn = (parsed as { expires_in?: unknown }).expires_in;
-  return typeof expiresIn === 'number' && expiresIn > 0
-    ? { ok: true, token, expiresIn }
-    : { ok: true, token };
+  const { expires_in: expiresIn, refresh_token: refreshToken } = parsed as {
+    expires_in?: unknown;
+    refresh_token?: unknown;
+  };
+  const life = typeof expiresIn === 'number' && expiresIn > 0 ? { expiresIn } : {};
+  const kept =
+    request.withRefreshToken === true && typeof refreshToken === 'string' && refreshToken !== ''
+      ? { refreshToken }
+      : {};
+  return { ok: true, token, ...life, ...kept };
 }
 
 function tokenOf(value: unknown): string | null {

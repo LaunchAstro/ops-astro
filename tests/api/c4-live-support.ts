@@ -24,9 +24,10 @@ export const sleep = (ms: number): Promise<void> =>
   });
 
 export async function within(ms: number, check: () => boolean, what: string): Promise<void> {
-  const started = Date.now();
+  // A pinned session clock must not disable the wait's deadline.
+  const started = performance.now();
   while (!check()) {
-    if (Date.now() - started > ms) throw new Error(`not within ${String(ms)} ms: ${what}`);
+    if (performance.now() - started > ms) throw new Error(`not within ${String(ms)} ms: ${what}`);
     // eslint-disable-next-line no-await-in-loop
     await sleep(10);
   }

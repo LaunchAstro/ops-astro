@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a renewable session ended at its idle end is refused AUTH_SESSION_IDLE at every renewal after, whether the renewal or the sweep ended it, and every other ending stays AUTH_SESSION_EXPIRED"
+}

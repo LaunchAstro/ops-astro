@@ -4,19 +4,22 @@
 // its bearer was ever a member here: the client's rules (client.ts) read them.
 
 /**
- * The two codes that mean the bearer is no longer a credential.
+ * The codes that mean the bearer is no longer a credential.
  *
  * Paired with the 401 rather than trusted alone: the code names the decision
  * and the status names the boundary that made it, and a 403 carrying either of
  * these would be a different answer than the one this rule is about.
  *
- * They are two because the API tells them apart on purpose (`AUTH_UNKNOWN_LOGIN`
+ * They are apart because the API tells them apart on purpose (`AUTH_UNKNOWN_LOGIN`
  * says nothing of which guess was closer; `AUTH_SESSION_EXPIRED` goes only to a
- * bearer this deployment signed). The difference is for the reader, not this client.
+ * bearer this deployment signed; `AUTH_SESSION_IDLE` only to a renewal of a
+ * renewable session the server ended at its idle end, whose drafts the tab
+ * keeps). The difference is for the reader, not this client.
  */
 export const SESSION_ENDED: ReadonlySet<string> = new Set([
   'AUTH_UNKNOWN_LOGIN',
   'AUTH_SESSION_EXPIRED',
+  'AUTH_SESSION_IDLE',
 ]);
 
 /** The API's 403 for a login whose access to this business was ended (C58): matched whole. */

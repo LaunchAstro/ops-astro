@@ -90,13 +90,20 @@ faces: it shows who is signed in (their name from `session.person`, the email
 until that answers), a link to `/settings` and Sign out
 (`packages/ui/src/surfaces/PersonMenu.tsx`). Sign out forgets the session in
 the tab first, so a server that never answers cannot keep anyone signed in,
-then sends two calls naming the ended sign-in's own session id: `session.end`,
-which records the sign-out on the audit chain and ends the session at the
-door (#2427), and the API's `/api/session/end`,
-which clears this sign-in's session cookie and leaves the person's others alone
-(`apps/web/src/App.tsx`, `signOut` in `session/sign-in.ts`). The page holds no
-token (S0-6c), so it asks the identity provider for nothing.
-Neither answer is waited for.
+then gives the questionnaire's pending saves up to two seconds on that session's
+own client. It sends `session.end` next, waiting up to another two seconds, then
+ends the named account session and cookie through the existing sign-out routes.
+An empty save queue adds no wait. The signed-out page appears before these calls.
+The page holds no token and reads no cookie.
+
+Questionnaire drafts carry the tab's session generation and client id inside
+the business key. A different person or ended session cannot restore them;
+legacy unstamped drafts are ignored. When storage refuses a write, the newest
+answer remains in memory for that page and Try again sends it. Its message says
+that the answer remains on this page. A failed save with no pending timer is
+not retried at sign-out. Once the drain deadline passes, unsent values are
+cancelled. A request already sent may still finish under the server's existing
+authority checks, but its late reply cannot change a later session's drafts.
 
 ### When the session ends
 

@@ -48,7 +48,7 @@ import { join } from 'node:path';
 import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import { migrate } from '../../packages/core-records/src/tenancy/migrate.ts';
 import { markEmptied, productionSigns, resettable } from './made-up-only.ts';
-import { RECORD_FILE } from './operator.ts';
+import { RECORD_FILE } from './deployment-record.ts';
 import {
   CARRY_ENDED_SESSIONS,
   OPERATING_BUSINESS,

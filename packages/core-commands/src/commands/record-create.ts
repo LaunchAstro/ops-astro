@@ -17,6 +17,7 @@ import {
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import { createContact, personCaller } from './contact-handlers.ts';
+import { clientTagManagementLost } from './client-tag-authority.ts';
 import { createClientTag } from './client-tag-handlers.ts';
 import type { CommandContext } from './context.ts';
 import { refuseCommand } from './refusal.ts';
@@ -76,7 +77,12 @@ export async function createRecord(
     return await createContact(tx, personCaller(context), request);
   }
   if (request.type === CLIENT_TAG_TYPE_KEY && request.clientRecordId !== undefined) {
-    return await createClientTag(tx, personCaller(context), request);
+    return await createClientTag(
+      tx,
+      personCaller(context),
+      request,
+      async () => await clientTagManagementLost(tx, context.session),
+    );
   }
   // An agent never makes a client: a standing credential reaches this command for a contact
   // only, and is refused before a name is read, so a taken name is never told apart.

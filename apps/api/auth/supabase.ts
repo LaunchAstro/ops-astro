@@ -17,13 +17,11 @@
 // (`alg: none`), signed with an unpublished key, for another audience or issuer,
 // missing a `sub`, or absent: all of them return nothing, and the boundary turns nothing into one
 // `AUTH_UNKNOWN_LOGIN`. Distinguishing them tells an unauthenticated caller
-// which of their guesses was closer. The one exception is a bearer whose
-// signature verifies against a published key and whose `exp` has passed, or whose
-// session is past its 12-hour absolute limit (C58, `pastAbsoluteLimit`): it
-// returns `'expired'`, which the boundary answers `AUTH_SESSION_EXPIRED` (see
-// `Verified` and `jwks.ts`). A token checked while the provider's key set
-// cannot be reached or read is neither: it returns `'unavailable'`, which the
-// boundary answers as an outage, not a refusal.
+// which of their guesses was closer. The one exception is a token whose
+// signature verifies and whose `exp` or 12-hour limit has passed (C58,
+// `pastLimit`): `'expired'`, answered `AUTH_SESSION_EXPIRED` (`Verified`,
+// `jwks.ts`). A token checked while the key set cannot be read is
+// `'unavailable'`, answered as an outage, not a refusal.
 //
 // **It verifies; it does not decode.** `jwks.ts` checks the ES256 signature,
 // `exp`, audience and issuer against the provider's published keys. There is no
@@ -39,7 +37,7 @@ import {
   type VerifiedSubject,
 } from '../../../packages/core-records/src/index.ts';
 import { createKeySetVerifier, type KeySetFetch, type KeySetRefusal } from './jwks.ts';
-import { bearerOf, presentsCredential, sessionCookieOf } from './session.ts';
+import { bearerOf, namedCookieOf, presentsCredential } from './session.ts';
 
 /** The provider string the `logins` rows carry for tokens verified here. */
 export const SUPABASE_PROVIDER = 'supabase';
@@ -85,6 +83,11 @@ export type Verified = VerifiedSubject | 'expired' | 'absent' | 'unavailable';
 
 export type Verifier = (request: Context['req']) => Promise<Verified | undefined>;
 
+/** The session renewal's check: a renewable cookie's token, `exp` alone not checked. */
+export type RenewalVerifier = (
+  token: string,
+) => Promise<VerifiedSubject | 'unavailable' | undefined>;
+
 /**
  * Build the verifier the API is constructed with.
  *
@@ -105,7 +108,14 @@ export function keySetUrlFor(named: string, issuer: string): string | undefined 
   return LOOPBACK.test(named) && LOOPBACK.test(issuer) ? named : undefined;
 }
 
-export function createSupabaseVerifier(options: SupabaseVerifierOptions): Verifier {
+export const createSupabaseVerifier = (options: SupabaseVerifierOptions): Verifier =>
+  createSupabaseVerifiers(options).verify;
+
+/** The door's verifier and the session renewal's, sharing one key set. */
+export function createSupabaseVerifiers(options: SupabaseVerifierOptions): {
+  readonly verify: Verifier;
+  readonly renewal: RenewalVerifier;
+} {
   const now = options.now ?? (() => Math.floor(Date.now() / 1000));
   // Whether the latest refused key set fetch was an outage (see `OUTAGE`).
   let outage = false;
@@ -121,12 +131,12 @@ export function createSupabaseVerifier(options: SupabaseVerifierOptions): Verifi
     },
   });
 
-  return async function verifySupabaseToken(
-    request: Context['req'],
-  ): Promise<Verified | undefined> {
+  async function verifySupabaseToken(request: Context['req']): Promise<Verified | undefined> {
     // The bearer when there is one (the command line), else the browser's
     // session cookie; the door has already held a cookie to the CSRF check.
-    const token = bearerOf(request) ?? sessionCookieOf(request);
+    const bearer = bearerOf(request);
+    const cookie = bearer === undefined ? namedCookieOf(request) : undefined;
+    const token = bearer ?? cookie?.token;
     if (token === undefined) return presentsCredential(request) ? undefined : 'absent';
 
     // ES256 pinned, the key chosen by `kid` from the published set, and only
@@ -136,19 +146,44 @@ export function createSupabaseVerifier(options: SupabaseVerifierOptions): Verifi
     if (verdict.outcome === 'refused') {
       return verdict.reason === 'key_set_unavailable' && outage ? 'unavailable' : undefined;
     }
+    return shaped(verdict.claims, cookie?.renewable === true, now());
+  }
 
-    const subject = verdict.claims['sub'];
-    if (typeof subject !== 'string' || subject === '') return undefined;
+  async function verifyRenewal(
+    token: string,
+  ): Promise<VerifiedSubject | 'unavailable' | undefined> {
+    const verdict = await verifyToken(token, true);
+    if (verdict.outcome === 'refused') {
+      return verdict.reason === 'key_set_unavailable' && outage ? 'unavailable' : undefined;
+    }
+    const presented = verdict.claims && shaped(verdict.claims, true, now());
+    return typeof presented === 'object' ? presented : undefined;
+  }
 
-    // `sub` crosses, and beside it how strongly the provider says the caller
-    // signed in (C59, LF-4). The token's `email`, `role`, `app_metadata` and
-    // `user_metadata` are the provider's business and carry no authority here:
-    // membership and role are the database's answer, read inside the serving
-    // transaction, not a claim a token can assert.
-    const assurance = assuranceOf(verdict.claims);
-    if (pastAbsoluteLimit(assurance.signedInAt, now())) return 'expired';
-    return presentedAs(subject, assurance, sessionIdOf(verdict.claims));
-  };
+  return { verify: verifySupabaseToken, renewal: verifyRenewal };
+}
+
+/**
+ * `sub` crosses, and beside it how strongly the provider says the caller
+ * signed in (C59, LF-4). The token's `email`, `role`, `app_metadata` and
+ * `user_metadata` are the provider's business and carry no authority here:
+ * membership and role are the database's answer, read inside the serving
+ * transaction. A renewable cookie's token must name its provider session.
+ */
+function shaped(
+  claims: Readonly<Record<string, unknown>>,
+  renewable: boolean,
+  now: number,
+): VerifiedSubject | 'expired' | undefined {
+  const subject = claims['sub'];
+  if (typeof subject !== 'string' || subject === '') return undefined;
+  const assurance = assuranceOf(claims);
+  const sessionId = sessionIdOf(claims);
+  if (renewable && sessionId === undefined) return undefined;
+  if (pastLimit(assurance.signedInAt, now, renewable ? Infinity : SESSION_ABSOLUTE_SECONDS)) {
+    return 'expired';
+  }
+  return presentedAs(subject, assurance, sessionId, renewable);
 }
 
 /** The subject verified, marked as this verifier's own, which the sign-in lookup asks (#1999 D1). */
@@ -156,12 +191,15 @@ function presentedAs(
   subject: string,
   assurance: Assurance,
   sessionId: string | undefined,
+  renewable: boolean,
 ): VerifiedSubject {
-  return verifiedSubject(
-    sessionId === undefined
-      ? { provider: SUPABASE_PROVIDER, subject, assurance }
-      : { provider: SUPABASE_PROVIDER, subject, assurance, sessionId },
-  );
+  return verifiedSubject({
+    provider: SUPABASE_PROVIDER,
+    subject,
+    assurance,
+    ...(sessionId === undefined ? {} : { sessionId }),
+    ...(renewable ? { renewable: true as const } : {}),
+  });
 }
 
 /**
@@ -214,18 +252,16 @@ function assuranceOf(claims: Readonly<Record<string, unknown>>): Assurance {
 }
 
 /**
- * The session's absolute limit (C58): 12 hours from the first sign-in, set in
- * `SESSION_ABSOLUTE_SECONDS` and nowhere else, with no idle limit. The first
- * sign-in is the `amr` first-factor time, which a refresh carries unchanged,
- * never `iat`, which every refresh moves. A token with no first-sign-in time,
- * or one more than a minute ahead of this clock, cannot be shown to be inside
- * the limit, so it is past it: the same `AUTH_SESSION_EXPIRED`, whose answer
- * is to sign in again.
+ * The absolute limit (C58), `limit`: the 12 hours of `SESSION_ABSOLUTE_SECONDS`,
+ * or none for a renewable cookie, whose age the session rule judges. Measured
+ * from the `amr` first-factor time, which a refresh carries unchanged, never
+ * `iat`. A token with no first sign-in, or one more than a minute ahead of this
+ * clock, is past any limit: `AUTH_SESSION_EXPIRED`, whose answer is to sign in.
  */
-function pastAbsoluteLimit(signedInAt: number | null, now: number): boolean {
+function pastLimit(signedInAt: number | null, now: number, limit: number): boolean {
   if (signedInAt === null) return true;
   const age = now - signedInAt;
-  return age > SESSION_ABSOLUTE_SECONDS || age < -SIGN_IN_CLOCK_SKEW_SECONDS;
+  return age > limit || age < -SIGN_IN_CLOCK_SKEW_SECONDS;
 }
 
 /**

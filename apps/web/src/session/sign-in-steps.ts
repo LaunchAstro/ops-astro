@@ -51,6 +51,8 @@ export interface Landed {
   readonly sessionId?: string;
   /** The face it lands in (`session.portal`): null for a teammate, else the client's portal. */
   readonly portal: SessionPortal | null;
+  /** The API set a renewable cookie: the tab renews it while it is used. */
+  readonly renewable?: true;
 }
 
 /** The attempt in hand. */
@@ -58,6 +60,12 @@ interface Attempt {
   readonly n: number;
   readonly email: string;
   token?: string | undefined;
+  /**
+   * The password grant's refresh token, for the one trade that asks to renew,
+   * dropped once traded or once a code step has kept the session's own on the
+   * server. Never shown, stored or sent anywhere else.
+   */
+  refreshToken?: string | undefined;
   key?: string;
   sessionId?: string;
 }
@@ -173,7 +181,11 @@ export function useSignInSteps(
   const open = async (mine: Attempt, token: string, key: string): Promise<void> => {
     mine.key = key;
     show({ ...AT_CREDENTIALS, step: 'opening' });
-    const traded = await adoptToken(kept.current.route, token);
+    const { refreshToken } = mine;
+    mine.refreshToken = undefined;
+    const renew =
+      refreshToken === undefined ? { businessKey: key } : { businessKey: key, refreshToken };
+    const traded = await adoptToken(kept.current.route, token, renew);
     if (traded.answer === 'issued') mine.sessionId = traded.sessionId;
     if (!still(mine)) return;
     if (traded.answer !== 'issued') return retire(WORDS[traded.answer]);
@@ -201,7 +213,9 @@ export function useSignInSteps(
     current.current = null;
     busy.current = false;
     mine.token = undefined;
-    kept.current.land({ businessKey: key, email: mine.email, sessionId: traded.sessionId, portal });
+    const renewing = traded.renewable ? { renewable: true as const } : {};
+    const landed = { businessKey: key, email: mine.email, sessionId: traded.sessionId, portal };
+    kept.current.land({ ...landed, ...renewing });
   };
 
   /** The login's one business; `recheck` once a code was accepted, when `code` is a refusal. */
@@ -226,8 +240,17 @@ export function useSignInSteps(
     show({ ...AT_CREDENTIALS, step: 'granting' });
     void (async () => {
       const via = kept.current.route;
-      const granted = await signIn({ gotrueUrl: via.gotrueUrl, email, password, fetch: via.fetch });
-      if (granted.ok) mine.token = granted.token;
+      const granted = await signIn({
+        gotrueUrl: via.gotrueUrl,
+        email,
+        password,
+        fetch: via.fetch,
+        withRefreshToken: true,
+      });
+      if (granted.ok) {
+        mine.token = granted.token;
+        mine.refreshToken = granted.refreshToken;
+      }
       if (!still(mine)) return;
       if (!granted.ok) return retire(grantWords(granted));
       await find(mine, granted.token, false);
@@ -243,8 +266,12 @@ export function useSignInSteps(
     show({ ...AT_CREDENTIALS, step: 'code', checking: true });
     void (async () => {
       const given = await giveCode(kept.current.route, token, code);
-      // The same provider session, upgraded: from here it is ended by this token.
-      if (given.answer === 'token') mine.token = given.token;
+      // The same provider session, upgraded: from here it is ended by this token, and the
+      // server keeps its refresh token for the trade, so the grant's is dropped.
+      if (given.answer === 'token') {
+        mine.token = given.token;
+        mine.refreshToken = undefined;
+      }
       if (!still(mine)) return;
       if (given.answer === 'token') return await find(mine, given.token, true);
       if (given.answer === 'wrong' || given.answer === 'unavailable') {

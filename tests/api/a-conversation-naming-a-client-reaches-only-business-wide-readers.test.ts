@@ -63,7 +63,7 @@ async function nameReachesOnlyWideReaders(): Promise<void> {
   // The same grant already lists that client, name and all.
   const clients = await w.as(wide, 'client.list', {});
   expect(clients.status).toBe(200);
-  expect(clients.body['clients']).toContainEqual({ clientId: one, name });
+  expect(clients.body['clients']).toContainEqual(expect.objectContaining({ clientId: one, name }));
 }
 
 describe.skipIf(serverUrl === undefined)('a conversation naming a client', () => {

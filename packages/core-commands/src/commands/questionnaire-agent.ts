@@ -14,11 +14,12 @@
 import { isUuid, type Delegation, type TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandName } from '../../../core-wire/src/index.ts';
 import type { AgentCall, AgentRequest } from './agent-call.ts';
+import { serveDelegated } from './agent-last-check.ts';
 import { readQuestionnaire } from '../reads/questionnaire-read.ts';
 import { readWebsiteQuestionnaire } from '../reads/questionnaire-website-read.ts';
 import { invalid } from './operands.ts';
 import { isCommandRefusal, refuseNotFound } from './refusal.ts';
-import { refused, type HandlerOutcome, type Refused } from './outcome.ts';
+import { refused, type JudgedLast, type Refused } from './outcome.ts';
 import { WEBSITE_ONBOARDING, questionnaireForm } from './questionnaire-website.ts';
 
 /** The form an agent's read names: brand voice unless it sends `website_onboarding`. */
@@ -39,7 +40,7 @@ export interface QuestionnaireAgentRow {
     operands: QuestionnaireAgentOperands,
     delegation: Delegation,
     clientId: string | undefined,
-  ) => Promise<HandlerOutcome>;
+  ) => Promise<JudgedLast>;
 }
 
 const QUESTIONNAIRE_GET: QuestionnaireAgentRow = {
@@ -55,14 +56,14 @@ const QUESTIONNAIRE_GET: QuestionnaireAgentRow = {
     return typeof form === 'string' ? { website: form === WEBSITE_ONBOARDING } : refused(form);
   },
   // The client the delegation was checked on is the client read: never the body read again.
-  serve: async (tx, _call, { website }, _delegation, clientId) => {
+  serve: serveDelegated(async (tx, _call, { website }, _delegation, clientId) => {
     if (clientId === undefined) return refused(refuseNotFound(['clientId']));
     const read = website
       ? await readWebsiteQuestionnaire(tx, clientId)
       : await readQuestionnaire(tx, true, clientId);
     if (isCommandRefusal(read)) return refused(read);
     return { recordId: null, revision: null, detail: { questionnaire: read.questionnaire } };
-  },
+  }, 'party'),
 };
 
 export const questionnaireAgentRows = <T>(

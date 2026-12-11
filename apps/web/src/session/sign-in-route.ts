@@ -100,9 +100,13 @@ export async function askBusiness(route: ApiRoute, token: string): Promise<Busin
   return { answer: refusedOrExpired(sent) ?? 'unavailable' };
 }
 
-/** `factor`: the authenticator code for the token's session, answered by the upgraded token. */
+/**
+ * `factor`: the authenticator code for the token's session, answered by the
+ * upgraded token. It asks the API to keep the session's refresh token for a
+ * renewable trade (`renewable: true`); a server that does not renew keeps none.
+ */
 export async function giveCode(route: ApiRoute, token: string, code: string): Promise<CodeAnswer> {
-  const sent = await toStep(route, SIGN_IN_PATHS.factor, token, { code });
+  const sent = await toStep(route, SIGN_IN_PATHS.factor, token, { code, renewable: true });
   if (sent?.status === 200) {
     const { accessToken } = (sent.body ?? {}) as { accessToken?: unknown };
     return typeof accessToken === 'string' && accessToken !== ''

@@ -67,6 +67,8 @@ export async function readWebsiteQuestionnaire(
   history = false,
   namedOnly?: string,
 ): Promise<WebsiteQuestionnaireGetResult | ReturnType<typeof refuseNotFound>> {
+  // At read committed, listed submissions must precede the answers read beside them.
+  const submissions = await listWebsiteSubmissions(tx, clientId, snapshots);
   const held = await readWebsiteAnswers(tx, clientId);
   if (held === undefined) return refuseNotFound(['clientId']);
   const definition = definitionOf(held);
@@ -92,7 +94,7 @@ export async function readWebsiteQuestionnaire(
         ready: readiness.ready,
         missingLinks: readiness.missingLinks,
       },
-      submissions: await listWebsiteSubmissions(tx, clientId, snapshots),
+      submissions,
       ...(history ? { history: await answerHistory(tx, held, codes, namedOnly) } : {}),
       offers: await readWebsiteOffers(tx, held),
     },

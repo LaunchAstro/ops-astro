@@ -20,7 +20,8 @@
     "tests/surfaces/**/*.ts",
     "tests/surfaces/**/*.tsx",
     "tests/web/**/*.ts",
-    "tests/web/**/*.tsx"
+    "tests/web/**/*.tsx",
+    "tests/rich-text/**/*.tsx"
   ],
   // Sol's REVB1ENDSL01A proof is kept byte-for-byte as the review patch held it;
   // it reads `dataset.outcome`, which noPropertyAccessFromIndexSignature refuses.

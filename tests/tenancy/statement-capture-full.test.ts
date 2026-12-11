@@ -12,8 +12,8 @@
 // of its own (`statement-capture-cases.ts`): once by a caller who may perform
 // it, with the matrix's own positive body, and once by a member who holds no
 // grant, which the envelope refuses. Each call's statements are read into one
-// shape and compared whole: one transaction, the business set locally as its
-// first statement, nothing sent outside it, no session-wide setting, nothing
+// shape and compared whole: the operation's expected transactions, the business set
+// locally as each one's first statement, nothing sent outside them, no session-wide setting, nothing
 // that changes the schema, an audit event, and the envelope's work savepoint
 // released on success and rolled back on refusal. The refusal still commits,
 // because the refusal's audit event is kept (I13).
@@ -97,9 +97,9 @@ describe.skipIf(serverUrl === undefined)('T04/M03 over the whole exported invent
     });
   });
 
-  // Timeout only (TEST-TIMEOUTS): prepares a positive body for every operation,
-  // one at a time against the database, and ran past the 5 s default while the
-  // machine was busy (green run 1, 5003 ms). Assertions unchanged.
+  // Timeout only (TEST-TIMEOUTS): prepares every operation's positive body sequentially
+  // against the database. This inventory took 86 s alone and passed with a 600 s
+  // limit; keep that headroom for the growing inventory under load. Assertions unchanged.
   it('has a positive case for every operation, and a recipe only where the matrix has none', async () => {
     const without: string[] = [];
     for (const declaration of COMMAND_SURFACE) {
@@ -109,7 +109,7 @@ describe.skipIf(serverUrl === undefined)('T04/M03 over the whole exported invent
     }
     expect(without.toSorted()).toStrictEqual(Object.keys(AGENT_RECIPES).toSorted());
     expect(new Set(COMMAND_SURFACE.map((one) => one.name)).size).toBe(COMMAND_SURFACE.length);
-  }, 30_000);
+  }, 600_000);
 
   describe('a positive call, by a caller who may perform it', () => {
     // Timeout only (TEST-TIMEOUTS): task.assign and task.triage ran past the 5 s

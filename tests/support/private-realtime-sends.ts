@@ -30,6 +30,8 @@ const identifierTypes = new Set([tokenType('identifier'), tokenType('U&"identifi
 const stringTypes = new Set([tokenType("'text'"), tokenType("U&'text'")]);
 const commentTypes = new Set([tokenType('-- comment'), tokenType('/* comment */')]);
 const unicodeEscape = tokenType('uescape');
+const unicodeIdentifier = tokenType('U&"identifier"');
+const languageKeyword = tokenType('language');
 const dot = tokenType('.');
 const openParen = tokenType('(');
 const closeParen = tokenType(')');
@@ -113,8 +115,54 @@ function bodyTokens(body: string): ScanToken[] {
   }
 }
 
+function assertNoStoredSettings(value: string): void {
+  // Array input removes backslash escapes and accepts quoted elements. Check
+  // before lexing: an array or a dynamic fragment need not itself be SQL.
+  const normalised = value.toLowerCase().replaceAll(/[\\"]/gu, '');
+  if (normalised.includes('standard_conforming_strings')) {
+    throw new Error('Realtime guard forbids references to standard_conforming_strings');
+  }
+  if (
+    ['pg_db_role_setting', 'pg_settings', 'proconfig', 'setconfig'].some((name) =>
+      normalised.includes(name),
+    )
+  ) {
+    throw new Error('Realtime guard forbids direct setting storage references');
+  }
+}
+
+function assertSupportedEnvironment(tokens: readonly ScanToken[]): void {
+  for (let index = 0; index < tokens.length; index++) {
+    const token = tokens[index];
+    if (token === undefined) continue;
+    let name = token.text;
+    if (stringTypes.has(token.tokenType)) name = literalBody(tokens, index);
+    else if (token.tokenType === unicodeIdentifier || token.text.startsWith('"')) {
+      const reference = parseSync(`select ${text(tokens, index, afterEscape(tokens, index))}`);
+      const decoded = nodes(reference, 'String')[0]?.['sval'];
+      if (typeof decoded === 'string') name = decoded;
+    }
+    // Refuse even resets and explicit "on": a file cannot establish the
+    // string environment inherited by another migration or dynamic command.
+    assertNoStoredSettings(name);
+    if (token.tokenType !== languageKeyword) continue;
+    const declaration = text(tokens, index + 1, afterEscape(tokens, index + 1));
+    const tree = parseSync(`create function f() returns void language ${declaration} as ''`);
+    const language = nodes(tree, 'DefElem').find((option) => option['defname'] === 'language');
+    const value = nodes(language?.['arg'], 'String')[0]?.['sval'];
+    if (value !== 'sql' && value !== 'plpgsql') {
+      throw new Error(
+        'Unsupported executable language: Realtime guard allows only sql and plpgsql',
+      );
+    }
+  }
+}
+
 function inspect(input: readonly ScanToken[]): string[] {
   const tokens = input.filter((token) => !commentTypes.has(token.tokenType));
+  // LANGUAGE may follow AS. Reject an unsupported declaration before a body
+  // that cannot lex as SQL can be mistaken for an ordinary data literal.
+  assertSupportedEnvironment(tokens);
   const failures: string[] = [];
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index];
@@ -136,8 +184,13 @@ function inspect(input: readonly ScanToken[]): string[] {
  * Check migration calls, including SQL/PL/pgSQL bodies and literal dynamic SQL.
  * PostgreSQL decodes names and strings and decides the fourth argument's kind.
  * Unqualified send calls and SQL-like data literals are conservatively checked.
- * SQL assembled from
- * fragments or obtained at runtime remains a separate review responsibility.
+ * Migrations must retain default string rules: references to
+ * standard_conforming_strings and LANGUAGE other than sql/plpgsql throw,
+ * including in decoded literals. Direct setting stores (pg_db_role_setting,
+ * pg_settings, proconfig and setconfig) are refused, including reads and
+ * non-SQL string fragments. These conservative text checks ignore case,
+ * backslashes and double quotes. Computed names, OID-based access, hex-decoded
+ * SQL and SQL obtained at runtime remain a separate review responsibility.
  */
 export function nonPrivateRealtimeSends(sql: string): string[] {
   return inspect(scanSync(sql).tokens);

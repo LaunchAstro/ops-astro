@@ -10,7 +10,7 @@ import type { Delegation, TenantQuery } from '../../../core-records/src/index.ts
 import { endRun } from '../../../core-runtime/src/index.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
 import { isIdentifier } from './operands.ts';
-import { refused, refusedRetaining, type HandlerOutcome } from './outcome.ts';
+import { refused, refusedRetaining, type Refused } from './outcome.ts';
 import { refuseCommand } from './refusal.ts';
 
 const ENDED_FIXES: readonly string[] = [
@@ -28,7 +28,7 @@ export const RUN_END: {
     call: AgentCall,
     operands: NoOperands,
     delegation: Delegation,
-  ) => Promise<HandlerOutcome>;
+  ) => Promise<Refused>;
 } = {
   authority: 'record',
   subjectTask: 'lease',

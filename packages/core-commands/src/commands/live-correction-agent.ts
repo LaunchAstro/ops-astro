@@ -6,6 +6,8 @@
 // size cap. One check answers the request and its replay, so a stored receipt
 // goes back only to a delegation that could make that request now.
 
+import { serveDelegated } from './agent-last-check.ts';
+import type { AgentCall } from './agent-call.ts';
 import { ownersOwn, readPage } from '../../../core-custody/src/index.ts';
 import {
   checkAuthority,
@@ -17,7 +19,7 @@ import type { Delegation, TenantQuery } from '../../../core-records/src/index.ts
 import { readTaskSpine } from './context.ts';
 import { lockedClientOf } from './tasks-party.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
-import { isRefused, refused, type HandlerOutcome } from './outcome.ts';
+import { isRefused, refused, type HandlerOutcome, type JudgedLast } from './outcome.ts';
 import {
   requestOperands,
   storeRequest,
@@ -105,12 +107,12 @@ export async function requestAsAgent(
   agentActorId: string,
   sent: Readonly<Record<string, unknown>>,
   delegation: Delegation,
-): Promise<HandlerOutcome> {
+): Promise<JudgedLast> {
   const operands = await withinDelegation(tx, sent, delegation);
   if ('refusal' in operands) return refused(operands.refusal);
   const stored = await storeAsAgent(tx, agentActorId, operands, delegation);
   if (isRefused(stored)) return stored;
-  return { ...stored, lastCheck: async () => await ownWorkRefusal(tx, operands) };
+  return { ...stored, lastCheck: async () => await replayOwnWork(tx, sent, delegation) };
 }
 
 /**
@@ -186,14 +188,17 @@ export const CORRECTION_REQUEST: {
   readonly operands: typeof requestOperands;
   readonly serve: (
     tx: TenantQuery,
-    call: { readonly session: { readonly actorId: string } },
+    call: AgentCall,
     operands: Readonly<Record<string, unknown>>,
     delegation: Delegation,
-  ) => Promise<HandlerOutcome>;
+  ) => Promise<JudgedLast>;
 } = {
   authority: 'purpose',
   replay: 'correctionRequest',
   operands: requestOperands,
-  serve: async (tx, { session }, operands, delegation) =>
-    await requestAsAgent(tx, session.actorId, operands, delegation),
+  serve: serveDelegated(
+    async (tx, { session }, operands, delegation) =>
+      await requestAsAgent(tx, session.actorId, operands, delegation),
+    'purpose',
+  ),
 };

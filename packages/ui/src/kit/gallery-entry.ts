@@ -12,7 +12,7 @@ export interface GalleryState {
 
 export interface GalleryEntry {
   /** A catalogue id, or the ticket for a treatment the catalogue has no single id for. */
-  readonly id: `DS-PRIM-${number}` | `DS-COMP-${number}` | 'DOCK-D26' | 'MP-1-6';
+  readonly id: `DS-PRIM-${number}` | `DS-COMP-${number}` | 'DOCK-D26' | 'MP-1-6' | 'RICH-TEXT';
   readonly name: string;
   /** Whether the harness hovers and focuses it. */
   readonly interactive: boolean;

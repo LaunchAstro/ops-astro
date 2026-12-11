@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Independent-connection tag races: losing business-wide authority during the final audit wait rolls back a new name despite retained client scope; concurrent rename/create keeps one case-insensitive name; a late link cannot survive tag deletion."
+}

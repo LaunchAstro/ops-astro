@@ -125,10 +125,17 @@ export function SignIn(props: SignInProps): ReactElement {
         </h1>
         {props.ended === null ? null : (
           <div className="banner banner--warn" role="status" data-reason="session-ended">
-            <p className="banner__body">
-              Your session ended. The server answered <code>{props.ended.code}</code>. Any edit you
-              had not saved was not saved. Sign in again to go back to where you were.
-            </p>
+            {props.ended.idle === true ? (
+              <p className="banner__body">
+                You were signed out after no activity for 8 hours. Your unsaved task and brand voice
+                drafts are kept in this tab: sign in again as yourself to go back to them.
+              </p>
+            ) : (
+              <p className="banner__body">
+                Your session ended. The server answered <code>{props.ended.code}</code>. Any edit
+                you had not saved was not saved. Sign in again to go back to where you were.
+              </p>
+            )}
           </div>
         )}
         {props.ended === null && props.signedOut === true ? (

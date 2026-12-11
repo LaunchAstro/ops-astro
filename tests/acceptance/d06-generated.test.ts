@@ -63,8 +63,39 @@ const PART = suitePart(process.env['SUITE_PART']);
 const TOP_CELLS = TOP_LEVEL_CELLS.filter((_, i) => inPart(i, PART));
 const FIELD_CELLS = PAYLOAD_CELLS.filter((_, i) => inPart(i, PART));
 
+// Fixture setup plus one second per operation, so catalogue growth adds room
+// for its recipes too. Each recipe currently averages well under one second.
+const INVENTORY_TIMEOUT_MS =
+  60_000 + new Set(TOP_LEVEL_CELLS.map((cell) => cell.operation)).size * 1_000;
+
 if (serverUrl === undefined) {
   console.warn('acceptance/d06-generated: DATABASE_URL is unset, so nothing below ran.');
+}
+
+/** A valid body for one operation, as ada, on work of its own: nothing is shared between cells. */
+async function positive(name: CommandName, fixture: Harness): Promise<Record<string, unknown>> {
+  const operationId = randomUUID();
+  if (name === 'grant.revoke') {
+    const { world } = fixture;
+    const grantId = await world.db.app.withBusiness(world.alpha, async (tx) => {
+      return await grantTo(tx, world.noah as Parameters<typeof grantTo>[1], 'read');
+    });
+    return { operationId, grantId };
+  }
+  if (name === 'delegation.revoke') {
+    const { decided } = await fixture.approvedReservation();
+    const detail = decided.body['detail'] as Record<string, unknown>;
+    const picked = await fixture.asAgent('task.pickup', {
+      reservationId: String(detail['reservationId']),
+    });
+    expect(picked.code, 'the pickup a delegation revoke needs').toBe('ok');
+    const delegationId = (picked.body['detail'] as Record<string, unknown>)['delegationId'];
+    return { operationId, delegationId };
+  }
+  const prepared = await fixture.positiveBody(declarationFor(name));
+  if (!('body' in prepared)) throw new Error(`d06: ${name} has no recipe: ${prepared.exception}`);
+  // A read carries no attempt identity on the web surface, so it carries none anywhere.
+  return declarationFor(name).kind === 'read' ? prepared.body : { operationId, ...prepared.body };
 }
 
 // eslint-disable-next-line max-lines-per-function -- one fixture, and the cells that share it
@@ -74,6 +105,7 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
   let durable: () => Promise<Durable>;
   let signInIfDue: (() => Promise<boolean>) | undefined;
   const tally = new Tally();
+  let inventoryWork: Promise<void> | undefined;
 
   beforeAll(async () => {
     harness = await createHarness('d06g', { keepStatements: STATEMENTS_KEPT });
@@ -92,35 +124,12 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
   });
 
   afterAll(async () => {
+    // A timed-out test still owns its asynchronous work. Let its private
+    // fixture close before the worker exits; the test reports its failure.
+    await inventoryWork?.catch(() => {});
     tally.print('person surfaces');
     await harness?.close();
-  });
-
-  /** A valid body for one operation, as ada, on work of its own: nothing is shared between cells. */
-  async function positive(name: CommandName): Promise<Record<string, unknown>> {
-    const operationId = randomUUID();
-    if (name === 'grant.revoke') {
-      const { world } = harness;
-      const grantId = await world.db.app.withBusiness(world.alpha, async (tx) => {
-        return await grantTo(tx, world.noah as Parameters<typeof grantTo>[1], 'read');
-      });
-      return { operationId, grantId };
-    }
-    if (name === 'delegation.revoke') {
-      const { decided } = await harness.approvedReservation();
-      const detail = decided.body['detail'] as Record<string, unknown>;
-      const picked = await harness.asAgent('task.pickup', {
-        reservationId: String(detail['reservationId']),
-      });
-      expect(picked.code, 'the pickup a delegation revoke needs').toBe('ok');
-      const delegationId = (picked.body['detail'] as Record<string, unknown>)['delegationId'];
-      return { operationId, delegationId };
-    }
-    const prepared = await harness.positiveBody(declarationFor(name));
-    if (!('body' in prepared)) throw new Error(`d06: ${name} has no recipe: ${prepared.exception}`);
-    // A read carries no attempt identity on the web surface, so it carries none anywhere.
-    return declarationFor(name).kind === 'read' ? prepared.body : { operationId, ...prepared.body };
-  }
+  }, INVENTORY_TIMEOUT_MS + 120_000);
 
   /** The cell, whichever list it came from. `inject` puts the field where the list says. */
   async function runCell(
@@ -131,14 +140,15 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
     const value = probeValue(cell.key);
 
     // First, a valid request succeeds, so a refusal below is not a refusal of everything.
-    const control = await send(cell.surface, cell.operation, await positive(cell.operation));
+    const valid = await positive(cell.operation, harness);
+    const control = await send(cell.surface, cell.operation, valid);
     expect(control.code, `positive control for ${cell.operation}`).toBe('ok');
     tally.control(cell.operation, cell.surface);
 
     // The injected request is prepared the same way, on work of its own (a
     // fresh reservation, a fresh lease), so nothing but the field stands
     // between it and a success, and the clean retry below reaches that work.
-    const body = await positive(cell.operation);
+    const body = await positive(cell.operation, harness);
     const before = await durable();
     const answer = await send(cell.surface, cell.operation, inject(body, value));
     // Counted on the answer, so a cell that goes red is still a cell that ran.
@@ -172,21 +182,11 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
     tally.retry(cell.operation, cell.surface);
   }
 
-  if (PART.index === 1) {
-    it('reads the installed field metadata the payload cells are generated from', async () => {
-      const { world } = harness;
-      const rows = await world.db.admin.execute<{ readonly key: string }>(
-        `select fd.key from public.field_defs fd
-         join public.record_types rt on rt.business_id = fd.business_id and rt.id = fd.record_type_id
-        where fd.business_id = $1 and rt.key = 'task' and fd.write_mode = 'system'
-        order by 1`,
-        [world.alpha],
-      );
-      expect(rows.map((row) => row.key)).toStrictEqual(SYSTEM_PAYLOAD_FIELDS);
-      expect(SYSTEM_OWNED_FIELDS.length).toBeGreaterThan(0);
-    });
-
-    it('lists exactly the operations whose positive body carries record fields', async () => {
+  async function inventory(): Promise<void> {
+    const before = await durable();
+    const fixture = await createHarness('d06_inventory', { keepStatements: STATEMENTS_KEPT });
+    try {
+      await roomToApprove(fixture);
       const carrying: CommandName[] = [];
       for (const cell of TOP_LEVEL_CELLS) {
         if (cell.key !== SYSTEM_OWNED_FIELDS[0] || cell.surface !== 'api') continue;
@@ -202,14 +202,44 @@ describe.skipIf(serverUrl === undefined)('D06: every operation, field and surfac
         ];
         if (own.includes(cell.operation)) continue;
         // eslint-disable-next-line no-await-in-loop -- one recipe at a time, as a person would
-        const body = await positive(cell.operation);
+        const body = await positive(cell.operation, fixture);
         const fields = body['fields'];
         if (typeof fields === 'object' && fields !== null && !Array.isArray(fields)) {
           carrying.push(cell.operation);
         }
       }
       expect(carrying.toSorted()).toStrictEqual([...FIELDS_PAYLOAD_OPERATIONS]);
-    }, 60_000);
+      expect(
+        await durable(),
+        'inventory recipes leave the refusal fixture unchanged',
+      ).toStrictEqual(before);
+    } finally {
+      await fixture.close();
+    }
+  }
+
+  if (PART.index === 1) {
+    it('reads the installed field metadata the payload cells are generated from', async () => {
+      const { world } = harness;
+      const rows = await world.db.admin.execute<{ readonly key: string }>(
+        `select fd.key from public.field_defs fd
+         join public.record_types rt on rt.business_id = fd.business_id and rt.id = fd.record_type_id
+        where fd.business_id = $1 and rt.key = 'task' and fd.write_mode = 'system'
+        order by 1`,
+        [world.alpha],
+      );
+      expect(rows.map((row) => row.key)).toStrictEqual(SYSTEM_PAYLOAD_FIELDS);
+      expect(SYSTEM_OWNED_FIELDS.length).toBeGreaterThan(0);
+    });
+
+    it(
+      'lists exactly the operations whose positive body carries record fields',
+      async () => {
+        inventoryWork = inventory();
+        await inventoryWork;
+      },
+      INVENTORY_TIMEOUT_MS,
+    );
   }
 
   it.each(TOP_CELLS)(

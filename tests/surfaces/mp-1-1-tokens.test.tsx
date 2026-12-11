@@ -268,7 +268,7 @@ describe('MP-1-1 on the width-and-theme harness (MP-1-7)', () => {
       const shots = await captureBuiltPages({ ...at, widths, themes, out });
       // The report reads each picture file the browser wrote: a PNG as wide as its width.
       const all = report({ ...at.packet, widths }, builtPages(), shots);
-      expect(all.failed).toBe(0);
+      expect(all.failed, all.lines.join('\n')).toBe(0);
       // Each dark picture is drawn in dark: it differs from its light one.
       const file = (page: string, width: number, theme: string): Buffer =>
         readFileSync(join(out, `${page}@${width}-${theme}.page.png`));
@@ -282,5 +282,7 @@ describe('MP-1-1 on the width-and-theme harness (MP-1-7)', () => {
           expect(same.pass, `${name} dark draws the same as light`).toBe(false);
         }
     });
-  }, 600_000);
+    // TEST-TIMEOUTS: this capture took 599 s alone on the M5 and exhausted
+    // 600 s under load. Keep every page/width/theme, with twice that budget.
+  }, 1_200_000);
 });

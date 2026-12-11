@@ -85,6 +85,14 @@ describe('a refused attempt keeps only field names for client-data and invitatio
     expect(row).toStrictEqual({ keys: ['actorId', 'createdAt'] });
   });
 
+  it.each(['client_tag.rename', 'client_tag.delete'] as const)(
+    '%s keeps no caller-supplied tag name in a refused audit row',
+    async (name) => {
+      const canary = `client-tag-${randomUUID()}`;
+      expect(await refusedRow(name, { name: canary })).toStrictEqual({ keys: ['name'] });
+    },
+  );
+
   it.each(OTHER)('%s keeps the field names with their values', async (name) => {
     const attempted = spoof(`canary-${randomUUID()}`);
     expect(await refusedRow(name, attempted)).toStrictEqual(attempted);

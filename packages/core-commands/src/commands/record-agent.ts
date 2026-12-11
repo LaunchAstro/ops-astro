@@ -13,8 +13,9 @@
 
 import type { Delegation, TenantQuery } from '../../../core-records/src/index.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
+import { serveDelegated } from './agent-last-check.ts';
 import { recordIdOperand } from './agent-operands.ts';
-import { refused, type HandlerOutcome, type Refused } from './outcome.ts';
+import { refused, type JudgedLast, type Refused } from './outcome.ts';
 import { refuseNotFound } from './refusal.ts';
 import { updateRecordAs } from './record-update.ts';
 import { changeContactAsAgent } from './contact-agent.ts';
@@ -31,7 +32,7 @@ export const RECORD_UPDATE: {
     operands: NoOperands,
     delegation: Delegation,
     recordId: string | undefined,
-  ) => Promise<HandlerOutcome>;
+  ) => Promise<JudgedLast>;
 } = {
   authority: 'record',
   // #2644: checked on `clientRecordId` when the body names one (a contact's card), else `recordId`.
@@ -39,7 +40,7 @@ export const RECORD_UPDATE: {
   replay: 'reauthorise',
   operands: recordIdOperand(() => refuseNotFound(['recordId'])),
   // The record the delegation was checked on is the record written: never the body read again.
-  serve: async (tx, call, _operands, _delegation, recordId) => {
+  serve: serveDelegated(async (tx, call, _operands, _delegation, recordId) => {
     const { session, request } = call;
     if (recordId === undefined) return refused(refuseNotFound(['recordId']));
     if (request['clientRecordId'] !== undefined) {
@@ -52,5 +53,5 @@ export const RECORD_UPDATE: {
       fields: request['fields'],
     };
     return await updateRecordAs(tx, session.actorId, asked, true);
-  },
+  }),
 };

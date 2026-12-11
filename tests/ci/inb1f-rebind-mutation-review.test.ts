@@ -9,7 +9,7 @@ import { unpackHead } from '../support/head-archive.ts';
 const ROOT = resolve(import.meta.dirname, '../..');
 const CASE = 'a remapped login stops hearing the previous person';
 
-function runMutated(path: string, before: string, after: string) {
+function runMutated(path: string, before: string, after: string, passed = 1) {
   const snapshot = unpackHead(ROOT, 'ops-astro-rebind-mutation-');
   try {
     const file = join(snapshot, path);
@@ -20,7 +20,7 @@ function runMutated(path: string, before: string, after: string) {
       join(snapshot, 'node_modules/vitest/vitest.mjs'), 'run',
       'tests/api/inb1f-live-board.test.ts', '-t', CASE, '--fileParallelism=false',
     ], { cwd: snapshot, env: process.env, encoding: 'utf8', timeout: 30_000 });
-    expect(run.stdout + run.stderr).toContain('1 passed');
+    expect(run.stdout + run.stderr).toContain(`${String(passed)} passed`);
     return run.status;
   } finally {
     rmSync(snapshot, { recursive: true, force: true });
@@ -50,5 +50,16 @@ it.skipIf(databaseUrlFromEnvironment() === undefined)(
         '    const tasks = await mayReach(door, context, businessId, personId);\n' +
         '    const inbox = await mayShowInbox(door, context, businessId, (first ??= personId));');
     expect(result).not.toBe(0);
+  }, 40_000,
+);
+
+it.skipIf(databaseUrlFromEnvironment() === undefined)(
+  'the remapped-board cases distinguish delayed resyncs from later changes',
+  () => {
+    const result = runMutated('apps/api/live-board.ts',
+      "if (!stream.aborted) await stream.writeSSE({ event, data: '' });",
+      "await new Promise((resolve) => setTimeout(resolve, 800));\n" +
+        "  if (!stream.aborted) await stream.writeSSE({ event, data: '' });", 2);
+    expect(result).toBe(0);
   }, 40_000,
 );

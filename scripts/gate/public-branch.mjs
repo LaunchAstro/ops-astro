@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { HistoryGitBoundError } from './public-history-git.mjs';
 
 function publicReceipts(path, hex) {
   let stat;
@@ -54,7 +55,8 @@ export function branchHistorySelection(git, tip, branch) {
     const selection = [tip, '--not', ...bases];
     git(['rev-list', ...selection]);
     return { selection, seen };
-  } catch {
+  } catch (error) {
+    if (error instanceof HistoryGitBoundError) throw error;
     console.log('public-content: branch state could not be read; scanning full history');
     return { selection: [tip], seen: new Set() };
   }

@@ -23,6 +23,7 @@ import { MARKS } from './gallery-marks.tsx';
 import { CHARTS } from './gallery-charts.tsx';
 import { CONTROLS } from './gallery-controls.tsx';
 import { TREATMENTS } from './gallery-treatments.tsx';
+import { RICH_TEXT_GALLERY } from './gallery-rich-text.tsx';
 
 export type { GalleryEntry, GalleryState } from './gallery-entry.ts';
 
@@ -33,6 +34,7 @@ export const GALLERY: readonly GalleryEntry[] = [
   ...FEEDBACK,
   ...CHARTS,
   ...TREATMENTS,
+  ...RICH_TEXT_GALLERY,
 ];
 
 /** The gallery page. */

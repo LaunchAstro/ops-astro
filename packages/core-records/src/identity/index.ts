@@ -38,6 +38,7 @@ export {
   madeByVerifier,
   NO_ASSURANCE,
   SESSION_ABSOLUTE_SECONDS,
+  SESSION_IDLE_SECONDS,
   SIGN_IN_CLOCK_SKEW_SECONDS,
   verifiedSubject,
   type Assurance,
@@ -78,3 +79,21 @@ export {
   type SessionEndReason,
 } from './sessions.ts';
 export { holdEnding, holdSubjectEnding, sessionKey, subjectKey } from './ending-keys.ts';
+export {
+  adopt,
+  digestOf,
+  endRenewal,
+  forgetRenewal,
+  holdRenewal,
+  keepVerified,
+  recordInput,
+  rotate,
+  type Renewal,
+} from './renewals.ts';
+export { endedIdle, idleEnded } from './renewal-endings.ts';
+export {
+  createRenewalSealer,
+  renewalKeyFrom,
+  type RenewalSealer,
+  type SealedField,
+} from './renewal-sealing.ts';

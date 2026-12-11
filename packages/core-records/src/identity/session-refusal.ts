@@ -15,8 +15,12 @@ export type SessionRefusal = 'AUTH_SESSION_EXPIRED' | 'AUTH_SECOND_FACTOR_REQUIR
  * `ops.session_refusal` for a verified token (20261013044500): ended, as
  * `sessionEnded` reads it, or stopped at the password for a login with a
  * verified factor when `factorAsked`. The 12 hours are the verifier's, judged
- * before the database. A session refused while a reset is open is ended for
- * good, as `sessionEnded` records it.
+ * before the database, except for a token from a renewable cookie
+ * (`renewable`), whose age the rule judges (20261210192107): the idle limit
+ * once the page adopted its session for renewal, with no fixed end, the 12
+ * hours otherwise. A
+ * session refused while a reset is open is ended for good, as `sessionEnded`
+ * records it.
  */
 export async function sessionRefusal(
   tx: TenantQuery,
@@ -33,7 +37,7 @@ export async function sessionRefusal(
     readonly open: boolean | null;
   }>(
     `select refusal, refusal is not distinct from 'AUTH_SESSION_EXPIRED' as ended, open
-       from (select ops.session_refusal($1, $2::uuid, $3, $4, $5, false) as refusal,
+       from (select ops.session_refusal($1, $2::uuid, $3, $4, $5, $7) as refusal,
                     $2::uuid is not null
                       and (select open from ops.session_ended($2::uuid, $1, $3, $6)) as open) s`,
     [
@@ -43,6 +47,7 @@ export async function sessionRefusal(
       !short,
       factorAsked,
       SIGN_IN_CLOCK_SKEW_SECONDS,
+      presented.renewable === true,
     ],
   );
   if (row?.open === true) await tx.query(END_PROVIDER_SESSIONS, [[presented.sessionId]]);

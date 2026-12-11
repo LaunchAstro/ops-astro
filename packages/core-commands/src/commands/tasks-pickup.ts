@@ -19,8 +19,11 @@ import {
   refused,
   refusedRetaining,
   type HandlerOutcome,
+  type JudgedLast,
   type Refused,
 } from './outcome.ts';
+import { judged } from './agent-last-check.ts';
+import { pickupStanding } from './pickup-receipt.ts';
 import { handbackShapeFor } from './pickup-handback-shape.ts';
 import { readLeaseSeconds } from './tasks-lease.ts';
 import {
@@ -40,21 +43,12 @@ export interface PickupFields {
 }
 
 /**
- * The agent's own identity picks the reservation up, and the authority it will
- * carry is **not** its own.
- *
- * `authorisedByPersonId` is read from the approving decision rather than taken
- * from the payload, which is the load-bearing part. The delegation's ceiling
- * is the live grants of the person who approved the work — `checkDelegatedAuthority`
- * asks `effectiveGrants` what that person holds on every call — so a body that
- * could name the authorising person would be a body that could name whose
- * authority the agent borrows. There is no field for it here for the same
- * reason there is no field for `actorId`.
- *
- * A pickup sent under a delegation `credential` also answers to it, last
- * (`delegationReaches`): the worker claims only on the task its own
- * delegation names, and a revocation committed before the claim is judged
- * refuses it (ROUTE1905, S2113-1).
+ * The agent claims on its own identity and borrows the approving person's authority.
+ * `authorisedByPersonId` comes from the decision, never the payload. Every call asks
+ * that person's current grants through `checkDelegatedAuthority` and `effectiveGrants`.
+ * The final check asks the new delegation, grants and receipt binding after identity waits.
+ * A pickup under a presented credential also answers to its reach on this task, last
+ * (`delegationReaches`, ROUTE1905, S2113-1).
  */
 export async function pickupReservation(
   tx: TenantQuery,
@@ -62,12 +56,9 @@ export async function pickupReservation(
   agentActorId: string,
   fields: PickupFields,
   credential?: string,
-): Promise<HandlerOutcome> {
-  // An agent's pickup mints a credential, and the credential is derived under
-  // the deployment's delegation key. Without one there is no credential this
-  // deployment could give back after a lost response, so nothing is claimed.
-  // The same answer as a decision with no signing key: not about the caller,
-  // and retrying will not change it.
+): Promise<JudgedLast> {
+  // Without a delegation key no credential can be recovered after a lost response,
+  // so nothing is claimed. Retrying cannot repair deployment configuration.
   const keys = delegationCredentialKeys();
   if (!keys.ok) {
     return refused(
@@ -88,12 +79,22 @@ export async function pickupReservation(
       ? undefined
       : await launchDelegationOf(tx, agentActorId, credential);
   const claimed = await claim(tx, collection, fields, agentClaimant(agentActorId, launch));
-  if (credential === undefined || credential === '' || 'refusal' in claimed) return claimed;
-  const taskId = claimed.recordId;
-  return {
-    ...claimed,
-    lastCheck: async () => await delegationReaches(tx, agentActorId, credential, taskId),
+  if ('refusal' in claimed) return claimed;
+  const lastCheck = async () => {
+    const standing = await pickupStanding(
+      tx,
+      {
+        session: { actorId: agentActorId },
+        declaration: { collection, action: 'write' },
+      },
+      { command: 'task.pickup', ...claimed },
+    );
+    if ('refusal' in standing) return standing.refusal;
+    return credential === undefined || credential === ''
+      ? undefined
+      : await delegationReaches(tx, agentActorId, credential, claimed.recordId);
   };
+  return judged(claimed, lastCheck);
 }
 
 /**

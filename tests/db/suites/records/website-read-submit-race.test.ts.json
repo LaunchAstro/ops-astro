@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Two distinct database backends hold a real website answers reply while the final required answer and submission commit. The older read omits the late submission; the next read has ready progress and the committed answer snapshot."
+}

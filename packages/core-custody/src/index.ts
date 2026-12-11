@@ -41,6 +41,7 @@ export {
 export { routeTemplate, siteCustody, siteDestination } from './site-custody.ts';
 export { onThisMachine, startLoopbackMockCustody } from './email-mock-custody.ts';
 export { custodySenderSource, type DomainRead } from './email-sender-custody.ts';
+export { holdsWork } from './broker-holds.ts';
 export { stopAtBudget, stopWords, type BudgetStopped } from './broker-wait.ts';
 export { recordStop, retireAttempt, type StoppedAs } from './broker-stop.ts';
 export { giveBack, giveBackReleased } from './broker-give-back.ts';

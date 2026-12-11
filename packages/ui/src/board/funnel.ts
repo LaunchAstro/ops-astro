@@ -5,8 +5,9 @@
 // The funnel lists every filter the board offers, ranked by how many of the
 // handed rows each holds, so a count never includes a row the viewer may not
 // read. "Find a filter…" narrows those controls at word starts (R46) and
-// never touches the rows. Five show, then Show all. The badge counts the
-// filters on that no chip on the bar shows. The chip row fits by a ladder of
+// never touches the rows. Selected filters show first, at least five in all,
+// then Show all. The badge counts the filters on that no chip on the bar
+// shows. The chip row fits by a ladder of
 // ever shorter labels, and the freshness stamp says how long ago the newest
 // record in scope changed. It is a stamp, not a control: the board stays
 // live (C4), so there is nothing to sync.
@@ -14,7 +15,7 @@
 import { startsAWord } from './filters.ts';
 import type { Facet, Filters, Preset } from './types.ts';
 
-/** How many filters the menu shows before Show all. */
+/** The minimum number of matching filters shown before Show all. */
 export const FUNNEL_FIRST = 5;
 
 /** The chip row's ladder: full words, capped widths in pixels, then icons. */
@@ -31,7 +32,7 @@ export interface RankedFacet {
 }
 
 export interface FunnelMenu {
-  /** Kinds in the order of their best-ranked filter; filters in rank order. */
+  /** Kinds in menu order; selected filters first, then row-count order within each. */
   readonly groups: readonly { readonly kind: string; readonly facets: readonly RankedFacet[] }[];
   /** How many filters the groups hold. */
   readonly shown: number;
@@ -59,15 +60,19 @@ export function rankFacets<Row>(
     .map((one) => one.ranked);
 }
 
-/** The menu for a query: narrowed at word starts, five or all, grouped by kind. */
+/** The menu for a query: selected first, at least five or all, grouped by kind. */
 export function funnelMenu(
   ranked: readonly RankedFacet[],
   query: string,
   showAll: boolean,
+  ids: readonly string[] = [],
 ): FunnelMenu {
   const q = query.trim();
   const matched = q === '' ? ranked : ranked.filter((one) => startsAWord(one.label, q));
-  const shown = showAll ? matched : matched.slice(0, FUNNEL_FIRST);
+  const on = new Set(ids);
+  const selected = matched.filter((one) => on.has(one.id));
+  const ordered = [...selected, ...matched.filter((one) => !on.has(one.id))];
+  const shown = showAll ? ordered : ordered.slice(0, Math.max(FUNNEL_FIRST, selected.length));
   const groups = new Map<string, RankedFacet[]>();
   for (const one of shown) {
     const group = groups.get(one.kind);

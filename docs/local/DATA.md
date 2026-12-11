@@ -741,8 +741,8 @@ and `task.read` answers it `sharedTask` rather than the task
 
 ## The seed
 
-`scripts/local-seed.mjs` creates businesses `alpha` and `bravo`, the five
-identities the slice contract names, their `logins` on provider `supabase`,
+`scripts/local-seed.mjs` creates businesses `alpha` and `bravo`, the
+synthetic identities listed in [Signing in](README.md#signing-in), their `logins` on provider `supabase`,
 memberships and grants. It also installs each business's task spine and
 business settings, enrols one agent login per business with a budget cap
 (recorded in `.local/synthetic-agents.json`), and creates `.local/gate.env` and
@@ -951,7 +951,13 @@ the type's row. A client carries a tag by a `record_links` row of link type
 `tag` from the client's record to the tag's; removing it deletes that row. A
 business gets the type with its first client tag (`addClientTagNamed`), so
 there is no migration. Client tags are not task tags: the task tag list is the
-`tags` table (0081), and neither is read for the other.
+`tags` table (0081), and neither is read for the other. Rename retains the
+record id and increments its revision. Delete removes all assignments and
+sets the trash timestamp, deleting actor and batch id together, also incrementing
+the revision. Name creation and management
+share the type row lock. Link and unlink hold the live tag row `FOR SHARE`;
+delete holds it `FOR UPDATE`, so a late link rechecks `deleted_at` after waiting.
+Management locks type then tag, never clients; assignments lock client first.
 
 #2643 (20261208234500) adds a record's external identifiers.
 `record_external_ids` keeps an outside system's id for a record, source

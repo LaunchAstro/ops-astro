@@ -14,7 +14,7 @@
 
 import { isRefusal, isUnavailable, type OperationsClient } from '../operations/client.ts';
 import { describeRefusal } from '../records/submit.ts';
-import { endCookie, tradeForCookie, type ApiRoute } from './sign-in.ts';
+import { endCookie, tradeForCookie, type ApiRoute, type RenewAsk } from './sign-in.ts';
 
 export type StepUpResult =
   | { readonly ok: true; readonly sessionId: string }
@@ -27,10 +27,12 @@ export interface StepUpRequest {
   readonly route: ApiRoute;
   /** The sign-in's id now, whose cookie goes once the tab holds the new one. */
   readonly from: string | undefined;
+  /** A renewable session's business: the trade asks to renew again, adopting the new token. */
+  readonly renew?: RenewAsk;
   /** False once the session that asked has ended or been replaced. */
   readonly current: () => boolean;
-  /** The tab moves to the new sign-in. Called once, only on a successful trade. */
-  readonly adopt: (sessionId: string) => void;
+  /** The tab moves to the new sign-in (renewable or not). Called once, only on a successful trade. */
+  readonly adopt: (sessionId: string, renewable: boolean) => void;
 }
 
 const ENDED = 'This sign-in ended before the code was checked. Sign in again.';
@@ -44,7 +46,7 @@ export async function stepUpSession(request: StepUpRequest): Promise<StepUpResul
     return { ok: false, because: 'The code was accepted and no sign-in came back. Try again.' };
   }
   if (!request.current()) return { ok: false, because: ENDED };
-  const traded = await tradeForCookie(request.route, token);
+  const traded = await tradeForCookie(request.route, token, request.renew);
   if (!traded.ok) return traded;
   const { sessionId } = traded;
   if (sessionId === undefined) return { ok: false, because: 'The API named no new sign-in.' };
@@ -53,7 +55,7 @@ export async function stepUpSession(request: StepUpRequest): Promise<StepUpResul
     return { ok: false, because: ENDED };
   }
   // Moved first, so no call the tab makes from here names the cookie being cleared.
-  request.adopt(sessionId);
+  request.adopt(sessionId, traded.renewable === true);
   if (request.from !== undefined && request.from !== sessionId) {
     await endCookie(request.route, request.from);
   }

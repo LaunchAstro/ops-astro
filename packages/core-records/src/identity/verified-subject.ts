@@ -20,14 +20,24 @@ export interface Assurance {
 export const NO_ASSURANCE: Assurance = { level: 'aal1', signedInAt: null, factorAt: null };
 
 /**
- * A session's absolute limit (C58, the owner's ruling of 28 September 2026):
- * 12 hours from the first sign-in, set here and nowhere else. There is no idle
- * limit: a session left alone for hours inside the 12 is still a session.
+ * The absolute limit of a session that does not renew (C58, the owner's ruling
+ * of 28 September 2026): 12 hours from the first sign-in, set here and nowhere
+ * else, with no idle limit. Every bearer (the command line, the operator, the
+ * worker) and every cookie the page did not ask to renew is judged by it.
  * Measured from `Assurance.signedInAt` (the provider's first-factor time,
  * which a refresh carries unchanged), never from a token's `iat`, which every
- * refresh moves.
+ * refresh moves. `migrations/20261210192107_session_renewals.sql` carries it
+ * as 43200.
  */
 export const SESSION_ABSOLUTE_SECONDS: number = 12 * 60 * 60;
+
+/**
+ * The idle limit of a browser session that renews while it is used (
+ * the owner's ruling of 10 December 2026): 8 hours from the latest input the
+ * page reported. Reads and polls are not input. The migration carries it as
+ * 28800.
+ */
+export const SESSION_IDLE_SECONDS: number = 8 * 60 * 60;
 
 /**
  * How far ahead of this server's clock a first sign-in time may be and still
@@ -47,6 +57,13 @@ export interface VerifiedSubject {
    * ends every token it has minted and will mint.
    */
   readonly sessionId?: string;
+  /**
+   * The token came from a renewable cookie: its age is the session
+   * rule's to judge, by the session's idle limit when the page adopted it for
+   * renewal and by `SESSION_ABSOLUTE_SECONDS` otherwise. Absent, the verifier
+   * judged the 12 hours itself.
+   */
+  readonly renewable?: true;
 }
 
 /**

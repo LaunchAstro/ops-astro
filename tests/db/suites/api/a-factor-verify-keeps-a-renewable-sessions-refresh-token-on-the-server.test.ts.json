@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "a factor verify on a renewing session keeps the provider's new refresh token on the server and its token pending for the trade, through a renewal meanwhile and past the 12 hours; the token it replaced gets no cookie and ends nothing"
+}

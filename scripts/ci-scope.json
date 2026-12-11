@@ -28,6 +28,7 @@
     "tests/worker/the-model-agent-admits-only-the-pinned-plan-request.test.ts",
     "tests/docs/c82-design-system-copy.test.ts",
     "tests/reads/repository-catalogue-and-migration-counts.test.ts",
+    "tests/reads/catalogue-inventory-guards.test.ts",
     "tests/ci/structural-checks.test.ts",
     "tests/ci/pin-and-count-tests-run-on-every-pull-request.test.ts",
     "tests/db/named-suite-manifest.test.ts",

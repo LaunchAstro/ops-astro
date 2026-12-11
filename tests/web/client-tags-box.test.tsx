@@ -27,9 +27,9 @@ const RETAIL = '00000000-0000-4000-8000-0000000007a3';
 const INPUT = '#client-tag-input';
 
 const BUSINESS = [
-  { recordId: DENTAL, name: 'Dental' },
-  { recordId: NONPROFIT, name: 'Nonprofit' },
-  { recordId: RETAIL, name: 'Retail' },
+  { recordId: DENTAL, name: 'Dental', revision: 1 },
+  { recordId: NONPROFIT, name: 'Nonprofit', revision: 1 },
+  { recordId: RETAIL, name: 'Retail', revision: 1 },
 ];
 const CARRIED = [{ recordId: DENTAL, name: 'Dental' }];
 
@@ -39,14 +39,15 @@ interface Sent {
 }
 
 /** A server answering the business's client tags, recording every other call by its path. */
-function serving(refuse = false) {
+function serving(refuse = false, canManage = true) {
   const sent: Sent[] = [];
   const asked: string[] = [];
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const where = String(url);
     const to = where.slice(where.search(/\/[a-z_]+\/[a-z_]+$/u));
     asked.push(to);
-    if (to === '/client_tag/list') return Promise.resolve(json({ ok: true, tags: BUSINESS }));
+    if (to === '/client_tag/list')
+      return Promise.resolve(json({ ok: true, tags: BUSINESS, canManage }));
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Sent['body'];
     sent.push({ to, body });
     if (refuse) {
@@ -68,8 +69,14 @@ function serving(refuse = false) {
   return { client, sent, asked };
 }
 
-async function shown(options: { readonly archived?: boolean; readonly refuse?: boolean } = {}) {
-  const server = serving(options.refuse);
+async function shown(
+  options: {
+    readonly archived?: boolean;
+    readonly refuse?: boolean;
+    readonly canManage?: boolean;
+  } = {},
+) {
+  const server = serving(options.refuse, options.canManage);
   const changes = { count: 0 };
   const view = await mount(
     <ClientTags
@@ -83,7 +90,7 @@ async function shown(options: { readonly archived?: boolean; readonly refuse?: b
   return { ...server, view, changes };
 }
 
-async function focused(options: { readonly refuse?: boolean } = {}) {
+async function focused(options: { readonly refuse?: boolean; readonly canManage?: boolean } = {}) {
   const shownView = await shown(options);
   const input = shownView.view.host.querySelector<HTMLInputElement>(INPUT);
   if (input === null) throw new Error('no tag box');
@@ -174,6 +181,39 @@ describe("a client's tags box", () => {
     await tick();
     expect(view.find('[role="alert"]')?.textContent).toContain('no agent edits');
     expect(changes.count).toBe(0);
+  });
+
+  it('a scoped picker can choose existing tags but is offered no new name or management controls', async () => {
+    const { view, sent } = await focused({ canManage: false });
+    await typeInto(view, INPUT, 'New industry');
+    expect(rowsOf(view)).toEqual([]);
+    await press(view, INPUT, 'Enter');
+    expect(sent).toEqual([]);
+    expect(view.find('[data-manage-client-tags]')).toBeNull();
+    await typeInto(view, INPUT, 'retail');
+    await press(view, INPUT, 'Enter');
+    expect(writes(sent)).toEqual([['/record/link', { recordId: CLIENT, tagRecordId: RETAIL }]]);
+  });
+
+  it('a manager can rename and delete a business tag using its current revision', async () => {
+    const { view, sent } = await focused();
+    await view.click('[data-manage-client-tags]');
+    await typeInto(view, `[data-tag-name="${DENTAL}"]`, 'Dental care');
+    await view.click(`[data-tag-rename="${DENTAL}"]`);
+    await tick();
+    expect(writes(sent)[0]).toEqual([
+      '/client_tag/rename',
+      { tagRecordId: DENTAL, name: 'Dental care', expectedRevision: 1 },
+    ]);
+    await view.click(`[data-tag-delete="${RETAIL}"]`);
+    expect(writes(sent)).toHaveLength(1);
+    expect(view.text()).toContain('every client');
+    await view.click('[data-confirm-tag-delete]');
+    await tick();
+    expect(writes(sent)[1]).toEqual([
+      '/client_tag/delete',
+      { tagRecordId: RETAIL, expectedRevision: 1 },
+    ]);
   });
 
   it("an archived client's tags read and offer no control", async () => {

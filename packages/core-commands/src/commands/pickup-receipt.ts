@@ -110,7 +110,13 @@ export async function pickupReceiptBinding(
  */
 export async function pickupStanding(
   tx: TenantQuery,
-  { session, declaration }: AgentCall,
+  {
+    session,
+    declaration,
+  }: {
+    readonly session: Pick<AgentCall['session'], 'actorId'>;
+    readonly declaration: Pick<AgentCall['declaration'], 'collection' | 'action'>;
+  },
   stored: CommandHandle,
 ): Promise<
   | { readonly refusal: CommandRefusal }

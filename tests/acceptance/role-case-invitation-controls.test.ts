@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/* eslint-disable no-await-in-loop -- D06 cells commit their control before their refusal and clean retry */
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHarness, type Harness } from './role-case-harness.ts';
@@ -22,14 +21,15 @@ describe.skipIf(serverUrl === undefined)('C39-T invitation recipes in the D06 ma
     await harness?.close();
   });
 
-  it('invitation recipes support every generated D06 positive control', async () => {
-    const send = surfacesOf(harness);
-    const positive = async () => {
-      const prepared = await harness.positiveBody(declarationFor('invitation.create'));
-      if ('exception' in prepared) throw new Error(prepared.exception);
-      return { ...prepared.body, operationId: randomUUID() };
-    };
-    for (const cell of TOP_LEVEL_CELLS.filter((one) => one.operation === 'invitation.create')) {
+  it.each(TOP_LEVEL_CELLS.filter((cell) => cell.operation === 'invitation.create'))(
+    'invitation recipe supports the $surface positive control for $key',
+    async (cell) => {
+      const send = surfacesOf(harness);
+      const positive = async () => {
+        const prepared = await harness.positiveBody(declarationFor('invitation.create'));
+        if ('exception' in prepared) throw new Error(prepared.exception);
+        return { ...prepared.body, operationId: randomUUID() };
+      };
       const control = await send(cell.surface, cell.operation, await positive());
       expect(control.code, `${cell.key} on ${cell.surface}: positive control`).toBe('ok');
       const body = await positive();
@@ -43,6 +43,9 @@ describe.skipIf(serverUrl === undefined)('C39-T invitation recipes in the D06 ma
         operationId: randomUUID(),
       });
       expect(clean.code, `${cell.key} on ${cell.surface}: clean retry`).toBe('ok');
-    }
-  });
+    },
+    // Each generated cell gets its own budget; growing the matrix cannot
+    // make unrelated controls share one test's clock.
+    60_000,
+  );
 });

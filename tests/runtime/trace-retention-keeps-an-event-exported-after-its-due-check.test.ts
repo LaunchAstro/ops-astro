@@ -6,12 +6,15 @@
 // are done. Real Postgres, an applied agent handback and custody delivery,
 // with a barrier inside the target's delete.
 
+import { usePrivateTraceCluster } from '../support/private-trace-cluster.ts';
 import { expect, it } from 'vitest';
 import { exportDeployment, retainDeployment } from '../../apps/api/trace-exporter.ts';
 import { derivedId, TRACE_WINDOW_DAYS } from '../../packages/core-runtime/src/index.ts';
 import { asAgent, codeOf, handbackBody, liveWork, type Work } from './schedules-harness.ts';
 import { age, batchesOf } from './aw-13-retention-world.ts';
-import { drain, noDatabase, t, TRACE_KEY, useAw13World } from './aw-13-world.ts';
+import { awaitDue, drain, noDatabase, t, TRACE_KEY, useAw13World } from './aw-13-world.ts';
+
+usePrivateTraceCluster();
 
 function latch(): { promise: Promise<void>; resolve: () => void } {
   let resolve: (() => void) | undefined;
@@ -42,8 +45,6 @@ async function exportDuringDelete(work: Work, traceId: string): Promise<void> {
     },
     present: t.target.expiry.present,
   });
-  let freshExport: Promise<void> | undefined;
-  let yieldExport: NodeJS.Timeout | undefined;
   const beforeFreshExport = t.target.received.length;
   try {
     await selected.promise;
@@ -53,19 +54,13 @@ async function exportDuringDelete(work: Work, traceId: string): Promise<void> {
       String(work.picked['credential']),
     );
     expect(codeOf(answer)).toBe('applied');
-    freshExport = exportDeployment(t.alpha.db.app, alphaOnly, TRACE_KEY, t.target.deliver);
-    // Let an unsynchronised export finish before the delete; a corrected
-    // exporter may wait for retention, so release that barrier as well.
-    await Promise.race([
-      freshExport,
-      new Promise<void>((resolve) => {
-        yieldExport = setTimeout(resolve, 1000);
-      }),
-    ]);
+    // A committed event is exportable only past the cluster's transaction
+    // horizon. An idle tick or a one-second yield proves no delivery.
+    await awaitDue(t.alpha);
+    await exportDeployment(t.alpha.db.app, alphaOnly, TRACE_KEY, t.target.deliver);
   } finally {
-    if (yieldExport) clearTimeout(yieldExport);
     releaseDelete.resolve();
-    await Promise.all([retention, freshExport]);
+    await retention;
   }
   expect(t.target.received.length).toBeGreaterThan(beforeFreshExport);
 }

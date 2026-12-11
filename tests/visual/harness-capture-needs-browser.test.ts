@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,8 +17,22 @@ const capture = 'MP-1-1 harness captures: every built page in light and dark at 
 
 interface JsonReport {
   readonly testResults: readonly {
-    readonly assertionResults: readonly { readonly title: string; readonly status: string }[];
+    readonly assertionResults: readonly {
+      readonly title: string;
+      readonly status: string;
+      readonly failureMessages?: readonly string[];
+    }[];
   }[];
+}
+
+function reportedCapture(report: string) {
+  const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as JsonReport;
+  const assertions = testResults.flatMap((file) => file.assertionResults);
+  const ran = assertions
+    .filter((test) => test.status === 'passed' || test.status === 'failed')
+    .map((test) => [test.title, test.status]);
+  const failures = assertions.flatMap((test) => test.failureMessages ?? []).join('\n');
+  return { ran, failures };
 }
 
 it('MP-1-1 the named page capture passes in a browser, and CI without one fails', async (context) => {
@@ -58,13 +72,14 @@ it('MP-1-1 the named page capture passes in a browser, and CI without one fails'
     );
     // The capture's own recorded outcome: it ran and passed. Any failure of
     // it, or no run at all, fails the check.
-    const { testResults } = JSON.parse(readFileSync(report, 'utf8')) as JsonReport;
-    const ran = testResults
-      .flatMap((file) => file.assertionResults)
-      .filter((test) => test.status === 'passed' || test.status === 'failed')
-      .map((test) => [test.title, test.status]);
-    const output = `${run.stdout}\n${run.stderr}`;
-    expect(ran, output).toEqual([[capture, 'passed']]);
+    const output =
+      `status=${String(run.status)} signal=${String(run.signal)} ` +
+      `error=${String(run.error)}\n${run.stdout}\n${run.stderr}`;
+    expect(run.error, output).toBeUndefined();
+    expect(run.signal, output).toBeNull();
+    expect(existsSync(report), output).toBe(true);
+    const { ran, failures } = reportedCapture(report);
+    expect(ran, `${output}\n${failures}`).toEqual([[capture, 'passed']]);
     expect(run.status, output).toBe(0);
   } finally {
     rmSync(temp, { recursive: true, force: true });

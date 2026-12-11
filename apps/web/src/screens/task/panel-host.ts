@@ -34,7 +34,8 @@
 // so, and the dock keeps the panel.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { dropOtherDrafts } from './task-draft.ts';
+import { carryDraft, dropOtherDrafts } from './task-draft.ts';
+import { keptDraftOwner } from '../../session/kept-drafts.ts';
 import { useLastTask } from './last-task.ts';
 import { prefillOf, type PageContext } from './task-prefill.ts';
 import type { DraftScope } from './DraftPanel.tsx';
@@ -101,7 +102,10 @@ function useOwner(owner: PanelOwner, ...ends: readonly ((none: null) => void)[])
   const { key, person, storage } = owner;
   useEffect(() => {
     creating.current = null;
-    dropOtherDrafts(storage, person);
+    // Signed out by an idle end, the person's own draft stays for their next sign-in.
+    const kept = person === null ? keptDraftOwner(storage) : null;
+    if (kept !== null) carryDraft(storage, kept);
+    dropOtherDrafts(storage, person ?? kept);
     dropOtherOpen(storage, person);
   }, [key, person, storage]);
   const hold = useCallback(() => {

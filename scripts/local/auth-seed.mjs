@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The five synthetic logins the working slice is tested with, created through
+// The synthetic logins the working slice is tested with, created through
 // GoTrue's own admin API and written to `.local/synthetic-users.json`.
 //
 // They are created through the admin API rather than inserted into `auth` by
@@ -74,7 +74,7 @@ async function main() {
 
   for (const person of PEOPLE) {
     const password = passwordFor(person.email);
-    // eslint-disable-next-line no-await-in-loop -- five users, in order, so the log reads as a list
+    // eslint-disable-next-line no-await-in-loop -- users in order, so the log reads as a list
     let created = await call(`${gotrue}/admin/users`, token, 'POST', {
       email: person.email,
       password,

@@ -22,12 +22,13 @@ import { C80_REQUEST, seedLiveCorrection } from './c80-bodies.ts';
 import { LANDING, seedForeignPicture, seedForeignReview } from './c35-bodies.ts';
 import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
-import { seedForeignTag } from './tag-recipes.ts';
+import { seedForeignTag, freshClientTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
+import { PINNED_IDENTIFIER_OPERATIONS } from './operation-inventory.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
 import { ACCEPTED_PLAN, PROPOSAL, childProbe } from './role-case-bodies.ts';
 import { targetKeyOf } from './role-case-harness.ts';
@@ -511,6 +512,24 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     const foreignTag = await seedForeignTag(w.h.world.db.admin, w.h.world.bravo, f.admin);
     byAda('tag.archive', 'tagId', foreignTag, (tagId) => ({ tagId }));
     byAda('tag.unarchive', 'tagId', foreignTag, (tagId) => ({ tagId }));
+    const foreignClientTag = await freshClientTag({
+      asPerson: (name, body) => w.person(f.admin, name, body, 'bravo'),
+    });
+    for (const op of ['client_tag.rename', 'client_tag.delete'] as const) {
+      const body = (tagRecordId: string) => ({
+        tagRecordId,
+        expectedRevision: 1,
+        ...(op === 'client_tag.rename' ? { name: NOBODY } : {}),
+      });
+      out.push({
+        op,
+        operand: 'tagRecordId',
+        by: ada,
+        code: 'CLIENT_TAG_NOT_FOUND',
+        foreign: () => body(foreignClientTag),
+        fabricated: () => body(randomUUID()),
+      });
+    }
     // Docs (#2493): bravo's folder and page, each NOT_FOUND as a fabricated one is.
     const docs = await seedForeignDocs(w.h.world.db.admin, w.h.world.bravo, f.admin);
     byAda('docs.create_folder', 'parentId', docs.folderId, (parentId) => ({ name: 't', parentId }));
@@ -857,18 +876,16 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 171 operations', async () => {
+  it('times foreign and fabricated identifiers alike on every pinned identifier-bearing operation', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(171);
-    expect(names).toHaveLength(171);
+    expect(names.toSorted()).toStrictEqual(PINNED_IDENTIFIER_OPERATIONS);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();
-    expect(
-      names.toSorted(),
-      'every declaration outside the sixty-two target-free ones',
-    ).toStrictEqual(bearing);
+    expect(names.toSorted(), 'every declaration outside the target-free fixtures').toStrictEqual(
+      bearing,
+    );
     const outside: string[] = [];
     for (const cell of table) {
       // eslint-disable-next-line no-await-in-loop -- one operation at a time, so arms share load

@@ -176,5 +176,5 @@ export const pressed = (page: Mounted, code: string, words: string): boolean =>
 export const draftsHeld = (clientId: string): Record<string, unknown> => {
   const raw = sessionStorage.getItem(voiceDraftKey('alpha'));
   const all = raw === null ? {} : (JSON.parse(raw) as Record<string, Record<string, unknown>>);
-  return all[clientId] ?? {};
+  return (all['clients']?.[clientId] as Record<string, unknown> | undefined) ?? {};
 };

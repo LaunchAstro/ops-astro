@@ -30,7 +30,7 @@ import {
 import type { DocsWriter, TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
 import type { Handler } from './handler-types.ts';
-import { applied, refused, type HandlerOutcome } from './outcome.ts';
+import { applied, refused, type HandlerOutcome, type Refused } from './outcome.ts';
 import { refuseCommand } from './refusal.ts';
 
 export const invalid = (field: string, fix: string): HandlerOutcome =>
@@ -41,7 +41,7 @@ export const notFound = (field: string, what: string): HandlerOutcome =>
     refuseCommand('NOT_FOUND', [field], [`No ${what} of this business carries that identifier.`]),
   );
 
-export const NOT_GRANTED: HandlerOutcome = refused(
+export const NOT_GRANTED: Refused = refused(
   refuseCommand(
     'SCOPE_NOT_GRANTED',
     [],

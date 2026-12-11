@@ -44,6 +44,7 @@ import './styles/4-board.css';
 import './styles/4b-board-machine.css';
 import './styles/4c-review.css';
 import './styles/5-task.css';
+import './styles/rich-text.css';
 import './styles/5-task-panel.css';
 import './styles/6-agent.css';
 import './styles/6b-execution-map.css';
@@ -111,3 +112,9 @@ export { major, minorDigits, minorOf } from './surfaces/agent/format.ts';
 export { usePageTitle, usePageToolbar, usePanelToolbar } from './surfaces/PageToolbar.tsx';
 
 export { StyledSelect } from './kit/styled-select.tsx';
+export { RichTextView, type RichTextViewProps } from './rich-text/RichTextView.tsx';
+export {
+  RichTextEditorLazy,
+  RichTextEditorLazy as RichTextEditor,
+} from './rich-text/RichTextEditorLazy.tsx';
+export type { RichTextEditorProps } from './rich-text/RichTextEditor.tsx';

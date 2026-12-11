@@ -20,13 +20,38 @@
 // lapses, until the browser drops it. Ending such sessions without the page
 // would need the server to sweep them: not this module.
 
-import {
-  abandonSignIn,
-  endAccountSession,
-  endNamedCookie,
-  letGo,
-  type ApiRoute,
-} from './sign-in.ts';
+import { PREFIX, SESSION_HEADER } from '../../../../packages/core-wire/src/index.ts';
+import { abandonSignIn, endNamedCookie, letGo, type ApiRoute } from './sign-in.ts';
+import { send as sendStep, STEP_TIMING } from './sign-in-route.ts';
+
+/**
+ * A half-made sign-in's cookie, ended by its cleanup (below):
+ * first its sign-in in every business and at the provider (C58), then, apart,
+ * the cookie itself. Each says whether the API answered it; the cleanup sends
+ * the cookie's end once the account's has settled, or both at once when the
+ * page is going away. Neither moves `latest`
+ * or joins `signingOut`: both name their session, so neither can clear a
+ * newer sign-in's cookie, and a newer sign-in's rewrite goes on.
+ */
+export async function endAccountSession(
+  route: ApiRoute,
+  left: { readonly sessionId: string; readonly businessKey: string },
+  keepalive: boolean,
+): Promise<boolean> {
+  const account = `${PREFIX.person}${encodeURIComponent(left.businessKey)}/account/sessions`;
+  const named = { [SESSION_HEADER]: left.sessionId, 'content-type': 'application/json' };
+  const response = await sendStep(route, `${account}/sign-out`, named, {
+    body: '{}',
+    signal: AbortSignal.timeout(STEP_TIMING.answerWithinMs),
+    keepalive,
+  });
+  // Refused (its abandon landed first, or its standing has ended): the session admits nothing
+  // there, so nothing is left for this route to end, and sending it again changes nothing. A
+  // timeout or too many requests is no answer yet, and is sent again.
+  const later =
+    response === undefined || response.status >= 500 || [408, 429].includes(response.status);
+  return !later;
+}
 
 /** What one attempt left: its token, and once traded its business and cookie id. */
 export interface Left {

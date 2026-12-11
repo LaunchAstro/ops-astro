@@ -99,7 +99,8 @@ export interface RecordTagView {
 /** `client_tag.list`'s answer, the business's client tags by name. */
 export interface ClientTagListResult {
   readonly ok: true;
-  readonly tags: readonly RecordTagView[];
+  readonly tags: readonly (RecordTagView & { readonly revision: number })[];
+  readonly canManage: boolean;
 }
 
 export interface RecordGetResult {
