@@ -792,12 +792,27 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       ['chat.rename_group', { name: 'timing' }],
       ['chat.change_members', { add: [mia] }],
       ['chat.leave', {}],
-      ['chat.react', { emoji: '👍', present: true }],
       ['chat.join', {}],
     ];
     for (const [op, extra] of inGroup) {
       byAda(op, 'conversationId', bravoGroup, (conversationId) => ({ conversationId, ...extra }));
     }
+    const foreignMessage = await w.person(
+      w.foreign.admin,
+      'chat.send_group',
+      {
+        conversationId: bravoGroup,
+        body: NOBODY,
+      },
+      'bravo',
+    );
+    const messageId = (foreignMessage.body['detail'] as Body | undefined)?.['commentId'];
+    if (typeof messageId !== 'string') throw new Error('bravo wrote no timing message');
+    byAda('chat.react', 'messageId', messageId, (id) => ({
+      messageId: id,
+      emoji: '👍',
+      present: true,
+    }));
     out.push({
       op: 'task.pickup',
       operand: 'reservationId',
