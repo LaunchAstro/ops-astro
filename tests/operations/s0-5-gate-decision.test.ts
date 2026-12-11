@@ -6,7 +6,7 @@
 // envelope asks (`s0-5-readiness.test.ts` drives it through the real API).
 
 import { describe, expect, it } from 'vitest';
-import type { DataEffects } from '../../packages/core-wire/src/index.ts';
+import { COMMAND_EFFECTS, type DataEffects } from '../../packages/core-wire/src/index.ts';
 import { GATE_ITEMS, gateDecision } from '../../packages/core-commands/src/index.ts';
 
 const NONE: DataEffects = { writes: [], intake: [], outside: [], access: false };
@@ -47,4 +47,20 @@ describe('S0-5 gate refusals (the decision, seeded stand-ins)', () => {
       ]);
     }
   });
+});
+
+describe('client tag management follows first-client readiness', () => {
+  it.each(['client_tag.rename', 'client_tag.delete'] as const)(
+    '%s waits for readiness on a real-data installation',
+    (name) => {
+      const effects = COMMAND_EFFECTS[name];
+      expect(gateDecision(effects, { mode: 'real', open_items: ['security-pass'] })).toStrictEqual([
+        'security-pass',
+      ]);
+      expect(gateDecision(effects, { mode: 'real', open_items: [] })).toStrictEqual([]);
+      expect(
+        gateDecision(effects, { mode: 'made-up', open_items: ['security-pass'] }),
+      ).toStrictEqual([]);
+    },
+  );
 });

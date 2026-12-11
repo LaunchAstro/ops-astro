@@ -14,7 +14,13 @@ import { describeRefusal } from '../../records/submit.ts';
 
 /** The contact commands this screen sends, and (#2703) a service's link. */
 export type ContactCommand =
-  'record.create' | 'record.update' | 'record.link' | 'record.unlink' | 'record.set_main_contact';
+  | 'client_tag.rename'
+  | 'client_tag.delete'
+  | 'record.create'
+  | 'record.update'
+  | 'record.link'
+  | 'record.unlink'
+  | 'record.set_main_contact';
 
 export type ContactSend = (
   name: ContactCommand,

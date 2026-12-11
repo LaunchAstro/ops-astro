@@ -26,4 +26,6 @@ export type ClientCommandName =
   | 'record.set_main_contact'
   | 'service.list'
   | 'client_tag.list'
+  | 'client_tag.rename'
+  | 'client_tag.delete'
   | 'record.set_external_id';

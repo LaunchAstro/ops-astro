@@ -8,7 +8,8 @@
 // here, so a task tag is never offered or taken for a client.
 //
 // Adding a tag by name takes the business's tag of that name or makes it, so
-// a tag typed twice, or by two people at once, is one tag. Every write takes
+// a tag typed twice, or by two people at once, is one tag. A new name requires
+// person authority across the business. Every assignment write takes
 // the client's row lock first and reads its archive and "no agent edits"
 // switches in that statement (`lockClient`), so a refusal writes nothing,
 // not even the type or a new tag. A business without the type gets it with
@@ -40,13 +41,14 @@ export const noClientTag = (field = 'tagRecordId'): CommandRefusal =>
   );
 
 /** Whether `id` is a live client tag record of the session's business. */
-export async function isClientTag(tx: TenantQuery, id: string): Promise<boolean> {
+export async function isClientTag(tx: TenantQuery, id: string, lock = false): Promise<boolean> {
   const rows = await tx.query(
     `select 1
        from public.records r
        join public.record_types t
          on t.business_id = r.business_id and t.id = r.record_type_id and t.key = $3
-      where r.business_id = $1 and r.id = $2::uuid and r.deleted_at is null`,
+      where r.business_id = $1 and r.id = $2::uuid and r.deleted_at is null
+      ${lock ? 'for share of r' : ''}`,
     [tx.businessId, id, CLIENT_TAG_TYPE_KEY],
   );
   return rows.length > 0;
@@ -78,31 +80,51 @@ async function installTagType(tx: TenantQuery): Promise<void> {
   );
 }
 
-/** The business's tag named `name` in any letter case, made when it has none. */
-async function tagNamed(
-  tx: TenantQuery,
-  name: string,
-): Promise<{ readonly id: string; readonly made: boolean }> {
-  await installTagType(tx);
+/** Serialises name creation and management within this business. */
+export async function lockClientTagType(tx: TenantQuery): Promise<string | undefined> {
   const [type] = await tx.query<{ readonly id: string }>(
     `select id from public.record_types where business_id = $1 and key = $2 for no key update`,
     [tx.businessId, CLIENT_TAG_TYPE_KEY],
   );
-  if (type === undefined) throw new Error('tagNamed: the client tag type was not installed');
+  return type?.id;
+}
+
+export const cannotCreateClientTag = (): CommandRefusal =>
+  refuseCommand(
+    'SCOPE_NOT_GRANTED',
+    [],
+    [
+      'Only a person with record:write on the whole business can create client tag names. Pick an existing tag.',
+    ],
+  );
+
+export type AuthoriseTagCreation = () => Promise<CommandRefusal | undefined>;
+
+/** The business's tag named `name` in any letter case, made when it has none. */
+async function tagNamed(
+  tx: TenantQuery,
+  name: string,
+  authorise?: AuthoriseTagCreation,
+): Promise<Refused | { readonly id: string; readonly made: boolean }> {
+  await installTagType(tx);
+  const typeId = await lockClientTagType(tx);
+  if (typeId === undefined) throw new Error('tagNamed: the client tag type was not installed');
   const [held] = await tx.query<{ readonly id: string }>(
     `select id::text as id from public.records
       where business_id = $1 and record_type_id = $2 and deleted_at is null
         and lower(btrim(data->>'name')) = lower($3)
       order by created_at, id
       limit 1`,
-    [tx.businessId, type.id, name],
+    [tx.businessId, typeId, name],
   );
   if (held !== undefined) return { id: held.id, made: false };
+  const lost = authorise === undefined ? cannotCreateClientTag() : await authorise();
+  if (lost !== undefined) return { ok: false, refusal: lost };
   const [made] = await tx.query<{ readonly id: string }>(
     `insert into public.records (business_id, id, record_type_id, data)
      values ($1, gen_random_uuid(), $2, jsonb_build_object('name', $3::text))
      returning id::text as id`,
-    [tx.businessId, type.id, name],
+    [tx.businessId, typeId, name],
   );
   return { id: String(made?.id), made: true };
 }
@@ -134,13 +156,15 @@ export async function addClientTagNamed(
   tx: TenantQuery,
   call: ContactCall,
   name: string,
+  authorise?: AuthoriseTagCreation,
 ): Promise<
   | Refused
   | { readonly ok: true; readonly tagId: string; readonly made: boolean; readonly linked: boolean }
 > {
   const refused = await lockClient(tx, call);
   if (refused !== undefined) return refused;
-  const tag = await tagNamed(tx, name);
+  const tag = await tagNamed(tx, name, call.byAgent ? undefined : authorise);
+  if ('refusal' in tag) return tag;
   return { ok: true, tagId: tag.id, made: tag.made, linked: await link(tx, call.clientId, tag.id) };
 }
 
@@ -148,7 +172,7 @@ export async function addClientTagNamed(
 async function lockBoth(tx: TenantQuery, call: ClientTagCall): Promise<Refused | undefined> {
   const locked = await lockClient(tx, call);
   if (locked !== undefined) return locked;
-  if (!(await isClientTag(tx, call.tagId))) return { ok: false, refusal: noClientTag() };
+  if (!(await isClientTag(tx, call.tagId, true))) return { ok: false, refusal: noClientTag() };
   return undefined;
 }
 
@@ -179,10 +203,12 @@ export interface ClientTagView {
   readonly name: string;
 }
 
-/** The business's live client tags by name, the list a client's tag box offers: names only. */
-export async function listBusinessClientTags(tx: TenantQuery): Promise<readonly ClientTagView[]> {
-  return await tx.query<ClientTagView>(
-    `select r.id::text as "recordId", r.data->>'name' as name
+/** Live client tags and revisions for optimistic management; no client assignments are exposed. */
+export async function listBusinessClientTags(
+  tx: TenantQuery,
+): Promise<readonly (ClientTagView & { readonly revision: number })[]> {
+  return await tx.query<ClientTagView & { readonly revision: number }>(
+    `select r.id::text as "recordId", r.data->>'name' as name, r.revision::int as revision
        from public.records r
        join public.record_types t
          on t.business_id = r.business_id and t.id = r.record_type_id and t.key = $2
