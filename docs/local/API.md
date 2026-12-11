@@ -5270,3 +5270,5 @@ kept separate from reader-specific inbox counts. Reads write their normal I13
 audit event and authentication attempt, and change no task record.
 
 Chat reaction counts name no participants. They are returned only inside the caller's readable messages. A departed member retains the existing historical message window but receives an empty reaction list. The chat page rereads followed conversations every 30 seconds, including reaction-only changes.
+
+Chat sends accept optional `parentId` for a one-level reply to a live root in the same conversation and the caller's current join window. `chat.messages` returns `parentId` (null for roots); replies, unread counts and reaction access require both message and root to be readable. Mention recipients must also read the root. Unsent replies retain their root and operation identity through reload. Reply links include `conversation`, `thread` and the reply anchor. Threads use the same message records and 30-second reread, with no new realtime transport.

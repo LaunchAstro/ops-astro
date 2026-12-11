@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { enrolCaller } from '../acceptance/cast.ts';
+import { CHAT, writeAcrossChange } from './c71-d-lock-world.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
@@ -132,5 +134,97 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Chat reply threads'
       false,
     );
     expect((await reply(g.chat.tess, parentId)).code).toBe('NOT_FOUND');
+  });
+  it('direct replies use the same parent path and retrying posts only once', async () => {
+    const { world } = g.chat.harness;
+    const sent = await g.as(g.chat.tess, 'chat.send_direct', {
+      teammateId: world.ada.personId,
+      body: 'Direct root',
+    });
+    const parentId = String(detailOf(sent)['commentId']);
+    const body = {
+      operationId: randomUUID(),
+      teammateId: world.ada.personId,
+      body: 'Direct reply',
+      parentId,
+    };
+    const send = async () =>
+      await call(
+        world.api,
+        personPath('alpha', '/chat/send_direct'),
+        body,
+        bearer(g.chat.tess.token),
+      );
+    const first = await send();
+    expect(first.status, first.text).toBe(200);
+    expect((await send()).body).toEqual(first.body);
+    const read = await g.as(world.ada, 'chat.messages', {
+      conversationId: detailOf(sent)['conversationId'],
+    });
+    const rows = read.body['messages'] as { parentId: string | null }[];
+    expect(rows.filter((m) => m.parentId === parentId)).toHaveLength(1);
+  });
+  it('mentioning someone who joined after the root refuses the whole reply', async () => {
+    const parentId = await root();
+    const { world } = g.chat.harness;
+    const late = await enrolCaller(world.db, world.alpha, 'alpha', 'late-thread-reader', CHAT);
+    await g.as(world.ada, 'chat.change_members', {
+      conversationId: g.conversationId,
+      add: [late.personId],
+    });
+    const answer = await g.as(g.chat.tess, 'chat.send_group', {
+      conversationId: g.conversationId,
+      body: 'Do not notify an unreadable root',
+      parentId,
+      mentions: [late.personId],
+    });
+    expect(answer.code).toBe('MENTION_NOT_READABLE');
+    expect(await g.bodiesOf(g.chat.tess)).not.toContain('Do not notify an unreadable root');
+  });
+  it('a reply mention becomes withheld when its root is trashed', async () => {
+    const parentId = await root();
+    const { world } = g.chat.harness;
+    const sent = await g.as(g.chat.tess, 'chat.send_group', {
+      conversationId: g.conversationId,
+      body: 'A readable thread mention',
+      parentId,
+      mentions: [world.ada.personId],
+    });
+    expect(sent.status, sent.text).toBe(200);
+    const inbox = async () =>
+      (await g.as(world.ada, 'inbox.read')).body['inbox'] as {
+        id: string;
+        factId?: string;
+        access: string;
+      }[];
+    const entry = (await inbox()).find((one) => one.factId === detailOf(sent)['commentId']);
+    expect(entry?.access).toBe('readable');
+    await world.db.admin.execute(
+      'update public.records set deleted_at=now(), deleted_by_actor_id=$3, trash_batch_id=$4 where business_id=$1 and id=$2',
+      [world.alpha, parentId, g.chat.tess.actorId, randomUUID()],
+    );
+    expect((await inbox()).find((one) => one.id === entry?.id)?.access).toBe('withheld');
+    expect((await g.as(world.ada, 'inbox.seen', { itemId: entry?.id })).body['refused']).toBe(true);
+  });
+  it('access revoked during a conversation lock wait refuses a reply', async () => {
+    const { world } = g.chat.harness;
+    const who = await enrolCaller(world.db, world.alpha, 'alpha', 'thread-waiter', CHAT);
+    await g.as(world.ada, 'chat.change_members', {
+      conversationId: g.conversationId,
+      add: [who.personId],
+    });
+    const parentId = await root();
+    const answer = await writeAcrossChange(
+      g.chat,
+      `chat.conversation:${world.alpha}:${g.conversationId}`,
+      async () => await reply(who, parentId),
+      async () => {
+        await world.db.admin.execute(
+          "update public.grants set revoked_at = greatest(now(), granted_at) where business_id=$1 and subject_id=$2 and collection='chat' and action='comment' and revoked_at is null",
+          [world.alpha, who.personId],
+        );
+      },
+    );
+    expect(answer.code).toBe('SCOPE_NOT_GRANTED');
   });
 });
