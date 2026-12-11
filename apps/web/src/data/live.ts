@@ -52,7 +52,7 @@ export interface HubOptions {
 
 export interface LiveHub {
   /** Hear `topic` until the returned function is called. */
-  follow(topic: string, onChange: OnChange): () => void;
+  follow(topic: string, onChange: OnChange, options?: { readonly floor?: boolean }): () => void;
   /** Hear `topic`'s presence (C2): each seat the stream is handed, and each change on the task. */
   presence(topic: string, onSeat: OnSeat): () => void;
   /** When the stream went down, or null while it is open or none is needed (`LiveStatus`). */
@@ -64,6 +64,8 @@ export interface LiveHub {
 /** A read's live channel: the hub, and the topic named from the read's last answer. */
 export interface LiveRead<T> {
   readonly hub: LiveHub;
+  /** False when the read keeps an explicit refresh floor. */
+  readonly floor?: boolean;
   readonly topic: (value: T) => string | undefined;
 }
 
@@ -101,7 +103,7 @@ async function readEvents(
 
 /** The tab's stream and the pages following it; each part a short method. */
 class TabStream implements LiveHub {
-  readonly #followers = new Map<string, Set<OnChange>>();
+  readonly #followers = new Map<string, Map<OnChange, boolean>>();
   readonly #closed = new Set<string>();
   readonly #seated = new Map<string, Set<OnSeat>>();
   readonly #watchers = new Set<() => void>();
@@ -137,9 +139,9 @@ class TabStream implements LiveHub {
     for (const onStatus of this.#watchers) onStatus();
   }
 
-  follow(topic: string, onChange: OnChange): () => void {
+  follow(topic: string, onChange: OnChange, { floor = true } = {}): () => void {
     if (this.#followers.size === 0) this.#listen(true);
-    this.#followers.set(topic, (this.#followers.get(topic) ?? new Set()).add(onChange));
+    this.#followers.set(topic, (this.#followers.get(topic) ?? new Map()).set(onChange, floor));
     // Joined once a render's follows and stops have all landed.
     queueMicrotask(this.#rejoin);
     return () => {
@@ -170,12 +172,15 @@ class TabStream implements LiveHub {
     for (const each of this.#seated.values()) for (const onSeat of each) onSeat(seat);
   }
 
-  #tell(topic: string, change: LiveChange): void {
-    for (const onChange of this.#followers.get(topic) ?? []) onChange(change);
+  #tell(topic: string, change: LiveChange, fromFloor = false): void {
+    for (const [onChange, floor] of this.#followers.get(topic) ?? []) {
+      if (!fromFloor || floor) onChange(change);
+    }
   }
 
   readonly #refresh = (): void => {
-    if (this.#visible()) for (const topic of this.#followers.keys()) this.#tell(topic, 'changed');
+    if (this.#visible())
+      for (const topic of this.#followers.keys()) this.#tell(topic, 'changed', true);
   };
 
   readonly #onEvent = (name: string, topic: string): void => {

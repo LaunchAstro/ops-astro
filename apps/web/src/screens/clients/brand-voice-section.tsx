@@ -37,6 +37,7 @@ import {
   type VoiceAnswers,
   type VoiceDefinition,
 } from '../../../../../packages/core-records/src/voice/index.ts';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
@@ -256,7 +257,7 @@ export function BrandVoiceSection(props: {
   readonly clientId: string;
 }): ReactElement | null {
   const { client, clientId } = props;
-  const { state, reload } = useRead<QuestionnaireGetResult>({
+  const { state, reload, refresh } = useRead<QuestionnaireGetResult>({
     grantKey: props.grantKey,
     run: async () =>
       questionnaireOrUnavailable(
@@ -267,6 +268,7 @@ export function BrandVoiceSection(props: {
       ),
     deps: [client, clientId],
   });
+  useLiveRefresh(client, props.grantKey, `questionnaire:${clientId}`, refresh);
   if (state.outcome === 'denied') return null;
   if (state.outcome === 'loading' && state.previous === null) return null;
   return (

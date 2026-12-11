@@ -24,7 +24,6 @@ const PATIENTS = 'opt_8ae520644a07';
 const SUBMITTED_AT = '2026-12-02T03:30:00.000Z';
 const WHEN = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short' });
 const DAY = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium' });
-
 const said = (main: string | readonly string[], followup = '', note = '') => ({
   main,
   followup,
@@ -279,6 +278,8 @@ describe("a client's brand voice on the client record", () => {
       '/service/list',
       '/questionnaire/get',
       '/client_login/get',
+      '/live',
+      '/live/realtime',
       '/task/todos',
       '/session/capabilities',
       '/client_tag/list',

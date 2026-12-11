@@ -33,6 +33,7 @@ import {
   type RoadmapScore,
 } from '../../../../../packages/core-records/src/voice/roadmap-score.ts';
 import { useHeldKeys } from '../../data/held-keys.ts';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { pathTo } from '../../routes.ts';
@@ -269,11 +270,12 @@ function Results(props: {
 export function RoadmapResultsScreen(props: RoadmapResultsProps): ReactElement {
   const { client, clientId } = props;
   const keys = useHeldKeys(client, true);
-  const { state, reload } = useRead<QuestionnaireGetResult>({
+  const { state, reload, refresh } = useRead<QuestionnaireGetResult>({
     grantKey: props.grantKey,
     run: async () => await client.read<QuestionnaireGetResult>('questionnaire.get', { clientId }),
     deps: [clientId],
   });
+  useLiveRefresh(client, props.grantKey, `questionnaire:${clientId}`, refresh);
   return (
     <RecordState state={state} subject="Scaling Roadmap results" onRetry={reload} keep>
       {(value) => (

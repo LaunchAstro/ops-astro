@@ -5,6 +5,8 @@
 // refused that still ends its session (C58). Moved out of app.ts whole when
 // batch 2b joined it past the 1000-line limit.
 
+import { mintPublicLegal } from './live-public-legal.ts';
+import type { LiveRealtimeOptions } from './live-realtime.ts';
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import {
@@ -36,6 +38,7 @@ import { INSTALLATION_LEGAL_PREFIX, PUBLIC_PREFIX } from '../../packages/core-wi
 /** What the public legal read needs of the API's options. */
 interface PublicLegalOptions {
   readonly database: Database;
+  readonly liveRealtime?: LiveRealtimeOptions;
   readonly resolveBusiness: (businessKey: string) => Promise<string | undefined>;
 }
 
@@ -54,6 +57,24 @@ export function mountPublicLegal(api: Hono, options: PublicLegalOptions): void {
       return await options.resolveBusiness(context.req.param('businessKey'));
     });
   });
+  api.post(
+    `${PUBLIC_PREFIX}:businessKey/legal/:document/live/realtime`,
+    async (context) =>
+      await servePublicLegalToken(
+        context,
+        options,
+        async () => await options.resolveBusiness(context.req.param('businessKey')),
+      ),
+  );
+  api.post(
+    `${INSTALLATION_LEGAL_PREFIX}:document/live/realtime`,
+    async (context) =>
+      await servePublicLegalToken(
+        context,
+        options,
+        async () => await operatingBusiness(options.database),
+      ),
+  );
   // #1999 PR 1: the installation's own documents at an address that names no
   // business, read from the business the write-once pointer names (0059,
   // 0062) and from no other: no pointer is the same one answer.
@@ -62,6 +83,27 @@ export function mountPublicLegal(api: Hono, options: PublicLegalOptions): void {
       return await operatingBusiness(options.database);
     });
   });
+}
+
+async function servePublicLegalToken(
+  context: Context,
+  options: PublicLegalOptions,
+  businessOf: () => Promise<string | undefined>,
+): Promise<Response> {
+  const document = context.req.param('document') ?? '';
+  if (options.liveRealtime === undefined) return new Response(null, { status: 404 });
+  // Pinned evidence never subscribes. Invalid document names resolve no business.
+  const allowed =
+    PUBLIC_LEGAL_DOCUMENTS.includes(document as LegalDocument) &&
+    context.req.query('version') === undefined &&
+    context.req.query('digest') === undefined;
+  const business = allowed ? await businessOf() : undefined;
+  const minted =
+    business === undefined
+      ? undefined
+      : await mintPublicLegal(options.database, options.liveRealtime, business, document);
+  context.header('cache-control', 'no-store');
+  return minted === undefined ? context.json({ code: 'NOT_FOUND' }, 404) : context.json(minted);
 }
 
 /**

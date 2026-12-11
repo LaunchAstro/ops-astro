@@ -40,6 +40,7 @@ import type {
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { ReadState } from '../../data/authorised-read.ts';
 import { useRead } from '../../data/use-read.ts';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { useFactEdit } from './edit-facts.tsx';
@@ -168,8 +169,8 @@ function RecordBody(props: BodyProps): ReactElement {
       {record.archived ? (
         <p className="card__sub">This client is archived: its record reads and does not change.</p>
       ) : null}
-      {/* A new revision starts the boxes afresh from what was saved. */}
-      <Facts key={`${String(record.revision)} ${String(props.editing)}`} {...props} />
+      {/* Keep a mounted edit through remote revisions; a new edit starts with fresh facts. */}
+      <Facts key={`${record.recordId} ${String(props.editing && !record.archived)}`} {...props} />
       <ClientTags
         client={client}
         clientId={record.recordId}
@@ -223,12 +224,14 @@ function nameOf(state: ReadState<RecordGetResult>): string | null {
   return null;
 }
 
-export function ClientRecord(props: {
+interface ClientRecordProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly recordId: string;
   readonly onBack: () => void;
-}): ReactElement {
+}
+
+export function ClientRecord(props: ClientRecordProps): ReactElement {
   const { client, recordId } = props;
   const [editing, setEditing] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -237,12 +240,13 @@ export function ClientRecord(props: {
   const reads = useCardReads(client, props.grantKey, recordId, changes);
   const services = useServiceCatalogue(client, props.grantKey);
   const held = useHeldWrites(client);
-  const { state, reload } = useRead<RecordGetResult>({
+  const { state, reload, refresh } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
       recordOrUnavailable(await client.read<RecordGetResult>('record.get', { recordId })),
     deps: [client, recordId],
   });
+  useLiveRefresh(client, props.grantKey, `client:${recordId}`, refresh);
   return (
     <div className="clbook" data-client-record={recordId}>
       <BackRow name={nameOf(state)} onBack={props.onBack} />

@@ -52,6 +52,9 @@ const OTHERS = [
   'POST /api/b/:businessKey/account/sessions/sign-out',
   // C39-T: an invitation accepted, signed out, on its one-time link's token alone.
   'POST /api/enrol',
+  // Published public documents admit only their own content-free live channel.
+  'POST /api/public/b/:businessKey/legal/:document/live/realtime',
+  'POST /api/public/legal/:document/live/realtime',
   'POST /api/session',
   // #2717: the sign-in steps, a verified bearer alone, no business named.
   'POST /api/session/abandon',

@@ -20,6 +20,7 @@
 // every board of its business, since every task's rank derives from it.
 
 import { randomUUID } from 'node:crypto';
+import { isLiveDomain } from '../../packages/core-wire/src/live-topics.ts';
 import type { Listener } from '../../packages/core-records/src/index.ts';
 
 export const LIVE_CHANNEL = 'ops_astro_live';
@@ -54,21 +55,26 @@ export interface Watch {
 }
 
 const MOST_TOPICS = 32;
-export const TOPICS: string = `Name each topic once, as task:<id>, conversation:<id> or board, from one to ${String(MOST_TOPICS)}.`;
+export const TOPICS: string = `Name each topic once, as a read domain, task:<id>, conversation:<id> or board, from one to ${String(MOST_TOPICS)}.`;
 
 /** The board's stream (INB-1f) as one topic on the tab's stream: every frame it sends is labelled so. */
 export const BOARD = 'board';
 
 /** The topics a tab named, or undefined when any is malformed, repeated or too many. */
-export function topicsOf(
-  named: readonly string[],
-): { readonly watches: readonly Watch[]; readonly board: boolean } | undefined {
+export function topicsOf(named: readonly string[]):
+  | {
+      readonly watches: readonly Watch[];
+      readonly board: boolean;
+      readonly domains: readonly string[];
+    }
+  | undefined {
   if (named.length === 0 || named.length > MOST_TOPICS) return undefined;
   if (new Set(named).size !== named.length) return undefined;
-  const topics = named.filter((label) => label !== BOARD);
+  const domains = named.filter((label) => isLiveDomain(label));
+  const topics = named.filter((label) => label !== BOARD && !isLiveDomain(label));
   const watches = topics.map((label) => watchOf(label));
   if (!watches.every((watch) => watch !== undefined)) return undefined;
-  return { watches, board: topics.length < named.length };
+  return { watches, board: named.includes(BOARD), domains };
 }
 
 /** A topic's kind and id, or undefined when it names neither a task nor a conversation. */

@@ -22,6 +22,12 @@ interface Sent {
   readonly body: Readonly<Record<string, unknown>>;
 }
 
+function liveStream(
+  onOpen: (controller: ReadableStreamDefaultController<Uint8Array>) => void,
+): Response {
+  return new Response(new ReadableStream<Uint8Array>({ start: onOpen }));
+}
+
 /**
  * Alpha's server: its clients, and `client.create` answered by `create`
  * (applied, refused or never), adding the named client on success.
@@ -30,10 +36,17 @@ function server(create: 'applied' | 'refused' | 'lost' = 'applied') {
   const sent: Sent[] = [];
   const clients = [RIVERBEND, CORAL];
   let lost = create === 'lost' ? 1 : 0;
+  let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const to = String(url).replace(/^.*\/api\/b\/alpha/u, '');
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Sent['body'];
     sent.push({ to, body });
+    if (to.startsWith('/live?'))
+      return Promise.resolve(
+        liveStream((controller) => {
+          stream = controller;
+        }),
+      );
     if (to === '/client/list') return Promise.resolve(json({ ok: true, clients }));
     if (to === '/client/create') {
       if (create === 'refused')
@@ -61,6 +74,10 @@ function server(create: 'applied' | 'refused' | 'lost' = 'applied') {
   return {
     fetch,
     sent,
+    remote: () => {
+      clients.push({ clientId: MADE, name: 'Added elsewhere' });
+      stream?.enqueue(new TextEncoder().encode('event: invalidate\ndata: clients\n\n'));
+    },
     client: new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch }),
   };
 }
@@ -104,6 +121,24 @@ describe('the application draws the business’s own clients, never a made-up bo
     expect(text).not.toContain('Sample data');
     expect(view.find('.clbook [data-provenance="mock"]')).toBeNull();
   });
+});
+
+it('a remote committed change refreshes the open book without replacing a lost-save draft or retry id', async () => {
+  const api = server('lost');
+  const page = await screen(api);
+  await add(page, 'Unsent local client');
+  const input = page.find('[data-client-add] input');
+  await act(async () => {
+    api.remote();
+    await settle();
+  });
+  expect(names(page)).toContain('Added elsewhere');
+  expect(page.find('[data-client-add] input')).toBe(input);
+  expect((input as HTMLInputElement).value).toBe('Unsent local client');
+  await submit(page);
+  const creates = api.sent.filter((one) => one.to === '/client/create');
+  expect(creates).toHaveLength(2);
+  expect(creates[1]?.body['operationId']).toBe(creates[0]?.body['operationId']);
 });
 
 describe('Add client', () => {
