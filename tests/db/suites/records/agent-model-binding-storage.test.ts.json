@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Agent provider bindings force tenant isolation, reject invalid identity relationships and deny runtime mutation."
+}

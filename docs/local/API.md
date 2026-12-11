@@ -4239,7 +4239,11 @@ clientId, version, archived, recordId, answers, shows, followups, progress }
   while its delegating person holds `questionnaire:read` at that client's party
   scope or business-wide (otherwise `DELEGATION_NARROWED`); another client's or
   a task's delegation is `DELEGATION_OUT_OF_PURPOSE`, and a standing credential
-  is `DELEGATION_EXCLUDES_OPERATION`. A refused answer names its question and
+  is `DELEGATION_EXCLUDES_OPERATION`. Both questionnaire forms also require
+  the acting agent's [operator-managed provider binding](AGENT-MODEL-BINDINGS.md)
+  and the client's current permission for that assessed provider, held through
+  the content read. Missing binding or refused client model use returns
+  `CLIENT_MODEL_USE_OFF` without questionnaire content. A refused answer names its question and
   never repeats the value sent; text holding a NUL or an unpaired surrogate is
   refused `VOICE_ANSWER_REFUSED` the same way.
 - `questionnaire.submit` takes `{ operationId, clientId }` and submits the

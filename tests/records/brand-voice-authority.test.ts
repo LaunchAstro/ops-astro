@@ -21,6 +21,7 @@ import {
   useClientsWorld,
 } from '../authority/c32-clients-world.ts';
 import { freshClient, standingCredential } from './client-record-world.ts';
+import { assessProvider, bindProvider, permitClient } from './agent-client-provider-world.ts';
 import {
   LINE,
   answer,
@@ -120,6 +121,9 @@ describe.skipIf(serverUrl === undefined)('an agent and a brand voice questionnai
 
   it('an agent reads inside a delegation minted for that client, and the answers are the ones held', async () => {
     const client = await freshClient('Voice Agent Read');
+    await bindProvider('claude');
+    await assessProvider('claude');
+    await permitClient(client.id);
     const person = await clientPerson(client.id);
     expect(
       outcome(await answer(client.id, LINE, said('Agent Reads This'), { token: person.token })),
@@ -133,6 +137,7 @@ describe.skipIf(serverUrl === undefined)('an agent and a brand voice questionnai
 
   it('an agent reads under a delegation whose person holds questionnaire:read at that client alone, and is narrowed at a client they hold nothing at', async () => {
     const client = await freshClient('Voice Agent Party');
+    await permitClient(client.id);
     const other = await freshClient('Voice Agent Party Other');
     const person = await clientPerson(client.id);
     expect(
