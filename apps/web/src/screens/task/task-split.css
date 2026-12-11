@@ -19,7 +19,7 @@
 .dsplit__chat {
   position: sticky;
   top: var(--task-chrome-h);
-  height: calc(100dvh - var(--task-chrome-h) - var(--s-6));
+  height: calc(100dvh - var(--task-chat-top) - var(--s-6));
   min-width: 0;
   border-left: 1px solid var(--border);
   padding: var(--s-4);

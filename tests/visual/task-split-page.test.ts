@@ -98,6 +98,7 @@ async function checkBounds(page: Page, width: number): Promise<void> {
   }));
   expect(bounds.right).toBeLessThanOrEqual(width);
   expect(bounds.page).toBeLessThanOrEqual(width);
+  if (width > 900) await checkInView(page);
 }
 async function checkDesktop(page: Page, width: number): Promise<void> {
   const grip = page.getByRole('separator', { name: 'Resize task conversation' });
@@ -150,18 +151,7 @@ async function checkSticky(page: Page): Promise<void> {
         ),
     )
     .toBeGreaterThanOrEqual(0);
-  const sticky = await page.locator('.dsplit__chat').evaluate((element) => ({
-    top: element.getBoundingClientRect().top,
-    bottom: element.getBoundingClientRect().bottom,
-    chrome: document.querySelector('.chrome')?.getBoundingClientRect().bottom ?? 0,
-    height: innerHeight,
-  }));
-  expect(sticky.top).toBeGreaterThanOrEqual(sticky.chrome);
-  expect(sticky.bottom).toBeLessThanOrEqual(sticky.height + 1);
-  const composer = page.locator('.dsplit__chat textarea').last();
-  const box = await composer.boundingBox();
-  expect(box).not.toBeNull();
-  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(1000);
+  await checkInView(page);
   await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
 }
 
@@ -178,4 +168,19 @@ async function openTask(page: Page, app: URL): Promise<string[]> {
       );
     });
   return errors;
+}
+
+async function checkInView(page: Page): Promise<void> {
+  const sticky = await page.locator('.dsplit__chat').evaluate((element) => ({
+    top: element.getBoundingClientRect().top,
+    bottom: element.getBoundingClientRect().bottom,
+    chrome: document.querySelector('.chrome')?.getBoundingClientRect().bottom ?? 0,
+    height: innerHeight,
+  }));
+  expect(sticky.top).toBeGreaterThanOrEqual(sticky.chrome);
+  expect(sticky.bottom).toBeLessThanOrEqual(sticky.height + 1);
+  const composer = page.locator('.dsplit__chat textarea').last();
+  const box = await composer.boundingBox();
+  expect(box).not.toBeNull();
+  expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(1000);
 }

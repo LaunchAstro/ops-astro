@@ -12,20 +12,34 @@ import { EdgeGrip } from '../../../../../packages/ui/src/surfaces/EdgeGrip.tsx';
 import type { Layout, LayoutStore } from '../../shell/layout-store.ts';
 import './task-split.css';
 
-function useChromeHeight() {
+function useChatPosition() {
   const root = useRef<HTMLDivElement>(null);
-  const [chromeHeight, setChromeHeight] = useState(0);
+  const [position, setPosition] = useState({ chromeHeight: 0, chatTop: 0 });
   useLayoutEffect(() => {
     const chrome = root.current?.closest('.main')?.querySelector('.chrome');
     if (chrome === undefined || chrome === null) return;
-    const measure = (): void => setChromeHeight(chrome.getBoundingClientRect().height);
+    const measure = (): void => {
+      const chromeHeight = chrome.getBoundingClientRect().height;
+      const chatTop = Math.max(chromeHeight, root.current?.getBoundingClientRect().top ?? 0);
+      setPosition((previous) =>
+        previous.chromeHeight === chromeHeight && previous.chatTop === chatTop
+          ? previous
+          : { chromeHeight, chatTop },
+      );
+    };
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(chrome);
-    return () => observer.disconnect();
+    window.addEventListener('scroll', measure, { passive: true });
+    window.addEventListener('resize', measure);
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(chrome);
+    if (root.current !== null) observer?.observe(root.current);
+    return () => {
+      window.removeEventListener('scroll', measure);
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
   }, []);
-  return { root, chromeHeight };
+  return { root, ...position };
 }
 
 function useSplitWidth(store: LayoutStore | undefined) {
@@ -58,7 +72,7 @@ export function TaskSplit(props: {
   readonly binned: boolean;
   readonly store?: LayoutStore | undefined;
 }): ReactElement {
-  const { root, chromeHeight } = useChromeHeight();
+  const { root, chromeHeight, chatTop } = useChatPosition();
   const { width, max, reset, commit, setMoving, dragging, setDragging } = useSplitWidth(
     props.store,
   );
@@ -68,7 +82,13 @@ export function TaskSplit(props: {
       className="dsplit"
       data-task-state={props.binned ? 'binned' : 'active'}
       data-dragging={dragging || undefined}
-      style={{ '--chat-w': `${width}px`, '--task-chrome-h': `${chromeHeight}px` } as CSSProperties}
+      style={
+        {
+          '--chat-w': `${width}px`,
+          '--task-chrome-h': `${chromeHeight}px`,
+          '--task-chat-top': `${chatTop}px`,
+        } as CSSProperties
+      }
     >
       <section className="dsplit__task dtp" aria-label="Task">
         {props.task}
