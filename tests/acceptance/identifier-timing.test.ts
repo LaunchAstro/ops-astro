@@ -28,6 +28,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
+import { PINNED_IDENTIFIER_OPERATIONS } from './operation-inventory.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
 import { ACCEPTED_PLAN, PROPOSAL, childProbe } from './role-case-bodies.ts';
 import { targetKeyOf } from './role-case-harness.ts';
@@ -875,18 +876,16 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 173 operations', async () => {
+  it('times foreign and fabricated identifiers alike on every pinned identifier-bearing operation', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(173);
-    expect(names).toHaveLength(173);
+    expect(names.toSorted()).toStrictEqual(PINNED_IDENTIFIER_OPERATIONS);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();
-    expect(
-      names.toSorted(),
-      'every declaration outside the sixty-two target-free ones',
-    ).toStrictEqual(bearing);
+    expect(names.toSorted(), 'every declaration outside the target-free fixtures').toStrictEqual(
+      bearing,
+    );
     const outside: string[] = [];
     for (const cell of table) {
       // eslint-disable-next-line no-await-in-loop -- one operation at a time, so arms share load
