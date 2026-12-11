@@ -10,6 +10,7 @@ import { mayOffer, type HeldKeys } from './data/held-keys.ts';
 import type { ReactElement } from 'react';
 import { Empty, type RailEntry, type StripClient, type TabEntry } from '@launchastro/ui';
 import {
+  CLIENT_PAGES,
   CROSS_FACE,
   SECTIONS,
   fill,
@@ -171,7 +172,7 @@ export function frameAt(
 }
 
 /**
- * The frame for a client's login (`session.portal`): its own questionnaire opens, and the pages
+ * The frame for a client's login (`session.portal`): its own onboarding pages open, and the pages
  * that need no sign-in (the legal pages, the enrolment page) draw as they do for anyone. Every
  * other address, sign-in, an unknown one and every other portal, client and agency page
  * included, is refused before any screen is drawn, so none of them is read. No rail, tabs or
@@ -182,7 +183,9 @@ export function clientFrameAt(bare: string, portal: SessionPortal): FrameAt {
   const at = pageAt(bare);
   const own =
     portal.client !== null &&
-    match?.id === 'portal:brand-voice' &&
+    match !== null &&
+    CLIENT_PAGES.some((id) => id === match.id) &&
+    'client' in match.params &&
     match.params.client === portal.client.id;
   const open = match !== null && !match.route.authenticated && match.id !== 'agency:sign-in';
   const { client } = portal;

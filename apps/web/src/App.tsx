@@ -219,7 +219,8 @@ export function App(props: AppProps): ReactElement {
   if (content === signIn) return signIn;
   const title = refused ? 'Not available' : (match?.route.title ?? at?.page.label ?? 'Not found');
   const shown = { title, navigate, onSignOut, refused };
-  if (portal !== null) return <ClientFrame portal={portal} page={content} {...shown} />;
+  if (portal !== null)
+    return <ClientFrame portal={portal} address={bare} page={content} {...shown} />;
   // The client face has no dock (R17), and nobody signed out has one.
   const dockScreen = session === null || face === 'client' ? null : { ...screen, notice: null };
   // The Agent drawer (MP-7-11): a dock panel with no address, carrying this
