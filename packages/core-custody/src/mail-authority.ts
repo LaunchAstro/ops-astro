@@ -60,37 +60,39 @@ export async function holdMailAuthority(tx: TenantQuery, job: MailJob): Promise<
   return await activeWorker(tx, job.worker_actor_id);
 }
 
+async function inboxAuthorityNow(tx: TenantQuery, job: MailJob): Promise<boolean> {
+  const rows = await tx.query<{ address: string | null; recipient: string }>(
+    `select i.recipient_person_id as recipient, (select value from public.person_identifiers p
+               where p.business_id = $1 and p.person_id = i.recipient_person_id
+                 and p.kind = 'email' and p.review_state = 'confirmed'
+               order by p.last_observed_at desc, p.id limit 1) as address
+       from public.inbox_items i
+       join public.records r on r.business_id = i.business_id and r.id = i.subject_record_id
+      where i.business_id = $1 and i.id = any($2::uuid[]) and i.work_state = 'open' and i.owed
+        and not exists (select 1 from public.inbox_attention a where a.business_id = $1 and a.item_id = i.id)
+        and ${readableNow('i.recipient_person_id', 'i.raised_at')}`,
+    [tx.businessId, job.item_ids],
+  );
+  const first = rows[0];
+  if (
+    first === undefined ||
+    ((await isStaff(tx, first.recipient)) ? 'staff' : 'client') !== job.recipient_class
+  )
+    return false;
+  return (
+    rows.length === job.item_ids.length &&
+    rows.length > 0 &&
+    rows.every(
+      (row) => row.address !== null && mailAddressDigest(row.address) === job.address_digest,
+    )
+  );
+}
+
 /** Read after every lock wait, including the release gate; never reuse a pre-wait expiry read. */
 export async function mailAuthorityNow(tx: TenantQuery, job: MailJob): Promise<boolean> {
   // The fixed intent/address is checked at the final gate.
   if (job.kind === 'owner_test') return true;
-  if (job.kind === 'inbox') {
-    const rows = await tx.query<{ address: string | null; recipient: string }>(
-      `select i.recipient_person_id as recipient, (select value from public.person_identifiers p
-                 where p.business_id = $1 and p.person_id = i.recipient_person_id
-                   and p.kind = 'email' and p.review_state = 'confirmed'
-                 order by p.last_observed_at desc, p.id limit 1) as address
-         from public.inbox_items i
-         join public.records r on r.business_id = i.business_id and r.id = i.subject_record_id
-        where i.business_id = $1 and i.id = any($2::uuid[]) and i.work_state = 'open' and i.owed
-          and not exists (select 1 from public.inbox_attention a where a.business_id = $1 and a.item_id = i.id)
-          and ${readableNow('i.recipient_person_id', 'i.raised_at')}`,
-      [tx.businessId, job.item_ids],
-    );
-    const first = rows[0];
-    if (
-      first === undefined ||
-      ((await isStaff(tx, first.recipient)) ? 'staff' : 'client') !== job.recipient_class
-    )
-      return false;
-    return (
-      rows.length === job.item_ids.length &&
-      rows.length > 0 &&
-      rows.every(
-        (row) => row.address !== null && mailAddressDigest(row.address) === job.address_digest,
-      )
-    );
-  }
+  if (job.kind === 'inbox') return await inboxAuthorityNow(tx, job);
   const query =
     job.kind === 'invitation'
       ? `select i.address from public.invitations i

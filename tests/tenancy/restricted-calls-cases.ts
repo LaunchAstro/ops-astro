@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// I06 and M02: the machinery for an actual call by every restricted role
-// against every table and function the migrations leave behind. A catalogue
-// assertion says what a role was granted; this issues the statement and
-// classifies the server's reply by SQLSTATE and message, because a policy, a
-// trigger or a schema privilege sits between a grant and an answer.
-//
-// Only the contract is listed by hand: what the application group was granted.
-// Tables, functions and roles are read from the migrated catalogue at call
-// time, so a new table is covered without anybody extending a list, and one the
-// contract does not name fails rather than being skipped. Nothing here asserts.
+// I06 and M02: issue actual calls against the migrated catalogue, then classify
+// the server reply. Only the grant contract is listed by hand; discovering tables,
+// functions and roles from the catalogue makes unlisted additions fail the contract.
 
 import { type AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import { PART_EXECUTES, PART_GROUPS, PART_REVOKED } from './restricted-calls-mandates.ts';

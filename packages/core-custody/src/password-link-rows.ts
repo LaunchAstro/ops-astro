@@ -55,3 +55,6 @@ export async function recordAttempt(
   );
   return row?.id ?? '';
 }
+
+/** How many tokens one link may be minted, each after a mail that provably never left. */
+export const PASSWORD_LINK_TOKENS_MOST = 5;

@@ -13,6 +13,7 @@
 //
 // The per-prefix half is `restricted-calls-prefixes.test.ts`.
 
+import { assertMailCloseTrigger } from './restricted-calls-mail.ts';
 import { readdirSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createWorld, serverUrl, type World } from '../acceptance/world.ts';
@@ -1339,6 +1340,10 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
   // may not, and writes nothing. The live updates' eight (#1277) send content-free signals as
   // their owner, or answer whether a live token lists a topic; each reason is in `LIVE_DEFINERS`
   // and each is called on a hosted world below (#2656).
+  it('the mail close trigger is pinned and can only follow a job update', () => {
+    assertMailCloseTrigger(functions);
+  });
+
   describe('the security definer functions', () => {
     const definers = (): readonly CatalogueFunction[] => functions.filter((fn) => fn.definer);
     const definer = (signature: string): CatalogueFunction | undefined =>
@@ -1349,13 +1354,6 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
       expect(DEFINERS).toStrictEqual(
         expect.arrayContaining(LIVE_DEFINERS.map((fn) => fn.signature)),
       );
-    });
-
-    it('the mail close trigger is pinned and can only follow a job update', () => {
-      const fn = definer('ops.close_mail_owner_test()');
-      expect(fn?.trigger).toBe(true);
-      expect(fn?.config).toStrictEqual(['search_path=pg_catalog, ops']);
-      expect(fn?.firedBy).toStrictEqual([{ table: 'ops.mail_jobs', events: 'update' }]);
     });
 
     it('the first is a trigger on handback_reports', () => {
