@@ -32,7 +32,12 @@ function picturesMustExist(): void {
 function suppliedSessionState(): void {
   it('supplied state initialises the app session store', async () => {
     const addInitScript = vi.fn();
-    const context = { route: vi.fn(), addInitScript };
+    const context = {
+      route: vi.fn(),
+      addInitScript,
+      setDefaultNavigationTimeout: vi.fn(),
+      setDefaultTimeout: vi.fn(),
+    };
     const browser = { newContext: vi.fn().mockResolvedValue(context) } as unknown as Browser;
     const dir = mkdtempSync(join(tmpdir(), 'sol-mp-1-7-'));
     const state = join(dir, 'state.json');
@@ -63,6 +68,8 @@ function suppliedSessionState(): void {
         app: new URL('http://127.0.0.1:41234'),
         session: state,
       });
+      expect(context.setDefaultNavigationTimeout).toHaveBeenCalledWith(120_000);
+      expect(context.setDefaultTimeout).toHaveBeenCalledWith(120_000);
       expect(addInitScript).toHaveBeenCalled();
       expect(String(addInitScript.mock.calls[0]?.[0])).toContain('sessionStorage');
     } finally {

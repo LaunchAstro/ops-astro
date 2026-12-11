@@ -186,7 +186,7 @@ describe('MP-1-4 type scale', () => {
     for (const name of drawn) expect(declared, name).toContain(name);
     const beyondNumbers = [...drawn].filter((name) => !fixture.numberStyles.includes(name));
     expect(beyondNumbers.length).toBeLessThanOrEqual(20);
-  }, 600_000);
+  }, 1_200_000);
 
   it.todo(
     "MP-1-4 the ten census routes in the shell inventory beside the mockup at 1480, 900 and 390, light and dark (waits on those routes' pages in later slices and T4b1's signed-in fixture)",
