@@ -31,6 +31,8 @@ const taskOf = (address: string): string | null => {
 };
 
 export interface Noted {
+  /** The page withdrawn for an uncertain start, restored only by that attempt. */
+  readonly gave?: AssistantPage | null;
   readonly key: string;
   readonly page: AssistantPage | null;
   readonly messages: readonly AssistantMessage[];
@@ -146,3 +148,31 @@ export const switched = <T extends Noted>(
   };
   return { ...chat, messages: [...chat.messages.slice(0, at), line, ...chat.messages.slice(at)] };
 };
+
+export const GAVE_UP =
+  'This page went with the question waiting for its answer. Add it again to ask with it here.';
+
+/** Withdraw the addition until its own uncertain start is recovered. */
+export const gaveUp = <T extends Noted>(chat: T): T => ({
+  ...chat,
+  page: null,
+  gave: chat.page,
+  messages: chat.messages.map((each) => (each.id === 'page' ? { ...each, body: GAVE_UP } : each)),
+});
+
+/** Restore that same addition; only the replay's cite can mark it read. */
+export const putBack = <T extends Noted>(chat: T, page: AssistantPage): T => ({
+  ...chat,
+  page,
+  gave: null,
+  messages: chat.messages.map((each) =>
+    each.id === 'page'
+      ? {
+          ...each,
+          body: TASK_PAGE.test(page.address)
+            ? `Adding ${page.address} to context. It shows as read once an answer cites it.`
+            : 'This page can’t be read into context, so nothing on it is sent.',
+        }
+      : each,
+  ),
+});
