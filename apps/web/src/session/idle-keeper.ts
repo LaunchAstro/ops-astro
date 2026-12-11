@@ -19,15 +19,11 @@
 // - **A call refused as expired** (the token ran out while the tab slept, or
 //   through a renewal outage) is handed here too: the keeper renews at once,
 //   and the tab ends only if the renewal says the session ended.
-// - **Which ending** it was is the keeper's to say, since the server refuses
-//   a renewal alike for the idle end, a session ended elsewhere (another
-//   device, a second-factor change, a password reset) and a replayed cookie.
-//   A refusal is the idle end only from a minute before the idle end the
-//   server last answered, and not when the call, made before that idle end,
-//   reported input made before that minute: the server keeps a session for
-//   such input, so its refusal then is an ending elsewhere. Past the idle end
-//   the server ends the session before it records any input. Any other
-//   refusal is an ordinary ending.
+// - **Which ending** it was is the server's to say: it refuses a renewal
+//   `AUTH_SESSION_IDLE` only for a session it ended at its idle end, and
+//   `AUTH_SESSION_EXPIRED` for one ended elsewhere (another device, a
+//   second-factor change, a password reset) or a replayed cookie. The keeper
+//   hands the refusal on as it is; it never judges the ending by its clock.
 // - **Input older than the idle limit** is never reported (the server takes
 //   none older): a tab woken a night later asks with none, and is answered.
 //
@@ -49,8 +45,6 @@ export const RENEW_BEFORE_MS = 12 * MINUTE_MS;
 export const RETRY_MS = 30_000;
 /** After the server keeps a session past its idle end, it is asked again no sooner than this. */
 const ASK_AGAIN_MS = MINUTE_MS;
-/** The server judges the idle end by its own clock: a refusal this near it may be the idle end. */
-const IDLE_EDGE_MS = MINUTE_MS;
 /** The server's idle limit: it takes no input reported as older than this. */
 const IDLE_LIMIT_MS = 8 * 60 * MINUTE_MS;
 
@@ -59,8 +53,8 @@ export interface KeeperHooks {
   readonly renew: (inputSecondsAgo?: number) => Promise<Renewal>;
   /** The warning shows (with the idle end, page clock) or goes (null). */
   readonly onWarning: (idleEndsAtMs: number | null) => void;
-  /** The server ended the session, `idle` when at its idle end. Called once; the keeper stops. */
-  readonly onEnded: (refusal: WireRefusal, idle: boolean) => void;
+  /** The server ended the session, its refusal saying how. Called once; the keeper stops. */
+  readonly onEnded: (refusal: WireRefusal) => void;
 }
 
 export class IdleKeeper {
@@ -123,11 +117,8 @@ export class IdleKeeper {
     this.#asking = false;
     if (this.#stopped) return;
     if (answer.answer === 'ended') {
-      const edge = this.#idleEndsAtMs - IDLE_EDGE_MS;
-      const kept = unreported && input < edge && askedAt < this.#idleEndsAtMs;
-      const idle = !kept && Date.now() >= edge;
       this.stop();
-      this.#hooks.onEnded(answer.refusal, idle);
+      this.#hooks.onEnded(answer.refusal);
       return;
     }
     if (answer.answer === 'unavailable') {

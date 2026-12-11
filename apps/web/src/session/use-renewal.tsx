@@ -5,8 +5,8 @@
 // and mouse, and draws the idle warning from 5 minutes before the idle end.
 // The warning's button is input, as any key or movement is. A session the
 // server ends is handed to the application's one ending (`App.tsx`), with the
-// session the keeper was started for, so a late answer never ends a newer one,
-// and whether it was the idle end.
+// session the keeper was started for, so a late answer never ends a newer one.
+// The refusal says which ending it was (`AUTH_SESSION_IDLE` at the idle end).
 // An ordinary call refused as expired comes here first (`refused`): the
 // keeper renews, and ends the session only on the renewal's refusal.
 
@@ -33,7 +33,7 @@ export interface Renewing {
 export function useRenewal(
   session: Session | null,
   route: ApiRoute,
-  onEnded: (from: Session, refusal: WireRefusal, idle: boolean) => void,
+  onEnded: (from: Session, refusal: WireRefusal) => void,
 ): Renewing {
   const [endsAtMs, setEndsAtMs] = useState<number | null>(null);
   const keeper = useRef<{ readonly running: IdleKeeper; readonly from: Session } | null>(null);
@@ -47,8 +47,8 @@ export function useRenewal(
     const running = new IdleKeeper({
       renew: async (ago) => await renewSession(kept.current.route, renewing, ago),
       onWarning: setEndsAtMs,
-      onEnded: (refusal, idle) => {
-        kept.current.onEnded(from, refusal, idle);
+      onEnded: (refusal) => {
+        kept.current.onEnded(from, refusal);
       },
     });
     const own = { running, from };

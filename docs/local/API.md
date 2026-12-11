@@ -326,6 +326,23 @@ ended in every business, without a further provider call when idle. A provider t
 status (a rate limit, a refused project key) or tokens past what the row
 holds, is 503 and changes nothing.
 
+**Which ending.** The page keeps the person's unsaved drafts at the idle end
+alone, so the renewal tells that ending from every other one. A session ended
+at its idle end, by this renewal or by the sweep that each new sign-in's row
+runs, is kept as one (`ops.idle_ended_sessions`, the session id and the time,
+nothing else), and its renewal is refused `AUTH_SESSION_IDLE` 401 then and at
+every renewal after, also once its row is gone. A sign-out, the cookie given
+back, a password reset, a revocation, a second-factor change, a kept copy or a
+kept token that does not open is `AUTH_SESSION_EXPIRED` 401, as before. So is
+a session ended any of those ways and then left past its idle time: an ending
+elsewhere leaves the renewal row, so the idle end keeps no session whose
+provider session already ended, and the renewal answers idle only when no
+ending of the person's (other sessions ended from another device, a password
+reset) covers the token's sign-in. A person-wide ending after the idle end is
+read as that ending. Only the renewal answers `AUTH_SESSION_IDLE`, and only to
+a verified token of that session; the door answers `AUTH_SESSION_EXPIRED` for
+every ending, and the page hands that refusal to its renewal.
+
 Nothing else reaches identity. Not a body field, not a host or forwarded
 header, not an `apikey`, not a query parameter. A request carrying `actorId` or
 `businessId` alongside its token is a request with those fields nowhere to go.
@@ -2658,6 +2675,7 @@ exactly the one task it was minted for.
 | ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `AUTH_NO_AGENT_IDENTITY`        | 401    | the login is not an agent login in this business                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `AUTH_SESSION_EXPIRED`          | 401    | the bearer's signature verifies and its `exp` has passed, or its session is past the 12-hour limit or was ended (C58)                                                                                                                                                                                                                                                                                                                                  |
+| `AUTH_SESSION_IDLE`             | 401    | the renewal of a renewable session that ended at its idle end (8 hours with no input); the door answers `AUTH_SESSION_EXPIRED`                                                                                                                                                                                                                                                                                                                         |
 | `DELEGATION_NOT_LIVE`           | 401    | a presented credential that answers to no live delegation                                                                                                                                                                                                                                                                                                                                                                                              |
 | `DELEGATION_OUT_OF_PURPOSE`     | 403    | a sibling task, a collection or an action the purpose does not carry, or a call over the whole business (`task.create`)                                                                                                                                                                                                                                                                                                                                |
 | `DELEGATION_NARROWED`           | 403    | the purpose reaches the call and the person's live grants no longer cover it, or the delegation was revoked for `authority_lost`                                                                                                                                                                                                                                                                                                                       |

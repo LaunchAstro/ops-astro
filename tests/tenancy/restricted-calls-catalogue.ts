@@ -121,10 +121,10 @@ const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: strin
   // S0-5 (0059): the gate's installation mode, alone (no business column).
   { from: '0059', line: 'ops_astro_app UPDATE ops.installation.mode' },
   // Batch 2a's provider-step queues (C58, C59): the application inserts and reads by column.
-  ...['INSERT', 'SELECT'].map((act) => ({
-    from: '0061',
-    line: `ops_astro_app ${act} ops.ended_provider_sessions.session_id`,
-  })),
+  ...['INSERT', 'SELECT'].flatMap((act) => [
+    { from: '0061', line: `ops_astro_app ${act} ops.ended_provider_sessions.session_id` },
+    { from: '20261211061036', line: `ops_astro_app ${act} ops.idle_ended_sessions.session_id` },
+  ]),
   ...[
     ['INSERT', 'kept_session'],
     ['INSERT', 'subject_digest'],
