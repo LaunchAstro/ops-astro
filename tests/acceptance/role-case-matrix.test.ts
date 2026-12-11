@@ -146,7 +146,13 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
       }
       // eslint-disable-next-line no-await-in-loop
       const answer = await harness.asPerson(declaration.name, prepared.body);
-      observe('ada', 'a-permitted', declaration.name, answer, SUCCESS);
+      observe(
+        'ada',
+        'a-permitted',
+        declaration.name,
+        answer,
+        declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
+      );
     }
     expect(failures('a-permitted')).toStrictEqual([]);
   }, 180_000);
@@ -505,13 +511,16 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         // member of the other business: neither reaches the grant model at all,
         // so their refusal is identity's rather than authority's. `noah` is a
         // member holding nothing, which is the one that must be
-        // `SCOPE_NOT_GRANTED`.
+        // `SCOPE_NOT_GRANTED`, except the client permission read, which hides
+        // a client outside the caller's reach even when they hold no grants.
+        const denied =
+          declaration.name === 'client.ai_permission' ? 'NOT_FOUND' : 'SCOPE_NOT_GRANTED';
         observe(
           caller.name,
           'e-no-grant',
           declaration.name,
           answer,
-          refusal(grants === undefined ? 'AUTH_NO_MEMBERSHIP' : 'SCOPE_NOT_GRANTED'),
+          refusal(grants === undefined ? 'AUTH_NO_MEMBERSHIP' : denied),
         );
         // The other half of N2, and the reason this case exists at all: a
         // refusal, never an empty list a caller would read as "nothing here".
@@ -694,7 +703,13 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         if ('exception' in prepared) throw new Error(`matrix: ${declaration.name} has no body`);
         // eslint-disable-next-line no-await-in-loop
         const answer = await harness.asPerson(declaration.name, prepared.body, 'alpha', caller);
-        observe(caller.name, 'e-member-positive', declaration.name, answer, SUCCESS);
+        observe(
+          caller.name,
+          'e-member-positive',
+          declaration.name,
+          answer,
+          declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
+        );
       }
     }
     expect(failures('e-member-positive')).toStrictEqual([]);

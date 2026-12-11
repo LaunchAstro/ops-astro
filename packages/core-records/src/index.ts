@@ -66,19 +66,8 @@ export { clientBoard } from './clients/client-board.ts';
 export * from './clients/client-record.ts';
 export * from './clients/client-record-read.ts';
 export * from './clients/client-fields.ts';
-export {
-  checkClientEditRun,
-  checkClientModelUse,
-  judgeModelRequest,
-  listClientPrivacy,
-  MODEL_PROVIDERS,
-  readClientPrivacy,
-  recordModelRequest,
-  writeClientPrivacy,
-  type ClientPrivacy,
-  type ClientUse,
-  type ModelRequest,
-} from './clients/privacy.ts';
+export * from './clients/ai-permission.ts';
+export * from './clients/privacy.ts';
 export {
   readableRecordIds,
   readableScope,

@@ -146,12 +146,23 @@ async function readyStep(context: BodyContext): Promise<string> {
   return steps?.find((one) => one.state === 'ready')?.taskId ?? randomUUID();
 }
 
+async function aiPermissionBody(name: CommandName, context: BodyContext): Promise<Prepared> {
+  return {
+    body: {
+      clientId: await newClient(context),
+      ...(name === 'client.set_ai_permission' ? { enabled: false } : {}),
+    },
+  };
+}
+
 /** The recipe for an onboarding operation; any other name has no recipe. */
 export async function onboardingBody(
   name: CommandName,
   context: BodyContext,
   target: Target,
 ): Promise<Prepared> {
+  if (name === 'client.ai_permission' || name === 'client.set_ai_permission')
+    return await aiPermissionBody(name, context);
   if (isClientLogin(name)) return { body: await clientLoginBody(name, context) };
   switch (name) {
     case 'record.create':

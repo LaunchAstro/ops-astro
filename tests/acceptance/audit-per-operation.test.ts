@@ -20,6 +20,7 @@
 // its approver's grant (`tasks-pickup.ts` `claim`, `delegations.ts:365-372`); once
 // `grant.revoke` takes it, the next call is `DELEGATION_NARROWED`, audited.
 
+import { clientAiCaller } from './client-ai-caller.ts';
 import { randomUUID } from 'node:crypto';
 import { PINNED_OPERATION_NAMES } from './operation-inventory.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -378,6 +379,11 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
    * AW-11's two, the take and the stop on an agent's own login, and C57's task making on a
    * review's task; every other operation as `applied` builds it.
    */
+  async function clientChoiceCell(): Promise<Cell> {
+    const { caller, clientId } = await clientAiCaller(w.h.world);
+    return personCell(caller, 'client.set_ai_permission', { clientId, enabled: false }, null);
+  }
+
   const appliedAny = async (declaration: CommandDeclaration): Promise<Cell> =>
     declaration.name === 'run.delegate_child' || declaration.name === 'run.child_handback'
       ? await childCell(declaration.name)
@@ -387,7 +393,9 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
           ? await endedCell()
           : declaration.name === 'review.make_change_task'
             ? await changeTaskCell()
-            : await applied(declaration);
+            : declaration.name === 'client.set_ai_permission'
+              ? await clientChoiceCell()
+              : await applied(declaration);
 
   /** A live lease ada holds as herself (EX-01), on work she proposed and approved. */
   async function adaLease(
@@ -534,7 +542,8 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
         // `session.capabilities` included: contract 8.2 case 3 names every
         // endpoint, and the root's routing (ROOT-REVIEW-74d583c-ROUTING) says
         // the membership-only answer is to be repaired, not waived.
-        return personCell(noah, name, refusedBody(declaration), 'SCOPE_NOT_GRANTED');
+        const code = name === 'client.ai_permission' ? 'NOT_FOUND' : 'SCOPE_NOT_GRANTED';
+        return personCell(noah, name, refusedBody(declaration), code);
       }
     }
   }
