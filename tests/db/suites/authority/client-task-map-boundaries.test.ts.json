@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Client task read grants never reach off-client tickets or their identifiers through map views, frontier, blocker links or inbox fallback."
+}

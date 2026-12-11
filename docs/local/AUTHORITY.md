@@ -1086,9 +1086,24 @@ is refused `FACTOR_RESET_REFUSED` unless the caller holds every business-wide
 grant the member holds (ORCH66-FACTORM2): no reset upward, owner to owner
 allowed. [The API](API.md#resetting-a-members-authenticator-c59) has the rest.
 
-A party-scoped grant is checked at party scope. The task reads and writes ask
-record scope, so they do not yet resolve a grant over a client through the
-task's `client` link; `client.list` and the preview do read it.
+A party-scoped `task:read` grant also reaches live tasks linked to that client
+inside the same business, for active staff only: owner, administrator or member.
+A contractor needs a member role. Person credentials must still tick `task:read`;
+an actor grant needs an active person actor attached to an active staff membership.
+External clients still need an explicit task share. Other actions and collections
+do not gain this reach.
+
+Task detail, boards, change feeds, attribution and list queries apply the same
+client rule. A detail read holds the task's client link until it serves the answer
+and rechecks after a concurrent move. Timing still needs `time:write`; losing read
+access prevents a new start or log but does not prevent stopping one's own timer.
+A client grant on a map never reaches an off-client ticket through that map.
+Trashed tasks receive no client reach.
+
+Delegations for one task can use staff client read authority, which narrows when
+the grant is revoked, membership ends or the task changes client. Issuing a child
+grant retains the stored scope-subset rule: a party grant cannot issue a record
+child. `client.list` and the preview continue to check party scope directly.
 
 ## Revocation
 

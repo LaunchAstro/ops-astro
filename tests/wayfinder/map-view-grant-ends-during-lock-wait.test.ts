@@ -8,6 +8,7 @@
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
+import { readableTaskCondition } from '../../packages/core-records/src/authority/readable-scope.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import type { Member } from '../commands/fixture.ts';
@@ -16,6 +17,13 @@ import { codeOf, must, wayfinderWorld, type Made, type WayfinderWorld } from './
 
 const FOG = 'FOG-SEEN-ONLY-UNDER-A-LIVE-GRANT';
 const CONTENT = /map_components|map_versions|uuid_4 = \$2|client/u;
+const AUTHORITY_RECHECK = `select 1 from public.records r where r.business_id = $1 and r.id = $2
+        and ${readableTaskCondition('r', 3)}`;
+
+interface Statement {
+  readonly sql: string;
+  readonly rows: readonly unknown[];
+}
 
 const noop = (): void => undefined;
 
@@ -28,8 +36,8 @@ function gate(): { readonly wait: Promise<void>; readonly open: () => void } {
   return { wait, open };
 }
 
-/** The app pool with every statement's text recorded, in order. */
-function recording(pool: Database, seen: string[]): Database {
+/** The app pool with every statement and its returned rows recorded, in order. */
+function recording(pool: Database, seen: Statement[]): Database {
   return {
     ...pool,
     async withBusiness(businessId, run) {
@@ -37,8 +45,9 @@ function recording(pool: Database, seen: string[]): Database {
         const wrapped: typeof tx = {
           ...tx,
           async query<Row>(sql: string, parameters: readonly unknown[] = []) {
-            seen.push(sql);
-            return await tx.query<Row>(sql, parameters);
+            const rows = await tx.query<Row>(sql, parameters);
+            seen.push({ sql, rows });
+            return rows;
           },
         };
         return await run(wrapped);
@@ -108,7 +117,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     async function readBehindTheLock(
       reader: Member,
       ends: Date | null,
-    ): Promise<{ readonly answer: unknown; readonly afterLock: readonly string[] }> {
+    ): Promise<{ readonly answer: unknown; readonly afterLock: readonly Statement[] }> {
       const { wait: released, open: release } = gate();
       const { wait: held, open: locked } = gate();
       const holding = writer.withBusiness(w.business, async (tx) => {
@@ -117,7 +126,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         await released;
       });
       await held;
-      const seen: string[] = [];
+      const seen: Statement[] = [];
       const reading = executeRead(recording(w.db.app, seen), w.business, reader.presented, {
         read: 'map.view',
         recordId: map.id,
@@ -133,7 +142,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       release();
       await holding;
       const answer = await reading;
-      const lockAt = seen.findIndex((sql) => /for share/u.test(sql));
+      const lockAt = seen.findIndex(({ sql }) => /for share/u.test(sql));
       expect(lockAt).toBeGreaterThanOrEqual(0);
       return { answer, afterLock: seen.slice(lockAt + 1) };
     }
@@ -143,7 +152,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       const { answer, afterLock } = await readBehindTheLock(reader, null);
       expect(codeOf(answer)).toBe('applied');
       expect(JSON.stringify(answer)).toContain(FOG);
-      expect(afterLock.some((sql) => CONTENT.test(sql))).toBe(true);
+      expect(afterLock.some(({ sql, rows }) => CONTENT.test(sql) && rows.length > 0)).toBe(true);
     });
 
     it('answers not-found, and fetches nothing of the map, once the grant has ended', async () => {
@@ -152,7 +161,16 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       const { answer, afterLock } = await readBehindTheLock(reader, ends);
       expect(codeOf(answer)).toBe('NOT_FOUND');
       expect(JSON.stringify(answer)).not.toContain(FOG);
-      expect(afterLock.filter((sql) => CONTENT.test(sql))).toEqual([]);
+      // An authority predicate may mention the client's task type without fetching content.
+      const rechecks = afterLock.filter(({ sql }) => sql === AUTHORITY_RECHECK);
+      expect(rechecks).toHaveLength(1);
+      expect(rechecks[0]?.rows).toEqual([]);
+      expect(afterLock.filter(({ sql }) => sql !== AUTHORITY_RECHECK && CONTENT.test(sql))).toEqual(
+        [],
+      );
+      expect(afterLock.filter(({ sql }) => CONTENT.test(sql)).flatMap(({ rows }) => rows)).toEqual(
+        [],
+      );
     });
   },
 );

@@ -203,7 +203,7 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
     outsiderNotFound: true,
     async serve(tx, session, _operands, { spine, recordId }) {
       if (recordId === undefined || !isInternalReader(session.roleKey)) return refuseNotFound();
-      const answer = await readMapFrontier(tx, spine.taskTypeId, recordId);
+      const answer = await readMapFrontier(tx, spine.taskTypeId, recordId, subjectsOf(session));
       return answer ?? (await notAMap(tx, recordId));
     },
   },

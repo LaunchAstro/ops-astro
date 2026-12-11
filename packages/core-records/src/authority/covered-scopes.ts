@@ -3,6 +3,7 @@
 // Where a caller's grants reach, for a list read that filters inside its own
 // statement (MP-6-4). Beside `grants.ts`, which owns the expression it reads.
 
+import { taskGrantScopes } from './client-task-read.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { askedFor, EFFECTIVE, type Action, type Subject } from './grants.ts';
 
@@ -26,8 +27,8 @@ export async function coveredScopes(
   const asked = askedFor(subjects, request);
   const rows = await tx.query<{ readonly scope_kind: string; readonly scope_id: string | null }>(
     `${EFFECTIVE}
-     select distinct e.scope_kind, e.scope_id
-       from effective e
+     select distinct reached.scope_kind, reached.scope_id
+       from effective e cross join ${taskGrantScopes('e')} reached
       where e.collection = $1
         and e.action = $2
         and exists (select 1 from unnest($3::text[], $4::uuid[]) as s (kind, id)

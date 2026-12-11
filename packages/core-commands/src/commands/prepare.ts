@@ -610,13 +610,9 @@ async function askCovered(
   if (authorised.ok) return {};
   if (await decidesAcrossTheClient(tx, session, declaration, asked)) return {};
   const map = await coveringMap(tx, request, declaration);
+  const onMap: ScopeRequest = { ...asked, scope: { kind: 'record', id: map ?? null } };
   const again =
-    map === undefined
-      ? authorised
-      : await checkAuthority(tx, subjectsOf(session), {
-          ...asked,
-          scope: { kind: 'record', id: map },
-        });
+    map === undefined ? authorised : await checkAuthority(tx, subjectsOf(session), onMap, 'exact');
   if (map === undefined || !again.ok) return refused(authorised.refusal);
   return { viaMap: { id: map, refusal: refused(authorised.refusal) } };
 }
