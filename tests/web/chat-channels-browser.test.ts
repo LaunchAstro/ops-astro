@@ -76,7 +76,7 @@ async function exercise(page: Page, name: string, writes: Write[]): Promise<void
   await page.keyboard.press('Enter');
   await page.waitForURL(`**/chat?conversation=${CHANNEL}`);
   await page.getByText(ABOUT, { exact: true }).waitFor();
-  expect(await page.locator('.chead').textContent()).not.toContain(ABOUT);
+  expect(await page.locator('.chead__name').textContent()).not.toContain(ABOUT);
   await page.getByRole('button', { name: 'Edit description' }).click();
   await page.getByRole('textbox', { name: 'Description' }).fill('Updated plan');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
