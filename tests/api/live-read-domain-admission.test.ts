@@ -39,6 +39,22 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('live read domain ad
         'questionnaire',
       );
       await grantTo(tx, world.member, 'read', undefined, false, 'docs');
+      await grantTo(
+        tx,
+        world.pat,
+        'read',
+        { kind: 'party', id: world.clients[0] },
+        false,
+        'finance',
+      );
+      await grantTo(
+        tx,
+        world.pat,
+        'read',
+        { kind: 'party', id: world.clients[0] },
+        false,
+        'connection',
+      );
     });
     handle = handlerOf(world.settings());
   }, 240_000);
@@ -62,6 +78,18 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('live read domain ad
       channel(world.alpha, 'clients'),
       channel(world.alpha, 'person', world.member.personId),
     ]);
+  });
+
+  it('client-scoped finance and connection reads hear only their admitted client activity', async () => {
+    const answer = await mint(handle, await as(world.pat), ['finance', 'connections']);
+    expect(answer.status).toBe(200);
+    expect(listed(answer.body).toSorted()).toEqual(
+      [
+        channel(world.alpha, 'finance', world.clients[0]),
+        channel(world.alpha, 'connections', world.clients[0]),
+        channel(world.alpha, 'person', world.pat.personId),
+      ].toSorted(),
+    );
   });
 
   it('a client login hears its own questionnaire and no internal or sibling topic', async () => {

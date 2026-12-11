@@ -64,6 +64,8 @@ export interface LiveHub {
 /** A read's live channel: the hub, and the topic named from the read's last answer. */
 export interface LiveRead<T> {
   readonly hub: LiveHub;
+  /** False when the read keeps an explicit refresh floor. */
+  readonly floor?: boolean;
   readonly topic: (value: T) => string | undefined;
 }
 

@@ -57,6 +57,7 @@ export function useFollow<T>(
   );
   const topic = topicRef.current;
   const hub = live?.hub;
+  const floor = live?.floor ?? true;
 
   // Unanswered from an unavailable answer until a retry answers: a retry that stalls is still
   // loading, and the floor and the listeners stay armed under it.
@@ -65,14 +66,18 @@ export function useFollow<T>(
   else if (state.outcome !== 'loading') waitingRef.current = false;
   const unanswered = hub !== undefined && (topic === null || !ownRef.current) && waitingRef.current;
   useEffect(() => {
-    if (unanswered) {
+    if (unanswered && floor !== false) {
       return untilAnswered(() => {
         reread(false);
       });
     }
     if (hub === undefined || topic === null) return;
-    return hub.follow(topic, () => {
-      reread(true);
-    });
-  }, [hub, topic, reread, unanswered]);
+    return hub.follow(
+      topic,
+      () => {
+        reread(true);
+      },
+      { floor },
+    );
+  }, [hub, topic, reread, unanswered, floor]);
 }

@@ -10,14 +10,16 @@ it('a projection keeping its own floor still hears live changes and withdrawal b
   let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
   let reachable = false;
   const hub = createLiveHub(
-    async () =>
-      reachable
-        ? new ReadableStream({
-            start(c) {
-              stream = c;
-            },
-          })
-        : null,
+    () =>
+      Promise.resolve(
+        reachable
+          ? new ReadableStream({
+              start(c) {
+                stream = c;
+              },
+            })
+          : null,
+      ),
     { visible: () => true },
   );
   const projected = vi.fn();
