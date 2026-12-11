@@ -70,6 +70,7 @@ export async function runCloudMail(
           identity: options.identity,
           sender,
           leaseId: lease.id,
+          classes: lease.classes,
           deadline: deadline - 15_000,
           limit: Math.min(20 - staged, Math.max(4, Math.ceil(20 / businesses.length))),
         });

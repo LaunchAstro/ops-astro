@@ -68,6 +68,7 @@ export interface MailSettings {
   /** Cloud delivery stages the same authorised act atomically, then dispatches its durable job. */
   readonly outbox?: MailOutbox;
   readonly maxBatchItems?: number;
+  readonly recipientClasses?: readonly string[];
 }
 
 export type EmailRefusal =

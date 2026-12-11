@@ -15,6 +15,22 @@ export interface CloudMailSettings {
   readonly ownerTestTo: string;
 }
 
+function databaseAddress(name: string, value: string): string {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    throw new Error(`${name} is invalid.`);
+  }
+  if (
+    !['postgres:', 'postgresql:'].includes(url.protocol) ||
+    url.searchParams.get('sslmode') !== 'require'
+  ) {
+    throw new Error(`${name} must require database TLS.`);
+  }
+  return value;
+}
+
 /** Agency identity is an installation constraint, never a value supplied by a trigger caller. */
 export function cloudMailSettings(
   env: Readonly<Record<string, string | undefined>>,
@@ -22,22 +38,6 @@ export function cloudMailSettings(
   const required = (name: string): string => {
     const value = env[name];
     if (!value) throw new Error(`${name} is not set.`);
-    return value;
-  };
-  const database = (name: string): string => {
-    const value = required(name);
-    let url: URL;
-    try {
-      url = new URL(value);
-    } catch {
-      throw new Error(`${name} is invalid.`);
-    }
-    if (
-      !['postgres:', 'postgresql:'].includes(url.protocol) ||
-      url.searchParams.get('sslmode') !== 'require'
-    ) {
-      throw new Error(`${name} must require database TLS.`);
-    }
     return value;
   };
   const address = (name: string, domain: string): string => {
@@ -56,12 +56,16 @@ export function cloudMailSettings(
   const domainId = required('MAIL_DOMAIN_ID');
   if (!/^[a-f0-9-]{36}$/u.test(domainId)) throw new Error('MAIL_DOMAIN_ID is invalid.');
   const businessKeys = required('MAIL_BUSINESS_KEYS').split(',');
-  if (!businessKeys.every((key) => /^[a-z0-9][a-z0-9_-]{0,63}$/u.test(key))) {
+  if (
+    businessKeys.length > 8 ||
+    new Set(businessKeys).size !== businessKeys.length ||
+    !businessKeys.every((key) => /^[a-z0-9][a-z0-9_-]{0,63}$/u.test(key))
+  ) {
     throw new Error('MAIL_BUSINESS_KEYS is invalid.');
   }
   return {
-    databaseUrl: database('DATABASE_MAIL_URL'),
-    lookupUrl: database('MAIL_DATABASE_LOOKUP_URL'),
+    databaseUrl: databaseAddress('DATABASE_MAIL_URL', required('DATABASE_MAIL_URL')),
+    lookupUrl: databaseAddress('MAIL_DATABASE_LOOKUP_URL', required('MAIL_DATABASE_LOOKUP_URL')),
     businessKeys,
     apiKey: required('RESEND_API_KEY'),
     payloadKey: required('MAIL_PAYLOAD_KEY'),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
+  isStaff,
   lockAccess,
   lockLoginFactors,
   readableNow,
@@ -64,8 +65,8 @@ export async function mailAuthorityNow(tx: TenantQuery, job: MailJob): Promise<b
   // The fixed intent/address is checked at the final gate.
   if (job.kind === 'owner_test') return true;
   if (job.kind === 'inbox') {
-    const rows = await tx.query<{ address: string | null }>(
-      `select (select value from public.person_identifiers p
+    const rows = await tx.query<{ address: string | null; recipient: string }>(
+      `select i.recipient_person_id as recipient, (select value from public.person_identifiers p
                  where p.business_id = $1 and p.person_id = i.recipient_person_id
                    and p.kind = 'email' and p.review_state = 'confirmed'
                  order by p.last_observed_at desc, p.id limit 1) as address
@@ -76,6 +77,12 @@ export async function mailAuthorityNow(tx: TenantQuery, job: MailJob): Promise<b
           and ${readableNow('i.recipient_person_id', 'i.raised_at')}`,
       [tx.businessId, job.item_ids],
     );
+    const first = rows[0];
+    if (
+      first === undefined ||
+      ((await isStaff(tx, first.recipient)) ? 'staff' : 'client') !== job.recipient_class
+    )
+      return false;
     return (
       rows.length === job.item_ids.length &&
       rows.length > 0 &&

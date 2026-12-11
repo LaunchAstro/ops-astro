@@ -56,6 +56,7 @@ export async function prepareCloudMail(options: {
   readonly leaseId: string;
   readonly deadline: number;
   readonly limit: number;
+  readonly classes: readonly string[];
 }): Promise<number> {
   let count = 0;
   const stop = new AbortController();
@@ -69,7 +70,13 @@ export async function prepareCloudMail(options: {
   });
   const timing: EmailTiming = {
     broker: queueBroker(),
-    mail: { ...options.identity, sender: options.sender, outbox, maxBatchItems: 100 },
+    mail: {
+      ...options.identity,
+      sender: options.sender,
+      outbox,
+      maxBatchItems: 100,
+      recipientClasses: options.classes,
+    },
     preferences: { mock: false, choice: async () => await Promise.resolve('daily_batch') },
   };
   const args = [options.database, options.business, options.workerActorId, timing] as const;
