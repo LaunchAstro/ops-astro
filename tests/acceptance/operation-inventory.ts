@@ -129,6 +129,7 @@ export const PINNED_OPERATIONS = {
   'privacy.set_overseas_service': 'target-free',
   'questionnaire.answer': 'identifier',
   'questionnaire.get': 'identifier',
+  'questionnaire.handoff': 'identifier',
   'questionnaire.import': 'identifier',
   'questionnaire.submit': 'identifier',
   'questionnaire.upgrade': 'identifier',

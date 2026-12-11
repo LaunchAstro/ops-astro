@@ -37,6 +37,7 @@ import { declare, read } from './surface-builders.ts';
 export type QuestionnaireCommandName =
   | 'questionnaire.answer'
   | 'questionnaire.get'
+  | 'questionnaire.handoff'
   | 'questionnaire.submit'
   | 'questionnaire.upgrade'
   | 'questionnaire.import';
@@ -51,6 +52,7 @@ export const QUESTIONNAIRE_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['clientId'],
     audited: false,
   }),
+  read('questionnaire.handoff', QUESTIONNAIRE_COLLECTION, { action: 'manage' }),
   read('questionnaire.get', QUESTIONNAIRE_COLLECTION, { agent: 'delegated' }),
   declare('questionnaire.submit', 'write', {
     collection: QUESTIONNAIRE_COLLECTION,

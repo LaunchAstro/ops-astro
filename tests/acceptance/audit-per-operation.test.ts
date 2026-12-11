@@ -378,6 +378,12 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
    * AW-11's two, the take and the stop on an agent's own login, and C57's task making on a
    * review's task; every other operation as `applied` builds it.
    */
+  async function handoffCell(declaration: CommandDeclaration): Promise<Cell> {
+    const prepared = await w.h.positiveBody(declaration);
+    if ('exception' in prepared) throw new Error('audit: no body for questionnaire.handoff');
+    return personCell(w.h.world.ada, declaration.name, prepared.body, 'REFERENCE_READ_UNAVAILABLE');
+  }
+
   const appliedAny = async (declaration: CommandDeclaration): Promise<Cell> =>
     declaration.name === 'run.delegate_child' || declaration.name === 'run.child_handback'
       ? await childCell(declaration.name)
@@ -387,7 +393,9 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
           ? await endedCell()
           : declaration.name === 'review.make_change_task'
             ? await changeTaskCell()
-            : await applied(declaration);
+            : declaration.name === 'questionnaire.handoff'
+              ? await handoffCell(declaration)
+              : await applied(declaration);
 
   /** A live lease ada holds as herself (EX-01), on work she proposed and approved. */
   async function adaLease(
@@ -617,23 +625,19 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     ['applied', appliedAny, 'audits one applied call of every operation, own tenant, digest only'],
     ['refused', refused, 'audits one refused call of every operation with no domain effect'],
   ] as const) {
-    it(
-      title,
-      async () => {
-        const problems: string[] = [];
-        for (const declaration of COMMAND_SURFACE) {
-          // eslint-disable-next-line no-await-in-loop -- one operation at a time; the chain is shared
-          const cell = await cellOf(declaration);
-          // eslint-disable-next-line no-await-in-loop
-          problems.push(...(await check(`${way} ${declaration.name}`, declaration.name, cell)));
-          covered[way].add(declaration.name);
-          if (way === 'refused' && cell.actorId === w.h.world.noah.actorId) {
-            r2.add(declaration.name);
-          }
+    // Each operation gets its own budget; calls stay serial on the shared audit chain.
+    it.each(COMMAND_SURFACE)(
+      `${title}: $name`,
+      { concurrent: false, timeout: 30_000 },
+      async (declaration) => {
+        const cell = await cellOf(declaration);
+        const problems = await check(`${way} ${declaration.name}`, declaration.name, cell);
+        covered[way].add(declaration.name);
+        if (way === 'refused' && cell.actorId === w.h.world.noah.actorId) {
+          r2.add(declaration.name);
         }
         expect(problems).toStrictEqual([]);
       },
-      300_000,
     );
   }
 
