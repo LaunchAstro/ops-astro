@@ -5,6 +5,7 @@
 
 export { CLIENT_TAG_LINK, CLIENT_TAG_NAME_MOST, CLIENT_TAG_TYPE_KEY } from './client-tag-type.ts';
 export {
+  cannotCreateClientTag,
   addClientTag,
   addClientTagNamed,
   isClientTag,
@@ -15,3 +16,5 @@ export {
   type ClientTagCall,
   type ClientTagView,
 } from './client-tags.ts';
+
+export { changeClientTag } from './client-tag-management.ts';

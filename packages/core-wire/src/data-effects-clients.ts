@@ -33,6 +33,8 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'service.list': READ,
   // The business's client tags, read.
   'client_tag.list': READ,
+  'client_tag.rename': writing(client('records')),
+  'client_tag.delete': writing(client('records', 'record_links')),
   // #2643: a client's Xero ContactID, each change's old and new id beside it.
   'record.set_external_id': writing(client('record_external_ids', 'record_external_id_changes')),
   // #2716: one submission of the client's answers, a snapshot beside them, never changed.

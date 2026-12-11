@@ -992,9 +992,12 @@ client's tags (#2928: `record.create` of type `client_tag` naming the client in
 delegation for that client's record or a standing credential with
 `record:write`, and refused on a client with "no agent edits" on. A tag named
 by id must be one of this business's client tags or the write is
-`CLIENT_TAG_NOT_FOUND`. Adding a tag by name makes it when the business has
-none of that name, so a grant at one client can add a name to the business's
-client tag list: names only, which every teammate who reaches a client reads. A
+`CLIENT_TAG_NOT_FOUND`. Adding an existing tag by name needs the same client authority.
+Making a new name requires a person with business-wide `record:write`, checked
+again before commit; client-scoped people and both agent surfaces cannot mint.
+`client_tag.rename` and `client_tag.delete` require that same business-wide
+person authority. The tag list exposes names and revisions to teammates who
+reach a client, plus `canManage` for the management controls. A
 client's brand voice answers (#2715) are `questionnaire:write` asked at that
 client's party scope: a client person's, on their own client, issued with the
 client login (#2723) and never through Settings ▸ Access, which offers

@@ -951,7 +951,13 @@ the type's row. A client carries a tag by a `record_links` row of link type
 `tag` from the client's record to the tag's; removing it deletes that row. A
 business gets the type with its first client tag (`addClientTagNamed`), so
 there is no migration. Client tags are not task tags: the task tag list is the
-`tags` table (0081), and neither is read for the other.
+`tags` table (0081), and neither is read for the other. Rename retains the
+record id and increments its revision. Delete removes all assignments and
+sets the trash timestamp, deleting actor and batch id together, also incrementing
+the revision. Name creation and management
+share the type row lock. Link and unlink hold the live tag row `FOR SHARE`;
+delete holds it `FOR UPDATE`, so a late link rechecks `deleted_at` after waiting.
+Management locks type then tag, never clients; assignments lock client first.
 
 #2643 (20261208234500) adds a record's external identifiers.
 `record_external_ids` keeps an outside system's id for a record, source
