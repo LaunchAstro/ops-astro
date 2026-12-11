@@ -210,14 +210,14 @@
   right: var(--s-5);
   z-index: 2;
   display: flex;
-  visibility: hidden;
+  opacity: 0;
   border: 1px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow);
 }
 .chat-page .msg:hover .msg__bar,
 .chat-page .msg:focus-within .msg__bar {
-  visibility: visible;
+  opacity: 1;
 }
 .chat-composer {
   position: relative;
@@ -367,7 +367,7 @@
     grid-column: 2;
     justify-self: start;
     margin-top: var(--s-1);
-    visibility: visible;
+    opacity: 1;
   }
   .chat-page .msg,
   .chat-page .intro,
