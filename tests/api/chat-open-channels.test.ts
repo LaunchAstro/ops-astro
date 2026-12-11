@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { bearer, call, personPath, type Answer } from '../acceptance/world.ts';
+import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { createGroupWorld, detailOf, type GroupWorld, type Who } from './c71-g-world.ts';
+
+describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels', () => {
+  let g: GroupWorld;
+  beforeAll(async () => {
+    g = await createGroupWorld('open_channels');
+  }, 180_000);
+  afterAll(async () => {
+    await g?.chat.harness.close();
+  });
+
+  async function channel(name = `crew-${randomUUID()}`): Promise<string> {
+    const answer = await g.as(g.chat.tess, 'chat.start_group', { name, members: [], open: true });
+    expect(answer.status, answer.text).toBe(200);
+    return String(detailOf(answer)['conversationId']);
+  }
+
+  async function channels(who: Who, business = 'alpha'): Promise<Answer> {
+    return await call(
+      g.chat.harness.world.api,
+      personPath(business, '/chat/channels'),
+      {},
+      bearer(who.token),
+    );
+  }
+
+  async function join(who: Who, conversationId: string, business = 'alpha'): Promise<Answer> {
+    return await call(
+      g.chat.harness.world.api,
+      personPath(business, '/chat/join'),
+      { operationId: randomUUID(), conversationId },
+      bearer(who.token),
+    );
+  }
+
+  it('staff discover channel metadata before joining, then read and post only from their join window', async () => {
+    const conversationId = await channel();
+    expect((await g.say(g.chat.tess, 'before joining', conversationId)).status).toBe(200);
+    const before = await channels(g.zed);
+    expect(before.status, before.text).toBe(200);
+    expect(before.body['channels']).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ conversationId, memberCount: 1, joined: false }),
+      ]),
+    );
+    expect(before.text).not.toContain('before joining');
+    expect(await g.viewOf(g.zed, conversationId)).toBeUndefined();
+    expect((await g.as(g.zed, 'chat.messages', { conversationId })).code).toBe('NOT_FOUND');
+    expect((await g.say(g.zed, 'not a member', conversationId)).code).toBe('NOT_FOUND');
+    const joined = await join(g.zed, conversationId);
+    expect(joined.status, joined.text).toBe(200);
+    expect(await g.bodiesOf(g.zed, conversationId)).toEqual([]);
+    expect((await g.say(g.zed, 'after joining', conversationId)).status).toBe(200);
+    expect(await g.bodiesOf(g.zed, conversationId)).toEqual(['after joining']);
+    const view = await g.viewOf(g.zed, conversationId);
+    expect((await join(g.zed, conversationId)).status).toBe(200);
+    expect(await g.viewOf(g.zed, conversationId)).toEqual(view);
+    expect((await channels(g.zed)).body['channels']).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ conversationId, memberCount: 2, joined: true }),
+      ]),
+    );
+  });
+
+  it('another business and clients cannot discover or join a channel, and private conversations cannot be joined', async () => {
+    const conversationId = await channel('private-boundary-canary');
+    const { world, clients } = g.chat.harness;
+    const foreign = await channels(world.bea, 'bravo');
+    expect(foreign.status, foreign.text).toBe(200);
+    expect(foreign.text).not.toContain(conversationId);
+    expect(foreign.text).not.toContain('private-boundary-canary');
+    expect((await join(world.bea, conversationId, 'bravo')).code).toBe('NOT_FOUND');
+    const client = clients.find((one) => one.businessKey === 'alpha');
+    expect(client).toBeDefined();
+    const external = { token: String(client?.token) };
+    for (const answer of [await channels(external), await join(external, conversationId)]) {
+      expect(answer.body['refused']).toBe(true);
+      expect(answer.text).not.toContain('private-boundary-canary');
+    }
+    expect((await join(g.zed, g.conversationId)).code).toBe('NOT_FOUND');
+    const direct = await g.chat.send(world.ada, world.mia, 'direct canary');
+    expect(direct.status, direct.text).toBe(200);
+    expect((await join(g.zed, String(detailOf(direct)['conversationId']))).code).toBe('NOT_FOUND');
+    const listed = await channels(g.zed);
+    expect(listed.text).not.toContain(g.groupName);
+    expect(listed.text).not.toContain('direct canary');
+  });
+
+  it('leaving and rejoining starts a fresh window without restoring earlier messages', async () => {
+    const id = await channel();
+    expect((await join(g.zed, id)).status).toBe(200);
+    expect((await g.say(g.zed, 'old window', id)).status).toBe(200);
+    expect((await g.as(g.zed, 'chat.leave', { conversationId: id })).status).toBe(200);
+    expect((await g.say(g.chat.tess, 'while away', id)).status).toBe(200);
+    expect((await join(g.zed, id)).status).toBe(200);
+    expect(await g.bodiesOf(g.zed, id)).toEqual([]);
+    expect((await g.say(g.chat.tess, 'new window', id)).status).toBe(200);
+    expect(await g.bodiesOf(g.zed, id)).toEqual(['new window']);
+  });
+
+  it('channel names are normalised and unique, including concurrent creates and renames', async () => {
+    const name = `name-${randomUUID()}`;
+    const creates = await Promise.all(
+      [name, name.toUpperCase()].map(
+        async (one) =>
+          await g.as(g.chat.tess, 'chat.start_group', { name: one, members: [], open: true }),
+      ),
+    );
+    expect(creates.filter((one) => one.status === 200)).toHaveLength(1);
+    expect(creates.filter((one) => one.body['refused'] === true)).toHaveLength(1);
+    const first = await channel();
+    const second = await channel();
+    const target = `rename-${randomUUID()}`;
+    const renamed = await Promise.all(
+      [first, second].map(
+        async (conversationId) =>
+          await g.as(g.chat.tess, 'chat.rename_group', { conversationId, name: target }),
+      ),
+    );
+    expect(renamed.filter((one) => one.status === 200)).toHaveLength(1);
+    expect(renamed.filter((one) => one.body['refused'] === true)).toHaveLength(1);
+    const invalid = await g.as(g.chat.tess, 'chat.start_group', {
+      name: 'not a channel!',
+      members: [],
+      open: true,
+    });
+    expect(invalid.code).toBe('FIELD_VALUE_INVALID');
+  });
+
+  it('the creator edits a plain description and ordinary members cannot change it', async () => {
+    const conversationId = await channel();
+    const view = await g.viewOf(g.chat.tess, conversationId);
+    expect(view).toMatchObject({ creatorId: g.chat.tess.personId, createdAt: expect.any(String) });
+    const changed = await g.as(g.chat.tess, 'chat.rename_group', {
+      conversationId,
+      name: view?.name,
+      about: 'Launch planning',
+    });
+    expect(changed.status, changed.text).toBe(200);
+    expect(await g.viewOf(g.chat.tess, conversationId)).toMatchObject({ about: 'Launch planning' });
+    expect((await join(g.zed, conversationId)).status).toBe(200);
+    const refused = await g.as(g.zed, 'chat.rename_group', {
+      conversationId,
+      name: view?.name,
+      about: 'taken over',
+    });
+    expect(refused.code).toBe('SCOPE_NOT_GRANTED');
+    expect(await g.viewOf(g.zed, conversationId)).toMatchObject({ about: 'Launch planning' });
+    expect((await channels(g.zed)).body['channels']).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ conversationId, about: 'Launch planning' }),
+      ]),
+    );
+  });
+});
