@@ -149,7 +149,7 @@ test('an object removal failure keeps the row and a later retry removes it', asy
     expect(answer.text).not.toContain('PRIVATE_STORE_CANARY');
     expect(answer.text).toContain('Removal could not be confirmed.');
     expect(await rows(file.clientId)).toMatchObject([
-      { referenceId: file.referenceId, status: 'pending' },
+      { referenceId: file.referenceId, status: 'removing' },
     ]);
   } finally {
     spy.mockRestore();

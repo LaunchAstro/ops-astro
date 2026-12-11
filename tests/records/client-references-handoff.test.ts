@@ -130,7 +130,7 @@ test.each(['lost', 'late'] as const)(
     }
     expect((await as('/reference/list', { clientId: file.clientId }, tiaToken)).body).toMatchObject(
       {
-        references: [{ referenceId: file.referenceId, status: 'pending' }],
+        references: [{ referenceId: file.referenceId, status: 'removing' }],
       },
     );
     expect((await as('/reference/list', { clientId: file.clientId })).body).toMatchObject({
@@ -143,7 +143,7 @@ test.each(['lost', 'late'] as const)(
     const handoff = await as('/questionnaire/handoff', { clientId: file.clientId });
     expect(handoff.status).toBe(200);
     expect(handoff.body).toHaveProperty('handoff.references', []);
-    expect((await scannedComplete(file.referenceId)).code).toBe('STORE_REFUSED');
+    expect((await scannedComplete(file.referenceId)).code).toBe('UPLOAD_NOT_OPEN');
     expect(
       (
         await as('/reference/remove', {

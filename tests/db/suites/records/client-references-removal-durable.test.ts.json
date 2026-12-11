@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Proves reference removal is committed before storage deletion, survives final audit rollback, retries the same operation, and prevents a pending upload from reopening during cleanup."
+}
