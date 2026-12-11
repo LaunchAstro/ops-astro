@@ -64,7 +64,11 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
     it('refuses a pre-existing non-core field instead of claiming it', async () => {
       const before = await fields();
       await world.chat.harness.world.db.admin.execute(
-        "update public.field_defs set origin = 'preset' where id = $1",
+        `with removed as (delete from public.field_defs where id = $1 returning *)
+         insert into public.field_defs
+           (business_id, id, record_type_id, key, label, value_type, slot, write_mode, origin)
+         select business_id, gen_random_uuid(), record_type_id, key, label, value_type,
+                slot, write_mode, 'preset' from removed`,
         [before[0]?.id],
       );
       await expect(rerun()).rejects.toThrow('chat_about is already owned by a non-core field');
