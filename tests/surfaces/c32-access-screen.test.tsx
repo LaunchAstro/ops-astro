@@ -28,6 +28,10 @@ import {
   heldAnswer,
   json,
   open,
+  openAgent,
+  pageOf,
+  pageText,
+  pressRevokeDelegation,
   refusal,
   rowOf,
   server,
@@ -37,20 +41,22 @@ import {
 afterEach(unmountAll);
 
 describe('C32 Settings ▸ Access', () => {
-  it('C32 access screen: Team, Clients and Agents from one person list, each with its preview', async () => {
+  it('C32 access screen: team, client logins and agents from one person list, each with its preview', async () => {
     const api = server([json(access([ADA, MIA]))]);
     const view = await open(api.fetch);
     expect(view.find('[data-screen="access"]')).not.toBeNull();
-    expect(view.find('[data-access="team"]')?.textContent).toContain('Ada Alpha');
-    expect(view.find('[data-access="team"]')?.textContent).toContain('Mia Alpha');
-    expect(view.find('[data-access="clients"]')?.textContent).toContain('Cleo Client');
-    expect(view.find('[data-access="agents"]')?.textContent).toContain('Draft the weekly report');
-    // Each preview says what the grant check would allow, over what.
-    expect(rowOf(view, ADA.personId)).toContain('access:manage');
-    expect(rowOf(view, ADA.personId)).toContain('whole business');
-    expect(rowOf(view, CLEO.personId)).toContain('task:read');
-    expect(rowOf(view, CLEO.personId)).toContain(ACME.name);
-    expect(rowOf(view, MIA.personId)).toContain('No permission');
+    expect(rowOf(view, ADA.personId)).toContain('Ada Alpha');
+    expect(rowOf(view, MIA.personId)).toContain('Mia Alpha');
+    expect(rowOf(view, CLEO.personId)).toContain('Client login');
+    expect(view.find('[data-access="members"]')?.textContent).toContain('Draft the weekly report');
+    // Each person's page says what the grant check would allow, over what.
+    expect(await pageOf(view, ADA.personId)).toContain('Access: Give and end');
+    expect(pageText(view)).toContain('Whole business');
+    await view.click('[data-act="members"] button');
+    expect(await pageOf(view, CLEO.personId)).toContain('Tasks: Read');
+    expect(pageText(view)).toContain(ACME.name);
+    await view.click('[data-act="members"] button');
+    expect(await pageOf(view, MIA.personId)).toContain('Nothing yet');
     // One read, of its own business only.
     expect(api.calls.map((call) => call.url)).toEqual(['/api/b/alpha/access/read']);
   });
@@ -59,7 +65,7 @@ describe('C32 Settings ▸ Access', () => {
     const api = server([json(access([ADA, MIA])), json(access([ADA, MIA_ON_ACME]))]);
     const view = await open(api.fetch);
     await choose(view, 'holder', MIA.name);
-    await choose(view, 'key', 'task:read');
+    await choose(view, 'key', 'Tasks: Read');
     await choose(view, 'scope', ACME.name);
     await view.click('[data-access="give"] button[type="submit"]');
     await settle();
@@ -77,8 +83,10 @@ describe('C32 Settings ▸ Access', () => {
     ]);
     // The preview is the server's, reread after the grant.
     expect(rowOf(view, MIA.personId)).toContain(ACME.name);
-    expect(rowOf(view, MIA.personId)).not.toContain(BOLT.name);
-    expect(rowOf(view, MIA.personId)).not.toContain('whole business');
+    const page = await pageOf(view, MIA.personId);
+    expect(page).toContain(ACME.name);
+    expect(page).not.toContain(BOLT.name);
+    expect(page).not.toContain('Whole business');
   });
 });
 
@@ -98,7 +106,7 @@ describe('C32 give access holders on Settings ▸ Access', () => {
 });
 
 describe('Settings ▸ Access money step-up', () => {
-  it('says a money permission is usable only after a second factor in the last 60 minutes', async () => {
+  it('says a money permission is usable only after a second factor in the last hour', async () => {
     const whole = { kind: 'business', id: null };
     const payer = {
       ...MIA,
@@ -108,11 +116,9 @@ describe('Settings ▸ Access money step-up', () => {
       ],
     };
     const view = await open(server([json(access([ADA, payer]))]).fetch);
-    const row = rowOf(view, MIA.personId);
-    expect(row).toContain(
-      'billing:decide · whole business · after a second factor in the last 60 minutes',
-    );
-    expect(row.match(/in the last 60 minutes/gu)).toHaveLength(1);
+    const page = await pageOf(view, MIA.personId);
+    expect(page).toContain('Billing: Approve, needs a second factor in the last hour');
+    expect(page.match(/in the last hour/gu)).toHaveLength(1);
   });
 });
 
@@ -121,7 +127,7 @@ describe('C32 grants and revocations on Settings ▸ Access', () => {
     const api = server([json(access([ADA, MIA]))]);
     const view = await open(api.fetch);
     await choose(view, 'holder', MIA.name);
-    await choose(view, 'key', 'task:comment');
+    await choose(view, 'key', 'Tasks: Comment');
     await view.click('[data-access="give"] button[type="submit"]');
     await settle();
     expect(api.commands()[0]?.body).toEqual(
@@ -142,7 +148,7 @@ describe('C32 grants and revocations on Settings ▸ Access', () => {
     );
     const view = await open(api.fetch);
     await choose(view, 'holder', MIA.name);
-    await choose(view, 'key', 'task:read');
+    await choose(view, 'key', 'Tasks: Read');
     await choose(view, 'scope', ACME.name);
     await view.click('[data-access="give"] button[type="submit"]');
     await settle();
@@ -153,8 +159,8 @@ describe('C32 grants and revocations on Settings ▸ Access', () => {
       '/api/b/alpha/access/read',
       '/api/b/alpha/access/grant',
     ]);
-    expect(rowOf(view, MIA.personId)).toContain('No permission');
-    expect(rowOf(view, MIA.personId)).not.toContain(ACME.name);
+    expect(rowOf(view, MIA.personId)).toContain('No access');
+    expect(await pageOf(view, MIA.personId)).not.toContain(ACME.name);
   });
 });
 
@@ -164,7 +170,7 @@ describe('C32 isolation on the Access screen', () => {
     const view = await open(api.fetch);
     expect(view.find('[data-outcome="denied"]')).not.toBeNull();
     expect(view.host.innerHTML).toContain('data-refusal="SCOPE_NOT_GRANTED"');
-    expect(view.find('[data-access="team"]')).toBeNull();
+    expect(view.find('[data-access="members"]')).toBeNull();
     expect(view.find('[data-access="give"]')).toBeNull();
   });
 
@@ -178,7 +184,8 @@ describe('C32 isolation on the Access screen', () => {
     const api = server([json(access([ADA, stray]))]);
     const view = await open(api.fetch);
     expect(rowOf(view, MIA.personId)).toContain('a client not listed here');
-    expect(rowOf(view, MIA.personId)).not.toContain('c-elsewhere');
+    expect(await pageOf(view, MIA.personId)).toMatch(/a client not listed here/iu);
+    expect(view.find('[data-screen="access"]')?.textContent).not.toContain('c-elsewhere');
   });
 });
 
@@ -188,7 +195,8 @@ describe('C32 agents on Settings ▸ Access', () => {
   it('C32 agents: a live delegation is revoked by its own id once confirmed, then the list is reread', async () => {
     const api = server([json(access([ADA, MIA])), json(access([ADA, MIA], []))]);
     const view = await open(api.fetch);
-    expect(view.find('[data-agent="d-1"]')?.closest('tr')?.textContent).toContain('task:write');
+    await openAgent(view, 'd-1');
+    expect(pageText(view)).toContain('Tasks: Edit');
     await view.click('[data-revoke="d-1"] button');
     await view.click(CONFIRM_REVOKE);
     await settle();
@@ -208,7 +216,7 @@ describe('C32 agents on Settings ▸ Access', () => {
     const view = await open(api.fetch);
     for (let press = 0; press < 2; press += 1) {
       // eslint-disable-next-line no-await-in-loop -- one confirmed press after another, as a person makes them
-      await view.click('[data-revoke="d-1"] button');
+      await pressRevokeDelegation(view, 'd-1');
       // eslint-disable-next-line no-await-in-loop -- as above
       await view.click(CONFIRM_REVOKE);
     }

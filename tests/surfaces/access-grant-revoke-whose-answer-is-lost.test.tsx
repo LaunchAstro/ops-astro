@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AccessScreen } from '../../apps/web/src/screens/Access.tsx';
 import { idOf, raceServer, refused, stored } from '../web/write-race-support.tsx';
 import { mount, settle, type Mounted } from './mount.tsx';
-import { ADA, MIA, access } from './access-screen-world.tsx';
+import { ADA, MIA, access, showGrant } from './access-screen-world.tsx';
 
 const live: Mounted[] = [];
 afterEach(async () => {
@@ -44,6 +44,7 @@ async function screen(api: ReturnType<typeof world>): Promise<Mounted> {
 }
 
 async function revokeGrant(view: Mounted): Promise<void> {
+  await showGrant(view, ADA.personId, 'g-ada-access');
   await view.click('[data-revoke-grant="g-ada-access"] button');
   await view.click('[data-confirm="revoke-grant"] [data-act="revoke"] button');
   await settle();

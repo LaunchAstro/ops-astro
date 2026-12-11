@@ -18,6 +18,7 @@ import {
 import { PreviewAccess } from './preview.tsx';
 import type { Act, Send } from './use-act.tsx';
 import { offeredClients, scopeWords } from './rows.tsx';
+import { keyWords } from './words.ts';
 
 const WHOLE_BUSINESS = '';
 
@@ -41,7 +42,10 @@ function Choice(props: {
   );
 }
 
-const KEYS: readonly Option[] = GRANTABLE_KEYS.map((each) => ({ value: each, label: each }));
+const KEYS: readonly Option[] = GRANTABLE_KEYS.map((each) => {
+  const [collection = '', action = ''] = each.split(':');
+  return { value: each, label: keyWords(collection, action) };
+});
 
 export function GiveAccess(props: {
   readonly result: AccessReadResult;
@@ -119,7 +123,10 @@ function StaffKeys(): ReactElement {
     <ul className="stack" data-staff-keys>
       {STAFF_KEYS.map((key) => (
         <li key={key} data-staff-key={key}>
-          {STAFF_WORDS[key] ?? key} <span className="card__sub">{key}</span>
+          {STAFF_WORDS[key] ?? key}{' '}
+          <span className="card__sub" data-code>
+            {key}
+          </span>
         </li>
       ))}
     </ul>
@@ -221,17 +228,17 @@ export function ConfirmRevokeGrant(props: {
   return (
     <div data-confirm="revoke-grant">
       <Card
-        title={`Revoke ${person.name}'s ${grant.collection}:${grant.action} over ${over}?`}
+        title={`Remove ${person.name}'s ${keyWords(grant.collection, grant.action)} over ${over}?`}
         sub="Only this grant ends; their other grants and their login stay."
       >
         <span data-act="revoke">
           <Button variant="primary" onClick={props.onRevoke}>
-            Revoke grant
+            Remove
           </Button>
         </span>
         <span data-act="keep">
           <Button variant="ghost" onClick={props.onKeep}>
-            Keep grant
+            Keep
           </Button>
         </span>
       </Card>

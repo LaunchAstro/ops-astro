@@ -12,7 +12,15 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { AccessScreen } from '../../apps/web/src/screens/Access.tsx';
 import { idOf, raceServer, stored } from '../web/write-race-support.tsx';
 import { mount, settle, type Mounted } from './mount.tsx';
-import { ACME, ADA, AGENT, MIA, access, choose } from './access-screen-world.tsx';
+import {
+  ACME,
+  ADA,
+  AGENT,
+  MIA,
+  access,
+  choose,
+  pressRevokeDelegation,
+} from './access-screen-world.tsx';
 
 const live: Mounted[] = [];
 afterEach(async () => {
@@ -60,14 +68,16 @@ describe('a revoke lost before it reached the server, then another write answere
   it('holds no id: the revoke pressed again is a new operation', async () => {
     const api = world();
     const view = await screen(api);
-    await choose(view, 'privacy-client', ACME.name);
     api.fates.push('unreachable');
-    await view.click('[data-revoke="d-1"] button');
+    await pressRevokeDelegation(view, 'd-1');
     await view.click(`${CONFIRM} [data-act="revoke"] button`);
     await settle();
+    // The privacy card is on the members list, so the other write is made from there.
+    await view.click('[data-act="members"] button');
+    await choose(view, 'privacy-client', ACME.name);
     await saveHealth(view);
     expect(api.record.health).toBe(true);
-    await view.click('[data-revoke="d-1"] button');
+    await pressRevokeDelegation(view, 'd-1');
     await view.click(`${CONFIRM} [data-act="revoke"] button`);
     await settle();
     await settle();
@@ -82,7 +92,7 @@ describe('the delegation confirmation', () => {
   it('pressed twice at once sends one revoke', async () => {
     const api = world();
     const view = await screen(api);
-    await view.click('[data-revoke="d-1"] button');
+    await pressRevokeDelegation(view, 'd-1');
     const confirm = view.find(`${CONFIRM} [data-act="revoke"] button`);
     await act(() => {
       for (let press = 0; press < 2; press += 1) {
@@ -98,12 +108,12 @@ describe('the delegation confirmation', () => {
   it('kept, then revoked, sends one revoke after the second confirmation only', async () => {
     const api = world();
     const view = await screen(api);
-    await view.click('[data-revoke="d-1"] button');
+    await pressRevokeDelegation(view, 'd-1');
     await view.click(`${CONFIRM} [data-act="keep"] button`);
     await settle();
     expect(view.find('[data-confirm="revoke-delegation"]')).toBeNull();
     expect(api.sent).toHaveLength(0);
-    await view.click('[data-revoke="d-1"] button');
+    await pressRevokeDelegation(view, 'd-1');
     expect(api.sent).toHaveLength(0);
     await view.click(`${CONFIRM} [data-act="revoke"] button`);
     await settle();
