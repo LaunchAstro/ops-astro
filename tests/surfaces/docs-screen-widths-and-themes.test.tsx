@@ -109,7 +109,10 @@ it('Docs harness leg: the shared editor fits the page at desktop and mobile widt
     await page.locator('[data-page-id="p-first-week"]').click();
     await page.locator('[data-docs-act="edit"]').click();
     await page.locator('[contenteditable="true"]').waitFor();
-    expect(await page.locator('[contenteditable] h1').textContent(), at).toBe('Welcome');
+    expect(
+      await page.locator('[contenteditable] [data-rich-text-level="1"]').textContent(),
+      at,
+    ).toBe('Welcome');
     expect(await page.locator('[role="toolbar"]').count(), at).toBe(1);
     expect(await page.locator('article textarea').count(), at).toBe(0);
     const draft = await box(page, '[contenteditable]');
