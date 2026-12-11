@@ -20,6 +20,7 @@ import type {
   ClientLoginView,
   RecordContactView,
 } from '../../../../../packages/core-wire/src/index.ts';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
@@ -219,12 +220,13 @@ export function ClientLogin(props: {
   readonly ids: LoginIds;
 }): ReactElement | null {
   const { client, clientId } = props;
-  const { state, reload } = useRead<ClientLoginGetResult>({
+  const { state, reload, refresh } = useRead<ClientLoginGetResult>({
     grantKey: props.grantKey,
     run: async () =>
       loginOrUnavailable(await client.read<ClientLoginGetResult>('client_login.get', { clientId })),
     deps: [client, clientId],
   });
+  useLiveRefresh(client, props.grantKey, `client-login:${clientId}`, refresh);
   const { because, ...acts } = useLoginActs(client, clientId, props.ids, reload);
   if (state.outcome === 'denied') return null;
   if (state.outcome === 'loading' && state.previous === null) return null;

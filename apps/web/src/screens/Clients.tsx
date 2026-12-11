@@ -41,6 +41,8 @@
 
 import { useState, type ReactElement } from 'react';
 import type { ClientListResult } from '../../../../packages/core-wire/src/index.ts';
+import { hubOf } from '../data/live.ts';
+import { useLiveRefresh } from '../data/live-refresh.ts';
 import { useRead } from '../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
@@ -139,11 +141,13 @@ function ClientsOf(props: ClientsProps): ReactElement {
   const [opened, setOpened] = useState<string | null>(null);
   // A new opened client is read afresh: the book read for the last one may
   // name a client whose grant has since gone (CS-7.29).
-  const { state, reload, own } = useRead<ClientListResult>({
+  const { state, reload, own, refresh } = useRead<ClientListResult>({
     grantKey: props.grantKey,
     run: async () => listOrUnavailable(await client.read<ClientListResult>('client.list', {})),
     deps: [client, props.at],
+    live: { hub: hubOf(client), topic: () => 'board', floor: false },
   });
+  useLiveRefresh(client, props.grantKey, 'clients', refresh);
   if (opened !== null) {
     return (
       <ClientRecord

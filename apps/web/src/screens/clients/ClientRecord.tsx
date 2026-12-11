@@ -34,6 +34,7 @@ import type {
   TeamListResult,
   TeamMemberView,
 } from '../../../../../packages/core-wire/src/index.ts';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
@@ -67,11 +68,12 @@ function recordOrUnavailable(answer: CallResult<RecordGetResult>): CallResult<Re
 
 /** The team, for the owner field; a reader refused the list sees ids as "a former team member". */
 function useTeam(client: OperationsClient, grantKey: string): readonly TeamMemberView[] {
-  const { state } = useRead<TeamListResult>({
+  const { state, refresh } = useRead<TeamListResult>({
     grantKey,
     run: async () => await client.read<TeamListResult>('team.list', {}),
     deps: [client],
   });
+  useLiveRefresh(client, grantKey, 'people', refresh);
   return state.outcome === 'ready' ? state.value.people : [];
 }
 
@@ -225,12 +227,13 @@ export function ClientRecord(props: {
   const team = useTeam(client, props.grantKey);
   const services = useServiceCatalogue(client, props.grantKey);
   const { serviceWrites, loginIds } = useHeldWrites(client);
-  const { state, reload } = useRead<RecordGetResult>({
+  const { state, reload, refresh } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
       recordOrUnavailable(await client.read<RecordGetResult>('record.get', { recordId })),
     deps: [client, recordId],
   });
+  useLiveRefresh(client, props.grantKey, `client:${recordId}`, refresh);
   return (
     <div className="clbook" data-client-record={recordId}>
       <button className="btn btn--text btn--sm" type="button" onClick={props.onBack}>
