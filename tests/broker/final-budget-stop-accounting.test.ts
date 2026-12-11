@@ -81,7 +81,12 @@ it('a final stop behind real settlement reads its actual spend after the envelop
     expect(await resumeOnceBlocked(s, settling.resume)).toBe(true);
     expect(await pending).toMatchObject({ ok: true });
     expect(await stopped).toMatchObject({ ok: false, code: 'BUDGET_UNAVAILABLE' });
-    expect(await money(work)).toEqual(ended(100));
+    expect(await money(work)).toEqual({ ...ended(100), state: 'actual' });
+    const [hold] = await s.db.admin.execute<{ actual: string }>(
+      'select actual_minor::text as actual from public.reservations where business_id=$1 and id=$2',
+      [s.business, work.decision['reservationId']],
+    );
+    expect(hold).toEqual({ actual: '100' });
   } finally {
     settling.resume();
     await pending;

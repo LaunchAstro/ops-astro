@@ -125,6 +125,7 @@ export async function stopAtBudget(tx: TenantQuery, stop: BudgetStop): Promise<B
  * End the stopped hold after retiring its lease and releasing unsent calls.
  * A marked, observed or unknown effect keeps its hold for a person's outcome.
  * Top-up pickups replace their reservation, so this held row has no counted top-up spend.
+ * A positive spend with no open call settles as actual, as recovery would.
  * Open calls count at their maximum and give back the difference when they settle.
  * The caller holds the envelope before the lease and reservation.
  */
@@ -132,12 +133,15 @@ async function endHold(tx: TenantQuery, stop: BudgetStop): Promise<void> {
   const [ended] = await tx.query<{ readonly unsent: string[] | null }>(
     `with counted as (
        select coalesce(sum(${COMMITTED}), 0) as spent,
+              coalesce(bool_or(m.state in ('reserved', 'dispatched', 'liability_unknown')), false) as open,
               array_agg(m.id::text) filter (where m.state = 'reserved') as unsent
          from public.model_calls m where m.business_id = $1 and m.reservation_id = $2
      ), ended as (
        update public.reservations r
-          set state = 'abandoned', classified_cause = 'budget_stop_ended',
-              classified_cause_id = $3, terminal_at = now()
+          set state = case when counted.spent > 0 and not counted.open then 'actual' else 'abandoned' end,
+              actual_minor = case when counted.spent > 0 and not counted.open then counted.spent else null end,
+              classified_cause = 'budget_stop_ended', classified_cause_id = $3, terminal_at = now()
+         from counted
         where r.business_id = $1 and r.id = $2 and r.state = 'held'
           and not exists (select 1 from public.attempts a
                            where a.business_id = r.business_id and a.reservation_id = r.id
