@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /* eslint-disable max-lines-per-function -- ordered recovery scenarios keep actions beside their assertions */
 import { randomUUID } from 'node:crypto';
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import {
   recordFactorEnrolled,
   recordFactorVerified,
@@ -28,6 +28,13 @@ import {
 } from './cloud-mail-world.ts';
 
 useCloudMailWorld();
+beforeEach(async () => {
+  if (noDatabase) return;
+  // Retire the previous scenario's unprepared request, including its off-mode case.
+  await w.db.admin.execute(
+    'update password_reset_requests set handled_at = clock_timestamp() where handled_at is null',
+  );
+});
 async function factor(login: Accepted): Promise<void> {
   await w.db.app.withBusiness(login.business, async (tx) => {
     const id = randomUUID();
