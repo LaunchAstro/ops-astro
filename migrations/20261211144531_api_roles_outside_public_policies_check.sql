@@ -95,8 +95,9 @@ begin
         from (values ('ops_carry_receive'), ('ops_carry_send')) k(policy)
         cross join (values
           ('public.ops_carry_may_join(text)', '1402cbd87e26bc62d755a11caac2d8d4'),
+          -- Includes the idle rule from 20261210192107_session_renewals.
           ('ops.session_refusal(text, uuid, bigint, boolean, boolean, boolean)',
-           '237dd3a162c4ae7dc69d2565bf3a7abf'),
+           '22892e23c5e1f87623a54de84b174619'),
           ('ops.session_ended(uuid, text, bigint, integer)', 'ec953d2ac89334daef8ec78887523b74'),
           ('ops.login_verified_factors(text)', 'ae7dd457a011019026989a0dc52d86ba')) x(fn, sum)
       union all
@@ -110,6 +111,7 @@ begin
         cross join (values
           ('ops', 'ended_provider_sessions'), ('ops', 'ended_subject_sessions'),
           ('ops', 'second_factor_subjects'), ('ops', 'subject_resets'),
+          ('ops', 'session_renewals'),
           ('public', 'access_endings'), ('public', 'actor_logins'), ('public', 'actors'),
           ('public', 'conversation_agent_members'), ('public', 'conversations'),
           ('public', 'leases'), ('public', 'logins'), ('public', 'memberships'),

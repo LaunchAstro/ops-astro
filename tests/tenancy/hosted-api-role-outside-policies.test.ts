@@ -2,7 +2,7 @@
 //
 // Row security policies outside `public`, on a hosted-shaped database
 // (`hosted-shaped-database.ts`), that
-// `20261210210126_api_roles_outside_public_policies_check.sql` refuses. The
+// `20261211144531_api_roles_outside_public_policies_check.sql` refuses. The
 // API roles hold the platform's own privileges on some tables outside
 // `public` (Realtime's messages, Storage's objects), guarded only by row
 // security, and a migration may write `public`'s rows there and add a policy
@@ -19,7 +19,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261210210126_api_roles_outside_public_policies_check.sql',
+  '../../migrations/20261211144531_api_roles_outside_public_policies_check.sql',
   import.meta.url,
 );
 
@@ -166,6 +166,17 @@ describe.skipIf(serverUrl === undefined)('API-role policies outside public', () 
       'a table a pinned routine reads, put aside for a view',
       `alter table public.logins rename to R_aside;
        create view public.logins as select * from public.R_aside`,
+      'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
+      'the renewable-session table a pinned callee reads, put aside for a view',
+      `alter table ops.session_renewals rename to R_aside;
+       create view ops.session_renewals as select * from ops.R_aside`,
+      'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
+    ],
+    [
+      'the renewable-session table a pinned callee reads, owned by another role',
+      `alter table ops.session_renewals owner to R`,
       'ops_carry_receive on realtime.messages, for SELECT, to authenticated',
     ],
     [
