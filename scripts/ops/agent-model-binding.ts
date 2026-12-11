@@ -179,7 +179,6 @@ async function writeBinding(
     command: 'agent.model_binding',
     outcome: 'applied',
     payloadDigest: payloadDigest(change),
-    attempted: change,
   });
   await recordAuthenticationAttempt(tx, {
     owner: 'person_login',

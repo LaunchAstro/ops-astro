@@ -26,7 +26,7 @@ async function withdraw(client: ProviderClient, kind: Withdrawal): Promise<Held>
     await execute("set local idle_in_transaction_session_timeout = '15s'");
     if (kind === 'permission') {
       await execute(
-        'update public.clients set model_egress = false where business_id = $1 and id = $2',
+        "update public.clients set model_egress = false, model_providers = '{}'::text[] where business_id = $1 and id = $2",
         [alpha, client.clientId],
       );
     } else {

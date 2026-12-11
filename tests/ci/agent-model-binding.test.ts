@@ -2,6 +2,7 @@
 
 import { setTimeout as delay } from 'node:timers/promises';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { payloadDigest } from '../../packages/core-digest/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { agentOf, makeWorld, type World } from './agent-login.fixture.ts';
 import { bindingAudit, bindingOf, bindArgs, runBinding } from './agent-model-binding.fixture.ts';
@@ -38,11 +39,12 @@ describe.skipIf(serverUrl === undefined)('operator agent model binding', () => {
       { provider: null, operator_person_id: world.operatorPerson },
     ]);
     const audit = await bindingAudit(world, agent);
-    expect(audit.map((row) => row.attempted)).toEqual([
-      { agentActorId: agent, provider: 'claude' },
-      { agentActorId: agent, provider: 'chatgpt' },
-      { agentActorId: agent, provider: null },
-    ]);
+    expect(audit.map((row) => row.payload_digest)).toEqual(
+      ['claude', 'chatgpt', null].map((provider) =>
+        payloadDigest({ agentActorId: agent, provider }),
+      ),
+    );
+    expect(audit.map((row) => row.attempted)).toEqual([null, null, null]);
     expect(audit.map((row) => row.person_id)).toEqual(
       Array.from({ length: 3 }, () => world.operatorPerson),
     );
@@ -70,12 +72,17 @@ describe.skipIf(serverUrl === undefined)('operator agent model binding', () => {
   it('rolls back the binding and audit together when the administrative act fails', async () => {
     const agent = await agentOf(world);
     expect((await runBinding(world, bindArgs(agent))).status).toBe(0);
+    let reachedWritten = false;
     const result = await runBinding(world, bindArgs(agent, 'chatgpt'), {
       at: (point) => {
-        if (point === 'written') throw new Error(world.secrets[0]);
+        if (point === 'written') {
+          reachedWritten = true;
+          throw new Error(world.secrets[0]);
+        }
         return Promise.resolve();
       },
     });
+    expect(reachedWritten).toBe(true);
     expect(result.status).toBe(1);
     for (const secret of world.secrets) expect(result.printed).not.toContain(secret);
     expect(await bindingOf(world, agent)).toEqual([
@@ -86,11 +93,16 @@ describe.skipIf(serverUrl === undefined)('operator agent model binding', () => {
 
   it('rolls back both records when the administrative act passes its five-second deadline', async () => {
     const agent = await agentOf(world);
+    let reachedWritten = false;
     const result = await runBinding(world, bindArgs(agent), {
       at: async (point) => {
-        if (point === 'written') await delay(5100);
+        if (point === 'written') {
+          reachedWritten = true;
+          await delay(5100);
+        }
       },
     });
+    expect(reachedWritten).toBe(true);
     expect(result.status).toBe(1);
     expect(await bindingOf(world, agent)).toEqual([]);
     expect(await bindingAudit(world, agent)).toEqual([]);

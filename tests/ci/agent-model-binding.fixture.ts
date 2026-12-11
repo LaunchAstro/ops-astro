@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { runAgentModelBinding } from '../../scripts/ops/agent-model-binding.ts';
+import { payloadDigest } from '../../packages/core-digest/src/index.ts';
 import type { World } from './agent-login.fixture.ts';
 
 export const bindArgs = (agent: string, provider = 'claude'): string[] => [
@@ -18,7 +19,8 @@ interface BindingRow {
 interface BindingAudit {
   readonly actor_id: string;
   readonly person_id: string;
-  readonly attempted: { agentActorId: string; provider: string | null };
+  readonly payload_digest: string;
+  readonly attempted: null;
 }
 
 export const bindingOf = async (world: World, agent: string): Promise<readonly BindingRow[]> =>
@@ -29,11 +31,16 @@ export const bindingOf = async (world: World, agent: string): Promise<readonly B
 
 export const bindingAudit = async (world: World, agent: string): Promise<readonly BindingAudit[]> =>
   await world.db.admin.execute<BindingAudit>(
-    `select e.actor_id, a.person_id, e.attempted from public.audit_events e
+    `select e.actor_id, a.person_id, e.payload_digest, e.attempted from public.audit_events e
        join public.actors a on a.business_id = e.business_id and a.id = e.actor_id
       where e.business_id = $1 and e.command = 'agent.model_binding'
-        and e.attempted->>'agentActorId' = $2 order by e.seq`,
-    [world.alpha, agent],
+        and e.payload_digest = any($2::text[]) order by e.seq`,
+    [
+      world.alpha,
+      ['claude', 'chatgpt', null].map((provider) =>
+        payloadDigest({ agentActorId: agent, provider }),
+      ),
+    ],
   );
 
 export async function runBinding(

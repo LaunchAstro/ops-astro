@@ -39,14 +39,15 @@ export async function permitClient(
     readonly health?: boolean;
   } = {},
 ): Promise<void> {
+  const enabled = !options.health && (options.enabled ?? true);
   await harness.world.db.admin.execute(
     `update public.clients set model_egress = $3, model_providers = $4::text[], handles_health = $5
       where business_id = $1 and id = $2`,
     [
       harness.world.alpha,
       clientId,
-      options.enabled ?? true,
-      options.providers ?? ['claude', 'chatgpt'],
+      enabled,
+      enabled ? (options.providers ?? ['claude', 'chatgpt']) : [],
       options.health ?? false,
     ],
   );

@@ -32,8 +32,8 @@ node scripts/ops/agent-model-binding.mjs revoke --agent <actor-id>
 `bind` issues or replaces the assignment. `revoke` clears it. The actor must
 be an active agent in the operator's business. `--production` selects the
 production project checks; deployment and production approval rules still
-apply. Every completed change records the acting person, agent and provider
-in the audit chain in the same transaction as the binding.
+apply. Every completed change records the acting person and a digest of the
+agent and provider in the audit chain in the same transaction as the binding.
 
 ## Client reads
 
