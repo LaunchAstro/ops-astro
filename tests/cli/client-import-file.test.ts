@@ -33,13 +33,20 @@ async function run(csv: string, flags: string[] = []) {
 }
 
 describe('the CSV file boundary', () => {
-  it('a duplicate name or external key is refused with both line numbers in dry run and apply', async () => {
+  it.each([false, true])('a duplicate name or key names both lines (apply=%s)', async (apply) => {
     const fetch = vi.fn(() =>
-      Promise.resolve(Response.json({ detail: { status: 'create', clientId: null } })),
+      Promise.resolve(
+        Response.json({
+          detail: apply
+            ? { status: 'created', clientId: randomUUID(), contactsCreated: 0 }
+            : { status: 'create', clientId: null },
+        }),
+      ),
     );
     vi.stubGlobal('fetch', fetch);
     const result = await run(
       'name,external_key\nExample One,key-one\nExample Two,key-one\nExample One,key-three',
+      apply ? ['--apply'] : [],
     );
     expect(result.code, result.err).toBe(1);
     expect(fetch).toHaveBeenCalledTimes(1);

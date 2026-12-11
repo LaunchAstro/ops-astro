@@ -37,6 +37,7 @@ export const PINNED_OPERATIONS = {
   'client.archive': 'identifier',
   'client.bind_site': 'identifier',
   'client.create': 'target-free',
+  'client.import': 'target-free',
   'client.list': 'target-free',
   'client.set_privacy': 'identifier',
   'client.unarchive': 'identifier',

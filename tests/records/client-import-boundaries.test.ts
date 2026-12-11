@@ -227,6 +227,13 @@ describe.skipIf(serverUrl === undefined)('client import boundaries', () => {
       );
       expect(afterAudit?.n).toBe(audit?.n);
       expect(afterOperations?.n).toBe(operations?.n);
+      const applied = await send({ name: 'Example Storage Fault' });
+      expect(applied.status).toBeGreaterThanOrEqual(500);
+      expect(await stored()).toEqual(before);
+      const [failedApply] = await world.db.admin.execute<{ n: number }>(
+        'select count(*)::int as n from public.audit_events',
+      );
+      expect(failedApply?.n).toBe((audit?.n ?? 0) + 1);
     } finally {
       await world.db.admin.execute('drop trigger example_import_fault on public.clients');
       await world.db.admin.execute('drop function public.example_import_fault()');

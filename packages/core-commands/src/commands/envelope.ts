@@ -17,6 +17,8 @@
 //    replayed, and the ones that raised. The one exception is an applied
 //    attempt on a row the surface declares not audited (a person's own
 //    preference, CS-2.8), and the replay of one; its refusals are audited.
+//    A client.import preview or unchanged match rolls its entire call back,
+//    including audit evidence; a preview's database fault records nothing.
 // 5. **Atomicity of a refusal.** The handler's writes sit inside a savepoint
 //    that is rolled back the moment it refuses, so a command cannot half-apply
 //    and then say no. That is a mechanism rather than a convention: a handler
@@ -757,12 +759,8 @@ async function answerOf(
  * the moment the handler says no, before anything records the refusal, so a
  * handler that writes before it checks still cannot half-apply.
  *
- * **Stated plainly: no handler in this part reaches that.** Every one of them
- * refuses before it writes, so today the savepoint is insurance against a
- * handler nobody has written yet rather than a mechanism holding something
- * up. It is here because "refuse before you write" is a discipline and a
- * discipline is what the next command forgets — but it should be read as what
- * it is, and the discipline is what is actually holding.
+ * Client import relies on this boundary when a later nested command refuses:
+ * all earlier client, contact, fact and link writes must roll back together.
  */
 async function attemptWork(
   tx: TenantQuery,

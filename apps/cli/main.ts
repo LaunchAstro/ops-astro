@@ -496,8 +496,8 @@ async function verbLine(argv: readonly string[], env: Environment, io: Shown): P
 }
 
 /**
- * `questionnaire.import --file`: the voice app's export read (never written) and each space sent
- * once (`voice-import.ts`). The receipt goes to stdout; the file's own text never does.
+ * The selected file adapter sends each CSV row or voice-export space through the CLI.
+ * The receipt goes to stdout; the file's own text never does.
  */
 async function importFile(
   parsed: Parsed,
