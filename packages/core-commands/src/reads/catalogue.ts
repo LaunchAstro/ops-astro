@@ -34,6 +34,7 @@ import {
 import { isInternalReader, readSharedTask, readTaskDetail, resolveTaskId } from './tasks.ts';
 import { readStateChoices } from './task-states.ts';
 import { historyEventOperand } from './task-history.ts';
+import { plainTask } from './task-plain.ts';
 import { readMapFrontier, readMapList, readMapView } from './maps.ts';
 import { memberFacts } from './ticket-map.ts';
 import { boardAdmission, boardOf, liveTask, parseBoardScope } from './board-admission.ts';
@@ -284,7 +285,12 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
       if (typeof body['recordId'] !== 'string') {
         return rejected('recordId', 'Send recordId as the task’s identifier or its key.');
       }
-      const read = withPaging(body, { recordId: body['recordId'] });
+      if (body['plain'] !== undefined && typeof body['plain'] !== 'boolean')
+        return rejected('plain', 'Send plain as true or false.');
+      const read = withPaging(body, {
+        recordId: body['recordId'],
+        ...(body['plain'] === undefined ? {} : { plain: body['plain'] }),
+      });
       if (!read.ok) return read;
       const historyEventId = historyEventOperand(body, read.operands.detail);
       if (typeof historyEventId === 'object') return { ok: false, refusal: historyEventId };
@@ -334,7 +340,10 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
       // The Client field's facts (MP-4-8) and the ticket's map go to a member
       // alone: an agent's detail and the shared view carry neither, at any
       // detail level.
-      const shown = agent ? task : { ...task, ...(await memberFacts(tx, session, spine, task.id)) };
+      const permitted = agent
+        ? task
+        : { ...task, ...(await memberFacts(tx, session, spine, task.id)) };
+      const shown = operands.plain === true ? plainTask(permitted) : permitted;
       if (operands.detail !== undefined) {
         const blockers = await readerBlockers(tx, session, recordId);
         return {

@@ -104,7 +104,7 @@
   display: none;
 }
 .dsplit .ttime__log input {
-  width: 8rem;
+  width: 6rem;
   min-width: 0;
 }
 .dchat__sum {
@@ -154,10 +154,10 @@
   color: var(--text-2);
   white-space: nowrap;
 }
-.dsplit__task .field[data-rich-description] {
+.dsplit__task .drt {
   padding-top: var(--s-4);
 }
-.dsplit__task .field[data-rich-description] .rich-text-editor {
+.dsplit__task .drt__box {
   padding: var(--s-5);
 }
 @media (max-width: 900px) {

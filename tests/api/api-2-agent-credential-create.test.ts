@@ -78,6 +78,13 @@ needsServer(
     expect(denied.code, denied.text).toBe('FIELD_VALUE_INVALID');
     const final = await asCredential('task.read', { recordId }, headers);
     expect((final.body['task'] as Record<string, unknown>)['description']).toBe('*Updated*');
+    const plain = await asCredential(
+      'task.read',
+      { recordId, plain: true, detail: 'full' },
+      headers,
+    );
+    expect(plain.body['view']).toMatchObject({ description: 'Updated', time: null });
+    expect(plain.body['view']).not.toHaveProperty('clientSummary');
   },
 );
 

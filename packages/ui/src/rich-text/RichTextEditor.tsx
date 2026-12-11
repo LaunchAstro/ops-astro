@@ -5,10 +5,17 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import { Slice } from '@tiptap/pm/model';
 import { canonicaliseRichText } from '../../../core-wire/src/index.ts';
 import { FieldError } from '../primitives/Absence.tsx';
-import { parseEditorMarkdown, serialiseEditorMarkdown } from './bridge.ts';
+import { editorDraftMarkdown, parseEditorMarkdown, serialiseEditorMarkdown } from './bridge.ts';
 import { richTextExtensions } from './extensions.ts';
 import { cleanPastedHTML } from './paste.ts';
 import { Toolbar } from './Toolbar.tsx';
+
+export interface RichTextDraftStatus {
+  readonly dirty: boolean;
+  readonly valid: boolean;
+  readonly saving: boolean;
+  readonly reason?: string;
+}
 
 export interface RichTextEditorProps {
   readonly value: string;
@@ -16,6 +23,8 @@ export interface RichTextEditorProps {
   /** Reject a refused save. The host retains its own revision and authority checks. */
   readonly onSave: (markdown: string) => Promise<void>;
   readonly onCancel?: () => void;
+  /** Complete current text for local custody; this callback never persists to the server. */
+  readonly onDraftChange?: (value: string, status: RichTextDraftStatus) => void;
   readonly placeholder?: string;
   readonly ariaLabel: string;
 }
@@ -33,7 +42,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
   const pendingDoc = useRef<ReturnType<typeof parseEditorMarkdown> | null>(null);
   const epoch = useRef(0);
   const pasteRefusal = useRef<string | null>(null);
-  const actions = useRef({ save: (): void => {}, cancel: (): void => {} });
+  const actions = useRef({ save: (): void => {}, cancel: (): void => {}, notify: (): void => {} });
   const extensions = useMemo(() => richTextExtensions(props.placeholder, setError), []);
   const initial = useMemo(
     () => parseEditorMarkdown(getSchema(extensions), props.value),
@@ -108,6 +117,28 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       },
     },
   });
+  actions.current.notify = (): void => {
+    if (editor === null || !mounted.current || latest.current.onDraftChange === undefined) return;
+    const dirty = !editor.state.doc.eq(baseline.current.doc);
+    const value = dirty ? editorDraftMarkdown(editor.state.doc) : baseline.current.value;
+    const checked = canonicaliseRichText(value, latest.current.surface);
+    latest.current.onDraftChange?.(value, {
+      dirty,
+      valid: checked.ok,
+      saving: pending.current,
+      ...(checked.ok ? {} : { reason: checked.reason }),
+    });
+  };
+  useEffect(() => {
+    if (editor === null) return;
+    baseline.current = { ...baseline.current, doc: editor.state.doc };
+    const notify = (): void => actions.current.notify();
+    editor.on('update', notify);
+    notify();
+    return () => {
+      editor.off('update', notify);
+    };
+  }, [editor]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -122,6 +153,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     const doc = parseEditorMarkdown(editor.schema, props.value);
     baseline.current = { value: props.value, doc, epoch: ++epoch.current };
     if (pristine) editor.commands.setContent(doc.toJSON(), { emitUpdate: false });
+    actions.current.notify();
   }, [props.value, editor]);
   useEffect(() => {
     if (editor === null) return;
@@ -132,6 +164,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
     epoch.current++;
     editor?.commands.setContent(baseline.current.doc.toJSON(), { emitUpdate: false });
     setError(undefined);
+    actions.current.notify();
     latest.current.onCancel?.();
   };
   actions.current.save = (): void => {
@@ -142,10 +175,15 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       return;
     }
     const loaded = canonicaliseRichText(baseline.current.value, latest.current.surface);
-    if (loaded.ok && loaded.markdown === checked.markdown) return;
+    if (loaded.ok && loaded.markdown === checked.markdown) {
+      baseline.current = { ...baseline.current, doc: editor.state.doc };
+      actions.current.notify();
+      return;
+    }
     const sent = { markdown: checked.markdown, doc: editor.state.doc, epoch: epoch.current };
     pending.current = true;
     pendingDoc.current = sent.doc;
+    actions.current.notify();
     editor.setEditable(false, false);
     setSaving(true);
     setError(undefined);
@@ -162,6 +200,7 @@ export function RichTextEditor(props: RichTextEditorProps): ReactElement {
       } finally {
         pending.current = false;
         pendingDoc.current = null;
+        actions.current.notify();
         if (mounted.current) {
           editor.setEditable(true, false);
           setSaving(false);

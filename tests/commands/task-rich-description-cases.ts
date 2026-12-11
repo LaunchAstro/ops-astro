@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
+import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { outcomeOf, type WritingWorld } from './writing-support.ts';
@@ -9,6 +10,7 @@ export function richDescriptionCases(world: () => WritingWorld): void {
   canonicalPersonDescription(world);
   refusedPersonDescription(world);
   unchangedLegacyDescription(world);
+  plainDescriptionReads(world);
 }
 
 function canonicalPersonDescription(world: () => WritingWorld): void {
@@ -101,5 +103,42 @@ function unchangedLegacyDescription(world: () => WritingWorld): void {
       description: '__Legacy__\n',
       agent_brief: '__Raw brief__\n',
     });
+  });
+}
+
+function plainDescriptionReads(world: () => WritingWorld): void {
+  it('plain is optional, boolean, and formats authorised description and raw brief without writing', async () => {
+    const w = world();
+    const task = await w.fresh(w.alpha, w.writer, 'Plain read', {
+      description: '**Strong**',
+      agent_brief: '# Brief\n\n*Go*',
+    });
+    const read = (plain: unknown) =>
+      executeRead(w.db.app, w.alpha, w.writer.presented, {
+        read: 'task.read',
+        recordId: task.recordId,
+        plain,
+      } as never);
+    const defaultRead = await w.readAs(w.alpha, w.writer, task.recordId);
+    expect(defaultRead).toMatchObject({
+      task: { description: '**Strong**', agentBrief: '# Brief\n\n*Go*' },
+    });
+    expect(await read(false)).toEqual(defaultRead);
+    expect(await read(true)).toMatchObject({
+      task: { description: 'Strong', agentBrief: 'Brief\n\nGo' },
+    });
+    expect(await read('true')).toMatchObject({ code: 'FIELD_VALUE_INVALID', names: ['plain'] });
+    expect(await w.held(task.recordId)).toMatchObject({
+      description: '**Strong**',
+      agent_brief: '# Brief\n\n*Go*',
+      revision: String(task.revision),
+    });
+    const foreign = await executeRead(w.db.app, w.bravo, w.bravoWriter.presented, {
+      read: 'task.read',
+      recordId: task.recordId,
+      plain: true,
+    });
+    expect(isCommandRefusal(foreign)).toBe(true);
+    expect(JSON.stringify(foreign)).not.toContain('Strong');
   });
 }

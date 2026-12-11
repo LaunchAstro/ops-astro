@@ -139,3 +139,31 @@ describe.skipIf(serverUrl === undefined)('Rich descriptions under a live delegat
     expect(JSON.stringify(foreign)).not.toContain(CANARY);
   });
 });
+
+describe.skipIf(serverUrl === undefined)('Plain delegated task reads', () => {
+  it('formats only its delegated projection and cannot reveal another task', async () => {
+    const { otherId, picked } = await scene('plain-reader');
+    await agentWrite(
+      picked.taskId,
+      { description: '**Strong**', agent_brief: '# Brief' },
+      picked.credential,
+    );
+    const read = (recordId: string, plain: boolean) =>
+      world.asAgent(
+        { command: 'task.read', operationId: randomUUID(), recordId, plain },
+        picked.credential,
+      );
+    expect(detailOf(await read(picked.taskId, false))['task']).toMatchObject({
+      description: '**Strong**',
+      agentBrief: '# Brief',
+    });
+    expect(detailOf(await read(picked.taskId, true))['task']).toMatchObject({
+      description: 'Strong',
+      agentBrief: 'Brief',
+      time: null,
+    });
+    const denied = await read(otherId, true);
+    expect(codeOf(denied)).not.toBe('not-a-refusal');
+    expect(JSON.stringify(denied)).not.toContain(CANARY);
+  });
+});

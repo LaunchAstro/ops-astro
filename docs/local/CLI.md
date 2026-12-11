@@ -461,3 +461,6 @@ tasks. `--person <UUID>` and `--client <UUID>` intersect that pool or a selected
 scopes; the CLI adds no authority rule. Combining board and aggregate mode
 is refused by the API. The low-level `task.board --json` form accepts the same
 body, including ordinary unpaged reads when no paging operands are sent.
+
+`task get <id> --plain` (or `task.read` with `plain: true`) formats the description
+and agent brief as plain text. Omitting it returns the stored Markdown unchanged.

@@ -45,7 +45,9 @@ it('keeps the mounted split usable at desktop, tablet and narrow widths in both 
             path: join(shots, `${width}-${colorScheme}.png`),
             fullPage: false,
           });
+        await checkRichDescription(page);
         if (width > 900) await checkDesktop(page, width);
+        else await checkTimeRows(page, width === 900 ? 1 : 2);
       } finally {
         await context.close();
       }
@@ -60,6 +62,21 @@ it('keeps the mounted split usable at desktop, tablet and narrow widths in both 
 async function routeTask(context: BrowserContext): Promise<void> {
   await answerMadeUp(context);
   let keptWidth: number | undefined;
+  let description = Array.from(
+    { length: 30 },
+    (_, i) => `Paragraph ${i + 1}. A description that makes the task scroll.`,
+  ).join('\n\n');
+  let revision = DETAIL.revision;
+  await context.route('**/api/b/*/task/update', (route) => {
+    const body = route.request().postDataJSON() as {
+      expectedRevision: number;
+      fields: { description?: string };
+    };
+    expect(body.expectedRevision).toBe(revision);
+    if (body.fields.description !== undefined) description = body.fields.description;
+    revision++;
+    return route.fulfill({ json: { recordId: DETAIL.id, revision } });
+  });
   await context.route('**/api/b/*/preference/read', (route) =>
     route.fulfill({
       json: { preferences: keptWidth === undefined ? {} : { 'task.chatWidth': keptWidth } },
@@ -75,10 +92,8 @@ async function routeTask(context: BrowserContext): Promise<void> {
       json: {
         task: {
           ...DETAIL,
-          description: Array.from(
-            { length: 30 },
-            (_, i) => `Paragraph ${i + 1}. A description that makes the task scroll.`,
-          ).join('\n\n'),
+          description,
+          revision,
         },
       },
     }),
@@ -121,8 +136,10 @@ async function checkDesktop(page: Page, width: number): Promise<void> {
     ),
   }));
   expect(widest.children.every((right) => right <= widest.right)).toBe(true);
+  await checkTimeRows(page, 1);
   await drag(grip, page, 1000);
   await expect.poll(() => grip.getAttribute('aria-valuenow')).toBe('300');
+  await checkTimeRows(page, 2);
   await grip.press('Home');
   await expect.poll(() => grip.getAttribute('aria-valuenow')).toBe(String(Math.round(width * 0.3)));
   await checkSticky(page);
@@ -183,4 +200,36 @@ async function checkInView(page: Page): Promise<void> {
   const box = await composer.boundingBox();
   expect(box).not.toBeNull();
   expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(1000);
+}
+
+async function checkRichDescription(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Edit description', exact: true }).click();
+  const box = page.getByRole('textbox', { name: 'Description', exact: true });
+  await box.waitFor();
+  await box.fill('A rich description');
+  await box.press('ControlOrMeta+a');
+  await box.press('ControlOrMeta+b');
+  expect(await box.locator('strong').textContent()).toBe('A rich description');
+  await box.press('ControlOrMeta+Enter');
+  await page.getByRole('button', { name: 'Edit description', exact: true }).waitFor();
+  expect(await page.locator('[data-writing="description"] strong').textContent()).toBe(
+    'A rich description',
+  );
+}
+
+async function checkTimeRows(page: Page, maximum: number): Promise<void> {
+  const controls = page.locator('.dsplit__chat .ttime__controls');
+  await controls.scrollIntoViewIfNeeded();
+  const rows = await controls.evaluate((element) => {
+    const centres = [...element.children]
+      .filter((child) => !child.hasAttribute('hidden'))
+      .map((child) => {
+        const box = child.getBoundingClientRect();
+        return box.top + box.height / 2;
+      });
+    return centres.filter((centre, at) =>
+      centres.slice(0, at).every((earlier) => Math.abs(earlier - centre) > 4),
+    ).length;
+  });
+  expect(rows).toBeLessThanOrEqual(maximum);
 }
