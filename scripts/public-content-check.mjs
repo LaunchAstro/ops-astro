@@ -32,14 +32,8 @@ const rules = [
 // A raw commit object, as `git cat-file commit` prints it, is indexed under
 // this synthetic path by publicHistory.
 //
-// Round nine, 23 September, found the comment that used to sit here wrong. It
-// said nothing in a working tree can take that shape, and a tracked file
-// named `commit-<40 hex>-metadata` takes it exactly: the filename alone
-// bought the commit-provenance exemption, and a contributor address inside
-// that blob passed both the staged scan and the history scan. A filename is
-// not provenance. The scope now travels with the entry that publicHistory
-// built from a real commit object, and the shape is checked as well, so a
-// tracked path can no longer claim it however it is named.
+// Commit provenance requires both this path shape and the scope declared by
+// publicHistory from a real commit object. A tracked filename cannot claim it.
 const commitMetadataPath = /^commit-[0-9a-f]{40}-metadata$/u;
 
 // A set, not one digest, and for the same reason the gate's exemption file

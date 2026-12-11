@@ -86,7 +86,7 @@ describe('website answer controls', () => {
     const page = await mount(<Cards sources={['w-look-style']} disabled />);
     const style = question('w-look-style');
     expect(page.all('[data-website-style]')).toHaveLength(5);
-    await act(async () => {
+    await act(() => {
       for (const picture of page.all('img')) picture.dispatchEvent(new Event('error'));
     });
     expect(page.all('img')).toHaveLength(0);
