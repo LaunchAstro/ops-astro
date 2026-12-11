@@ -18,6 +18,7 @@ import { tabRollupFloor } from './data/rollup-floor.ts';
 import type { OperationsClient } from './operations/client.ts';
 import { BrandVoiceScreen } from './screens/brand-voice/BrandVoice.tsx';
 import { RoadmapResultsScreen } from './screens/brand-voice/RoadmapResults.tsx';
+import { ReferencesScreen } from './screens/brand-voice/references/Screen.tsx';
 import { WebsiteScreen } from './screens/website-onboarding/WebsiteScreen.tsx';
 import { ConnectionsScreen } from './screens/Connections.tsx';
 import { ConversationScreen } from './screens/Conversation.tsx';
@@ -253,6 +254,14 @@ export const SCREENS: {
       client={context.client}
       grantKey={context.grantKey}
       clientId={context.params.client}
+    />
+  ),
+  'portal:brand-voice-references': (context) => (
+    <ReferencesScreen
+      client={context.client}
+      grantKey={context.grantKey}
+      clientId={context.params.client}
+      storage={context.storage}
     />
   ),
   'portal:website': (context) => (

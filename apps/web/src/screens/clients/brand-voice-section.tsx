@@ -41,6 +41,7 @@ import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { RoadmapDoor, roadmapOf } from '../brand-voice/RoadmapResults.tsx';
+import { ReferencesSection } from '../brand-voice/references/Screen.tsx';
 
 type Questionnaire = QuestionnaireGetResult['questionnaire'];
 type History = Readonly<Record<string, readonly RecordFieldChangeView[]>>;
@@ -275,6 +276,7 @@ export function BrandVoiceSection(props: {
       <RecordState state={state} subject="brand voice" onRetry={reload} keep>
         {({ questionnaire }) => <BrandVoiceBody questionnaire={questionnaire} />}
       </RecordState>
+      <ReferencesSection {...props} />
     </section>
   );
 }
