@@ -76,19 +76,26 @@ export async function seatedAt(
   return await world.db.app.withBusiness(business, async (tx) => {
     const personId = await insertPerson(tx, 'Casey Contact');
     await insertActor(tx, personId);
-    await insertMapping(tx, await insertLogin(tx, who.subject), personId, owner.actorId as string);
+    const loginId = await insertLogin(tx, who.subject);
+    await insertMapping(tx, loginId, personId, owner.actorId as string);
     await seatAs(tx, {
       personId,
       roleKey: 'client',
       clientId,
       inviter: owner.actorId as string,
     });
+    const invitationId = randomUUID();
     await tx.query(
       `insert into public.invitations (business_id, id, person_id, role_key, address, state,
                                        expires_at, created_by_actor_id, ended_at, client_id)
-       values ($1, gen_random_uuid(), $2, 'client', $3, 'accepted',
-               clock_timestamp() + interval '7 days', $4, clock_timestamp(), $5)`,
-      [tx.businessId, personId, who.email.toLowerCase(), owner.actorId, clientId],
+       values ($1, $2, $3, 'client', $4, 'accepted',
+               clock_timestamp() + interval '7 days', $5, clock_timestamp(), $6)`,
+      [tx.businessId, invitationId, personId, who.email.toLowerCase(), owner.actorId, clientId],
+    );
+    await tx.query(
+      `insert into public.login_provisions (business_id, id, invitation_id, login_id, state)
+       values ($1, gen_random_uuid(), $2, $3, 'done')`,
+      [tx.businessId, invitationId, loginId],
     );
     const [row] = await tx.query<{ name: string }>('select name from clients where id = $1', [
       clientId,
