@@ -5,6 +5,7 @@ import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { main } from '../../apps/cli/main.ts';
 import { importReferenceExport } from '../../apps/cli/reference-import.ts';
 import type { ReferenceExportFile } from '../../apps/cli/reference-export.ts';
 import { storedDigestOf } from '../../packages/core-records/src/review/storage.ts';
@@ -162,4 +163,39 @@ describe('the copy-only References command line', () => {
     expect(result.receipt.copied).toEqual([]);
     expect(JSON.stringify(result)).not.toMatch(/CANARY|store.example/u);
   });
+  it.each(['--apply=false', '--apply=true'])(
+    'refuses a value on the apply switch before reading or sending (%s)',
+    async (flag) => {
+      const { root } = exported(1);
+      const send = vi.fn<typeof fetch>().mockRejectedValue(new Error('CANARY-transport-error'));
+      const output: string[] = [];
+      const errors: string[] = [];
+      vi.stubGlobal('fetch', send);
+      try {
+        const exit = await main(
+          ['reference.import', '--directory', root, flag],
+          {
+            OPS_ASTRO_API_URL: 'https://api.example.test',
+            OPS_ASTRO_BUSINESS: 'alpha',
+            OPS_ASTRO_TOKEN: 'made-up-cli-token',
+          },
+          {
+            out: (line) => {
+              output.push(line);
+            },
+            err: (line) => {
+              errors.push(line);
+            },
+            stdin: () => Promise.resolve(''),
+          },
+        );
+        expect(exit).toBe(2);
+        expect(send).not.toHaveBeenCalled();
+        expect(output).toEqual([]);
+        expect(errors).toEqual(['cli: --apply takes no value; omit it for a dry run']);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 });
