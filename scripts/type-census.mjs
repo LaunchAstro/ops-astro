@@ -24,6 +24,10 @@
 import { readdirSync, readFileSync, realpathSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import generate from 'css-tree/generator';
+import parse from 'css-tree/parser';
+import { ident } from 'css-tree/utils';
+import walk from 'css-tree/walker';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const STYLES = `${root}packages/ui/src/styles`;
@@ -40,98 +44,92 @@ const TEXT = new Set([
   'letter-spacing',
   'text-transform',
 ]);
-/** At-rules whose blocks hold rules that apply; every other block (font faces, keyframes) is skipped. */
+/** Conditional blocks hold style rules; keyframes hold animated declarations. */
 const CONDITIONAL = new Set(['media', 'supports', 'container', 'layer', 'scope', 'starting-style']);
 const NUMBER = /^--type-num-/u;
 const RULING = /^type-exception\s+(R\d+|DR-\d+|DS-[A-Z]+-\d+)\s*:\s*\S/u;
 const LIMIT = 20;
 
-/**
- * One declaration's property, its value without `!important` and whether it carried it;
- * undefined for no colon.
- * A custom property keeps its case, as the browser does; every other property is lower-cased.
- */
-function declOf(text) {
-  const at = text.indexOf(':');
-  if (at < 0) return;
-  const prop = text.slice(0, at).trim();
-  const raw = text.slice(at + 1);
-  const priority = /!\s*important\s*$/iu;
-  return {
-    prop: prop.startsWith('--') ? prop : prop.toLowerCase(),
-    value: raw.replace(priority, '').replaceAll(/\s+/gu, ' ').trim(),
-    important: priority.test(raw),
+const KEYFRAMES = new Set(['keyframes', '-webkit-keyframes']);
+const normal = (text) => text.replaceAll(/\s+/gu, ' ').trim();
+const decoded = (name) => ident.decode(name).toLowerCase();
+const inside = (at, node) => at >= node.loc.start.offset && at < node.loc.end.offset;
+
+/** Parse CSS before selecting rules, refusing any recovery that would conceal source. */
+function checkedSheet(css, file) {
+  const comments = [];
+  const fail = (line, message) => {
+    throw new Error(`${file}:${line}: ${message}`);
   };
+  const ast = parse(css, {
+    positions: true,
+    onComment: (value, loc) => comments.push({ value: value.trim(), at: loc.start.offset }),
+    onParseError: (error) => fail(error.line, error.message),
+  });
+  walk(ast, (node) => {
+    if (node.type === 'Block' || node.type === 'StyleSheet')
+      node.children.forEach((child) => {
+        if (child.type === 'Raw') fail(child.loc.start.line, 'unreadable CSS');
+      });
+    if (
+      node.type === 'Declaration' &&
+      typeof node.important === 'string' &&
+      decoded(node.important) !== 'important'
+    )
+      fail(node.loc.start.line, 'invalid priority');
+  });
+  return { ast, comments };
 }
 
-/** The frame a block opens: a style rule, a conditional at-rule that holds rules, or a block skipped whole. */
-function blockOf(prelude, parent) {
-  const context = parent.context ?? '';
-  if (parent.kind === 'skip') return { kind: 'skip' };
-  if (!prelude.startsWith('@'))
-    return { kind: 'rule', selector: prelude, context, decls: [], comments: [] };
-  const name = prelude.slice(1).split(/[\s(]/u)[0].toLowerCase();
-  return CONDITIONAL.has(name)
-    ? { kind: 'at', context: `${context}${prelude} ` }
-    : { kind: 'skip' };
-}
-
-/**
- * Every style rule of a sheet: its selector (with the conditions it sits in),
- * its declarations and the comments inside its own body. Strings, comments and
- * parentheses are read whole, so a brace or semicolon inside one splits nothing.
- */
-export function parseSheet(css) {
+/** Applicable rules and their own comments, with ignored keyframe priorities removed. */
+export function parseSheet(css, file = 'stylesheet') {
+  const { ast, comments } = checkedSheet(css, file);
   const rules = [];
-  const stack = [{ kind: 'root', context: '' }];
-  let buf = '';
-  let parens = 0;
-  const top = () => stack.at(-1);
-  const flush = () => {
-    const text = buf.trim();
-    buf = '';
-    const frame = top();
-    if (text === '' || frame.kind !== 'rule') return;
-    const decl = declOf(text);
-    if (decl !== undefined) frame.decls.push(decl);
+  const source = (node) => normal(css.slice(node.loc.start.offset, node.loc.end.offset));
+  const visit = (children, context = '', keyframe = false) => {
+    children.forEach((node) => {
+      if (node.type === 'Atrule' && node.block !== null) {
+        const name = decoded(node.name);
+        if (CONDITIONAL.has(name) || KEYFRAMES.has(name))
+          visit(
+            node.block.children,
+            `${context}@${node.name} ${node.prelude ? source(node.prelude) : ''} `,
+            KEYFRAMES.has(name),
+          );
+      } else if (node.type === 'Rule') {
+        const decls = [];
+        const nested = [];
+        node.block.children.forEach((child) => {
+          if (child.type !== 'Declaration') {
+            nested.push(child);
+            return;
+          }
+          const important = child.important !== false;
+          // Important declarations never participate in a CSS keyframe.
+          if (keyframe && important) return;
+          const prop = ident.decode(child.property);
+          decls.push({
+            prop: prop.startsWith('--') ? prop : prop.toLowerCase(),
+            value: normal(generate(child.value)),
+            important,
+          });
+        });
+        const ownComments = comments
+          .filter(({ at }) => inside(at, node.block) && !nested.some((child) => inside(at, child)))
+          .map(({ value }) => value);
+        rules.push({ selector: source(node.prelude), context, decls, comments: ownComments });
+        visit(nested, context);
+      }
+    });
   };
-  for (let i = 0; i < css.length; i += 1) {
-    const ch = css[i];
-    if (ch === '/' && css[i + 1] === '*') {
-      const end = css.indexOf('*/', i + 2);
-      const stop = end < 0 ? css.length : end;
-      if (top().kind === 'rule') top().comments.push(css.slice(i + 2, stop).trim());
-      i = stop + 1;
-    } else if (ch === '"' || ch === "'") {
-      let j = i + 1;
-      while (j < css.length && css[j] !== ch) j += css[j] === '\\' ? 2 : 1;
-      buf += css.slice(i, j + 1);
-      i = j;
-    } else if (ch === '(') {
-      parens += 1;
-      buf += ch;
-    } else if (ch === ')') {
-      parens = Math.max(0, parens - 1);
-      buf += ch;
-    } else if (ch === ';' && parens === 0) {
-      flush();
-    } else if (ch === '{') {
-      const prelude = buf.replaceAll(/\s+/gu, ' ').trim();
-      buf = '';
-      stack.push(blockOf(prelude, top()));
-    } else if (ch === '}') {
-      flush();
-      const frame = stack.length > 1 ? stack.pop() : top();
-      if (frame.kind === 'rule') rules.push(frame);
-    } else buf += ch;
-  }
+  visit(ast.children);
   return rules;
 }
 
 /** The styles a token file declares: `--type-<name>` in its `:root` blocks, with their companions. */
-export function declaredStyles(tokensCss) {
+export function declaredStyles(tokensCss, file = 'tokens') {
   const names = new Set();
-  for (const rule of parseSheet(tokensCss)) {
+  for (const rule of parseSheet(tokensCss, file)) {
     if (rule.selector !== ':root' || rule.context !== '') continue;
     for (const { prop } of rule.decls) if (prop.startsWith('--type-')) names.add(prop);
   }
@@ -177,7 +175,7 @@ function censusSheet(file, css, declared) {
   const used = [];
   const exceptions = [];
   const violations = [];
-  for (const rule of parseSheet(css)) {
+  for (const rule of parseSheet(css, file)) {
     const where = `${file}: ${rule.context}${rule.selector}`;
     const text = rule.decls.filter(({ prop }) => TEXT.has(prop));
     const markers = rule.comments.filter((comment) => /^type-exception\b/u.test(comment));
@@ -229,7 +227,7 @@ function censusComponent(file, source) {
 
 /** The census over the given sheets and component files. */
 export function census({ tokens, css, tsx }) {
-  const { styles: declared, missing } = declaredStyles(readFileSync(tokens, 'utf8'));
+  const { styles: declared, missing } = declaredStyles(readFileSync(tokens, 'utf8'), tokens);
   const used = {};
   const exceptions = [];
   const violations = [...missing];

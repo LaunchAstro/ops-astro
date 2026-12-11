@@ -141,15 +141,6 @@ function positiveControls(): void {
   ).toBe(0);
 }
 
-/** Each planted stray fails the census, naming its rule. */
-function straysRefused(): void {
-  for (const [what, css, selector] of REFUSED) {
-    const out = plant(css);
-    expect(out.status, `${what}: ${out.stderr}`).toBe(1);
-    expect(out.stderr, what).toContain(selector);
-  }
-}
-
 /** A component file's inline font style or SVG font attribute fails; a plain class passes. */
 function componentFilesRefused(): void {
   // Component files: an inline font style or an SVG font attribute is refused.
@@ -194,12 +185,14 @@ describe('MP-1-4 type scale', () => {
 });
 
 describe('MP-1-4 type scale', () => {
-  it('MP-1-4 every text style maps to a declared type token', () => {
-    productPasses();
-    positiveControls();
-    straysRefused();
-    componentFilesRefused();
+  it('MP-1-4 product text maps to declared type tokens', productPasses);
+  it('MP-1-4 whole styles, inherited controls and font faces pass', positiveControls);
+  it.each(REFUSED)('MP-1-4 refuses %s', (what, css, selector) => {
+    const out = plant(css);
+    expect(out.status, `${what}: ${out.stderr}`).toBe(1);
+    expect(out.stderr, what).toContain(selector);
   });
+  it('MP-1-4 inline component and SVG text styles are refused', componentFilesRefused);
 });
 
 describe('MP-1-4 type scale', () => {
