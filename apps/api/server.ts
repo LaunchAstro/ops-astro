@@ -108,6 +108,7 @@ import { mailDeliverySettings, startMailDelivery } from './mail-delivery.ts';
 import { mountEnrolment } from './enrolment.ts';
 import { mountPasswordSet, type PasswordSetOptions } from './password-set.ts';
 import { passwordSetSettings, startPasswordSet } from './password-set-settings.ts';
+import type { AuthAdminClient } from './auth-admin-client.ts';
 import { startTraceExporter, traceExportSettings } from './trace-exporter.ts';
 import { startConversationSweeper } from './conversation-sweeper.ts';
 import { startOccurrenceSweeper } from './occurrence-sweeper.ts';
@@ -248,6 +249,9 @@ export interface ApiConfig {
   readonly authEmailHook?: AuthEmailHookOptions;
   /** C40's `POST /api/password/set` over these businesses and broker; absent, not mounted. */
   readonly passwordSet?: PasswordSetOptions;
+  /** The hosted key holder acts only on recorded jobs. */
+  readonly authAdmin?: AuthAdminClient;
+  readonly provisionAccepted?: (token: string) => Promise<void>;
   /** `model.call` through the credential broker; absent where none is configured. */
   readonly executeModelCall?: ModelCallExecutor;
   /** AW-03's exchange through the same broker; absent where none is configured. */
@@ -398,7 +402,7 @@ export function composeApi(config: ApiConfig): ComposedApi {
     mountAuthEmailHook(server, database, { ...config.authEmailHook, ...observe });
   }
   // C39-T: an invitation accepted on its one-time link, which needs the database alone.
-  mountEnrolment(server, database);
+  mountEnrolment(server, database, config.provisionAccepted);
   // C40: a reset token's password set, mounted when given; `main()` does not yet.
   if (config.passwordSet !== undefined) mountPasswordSet(server, database, config.passwordSet);
 
@@ -440,6 +444,7 @@ export function composeApi(config: ApiConfig): ComposedApi {
         ...(key === '' ? {} : { projectKey: key }),
       }),
       logins,
+      ...(config.authAdmin === undefined ? {} : { authAdmin: config.authAdmin }),
       // Only where a provider key is held (the local server): the Vercel
       // function has none, so it asks the owner nothing and leaves every
       // provider step to the endings loop (ORCH47).

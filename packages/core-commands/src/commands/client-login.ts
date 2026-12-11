@@ -51,6 +51,7 @@ import { checksAfterRoom, heldElsewhereCounted, overLimit } from './invitation-l
 import { heldElsewhere, lockLoginAddress } from './login-address.ts';
 import {
   clientKnown,
+  renewAcceptedClient,
   contactAddress,
   heldHere,
   liveInvitation,
@@ -161,7 +162,7 @@ async function resend(
   if (!(await clientKnown(tx, clientId))) return refused(refuseNotFound(['clientId']));
   // The address is fixed once written, so it is read unlocked to take its lock first.
   const seen = await liveInvitation(tx, clientId, false);
-  if (seen === undefined || seen.state !== 'pending') return refused(NOTHING_LIVE);
+  if (seen === undefined) return refused(NOTHING_LIVE);
   await lockLoginAddress(tx, seen.address);
   const archived = await lockedClient(tx, clientId);
   if (archived === undefined) return refused(refuseNotFound(['clientId']));
@@ -173,6 +174,15 @@ async function resend(
   const limit = await overLimit(tx, seen.address, context.session.actorId);
   if (limit !== undefined) return limit;
   await checksAfterRoom(tx);
+  if (seen.state === 'accepted') {
+    if (!(await renewAcceptedClient(tx, clientId, seen.id))) return refused(NOTHING_LIVE);
+    return applied(seen.id, null, {
+      invitationId: seen.id,
+      clientId,
+      state: 'accepted',
+      passwordLink: 'owed',
+    });
+  }
   const [live] = await tx.query<{ id: string }>(
     `select id from public.invitations
       where business_id = $1 and id = $2 and state = 'pending' and expires_at > clock_timestamp()

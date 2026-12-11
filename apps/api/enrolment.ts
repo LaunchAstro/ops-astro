@@ -47,7 +47,11 @@ async function tokenOf(request: Request): Promise<string | undefined> {
 }
 
 /** Mount the route on `server`, the way `composeApi` mounts the hooks. */
-export function mountEnrolment(server: Hono, database: Database): void {
+export function mountEnrolment(
+  server: Hono,
+  database: Database,
+  provisionAccepted?: (token: string) => Promise<void>,
+): void {
   const tooLarge = bodyLimit({
     maxSize: ENROL_MAX_BYTES,
     onError: (context) => context.json({ code: 'ENROLMENT_TOO_LARGE' }, 413),
@@ -58,6 +62,8 @@ export function mountEnrolment(server: Hono, database: Database): void {
       if (token === undefined) return context.json({ code: 'ENROLMENT_MALFORMED' }, 400);
       const result = await acceptInvitation(database, token);
       if (result.ok) {
+        // Acceptance is already committed. An unavailable provider leaves the durable job owed.
+        await provisionAccepted?.(token).catch(() => {});
         return context.json(
           result.for === undefined ? { accepted: true } : { accepted: true, for: result.for },
           200,
