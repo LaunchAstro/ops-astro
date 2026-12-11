@@ -32,7 +32,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
           // eslint-disable-next-line no-await-in-loop -- create client anchors in the same business transaction.
           await tx.query(
             'insert into public.clients (business_id,id,name,created_by_actor_id) values ($1,$2,$3,$4)',
-            [world.id, id, 'Example client', world.ada.actor],
+            [world.id, id, `Example client ${id}`, world.ada.actor],
           );
         }
         await installBrandVoiceType(tx);
@@ -61,15 +61,15 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
           [world.id, world.clients[0]],
         );
         await tx.query(
-          "update public.clients set name='Renamed example' where business_id=$1 and id=$2",
-          [world.id, world.clients[0]],
+          'update public.clients set archived_at=now(),archived_by_actor_id=$3 where business_id=$1 and id=$2',
+          [world.id, world.clients[0], world.ada.actor],
         );
       });
       expect((await topics()).toSorted()).toEqual(clientTopics(world.clients[0]).toSorted());
       for (const signal of await signals(db.admin)) {
         expect(signal.event).toBe('changed');
         expect(Object.keys(signal.payload).toSorted()).toEqual(['id', 'r']);
-        expect(JSON.stringify(signal)).not.toContain('Renamed example');
+        expect(JSON.stringify(signal)).not.toContain('Example industry');
       }
     });
 
