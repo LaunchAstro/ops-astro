@@ -174,3 +174,7 @@ export {
 export { carriedCustody, type CarriedCustodyOptions } from './carried-custody.ts';
 export { realtimeCarriage, type RealtimeCarriageOptions } from './realtime-carriage.ts';
 export { standsOutside } from './outside-carriage.ts';
+export { mailCipher, type MailCipher } from './mail-payload.ts';
+export { decideMailRetry, type MailOutcome } from './mail-retry.ts';
+export { runCloudMail } from './mail-run.ts';
+export { rememberMailEvent, reconcileMailEvents } from './mail-events.ts';

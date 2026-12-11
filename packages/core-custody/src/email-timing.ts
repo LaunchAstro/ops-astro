@@ -121,12 +121,13 @@ async function batchable(
   tx: TenantQuery,
   personId: string,
   preferences: EmailPreferences,
+  limit: number | null,
 ): Promise<CheckedItem[]> {
   const rows = await tx.query<{ readonly id: string; readonly reason: InboxReason }>(
     `select id, reason from public.inbox_items
       where business_id = $1 and recipient_person_id = $2 and work_state = 'open' and owed
-      order by id`,
-    [tx.businessId, personId],
+      order by id limit $3`,
+    [tx.businessId, personId, limit],
   );
   const kept: CheckedItem[] = [];
   for (const row of rows) {
@@ -176,7 +177,10 @@ export async function emailDailyBatch(
     if (await windowSpent(tx, { person: personId }, timing.dayMs ?? DAY_MS)) {
       return 'BATCH_ALREADY_SENT';
     }
-    const prepared = await withinCap(tx, await batchable(tx, personId, timing.preferences));
+    const prepared = await withinCap(
+      tx,
+      await batchable(tx, personId, timing.preferences, timing.mail.maxBatchItems ?? null),
+    );
     if (prepared.length === 0) return 'NOTHING_WAITING';
     if (!(await room())) return 'EMAIL_AT_CEILING';
     const items = await stillReadable(tx, prepared);

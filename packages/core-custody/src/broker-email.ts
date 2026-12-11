@@ -53,6 +53,7 @@ import {
   type Room,
 } from './email-class.ts';
 import { isLoopbackMock } from './email-mock-custody.ts';
+import type { MailOutbox } from './mail-outbox.ts';
 
 export { recordAsked, stillReadable, type CheckedItem, type Room } from './email-class.ts';
 
@@ -64,9 +65,13 @@ export interface MailSettings {
   readonly from: string;
   /** The sending subdomain's setup check (`checkSender`): nothing is sent until it verified. */
   readonly sender: SenderReport;
+  /** Cloud delivery stages the same authorised act atomically, then dispatches its durable job. */
+  readonly outbox?: MailOutbox;
+  readonly maxBatchItems?: number;
 }
 
 export type EmailRefusal =
+  | 'EMAIL_QUEUED'
   | 'SENDER_NOT_VERIFIED'
   | 'OPERATION_NOT_CATALOGUED'
   | 'ITEM_NOT_OPEN'
@@ -212,13 +217,21 @@ export async function deliver<R extends string>(
   const found = sendRoute(broker, mail);
   if (typeof found === 'string') return { ok: false, code: found };
   const { operation, route, adapter } = found;
-  const asked = await reserveFresh(
-    database,
-    businessId,
-    mail.sender,
-    async (tx) => await ask(tx, roomFor(tx, operation)),
-  );
+  const asked = await reserveFresh(database, businessId, mail.sender, async (tx) => {
+    const reserved = await ask(tx, roomFor(tx, operation));
+    if (typeof reserved !== 'string' && mail.outbox !== undefined) {
+      const path =
+        reserved.link === null ? '/inbox' : `/inbox/${encodeURIComponent(reserved.link)}`;
+      await mail.outbox.stage(tx, {
+        source: { kind: 'inbox', itemIds: reserved.itemIds },
+        to: reserved.to,
+        address: new URL(path, mail.appOrigin).href,
+      });
+    }
+    return reserved;
+  });
   if (typeof asked === 'string') return { ok: false, code: asked };
+  if (mail.outbox !== undefined) return { ok: false, code: 'EMAIL_QUEUED' };
   const path = asked.link === null ? '/inbox' : `/inbox/${encodeURIComponent(asked.link)}`;
   const address = new URL(path, mail.appOrigin).href;
   const built = adapter.build({ to: asked.to, from: mail.from, address });

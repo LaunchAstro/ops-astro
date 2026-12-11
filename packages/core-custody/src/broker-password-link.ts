@@ -201,13 +201,19 @@ export async function sendOwedPasswordLink(
 ): Promise<PasswordLinkResult> {
   const found = sendRoute(broker, mail);
   if (typeof found === 'string') return { ok: false, code: found };
-  const asked = await reserveFresh(
-    database,
-    businessId,
-    mail.sender,
-    async (tx) => await ask(tx, linkId, found.operation, workerActorId),
-  );
+  const asked = await reserveFresh(database, businessId, mail.sender, async (tx) => {
+    const reserved = await ask(tx, linkId, found.operation, workerActorId);
+    if (typeof reserved !== 'string' && mail.outbox !== undefined) {
+      await mail.outbox.stage(tx, {
+        source: { kind: 'password', sourceId: reserved.linkId, tokenId: reserved.tokenId },
+        to: reserved.to,
+        address: new URL(`${PASSWORD_PATH}#${reserved.token}`, mail.appOrigin).href,
+      });
+    }
+    return reserved;
+  });
   if (typeof asked === 'string') return { ok: false, code: asked };
+  if (mail.outbox !== undefined) return { ok: false, code: 'EMAIL_QUEUED' };
   return await deliver(database, businessId, broker, found, { mail, asked });
 }
 
@@ -221,6 +227,7 @@ export async function deliverOwedPasswordLinks(
   workerActorId: string,
   timing: PassTiming,
   stop?: AbortSignal,
+  limit: number | null = null,
 ): Promise<DeliveryPass> {
   const owed = await database.withBusiness(businessId, async (tx) =>
     (await activeWorker(tx, workerActorId))
@@ -228,8 +235,8 @@ export async function deliverOwedPasswordLinks(
           await tx.query<{ readonly id: string }>(
             `select f.id from public.first_password_links f
               where f.business_id = $1 and ${LIVE} and ${OWED}
-              order by f.created_at, f.id`,
-            [tx.businessId, UNSENT, PASSWORD_LINK_TOKENS_MOST],
+              order by f.created_at, f.id limit $4`,
+            [tx.businessId, UNSENT, PASSWORD_LINK_TOKENS_MOST, limit],
           )
         ).map((row) => row.id)
       : undefined,
