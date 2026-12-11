@@ -45,7 +45,7 @@ async function creationJourney(): Promise<void> {
   await leadIsSeparate(page, name, id);
   const before = await saveDetails(page, id);
   await changeLifecycle(page);
-  await press(page, '[data-client-record]', 'All clients');
+  await page.click('[data-client-record] [aria-label="All clients"]');
   await until('the converted client is read', () => page.text().includes(name));
   expect(page.all('.clientboard__name').map((node) => node.textContent)).toContain(name);
   await page.click('#clients-tab-leads');
@@ -115,13 +115,20 @@ const otherFacts = (record: RecordOnWire) =>
     .filter((field) => field.key !== 'lifecycle')
     .map((field) => [field.key, field.value]);
 
+async function openFactsEditor(page: Mounted): Promise<void> {
+  await page.click('[data-client-record] [title="Edit facts"]');
+  if (page.find('.clcard__more > button[aria-expanded="false"]') !== null) {
+    await page.click('.clcard__more > button');
+  }
+}
+
 async function saveDetails(page: Mounted, id: string): Promise<RecordOnWire> {
   await until('the lead card is read', () => page.find('[data-client-facts]') !== null);
-  await press(page, '[data-client-record]', 'Edit');
+  await openFactsEditor(page);
   await page.type('#client-field-industry', 'Dental');
   await page.type('#client-field-source', 'Website enquiry');
   await page.click('[data-client-edit] button[type="submit"]');
-  await until('details are saved', () => page.find('[data-client-facts]') !== null);
+  await until('details are saved', () => page.find('[data-client-edit]') === null);
   const record = await recordOf(id);
   expect(fieldOf(record, 'industry')?.value).toBe('Dental');
   expect(fieldOf(record, 'source')?.value).toBe('Website enquiry');
@@ -129,19 +136,20 @@ async function saveDetails(page: Mounted, id: string): Promise<RecordOnWire> {
 }
 
 async function changeLifecycle(page: Mounted): Promise<void> {
-  await press(page, '[data-client-record]', 'Edit');
+  await openFactsEditor(page);
   await page.type('#client-field-lifecycle', 'Active');
   await page.click('[data-client-edit] button[type="submit"]');
   await until(
     'lifecycle is saved on the card',
     () =>
+      page.find('[data-client-edit]') === null &&
       page.find('[data-client-facts] [data-field="lifecycle"]')?.textContent?.includes('Active') ===
-      true,
+        true,
   );
 }
 
 async function leadIsSeparate(page: Mounted, name: string, id: string): Promise<void> {
-  await press(page, '[data-client-record]', 'All clients');
+  await page.click('[data-client-record] [aria-label="All clients"]');
   await until(
     'Clients is read before conversion',
     () => page.find('.clientboard [data-outcome="ready"]') !== null,
