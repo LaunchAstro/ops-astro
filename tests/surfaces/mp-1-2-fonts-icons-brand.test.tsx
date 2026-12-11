@@ -21,6 +21,7 @@ import { afterAll, expect, it } from 'vitest';
 import { GLYPH_NAMES, Icon } from '../../packages/ui/src/primitives/Icon.tsx';
 import { comparePng } from '../visual/compare.ts';
 import { eachGalleryView, WIDTHS } from '../visual/gallery-views.ts';
+import { legalTexts, type AssetRecord } from './asset-licences.ts';
 import { specimens, type Specimens } from './mp-1-2-specimens.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -28,16 +29,6 @@ const ui = `${root}packages/ui/`;
 const read = (path: string): string => readFileSync(path, 'utf8');
 const json = <T,>(path: string): T => JSON.parse(read(path)) as T;
 
-interface AssetRecord {
-  readonly id: string;
-  readonly kind: 'font' | 'icon-set' | 'brand-mark';
-  readonly licence: string;
-  readonly licenceFile: string;
-  readonly package?: string;
-  readonly version?: string;
-  readonly path?: string;
-  readonly source: string;
-}
 const record = (): readonly AssetRecord[] =>
   json<{ assets: readonly AssetRecord[] }>(`${ui}assets/licences.json`).assets;
 const uiDependencies = (): Readonly<Record<string, string>> =>
@@ -159,8 +150,10 @@ it('MP-1-2 icons from an open-licence set drawn to match', () => {
     `${root}tests/surfaces/fixtures/mp-1-2-mockup-glyphs.json`,
   );
   expect(mockup.glyphs.length).toBeGreaterThan(60);
-  // Every reference glyph has a replacement, plus the running timer’s stop control.
-  expect([...GLYPH_NAMES].toSorted()).toEqual([...mockup.glyphs, 'stop'].toSorted());
+  // Every reference glyph has a replacement, plus the timer and rich text controls.
+  expect([...GLYPH_NAMES].toSorted()).toEqual(
+    [...mockup.glyphs, 'stop', 'list', 'list-ordered', 'quote'].toSorted(),
+  );
   for (const name of GLYPH_NAMES) {
     const html = renderToStaticMarkup(<Icon name={name} />);
     expect(html, name).toMatch(/^<svg[^>]*\bclass="[^"]*\bicon icon--md"/u);
@@ -247,6 +240,11 @@ it('MP-1-2 each bundled asset has its licence recorded', () => {
     expect(asset.version, name).toBe(deps[name]);
     expect(installed.version, name).toBe(deps[name]);
     expect(installed.license, name).toBe(asset.licence);
+    const texts = legalTexts(ui, asset);
+    expect(texts.installed.length, name).toBeGreaterThan(0);
+    expect(texts.bundled.toSorted(), `${name}: licence and notices kept verbatim`).toEqual(
+      texts.installed.toSorted(),
+    );
   }
   // Every file in the brand folder has a record, and every record's file exists.
   const brandFiles = readdirSync(`${ui}src/brand`).map((f) => `src/brand/${f}`);
