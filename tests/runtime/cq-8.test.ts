@@ -124,6 +124,8 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // Route B's carriage judgement: the subject's and the session's ending keys,
   // shared, held through a carried call's offer and send, as a write's last ask holds them.
   'packages/core-commands/src/commands/carriage-origin.ts',
+  // One import per business, before matching, nested command identities and the audit chain.
+  'packages/core-commands/src/commands/client-import.ts',
   // #1088 (Sol PRV-oa-1088-SC1, SEC1-1): a question's keep takes the audit
   // chain's key after its page task's share lock, so
   // its grant and page-read re-asks come after every wait.

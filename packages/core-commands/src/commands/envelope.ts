@@ -17,6 +17,8 @@
 //    replayed, and the ones that raised. The one exception is an applied
 //    attempt on a row the surface declares not audited (a person's own
 //    preference, CS-2.8), and the replay of one; its refusals are audited.
+//    A client.import preview or unchanged match rolls its entire call back,
+//    including audit evidence; a preview's database fault records nothing.
 // 5. **Atomicity of a refusal.** The handler's writes sit inside a savepoint
 //    that is rolled back the moment it refuses, so a command cannot half-apply
 //    and then say no. That is a mechanism rather than a convention: a handler
@@ -80,6 +82,8 @@ import { leaseLapsed } from './lease-replay.ts';
 import { pickupReceiptBinding } from './pickup-receipt.ts';
 import { REVISION_FIXES, askedAtCommit, expectedRevisionOf, prepareCommand } from './prepare.ts';
 import { refuseNotThisClientsContact } from './contact-door.ts';
+import { importCommandRunner } from './client-import-runner.ts';
+import { clientImportTransaction } from './client-import-transaction.ts';
 
 const IDENTITY_FIXES: readonly string[] = [
   'Send an operation_id: 8 to 200 characters of letters, digits, dot, colon, dash or underscore.',
@@ -329,12 +333,12 @@ async function callOnce(
   entryPoint: EntryPoint,
   request: UncheckedRequest,
 ): Promise<CommandResult> {
-  const outcome = await withSession(
-    database,
-    businessId,
-    presented,
-    async (tx, session) => await runCommand(tx, session, entryPoint, request, presented),
-  );
+  const outcome = await withSession(database, businessId, presented, async (tx, session) => {
+    const run = async () => await runCommand(tx, session, entryPoint, request, presented);
+    return request.command === 'client.import'
+      ? await clientImportTransaction(tx, request, run)
+      : await run();
+  });
   // An unresolved login has no actor to attribute an audit event to, and
   // `audit_events.actor_id` is not null. The refusal is returned as it is; the
   // gap is recorded in the handback rather than papered over with a fabricated
@@ -358,6 +362,8 @@ async function recordFailure(
   request: UncheckedRequest,
   original: unknown,
 ): Promise<void> {
+  // A CSV preview never persists an attempt, including after its transaction failed.
+  if (request.command === 'client.import' && request['apply'] !== true) return;
   try {
     await withSession(database, businessId, presented, async (tx, session) => {
       await writeAuditEvent(tx, {
@@ -753,12 +759,8 @@ async function answerOf(
  * the moment the handler says no, before anything records the refusal, so a
  * handler that writes before it checks still cannot half-apply.
  *
- * **Stated plainly: no handler in this part reaches that.** Every one of them
- * refuses before it writes, so today the savepoint is insurance against a
- * handler nobody has written yet rather than a mechanism holding something
- * up. It is here because "refuse before you write" is a discipline and a
- * discipline is what the next command forgets — but it should be read as what
- * it is, and the discipline is what is actually holding.
+ * Client import relies on this boundary when a later nested command refuses:
+ * all earlier client, contact, fact and link writes must roll back together.
  */
 async function attemptWork(
   tx: TenantQuery,
@@ -816,7 +818,18 @@ async function work(
     await standsNow(tx, session, request, declaration, standing, prepared.asked);
   const outcome = await handleCommand(
     tx,
-    { ...prepared, standsNow: standsNowEarly },
+    {
+      ...prepared,
+      standsNow: standsNowEarly,
+      ...(declaration.name === 'client.import' && session.credentialScope === undefined
+        ? {
+            importCommand: importCommandRunner(
+              tx,
+              async (inner) => await runCommand(tx, session, entryPoint, inner, standing.presented),
+            ),
+          }
+        : {}),
+    },
     prepared.request,
   );
   return { outcome, asked: prepared.asked };
