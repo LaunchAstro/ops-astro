@@ -21,13 +21,14 @@ import { useAskOpensAgent } from './dock/agent-dock.ts';
 import { useDockPanel } from './screens/task/DockPanel.tsx';
 import { TaskPinsProvider } from './screens/task/task-pins-context.tsx';
 import { OperationsClient, type WireRefusal } from './operations/client.ts';
-import { grantKeyOf, type Session } from './session/token.ts';
+import { grantKeyOf, sessionGeneration, type Session } from './session/token.ts';
 import { useSignedIn, type HeldNotice } from './session/use-signed-in.ts';
 import { useStepUps } from './session/use-step-ups.ts';
 import { useRenewal } from './session/use-renewal.tsx';
 import { StepUpProviders } from './records/step-up-providers.tsx';
 import { SignIn } from './screens/SignIn.tsx';
 import { endThenSignOut } from './sign-out.ts';
+import { takePendingWrites } from './session/pending-writes.ts';
 import { PagePresenceProvider, StripPresence } from './views/presence.tsx';
 import { PageFreshnessProvider, StripFreshness } from './views/freshness.tsx';
 import { AssistantView } from './views/assistant.tsx';
@@ -112,6 +113,7 @@ export function App(props: AppProps): ReactElement {
       }),
     [props.apiOrigin, props.fetch, session],
   );
+  const clientGeneration = useMemo(() => sessionGeneration(), [client]);
   const grantKey = grantKeyOf(session);
   const bare = here.split(/[?#]/u)[0] ?? here;
   const portal = session?.portal ?? null;
@@ -124,19 +126,17 @@ export function App(props: AppProps): ReactElement {
   const docked = useDockShell(client, team, props.storage, props, taskDock.panel, agency);
   useAskOpensAgent(docked.dock.change);
 
-  // Sign-out (C23). The tab forgets the session first, so a server that never
-  // answers cannot keep it. Then, with the ended session's own client:
-  // `session.end` records it on the audit chain first (briefly waited for),
-  // then the API clears this sign-in's cookie and no other (S0-6c).
+  // Clear locally, then drain saves, record session.end and clear only the ended cookie.
   const onSignOut = (): void => {
     const ended = session;
+    const writes = clientGeneration === sessionGeneration() ? takePendingWrites(client) : [];
     props.sessions.clear();
     setSession(null);
     setNotice(null);
     setSignedOut(true);
     props.navigate(pathTo('agency:sign-in'));
     if (ended === null) return;
-    void endThenSignOut(() => client.mutate('session.end', {}), props, ended);
+    void endThenSignOut(() => client.mutate('session.end', {}), props, ended, writes);
   };
 
   // The money step-up and signing in again (C59): `use-step-ups.ts`.
