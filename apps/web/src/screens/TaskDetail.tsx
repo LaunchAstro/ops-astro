@@ -242,6 +242,51 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [keep, setStepUp] = useKeep(held, identity, denied);
   // An open time note keeps the page drawn through its save's reread.
   const editing = useKeepTaskRead();
+  const view: TaskReadViewProps = {
+    split,
+    bin,
+    onBin: setBin,
+    layoutStore: props.layoutStore,
+    dockHistory: props.dockHistory,
+    onNewTask: props.onNewTask,
+    client,
+    grantKey: props.grantKey,
+    draft: held,
+    note,
+    onDecided: setNote,
+    say,
+    commentRefusal,
+    onCommentRefused: setCommentRefusal,
+    proposeRefusal,
+    onProposeRefused: setProposeRefusal,
+    moved,
+    onMoved: setMoved,
+    commentDraft,
+    onCommentDraft: setCommentDraft,
+    commentEdit,
+    onCommentEdit: setCommentEdit,
+    proposeDraft,
+    onProposeDraft: setProposeDraft,
+    topUpNote,
+    onTopUpNote: setTopUpNote,
+    perspective: perspective ?? 'team',
+    onPerspective: setPerspective,
+    showAllTime: showAllTime ?? false,
+    onShowAllTime: setShowAllTime,
+    showFinished,
+    onShowFinished: setShowFinished,
+    stepTitle,
+    onStepTitle: setStepTitle,
+    onOpenPanel: props.onOpenPanel,
+    onOpenTask: props.onOpenTask,
+    ...draftCallbacks(identity, setDraft),
+    onDiscard: () => {
+      setDraft(null);
+      reload();
+    },
+    onChanged: reload,
+    onStepUp: setStepUp,
+  };
   const page = (
     <div className="stack">
       {split ? null : (
@@ -269,60 +314,7 @@ function TaskPage(props: TaskDetailProps): ReactElement {
             onRetry={reload}
             keep={keep || live || timerRefresh || editing.kept}
           >
-            {(value) =>
-              'sharedTask' in value ? (
-                <SharedTaskDetail task={value.sharedTask} />
-              ) : (
-                <LoadedView
-                  split={split}
-                  bin={bin}
-                  onBin={setBin}
-                  layoutStore={props.layoutStore}
-                  dockHistory={props.dockHistory}
-                  onNewTask={props.onNewTask}
-                  client={client}
-                  grantKey={props.grantKey}
-                  task={withPageDefaults(value.task)}
-                  taskRead={value.task}
-                  states={statesOf(value)}
-                  draft={held}
-                  note={note}
-                  onDecided={setNote}
-                  say={say}
-                  commentRefusal={commentRefusal}
-                  onCommentRefused={setCommentRefusal}
-                  proposeRefusal={proposeRefusal}
-                  onProposeRefused={setProposeRefusal}
-                  moved={moved}
-                  onMoved={setMoved}
-                  commentDraft={commentDraft}
-                  onCommentDraft={setCommentDraft}
-                  commentEdit={commentEdit}
-                  onCommentEdit={setCommentEdit}
-                  proposeDraft={proposeDraft}
-                  onProposeDraft={setProposeDraft}
-                  topUpNote={topUpNote}
-                  onTopUpNote={setTopUpNote}
-                  perspective={perspective ?? 'team'}
-                  onPerspective={setPerspective}
-                  showAllTime={showAllTime ?? false}
-                  onShowAllTime={setShowAllTime}
-                  showFinished={showFinished}
-                  onShowFinished={setShowFinished}
-                  stepTitle={stepTitle}
-                  onStepTitle={setStepTitle}
-                  onOpenPanel={props.onOpenPanel}
-                  onOpenTask={props.onOpenTask}
-                  {...draftCallbacks(identity, setDraft)}
-                  onDiscard={() => {
-                    setDraft(null);
-                    reload();
-                  }}
-                  onChanged={reload}
-                  onStepUp={setStepUp}
-                />
-              )
-            }
+            {(value) => taskReadView(value, view)}
           </RecordState>
         </HeldOperations>
       )}
@@ -355,6 +347,24 @@ function AbsentTask(props: {
         }}
       />
     </HeldOperations>
+  );
+}
+
+type TaskReadViewProps = Omit<LoadedProps, 'task' | 'taskRead' | 'states'> &
+  SplitPageOptions &
+  SplitPageState & { readonly split: boolean };
+
+/** Only an owning answer supplies task fields; a shared answer keeps its own view. */
+function taskReadView(value: TaskReadResult, props: TaskReadViewProps): ReactElement {
+  return 'sharedTask' in value ? (
+    <SharedTaskDetail task={value.sharedTask} />
+  ) : (
+    <LoadedView
+      {...props}
+      task={withPageDefaults(value.task)}
+      taskRead={value.task}
+      states={statesOf(value)}
+    />
   );
 }
 
