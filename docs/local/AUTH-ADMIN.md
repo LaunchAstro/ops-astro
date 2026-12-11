@@ -56,7 +56,11 @@ uncertain beyond the delivery fence. A spent unsuccessful attempt can be renewed
 after six minutes, beyond the reset window. The action retires the old token
 and requests a new generation on the same link record. It preserves mail
 ceilings, gate checks and the five automatic unsent retries per generation.
-Completed password setup does not offer this action.
+Completed password setup recorded after this upgrade does not offer this action.
+Historical password audits name a person rather than a login, so the upgrade
+does not infer completion from them. Existing token and mail observations still
+prevent automatic resend; an authorised owner can explicitly renew an eligible
+historical link.
 
 To verify an authorised deployment, invite a synthetic teammate and a client,
 accept each invitation, set each first password and sign in. Confirm that reuse
