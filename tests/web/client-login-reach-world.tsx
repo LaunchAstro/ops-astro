@@ -11,6 +11,7 @@ import { browser, person, until } from './sign-in-page-world.tsx';
 
 /** A real client session; only the identity provider, object store and scanner are doubles. */
 export async function loginReach(key: 'alpha' | 'bravo', scanner: MediaScanner = PASS_SCAN) {
+  MEDIA_STORE.clock.now = new Date();
   const who = person();
   const at = await seatedAt(key, await clientOf(key, 'Harbour Physio'), who);
   const using = browser([who]);

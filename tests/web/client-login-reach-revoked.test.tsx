@@ -37,7 +37,16 @@ test('ending the login during upload refuses completion, replay and URL renewal,
   expect(await login.refs.signRead(ready.referenceId)).toMatchObject(ended);
   expect(MEDIA_STORE.calls).toHaveLength(calls);
   expect(login.ended).toContain('AUTH_ACCESS_ENDED');
-  expect(Number.isFinite(Date.parse(signed.expiresAt))).toBe(true);
+  const clock = MEDIA_STORE.clock.now;
+  try {
+    MEDIA_STORE.clock.now = new Date(Date.parse(signed.expiresAt) + 1);
+    expect(MEDIA_STORE.send('GET', signed.url, new Uint8Array())).toMatchObject({
+      status: 403,
+      why: 'expired',
+    });
+  } finally {
+    MEDIA_STORE.clock.now = clock;
+  }
   const current = page;
   await current.go(`/portal/${login.at.clientId}/brand-voice/references/`);
   await until(() => current.sessions.session === null, 'page session ended');

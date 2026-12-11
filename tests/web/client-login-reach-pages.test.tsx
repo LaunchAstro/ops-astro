@@ -34,7 +34,10 @@ it.skipIf(serverUrl === undefined).each(['alpha', 'bravo'] as const)(
     ]) {
       await page.go(`${base}/brand-voice/`);
       await until(() => view.find(`.content a[href="${base}${suffix}"]`) !== null, 'welcome door');
-      await view.click(`.content a[href="${base}${suffix}"]`);
+      const href = view.find(`.content a[href="${base}${suffix}"]`)?.getAttribute('href');
+      if (href === null || href === undefined) throw new Error('The welcome door has no address.');
+      // These are document links. Follow the emitted address as the browser does on navigation.
+      await page.go(href);
       await until(() => view.find(`[data-screen="${screen}"]`) !== null, 'destination');
       expect(view.find('[data-outcome="denied"]')).toBeNull();
     }
