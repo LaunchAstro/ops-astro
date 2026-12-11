@@ -224,12 +224,14 @@ function nameOf(state: ReadState<RecordGetResult>): string | null {
   return null;
 }
 
-export function ClientRecord(props: {
+interface ClientRecordProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly recordId: string;
   readonly onBack: () => void;
-}): ReactElement {
+}
+
+export function ClientRecord(props: ClientRecordProps): ReactElement {
   const { client, recordId } = props;
   const [editing, setEditing] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
