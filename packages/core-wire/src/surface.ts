@@ -796,6 +796,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['teammateId'],
   }),
   read('chat.conversations', 'chat', { action: 'comment' }),
+  read('chat.channels', 'chat', { action: 'comment' }),
   read('chat.messages', 'chat', { action: 'comment' }),
   // The reader's own read marker (CS-7.25): their member row, no grant asked, not audited.
   declare('chat.mark_read', 'write', {
@@ -811,6 +812,11 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     collection: CHAT_COLLECTION,
     targetsExistingRecord: false,
     untargetedIdentifiers: [],
+  }),
+  declare('chat.join', 'comment', {
+    collection: CHAT_COLLECTION,
+    targetsExistingRecord: false,
+    untargetedIdentifiers: ['conversationId'],
   }),
   declare('chat.send_group', 'comment', {
     collection: CHAT_COLLECTION,

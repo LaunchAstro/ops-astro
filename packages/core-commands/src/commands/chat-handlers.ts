@@ -12,6 +12,7 @@ import type { HandlerOutcome } from './outcome.ts';
 import { markOwnRead, sendDirect } from './chat.ts';
 import {
   changeGroupConversationMembers,
+  joinChannel,
   leaveGroupConversation,
   renameGroupConversation,
   sendGroupMessage,
@@ -34,11 +35,12 @@ export const CHAT_HANDLERS: {
   'chat.mark_read': (tx, context, chat) => markOwnRead(tx, context, chat.conversationId, chat.upTo),
   // C71-G. The creator, the sender and the leaver are the session's.
   'chat.start_group': (tx, context, request) =>
-    startGroupConversation(tx, context, request.name, request.members),
+    startGroupConversation(tx, context, request.name, request.members, request.open),
+  'chat.join': (tx, context, request) => joinChannel(tx, context, request.conversationId),
   'chat.send_group': (tx, context, request) =>
     sendGroupMessage(tx, context, request.conversationId, request.body, ...mentioning(request)),
   'chat.rename_group': (tx, context, request) =>
-    renameGroupConversation(tx, context, request.conversationId, request.name),
+    renameGroupConversation(tx, context, request.conversationId, request.name, request.about),
   'chat.change_members': (tx, context, request) =>
     changeGroupConversationMembers(tx, context, request.conversationId, request),
   'chat.leave': (tx, context, request) =>

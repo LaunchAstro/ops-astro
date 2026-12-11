@@ -15,6 +15,8 @@ export const CHAT_EFFECTS: {
   // tables are the records table's scope, as a task comment's is.
   'chat.send_direct': writing(client('records', 'team_conversation_members')),
   'chat.conversations': READ,
+  'chat.channels': READ,
+  'chat.join': writing(client('team_conversation_members')),
   'chat.messages': READ,
   'chat.mark_read': writing(client('team_conversation_members')),
   // C71-G: a group is a record with its members; a message a comment record

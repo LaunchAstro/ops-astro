@@ -47,7 +47,9 @@ export type ChatRequest<E> =
       readonly command: 'chat.start_group';
       readonly name: unknown;
       readonly members: unknown;
+      readonly open?: unknown;
     } & E)
+  | ({ readonly command: 'chat.join'; readonly conversationId: string } & E)
   | ({
       readonly command: 'chat.send_group';
       readonly conversationId: string;
@@ -57,7 +59,8 @@ export type ChatRequest<E> =
   | ({
       readonly command: 'chat.rename_group';
       readonly conversationId: string;
-      readonly name: unknown;
+      readonly name?: unknown;
+      readonly about?: unknown;
     } & E)
   | ({
       readonly command: 'chat.change_members';
