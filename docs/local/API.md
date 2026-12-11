@@ -333,10 +333,15 @@ runs, is kept as one (`ops.idle_ended_sessions`, the session id and the time,
 nothing else), and its renewal is refused `AUTH_SESSION_IDLE` 401 then and at
 every renewal after, also once its row is gone. A sign-out, the cookie given
 back, a password reset, a revocation, a second-factor change, a kept copy or a
-kept token that does not open is `AUTH_SESSION_EXPIRED` 401, as before. Only
-the renewal answers `AUTH_SESSION_IDLE`, and only to a verified token of that
-session; the door answers `AUTH_SESSION_EXPIRED` for every ending, and the page
-hands that refusal to its renewal.
+kept token that does not open is `AUTH_SESSION_EXPIRED` 401, as before. So is
+a session ended any of those ways and then left past its idle time: an ending
+elsewhere leaves the renewal row, so the idle end keeps no session whose
+provider session already ended, and the renewal answers idle only when no
+ending of the person's (other sessions ended from another device, a password
+reset) covers the token's sign-in. A person-wide ending after the idle end is
+read as that ending. Only the renewal answers `AUTH_SESSION_IDLE`, and only to
+a verified token of that session; the door answers `AUTH_SESSION_EXPIRED` for
+every ending, and the page hands that refusal to its renewal.
 
 Nothing else reaches identity. Not a body field, not a host or forwarded
 header, not an `apikey`, not a query parameter. A request carrying `actorId` or

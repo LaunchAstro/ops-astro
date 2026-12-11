@@ -8,27 +8,60 @@
 // so a renewal that finds the row gone answers `AUTH_SESSION_IDLE` for it and
 // `AUTH_SESSION_EXPIRED` for every other ending: the page keeps the person's
 // unsaved drafts at the idle end alone.
+//
+// An ending elsewhere leaves the row, so a row past its idle time may belong
+// to a session already ended. The idle end keeps no session whose provider
+// session already ended (a sign-out, the cookie's other endings); the
+// renewal's answer (`endedIdle`) also asks the person-wide endings (other
+// sessions ended from another device, a password reset), by the token's
+// subject and sign-in time, as `ops.session_ended` reads them. That rule's
+// provider-session row is left out: the idle end writes one too. A person-wide
+// ending after the idle end is read as that ending; the drafts then go.
 
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { holdEnding } from './ending-keys.ts';
-import { SESSION_IDLE_SECONDS } from './verified-subject.ts';
+import {
+  SESSION_IDLE_SECONDS,
+  SIGN_IN_CLOCK_SKEW_SECONDS,
+  type VerifiedSubject,
+} from './verified-subject.ts';
 
 /** How long a code step's kept token waits for the trade to adopt it. */
 const UNADOPTED_SECONDS = 60 * 60;
 
-/** Keep the sessions (`$1`, ids) as ended at their idle end. */
+/** Keep the sessions (`$1`, ids) as ended at their idle end, but none already ended. */
 export const KEEP_IDLE_ENDS = `insert into ops.idle_ended_sessions (session_id)
-  select unnest($1::uuid[]) order by 1
+  select id from unnest($1::uuid[]) id
+   where not exists (select 1 from ops.ended_provider_sessions e where e.session_id = id)
+   order by 1
   on conflict (session_id) do nothing`;
 
-/** Whether the session ended at its idle end, as `endRenewal` and the sweep keep it. */
-export async function endedIdle(tx: TenantQuery, sessionId: string): Promise<boolean> {
-  const rows = await tx.query<{ readonly session_id: string }>(
-    'select session_id::text from ops.idle_ended_sessions where session_id = $1::uuid',
-    [sessionId],
+/**
+ * Whether the presented session ended at its idle end, as `endRenewal` and
+ * the sweep keep it, and its person ended it no other way.
+ */
+export async function endedIdle(tx: TenantQuery, presented: VerifiedSubject): Promise<boolean> {
+  const [row] = await tx.query<{ readonly idle: boolean }>(
+    `with person as (select encode(sha256(convert_to($2, 'UTF8')), 'hex') as digest)
+     select exists (select 1 from ops.idle_ended_sessions where session_id = $1::uuid)
+       and not exists (
+         select 1 from ops.ended_subject_sessions s, person p
+          where s.subject_digest = p.digest and s.kept_session is distinct from $1::uuid
+            and to_timestamp($3::bigint) <= s.ended_before + make_interval(secs => $4))
+       and not exists (
+         select 1 from ops.subject_resets r, person p
+          where r.subject_digest = p.digest
+            and ((to_timestamp($3::bigint) <= r.open_until and r.settled_at is null)
+              or to_timestamp($3::bigint + 1) <= r.settled_at)) as idle`,
+    [
+      presented.sessionId ?? null,
+      presented.subject,
+      presented.assurance?.signedInAt ?? null,
+      SIGN_IN_CLOCK_SKEW_SECONDS,
+    ],
   );
-  return rows.length > 0;
+  return row?.idle === true;
 }
 
 /** The renewal's refusal of a session that ended at its idle end, and of no other. */
@@ -62,7 +95,10 @@ export async function sweep(tx: TenantQuery): Promise<void> {
           returning session_id),
        kept as (
          insert into ops.idle_ended_sessions (session_id)
-         select session_id from idle order by session_id
+         select session_id from idle i
+          where not exists (
+            select 1 from ops.ended_provider_sessions e where e.session_id = i.session_id)
+          order by session_id
          on conflict (session_id) do nothing)
        insert into ops.ended_provider_sessions (session_id)
        select session_id from idle order by session_id
