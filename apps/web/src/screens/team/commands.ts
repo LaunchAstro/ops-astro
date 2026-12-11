@@ -10,6 +10,7 @@ export type ChatCommand =
   | 'chat.send_group'
   | 'chat.mark_read'
   | 'chat.start_group'
+  | 'chat.join'
   | 'chat.rename_group'
   | 'chat.change_members'
   | 'chat.leave';
@@ -18,9 +19,23 @@ export type ChatCommand =
 export function commandOf(action: GroupAction): readonly [ChatCommand, Record<string, unknown>] {
   switch (action.do) {
     case 'start':
-      return ['chat.start_group', { name: action.name, members: action.members }];
+      return [
+        'chat.start_group',
+        {
+          name: action.name,
+          members: action.members,
+          ...(action.open === undefined ? {} : { open: action.open }),
+        },
+      ];
     case 'rename':
-      return ['chat.rename_group', { conversationId: action.id, name: action.name }];
+      return [
+        'chat.rename_group',
+        {
+          conversationId: action.id,
+          ...(action.name === undefined ? {} : { name: action.name }),
+          ...(action.about === undefined ? {} : { about: action.about }),
+        },
+      ];
     case 'members':
       return [
         'chat.change_members',

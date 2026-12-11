@@ -37,6 +37,7 @@ import { OwnSessions } from './screens/settings/sessions.tsx';
 import { TaskDetailScreen } from './screens/TaskDetail.tsx';
 import { TaskUnnamed } from './screens/task/Absent.tsx';
 import { TodosScreen } from './screens/todos/Todos.tsx';
+import { ChatScreen } from './screens/Chat.tsx';
 import { TeamScreen } from './screens/Team.tsx';
 import { TelemetryScreen } from './screens/Telemetry.tsx';
 import type { ConversationTab, PanelDoor } from './screens/task/Perspectives.tsx';
@@ -152,6 +153,16 @@ export const SCREENS: {
       client={context.client}
       grantKey={context.grantKey}
       at={clientNamedIn(context.address)}
+    />
+  ),
+  'agency:chat': (context) => (
+    <ChatScreen
+      client={context.client}
+      grantKey={context.grantKey}
+      storage={context.storage}
+      address={context.address ?? '/chat'}
+      navigate={context.navigate}
+      {...(context.taskPanel === undefined ? {} : { taskPanel: context.taskPanel })}
     />
   ),
   'agency:team': (context) => (

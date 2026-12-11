@@ -50,6 +50,7 @@ const EMPTY: readonly CommandName[] = [
   // The reader's own to-dos (MP-7-1): no operand.
   'task.todos',
   // The reader's own team conversations (C71-D): no operand.
+  'chat.channels',
   'chat.conversations',
   // Skill costing (MP-14-9): `finance:read`, no operand.
   'finance.skill_costs',
@@ -163,7 +164,7 @@ export function probeOperands(name: CommandName): Body {
     return { leaseId: randomUUID(), fence: 1, ...childProbe(randomUUID()) };
   }
   if (name === 'run.child_handback') return { outcome: 'completed' };
-  if (name === 'chat.messages') return { conversationId: randomUUID() };
+  if (name === 'chat.messages' || name === 'chat.join') return { conversationId: randomUUID() };
   if (name === 'automation.history') return { activationId: randomUUID() };
   if (name === 'privacy.draft_breach_notices') return breachDrillBody();
   return {};

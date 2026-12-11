@@ -196,6 +196,8 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // holds it, so every setter of one ContactID queues and the check is exact.
   'packages/core-records/src/records/external-ids.ts',
   'packages/core-records/src/tasks/placement.ts',
+  // Channel creation and rename serialise each normalised name within its business.
+  'packages/core-records/src/team/channels.ts',
   // C71-D: a direct pair's one lock, so two first messages start one conversation, and a
   // conversation's one lock, so a message and a read marker are stamped in commit order.
   'packages/core-records/src/team/conversations.ts',

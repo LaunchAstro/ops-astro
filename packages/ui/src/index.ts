@@ -55,6 +55,7 @@ import './styles/7-connections-costing.css';
 import './styles/8-notifications.css';
 import './styles/9-ledger.css';
 import './styles/10-team.css';
+import './styles/10-chat.css';
 import './styles/11-clients.css';
 
 export * from './state/corpus.ts';
@@ -118,3 +119,10 @@ export {
   RichTextEditorLazy as RichTextEditor,
 } from './rich-text/RichTextEditorLazy.tsx';
 export type { RichTextEditorProps } from './rich-text/RichTextEditor.tsx';
+
+export * from './surfaces/ChatPage.tsx';
+export * from './surfaces/ChatMessages.tsx';
+export * from './surfaces/ChatComposer.tsx';
+export * from './surfaces/ChatDialog.tsx';
+export { ChatBrowse, type BrowseChannel } from './surfaces/ChatBrowse.tsx';
+export { ChatDescription } from './surfaces/ChatDescription.tsx';

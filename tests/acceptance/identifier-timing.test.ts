@@ -773,6 +773,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       ['chat.rename_group', { name: 'timing' }],
       ['chat.change_members', { add: [mia] }],
       ['chat.leave', {}],
+      ['chat.join', {}],
     ];
     for (const [op, extra] of inGroup) {
       byAda(op, 'conversationId', bravoGroup, (conversationId) => ({ conversationId, ...extra }));
@@ -857,18 +858,17 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 171 operations', async () => {
+  it('times foreign and fabricated identifiers alike on all 172 operations', async () => {
     const table = await cells();
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(171);
-    expect(names).toHaveLength(171);
+    expect(new Set(names).size, 'distinct operations').toBe(172);
+    expect(names).toHaveLength(172);
     const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
       .filter((name) => !TARGET_FREE.has(name))
       .toSorted();
-    expect(
-      names.toSorted(),
-      'every declaration outside the sixty-two target-free ones',
-    ).toStrictEqual(bearing);
+    expect(names.toSorted(), 'every declaration outside the target-free catalogue').toStrictEqual(
+      bearing,
+    );
     const outside: string[] = [];
     for (const cell of table) {
       // eslint-disable-next-line no-await-in-loop -- one operation at a time, so arms share load

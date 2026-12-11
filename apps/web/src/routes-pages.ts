@@ -4,6 +4,13 @@
 // `ROUTES` spreads them in place and checks them as it checks its own.
 
 export const PAGE_ROUTES = {
+  'agency:chat': {
+    namespace: 'agency',
+    path: '/chat',
+    title: 'Chat',
+    surface: 'none',
+    authenticated: true,
+  },
   // The installation's own legal documents (#1999 D5): the same three, read
   // from the business that operates this installation, at an address that
   // names no business. The sign-in page links these.

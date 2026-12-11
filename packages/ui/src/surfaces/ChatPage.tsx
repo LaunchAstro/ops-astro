@@ -1,0 +1,223 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { createPortal } from 'react-dom';
+import { usePageTitle, usePageToolbar } from './PageToolbar.tsx';
+import { Button } from '../kit/controls.tsx';
+import { Icon } from '../primitives/Icon.tsx';
+import type { TeamMessage } from '../state/team.ts';
+import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
+import { ChatAvatar, ChatMessages, type ChatTask } from './ChatMessages.tsx';
+import { Toast } from './ChatDialog.tsx';
+
+export interface ChatPageProps extends ChatComposerProps {
+  readonly conversationId: string;
+  readonly kind: 'direct' | 'group' | 'channel';
+  readonly about?: string | null;
+  readonly startedBy?: string | null;
+  readonly createdAt?: string | null;
+  readonly onDescription?: (() => void) | null;
+  readonly me: string;
+  readonly messages: readonly TeamMessage[];
+  readonly lastRead: string | null;
+  readonly tasks: ReadonlyMap<string, ChatTask>;
+  readonly target: string | null;
+  readonly canSend: boolean;
+  readonly onRead: () => void;
+  readonly onOpenTask: (key: string) => void;
+  readonly onPeople: (() => void) | null;
+  readonly copyLink: (id: string) => Promise<void>;
+}
+
+function ChatHeader(props: ChatPageProps): ReactElement {
+  const titleHost = usePageTitle();
+  const toolsHost = usePageToolbar();
+  const person =
+    props.kind === 'direct' ? props.people.find((one) => one.personId !== props.me) : undefined;
+  const title = (
+    <span className="chead__name">
+      {props.kind === 'direct' ? (
+        <ChatAvatar name={props.name} />
+      ) : props.kind === 'channel' ? (
+        '#'
+      ) : (
+        <Icon name="lock" />
+      )}
+      {props.name}
+      {person?.away === null || person?.away === undefined ? null : (
+        <span className="chip chip--soft">Away</span>
+      )}
+    </span>
+  );
+  const people = (
+    <Button
+      variant="ghost"
+      onClick={props.onPeople ?? undefined}
+      disabled={props.onPeople === null}
+      reason="Only a channel manager can change its members"
+    >
+      <span className="avs">
+        {props.people.slice(0, 3).map((one) => (
+          <ChatAvatar key={one.personId} name={one.name} />
+        ))}
+      </span>
+      {props.people.length} members
+    </Button>
+  );
+  if (titleHost !== null && toolsHost !== null)
+    return (
+      <>
+        {createPortal(title, titleHost)}
+        {createPortal(people, toolsHost)}
+      </>
+    );
+  return (
+    <header className="chead">
+      <h2>{title}</h2>
+      {people}
+    </header>
+  );
+}
+
+function ChatIntro(props: ChatPageProps): ReactElement {
+  return (
+    <div className="intro">
+      <div className={`intro__icon${props.kind === 'direct' ? ' intro__icon--round' : ''}`}>
+        {props.kind === 'group' ? (
+          <Icon name="lock" />
+        ) : props.kind === 'channel' ? (
+          '#'
+        ) : (
+          props.name.slice(0, 1)
+        )}
+      </div>
+      <h2 className="intro__name">
+        {props.kind === 'direct' ? '' : '#'}
+        {props.name}
+      </h2>
+      <p className="intro__meta">
+        {props.kind === 'direct'
+          ? 'Only the two of you can read them.'
+          : `This is the very beginning of #${props.name}`}
+      </p>
+      {props.kind === 'direct' ? null : (
+        <>
+          {props.about ? <p className="intro__about">{props.about}</p> : null}
+          {props.onDescription ? (
+            <Button variant="ghost" onClick={props.onDescription}>
+              Edit description
+            </Button>
+          ) : null}
+          {props.startedBy && props.createdAt ? (
+            <p className="intro__meta">
+              Started by {props.startedBy} on{' '}
+              {new Intl.DateTimeFormat('en-AU', { dateStyle: 'long' }).format(
+                new Date(props.createdAt),
+              )}
+            </p>
+          ) : null}
+        </>
+      )}
+      {props.onPeople === null ? null : (
+        <div className="intro__acts">
+          <Button variant="ghost" icon="plus" onClick={props.onPeople}>
+            Add people
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function scrollFeed(
+  region: HTMLDivElement,
+  target: string | null,
+  placed: boolean,
+  pinned: boolean,
+): void {
+  const message =
+    target === null
+      ? null
+      : [...region.querySelectorAll<HTMLElement>('[data-message]')].find(
+          (element) => element.dataset['message'] === target,
+        );
+  if (message === null || message === undefined) {
+    if (!placed) {
+      const line = region.querySelector<HTMLElement>('.day--new');
+      if (line === null) region.scrollTop = region.scrollHeight;
+      else line.scrollIntoView({ block: 'center' });
+    } else if (pinned) region.scrollTop = region.scrollHeight;
+  } else message.scrollIntoView({ block: 'center' });
+}
+
+function useFeed(props: ChatPageProps) {
+  const feed = useRef<HTMLDivElement>(null);
+  const placed = useRef(false);
+  const previousTarget = useRef<string | null>(null);
+  const pinned = useRef(true);
+  useEffect(() => {
+    if (feed.current === null) return;
+    const target = props.target === previousTarget.current ? null : props.target;
+    previousTarget.current = props.target;
+    scrollFeed(feed.current, target, placed.current, pinned.current);
+    placed.current = true;
+  }, [props.target, props.messages.length]);
+  const onScroll = (): void => {
+    const region = feed.current;
+    if (region !== null)
+      pinned.current = region.scrollHeight - region.scrollTop - region.clientHeight < 40;
+  };
+  return { feed, onScroll };
+}
+
+function useCopy(copyLink: ChatPageProps['copyLink']) {
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (notice === null) return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+  const copy = (id: string): void => {
+    void copyLink(id)
+      .then(() => setNotice('Link copied.'))
+      .catch(() => setNotice('The link could not be copied.'));
+  };
+  return { notice, copy };
+}
+
+export function ChatPage(props: ChatPageProps): ReactElement {
+  const { feed, onScroll } = useFeed(props);
+  const [unread] = useState(props.lastRead);
+  const { notice, copy } = useCopy(props.copyLink);
+  return (
+    <section
+      className="chat-page"
+      aria-label={`Conversation: ${props.name}`}
+      onFocusCapture={props.onRead}
+    >
+      <ChatHeader {...props} />
+      <div
+        className="feed"
+        ref={feed}
+        tabIndex={0}
+        role="region"
+        aria-label="Messages"
+        onClick={props.onRead}
+        onScroll={onScroll}
+      >
+        <ChatIntro {...props} />
+        <ChatMessages
+          {...props}
+          name={props.kind === 'direct' ? props.name : `#${props.name}`}
+          lastRead={unread}
+          onCopy={copy}
+        />
+      </div>
+      {props.canSend ? (
+        <ChatComposer {...props} name={props.kind === 'direct' ? props.name : `#${props.name}`} />
+      ) : (
+        <p className="field__hint">You left this channel.</p>
+      )}
+      {notice === null ? null : <Toast>{notice}</Toast>}
+    </section>
+  );
+}
