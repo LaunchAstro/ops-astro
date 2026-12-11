@@ -17,13 +17,7 @@ export interface OwnerMailTest {
   readonly authorisation: string;
 }
 
-/** A single distinct message for this installation. A retry of this operator action refuses. */
-export async function prepareOwnerMailTest(
-  admin: AdminConnection,
-  test: OwnerMailTest,
-): Promise<string> {
-  if (!test.authorisation.trim()) throw new Error('Owner test authorisation is required.');
-  const id = randomUUID();
+function ownerTestPayload(test: OwnerMailTest, id: string): ReturnType<MailCipher['seal']> {
   const payload = JSON.stringify({
     from: `Ops Astro <${test.identity.from}>`,
     to: [test.address],
@@ -31,7 +25,17 @@ export async function prepareOwnerMailTest(
     subject: 'Ops Astro email delivery test',
     text: `This is the authorised owner-only test of Ops Astro mail from Supabase.\n\nOpen Ops Astro: ${test.identity.appOrigin}\n\nTeam and client invitations remain off.\n\nOps Astro · Agency Astro`,
   });
-  const sealed = test.cipher.seal({ businessId: test.businessId, jobId: id }, payload);
+  return test.cipher.seal({ businessId: test.businessId, jobId: id }, payload);
+}
+
+/** A single distinct message for this installation. A retry of this operator action refuses. */
+export async function prepareOwnerMailTest(
+  admin: AdminConnection,
+  test: OwnerMailTest,
+): Promise<string> {
+  if (!test.authorisation.trim()) throw new Error('Owner test authorisation is required.');
+  const id = randomUUID();
+  const sealed = ownerTestPayload(test, id);
   await admin.transaction(
     async (query) => {
       await query('select singleton from ops.mail_control where singleton for update');

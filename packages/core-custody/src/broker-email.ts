@@ -204,6 +204,16 @@ export type Delivered<R extends string> =
       readonly attemptIds: readonly string[];
     };
 
+async function stageInboxMail(tx: TenantQuery, mail: MailSettings, reserved: Asked): Promise<void> {
+  if (mail.outbox === undefined) return;
+  const path = reserved.link === null ? '/inbox' : `/inbox/${encodeURIComponent(reserved.link)}`;
+  await mail.outbox.stage(tx, {
+    source: { kind: 'inbox', itemIds: reserved.itemIds },
+    to: reserved.to,
+    address: new URL(path, mail.appOrigin).href,
+  });
+}
+
 /**
  * Steps 1 to 3 for one email from the verified sender only: `ask` checks and records `asked` in
  * one transaction (or refuses, writing nothing), custody sends, and what came back is recorded.
@@ -220,15 +230,7 @@ export async function deliver<R extends string>(
   const { operation, route, adapter } = found;
   const asked = await reserveFresh(database, businessId, mail.sender, async (tx) => {
     const reserved = await ask(tx, roomFor(tx, operation));
-    if (typeof reserved !== 'string' && mail.outbox !== undefined) {
-      const path =
-        reserved.link === null ? '/inbox' : `/inbox/${encodeURIComponent(reserved.link)}`;
-      await mail.outbox.stage(tx, {
-        source: { kind: 'inbox', itemIds: reserved.itemIds },
-        to: reserved.to,
-        address: new URL(path, mail.appOrigin).href,
-      });
-    }
+    if (typeof reserved !== 'string') await stageInboxMail(tx, mail, reserved);
     return reserved;
   });
   if (typeof asked === 'string') return { ok: false, code: asked };

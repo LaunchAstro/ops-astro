@@ -187,6 +187,17 @@ const ROLE_COLUMN_GRANTS: readonly { readonly from: string; readonly line: strin
     from: '20261114112200',
     line: `ops_astro_app ${act} ops.auth_hook_messages.message_digest`,
   })),
+  ...[
+    'lease_id',
+    'lease_until',
+    'next_pass_at',
+    'cursor_business',
+    'day_start',
+    'day_reserved',
+  ].map((column) => ({
+    from: '20261211021215',
+    line: `ops_astro_mail UPDATE ops.mail_control.${column}`,
+  })),
   ...PART_GRANTS,
 ];
 

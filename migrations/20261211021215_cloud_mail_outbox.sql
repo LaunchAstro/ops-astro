@@ -4,6 +4,9 @@
 do $$ begin
   if not exists (select 1 from pg_roles where rolname = 'ops_astro_mail') then
     create role ops_astro_mail nologin nosuperuser nocreatedb nocreaterole noreplication nobypassrls;
+  elsif exists (select 1 from pg_roles where rolname = 'ops_astro_mail'
+      and (rolcanlogin or rolsuper or rolcreatedb or rolcreaterole or rolreplication or rolbypassrls)) then
+    raise exception 'Existing mail role has unexpected authority';
   end if;
 end $$;
 -- The same application authority the existing mail worker uses, plus its private delivery ledger.

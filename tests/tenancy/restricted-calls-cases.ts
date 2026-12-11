@@ -27,6 +27,8 @@ export const OCCURRENCE_ROLE = 'ops_astro_occurrence';
  */
 const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['', 'ops.schema_migrations ops.agent_login_acts ops.gate_items_retired'],
+  // Cloud mail: its dedicated role alone holds the encrypted ledger and delivery controls.
+  ['', 'ops.mail_control ops.mail_jobs ops.mail_events'],
   // 0045: the installation's operating business; the application reads it only.
   ['s', 'ops.operating_business'],
   // 0070 (C55): the date of the last tested restore; the application reads it
