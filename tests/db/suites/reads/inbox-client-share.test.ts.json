@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "External party identity grants cannot disclose unshared tasks through inbox, email or traces; staff scope and explicit shares remain bounded."
+}
