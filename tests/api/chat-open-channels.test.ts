@@ -77,7 +77,11 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels'
     expect(foreign.status, foreign.text).toBe(200);
     expect(foreign.text).not.toContain(conversationId);
     expect(foreign.text).not.toContain('private-boundary-canary');
-    expect((await join(world.bea, conversationId, 'bravo')).code).toBe('NOT_FOUND');
+    const foreignJoin = await join(world.bea, conversationId, 'bravo');
+    const missingJoin = await join(world.bea, randomUUID(), 'bravo');
+    expect(foreignJoin.code).toBe('NOT_FOUND');
+    expect(foreignJoin.status).toBe(missingJoin.status);
+    expect(foreignJoin.text).toBe(missingJoin.text);
     const client = clients.find((one) => one.businessKey === 'alpha');
     expect(client).toBeDefined();
     const external = { token: String(client?.token) };
