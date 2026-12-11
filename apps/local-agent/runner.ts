@@ -16,7 +16,7 @@
 // and how its reply goes out, whole or streamed, is the door's (door.ts).
 
 import { randomUUID } from 'node:crypto';
-import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { LOCAL_GPT_PATH } from '../../packages/core-connectors/src/index.ts';
@@ -26,7 +26,6 @@ import { promptOf, runCodex, UNKNOWN, type CodexResult } from './codex.ts';
 import { authorised, readCall, send, streamed, type CallRequest } from './door.ts';
 import { callNeed, decide, REFUSAL_MESSAGES, type CallRefusal, type Refused } from './gate.ts';
 import { holdHome } from './home-lock.ts';
-import { listenLoopback } from './runner-listener.ts';
 import { appendLedger, type LedgerRow } from './ledger.ts';
 import type { RunnerSettings } from './settings.ts';
 
@@ -234,6 +233,26 @@ function handler(
     state.queue = turn.catch(() => null);
     return answer(await turn.catch(() => refusal(call.model, 'LOCAL_GPT_FAILED')));
   };
+}
+
+/** Bind the runner, releasing its home on any bind failure before the caller retries. */
+async function listenLoopback(
+  server: Server,
+  port: number,
+  releaseHome: () => void,
+): Promise<void> {
+  try {
+    await new Promise<void>((resolve, reject) => {
+      server.once('error', reject);
+      server.listen(port, '127.0.0.1', () => {
+        server.off('error', reject);
+        resolve();
+      });
+    });
+  } catch (error) {
+    releaseHome();
+    throw error;
+  }
 }
 
 /** Start the runner on a loopback port of its own (0 picks one). */
