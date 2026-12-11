@@ -140,7 +140,7 @@ describe.skipIf(serverUrl === undefined)('client CSV import through the operatio
       lifecycles.push(String(body.record.fields.find((f) => f.key === 'lifecycle')?.value));
       expect(body.record.fields.find((f) => f.key === 'monthly_value')?.value).toBe(1500.5);
       expect(body.contacts).toHaveLength(1);
-      expect(body.contacts[0]).toMatchObject({ main: true });
+      expect(body.contacts[0]).toMatchObject({ isMain: true });
       expect(body.tags).toHaveLength(2);
       expect(body.services).toHaveLength(1);
     }
