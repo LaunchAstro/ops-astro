@@ -38,3 +38,5 @@ export { readPositionOf, type ReadPosition } from './read-position.ts';
 export { availableChannelName, channelNameOf, channelAboutOf, listChannels } from './channels.ts';
 // Chat writes and access changes queue on the one access lock (C71-D).
 export { shareAccessLock } from '../authority/access.ts';
+
+export { readableThreadRoot } from './thread-visibility.ts';

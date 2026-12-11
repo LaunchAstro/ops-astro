@@ -31,6 +31,7 @@ export type CommentRequest<Targeted> =
 export type ChatRequest<E> =
   | ({
       readonly command: 'chat.send_direct';
+      readonly parentId?: unknown;
       readonly teammateId: string;
       readonly body: string;
       /** CS-7.42: the people the message names, checked by value. */
@@ -58,6 +59,7 @@ export type ChatRequest<E> =
   | ({ readonly command: 'chat.join'; readonly conversationId: string } & E)
   | ({
       readonly command: 'chat.send_group';
+      readonly parentId?: unknown;
       readonly conversationId: string;
       readonly body: string;
       readonly mentions?: unknown;

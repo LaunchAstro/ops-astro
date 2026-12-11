@@ -9,6 +9,7 @@
 // administrators hold no way round it: a conversation is private to its members (CAPABILITY-SLICES,
 // team chat's audience, 27 September 2026).
 
+import { THREAD_ROOT_READABLE } from './thread-visibility.ts';
 import { MESSAGE_REACTIONS, type ReactionCount } from './reactions.ts';
 import { randomUUID } from 'node:crypto';
 import { checkAuthority, type Subject } from '../authority/grants.ts';
@@ -160,18 +161,15 @@ export async function moveReadMarker(
   return moved.length > 0;
 }
 
-/** A time as ISO text to the millisecond. */
 const iso = (time: string): string =>
   `to_char(${time} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
 
-/** The reader's marker. */
 const LAST_READ = `${iso('m.last_read_at')} as "lastRead"`;
 
-/** The messages a member may read: written while they were a member, and live. */
 const MEMBER_READS = `
   c.business_id = m.business_id and c.record_type_id = $2 and c.uuid_4 = m.conversation_id
   and c.deleted_at is null and c.ts_1 >= m.joined_at
-  and (m.left_at is null or c.ts_1 <= m.left_at)`;
+  and (m.left_at is null or c.ts_1 <= m.left_at) and ${THREAD_ROOT_READABLE}`;
 
 export interface ConversationSummary {
   readonly about: string | null;
@@ -241,6 +239,7 @@ export interface ConversationMessage {
   readonly at: string;
   readonly body: string;
   readonly reactions: readonly ReactionCount[];
+  readonly parentId: string | null;
 }
 
 /** The reader's member row with each message, or none: one statement, so a revocation serves neither. */
@@ -266,7 +265,7 @@ export async function readConversation(
   const rows = await tx.query<MemberMessage>(
     `select ${LAST_READ}, c.id, p.id as "authorId", p.display_name as author, c.ts_1 as at,
             count(*) over (partition by c.ts_1) as tied, c.data ->> 'body' as body,
-            ${MESSAGE_REACTIONS} as reactions
+            ${MESSAGE_REACTIONS} as reactions, c.uuid_3::text as "parentId"
        from public.team_conversation_members m
        join public.records r on r.business_id = m.business_id and r.id = m.conversation_id
         and r.record_type_id = $5 and r.deleted_at is null
@@ -293,6 +292,7 @@ export async function readConversation(
               at: shownAt(row.at, Number(row.tied)),
               body: row.body,
               reactions: row.reactions,
+              parentId: row.parentId,
             },
           ],
     ),

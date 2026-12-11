@@ -45,6 +45,7 @@ import {
   moveReadMarker,
   noMembership,
   raiseMentions,
+  readableThreadRoot,
   readConversationMentions,
   readPositionOf,
   readConversationTypes,
@@ -75,6 +76,7 @@ export async function sendDirect(
   teammateId: string,
   body: unknown,
   mentions?: unknown,
+  parentId?: unknown,
 ): Promise<HandlerOutcome> {
   const { session } = context;
   if (!isInternalReader(session.roleKey)) return refused(refuseNotFound());
@@ -95,7 +97,7 @@ export async function sendDirect(
   );
   const lost = await standsNow(tx, context, teammateId.toLowerCase());
   if (lost !== undefined) return refused(lost);
-  return await writeMessage(tx, context, types, conversationId, 'direct', words, named);
+  return await writeMessage(tx, context, types, conversationId, 'direct', words, named, parentId);
 }
 
 /**
@@ -112,15 +114,29 @@ export async function writeMessage(
   audience: 'direct' | 'group',
   words: string,
   named: readonly string[],
+  parentId?: unknown,
 ): Promise<HandlerOutcome> {
+  if (
+    parentId != null &&
+    (context.session.credentialScope !== undefined ||
+      !(await readableThreadRoot(tx, conversationId, context.session.personId, parentId)))
+  ) {
+    return refused(refuseNotFound());
+  }
   const authorActorId = context.session.actorId;
-  const mentioned = await readConversationMentions(tx, conversationId, named);
+  const mentioned = await readConversationMentions(
+    tx,
+    conversationId,
+    named,
+    typeof parentId === 'string' ? parentId : null,
+  );
   const unreadable = mentioned.filter((person) => !person.readable);
   if (unreadable.length > 0) {
     return await unreadableMentions(tx, authorActorId, named, unreadable);
   }
   const commentId = await writeComment(tx, types.commentTypeId, {
     taskId: null,
+    parentId: typeof parentId === 'string' ? parentId : null,
     conversationId,
     authorActorId,
     commentType: 'note',

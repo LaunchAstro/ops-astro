@@ -36,6 +36,7 @@ export function teammatesOf(people: readonly Teammate[], me: string): readonly T
  * store beside it (RA-12); the panel draws what the comment read returns.
  */
 export interface TeamMessage {
+  readonly parentId?: string | null;
   readonly id: string;
   readonly authorId: string;
   readonly author: string;
