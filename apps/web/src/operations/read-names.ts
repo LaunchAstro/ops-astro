@@ -112,6 +112,7 @@ export const READ_NAMES = [
   'inbox.count',
   // The caller's team conversations and one conversation's messages (C71-D),
   // membership-filtered on the server; the Team panel draws them in C71's web piece.
+  'chat.channels',
   'chat.conversations',
   'chat.messages',
   // Items no path reaches (INB-1e), for `operations:read`; the operations view

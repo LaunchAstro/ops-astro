@@ -15,11 +15,7 @@
 //
 // A read does write an audit event. See `dispatch.ts`.
 //
-// What a read *has* gained is the commands' D06 refusal. A payload naming a fact the server
-// owns -- `actor_id`, `business_id`, `updated_at` and the rest of `prepare.ts`'s
-// `SYSTEM_OWNED_FIELDS` -- is `FIELD_NOT_WRITABLE`, naming the keys. Ignoring it is the answer
-// the accepted ledger rules out: a client that believed it had set `actor_id` would get a
-// `200` and no correction, so the bug would live in the client.
+// Server-owned operands are refused as FIELD_NOT_WRITABLE, never silently ignored.
 
 import type { PresetField } from '../../../core-records/src/index.ts';
 import type { HistoryOperands } from './history-operands.ts';
@@ -31,6 +27,7 @@ import type { CostPeriodOperands } from './agent-costs.ts';
 import type {
   AttributionResult,
   AccessReadResult,
+  ChatChannelsResult,
   ChatConversationsResult,
   ChatMessagesResult,
   BreachNoticesResult,
@@ -215,6 +212,7 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   readonly 'inbox.unattended': NoOperands;
   /** The reader's team conversations, each with its unread (C71-D). */
   readonly 'chat.conversations': NoOperands;
+  readonly 'chat.channels': NoOperands;
   /** One conversation's messages, the reader's own member row the filter. */
   readonly 'chat.messages': { readonly conversationId: string };
   /** The task whose runs' trace is read (AW-13 readers). */
@@ -285,6 +283,7 @@ export type ReadResult =
   | InvitationListResult
   | MapReadResult
   | { readonly ok: true; readonly unattended: readonly UnattendedView[] }
+  | ChatChannelsResult
   | ChatConversationsResult
   | ChatMessagesResult
   | {

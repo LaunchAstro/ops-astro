@@ -40,14 +40,15 @@ export async function startGroup(
   creator: string,
   name: string,
   teammates: readonly string[],
+  kind: 'group' | 'channel' = 'group',
 ): Promise<string> {
   const id = randomUUID();
   await lockConversation(tx, id);
   await tx.query(
     `insert into public.records (business_id, id, record_type_id, data)
      values ($1, $2, $3, jsonb_build_object(
-       'chat_kind', 'group', 'chat_name', $4::text, 'chat_creator', $5::text))`,
-    [tx.businessId, id, types.conversationTypeId, name, creator],
+       'chat_kind', $6::text, 'chat_name', $4::text, 'chat_creator', $5::text))`,
+    [tx.businessId, id, types.conversationTypeId, name, creator, kind],
   );
   await tx.query(
     `insert into public.team_conversation_members (business_id, conversation_id, person_id, joined_at)
@@ -59,6 +60,7 @@ export async function startGroup(
 }
 
 export interface GroupMembership {
+  readonly kind: 'group' | 'channel';
   readonly creator: string;
   /** Every current member's person id. */
   readonly members: readonly string[];
@@ -76,14 +78,14 @@ export async function lockGroup(
 ): Promise<GroupMembership | undefined> {
   if (!isUuid(conversationId)) return undefined;
   await lockConversation(tx, conversationId);
-  const rows = await tx.query<{ readonly creator: string; readonly members: readonly string[] }>(
-    `select r.uuid_1::text as creator,
+  const rows = await tx.query<GroupMembership>(
+    `select r.uuid_1::text as creator, r.txt_1 as kind,
             array(select o.person_id::text from public.team_conversation_members o
                    where o.business_id = r.business_id and o.conversation_id = r.id
                      and o.left_at is null) as members
        from public.records r
       where r.business_id = $1 and r.id = $2 and r.record_type_id = $3
-        and r.deleted_at is null and r.txt_1 = 'group'`,
+        and r.deleted_at is null and r.txt_1 in ('group', 'channel')`,
     [tx.businessId, conversationId, types.conversationTypeId],
   );
   return rows[0];
@@ -92,12 +94,19 @@ export async function lockGroup(
 export async function renameGroup(
   tx: TenantQuery,
   conversationId: string,
-  name: string,
+  change: { readonly name?: string; readonly about?: string },
 ): Promise<void> {
   await tx.query(
-    `update public.records set data = data || jsonb_build_object('chat_name', $3::text)
+    `update public.records set data = data || $3::jsonb
       where business_id = $1 and id = $2`,
-    [tx.businessId, conversationId, name],
+    [
+      tx.businessId,
+      conversationId,
+      JSON.stringify({
+        ...(change.name === undefined ? {} : { chat_name: change.name }),
+        ...(change.about === undefined ? {} : { chat_about: change.about }),
+      }),
+    ],
   );
 }
 
