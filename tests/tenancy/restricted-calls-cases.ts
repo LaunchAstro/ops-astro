@@ -129,10 +129,8 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['siu', 'overseas_services'],
   // 0053 (C81): a data class is set by insert or update; never deleted.
   ['siu', 'data_classes'],
-  // 0054 (API-2): an agent credential is issued by insert and revoked by
-  // update; never deleted.
+  // 0054 (API-2): agent credentials are inserted and revoked by update; never deleted.
   ['siu', 'agent_credentials'],
-  // The operator owns provider declarations; runtime only reads them.
   ['s', 'agent_model_bindings'],
   // 0055 (C32): a client is written once and never deleted; C60 updates its
   // four privacy settings alone, by the column grant in COLUMN_UPDATES.
