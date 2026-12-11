@@ -11,8 +11,8 @@
 //
 // Every one of the eight is called as anon, as authenticated holding a live
 // token, and as each of the suite's restricted callers. Only
-// `ops_live_may_receive(text)` runs, and only for authenticated; nothing is
-// sent. The receive check is then asked, as authenticated, for every scope a
+// `ops_live_may_receive(text)` runs, and only for ops_astro_live_receiver; nothing is
+// sent. The receive check is then asked, as ops_astro_live_receiver, for every scope a
 // caller must not hear (`restricted-calls-live-receive.ts`).
 //
 // Registered through `tests/tenancy/restricted-calls.test.ts`, after its own cases.
@@ -92,7 +92,7 @@ export const LIVE_DEFINERS: readonly {
 ];
 
 /** The suite's restricted callers, then the two a hosted project's API serves. */
-const CALLERS: readonly (CallerName | 'anon' | 'authenticated')[] = [
+const CALLERS: readonly (CallerName | 'anon' | 'authenticated' | 'ops_astro_live_receiver')[] = [
   'login in the wrapper, own tenant',
   'login in the wrapper, other tenant',
   'login outside the wrapper',
@@ -102,6 +102,7 @@ const CALLERS: readonly (CallerName | 'anon' | 'authenticated')[] = [
   'worker',
   'anon',
   'authenticated',
+  'ops_astro_live_receiver',
 ];
 
 /** The policies on `realtime.messages`, each with whether it names the receive check, read or write. */
@@ -137,7 +138,7 @@ function itHoldsTheEight(state: LiveState): void {
 
 /** Execute on the eight, past the hosted default. */
 function itGrantsTheReceiveCheckAlone(state: LiveState): void {
-  it('grants execute on the eight to authenticated for the receive check alone, past the hosted default', async () => {
+  it('grants execute on the eight to ops_astro_live_receiver for the receive check alone, past the hosted default', async () => {
     const { db } = state.world();
     await db.admin.execute(
       'create function public.rc_live_control() returns int language sql as $$ select 1 $$',
@@ -145,16 +146,18 @@ function itGrantsTheReceiveCheckAlone(state: LiveState): void {
     try {
       const rows = await db.admin.execute<{ fn: string; role: string; may: boolean }>(
         `select f.fn, r.role, has_function_privilege(r.role, f.fn, 'execute') as may
-         from unnest($1::text[]) as f(fn), unnest(array['anon', 'authenticated']) as r(role)
+         from unnest($1::text[]) as f(fn), unnest(array['anon', 'authenticated', 'ops_astro_live_receiver']) as r(role)
         order by 1, 2`,
         [[...LIVE_DEFINERS.map((one) => `public.${one.signature}`), 'public.rc_live_control()']],
       );
       const may = rows.filter((row) => row.may).map((row) => `${row.fn} ${row.role}`);
-      // The control, made after the migrations, shows the hosted default is live here.
+      // The control retains PostgreSQL's PUBLIC execute default, so every role can run it.
+      // The migrated application helpers above have that default revoked.
       expect(may).toStrictEqual([
-        'public.ops_live_may_receive(text) authenticated',
+        'public.ops_live_may_receive(text) ops_astro_live_receiver',
         'public.rc_live_control() anon',
         'public.rc_live_control() authenticated',
+        'public.rc_live_control() ops_astro_live_receiver',
       ]);
     } finally {
       await db.admin.execute('drop function public.rc_live_control()');
@@ -164,7 +167,7 @@ function itGrantsTheReceiveCheckAlone(state: LiveState): void {
 
 /** The receive policies on `realtime.messages`. */
 function itReadsTheReceivePolicies(state: LiveState): void {
-  it('lets only authenticated hear through the receive policy, and no policy there serves anon', async () => {
+  it('lets only ops_astro_live_receiver hear through the receive policy, and no policy there serves anon', async () => {
     const policies = await state.world().db.admin.execute<{
       name: string;
       roles: string;
@@ -172,7 +175,7 @@ function itReadsTheReceivePolicies(state: LiveState): void {
       live: boolean;
     }>(POLICIES);
     expect(policies.filter((one) => one.live)).toStrictEqual([
-      { name: 'ops_live_receive', roles: 'authenticated', cmd: 'SELECT', live: true },
+      { name: 'ops_live_receive', roles: 'ops_astro_live_receiver', cmd: 'SELECT', live: true },
     ]);
     expect(
       policies.filter((one) =>
@@ -201,7 +204,7 @@ function itReadsTheReceivePolicies(state: LiveState): void {
 
 /** Each of the eight, called as every caller. */
 function itCallsEachAsEveryCaller(state: LiveState): void {
-  it('calls each of the eight as every caller: only the receive check runs, for authenticated, and nothing is sent', async () => {
+  it('calls each of the eight as every caller: only the receive check runs, for ops_astro_live_receiver, and nothing is sent', async () => {
     const { db, alpha, beta, ada } = state.world();
     const { executed } = state;
     const wrong: string[] = [];
@@ -216,7 +219,7 @@ function itCallsEachAsEveryCaller(state: LiveState): void {
         // oxlint-disable-next-line no-await-in-loop -- one call at a time, each against the state the last left
         const before = await fingerprint(db.admin, 'realtime.messages');
         const outcome =
-          caller === 'anon' || caller === 'authenticated'
+          caller === 'anon' || caller === 'authenticated' || caller === 'ops_astro_live_receiver'
             ? // oxlint-disable-next-line no-await-in-loop
               (await runAs(db, caller, ada, call(signature))).outcome
             : // oxlint-disable-next-line no-await-in-loop
@@ -224,7 +227,7 @@ function itCallsEachAsEveryCaller(state: LiveState): void {
         // oxlint-disable-next-line no-await-in-loop
         const after = await fingerprint(db.admin, 'realtime.messages');
         const expected =
-          signature === 'ops_live_may_receive(text)' && caller === 'authenticated'
+          signature === 'ops_live_may_receive(text)' && caller === 'ops_astro_live_receiver'
             ? 'rows 1'
             : 'denied';
         const line = `${signature}\tcall hosted\t${caller}\t${describeOutcome(outcome)}`;

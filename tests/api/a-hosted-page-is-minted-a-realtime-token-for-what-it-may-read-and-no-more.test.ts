@@ -62,7 +62,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect(claims).toMatchObject({
         iss: 'ops-astro-live',
         aud: 'ops-live',
-        role: 'authenticated',
+        role: 'ops_astro_live_receiver',
         sub: world.member.personId,
       });
       for (const absent of ['session_id', 'email', 'amr', 'aal'])

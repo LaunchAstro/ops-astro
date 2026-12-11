@@ -12,9 +12,9 @@
 //   Node.js function pinned to Sydney (`syd1`), nothing on the edge runtime.
 // - `config.json`: every `/api` answer sent `private, no-store`; `/api` goes to
 //   the function before any static file is looked for, so none can shadow it,
-//   and every other path to a static file, so no page response is made from
-//   records, sent with the headers that refuse another site a frame
-//   (`framing-headers.ts`). No middleware, nothing prerendered.
+//   assets to static files, and documents to the page function. It serves only
+//   the built index bytes, with the runtime connection and framing policy.
+//   No middleware, nothing prerendered, no record reads in the page function.
 // - `build.json` at the root: the web build's stamp and the output's digest,
 //   so a deploy and a promotion can check they hold the same bytes. The
 //   digest covers every file, `build.json` included without its own digest.
@@ -32,7 +32,6 @@ import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { build } from 'vite';
 import { readStamp } from '../../apps/web/build-stamp.ts';
-import { FRAMING_HEADERS } from '../../apps/web/framing-headers.ts';
 import { buildOutputProblems, outputDigest, stampOutput } from './build-output.ts';
 import { RECORD_FILE } from './deployment-record.ts';
 
@@ -52,9 +51,9 @@ const CONFIG = {
   routes: [
     { src: '^/api(?:/.*)?$', headers: NO_STORE, continue: true },
     { src: '^/api(?:/.*)?$', dest: '/api' },
-    { src: '^/.*$', headers: FRAMING_HEADERS, continue: true },
+    { src: '^/(?:index\\.html)?$', dest: '/page' },
     { handle: 'filesystem' },
-    { src: '^/.*$', dest: '/index.html' },
+    { src: '^/.*$', dest: '/page' },
   ],
 };
 
@@ -86,6 +85,24 @@ export async function release({ dist, out }: { dist: string; out: string }): Pro
     },
   });
   writeFileSync(join(func, '.vc-config.json'), JSON.stringify(FUNCTION, null, 2));
+  const page = join(out, 'functions', 'page.func');
+  await build({
+    configFile: false,
+    root: ROOT,
+    logLevel: 'warn',
+    ssr: { noExternal: true, target: 'node' },
+    build: {
+      ssr: join(ROOT, 'apps/web/page-function.ts'),
+      outDir: page,
+      emptyOutDir: false,
+      minify: false,
+      target: 'node24',
+      rollupOptions: { output: { format: 'es', entryFileNames: 'index.mjs' } },
+    },
+  });
+  cpSync(join(dist, 'index.html'), join(page, 'index.html'));
+  rmSync(join(out, 'static', 'index.html'));
+  writeFileSync(join(page, '.vc-config.json'), JSON.stringify(FUNCTION, null, 2));
   writeFileSync(join(out, 'config.json'), JSON.stringify(CONFIG, null, 2));
   const problems = buildOutputProblems(out);
   if (problems.length > 0) throw new Error(problems.join('\n'));

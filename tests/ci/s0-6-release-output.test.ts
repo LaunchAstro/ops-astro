@@ -5,14 +5,15 @@
 // Vercel's Build Output API layout, built once. Asked of the real
 // `scripts/ops/release.ts` over a stamped web build: the output passes
 // `S0-6 functions in Sydney`; every `/api` answer is sent private and
-// no-store and every other path is a static file, so no page response is made
-// from records (`S0-6 no edge caching`, its second half); its digest is the
+// no-store and documents serve immutable build bytes with runtime policy,
+// never records (`S0-6 no edge caching`, its second half); its digest is the
 // same for the same input and moves with one byte; no environment value is
 // baked in; and the function in it is the entry, bundled and working.
 
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -88,21 +89,24 @@ describe('S0-6 the release step writes one build output', () => {
 });
 
 function outputCase() {
-  it('one Node function in syd1, /api private and no-store, every page static', () => {
+  it('Node functions in syd1, /api private and no-store, immutable pages with runtime policy', () => {
     expect(buildOutputProblems(out)).toStrictEqual([]);
-    expect(readdirSync(join(out, 'functions'))).toStrictEqual(['api.func']);
+    expect(readdirSync(join(out, 'functions'))).toStrictEqual(['api.func', 'page.func']);
     const routes = readJson(join(out, 'config.json'))['routes'] as Record<string, unknown>[];
     expect(routes[0]).toMatchObject({
       src: '^/api(?:/.*)?$',
       headers: { 'cache-control': 'private, no-store' },
       continue: true,
     });
-    // Every destination is the API function or a static file the web build wrote.
+    // Both document routes share the page function; API routing still wins first.
     const destinations = routes.flatMap((route) =>
       route['dest'] === undefined ? [] : [route['dest']],
     );
-    expect(destinations).toStrictEqual(['/api', '/index.html']);
-    expect(readFileSync(join(out, 'static/index.html'), 'utf8')).toContain('<!doctype html>');
+    expect(destinations).toStrictEqual(['/api', '/page', '/page']);
+    expect(existsSync(join(out, 'static/index.html'))).toBe(false);
+    expect(readFileSync(join(out, 'functions/page.func/index.html'), 'utf8')).toContain(
+      '<!doctype html>',
+    );
   });
 }
 

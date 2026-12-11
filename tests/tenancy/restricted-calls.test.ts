@@ -950,6 +950,7 @@ async function roleClasses(
                  when r.rolname = 'ops_astro_sign_in' then 'sign-in'
                  when r.rolname = 'ops_astro_sign_in_owner' then 'sign-in owner'
                  when r.rolname = 'ops_astro_link_path' then 'link path'
+                 when r.rolname = 'ops_astro_live_receiver' then 'live receiver'
                  when r.rolcanlogin and not r.rolbypassrls and not r.rolcreaterole
                       and not r.rolcreatedb then 'outsider'
                  else 'unclassified' end as class
@@ -1114,6 +1115,8 @@ describe.skipIf(serverUrl === undefined)('I06/M02: restricted calls at the full 
     // 20261210013841 (#2708): the links' path owns the live view and its two definers and holds
     // only record_links, proved in tests/records/live-record-links.test.ts.
     expect(classes['link path']).toStrictEqual(['ops_astro_link_path']);
+    // Receive-only privileges and forbidden API/Storage role switches are proved in live-receiver-role.test.ts.
+    expect(classes['live receiver']).toStrictEqual(['ops_astro_live_receiver']);
     expect(classes['application login']).toContain(world.db.loginRole);
     expect(classes['outsider']).toContain(world.db.restrictedRole);
   });

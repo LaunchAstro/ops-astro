@@ -160,7 +160,7 @@ export function minted(
   return {
     iss: 'ops-astro-live',
     aud: 'ops-live',
-    role: 'authenticated',
+    role: 'ops_astro_live_receiver',
     sub: randomUUID(),
     iat: now,
     exp: now + 300,
@@ -183,7 +183,11 @@ export async function mayReceive(
          values ($1, 'broadcast', 'probe', '{}'::jsonb, true) returning id`,
         [topic],
       );
-      await execute('set local role authenticated');
+      await execute(
+        claims['role'] === 'ops_astro_live_receiver'
+          ? 'set local role ops_astro_live_receiver'
+          : 'set local role authenticated',
+      );
       await execute(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(claims)]);
       await execute(`select set_config('realtime.topic', $1, true)`, [topic]);
       const rows = await execute('select 1 from realtime.messages where id = $1', [probe?.id]);

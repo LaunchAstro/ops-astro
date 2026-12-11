@@ -148,7 +148,7 @@ async function signedFor(
   const claims = {
     iss: LIVE_ISSUER,
     aud: LIVE_AUDIENCE,
-    role: 'authenticated',
+    role: 'ops_astro_live_receiver',
     sub: standing.personId,
     iat: now,
     exp,
