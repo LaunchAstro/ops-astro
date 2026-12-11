@@ -40,6 +40,7 @@ import type {
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { ReadState } from '../../data/authorised-read.ts';
 import { useRead } from '../../data/use-read.ts';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { useFactEdit } from './edit-facts.tsx';
@@ -237,12 +238,13 @@ export function ClientRecord(props: {
   const reads = useCardReads(client, props.grantKey, recordId, changes);
   const services = useServiceCatalogue(client, props.grantKey);
   const held = useHeldWrites(client);
-  const { state, reload } = useRead<RecordGetResult>({
+  const { state, reload, refresh } = useRead<RecordGetResult>({
     grantKey: props.grantKey,
     run: async () =>
       recordOrUnavailable(await client.read<RecordGetResult>('record.get', { recordId })),
     deps: [client, recordId],
   });
+  useLiveRefresh(client, props.grantKey, `client:${recordId}`, refresh);
   return (
     <div className="clbook" data-client-record={recordId}>
       <BackRow name={nameOf(state)} onBack={props.onBack} />

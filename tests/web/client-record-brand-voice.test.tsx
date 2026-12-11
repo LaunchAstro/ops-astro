@@ -279,6 +279,8 @@ describe("a client's brand voice on the client record", () => {
       '/service/list',
       '/questionnaire/get',
       '/client_login/get',
+      '/live',
+      '/live/realtime',
       '/task/todos',
       '/session/capabilities',
       '/client_tag/list',
