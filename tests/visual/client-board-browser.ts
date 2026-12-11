@@ -40,6 +40,7 @@ const proof = await withSignedInApp(
         assert.equal(overflow, false, 'The table scrolls inside its frame, never the page.');
         await page.screenshot({ path: `${out}/${width}-${theme}.png`, animations: 'disabled' });
         await searchAndClear(page, `${width}-${theme}`);
+        await openCard(page);
         assert.deepEqual(errors, []);
         return {
           width,
@@ -48,6 +49,7 @@ const proof = await withSignedInApp(
           pageOverflow: false,
           searchAndClear: true,
           honestNoMatch: true,
+          opensCard: true,
           errors,
         };
       },
@@ -73,4 +75,27 @@ async function searchAndClear(page: Page, name: string): Promise<void> {
     path: `${out}/${name}-empty.png`,
     animations: 'disabled',
   });
+}
+
+async function openCard(page: Page): Promise<void> {
+  await page.locator('[data-funnel]').click();
+  await page.locator('.cbd__clear').click();
+  await page.locator('[data-funnel]').click();
+  await page.locator('.clientboard__name:text-is("Harbour Physio")').click();
+  const panel = page.locator('[data-panel-id="clients"]');
+  await panel.locator('[data-client-record]').waitFor({ state: 'visible' });
+  const place = await panel.locator('[data-act="door"]').getAttribute('href');
+  assert.ok(place !== null);
+  const query = new URL(place, page.url()).searchParams;
+  assert.equal(
+    query.get('view'),
+    'card',
+    'The board opens an explicit card, preserving the book address.',
+  );
+  assert.equal(
+    query.get('client'),
+    await panel.locator('[data-client-record]').getAttribute('data-client-record'),
+  );
+  await panel.locator('.clcard__backt').waitFor({ state: 'visible' });
+  assert.equal(await panel.locator('.clcard__backt').textContent(), 'Harbour Physio');
 }

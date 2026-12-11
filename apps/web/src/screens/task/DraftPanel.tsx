@@ -29,12 +29,19 @@
 // sent; its running timer is stopped first, so its minutes go with the task.
 
 import { useLayoutEffect, useState, type KeyboardEvent, type ReactElement } from 'react';
+import { draftCreationProblem } from './draft-creation-problem.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { DraftFields, Missed } from './DraftFields.tsx';
 import { useKeptDraft, type DraftEditorProps } from './draft-editor.ts';
 import { tell, useToldBy } from './draft-mounts.ts';
 export type { DraftScope } from './draft-editor.ts';
-import { draftProblem, dropDraft, newAttempt, stopTimer, type Attempt } from './task-draft.ts';
+import {
+  normaliseDraftDescription,
+  dropDraft,
+  newAttempt,
+  stopTimer,
+  type Attempt,
+} from './task-draft.ts';
 import { createFromDraft, type CreateOutcome } from './draft-parts.ts';
 
 export interface DraftPanelProps extends DraftEditorProps {
@@ -123,6 +130,9 @@ function DraftBody(
         prefill={kept.prefill}
         fresh={kept.fresh}
         name={kept.name}
+        onDescriptionStatus={(status) => {
+          kept.descriptionStatus.current = status;
+        }}
         locked={creating.busy || unsettled}
       />
       <DraftActions kept={kept} creating={creating} unsettled={unsettled} />
@@ -240,14 +250,6 @@ function land(props: DraftPanelProps, kept: Kept, outcome: CreateOutcome, at: At
 const UNSAVED =
   'The draft could not be saved in this browser, so Create was not sent. Free some browser storage, then press Create again.';
 
-function createRefusal(props: DraftPanelProps, kept: Kept): string | null {
-  const problem = draftProblem(props.storage, props.person);
-  if (problem !== null) return problem;
-  if (kept.draft.title.trim() !== '') return null;
-  kept.name.current?.focus();
-  return 'Name the new task first.';
-}
-
 function useCreate(props: DraftPanelProps, kept: Kept) {
   const [view, setView] = useState<Settled & { readonly busy: boolean }>(() => ({
     busy: flights.get(props.hold)?.person === props.person,
@@ -258,7 +260,7 @@ function useCreate(props: DraftPanelProps, kept: Kept) {
   useTold(props, kept, show, (busy) => setView((last) => ({ ...last, busy })));
   const create = async (): Promise<void> => {
     if (view.busy) return;
-    const refusal = createRefusal(props, kept);
+    const refusal = draftCreationProblem(props, kept);
     if (refusal !== null) {
       setView((last) => ({ ...last, refusal }));
       return;
@@ -266,7 +268,9 @@ function useCreate(props: DraftPanelProps, kept: Kept) {
     // A running timer stops at Create: its minutes go with the task (DN-05), a new
     // request. A held Create is retried exactly as it was sent.
     const held = kept.attempt;
-    const sent = held === null ? stopTimer(kept.draft, Date.now()) : kept.draft;
+    const stopped = held === null ? stopTimer(kept.draft, Date.now()) : kept.draft;
+    const description = normaliseDraftDescription(stopped);
+    const sent = held === null && description.ok ? description.draft : stopped;
     if (sent !== kept.draft) kept.put(sent);
     const attempt = held ?? newAttempt(props.client.newOperationId());
     if (!kept.begin(attempt, sent)) {

@@ -154,6 +154,7 @@ export function SubtaskList(props: SubtaskListProps): ReactElement {
 }
 
 interface TeamSubtasksProps {
+  readonly showTime?: boolean;
   readonly client: OperationsClient;
   readonly grantKey?: string;
   readonly task: {
@@ -189,6 +190,7 @@ export function TeamSubtasks(props: TeamSubtasksProps): ReactElement {
   );
   return (
     <TeamWork
+      showTime={props.showTime ?? true}
       steps={stepMarks(task.steps)}
       progress={<StepCount value={stepProgress(task.steps)} />}
       list={

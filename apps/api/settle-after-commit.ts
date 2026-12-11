@@ -9,9 +9,8 @@
 // Whatever fails or waits too long stays owed for the endings loop. Moved from
 // `app.ts` beside the reset.
 //
-// Both are tried only where the shared-login check is held, the same signal
-// as the key: the Vercel function has neither, and leaves every step to the
-// endings loop (ORCH47).
+// Hosted composition sends these recorded jobs to the Edge Function after commit.
+// The local provider path retains its shared-login check; either leaves failures owed.
 
 import {
   settleAccessEndings,
@@ -20,11 +19,13 @@ import {
 } from '../../packages/core-commands/src/index.ts';
 import type { Database } from '../../packages/core-records/src/index.ts';
 import type { BusinessId } from '../../packages/core-records/src/index.ts';
+import type { AuthAdminClient } from './auth-admin-client.ts';
 
 export interface AfterCommit {
   readonly database: Database;
   readonly logins?: LoginProvider;
   readonly sharedLogin?: (subject: string, businessId: string) => Promise<boolean>;
+  readonly authAdmin?: AuthAdminClient;
 }
 
 /**
@@ -52,6 +53,23 @@ async function settle<R extends object>(
   name: string,
   result: R,
 ): Promise<R> {
+  if (options.authAdmin !== undefined) {
+    const job =
+      name === 'access.reset_factor'
+        ? 'factor'
+        : name === 'access.end' || name === 'client_login.revoke'
+          ? 'ban'
+          : undefined;
+    if (job === undefined) return result;
+    const ids = idsOf(result, job === 'factor' ? 'resetId' : 'endingIds');
+    let done = ids.length > 0;
+    for (const id of ids) {
+      // oxlint-disable-next-line no-await-in-loop -- one recorded job at a time
+      const answer = await options.authAdmin({ job, business: businessId, id });
+      done &&= answer.ok;
+    }
+    return job === 'factor' && done ? withStep(result, 'done') : result;
+  }
   const { logins, sharedLogin } = options;
   if (logins === undefined || sharedLogin === undefined) return result;
   if (name === 'access.end' || name === 'client_login.revoke') {

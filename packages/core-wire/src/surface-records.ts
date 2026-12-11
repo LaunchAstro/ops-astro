@@ -22,6 +22,10 @@ const CLIENT_TARGET = (untargetedIdentifiers: readonly string[]) =>
 
 export const RECORD_SURFACE: readonly CommandDeclaration[] = [
   read('client.board', 'session', { authority: [] }),
+  declare('client.import', 'write', {
+    ...RECORD_WRITE,
+    untargetedIdentifiers: [],
+  }),
   // C32: the client record, the tracked action `record created (client)`
   // under `record:write`, never an agent's. C41's one record-create command
   // takes it over (RC-13).

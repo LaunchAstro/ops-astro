@@ -16,6 +16,7 @@ import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { verifyAuditChain } from '../../packages/core-commands/src/commands/audit.ts';
 import { COMMAND_SURFACE } from '../../packages/core-wire/src/surface.ts';
+import { richDescriptionCases } from './task-rich-description-cases.ts';
 import { grantTo } from './fixture.ts';
 import { briefOf, outcomeOf, writingWorld, type WritingWorld } from './writing-support.ts';
 
@@ -224,4 +225,8 @@ describe.skipIf(serverUrl === undefined)('MP-4-7 isolation', () => {
     expect(isCommandRefusal(read as never)).toBe(true);
     expect(JSON.stringify(read)).not.toContain(CANARY);
   });
+});
+
+describe.skipIf(serverUrl === undefined)('Rich task descriptions', () => {
+  richDescriptionCases(() => w);
 });

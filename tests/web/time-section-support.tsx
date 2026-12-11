@@ -43,6 +43,7 @@ export async function section(
   time: TaskTimeView,
   next: TaskTimeView = time,
   estimate: number | null = null,
+  compact = false,
 ) {
   const { client, sent } = commands(time);
   const counter = { rereads: 0 };
@@ -63,6 +64,7 @@ export async function section(
     }, [state.changed]);
     return (
       <TimeLog
+        compact={compact}
         client={client}
         taskId={TASK_ID}
         time={shown}

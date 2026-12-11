@@ -5,6 +5,7 @@
 // card, the client's live invitation, and whether this business holds an
 // address already.
 
+import { renewPasswordLink } from '../../../core-custody/src/index.ts';
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import { BY_HAND, CONTACT_LINK } from '../../../core-records/src/people/contacts.ts';
 import { NOT_A_MEMBER } from '../../../core-records/src/people/contact-locks.ts';
@@ -99,4 +100,18 @@ export async function lockContactRow(tx: TenantQuery, personId: string): Promise
     tx.businessId,
     personId,
   ]);
+}
+
+/** Re-read the accepted invitation after its row lock before renewing its password link. */
+export async function renewAcceptedClient(
+  tx: TenantQuery,
+  clientId: string,
+  invitationId: string,
+): Promise<boolean> {
+  const live = await liveInvitation(tx, clientId, true);
+  return (
+    live?.id === invitationId &&
+    live.state === 'accepted' &&
+    (await renewPasswordLink(tx, invitationId))
+  );
 }

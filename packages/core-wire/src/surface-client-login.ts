@@ -64,4 +64,5 @@ export interface ClientLoginView {
   readonly name: string | null;
   /** When the pending invitation lapses; null otherwise. */
   readonly expiresAt: string | null;
+  readonly canRenewPassword?: boolean;
 }

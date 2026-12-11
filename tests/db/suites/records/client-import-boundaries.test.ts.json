@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Client import matching across people and businesses, concurrent imports, late refusal atomicity, command replay, restricted person and credential refusal, and the first-client gate over the operations client and real Postgres."
+}

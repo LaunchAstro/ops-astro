@@ -31,6 +31,7 @@
 // refused, nothing after it is sent. A part refused once the task exists is
 // named back to the person, never retried as a second task.
 
+import { canonicaliseRichText } from '../../../../../packages/core-wire/src/index.ts';
 import { currentDraft, sessionGeneration } from './draft-storage.ts';
 import { draftStored, type Attempt, type TaskDraft } from './draft-storage.ts';
 export type { Attempt, TaskDraft } from './draft-storage.ts';
@@ -286,4 +287,14 @@ export function draftProblem(storage: Storage | null, person: string): string | 
     /* Hold the raw copy. */
   }
   return 'The saved draft could not be read, so nothing was sent. It is kept as it was.';
+}
+
+/** Validate the whole new description before Create can write its first record. */
+export function normaliseDraftDescription(
+  draft: TaskDraft,
+):
+  | { readonly ok: true; readonly draft: TaskDraft }
+  | { readonly ok: false; readonly reason: string } {
+  const checked = canonicaliseRichText(draft.description, 'description');
+  return checked.ok ? { ok: true, draft: { ...draft, description: checked.markdown } } : checked;
 }

@@ -125,7 +125,6 @@ describe('a composition root with a refused retained gate key setting', () => {
     DELEGATION_CREDENTIAL_KEYS: `d@1:${'A'.repeat(43)}`,
     GATE_RETAINED_KEYS: REFUSED,
     DATABASE_URL: NOWHERE,
-    DATABASE_ADMIN_URL: NOWHERE,
     GOTRUE_URL: TEST_ISSUER,
     SERVED_HOST: 'ops.example.test',
   };
@@ -149,7 +148,7 @@ describe('a composition root with a refused retained gate key setting', () => {
     // and on port 0 never take a lane's port.
     const run = spawnSync(process.execPath, ['apps/api/server.ts'], {
       cwd: ROOT,
-      env: { PATH: process.env['PATH'], ...START, API_PORT: '0' },
+      env: { PATH: process.env['PATH'], ...START, DATABASE_ADMIN_URL: NOWHERE, API_PORT: '0' },
       encoding: 'utf8',
       timeout: 60_000,
     });

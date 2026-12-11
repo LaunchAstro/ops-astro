@@ -14,10 +14,12 @@
 // for each login it is asked to create, as GoTrue does.
 
 import { randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
 import { afterEach, describe, expect, it } from 'vitest';
 import { businessRow, serverUrl } from './staging-no-production-data.fixture.ts';
 import {
   closeWorld,
+  expectSuccessfulSteps,
   failed,
   keys,
   mark,
@@ -33,6 +35,28 @@ afterEach(async () => {
   world = undefined;
 });
 
+describe('the documented seed startup assertion', () => {
+  it('a nonzero seed step with empty output fails the startup assertion', () => {
+    const child = spawnSync(process.execPath, ['-e', 'process.exitCode = 1'], {
+      encoding: 'utf8',
+    });
+    expect(child.error).toBeUndefined();
+    expect(child.status).toBe(1);
+    const step = { script: 'db:seed', status: child.status, out: child.stdout + child.stderr };
+    expect(step.out).toBe('');
+    expect(() => expectSuccessfulSteps([step])).toThrow();
+  });
+
+  it('a failed seed step retains its child-process diagnostics', () => {
+    const step = { script: 'auth:seed', status: 1, out: 'identity service unavailable' };
+    expect(() => expectSuccessfulSteps([step])).toThrow(step.out);
+  });
+
+  it('successful seed steps may print output', () => {
+    expectSuccessfulSteps([{ script: 'db:seed', status: 0, out: 'made-up seed complete' }]);
+  });
+});
+
 describe.skipIf(serverUrl === undefined)('the local seed in the documented order', () => {
   seedsInOrder();
   refusesWhatTheOrderDidNotWrite();
@@ -43,13 +67,13 @@ function seedsInOrder() {
   it('a fresh made-up stack seeds in the documented order, and again on a second run', async () => {
     world = await openWorld();
     const first = await startAsDocumented(world);
-    expect(failed(first)?.out ?? '').toBe('');
+    expectSuccessfulSteps(first);
     expect(first.map((step) => step.script)).toContain('db:seed');
     expect(await keys(world)).toEqual(['alpha', 'bravo']);
     expect(await mark(world)).toMatch(/^ops-astro made-up data; /u);
 
     const second = await startAsDocumented(world);
-    expect(failed(second)?.out ?? '').toBe('');
+    expectSuccessfulSteps(second);
     expect(await keys(world)).toEqual(['alpha', 'bravo']);
   }, 600_000);
 

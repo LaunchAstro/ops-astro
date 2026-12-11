@@ -113,7 +113,7 @@ describe('C58 endings loop: its settings', () => {
     DATABASE_URL: 'postgres://app:loop-canary-1a@127.0.0.1:1/none',
     DATABASE_ADMIN_URL: 'postgres://owner:loop-canary-1a@127.0.0.1:1/none',
     GOTRUE_URL: 'https://abc.supabase.co/auth/v1',
-    SUPABASE_SERVICE_KEY: 'loop-canary-1a-key',
+    AUTH_ADMIN_SECRET: 'loop-canary-1a-'.repeat(4),
   };
 
   it('C58 endings loop: it refuses to start without each setting, naming it and never a value', () => {

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "The hosted key holder settles only the factor and ending jobs recorded for the caller's business; completed jobs never repeat provider effects."
+}

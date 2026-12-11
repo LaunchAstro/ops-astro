@@ -25,12 +25,12 @@
 // rendered brief too; mono is kept for the brief's own markdown field.
 
 import { useState, type KeyboardEvent, type ReactElement } from 'react';
-import { Empty } from '@launchastro/ui';
+import { Empty, RichTextView } from '@launchastro/ui';
 import type { OperationsClient } from '../../operations/client.ts';
 import { submitEdit } from '../../records/submit.ts';
 import { useCommand } from '../../records/use-command.ts';
 import { briefFacts } from './brief-facts.ts';
-import { Markdown } from './Markdown.tsx';
+export { DescriptionField } from './DescriptionField.tsx';
 
 // Undefined too: a task read from a server that predates the brief carries no
 // `agentBrief`, and that is no brief, not a page that cannot draw.
@@ -47,7 +47,7 @@ export function DescriptionSection(props: { readonly description: string | null 
         <Empty look="inline" title="No description on this one yet." />
       ) : (
         <div data-task-description="">
-          <Markdown source={props.description ?? ''} />
+          <RichTextView audience="team" source={props.description ?? ''} />
         </div>
       )}
     </section>
@@ -66,7 +66,7 @@ export function BriefSection(props: { readonly brief: string | null }): ReactEle
         {blank(props.brief) ? (
           <p className="sbempty">No brief has been written for this task yet.</p>
         ) : (
-          <Markdown source={props.brief ?? ''} />
+          <RichTextView audience="team" source={props.brief ?? ''} />
         )}
       </section>
       {facts.length === 0 ? null : (
@@ -199,14 +199,6 @@ function TextField(props: TextFieldProps & { readonly shape: FieldShape }): Reac
   );
 }
 
-const DESCRIPTION: FieldShape = {
-  key: 'description',
-  label: 'Description',
-  voice: 'description',
-  className: 'tf__ta',
-  rows: 4,
-};
-
 const BRIEF: FieldShape = {
   key: 'agent_brief',
   label: 'Agent brief',
@@ -215,11 +207,6 @@ const BRIEF: FieldShape = {
   rows: 10,
   placeholder: 'The pre-prompt an agent boots on — write it here.',
 };
-
-/** The panel's Team-side description field (DP-35). */
-export function DescriptionField(props: TextFieldProps): ReactElement {
-  return <TextField {...props} shape={DESCRIPTION} />;
-}
 
 /** The panel's Agent-side brief field, always drawn, empty included (DP-34). */
 export function BriefField(props: TextFieldProps): ReactElement {

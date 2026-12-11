@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { Icon } from '@launchastro/ui';
 import type { ReactElement } from 'react';
 import { LATEST_TIME_ENTRIES, minutesText, burnOf } from './time-format.ts';
 export function Totals(props: {
@@ -38,5 +39,27 @@ export function Fold(props: {
     >
       {props.open ? 'Show latest three' : `Show all (${String(props.count)})`}
     </button>
+  );
+}
+
+export function CompactTotals(props: {
+  readonly total: number;
+  readonly estimate: number | null;
+  readonly open: boolean;
+  readonly onOpen: (open: boolean) => void;
+}): ReactElement {
+  return (
+    <div className="dchat__sum">
+      <Totals total={props.total} estimate={props.estimate} />
+      <button
+        className="ibtn"
+        type="button"
+        aria-label="Time entries"
+        aria-expanded={props.open}
+        onClick={() => props.onOpen(!props.open)}
+      >
+        <Icon name="more" size="sm" />
+      </button>
+    </div>
   );
 }

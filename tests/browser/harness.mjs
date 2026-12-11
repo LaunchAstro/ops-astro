@@ -322,7 +322,9 @@ export const revisionOn = async (page) =>
 
 /** The business the tab's session landed in, as the server named it. */
 export const landedIn = async (page) =>
-  await page.evaluate(() => JSON.parse(sessionStorage.getItem('ops-astro.session') ?? '{}').businessKey);
+  await page.evaluate(
+    () => JSON.parse(sessionStorage.getItem('ops-astro.session') ?? '{}').businessKey,
+  );
 
 /**
  * Sign in through the real form, as a person does: an email and a password
@@ -337,7 +339,8 @@ export async function signIn(page, email, businessKey) {
   await page.click('button[type="submit"]');
   await page.waitForFunction(() => window.location.pathname !== '/sign-in', { timeout: 15_000 });
   const landed = await landedIn(page);
-  if (landed !== businessKey) throw new Error(`${email} landed in ${String(landed)}, not ${businessKey}`);
+  if (landed !== businessKey)
+    throw new Error(`${email} landed in ${String(landed)}, not ${businessKey}`);
 }
 
 /**

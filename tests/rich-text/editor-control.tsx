@@ -9,6 +9,7 @@ export interface EditorControl {
   };
   readonly commands: {
     readonly selectAll: () => boolean;
+    readonly toggleHeading: (attributes: { level: 1 | 2 | 3 }) => boolean;
     readonly insertContent: (text: string | object) => boolean;
     readonly setContent: (text: object, options?: { emitUpdate: boolean }) => boolean;
     readonly setTextSelection: (position: number | { from: number; to: number }) => boolean;
@@ -18,7 +19,22 @@ export interface EditorControl {
   };
 }
 
+function supplyRangeGeometry(): void {
+  // jsdom has no layout for DOM ranges. Browser proofs exercise actual geometry.
+  if (typeof Range.prototype.getClientRects !== 'function')
+    Object.defineProperty(Range.prototype, 'getClientRects', {
+      configurable: true,
+      value: () => [],
+    });
+  if (typeof Range.prototype.getBoundingClientRect !== 'function')
+    Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
+      configurable: true,
+      value: () => new DOMRect(),
+    });
+}
+
 export function editorOf(mounted: Mounted): EditorControl {
+  supplyRangeGeometry();
   // Tiptap deliberately exposes the actual editor on its DOM node for tests.
   const element = mounted.find('[role="textbox"][contenteditable]') as
     (HTMLElement & { editor: EditorControl }) | null;

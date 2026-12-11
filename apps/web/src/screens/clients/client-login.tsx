@@ -123,6 +123,7 @@ function EndConfirm(props: {
 /** Send again while an invitation waits on a client not archived, and End login. */
 function LiveActions(props: {
   readonly resend: boolean;
+  readonly passwordLink: boolean;
   readonly busy: boolean;
   readonly onResend: () => void;
   readonly onEnd: () => void;
@@ -137,7 +138,7 @@ function LiveActions(props: {
           disabled={props.busy}
           onClick={props.onResend}
         >
-          Send again
+          {props.passwordLink ? 'Send password link' : 'Send again'}
         </button>
       ) : null}
       <button
@@ -185,7 +186,8 @@ function LiveLogin(props: LoginActs & { readonly login: ClientLoginView }): Reac
         />
       ) : (
         <LiveActions
-          resend={pending && !props.archived}
+          resend={(pending || login.canRenewPassword === true) && !props.archived}
+          passwordLink={!pending}
           busy={props.busy}
           onResend={props.onResend}
           onEnd={() => {

@@ -12,7 +12,7 @@ import { useRead } from '../../data/use-read.ts';
 import type { RollupFloor } from '../../data/rollup-floor.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
-import { Markdown } from '../task/Markdown.tsx';
+import { Markdown } from './Markdown.tsx';
 import { PageEditor, type Drafting } from './PageEditor.tsx';
 import type { Writing } from './DocsTree.tsx';
 

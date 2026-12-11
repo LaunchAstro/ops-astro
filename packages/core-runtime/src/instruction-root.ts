@@ -18,7 +18,7 @@
 
 import { constants } from 'node:fs';
 import { access, lstat, open, realpath } from 'node:fs/promises';
-import { isAbsolute, join, sep } from 'node:path';
+import { dirname, isAbsolute, join, sep } from 'node:path';
 import { isInstructionPath, type InstructionSource } from './definitions.ts';
 
 export const INSTRUCTION_ROOT_VARIABLE = 'OPS_ASTRO_INSTRUCTION_ROOT';
@@ -42,6 +42,7 @@ async function readInside(root: string, path: string): Promise<Uint8Array | unde
   if (!isInstructionPath(path)) return undefined;
   try {
     const base = await realpath(root);
+    if (dirname(base) === base) return undefined;
     if (!(await plainSegments(base, path))) return undefined;
     const full = join(base, path);
     if (!(await realpath(full)).startsWith(base + sep)) return undefined;
@@ -61,6 +62,7 @@ async function readInside(root: string, path: string): Promise<Uint8Array | unde
 async function reachable(root: string): Promise<boolean> {
   try {
     const at = await realpath(root);
+    if (dirname(at) === at) return false;
     await access(at, constants.R_OK | constants.X_OK);
     return (await lstat(at)).isDirectory();
   } catch {

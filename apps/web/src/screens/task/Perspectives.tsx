@@ -141,6 +141,7 @@ export function Perspectives(props: {
  * nothing and points at the panel.
  */
 export function TeamWork(props: {
+  readonly showTime?: boolean;
   readonly steps: readonly StepMark[];
   readonly list?: ReactNode;
   readonly progress?: ReactNode;
@@ -165,14 +166,16 @@ export function TeamWork(props: {
           />
         ) : null}
       </section>
-      <section className="sb__sect" data-time>
-        <div className="sb__sh">
-          <span className="sb__k">Time tracked</span>
-        </div>
-        {props.time ?? <p className="card__sub">No time logged yet.</p>}
-        {doors ? <PanelDoorButton door="log" onOpenPanel={props.onOpenPanel} /> : null}
-        {doors ? <PanelDoorButton door="timer" onOpenPanel={props.onOpenPanel} /> : null}
-      </section>
+      {props.showTime === false ? null : (
+        <section className="sb__sect" data-time>
+          <div className="sb__sh">
+            <span className="sb__k">Time tracked</span>
+          </div>
+          {props.time ?? <p className="card__sub">No time logged yet.</p>}
+          {doors ? <PanelDoorButton door="log" onOpenPanel={props.onOpenPanel} /> : null}
+          {doors ? <PanelDoorButton door="timer" onOpenPanel={props.onOpenPanel} /> : null}
+        </section>
+      )}
     </>
   );
 }

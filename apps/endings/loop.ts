@@ -5,7 +5,7 @@
 // Runs on the environment's machine beside the forwarder, never on Vercel. It
 // holds the owner's login (for the cross-business reads only), the application
 // login (for each business's settle, under tenancy), `GOTRUE_URL` and the
-// provider's admin key, `SUPABASE_SERVICE_KEY`. Every
+// caller secret, `AUTH_ADMIN_SECRET`. The provider key stays in the Edge Function. Every
 // `ACCESS_ENDING_RETRY_SECONDS` it asks the provider for the steps each access
 // ending and each factor reset (C59) still owes; `--once` runs one pass and
 // exits 1 if that pass failed: it could not finish, or a step ended on a fault
@@ -13,8 +13,10 @@
 // owed.
 // Nothing here prints a setting's value or a fault's words.
 
+import { setTimeout as pause } from 'node:timers/promises';
 import { connect, connectAsAdmin } from '../../packages/core-records/src/index.ts';
 import { goTrueLogins } from '../api/auth/provider-logins.ts';
+import { retryHostedJobs } from './hosted-pass.ts';
 import { ACCESS_ENDING_RETRY_SECONDS, endingsSettings, retryOwedSteps } from './pass.ts';
 
 export async function main(
@@ -35,12 +37,17 @@ export async function main(
     process.stderr.write('endings: DATABASE_URL or DATABASE_ADMIN_URL could not be opened\n');
     return 2;
   }
-  const logins = goTrueLogins(settings.adminKey, env['GOTRUE_URL'] as string);
   try {
     for (;;) {
       try {
         // oxlint-disable-next-line no-await-in-loop -- one pass at a time, by design
-        const pass = await retryOwedSteps(owner, app, logins);
+        const pass = await (settings.kind === 'hosted'
+          ? retryHostedJobs(owner, settings.authAdmin)
+          : retryOwedSteps(
+              owner,
+              app,
+              goTrueLogins(settings.adminKey, env['GOTRUE_URL'] as string),
+            ));
         process.stdout.write(`${JSON.stringify({ owed: pass.owed })}\n`);
         if (pass.faults > 0 && argv.includes('--once')) {
           process.stderr.write('endings: a step failed and is still owed\n');
@@ -55,9 +62,7 @@ export async function main(
       }
       if (argv.includes('--once')) return 0;
       // oxlint-disable-next-line no-await-in-loop -- the retry interval
-      await new Promise<void>((done) => {
-        setTimeout(done, ACCESS_ENDING_RETRY_SECONDS * 1000);
-      });
+      await pause(ACCESS_ENDING_RETRY_SECONDS * 1000);
     }
   } finally {
     await Promise.all([owner.close(), app.close()]);

@@ -10,7 +10,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { TaskPanel } from '../../apps/web/src/screens/task/Panel.tsx';
 import { task, tick } from './task-page-stub.tsx';
-import { json, mount, typeInto, unmountAll } from './perspective-support.tsx';
+import { json, mount, unmountAll } from './perspective-support.tsx';
+import { DESCRIPTION_BOX, editDescription } from './rich-description-support.tsx';
 import { blur, settleWrites } from './writing-support.tsx';
 
 afterEach(unmountAll);
@@ -70,15 +71,16 @@ const Panel = (props: { readonly client: OperationsClient; readonly changes: num
 describe('review/305-pf-keep-1 the panel description under a re-read', () => {
   it('a description save after a colleague changed it is not sent at the new revision over the old text', async () => {
     const { client, updates } = serving();
-    const at = 'textarea[data-writing="description"]';
+    const at = DESCRIPTION_BOX;
     const view = await mount(<Panel client={client} changes={0} />);
     await tick();
     await view.render(<Panel client={client} changes={1} />);
     await tick();
-    const shown = (view.find(`${at}`) as HTMLTextAreaElement | null)?.value;
+    await editDescription(view);
+    const shown = view.host.querySelector(at)?.textContent;
     const revision = (view.find('[data-task]') as HTMLElement | null)?.dataset['revision'];
     expect(revision).toBe('5');
-    await typeInto(view, at, `${shown ?? ''} and mine`);
+    await editDescription(view, `${shown ?? ''} and mine`);
     await blur(view, at);
     await settleWrites();
     expect(updates).toHaveLength(1);

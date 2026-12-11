@@ -5,6 +5,7 @@
 // Split from that file so each stays under the per-file cap; the seam is the
 // same one: this is still the matrix's only knowledge of what a task is.
 
+import { randomUUID } from 'node:crypto';
 import { type CommandDeclaration } from '../../packages/core-wire/src/surface.ts';
 import {
   ACCEPTED_PLAN,
@@ -178,6 +179,8 @@ export function createPositiveBody(
       case 'trace.read':
       case 'task.mentionable':
         return { body: { recordId: context.alphaTaskId } };
+      case 'client.import':
+        return { body: { row: { name: `Example imported ${randomUUID()}` }, apply: true } };
       case 'client.create':
       case 'client.set_privacy':
       case 'access.grant':

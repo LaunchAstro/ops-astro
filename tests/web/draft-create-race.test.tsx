@@ -12,6 +12,7 @@
 // create until the test answers it.
 
 import { act, type ReactElement } from 'react';
+import { editDescription, saveDescription } from './rich-description-support.tsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { Session } from '../../apps/web/src/session/token.ts';
@@ -233,7 +234,8 @@ describe('an edited draft survives door remounts without browser storage', () =>
       );
       await view.click('[data-file="Site health"]');
       await view.type('#panel-draft-name', 'Kept name');
-      await view.type('#panel-draft-description', 'Kept description');
+      await editDescription(view, 'Kept description');
+      await saveDescription(view);
       await view.choose('#panel-draft-category', 'seo');
       const first = view.find('[data-draft-panel]');
       await view.click('[data-file="Inbox"]');

@@ -34,6 +34,7 @@ import { Projects } from './screens/Projects.tsx';
 import { SettingsGeneralScreen } from './screens/SettingsGeneral.tsx';
 import { AuthenticatorSetup } from './screens/settings/authenticator.tsx';
 import { OwnSessions } from './screens/settings/sessions.tsx';
+import type { LayoutStore } from './shell/layout-store.ts';
 import { TaskDetailScreen } from './screens/TaskDetail.tsx';
 import { TaskUnnamed } from './screens/task/Absent.tsx';
 import { TodosScreen } from './screens/todos/Todos.tsx';
@@ -42,6 +43,7 @@ import { TelemetryScreen } from './screens/Telemetry.tsx';
 import type { ConversationTab, PanelDoor } from './screens/task/Perspectives.tsx';
 import type { TaskPanelHost } from './screens/task/panel-host.ts';
 import type { PageContext } from './screens/task/task-prefill.ts';
+import type { SplitPageOptions } from './screens/task/SplitTaskPage.tsx';
 
 export type { TaskPanelHost };
 
@@ -54,6 +56,8 @@ export interface ScreenContext<Id extends AuthenticatedRouteId = AuthenticatedRo
   /** Why the board was reached instead of the address that was held. */
   readonly notice: ReactNode;
   readonly storage: Storage | null;
+  readonly layoutStore?: LayoutStore;
+  readonly dockHistory?: SplitPageOptions['dockHistory'];
   /** Absent where no panel can open, and then a door cannot be pressed. */
   readonly taskPanel?: TaskPanelHost;
   readonly fileTask?: ((page: PageContext) => void) | null;
@@ -195,6 +199,9 @@ export const SCREENS: {
       client={context.client}
       grantKey={context.grantKey}
       taskKey={context.params.key}
+      layoutStore={context.layoutStore}
+      dockHistory={context.dockHistory}
+      onNewTask={context.fileTask ?? undefined}
       {...(context.taskPanel === undefined
         ? {}
         : {

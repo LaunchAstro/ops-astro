@@ -147,7 +147,11 @@ test('a failed fetch names neither a key nor a denied term from the remote URL, 
   // Booleans, not the output: a failure here must not print what it checks for.
   assert.notEqual(passed.status, 0, 'pass-main exits non-zero');
   assert.equal(passed.output.includes(key), false, 'the key reached the output');
-  assert.equal(passed.output.toLowerCase().includes(canary.toLowerCase()), false, 'the term reached the output');
+  assert.equal(
+    passed.output.toLowerCase().includes(canary.toLowerCase()),
+    false,
+    'the term reached the output',
+  );
   assert.equal(passed.output.includes('pass-main: '), true, 'pass-main says why it stopped');
   assert.equal(recorded(f), '');
 });

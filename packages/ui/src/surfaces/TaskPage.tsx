@@ -14,6 +14,7 @@
 // reads and the class is what a projection filters on.
 
 import type { ReactElement } from 'react';
+import { RichTextView } from '../rich-text/RichTextView.tsx';
 import { Empty } from '../primitives/Absence.tsx';
 import { CountBadge, Spill } from '../primitives/Status.tsx';
 import { TabPanel, TabStrip, type TabDescriptor } from '../primitives/Tabs.tsx';
@@ -124,7 +125,7 @@ export function TeamTab(props: TeamTabProps): ReactElement {
         {props.description === null ? (
           <Empty look="inline" title="No description on this one yet." />
         ) : (
-          <p className="card__body">{props.description}</p>
+          <RichTextView source={props.description} audience="team" />
         )}
       </section>
 

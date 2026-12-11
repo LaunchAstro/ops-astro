@@ -18,6 +18,7 @@ import { createAgent, modelCallLimitMiddleware, toolCallLimitMiddleware } from '
 import { outcomeOf, type EndCode, type RunOutcome } from '../../core-wire/src/index.ts';
 import { isolated, runRefused } from './guard.ts';
 import { OpsAstroChatModel, type BrokerPort } from './model.ts';
+import { toolDescription } from './tool-description.ts';
 import { RunEnd, type AttemptState, type ToolRead } from './turn.ts';
 
 /** A tool's own call through the product, under the attempt's credential. */
@@ -66,7 +67,7 @@ function toolsOf(state: AttemptState, ports: AttemptPorts): StructuredToolInterf
           state.reads.set(String(config.toolCall?.id), kept);
           return content;
         },
-        { name, description: `The ${name} operation`, schema: { type: 'object' } },
+        { name, description: toolDescription(name), schema: { type: 'object' } },
       ) as StructuredToolInterface,
   );
 }

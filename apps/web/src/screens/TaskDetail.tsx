@@ -84,6 +84,12 @@
 // else to fill it. Refresh and the denied state are shared by both, so a
 // revoked share empties the page the same way a revoked grant does.
 
+import {
+  SplitTaskPage,
+  type SplitPageOptions,
+  type SplitPageState,
+} from './task/SplitTaskPage.tsx';
+import { BinReceipt, type DeletedTaskReceipt } from './task/BinReceipt.tsx';
 import { Icon, usePageToolbar } from '@launchastro/ui';
 import { createPortal } from 'react-dom';
 import { useAssignments } from './task/assignment-context.tsx';
@@ -154,7 +160,7 @@ import { ScoreFields } from './task/ScoreFields.tsx';
 import type { Draft, DraftBase, LoadedProps } from './task/loaded-props.ts';
 export type { LoadedProps } from './task/loaded-props.ts';
 
-export interface TaskDetailProps {
+export interface TaskDetailProps extends SplitPageOptions {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly taskKey: string;
@@ -179,6 +185,7 @@ export function TaskDetailScreen(props: TaskDetailProps): ReactElement {
 
 function TaskPage(props: TaskDetailProps): ReactElement {
   const client = props.client;
+  const split = import.meta.env.VITE_OPS_TASK_SPLIT === 'true';
   const hub = hubOf(client);
   const timerRead = useTimerRead(client, props.taskKey);
   const assignments = useAssignments(client, props.grantKey);
@@ -204,6 +211,10 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   // inputs. A different task, grant or denied read still drops the prior authority.
   const identity = `${props.grantKey}\u0000${props.taskKey}`;
   const denied = state.outcome === 'denied';
+  const [bin, setBin] = useHeld<DeletedTaskReceipt>(
+    identity,
+    denied && state.refusal.code !== 'NOT_FOUND',
+  );
   if (draft !== null && (draft.identity !== identity || denied)) setDraft(null);
   const held = draft !== null && draft.identity === identity ? draft : null;
 
@@ -231,16 +242,70 @@ function TaskPage(props: TaskDetailProps): ReactElement {
   const [keep, setStepUp] = useKeep(held, identity, denied);
   // An open time note keeps the page drawn through its save's reread.
   const editing = useKeepTaskRead();
-
+  const view: TaskReadViewProps = {
+    split,
+    bin,
+    onBin: setBin,
+    layoutStore: props.layoutStore,
+    dockHistory: props.dockHistory,
+    onNewTask: props.onNewTask,
+    client,
+    grantKey: props.grantKey,
+    draft: held,
+    note,
+    onDecided: setNote,
+    say,
+    commentRefusal,
+    onCommentRefused: setCommentRefusal,
+    proposeRefusal,
+    onProposeRefused: setProposeRefusal,
+    moved,
+    onMoved: setMoved,
+    commentDraft,
+    onCommentDraft: setCommentDraft,
+    commentEdit,
+    onCommentEdit: setCommentEdit,
+    proposeDraft,
+    onProposeDraft: setProposeDraft,
+    topUpNote,
+    onTopUpNote: setTopUpNote,
+    perspective: perspective ?? 'team',
+    onPerspective: setPerspective,
+    showAllTime: showAllTime ?? false,
+    onShowAllTime: setShowAllTime,
+    showFinished,
+    onShowFinished: setShowFinished,
+    stepTitle,
+    onStepTitle: setStepTitle,
+    onOpenPanel: props.onOpenPanel,
+    onOpenTask: props.onOpenTask,
+    ...draftCallbacks(identity, setDraft),
+    onDiscard: () => {
+      setDraft(null);
+      reload();
+    },
+    onChanged: reload,
+    onStepUp: setStepUp,
+  };
   const page = (
     <div className="stack">
-      <RefreshRow held={held !== null} outcome={state.outcome} onRefresh={reload} />
+      {split ? null : (
+        <RefreshRow held={held !== null} outcome={state.outcome} onRefresh={reload} />
+      )}
       {/*
         An id nothing is filed under is said as that, quoting the id as typed
         (MP-4-1). Every other refusal is the denied state, quoting its code.
       */}
       {state.outcome === 'denied' && state.refusal.code === 'NOT_FOUND' ? (
-        <TaskUnknown typed={props.taskKey} refusal={state.refusal} />
+        <AbsentTask
+          client={client}
+          bin={split ? bin : null}
+          operations={operations.current}
+          typed={props.taskKey}
+          refusal={state.refusal}
+          onBin={setBin}
+          onChanged={reload}
+        />
       ) : (
         <HeldOperations value={operations.current}>
           <RecordState
@@ -249,60 +314,64 @@ function TaskPage(props: TaskDetailProps): ReactElement {
             onRetry={reload}
             keep={keep || live || timerRefresh || editing.kept}
           >
-            {(value) =>
-              'sharedTask' in value ? (
-                <SharedTaskDetail task={value.sharedTask} />
-              ) : (
-                <Loaded
-                  client={client}
-                  grantKey={props.grantKey}
-                  task={withPageDefaults(value.task)}
-                  taskRead={value.task}
-                  states={statesOf(value)}
-                  draft={held}
-                  note={note}
-                  onDecided={setNote}
-                  say={say}
-                  commentRefusal={commentRefusal}
-                  onCommentRefused={setCommentRefusal}
-                  proposeRefusal={proposeRefusal}
-                  onProposeRefused={setProposeRefusal}
-                  moved={moved}
-                  onMoved={setMoved}
-                  commentDraft={commentDraft}
-                  onCommentDraft={setCommentDraft}
-                  commentEdit={commentEdit}
-                  onCommentEdit={setCommentEdit}
-                  proposeDraft={proposeDraft}
-                  onProposeDraft={setProposeDraft}
-                  topUpNote={topUpNote}
-                  onTopUpNote={setTopUpNote}
-                  perspective={perspective ?? 'team'}
-                  onPerspective={setPerspective}
-                  showAllTime={showAllTime ?? false}
-                  onShowAllTime={setShowAllTime}
-                  showFinished={showFinished}
-                  onShowFinished={setShowFinished}
-                  stepTitle={stepTitle}
-                  onStepTitle={setStepTitle}
-                  onOpenPanel={props.onOpenPanel}
-                  onOpenTask={props.onOpenTask}
-                  {...draftCallbacks(identity, setDraft)}
-                  onDiscard={() => {
-                    setDraft(null);
-                    reload();
-                  }}
-                  onChanged={reload}
-                  onStepUp={setStepUp}
-                />
-              )
-            }
+            {(value) => taskReadView(value, view)}
           </RecordState>
         </HeldOperations>
       )}
     </div>
   );
   return <KeepTaskRead value={editing.take}>{page}</KeepTaskRead>;
+}
+
+/** A missing task shows its deletion receipt only while this page still owns it. */
+function AbsentTask(props: {
+  readonly client: OperationsClient;
+  readonly bin: DeletedTaskReceipt | null;
+  readonly operations: Held;
+  readonly typed: string;
+  readonly refusal: WireRefusal;
+  readonly onBin: (bin: DeletedTaskReceipt | null) => void;
+  readonly onChanged: () => void;
+}): ReactElement {
+  return props.bin === null ? (
+    <TaskUnknown typed={props.typed} refusal={props.refusal} />
+  ) : (
+    <HeldOperations value={props.operations}>
+      <BinReceipt
+        client={props.client}
+        bin={props.bin}
+        absent
+        onRestored={() => {
+          props.onBin(null);
+          props.onChanged();
+        }}
+      />
+    </HeldOperations>
+  );
+}
+
+type TaskReadViewProps = Omit<LoadedProps, 'task' | 'taskRead' | 'states'> &
+  SplitPageOptions &
+  SplitPageState & { readonly split: boolean };
+
+/** Only an owning answer supplies task fields; a shared answer keeps its own view. */
+function taskReadView(value: TaskReadResult, props: TaskReadViewProps): ReactElement {
+  return 'sharedTask' in value ? (
+    <SharedTaskDetail task={value.sharedTask} />
+  ) : (
+    <LoadedView
+      {...props}
+      task={withPageDefaults(value.task)}
+      taskRead={value.task}
+      states={statesOf(value)}
+    />
+  );
+}
+
+function LoadedView(
+  props: LoadedProps & SplitPageOptions & SplitPageState & { readonly split: boolean },
+): ReactElement {
+  return props.split ? <SplitTaskPage {...props} /> : <Loaded {...props} />;
 }
 
 /** The draft's callbacks for `Loaded`, bound to one task under one grant. */

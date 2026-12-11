@@ -13,6 +13,8 @@ import { Icon, StyledSelect } from '@launchastro/ui';
 import { useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
 import { TASK_CATEGORIES } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
+import { DraftDescription } from './DraftDescription.tsx';
+import type { RichTextDraftStatus } from '@launchastro/ui';
 import { DraftClient, DraftStage } from './DraftDetails.tsx';
 import { DraftField } from './DraftField.tsx';
 import { DraftOwner } from './DraftOwner.tsx';
@@ -29,6 +31,7 @@ export interface DraftFieldsProps {
   readonly name: RefObject<HTMLInputElement | null>;
   /** Create is out: nothing is edited until it answers. */
   readonly locked: boolean;
+  readonly onDescriptionStatus?: (status: RichTextDraftStatus) => void;
   /** A fresh draft, not one kept from before: only it is given the creator as assignee. */
   readonly fresh?: boolean;
   /** Shows a guess on the fresh draft without keeping it (the creator as assignee). */
@@ -59,18 +62,7 @@ export function DraftFields(props: DraftFieldsProps): ReactElement {
         <DraftStatus locked={locked} />
         <DraftPageLink {...props} />
       </div>
-      <DraftField id="panel-draft-description" label="Description" wide>
-        <textarea
-          id="panel-draft-description"
-          className="tf__ta"
-          rows={4}
-          readOnly={locked}
-          value={draft.description}
-          onChange={(event) => {
-            put({ description: event.target.value });
-          }}
-        />
-      </DraftField>
+      <DraftDescription {...props} />
       <DraftSteps {...props} />
     </>
   );

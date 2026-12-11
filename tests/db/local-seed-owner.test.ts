@@ -10,7 +10,7 @@ import type { VerifiedSubject } from '../../packages/core-records/src/identity/v
 import { serverUrl } from './click-through-seed.fixture.ts';
 import {
   closeWorld,
-  failed,
+  expectSuccessfulSteps,
   openWorld,
   startAsDocumented,
   type World,
@@ -58,10 +58,10 @@ describe.skipIf(serverUrl === undefined)('the seeded owner on the documented loc
   beforeAll(async () => {
     world = await openWorld();
     const first = await startAsDocumented(world);
-    expect(failed(first)?.out ?? '').toBe('');
+    expectSuccessfulSteps(first);
     before = await identities();
     const second = await startAsDocumented(world);
-    expect(failed(second)?.out ?? '').toBe('');
+    expectSuccessfulSteps(second);
     users = JSON.parse(readFileSync(join(world.root, '.local/synthetic-users.json'), 'utf8'));
     const [alpha] = await world.db!.admin.execute<{ id: BusinessId }>(
       "select id from public.businesses where key = 'alpha'",

@@ -1834,7 +1834,9 @@ parity on the API and the command line. It reads the files from the server's
 instruction root (`core-runtime/src/instruction-root.ts`), one read-only
 directory named by `OPS_ASTRO_INSTRUCTION_ROOT`; a symlink at any segment, a
 name outside the root, a directory or a missing file reads as nothing, and no
-root configured refuses the accept. C33's `definition_version` replaces the
+root configured refuses the accept. A root that resolves to the filesystem
+root is refused as an unavailable instruction store (`fault: ours`).
+C33's `definition_version` replaces the
 directory when it is built. Not here yet: the task and its components created
 in the same transaction (the gate's task exists from the plan's proposal), and
 the run's own origin column (the bound plan and the audit event carry the origin).

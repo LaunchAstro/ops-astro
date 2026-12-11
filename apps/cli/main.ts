@@ -39,6 +39,8 @@ import {
 import { handoffOf } from '../../packages/core-wire/src/index.ts';
 import { DEFAULT_WEB, handOff, handoffHelp } from './handoff.ts';
 import { importVoiceExport, VoiceExportUnreadable } from './voice-import.ts';
+import { importClientCsv } from './client-import.ts';
+import { ClientCsvUnreadable } from './client-csv.ts';
 import {
   createVerbCli,
   operationBody as body,
@@ -224,6 +226,8 @@ const HELP = [
   '       ops-astro logout [--business <key>]   (ends the session at the server too)',
   '       ops-astro questionnaire.import --file <voice export> [--apply]   (each space sent',
   '         once; a dry run that writes no client data unless --apply; prints the receipt)',
+  '       ops-astro client.import --file <csv> [--apply]   (dry run by default; one client per',
+  '         row; prints counts and saves a private row-to-client mapping beside the CSV)',
   '       (from a checkout without the link, pnpm cli in place of ops-astro)',
   '',
   'environment: OPS_ASTRO_ENV, OPS_ASTRO_API_URL, OPS_ASTRO_BUSINESS, OPS_ASTRO_TOKEN, OPS_ASTRO_TOKEN_FILE,',
@@ -492,8 +496,8 @@ async function verbLine(argv: readonly string[], env: Environment, io: Shown): P
 }
 
 /**
- * `questionnaire.import --file`: the voice app's export read (never written) and each space sent
- * once (`voice-import.ts`). The receipt goes to stdout; the file's own text never does.
+ * The selected file adapter sends each CSV row or voice-export space through the CLI.
+ * The receipt goes to stdout; the file's own text never does.
  */
 async function importFile(
   parsed: Parsed,
@@ -513,15 +517,13 @@ async function importFile(
     transport: httpTransport(connection.api),
   });
   try {
-    const { exit, receipt } = await importVoiceExport(
-      cli.run,
-      file,
-      parsed.flags['apply'] === true,
-    );
+    const importer = parsed.positional[0] === 'client.import' ? importClientCsv : importVoiceExport;
+    const { exit, receipt } = await importer(cli.run, file, parsed.flags['apply'] === true);
     io.out(JSON.stringify(receipt));
     return exit;
   } catch (cause) {
-    if (!(cause instanceof VoiceExportUnreadable)) throw cause;
+    if (!(cause instanceof VoiceExportUnreadable || cause instanceof ClientCsvUnreadable))
+      throw cause;
     throw new UsageError(cause.message);
   }
 }
@@ -585,16 +587,26 @@ export async function main(argv: readonly string[], env: Environment, given: Io)
     const exportPath = text(parsed.flags, 'file');
     if (
       (exportPath !== undefined || parsed.flags['apply'] === true) &&
-      verb !== 'questionnaire.import'
+      verb !== 'questionnaire.import' &&
+      verb !== 'client.import'
     ) {
-      throw new UsageError("--file and --apply are questionnaire.import's");
+      throw new UsageError('--file and --apply belong to questionnaire.import or client.import');
     }
-    if (verb === 'questionnaire.import' && exportPath !== undefined) {
+    if ((verb === 'questionnaire.import' || verb === 'client.import') && exportPath !== undefined) {
+      if (
+        verb === 'client.import' &&
+        (parsed.flags['json'] !== undefined || parsed.flags['body-file'] !== undefined)
+      ) {
+        throw new UsageError('--file cannot be combined with --json or --body-file');
+      }
       return await importFile(parsed, env, io, exportPath);
     }
-    if (verb === 'questionnaire.import' && parsed.flags['apply'] === true) {
+    if (
+      (verb === 'questionnaire.import' || verb === 'client.import') &&
+      parsed.flags['apply'] === true
+    ) {
       throw new UsageError(
-        '--apply goes with --file; one space sent with --json carries apply itself',
+        '--apply goes with --file; a single request sent with --json carries apply itself',
       );
     }
     if (!accepts(verb)) {

@@ -68,7 +68,8 @@ file_issue() {
 usage() { echo "usage: nightly-parts.sh [--list <repo> | --history <repo> <sha> | --file-issue <suite> <log> <sha>]" >&2; exit 2; }
 case "${1:-}" in
   --history) [ $# -eq 3 ] || usage
-    sh "$(dirname "$0")/../gate/full-history.sh" "$2" "$3"; exit ;;
+    cd -- "$2" || exit 1
+    sh ./scripts/gate/full-history.sh . "$3"; exit ;;
   --list) [ $# -eq 2 ] || usage; parts "$2"; exit ;;
   --file-issue) [ $# -eq 4 ] || usage; file_issue "$2" "$3" "$4"; exit ;;
   '') ;;

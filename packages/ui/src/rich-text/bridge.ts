@@ -82,9 +82,14 @@ const serializer = new MarkdownSerializer(
   { hardBreakNodeName: 'hardBreak', escapeExtraCharacters: /(?<!\\)[+|#]/gu },
 );
 
+/** The complete unsaved Markdown, including a value that validation refuses. */
+export function editorDraftMarkdown(doc: Node): string {
+  return serializer.serialize(doc, { tightLists: true });
+}
+
 export function serialiseEditorMarkdown(
   doc: Node,
   surface: RichTextSurface,
 ): ReturnType<typeof canonicaliseRichText> {
-  return canonicaliseRichText(serializer.serialize(doc, { tightLists: true }), surface);
+  return canonicaliseRichText(editorDraftMarkdown(doc), surface);
 }

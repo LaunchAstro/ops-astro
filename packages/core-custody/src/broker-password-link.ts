@@ -62,6 +62,7 @@ export type PasswordLinkResult =
   | { readonly ok: false; readonly code: 'EMAIL_FAILED'; readonly attemptId: string };
 
 interface Asked {
+  readonly subject: string;
   readonly linkId: string;
   readonly tokenId: string;
   readonly to: string;
@@ -77,8 +78,13 @@ async function ask(
   workerActorId: string,
 ): Promise<Asked | PasswordLinkRefusal> {
   if (!isUuid(linkId)) return 'LINK_NOT_OWED';
-  const [link] = await tx.query<{ login_id: string; subject: string; address: string }>(
-    `select f.login_id, l.subject, i.address
+  const [link] = await tx.query<{
+    login_id: string;
+    subject: string;
+    address: string;
+    generation: number;
+  }>(
+    `select f.login_id, l.subject, i.address, f.generation
        from public.first_password_links f
        join public.logins l on l.business_id = f.business_id and l.id = f.login_id
        join public.login_provisions p on p.business_id = f.business_id and p.id = f.provision_id
@@ -92,14 +98,26 @@ async function ask(
   // below, and one after this waits until the token is minted, then spends it too.
   await lockLoginFactors(tx, link.subject);
   // Judged once the locks are held, never from a read before the wait.
-  const [owed] = await tx.query<{ owed: boolean }>(
-    `select ${LIVE} and ${OWED} as owed from public.first_password_links f
+  const [owed] = await tx.query<{ owed: boolean; generation: number }>(
+    `select ${LIVE} and ${OWED} as owed, f.generation from public.first_password_links f
       where f.business_id = $1 and f.id = $4`,
     [tx.businessId, UNSENT, PASSWORD_LINK_TOKENS_MOST, linkId],
   );
   if (owed?.owed !== true) return 'LINK_NOT_OWED';
   if (!(await roomFor(tx, operation)())) return 'EMAIL_AT_CEILING';
   if (!(await activeWorker(tx, workerActorId))) return 'WORKER_REQUIRED';
+  const { token, tokenId } = await mint(tx, linkId, link.login_id, owed.generation);
+  const reserved = readClocks();
+  await recordAttempt(tx, tokenId, { state: 'asked' });
+  return { linkId, tokenId, to: link.address, token, reserved, subject: link.subject };
+}
+
+async function mint(
+  tx: TenantQuery,
+  linkId: string,
+  loginId: string,
+  generation: number,
+): Promise<{ token: string; tokenId: string }> {
   await tx.query(
     `update public.password_reset_tokens set spent_at = now()
       where business_id = $1 and link_id = $2 and spent_at is null`,
@@ -108,14 +126,11 @@ async function ask(
   const token = randomBytes(32).toString('base64url');
   const [minted] = await tx.query<{ id: string }>(
     `insert into public.password_reset_tokens
-       (business_id, id, login_id, token_hash, expires_at, link_id)
-     values ($1, gen_random_uuid(), $2, $3, now() + interval '72 hours', $4) returning id`,
-    [tx.businessId, link.login_id, createHash('sha256').update(token).digest('hex'), linkId],
+       (business_id, id, login_id, token_hash, expires_at, link_id, link_generation)
+     values ($1, gen_random_uuid(), $2, $3, now() + interval '72 hours', $4, $5) returning id`,
+    [tx.businessId, loginId, createHash('sha256').update(token).digest('hex'), linkId, generation],
   );
-  const reserved = readClocks();
-  const tokenId = minted?.id ?? '';
-  await recordAttempt(tx, tokenId, { state: 'asked' });
-  return { linkId, tokenId, to: link.address, token, reserved };
+  return { token, tokenId: minted?.id ?? '' };
 }
 
 /** Why a mail was not admitted, once custody asked. */
@@ -136,10 +151,14 @@ function admittedWhileLive(
       // An ending holds this lock exclusive: one committed before it is read here, and one
       // after it waits until custody holds the request.
       await lockAccess(tx, 'shared');
+      await lockLoginFactors(tx, asked.subject);
       const [row] = await tx.query<{ live: boolean }>(
-        `select ${LIVE} as live from public.first_password_links f
+        `select ${LIVE} and exists (select 1 from public.password_reset_tokens t
+          where t.business_id = f.business_id and t.link_id = f.id and t.id = $3
+            and t.link_generation = f.generation and t.spent_at is null
+            and t.expires_at > clock_timestamp()) as live from public.first_password_links f
           where f.business_id = $1 and f.id = $2`,
-        [businessId, asked.linkId],
+        [businessId, asked.linkId, asked.tokenId],
       );
       if (row?.live !== true) withheld.why = 'not_live';
       else if (lapsed(asked.reserved)) withheld.why = 'expired';

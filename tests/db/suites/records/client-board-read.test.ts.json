@@ -1,5 +1,5 @@
 {
   "kind": "invariant",
   "isolation": true,
-  "why": "The client board read serves people and agent credentials, respects business and client grants and returns the CRM columns."
+  "why": "The client board read serves people, refuses agent credentials, respects business and client grants, and counts only readable open tasks."
 }

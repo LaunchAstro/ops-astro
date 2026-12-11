@@ -18,6 +18,7 @@
 // the accepted ledger rules out: a client that believed it had set `actor_id` would get a
 // `200` and no correction, so the bug would live in the client.
 
+import type { TaskReadOperands } from './task-plain.ts';
 import type { PresetField } from '../../../core-records/src/index.ts';
 import type { HistoryOperands } from './history-operands.ts';
 import type { CorrectionReadOperands, CorrectionReadResult } from './correction-read-operands.ts';
@@ -91,7 +92,7 @@ export type {
  * the wire body, so a field a read uses is a field its `parse` checked.
  */
 export interface ReadOperands extends CorrectionReadOperands, SectionReadOperands, DecideReads {
-  readonly 'task.read': { readonly recordId: string; readonly historyEventId?: string } & Paging;
+  readonly 'task.read': TaskReadOperands;
   /** `null` is the business's unboarded tasks, which is where a created task starts. */
   readonly 'task.board': ({ readonly board: string | null } | { readonly mode: 'aggregate' }) & {
     readonly person?: string;

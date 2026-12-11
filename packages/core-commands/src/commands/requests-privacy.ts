@@ -9,6 +9,11 @@
 import type { AccessRequest } from './requests-access.ts';
 
 export type PrivacyRequest<E> =
+  | ({
+      readonly command: 'client.import';
+      readonly row: Readonly<Record<string, unknown>>;
+      readonly apply?: boolean;
+    } & E)
   // C55: a privacy incident record's day-0 facts, each checked by the handler
   // in its own words (`privacy-write.ts`), so every field is `unknown` here.
   | ({

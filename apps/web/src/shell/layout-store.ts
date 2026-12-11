@@ -30,7 +30,13 @@ import {
   type StorageLike,
 } from '../session/token.ts';
 
-const KEYS = ['rail.width', 'rail.collapsed', 'dock.width', 'dock.sheetHeight'] as const;
+const KEYS = [
+  'rail.width',
+  'rail.collapsed',
+  'dock.width',
+  'dock.sheetHeight',
+  'task.chatWidth',
+] as const;
 export type LayoutKey = (typeof KEYS)[number];
 /** The stored keys as they arrived: each part checks its own value's shape. */
 export type Layout = Readonly<Partial<Record<LayoutKey, unknown>>>;

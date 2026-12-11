@@ -19,7 +19,7 @@ import { refuseCommand } from './refusal.ts';
 import { applied, refused, type HandlerOutcome } from './outcome.ts';
 
 const KEY_FIXES: readonly string[] = [
-  'Name a preference this store keeps: appearance, rail.width, rail.collapsed, dock.width, dock.sheetHeight, columns.widths, todos.sort, tips.enabled, tips.dismissed, subtasks.showFinished, history.showTrail, tasks.pinned or agent.jobList.',
+  'Name a preference this store keeps: appearance, rail.width, rail.collapsed, dock.width, dock.sheetHeight, task.chatWidth, columns.widths, todos.sort, tips.enabled, tips.dismissed, subtasks.showFinished, history.showTrail, tasks.pinned or agent.jobList.',
 ];
 
 const VALUE_FIXES: readonly string[] = [

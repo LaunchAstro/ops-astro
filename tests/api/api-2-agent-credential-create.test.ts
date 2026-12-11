@@ -34,6 +34,60 @@ const create = async (
 ): Promise<Answer> =>
   await asCredential('task.create', { fields: { title } }, headers, undefined, businessKey);
 
+needsServer(
+  'a task-writing agent credential canonicalises descriptions on create and update and refuses invalid text',
+  async () => {
+    const credential = await issued(TASK_ACCESS);
+    const headers = bearer(credential.secret);
+    const made = await asCredential(
+      'task.create',
+      { fields: { title: 'Rich agent task', description: '__Created by agent__\n' } },
+      headers,
+    );
+    expect(made.code, made.text).toBe('ok');
+    expect(made.body['detail']).toMatchObject({ normalised: true });
+    const recordId = String(made.body['recordId']);
+    const read = await asCredential('task.read', { recordId }, headers);
+    expect((read.body['task'] as Record<string, unknown>)['description']).toBe(
+      '**Created by agent**',
+    );
+    const changed = await asCredential(
+      'task.update',
+      { recordId, expectedRevision: made.body['revision'], fields: { description: '_Updated_' } },
+      headers,
+    );
+    expect(changed.code, changed.text).toBe('ok');
+    expect(changed.body['detail']).toMatchObject({ normalised: true });
+    const before = await recordsIn(harness.world.alpha);
+    const refused = await asCredential(
+      'task.create',
+      { fields: { title: 'Never created', description: '[bad](javascript:alert(1))' } },
+      headers,
+    );
+    expect(refused.code, refused.text).toBe('FIELD_VALUE_INVALID');
+    expect(await recordsIn(harness.world.alpha)).toBe(before);
+    const denied = await asCredential(
+      'task.update',
+      {
+        recordId,
+        expectedRevision: changed.body['revision'],
+        fields: { description: 'x'.repeat(50_001) },
+      },
+      headers,
+    );
+    expect(denied.code, denied.text).toBe('FIELD_VALUE_INVALID');
+    const final = await asCredential('task.read', { recordId }, headers);
+    expect((final.body['task'] as Record<string, unknown>)['description']).toBe('*Updated*');
+    const plain = await asCredential(
+      'task.read',
+      { recordId, plain: true, detail: 'full' },
+      headers,
+    );
+    expect(plain.body['view']).toMatchObject({ description: 'Updated', time: null });
+    expect(plain.body['view']).not.toHaveProperty('clientSummary');
+  },
+);
+
 /** Every record in a business, tasks and comments alike. */
 async function recordsIn(businessId: string): Promise<number> {
   const rows = await harness.world.db.admin.execute<{ readonly n: string }>(

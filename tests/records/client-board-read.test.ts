@@ -21,6 +21,7 @@ useClientsWorld();
 describe.skipIf(serverUrl === undefined)('the Clients board read', () => {
   case1();
   case2();
+  case3();
   case4();
   case5();
 });
@@ -82,6 +83,35 @@ function case2(): void {
       status: 403,
       code: 'SCOPE_NOT_GRANTED',
     });
+  });
+}
+
+function case3(): void {
+  it('counts open tasks only when the caller may read those tasks', async () => {
+    const client = await createClient(`Board hidden work ${randomUUID()}`);
+    await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {
+      await grantTo(tx, tia, 'read', { kind: 'party', id: client }, false, 'record');
+    });
+    const task = await harness.freshTask('Board open work hidden from Tia');
+    expect(
+      outcome(
+        await harness.asPerson('task.set_party', {
+          recordId: task.id,
+          expectedRevision: task.revision,
+          fields: { client },
+        }),
+      ),
+    ).toEqual({ status: 200, code: 'ok' });
+    const owner = await as('/client/board', {});
+    expect(outcome(owner)).toEqual({ status: 200, code: 'ok' });
+    expect(owner.body['clients']).toContainEqual(
+      expect.objectContaining({ clientId: client, open: 1 }),
+    );
+    const scoped = await as('/client/board', {}, tiaToken);
+    expect(outcome(scoped)).toEqual({ status: 200, code: 'ok' });
+    expect(scoped.body['clients']).toContainEqual(
+      expect.objectContaining({ clientId: client, open: 0 }),
+    );
   });
 }
 

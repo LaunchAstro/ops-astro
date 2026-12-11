@@ -51,6 +51,7 @@ import { writeOwnedFields, type FieldWriteContext } from './tasks-state.ts';
 import type { CommandContext } from './context.ts';
 import type { CommandRequest, FieldValues } from './requests.ts';
 import { taskTypeOperand, wayfinderDataOnCreate } from './wayfinder.ts';
+import { taskDescription } from './tasks-description.ts';
 
 /** The fields a create body can use to claim a provenance it does not have. */
 const SPOOFABLE_ON_CREATE: readonly string[] = ['source', 'intake_state'];
@@ -125,6 +126,9 @@ export async function createTask(
 
   const mistyped = refuseValues(definitions, request.fields);
   if (mistyped !== undefined) return refused(mistyped);
+
+  const description = taskDescription(request.fields);
+  if (isCommandRefusal(description)) return refused(description);
 
   const placedInFields = PLACED_BY_OPERAND.filter((key) => key in request.fields);
   if (placedInFields.length > 0) {
@@ -223,7 +227,7 @@ export async function createTask(
 
   const id = randomUUID();
   const data: Record<string, unknown> = {
-    ...request.fields,
+    ...description.fields,
     ...wayfinder,
     key: await nextTaskKey(tx, context.spine.taskTypeId),
     // An agent credential's create is the agent's (API-2), never its person's.
@@ -255,6 +259,7 @@ export async function createTask(
   const created = applied(id, Number(written.revision), {
     key: written.key,
     source: data['source'],
+    ...(description.normalised ? { normalised: true } : {}),
   });
   if (origin === undefined) return created;
   // The create is activity in its conversation, as a message and a plan
@@ -340,6 +345,9 @@ async function writeUpdate(
   const mistyped = refuseValues(definitions, request.fields);
   if (mistyped !== undefined) return refused(mistyped);
 
+  const description = taskDescription(request.fields);
+  if (isCommandRefusal(description)) return refused(description);
+
   const placed = refusePlacement(request.fields, target.data);
   if (placed !== undefined) return refused(placed);
 
@@ -354,13 +362,16 @@ async function writeUpdate(
   }
 
   const written = await writeRecordData(tx, target.id, 'data = $3', [
-    mergeFieldValues(target.data, request.fields),
+    mergeFieldValues(target.data, description.fields),
   ]);
   if (written === undefined) {
     return refused(refuseCommand('NOT_FOUND', [], ['No live task carries that identifier here.']));
   }
   // `changed` is what the write changed, not what was sent: a no-op is [] (P20).
-  return appliedWrite(target.id, written, { changed: written.changed });
+  return appliedWrite(target.id, written, {
+    changed: written.changed,
+    ...(description.normalised ? { normalised: true } : {}),
+  });
 }
 
 /** A value of the wrong type for its field, then a page link out of the product. */

@@ -12,7 +12,7 @@
 // server, naming the setting and never a value.
 //
 // The hosted function never holds the provider's service key
-// (`held-elsewhere.ts`), so it refuses the switch (`function.ts`).
+// (`held-elsewhere.ts`); its switch uses the Edge Function (`hosted-auth.ts`).
 
 import { existsSync } from 'node:fs';
 import {

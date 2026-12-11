@@ -16,6 +16,7 @@ import type { ClientLoginGetResult, ClientLoginView } from '../../../core-wire/s
 import { invalid } from '../commands/operands.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
+import { PASSWORD_LINK_RENEWABLE } from '../../../core-custody/src/index.ts';
 
 export interface ClientLoginReadOperands {
   readonly 'client_login.get': { readonly clientId: string };
@@ -46,8 +47,13 @@ async function viewOf(
     person_id: string;
     name: string;
     expires_at: string;
+    can_renew: boolean;
   }>(
     `select i.state, i.person_id, p.display_name as name,
+            exists (select 1 from public.first_password_links f
+              join public.login_provisions lp on lp.business_id = f.business_id and lp.id = f.provision_id
+              where f.business_id = i.business_id and lp.invitation_id = i.id
+                and ${PASSWORD_LINK_RENEWABLE}) as can_renew,
             to_jsonb(i.expires_at) #>> '{}' as expires_at
        from invitations i
        join people p on p.business_id = i.business_id and p.id = i.person_id
@@ -66,6 +72,7 @@ async function viewOf(
     personId: live.person_id,
     name: live.name,
     expiresAt: pending ? live.expires_at : null,
+    ...(live.can_renew ? { canRenewPassword: true } : {}),
   };
 }
 

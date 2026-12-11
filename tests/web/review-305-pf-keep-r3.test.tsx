@@ -8,6 +8,7 @@
 // its own id, so the server replays it. S3: typing on after an own save sends
 // the next save at the revision the save answered, not a stale one.
 
+import { DESCRIPTION_BOX, editDescription } from './rich-description-support.tsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { TaskPanel } from '../../apps/web/src/screens/task/Panel.tsx';
@@ -144,7 +145,7 @@ describe('Create parts and own saves', () => {
 
   it('S3: typing on after an own save sends the next save at the revision the save answered', async () => {
     const { sent, client, onSaved } = field();
-    const at = 'textarea[data-writing="description"]';
+    const at = DESCRIPTION_BOX;
     const view = await mount(
       <DescriptionField
         client={client}
@@ -154,10 +155,10 @@ describe('Create parts and own saves', () => {
         onSaved={onSaved}
       />,
     );
-    await typeInto(view, at, 'First.');
+    await editDescription(view, 'First.');
     await blur(view, at);
     await settleWrites();
-    await typeInto(view, at, 'First. Second.');
+    await editDescription(view, 'First. Second.');
     await blur(view, at);
     await settleWrites();
     expect(sent.map((one) => one['expectedRevision'])).toStrictEqual([4, 5]);

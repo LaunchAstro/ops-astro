@@ -35,6 +35,8 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
   'tests/api/server-onerror.test.ts': 'skips without SURFACE_API_PORT',
   'tests/cli/mounted-cli.test.ts': 'skips without SURFACE_API_PORT',
   'tests/api/c40-password-set-provider.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
+  'tests/access/hosted-first-password-owner.test.ts':
+    'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/first-password-owner.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/access/first-password-ban.test.ts': 'skips without C40_AUTH_URL (a pinned GoTrue)',
   'tests/runtime/aw-13-local-target.test.ts':
