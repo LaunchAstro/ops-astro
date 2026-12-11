@@ -203,7 +203,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Chat reply threads'
       'update public.records set deleted_at=now(), deleted_by_actor_id=$3, trash_batch_id=$4 where business_id=$1 and id=$2',
       [world.alpha, parentId, g.chat.tess.actorId, randomUUID()],
     );
-    expect((await inbox()).find((one) => one.id === entry?.id)?.access).toBe('withheld');
+    expect((await inbox()).find((one) => one.id === entry?.id)).toBeUndefined();
     expect((await g.as(world.ada, 'inbox.seen', { itemId: entry?.id })).body['refused']).toBe(true);
   });
   it('access revoked during a conversation lock wait refuses a reply', async () => {
