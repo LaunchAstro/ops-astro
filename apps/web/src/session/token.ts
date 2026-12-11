@@ -53,6 +53,8 @@ export const layoutKey = (businessKey: string): string => `ops-astro.layout.${bu
 /** Brand voice answers typed in this tab and not yet saved, per client, for one business. */
 export const voiceDraftKey = (businessKey: string): string =>
   `ops-astro.voice-drafts.${businessKey}`;
+export const referenceDraftKey = (businessKey: string): string =>
+  `ops-astro.reference-drafts.${businessKey}`;
 
 /**
  * How many times a session has ended or its owner departed in this tab.
@@ -100,7 +102,7 @@ const businessesIn = (value: unknown[]): string[] =>
 
 /** What the tab keeps for one business: its confirmed settings, dock, layout and answer drafts. */
 function forgetBusiness(storage: StorageLike | null, businessKey: string): void {
-  for (const key of [settingsCacheKey, dockKey, layoutKey, voiceDraftKey]) {
+  for (const key of [settingsCacheKey, dockKey, layoutKey, voiceDraftKey, referenceDraftKey]) {
     jsonSlot(storage, key(businessKey), isRecord).remove();
   }
 }

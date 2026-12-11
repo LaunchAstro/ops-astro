@@ -194,6 +194,7 @@ const BUILT_PAGES = [
   'agency:review-workspace',
   'portal:brand-voice',
   'portal:brand-voice-roadmap',
+  'portal:brand-voice-references',
   'agency:settings',
   'agency:access',
   'agency:telemetry',

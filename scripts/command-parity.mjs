@@ -49,6 +49,12 @@ const TRANSPORTS = new Map([
   ['main.tsx', ["window.fetch('/api/sign-in')", 'window.fetch.bind(window)']],
   // wraps that fetch for the sign-in address only, adding the public key: a session, not a record
   ['session/provider-key.ts', ['fetcher: typeof fetch', '): typeof fetch {', 'as typeof fetch']],
+  // References PUT bytes to a URL authorised by upload_parts; commands still own the lifecycle.
+  ['screens/brand-voice/references/UploadPanel.tsx', ['fetch: globalThis.fetch,']],
+  [
+    'screens/brand-voice/references/upload.ts',
+    ['readonly fetch: typeof globalThis.fetch;', 'options.fetch(url.href, {'],
+  ],
   // accepts an invitation, signed out, on its one-time link: the token is the authority, no command
   [
     'screens/Enrol.tsx',
@@ -230,6 +236,8 @@ const OPERANDS = {
   'finance.agent_costs': { from: '2026-01-01T00:00:00Z', to: '2026-02-01T00:00:00Z' },
   // Asked at the client's party scope inside `serve`, once the id parses.
   'questionnaire.get': { clientId: '00000000-0000-4000-8000-000000000000' },
+  'reference.list': { clientId: '00000000-0000-4000-8000-000000000000' },
+  'reference.sign_read': { referenceId: '00000000-0000-4000-8000-000000000000' },
   // Asked as `access:share` at the client's party scope inside `serve`, once the id parses.
   'client_login.get': { clientId: '00000000-0000-4000-8000-000000000000' },
 };
