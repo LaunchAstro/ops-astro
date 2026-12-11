@@ -13,7 +13,10 @@ or administration rights. It checks the membership rows directly, including
 when a connection identity is a superuser. An installed identity whose grant
 fails stops the migration. Plain Postgres may have neither platform identity.
 The actual hosted Realtime connection identity must be verified before enabling
-live updates there.
+live updates there. The final catalogue check includes PUBLIC grants and
+refuses extra relation or routine access, schema usage outside its profile,
+and ownership. An installation exposing additional Realtime helpers must
+correct those grants before enabling this role.
 
 Moving the policy ends old live tokens' receive access. The new API mints the
 new role, and old tokens expire within five minutes. The page's existing

@@ -86,3 +86,51 @@ begin
   end if;
 end;
 $$;
+
+-- PUBLIC grants and ownership count too. This runs even without Realtime,
+-- and refuses an existing receiver whose capabilities exceed this contract.
+do $$
+declare
+  receiver oid := 'ops_astro_live_receiver'::regrole;
+  messages oid := to_regclass('realtime.messages');
+  schemas text[] := array['public', 'storage', 'ops', 'realtime'];
+begin
+  if exists (
+    select 1 from pg_shdepend
+     where refclassid = 'pg_authid'::regclass and refobjid = receiver and deptype = 'o'
+       and (dbid = 0 or dbid = (select oid from pg_database where datname = current_database()))
+  ) then
+    raise exception 'ops_astro_live_receiver owns an object outside its receive-only profile';
+  end if;
+
+  if exists (
+    select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace
+     where n.nspname = any(schemas) and c.relkind in ('r','p','v','m','f')
+       and (
+         (c.oid is distinct from messages and (
+           has_table_privilege(receiver, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+           or has_any_column_privilege(receiver, c.oid, 'SELECT,INSERT,UPDATE,REFERENCES')))
+         or (c.oid = messages and (
+           has_table_privilege(receiver, c.oid, 'INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+           or has_any_column_privilege(receiver, c.oid, 'INSERT,UPDATE,REFERENCES')))
+       )
+  ) then
+    raise exception 'ops_astro_live_receiver has relation access outside its receive-only profile';
+  end if;
+
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = any(schemas)
+       and p.oid is distinct from to_regprocedure('public.ops_live_may_receive(text)')
+       and p.oid is distinct from to_regprocedure('realtime.topic()')
+       and has_function_privilege(receiver, p.oid, 'EXECUTE')
+  ) then
+    raise exception 'ops_astro_live_receiver has routine access outside its receive-only profile';
+  end if;
+
+  if exists (select 1 from pg_namespace
+      where nspname in ('ops', 'storage') and has_schema_privilege(receiver, oid, 'USAGE')) then
+    raise exception 'ops_astro_live_receiver has schema usage outside its receive-only profile';
+  end if;
+end;
+$$;
