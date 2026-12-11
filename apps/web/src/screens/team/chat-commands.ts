@@ -105,7 +105,7 @@ export function useChatCommands(
       const pending = client
         .mutate(name, body, { ...options, operationId: attempt.operationId })
         .then((answer) => {
-          const result = answerOf(attempt, answer);
+          const result = answerOf(name, attempt, answer);
           delete attempt.pending;
           if (!attempt.unanswered && attempts.get(key) === attempt) attempts.delete(key);
           if (delivery.current !== current || !current.active) return result;
@@ -139,10 +139,16 @@ function useDelivery(client: OperationsClient, grantKey: string) {
   return delivery;
 }
 
-/** A refusal on retry can withhold a committed success rather than settle it. */
-function answerOf(attempt: Attempt, answer: Awaited<ReturnType<ChatRun>>) {
+/** Access refusals can withhold a committed success; an invalid message body cannot have sent. */
+function answerOf(name: ChatCommand, attempt: Attempt, answer: Awaited<ReturnType<ChatRun>>) {
+  const invalidMessage =
+    (name === 'chat.send_direct' || name === 'chat.send_group') &&
+    isRefusal(answer) &&
+    answer.code === 'FIELD_VALUE_INVALID' &&
+    answer.names.length === 1 &&
+    answer.names[0] === 'body';
   const result =
-    attempt.unanswered && isRefusal(answer)
+    attempt.unanswered && isRefusal(answer) && !invalidMessage
       ? { unavailable: true as const, because: describeFailure(answer) ?? '' }
       : answer;
   attempt.unanswered = isUnavailable(result);
