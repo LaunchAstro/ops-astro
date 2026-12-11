@@ -67,19 +67,21 @@ describe('Clients panel registers and draws its tab in rank', () => {
 });
 
 describe('Clients panel reached from the rail and Back to Clients', () => {
-  it("the rail's Clients item lands on the book, not the placeholder", async () => {
+  it("the rail's Clients item lands on the board", async () => {
     const { view } = await open('/tasks/');
     live.push(view);
     await follow(view, '.rail__item[href="/clients/"]');
-    expect(view.find('.content .clbook [data-client-add]')).not.toBeNull();
+    expect(view.find('.content [data-client-board]')).not.toBeNull();
+    expect(view.find('.content .clbook')).toBeNull();
     expect(view.find('[data-outcome="placeholder"]')).toBeNull();
   });
 
-  it("Back to Clients from a client's workspace lands on the book", async () => {
+  it("Back to Clients from a client's workspace lands on the board", async () => {
     const { view } = await open('/clients/acme-dental/');
     live.push(view);
     await follow(view, '.rail .rail__back');
-    expect(view.find('.content .clbook [data-client-add]')).not.toBeNull();
+    expect(view.find('.content [data-client-board]')).not.toBeNull();
+    expect(view.find('.content .clbook')).toBeNull();
   });
 });
 
