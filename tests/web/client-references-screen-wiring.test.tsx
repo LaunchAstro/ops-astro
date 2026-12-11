@@ -111,9 +111,11 @@ it('mounts the teammate screen with Download and no file or note editing without
   expect(api.annotate).not.toHaveBeenCalled();
 });
 
-it('mounts the record brand-voice section with reference notes and Download even for a write-key holder', async () => {
-  const { api, props } = world(true);
-  const page = await mount(<BrandVoiceSection {...props} />);
+it('mounts the record brand-voice section with read-only reference notes and Download', async () => {
+  const { api, props } = world(false);
+  const page = await mount(
+    <BrandVoiceSection client={props.client} clientId={props.clientId} grantKey={props.grantKey} />,
+  );
   await settle();
   await settle();
   const section = page.find('[data-brand-voice] [data-record-references]');

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The mounted References UI uploads signed parts, saves notes and reloads two files before confirmed removal through the real API and a fresh database, with only object storage and scanning substituted."
+}
