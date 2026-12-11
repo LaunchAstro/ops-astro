@@ -2,6 +2,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { PUBLIC_PREFIX, INSTALLATION_LEGAL_PREFIX } from '../../packages/core-wire/src/index.ts';
 import { createTokenWorld, handlerOf, opened, HOST, type TokenWorld } from './live-token-world.ts';
 
 let world: TokenWorld;
@@ -14,7 +15,7 @@ const post = async (path: string) =>
       body: JSON.stringify({ topics: ['board', 'docs'] }),
     }),
   );
-const route = '/api/public/alpha/legal/privacy-policy/live/realtime';
+const route = `${PUBLIC_PREFIX}alpha/legal/privacy-policy/live/realtime`;
 
 async function publication(document: string, published: boolean): Promise<void> {
   const body = 'Example published legal words';
@@ -81,7 +82,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('public legal live a
   });
 
   it('the installation address follows only its operator pointer, with no fallback to another publication', async () => {
-    const installation = '/api/public/legal/privacy-policy/live/realtime';
+    const installation = `${INSTALLATION_LEGAL_PREFIX}privacy-policy/live/realtime`;
     const pointer = async (business: string | null) =>
       await world.fixture.db.admin.execute('update ops.installation set operator_business_id=$1', [
         business,
