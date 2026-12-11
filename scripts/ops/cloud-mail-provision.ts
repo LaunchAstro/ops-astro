@@ -11,8 +11,11 @@ async function mailLogin(query: AdminConnection['execute'], password: string): P
     const [flags] = await query<{ safe: boolean }>(
       "select rolcanlogin and rolinherit as safe from pg_roles where rolname = 'ops_astro_mail_login'",
     );
-    const members = await query(`select 1 from pg_auth_members m join pg_roles r on r.oid = m.roleid
-      where r.rolname = 'ops_astro_mail_login'`);
+    // PostgreSQL gives a non-superuser creator administrative membership without runtime access.
+    const members = await query(`select 1 from pg_auth_members m
+      join pg_roles r on r.oid = m.roleid join pg_roles member on member.oid = m.member
+      where r.rolname = 'ops_astro_mail_login' and not
+        (member.rolname = current_user and m.admin_option and not m.inherit_option and not m.set_option)`);
     if (
       flags?.safe !== true ||
       role.powers ||
