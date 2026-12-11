@@ -1200,7 +1200,7 @@ server still checks the business and `docs:read` on every `docs.page` request.
 
 ## Team chat page
 
-The agency rail lists existing invite-only channels and direct conversations under Chat.
+The agency rail lists joined open channels, invite-only groups and direct conversations under Chat.
 `/chat?conversation=<id>` opens a conversation, and a message hash scrolls to and marks that message.
 The rail shares one `chat.conversations` read with the page. It does not read message histories.
 The Team panel keeps its existing layout and commands.
@@ -1209,6 +1209,11 @@ The page groups messages by author within five minutes and separates days and un
 Its plain-text composer binds picked people to their ids and carries those ids through the existing
 outbox, including retries after a reload. Task references use `#T-48` syntax. A readable task draws
 as a chip and opens the existing editable task panel. A missing or refused task remains plain text.
-Copy link and Make a task are the two message actions. The channel dialog uses the existing
-invite-only group command and requires a name and two teammates. Open channels and descriptions
-remain the second part of the chat work.
+Copy link and Make a task are the two message actions. The channel dialog offers Everyone on the team or Invited people only. An open channel needs
+a name and permits no invitees; an invite-only group requires two teammates. Browse channels
+opens `/chat?browse=channels`, searches names and descriptions, and joins or opens a channel.
+Joining never reveals messages from before that join. Conversation introductions show the
+description, creator and date; creators and managers can edit the description. Description
+saves send only that field, preserving concurrent name changes. Pending dialog writes disable
+submission, retain operation ids for unanswered retries, and retire responses after a reader
+change.

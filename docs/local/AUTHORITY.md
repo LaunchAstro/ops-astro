@@ -631,6 +631,20 @@ client projection refuses a `direct` comment, as it refuses an internal note.
 `tests/api/c71-d-direct-messages.test.ts`, `tests/api/c71-d-isolation.test.ts` and
 `tests/api/c71-c-chat-messages-after-revocation.test.ts` hold it.
 
+### Open channels
+
+Open channels reuse group membership and message access. `chat.channels` exposes only live
+channel names, descriptions, member counts and the caller's joined state to staff with
+`chat:comment` in the same business. Its query rechecks standing. It exposes no message or
+member identifier. Clients and agents cannot discover or join channels.
+
+`chat.join` adds only the session person, after the conversation lock and a fresh authority
+check. A current member's join is unchanged. Rejoining after leaving replaces the prior
+window, so earlier messages stay unreadable. `chat.rename_group` changes only the supplied
+name or description under the existing creator/manager rule. Channel creation and rename
+serialise normalised names per business; private group names do not participate.
+`tests/api/chat-open-channels.test.ts` proves the boundaries and name races.
+
 ### Group conversations (C71-G)
 
 A group conversation is a `team_conversation` record of kind `group`, with its
