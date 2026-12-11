@@ -49,7 +49,7 @@ function declarations(css: string, selector: string): string {
   return [...css.matchAll(pattern)].map((match) => match[1]).join(';');
 }
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const REGISTRY: PanelRegistry = {
   todos: { label: 'Projects', ariaLabel: 'Projects', route: 'agency:projects-board' },
 };

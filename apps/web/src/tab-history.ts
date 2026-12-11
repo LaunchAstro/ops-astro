@@ -19,20 +19,32 @@ const positionOf = (state: unknown): number | null => {
   return typeof at === 'number' && Number.isInteger(at) && at >= 0 ? at : null;
 };
 
+const ownerOf = (state: unknown): string | null => {
+  const owner = (state as { readonly owner?: unknown } | null)?.owner;
+  return typeof owner === 'string' ? owner : null;
+};
+
+/** Per-screen query and fragment choices never carry across a change of reader. */
+const bareAddress = (address: string): string => address.split(/[?#]/u)[0] ?? address;
+const withoutHash = (address: string): string => address.split('#')[0] ?? address;
+
 export class TabHistory {
   #at: number;
   #top: number;
   readonly #window: HistoryWindow;
+  #owner: string | null;
+  #address = '';
 
-  constructor(window: HistoryWindow) {
+  constructor(window: HistoryWindow, owner?: string) {
     this.#window = window;
+    this.#owner = owner ?? null;
     const held = positionOf(window.history.state);
     this.#at = held ?? 0;
     // An entry with no position is a new one a document navigation made, the
     // tab's newest: nothing is ahead of it, whatever an earlier page kept.
     this.#top = held === null ? this.#at : Math.max(this.#at, this.#readTop() ?? this.#at);
     if (held !== null) return;
-    window.history.replaceState({ at: this.#at }, '');
+    window.history.replaceState(this.#state(), '');
     this.#writeTop();
   }
 
@@ -45,16 +57,47 @@ export class TabHistory {
   }
 
   /** A new page: pushed after this one, and every page ahead is gone. */
-  push(address: string): void {
+  push(address: string, owner?: string): void {
+    const next = this.#destination(address, owner);
     this.#at += 1;
     this.#top = this.#at;
-    this.#window.history.pushState({ at: this.#at }, '', address);
+    this.#window.history.pushState(this.#state(), '', next);
     this.#writeTop();
   }
 
   /** The same page under its corrected address: no new entry. */
-  replace(address: string): void {
-    this.#window.history.replaceState({ at: this.#at }, '', address);
+  replace(address: string, owner?: string): void {
+    const next = this.#destination(address, owner);
+    this.#window.history.replaceState(this.#state(), '', next);
+  }
+
+  /**
+   * Read before drawing an arrival. Untagged initial links belong to the current reader;
+   * untagged history steps do not. A fresh fragment on the same selected page keeps it.
+   */
+  arrive(address: string, owner: string, initial = false): string {
+    const tag = ownerOf(this.#window.history.state);
+    const fragment =
+      this.#owner === owner &&
+      address !== this.#address &&
+      withoutHash(address) === withoutHash(this.#address);
+    const admitted = tag === owner || (tag === null && (initial || fragment));
+    const next = admitted ? address : bareAddress(address);
+    this.#owner = owner;
+    this.#address = next;
+    if (tag !== owner || next !== address) this.replace(next, owner);
+    return next;
+  }
+
+  #destination(address: string, owner: string | undefined): string {
+    const changed = owner !== undefined && this.#owner !== null && this.#owner !== owner;
+    if (owner !== undefined) this.#owner = owner;
+    this.#address = changed ? bareAddress(address) : address;
+    return this.#address;
+  }
+
+  #state(): { readonly at: number; readonly owner?: string } {
+    return this.#owner === null ? { at: this.#at } : { at: this.#at, owner: this.#owner };
   }
 
   /** The browser moved within the tab's history; `state` is the entry it landed on. */

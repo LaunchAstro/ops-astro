@@ -486,6 +486,12 @@ else
   fail "exact historical literal decisions retain refusal boundaries" "synthetic literal controls failed"
 fi
 
+if python3 "$REPO_ROOT/tests/gate/sweep-timeout-cases.py" "$GATE_DIR"; then
+  pass "blocked Git reads stop the sweep without passing unscanned history"
+else
+  fail "blocked Git reads stop the sweep without passing unscanned history" "synthetic timeout controls failed"
+fi
+
 echo
 echo "gate cases: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]

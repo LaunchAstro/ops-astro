@@ -20,11 +20,15 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { readMigrations } from '../../packages/core-records/src/tenancy/migrate.ts';
+import { privatePostgres, type PrivatePostgres } from '../support/private-postgres.ts';
+import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
+import { expectFixtureCluster } from '../support/expect-fixture-cluster.ts';
 
-const serverUrl = databaseUrlFromEnvironment();
+let serverUrl = databaseUrlFromEnvironment();
+let cluster: PrivatePostgres | undefined;
 
 if (serverUrl === undefined) {
   console.warn(
@@ -82,24 +86,49 @@ function drill(from: string, migrationsDirectory?: string, json = true, base?: s
     env: { ...process.env, DATABASE_ADMIN_URL: serverUrl },
   });
   const last = run.stdout.trim().split('\n').at(-1) ?? '';
+  const result = json && last.startsWith('{') ? (JSON.parse(last) as DrillResult) : undefined;
+  if (json) {
+    expect(
+      result,
+      `upgrade drill returned no result: status=${String(run.status)} signal=${String(run.signal)}\n` +
+        `stdout:\n${run.stdout}\nstderr:\n${run.stderr}`,
+    ).toBeDefined();
+  }
   return {
     status: run.status,
     output: run.stdout + run.stderr,
-    result: json && last.startsWith('{') ? (JSON.parse(last) as DrillResult) : undefined,
+    result,
   };
 }
 
 afterAll(() => {
   for (const directory of scratch) rmSync(directory, { recursive: true, force: true });
+  cluster?.close();
 });
 
 describe.skipIf(serverUrl === undefined)('S0-3 upgrade drill', () => {
+  beforeAll(async () => {
+    cluster = await privatePostgres(serverUrl!);
+    serverUrl = cluster.url;
+  });
+  it('uses a separate cluster in parallel and the measured parent in conformance', async () => {
+    const fixture = connectAsAdmin(serverUrl!);
+    try {
+      await expectFixtureCluster(fixture);
+    } finally {
+      await fixture.close();
+    }
+  });
   upgradeDrillCases1();
   upgradeDrillCases2();
   upgradeDrillCases3();
 });
 
 function upgradeDrillCases1() {
+  it('reports the subprocess status and both output streams when no JSON result returns', () => {
+    expect(() => drill('0999')).toThrow(/status=2[\s\S]*stdout:[\s\S]*stderr:[\s\S]*no migration/u);
+  }, 60_000);
+
   it('upgrades a database seeded at 0023 to the head with every row unchanged', () => {
     const { status, result } = drill('0023');
     expect(result?.differences).toStrictEqual([]);
@@ -181,7 +210,7 @@ function upgradeDrillCases2() {
          raise exception '%', leaked;
        end $sol$`,
     );
-    const { status, output } = drill('0023', planted);
+    const { status, output } = drill('0023', planted, false);
     expect(status).toBe(1);
     expect(output).not.toContain('sol-canary-record-4');
   }, 180_000);

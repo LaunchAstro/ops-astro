@@ -21,7 +21,7 @@ afterEach(() => {
 });
 const KEY = 'Proj-Verity-Pacing';
 const CREATED_ID = '99999999-9999-4999-8999-999999999999';
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { token: 'tok', portal: null, businessKey: 'alpha', email: 'mia@alpha.local' };
 const TASK = '.dpanel[data-panel-id="task"]';
 const TAB = '.dock__tab[data-panel="task"]';
 const DOOR = '#perspective-panel-team [data-panel-door="log"]';
@@ -103,7 +103,7 @@ describe('MP-4-13 the dock’s New task is on every page', () => {
     expect((view.find('#panel-draft-due') as HTMLInputElement | null)?.value).toBe('');
   });
 });
-const ADA = { businessKey: 'alpha', email: 'ada@example.test' } satisfies Session;
+const ADA = { portal: null, businessKey: 'alpha', email: 'ada@example.test' } satisfies Session;
 const ADA_OPEN = 'ops-astro.task-open.alpha:ada@example.test';
 const OPEN_CANARY = 'client-A-open-task-canary';
 const CANARY_ID = '55555555-5555-4555-8555-555555555555';
@@ -133,8 +133,14 @@ function openTaskApi() {
 }
 describe('R07 open-task reload isolation through the App', () => {
   it.each([
-    { crossing: 'another person', session: { businessKey: 'alpha', email: 'bea@example.test' } },
-    { crossing: 'another business', session: { businessKey: 'bravo', email: ADA.email } },
+    {
+      crossing: 'another person',
+      session: { portal: null, businessKey: 'alpha', email: 'bea@example.test' },
+    },
+    {
+      crossing: 'another business',
+      session: { portal: null, businessKey: 'bravo', email: ADA.email },
+    },
   ])('$crossing never reads or retains Ada’s saved open-task pointer', async ({ session }) => {
     const storage = store();
     const api = openTaskApi();

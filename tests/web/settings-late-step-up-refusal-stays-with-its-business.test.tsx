@@ -94,8 +94,8 @@ function business(businessKey: string, value: number, revision: number) {
 
 it('a late Alpha step-up refusal opens no prompt and sends nothing to Bravo', async () => {
   window.sessionStorage.clear();
-  const ALPHA: Session = { businessKey: 'alpha', email: 'ada@example.test' };
-  const BRAVO: Session = { businessKey: 'bravo', email: 'ada@example.test' };
+  const ALPHA: Session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
+  const BRAVO: Session = { portal: null, businessKey: 'bravo', email: 'ada@example.test' };
   const alpha = business('alpha', 500, 7);
   const bravo = business('bravo', 900, 7);
   const alphaClient = alpha.client();

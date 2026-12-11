@@ -12,17 +12,18 @@ import {
   isLaunchDelegation,
   resolveDelegation,
 } from '../../../core-records/src/index.ts';
-import type { TenantQuery, AgentSession, Delegation } from '../../../core-records/src/index.ts';
-import { readQueue } from '../reads/queue.ts';
+import type { TenantQuery, Delegation } from '../../../core-records/src/index.ts';
 import { READ_CATALOGUE } from '../reads/catalogue.ts';
 import { READ_BODY_FIXES, ReadIntegrityFault } from '../reads/dispatch.ts';
 import { DecisionIntegrityError } from '../reads/verified-decisions.ts';
 import { readTaskDetail } from '../reads/tasks.ts';
 import { historyEventOperand } from '../reads/task-history.ts';
 import { blockersFor, isRefusal, parsePaging, taskAt } from '../reads/detail.ts';
-import { businessKeyOf, type AgentCapabilities } from '../reads/capabilities.ts';
-import type { Capability, CommandName } from '../../../core-wire/src/index.ts';
+import type { CommandName } from '../../../core-wire/src/index.ts';
 import { readTaskSpine } from './context.ts';
+import { serveDelegated } from './agent-last-check.ts';
+import { serveQueue, serveCapabilities } from './agent-projections.ts';
+export { capabilitiesOf } from './agent-projections.ts';
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import { CORRECTION_REQUEST } from './live-correction-agent.ts';
 import { RUN_END } from './run-end-agent.ts';
@@ -55,7 +56,7 @@ import { setScores } from './tasks-scores.ts';
 import { setAdHoc } from './tasks-adhoc.ts';
 import { setCategory } from './tasks-category.ts';
 import { assignTaskAsAgent, updateTaskAsAgent } from './tasks-write.ts';
-import { refused, type HandlerOutcome, type Refused } from './outcome.ts';
+import { refused, type HandlerOutcome, type JudgedLast, type Refused } from './outcome.ts';
 import {
   claimedSystemFields,
   expectedRevisionOf,
@@ -128,7 +129,7 @@ interface AgentOperationRow<O extends object> {
 export type TypedOperation<O extends object> =
   | (AgentOperationRow<O> & {
       readonly authority: 'beforePickup';
-      readonly serve: (tx: TenantQuery, call: AgentCall, operands: O) => Promise<HandlerOutcome>;
+      readonly serve: (tx: TenantQuery, call: AgentCall, operands: O) => Promise<JudgedLast>;
     })
   | (AgentOperationRow<O> & {
       readonly authority: 'purpose';
@@ -137,7 +138,7 @@ export type TypedOperation<O extends object> =
         call: AgentCall,
         operands: O,
         delegation: Delegation,
-      ) => Promise<HandlerOutcome>;
+      ) => Promise<JudgedLast>;
     })
   | (AgentOperationRow<O> & {
       readonly authority: 'record';
@@ -158,7 +159,7 @@ export type TypedOperation<O extends object> =
         operands: O,
         delegation: Delegation,
         taskId: string | undefined,
-      ) => Promise<HandlerOutcome>;
+      ) => Promise<JudgedLast>;
     })
   | (AgentOperationRow<O> & { readonly authority: 'decision' })
   | (AgentOperationRow<O> & {
@@ -168,7 +169,7 @@ export type TypedOperation<O extends object> =
         call: AgentCall,
         operands: O,
         credential: string,
-      ) => Promise<HandlerOutcome>;
+      ) => Promise<JudgedLast>;
     })
   | (AgentOperationRow<O> & { readonly authority: 'business' });
 
@@ -236,45 +237,6 @@ export async function parseOperands<O extends object>(
     return refused(refuseCommand('COMMAND_BODY_INVALID', irrelevant, READ_BODY_FIXES));
   }
   return operation.operands(request);
-}
-
-/**
- * What an agent may do under the delegation its credential resolved to, right
- * now. `authorise` has resolved it and checked its purpose is still reached.
- *
- * The pairs are the intersection root ruling 5 names: each collection and
- * action the delegation's purpose carries, kept only while the delegating
- * person's effective grants still cover it on the purpose record
- * (`checkDelegatedAuthority`, the same check a call makes). So a person who
- * keeps `read` and loses `write` to expiry leaves an agent told `read` and
- * not `write`, with no lifecycle write needed to say so. The pre-pickup pair
- * (`BEFORE_PICKUP`) is not a grant and is not in this list: it is what an
- * agent login reaches holding nothing, and it is refused this read.
- */
-export async function capabilitiesOf(
-  tx: TenantQuery,
-  session: AgentSession,
-  held: Delegation,
-): Promise<AgentCapabilities> {
-  const grants: Capability[] = [];
-  for (const collection of held.collections) {
-    for (const action of held.actions) {
-      // Sequential: one transaction, one connection.
-      // oxlint-disable-next-line no-await-in-loop
-      const reach = await checkDelegatedAuthority(tx, held, {
-        collection,
-        action,
-        scope: held.purposeScope,
-      });
-      if (reach.ok) grants.push({ collection, action });
-    }
-  }
-  return {
-    agentActorId: session.actorId,
-    businessKey: await businessKeyOf(tx),
-    purposeScope: held.purposeScope,
-    grants,
-  };
 }
 
 /** The person entry's answer for a task that is not there (`refuseNotFound`), word for word. */
@@ -536,7 +498,9 @@ export function modelCallRow(
     operands: modelCallOperands,
     // The lease's task was checked under the delegation; the broker checks
     // the lease, the delegation and the reservation again under their locks.
-    serve: async (tx, call, operands, delegation) => await serve(tx, call, operands, delegation),
+    serve: serveDelegated(
+      async (tx, call, operands, delegation) => await serve(tx, call, operands, delegation),
+    ),
   });
 }
 
@@ -557,11 +521,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       replay: 'serveAgain',
       identifiers: READ_CATALOGUE['task.queue'].identifiers,
       operands: NONE,
-      serve: async (tx, { session }) => ({
-        recordId: null,
-        revision: null,
-        detail: { queue: await readQueue(tx, session.actorId) },
-      }),
+      serve: serveQueue,
     }),
   ],
   [
@@ -583,24 +543,26 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       replay: 'settledHandback',
       operands: handbackOperands,
       onRefused: retainLateHandback,
-      serve: async (tx, { session, request }, operands) =>
-        await handbackLease(
-          tx,
-          {
-            leaseId: operands.leaseId,
-            fence: operands.fence,
-            outcome: operands.outcome,
-            ...(operands.actualMinor === undefined ? {} : { actualMinor: operands.actualMinor }),
-            ...(operands.report === undefined ? {} : { report: operands.report }),
-            // The successor, untouched and unread. Whether the body is a shape
-            // at all is `handbackLease`'s question, and a key checked here would
-            // be a key checked twice; a key dropped here would be the silence
-            // D06 refuses. What this entry point contributes is the half the
-            // body may not carry: the agent actor below, never `proposedByActorId`.
-            ...('successor' in request ? { successor: request['successor'] } : {}),
-          },
-          session.actorId,
-        ),
+      serve: serveDelegated(
+        async (tx, { session, request }, operands) =>
+          await handbackLease(
+            tx,
+            {
+              leaseId: operands.leaseId,
+              fence: operands.fence,
+              outcome: operands.outcome,
+              ...(operands.actualMinor === undefined ? {} : { actualMinor: operands.actualMinor }),
+              ...(operands.report === undefined ? {} : { report: operands.report }),
+              // The successor, untouched and unread. Whether the body is a shape
+              // at all is `handbackLease`'s question, and a key checked here would
+              // be a key checked twice; a key dropped here would be the silence
+              // D06 refuses. What this entry point contributes is the half the
+              // body may not carry: the agent actor below, never `proposedByActorId`.
+              ...('successor' in request ? { successor: request['successor'] } : {}),
+            },
+            session.actorId,
+          ),
+      ),
     }),
   ],
   [
@@ -610,7 +572,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'lease',
       replay: 'reauthorise',
       operands: leaseSecondsOperand(MAXIMUM_RENEWAL_SECONDS),
-      serve: serveHeartbeat,
+      serve: serveDelegated(serveHeartbeat),
     }),
   ],
   [
@@ -621,16 +583,18 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       replay: 'reauthorise',
       operands: NONE,
       // The delegation `authorise` resolved; the runtime locks it and rechecks it.
-      serve: async (tx, { session, request, declaration }, _operands, delegation) =>
-        await dispatchLease(
-          tx,
-          { leaseId: request['leaseId'], fence: request['fence'] },
-          {
-            actorId: session.actorId,
-            delegationId: delegation.id,
-            collection: declaration.collection,
-          },
-        ),
+      serve: serveDelegated(
+        async (tx, { session, request, declaration }, _operands, delegation) =>
+          await dispatchLease(
+            tx,
+            { leaseId: request['leaseId'], fence: request['fence'] },
+            {
+              actorId: session.actorId,
+              delegationId: delegation.id,
+              collection: declaration.collection,
+            },
+          ),
+      ),
     }),
   ],
   [
@@ -640,23 +604,25 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'lease',
       replay: 'reauthorise',
       operands: NONE,
-      serve: async (tx, { session, request, declaration }, _operands, delegation) =>
-        await observeLease(
-          tx,
-          {
-            leaseId: request['leaseId'],
-            fence: request['fence'],
-            attemptId: request['attemptId'],
-            usage: request['usage'],
-            outcome: request['outcome'],
-            receiptLink: request['receiptLink'],
-          },
-          {
-            actorId: session.actorId,
-            delegationId: delegation.id,
-            collection: declaration.collection,
-          },
-        ),
+      serve: serveDelegated(
+        async (tx, { session, request, declaration }, _operands, delegation) =>
+          await observeLease(
+            tx,
+            {
+              leaseId: request['leaseId'],
+              fence: request['fence'],
+              attemptId: request['attemptId'],
+              usage: request['usage'],
+              outcome: request['outcome'],
+              receiptLink: request['receiptLink'],
+            },
+            {
+              actorId: session.actorId,
+              delegationId: delegation.id,
+              collection: declaration.collection,
+            },
+          ),
+      ),
     }),
   ],
   [
@@ -666,19 +632,21 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'lease',
       replay: 'reauthorise',
       operands: NONE,
-      serve: async (tx, { session, request }, _operands, delegation) =>
-        await checkLease(
-          tx,
-          {
-            leaseId: request['leaseId'],
-            fence: request['fence'],
-            name: request['name'],
-            outcome: request['outcome'],
-            note: request['note'],
-          },
-          agentClaimant(session.actorId),
-          delegation.id,
-        ),
+      serve: serveDelegated(
+        async (tx, { session, request }, _operands, delegation) =>
+          await checkLease(
+            tx,
+            {
+              leaseId: request['leaseId'],
+              fence: request['fence'],
+              name: request['name'],
+              outcome: request['outcome'],
+              note: request['note'],
+            },
+            agentClaimant(session.actorId),
+            delegation.id,
+          ),
+      ),
     }),
   ],
   [
@@ -701,7 +669,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
         const lookup = historyEventOperand(body, paging.detail);
         return typeof lookup === 'object' ? refused(lookup) : id;
       },
-      serve: async (tx, call, _operands, _delegation, taskId) => {
+      serve: serveDelegated(async (tx, call, _operands, _delegation, taskId) => {
         if (taskId === undefined) return NOT_FOUND();
         const spine = await readTaskSpine(tx);
         const body = call.request as unknown as Readonly<Record<string, unknown>>;
@@ -743,7 +711,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
         // Its delegation reaches this task alone, so every blocker is withheld by count.
         const view = taskAt(level, task, await blockersFor(tx, [], task.id));
         return { recordId: task.id, revision: task.revision, detail: { detail: level, view } };
-      },
+      }),
     }),
   ],
   [
@@ -755,7 +723,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       // The person command path answers a non-string record id as a missing
       // record (`prepare.ts`, `lockTask`), so this one does too.
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: serveComment,
+      serve: serveDelegated(serveComment),
     }),
   ],
   [
@@ -765,7 +733,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'record',
       replay: 'reauthorise',
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: servePropose,
+      serve: serveDelegated(servePropose),
     }),
   ],
   [
@@ -776,7 +744,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'record',
       replay: 'reauthorise',
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: async (tx, { session, request }, _operands, delegation, taskId) => {
+      serve: serveDelegated(async (tx, { session, request }, _operands, delegation, taskId) => {
         if (taskId === undefined) return NOT_FOUND();
         const spine = await readTaskSpine(tx);
         return await writeStepResult(
@@ -791,7 +759,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
           },
           { recordId: taskId, outcome: request['outcome'], result: request['result'] },
         );
-      },
+      }),
     }),
   ],
   [
@@ -801,15 +769,17 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'record',
       replay: 'reauthorise',
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: serveCommentChange(
-        async (tx, on, request) =>
-          await editTaskComment(
-            tx,
-            on,
-            request['commentId'],
-            request['body'],
-            request['expectedEditedAt'],
-          ),
+      serve: serveDelegated(
+        serveCommentChange(
+          async (tx, on, request) =>
+            await editTaskComment(
+              tx,
+              on,
+              request['commentId'],
+              request['body'],
+              request['expectedEditedAt'],
+            ),
+        ),
       ),
     }),
   ],
@@ -820,8 +790,10 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'record',
       replay: 'reauthorise',
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: serveCommentChange(
-        async (tx, on, request) => await deleteTaskComment(tx, on, request['commentId']),
+      serve: serveDelegated(
+        serveCommentChange(
+          async (tx, on, request) => await deleteTaskComment(tx, on, request['commentId']),
+        ),
       ),
     }),
   ],
@@ -832,7 +804,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'record',
       replay: 'reauthorise',
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: serveOwnedWrite(updateTaskAsAgent, '{ agent_brief }'),
+      serve: serveDelegated(serveOwnedWrite(updateTaskAsAgent, '{ agent_brief }')),
     }),
   ],
   [
@@ -842,7 +814,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'record',
       replay: 'reauthorise',
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: serveOwnedWrite(assignTaskAsAgent, '{ assignee }'),
+      serve: serveDelegated(serveOwnedWrite(assignTaskAsAgent, '{ assignee }')),
     }),
   ],
   [
@@ -852,7 +824,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'record',
       replay: 'reauthorise',
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: serveOwnedWrite(setScores, '{ impact }'),
+      serve: serveDelegated(serveOwnedWrite(setScores, '{ impact }')),
     }),
   ],
   [
@@ -862,7 +834,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'record',
       replay: 'reauthorise',
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: serveOwnedWrite(setAdHoc, '{ ad_hoc }'),
+      serve: serveDelegated(serveOwnedWrite(setAdHoc, '{ ad_hoc }')),
     }),
   ],
   [
@@ -872,7 +844,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       subjectTask: 'record',
       replay: 'reauthorise',
       operands: recordIdOperand(() => refuseNotFound()),
-      serve: serveOwnedWrite(setCategory, '{ category }'),
+      serve: serveDelegated(serveOwnedWrite(setCategory, '{ category }')),
     }),
   ],
   [
@@ -912,43 +884,45 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       operands: recordIdOperand(() => refuseNotFound()),
       // The task checked under the delegation (`run:write`, which the mint
       // grants only where the person holds it); the agent is the recorded actor.
-      serve: async (
-        tx,
-        { session, request, declaration, credential },
-        _operands,
-        _delegation,
-        taskId,
-      ) => {
-        if (credential === undefined)
-          throw new Error('agent run state: served without a credential');
-        const spine = await readTaskSpine(tx);
-        return await reviseRunState(
+      serve: serveDelegated(
+        async (
           tx,
-          spine.taskTypeId,
-          { taskId: taskId ?? request['recordId'], runId: request['runId'] },
-          {
-            expectedVersion: request['expectedVersion'],
-            knowledge: request['knowledge'],
-            unknowns: request['unknowns'],
-          },
-          {
-            id: session.actorId,
-            // The delegation resolved again, not the one read before the wait:
-            // one revoked or expired while this waited for the run refuses the
-            // write (#443).
-            askAgain: async (task) => {
-              const again = await resolveDelegation(tx, session.actorId, credential);
-              if (!again.ok) return refused(again.refusal);
-              const still = await checkDelegatedAuthority(tx, again.value, {
-                collection: declaration.collection,
-                action: declaration.action,
-                scope: { kind: 'record', id: task },
-              });
-              return still.ok ? undefined : refused(still.refusal);
+          { session, request, declaration, credential },
+          _operands,
+          _delegation,
+          taskId,
+        ) => {
+          if (credential === undefined)
+            throw new Error('agent run state: served without a credential');
+          const spine = await readTaskSpine(tx);
+          return await reviseRunState(
+            tx,
+            spine.taskTypeId,
+            { taskId: taskId ?? request['recordId'], runId: request['runId'] },
+            {
+              expectedVersion: request['expectedVersion'],
+              knowledge: request['knowledge'],
+              unknowns: request['unknowns'],
             },
-          },
-        );
-      },
+            {
+              id: session.actorId,
+              // The delegation resolved again, not the one read before the wait:
+              // one revoked or expired while this waited for the run refuses the
+              // write (#443).
+              askAgain: async (task) => {
+                const again = await resolveDelegation(tx, session.actorId, credential);
+                if (!again.ok) return refused(again.refusal);
+                const still = await checkDelegatedAuthority(tx, again.value, {
+                  collection: declaration.collection,
+                  action: declaration.action,
+                  scope: { kind: 'record', id: task },
+                });
+                return still.ok ? undefined : refused(still.refusal);
+              },
+            },
+          );
+        },
+      ),
     }),
   ],
   [
@@ -959,8 +933,10 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       replay: 'childPickup',
       operands: delegateChildOperands,
       // The parent is the delegation `authorise` resolved for this call.
-      serve: async (tx, call, operands, delegation) =>
-        await serveDelegateChild(tx, call, operands, delegation),
+      serve: serveDelegated(
+        async (tx, call, operands, delegation) =>
+          await serveDelegateChild(tx, call, operands, delegation),
+      ),
     }),
   ],
   [
@@ -984,11 +960,7 @@ export const AGENT_OPERATIONS: ReadonlyMap<CommandName, AgentOperation> = new Ma
       // different subject in it. What the agent has is a purpose, and the
       // pairs reported are that purpose as the delegating person's grants
       // still cover it on the picked-up task, read now (`capabilitiesOf`).
-      serve: async (tx, { session }, _operands, delegation) => ({
-        recordId: null,
-        revision: null,
-        detail: { ...(await capabilitiesOf(tx, session, delegation)) },
-      }),
+      serve: serveCapabilities,
     }),
   ],
 ]);

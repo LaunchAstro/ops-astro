@@ -35,7 +35,8 @@ const held = (role: string): readonly string[] =>
  * (CS-7.30), the owner's own;
  * nor does `client.list` (C32), which answers the clients the caller's grants reach,
  * nor `record.get` (#2642), which reads a client's record where those grants reach it,
- * nor `service.list` (#2703), the business's services for a caller holding any grant.
+ * nor `service.list` (#2703), the business's services for a caller holding any grant,
+ * nor `client_tag.list`, its client tags, read the same way.
  */
 const NOT_SEEDED = new Set([
   'session.capabilities',
@@ -49,6 +50,7 @@ const ASKS_NOTHING: ReadonlySet<string> = new Set([
   'client.list',
   'record.get',
   'service.list',
+  'client_tag.list',
 ]);
 // A `self` row (the inbox) asks no grant either: it answers about the caller's own rows.
 const asked = COMMAND_SURFACE.filter(

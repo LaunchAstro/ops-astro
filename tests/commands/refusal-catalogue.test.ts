@@ -274,6 +274,8 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   // #2646: a service named on a client is one of this business's; a service name is taken once.
   ['SERVICE_NOT_FOUND', 404, 'caller'],
   ['SERVICE_NAME_TAKEN', 409, 'caller'],
+  // A tag named on a client is one of this business's client tags.
+  ['CLIENT_TAG_NOT_FOUND', 404, 'caller'],
   ['TAG_ARCHIVED', 409, 'caller'],
   ['TAG_NOT_ARCHIVED', 409, 'caller'],
   // #1999 D3: an address another business holds is not made a login here.

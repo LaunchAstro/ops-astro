@@ -46,7 +46,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         signedIn: true,
         fetch: through,
       });
-      const session = { businessKey: 'alpha', email: 'ada@example.test' };
+      const session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
       function Layout() {
         const store = useLayoutStore(client, session, null);
         return (

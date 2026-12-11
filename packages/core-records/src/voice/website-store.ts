@@ -11,8 +11,8 @@
 // submit, upgrade and archive takes, so two first answers make one record and one link, a submit
 // snapshots an answer whole or not at all, and an archive and a write never cross. An answer is
 // checked against its release with the client's other website answers (`check.ts`); each changed
-// field's old and new value is kept in `record_field_changes`. Submits and the submissions are
-// `website-submissions.ts`'s.
+// field's old and new value is kept in `record_field_changes`. Submits, the submissions and the
+// prefill offers are `website-submissions.ts`'s.
 //
 // Not exported from `voice/index.ts`, which is pure for the web. Who may reach which client is
 // asked by the caller first; here another business's client, a task and nothing are NOT_FOUND.
@@ -113,7 +113,7 @@ function heldAnswers(record: WebsiteRecord | undefined): VoiceAnswers {
 }
 
 /** A new website record of a release for the client and its link, made under the client's lock. */
-async function makeWebsiteRecord(
+export async function makeWebsiteRecord(
   tx: TenantQuery,
   clientId: string,
   definition: WebsiteDefinition,

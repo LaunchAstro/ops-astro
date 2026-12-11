@@ -312,16 +312,16 @@ describe.skipIf(serverUrl === undefined)('command_shape', () => {
       expect(events.at(-1)?.payload_digest).toMatch(/^[0-9a-f]{64}$/u);
     });
 
-    it('sends an attempted provenance value to the event and not to the response', async () => {
+    it('keeps an attempted provenance in the event by name alone, and its value nowhere', async () => {
       const spoofed = 'agent:pretending-to-be-a-person';
       const refusal = await run({
         command: 'task.create',
         operationId: randomUUID(),
         fields: { title: 'spoofed', source: spoofed },
       });
-      expect(JSON.stringify(refusal)).not.toContain(spoofed);
       const events = await auditEvents();
-      expect(events.at(-1)?.attempted).toStrictEqual({ source: spoofed });
+      expect(events.at(-1)?.attempted).toStrictEqual({ keys: ['source'] });
+      expect(JSON.stringify([refusal, events])).not.toContain(spoofed);
     });
   });
 

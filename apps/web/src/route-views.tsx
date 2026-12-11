@@ -3,8 +3,8 @@
 // What the manifest draws (MP-2-1): the rail and tab row for an address, with
 // the section lit (MP-2-2, MP-2-6, MP-2-9), the client in the strip, the one
 // shared state for a page not built yet (MP-2-10), the one refusal for a
-// client address the person holds no grant on, and the answer for an address
-// nothing resolves.
+// client address the person holds no grant on, the frame for a client's own
+// login, and the answer for an address nothing resolves.
 
 import { mayOffer, type HeldKeys } from './data/held-keys.ts';
 import type { ReactElement } from 'react';
@@ -24,6 +24,7 @@ import { RAIL_GLYPHS } from './rail-glyphs.ts';
 import { decoded } from './address-segment.ts';
 import { matchRoute, pathTo, type RouteMatch } from './routes.ts';
 import { RecordState } from './views/record-state.tsx';
+import type { SessionPortal } from '../../../packages/core-wire/src/index.ts';
 
 /**
  * Built screens that are not manifest pages, and the rail section each sits
@@ -166,6 +167,33 @@ export function frameAt(
     tabs: at === null || refused || businessKey === null ? null : tabsFor(at, section, held),
     identity: refused ? null : stripClient(at?.client ?? null),
     face: at?.page.namespace === 'portal' ? 'client' : 'agency',
+  };
+}
+
+/**
+ * The frame for a client's login (`session.portal`): its own questionnaire opens, and the pages
+ * that need no sign-in (the legal pages, the enrolment page) draw as they do for anyone. Every
+ * other address, sign-in, an unknown one and every other portal, client and agency page
+ * included, is refused before any screen is drawn, so none of them is read. No rail, tabs or
+ * face switch; the client's name is the portal's, never one read from the address.
+ */
+export function clientFrameAt(bare: string, portal: SessionPortal): FrameAt {
+  const match = matchRoute(bare);
+  const at = pageAt(bare);
+  const own =
+    portal.client !== null &&
+    match?.id === 'portal:brand-voice' &&
+    match.params.client === portal.client.id;
+  const open = match !== null && !match.route.authenticated && match.id !== 'agency:sign-in';
+  const { client } = portal;
+  return {
+    match,
+    at,
+    refused: !own && !open,
+    rail: [],
+    tabs: null,
+    identity: client === null ? null : { mark: client.name.slice(0, 1), name: client.name },
+    face: 'client',
   };
 }
 

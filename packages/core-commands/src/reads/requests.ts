@@ -37,6 +37,7 @@ import type {
   ClientListResult,
   CapabilitiesResult,
   SessionPersonResult,
+  SessionPortalResult,
   TimeRunningResult,
   OperationsReadResult,
   InboxCountResult,
@@ -167,11 +168,7 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   readonly 'finance.skill_costs': NoOperands;
   /** The agents' cost log for a period, same scopes (MP-14-6). */
   readonly 'finance.agent_costs': CostPeriodOperands;
-  /**
-   * What the caller may do here. The one read whose answer is about the caller
-   * rather than about the business, and the one that takes no grant: every
-   * pair it returns is a pair the caller already holds.
-   */
+  /** What the caller may do here: about the caller, not the business, so it takes no grant. */
   readonly 'session.capabilities': NoOperands;
   /** What an observed effect came from, asked on its attempt (T2c2). */
   readonly 'task.receipt': { readonly attemptId: string };
@@ -193,8 +190,9 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   readonly 'conversation.models': { readonly conversationId: unknown };
   /** The runs that read one file, by its digest: pre-review (AW-04). */
   readonly 'definition.attribution': { readonly digest: string };
-  /** Who is signed in: the caller's own name (C23). It takes no grant either. */
+  /** Who is signed in (C23), and which face their session is drawn in. No grant either. */
   readonly 'session.person': NoOperands;
+  readonly 'session.portal': NoOperands;
   /** The caller's own saved preferences (MP-2-11a). */
   readonly 'preference.read': NoOperands;
   readonly 'time.running': NoOperands;
@@ -269,6 +267,7 @@ export type ReadResult =
   | ConversationReadResult
   | ConversationListResult
   | SessionPersonResult
+  | SessionPortalResult
   | { readonly ok: true; readonly preferences: Readonly<Record<string, unknown>> }
   | TimeRunningResult
   | AgentMineResult

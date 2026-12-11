@@ -14,6 +14,10 @@
   <dict>
     <key>PATH</key>
     <string>@NIGHTLY_PATH@</string>
+    <key>HUB_GATE_TERMS</key>
+    <string>@NIGHTLY_GATE_TERMS@</string>
+    <key>HUB_GATE_LITERAL_HISTORY_RECEIPT</key>
+    <string>@NIGHTLY_GATE_LITERAL_HISTORY_RECEIPT@</string>
     <key>NIGHTLY_GH_USER</key>
     <string>@NIGHTLY_GH_USER@</string>
   </dict>

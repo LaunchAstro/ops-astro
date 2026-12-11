@@ -10,8 +10,7 @@ import { Shell } from '@launchastro/ui';
 import { FaceProvider } from './face.tsx';
 import { SearchPalette, useSearch, useSearchKey } from './search.tsx';
 import { pathTo } from './routes.ts';
-import { NO_CLIENT_GRANTS } from './manifest.ts';
-import { frameAt } from './route-views.tsx';
+import { ClientFrame, clientHomeOf, frameOf } from './client-frame.tsx';
 import { drawContent, frameCustody } from './app-content.tsx';
 import { buildStamp, useCanonicalAddress, useOfflineSince, usePersonName } from './app-state.ts';
 import { SignedInName } from './app-state.ts';
@@ -37,7 +36,7 @@ import type { AppProps } from './app-props.ts';
 export function App(props: AppProps): ReactElement {
   const [session, setSession] = useState<Session | null>(props.sessions.session);
   const navigate = props.navigate;
-  const here = useCanonicalAddress(props.path, session !== null, navigate);
+  const here = useCanonicalAddress(props.path, session !== null, navigate, clientHomeOf(session));
 
   // The narrow drawer (MP-2-8) is open or not here, and any change of address
   // closes it, a link in it included.
@@ -95,6 +94,7 @@ export function App(props: AppProps): ReactElement {
         origin: props.apiOrigin,
         businessKey: session?.businessKey ?? 'alpha',
         signedIn: session !== null,
+        admitted: (session?.portal ?? null) !== null,
         ...(session?.sessionId === undefined ? {} : { sessionId: session.sessionId }),
         fetch: props.fetch,
         onSessionEnded: (refusal) => {
@@ -107,16 +107,14 @@ export function App(props: AppProps): ReactElement {
   );
   const grantKey = grantKeyOf(session);
   const bare = here.split(/[?#]/u)[0] ?? here;
-  const held = useFrameKeys(client, session !== null, bare);
-  const { match, at, refused, rail, tabs, identity, face } = frameAt(
-    bare,
-    session?.businessKey ?? null,
-    props.clientAccess ?? NO_CLIENT_GRANTS,
-    held,
-  );
-  const taskDock = useDockPanel({ client, grantKey, session, storage: props.storage });
+  const portal = session?.portal ?? null;
+  const team = portal === null ? session : null;
+  const held = useFrameKeys(client, team !== null, bare);
+  const frame = frameOf(bare, session, props.clientAccess, held);
+  const { match, at, refused, rail, tabs, identity, face } = frame;
+  const taskDock = useDockPanel({ client, grantKey, session: team, storage: props.storage });
   const agency = face === 'agency';
-  const docked = useDockShell(client, session, props.storage, props, taskDock.panel, agency);
+  const docked = useDockShell(client, team, props.storage, props, taskDock.panel, agency);
   useAskOpensAgent(docked.dock.change);
 
   // Sign-out (C23). The tab forgets the session first, so a server that never
@@ -168,7 +166,7 @@ export function App(props: AppProps): ReactElement {
           businessKey: session.businessKey,
         });
 
-  const personName = usePersonName(client, session, props.storage);
+  const personName = usePersonName(client, team, props.storage);
   const onSwitch = (businessKey: string, address: string): void => {
     if (session === null) return;
     const moved = { ...session, businessKey };
@@ -220,6 +218,8 @@ export function App(props: AppProps): ReactElement {
 
   if (content === signIn) return signIn;
   const title = refused ? 'Not available' : (match?.route.title ?? at?.page.label ?? 'Not found');
+  const shown = { title, navigate, onSignOut, refused };
+  if (portal !== null) return <ClientFrame portal={portal} page={content} {...shown} />;
   // The client face has no dock (R17), and nobody signed out has one.
   const dockScreen = session === null || face === 'client' ? null : { ...screen, notice: null };
   // The Agent drawer (MP-7-11): a dock panel with no address, carrying this

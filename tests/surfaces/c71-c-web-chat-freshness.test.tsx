@@ -93,7 +93,7 @@ async function flush(): Promise<void> {
 
 it('a server conversation board event refreshes the Team unread chip', async () => {
   const api = server();
-  const session: Session = { businessKey: 'alpha', email: 'ana@example.test' };
+  const session: Session = { portal: null, businessKey: 'alpha', email: 'ana@example.test' };
   function Chip(): ReactElement {
     const n = useTeamUnread(api.client, session, true);
     return <b data-chip>{n === null ? 'none' : n}</b>;
@@ -137,7 +137,7 @@ it('person to person chat access refusal cannot be undone by an older list respo
 
 it('an older Team unread response cannot overwrite the newer count', async () => {
   const api = server();
-  const session: Session = { businessKey: 'alpha', email: 'ana@example.test' };
+  const session: Session = { portal: null, businessKey: 'alpha', email: 'ana@example.test' };
   function Chip(): ReactElement {
     const n = useTeamUnread(api.client, session, true);
     return <b data-chip>{n === null ? 'none' : n}</b>;

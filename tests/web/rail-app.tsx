@@ -23,7 +23,7 @@ export async function unmountAll(): Promise<void> {
   }
 }
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@example.test' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@example.test' };
 const REGISTRY: PanelRegistry = {
   todos: { label: 'Projects', ariaLabel: 'Projects', route: 'agency:projects-board' },
   settings: { label: 'Settings', ariaLabel: 'Business settings', route: 'agency:settings' },

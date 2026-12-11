@@ -14,10 +14,14 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { privatePostgres, type PrivatePostgres } from '../support/private-postgres.ts';
+import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
+import { expectFixtureCluster } from '../support/expect-fixture-cluster.ts';
 
-const serverUrl = databaseUrlFromEnvironment();
+let serverUrl = databaseUrlFromEnvironment();
+let cluster: PrivatePostgres | undefined;
 const scratch: string[] = [];
 /** The first of the migrations the planted set replays. */
 const FAMILY_M = '0073';
@@ -91,6 +95,7 @@ function drill(directory: string): {
 
 afterAll(() => {
   for (const directory of scratch) rmSync(directory, { recursive: true, force: true });
+  cluster?.close();
 });
 
 const MARKS: Planted = {
@@ -144,6 +149,18 @@ const STATE_OWNERS: Planted = {
 };
 
 describe.skipIf(serverUrl === undefined)('S0-3 upgrade drill, declared changes', () => {
+  beforeAll(async () => {
+    cluster = await privatePostgres(serverUrl!);
+    serverUrl = cluster.url;
+  });
+  it('uses a separate cluster in parallel and the measured parent in conformance', async () => {
+    const fixture = connectAsAdmin(serverUrl!);
+    try {
+      await expectFixtureCluster(fixture);
+    } finally {
+      await fixture.close();
+    }
+  });
   declaredCases1();
   declaredCases2();
 });

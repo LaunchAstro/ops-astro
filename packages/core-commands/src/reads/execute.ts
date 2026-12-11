@@ -21,7 +21,12 @@
 // through this one function, so arming a new one is a declaration and a case
 // rather than a fourth place to edit.
 
-import { standingOf, withSession, withStanding } from '../../../core-records/src/index.ts';
+import {
+  accessEndedSince,
+  standingOf,
+  withSession,
+  withStanding,
+} from '../../../core-records/src/index.ts';
 import type { BusinessId, Database, VerifiedSubject } from '../../../core-records/src/index.ts';
 import type { TenantQuery } from '../../../core-records/src/index.ts';
 import { asCallerVisible, isCommandRefusal, type CommandRefusal } from '../commands/refusal.ts';
@@ -36,7 +41,7 @@ export async function executeRead(
   presented: VerifiedSubject,
   request: ReadRequest,
 ): Promise<ReadResult | CommandRefusal> {
-  if (request.read === 'task.read') {
+  if (SNAPSHOT_READS.has(request.read)) {
     const read = await snapshotRead(database, businessId, presented, request);
     return isCommandRefusal(read) ? asCallerVisible(read) : read;
   }
@@ -52,7 +57,19 @@ export async function executeRead(
 
 const SNAPSHOT = { isolation: 'repeatable read' } as const;
 
-// `task.read` from one snapshot (contract T5): charged read committed, served repeatable
+/**
+ * The reads served from one snapshot. `task.read` (contract T5); `session.portal`, whose answer
+ * is the face a sign-in lands in; and `questionnaire.get`, a client's one page. Each judges
+ * standing, asks its grant and reads its rows at one instant: a revoke that commits before it is
+ * refused, and one that commits after it leaves an answer that was true at that instant.
+ */
+const SNAPSHOT_READS: ReadonlySet<ReadRequest['read']> = new Set([
+  'task.read',
+  'session.portal',
+  'questionnaire.get',
+]);
+
+// A snapshot read (`SNAPSHOT_READS`): charged read committed, served repeatable
 // read with standing asked again (a 40001 serves once more, then refuses), audited read committed,
 // as the chain locks then reads its head (a refusal with step 1's session). No answer leaves first.
 async function snapshotRead(
@@ -67,7 +84,8 @@ async function snapshotRead(
     const session = await standingOf(tx, presented, 'required');
     if ('refused' in session) return session;
     const served = await serveUnaudited(tx, session, request);
-    // The snapshot transaction's own time, which its audit row names (#2370).
+    if (request.read !== 'task.read') return { session, served };
+    // The snapshot transaction's own time, which only a task read's audit row may name.
     const [at] = await tx.query<{ readonly served_at: Date }>('select now() as served_at');
     return { session, served: { ...served, servedAt: at?.served_at } };
   };
@@ -99,7 +117,8 @@ export type AdmissionAt = 'door' | 'recheck';
  * For the live channel, whose checks show the person nothing (C4 live-sync 6).
  * At the `door` the login is resolved as every request's is, and its one
  * authentication attempt is recorded; a `recheck` resolves the same standing
- * and records nothing. A refused login is the one answer for every read.
+ * and records nothing. A refused login is the one answer for every read, as is one ended since it
+ * resolved, read once more after them all (`accessEndedSince`).
  */
 export async function admitReads(
   database: Database,
@@ -120,7 +139,8 @@ export async function admitReads(
           : { ...admitted, personId: session.personId },
       );
     }
-    return admissions;
+    // After every admission's grant reads: a login ended since it resolved gets the one refusal.
+    return (await accessEndedSince(tx, session)) ?? admissions;
   });
   return isCommandRefusal(outcome) ? asCallerVisible(outcome) : outcome;
 }

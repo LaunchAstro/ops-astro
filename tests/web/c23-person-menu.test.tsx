@@ -35,6 +35,7 @@ interface Asked {
 const SIGNED_IN = {
   seed: {
     'ops-astro.session': JSON.stringify({
+      portal: null,
       businessKey: 'alpha',
       email: 'mia@alpha.local',
       sessionId: 'sid-alpha',
@@ -277,7 +278,12 @@ describe('C23 sign-out: check first, then act; it ends only its own session', ()
     await view.click(TRIGGER);
     await view.click('.who__menu button[role="menuitem"]');
     await settle();
-    const next = { businessKey: 'alpha', email: 'mia@alpha.local', sessionId: 'sid-second' };
+    const next = {
+      portal: null,
+      businessKey: 'alpha',
+      email: 'mia@alpha.local',
+      sessionId: 'sid-second',
+    };
     sessions.set(next);
     finish?.(json({ refused: true, code: 'AUTH_SESSION_EXPIRED', names: [], fixes: [] }, 401));
     await settle();

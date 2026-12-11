@@ -12,7 +12,12 @@ import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
-export const SESSION = { token: 'the-live-token', businessKey: 'alpha', email: 'ada@alpha.local' };
+export const SESSION = {
+  portal: null,
+  token: 'the-live-token',
+  businessKey: 'alpha',
+  email: 'ada@alpha.local',
+};
 
 export const ACME = { clientId: 'c-acme', name: 'Acme Dental' };
 export const BOLT = { clientId: 'c-bolt', name: 'Bolt Physio' };

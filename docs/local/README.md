@@ -200,25 +200,26 @@ The synthetic logins live in `.local/synthetic-users.json`, written by
 and GoTrue subjects; read it there. No password appears in this repository,
 and none should be pasted into one.
 
-`auth:seed` writes six of them:
+`auth:seed` writes seven of them:
 
 | Login                | Business |
 | -------------------- | -------- |
 | `ada@alpha.local`    | alpha    |
+| `owen@alpha.local`   | alpha    |
 | `mia@alpha.local`    | alpha    |
 | `noah@alpha.local`   | alpha    |
 | `orphan@alpha.local` | alpha    |
 | `bea@bravo.local`    | bravo    |
 | `ben@bravo.local`    | bravo    |
 
-The staging reset (`scripts/ops/staging-reset.ts`) adds a seventh on staging
-only, its made-up operator `olive@alpha.local` (alpha), who holds
+The staging reset (`scripts/ops/staging-reset.ts`) also uses the made-up
+operator `olive@alpha.local` (alpha), who holds
 `operations:manage` there.
 
 These are addresses, not contact details. RFC 6762 reserves `.local` for
 multicast DNS and it cannot be delegated, so none of them reaches a mailbox.
-The public content check allows exactly these seven by name
-(`scripts/public-content-check.mjs`, `publishedAddresses`). It reports an eighth
+The public content check allows exactly these eight by name
+(`scripts/public-addresses.mjs`, `publishedAddresses`). It reports a ninth
 invented login until that login is added here and to that list.
 
 There are two businesses, keys `alpha` and `bravo`. The business you type on
@@ -226,9 +227,34 @@ the sign-in page chooses the `/api/b/<key>` route prefix. That only picks a
 route. The API resolves who you are and what you may see on the server.
 [DATA.md](DATA.md) names which identities carry which negative case.
 
+### The local trial owner
+
+`owen@alpha.local` is a made-up alpha owner with only `conversation:write`.
+Ada remains an administrator, Noah remains a member with no grants, and the
+orphan login still has no membership. The fixture changes no runtime owner check.
+
+Run the [start sequence](#start-it), including `auth:seed` then `db:seed`, to
+add the owner to a new or existing confirmed made-up stack. Read the owner's
+credentials from `.local/synthetic-users.json` and sign in to alpha. Each
+rerun finds the same owner membership; no membership edit is needed. The
+made-up-data guard refuses seeding a real installation.
+
+The owner-only offer can be checked without a model call:
+
+```sh
+corepack pnpm exec vitest run tests/db/local-seed-owner.test.ts --maxWorkers=2
+```
+
+Export `DATABASE_ADMIN_URL` for a disposable test Postgres first. The test
+creates its own database, runs the documented seed order twice and reads
+`conversation.models` with a synthetic plan route. It asserts both plan models
+are offered to the owner, Ada is ineligible, the negative fixtures still
+refuse, and no model call is recorded. This proves the offer, not a connected
+subscription or a model answer.
+
 ### The external party's login
 
-`db:seed` adds a seventh login to the same file, the external party (R4), with
+`db:seed` adds another login to the same file, the external party (R4), with
 `role: 'external'` (`scripts/local-seed.mjs`, `ensureExternalEntry` and
 `seedAgentUser`). Its address is built at seed time rather than written
 down, so it is not listed above. Read it from the file.

@@ -40,7 +40,15 @@ person lands. With the provider's token, it asks `POST /api/session/business`
 login's one business, or that the login needs its code first, or one refusal.
 That refusal covers a login in no business, a login in two, and one its
 business no longer admits. The page then trades the token for the cookie and
-reads `session.person` in that business. Only an admitted read lands. Every
+reads `session.person` in that business, then `session.portal`, the face the
+session is drawn in. Only admitted reads land. A teammate lands as before; a
+client's login lands on its own brand voice questionnaire in the client's
+frame (its name and Sign out, no rail, tabs, switch, search, timer or dock).
+Only that page and the public pages (the legal pages, the installation's legal
+pages and enrolment) open for it; every other address draws the shared refusal
+and reads nothing (`client-frame.tsx`, `clientFrameAt` in `route-views.tsx`). The face is kept
+with the session; a session kept without it, from before the mark, is dropped
+when the tab loads. Every
 refusal before landing shows GoTrue's words for a wrong password, "Invalid
 login credentials", whatever the cause and whatever the provider said
 (`session/sign-in-steps.ts`).
@@ -478,8 +486,11 @@ under the one Mock corner label (`SourceRegion`); a real one carries no label. T
 (`screens/task/CategoryField.tsx`, CS-4.16) offers Not set and the nine of `TASK_CATEGORIES` (a stored value off
 the list stays as itself) and sends `task.set_category` with the id, or null
 for Not set, at the read revision; it is a work label only and changes no
-agent scope (R76). The Projects board draws a row's stored category by its
-label on the category chips.
+agent scope (R76). The Tasks board always offers the nine category chips with
+service icons, followed by any other stored labels from readable tasks.
+Ordinary clicks toggle several categories, matching any selected category;
+an empty category stays selected after an address reload. Category selection
+keeps the other filters and Review mode; All tasks clears the view.
 
 The route registry is the router. `SCREENS` in `apps/web/src/screen-registry.tsx`
 looks each screen up by route id and is keyed by `AuthenticatedRouteId`, so an
@@ -1159,3 +1170,23 @@ places this build does not yet reach it.
     words are kept for a screen reader.
 
   Recorded, not fixed.
+
+## Docs page addresses
+
+Choosing a Docs page in the tab opens `/docs/?page=<id>`. Reloading or pasting
+that address opens the named page through the existing `docs.page` read.
+Choosing another page preserves any client query beside it. A Docs dock keeps
+its own page choice without changing the tab's address.
+
+Tab history tags each entry with the current business, person and session
+generation. Switching business or person opens the destination's bare path.
+Back and Forward strip the query and fragment from entries held under an older
+generation before drawing them. This rule also covers Clients' `?client=`
+choice. Old untagged history entries are cleared on traversal; an untagged
+initial link is admitted under the current session. A new fragment on the same
+page keeps its selection.
+
+Signing in after an expired session starts a new generation, even for the same
+person, so its held address also opens without a query. An in-session step-up
+keeps the generation and the page choice. These are screen reset rules. The
+server still checks the business and `docs:read` on every `docs.page` request.

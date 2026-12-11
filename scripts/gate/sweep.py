@@ -59,7 +59,7 @@ from pathlib import Path
 
 # The CLI must leave the repository unchanged when it imports its local helper.
 sys.dont_write_bytecode = True
-from literal_history import GitTimeout, HistoricalLiterals
+from literal_history import GitTimeout, HistoricalLiterals, run_git
 
 HERE = Path(__file__).resolve().parent
 # The scanner's own tree, where its self-test canaries sit beside its rules.
@@ -293,20 +293,22 @@ def decode(data: bytes) -> str | None:
 GIT = ["git", "--no-replace-objects"]
 
 
-def git(args: list[str], cwd: Path | None = None) -> bytes:
+def git_result(args: list[str], cwd: Path | None = None) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(
-            [*GIT, *args],
-            cwd=cwd or REPO,
-            check=True,
-            capture_output=True,
-        ).stdout
+        return run_git([*GIT, *args], cwd or REPO, dict(os.environ))
     except FileNotFoundError as exc:
         raise GateBroken(f"git is not on PATH: {exc}") from exc
-    except subprocess.CalledProcessError as exc:
+    except (GitTimeout, ValueError) as exc:
+        raise GateBroken(str(exc)) from None
+
+
+def git(args: list[str], cwd: Path | None = None) -> bytes:
+    result = git_result(args, cwd)
+    if result.returncode != 0:
         raise GateBroken(
-            f"git {' '.join(args)} failed: {exc.stderr.decode('utf-8', 'replace').strip()}"
-        ) from exc
+            f"git {' '.join(args)} failed: {result.stderr.decode('utf-8', 'replace').strip()}"
+        )
+    return result.stdout
 
 
 def zsplit(data: bytes) -> list[str]:
@@ -323,27 +325,23 @@ def staged_files() -> list[str]:
 
 def staged_blob(path: str) -> bytes | None:
     """The bytes git will commit, read out of the index."""
-    try:
-        return subprocess.run(
-            [*GIT, "show", f":{path}"],
-            cwd=REPO,
-            check=True,
-            capture_output=True,
-        ).stdout
-    except subprocess.CalledProcessError:
-        return None
+    result = git_result(["show", f":{path}"])
+    return result.stdout if result.returncode == 0 else None
 
 
 def cat_blob(sha: str) -> bytes | None:
-    try:
-        return subprocess.run(
-            [*GIT, "cat-file", "blob", sha],
-            cwd=REPO,
-            check=True,
-            capture_output=True,
-        ).stdout
-    except subprocess.CalledProcessError:
-        return None
+    result = git_result(["cat-file", "blob", sha])
+    return result.stdout if result.returncode == 0 else None
+
+
+def progress(items, phase: str):
+    """Counts only: commit messages, paths and private terms stay withheld."""
+    total = len(items)
+    print(f"gate: {phase}, {total} to scan", file=sys.stderr, flush=True)
+    for count, item in enumerate(items, 1):
+        yield item
+        if count % 100 == 0 or count == total:
+            print(f"gate: {phase}, {count}/{total} scanned", file=sys.stderr, flush=True)
 
 
 def outgoing_commits(revs: list[str]) -> list[str]:
@@ -589,7 +587,7 @@ def mode_range(revs, hashes, shapes, patterns, binary_allow, exemptions, reveal:
         return 0
     violations: list[Violation] = []
     pairs: dict[tuple[str, str], str] = {}
-    for commit in commits:
+    for commit in progress(commits, "history commit(s)"):
         short = commit[:9]
         for path, sha in commit_blobs(commit):
             pairs.setdefault((path, sha), short)
@@ -603,10 +601,10 @@ def mode_range(revs, hashes, shapes, patterns, binary_allow, exemptions, reveal:
     violations += path_violations(
         [(f"{where}:{shown[path]}", path) for (path, _sha), where in pairs.items()], patterns
     )
-    items = [
+    items = (
         (f"{where}:{shown[path]}", path, cat_blob(sha))
-        for (path, sha), where in pairs.items()
-    ]
+        for (path, sha), where in progress(list(pairs.items()), "history blob(s)")
+    )
     violations += content_violations(items, hashes, shapes, binary_allow, exemptions)
     return report(
         violations, reveal, f"{len(pairs)} blob(s) in {len(commits)} outgoing commit(s)"
@@ -806,7 +804,7 @@ def mode_literal(revs, patterns: list[str], reveal: bool) -> int:
 
     pairs: dict[tuple[str, str], set[str]] = {}
     violations: list[Violation] = []
-    for commit in commits:
+    for commit in progress(commits, "literal commit(s)"):
         for path, sha in commit_blobs(commit):
             pairs.setdefault((path, sha), set()).add(commit)
         # A name or message is published with the commit, and no historical
@@ -832,7 +830,7 @@ def mode_literal(revs, patterns: list[str], reveal: bool) -> int:
     violations += path_violations(
         [(f"{min(occurrences)[:9]}:{shown[path]}", path) for (path, _s), occurrences in pairs.items()], patterns
     )
-    for (path, sha), occurrences in pairs.items():
+    for (path, sha), occurrences in progress(list(pairs.items()), "literal blob(s)"):
         where = f"{min(occurrences)[:9]}:{shown[path]}"
         data = cat_blob(sha)
         text = decode(data) if data is not None else None

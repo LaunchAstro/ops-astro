@@ -83,6 +83,8 @@ export const READ_NAMES = [
   'task.search',
   // Who is signed in, for the person menu (C23).
   'session.person',
+  // Which face the session is drawn in, asked at sign-in.
+  'session.portal',
   // The caller's own preferences (MP-2-11a); MP-2-11 draws them.
   'preference.read',
   // The caller's own running timer (#636), so the bar can stop it anywhere.
@@ -105,6 +107,8 @@ export const READ_NAMES = [
   'client_login.get',
   // The business's services, the list a client's services card picks from (#2703).
   'service.list',
+  // The business's client tags, the list a client's tag box offers.
+  'client_tag.list',
   // The operations view (C55), under `operations:read` on the server.
   'operations.read',
   // The breach drill's notices (C81), under `privacy:manage` on the server.

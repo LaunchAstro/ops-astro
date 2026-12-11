@@ -78,7 +78,7 @@ async function flush(): Promise<void> {
 it('a removal with unread leaves the Team chip at 0', async () => {
   const view = { left: false };
   const api = server(view);
-  const session = { businessKey: 'alpha', email: 'mia@example.test' };
+  const session = { portal: null, businessKey: 'alpha', email: 'mia@example.test' };
   function Chip(): ReactElement {
     return <output>{useTeamUnread(api.client, session, true) ?? 'none'}</output>;
   }

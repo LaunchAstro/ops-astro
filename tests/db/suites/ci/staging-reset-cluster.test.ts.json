@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "Parallel reset files use a different PostgreSQL system identifier; serial conformance keeps its measured fixture cluster."
+}

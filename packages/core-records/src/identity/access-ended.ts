@@ -5,6 +5,7 @@
 import type { TenantQuery } from '../tenancy/database.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { IdentityRefusalCode } from './refusals.ts';
+import type { Session } from './login-resolution.ts';
 
 export type Refusal = CommandRefusal<IdentityRefusalCode>;
 
@@ -35,6 +36,22 @@ export async function endedHere(tx: TenantQuery, loginId: string): Promise<boole
 
 /** A login whose access here was ended (C58): refused, whatever its person holds now. */
 export const accessEnded = (): Refusal => refuse('AUTH_ACCESS_ENDED', ACCESS_ENDED_FIXES);
+
+/**
+ * `AUTH_ACCESS_ENDED` when the session's login was ended here since it resolved, asked after the
+ * last statement of a read that counts grants. Under read committed each of those statements sees
+ * what committed before it began: a grant its person was given after the ending committed after
+ * it, so a statement that counted one began after the ending, and this one, later still, sees it.
+ * An agent credential's session (no presented token; its `loginId` is the credential's) is not
+ * asked.
+ */
+export async function accessEndedSince(
+  tx: TenantQuery,
+  session: Session,
+): Promise<Refusal | undefined> {
+  if (session.presented === undefined) return undefined;
+  return (await endedHere(tx, session.loginId)) ? accessEnded() : undefined;
+}
 
 /**
  * A login here with no standing: `AUTH_ACCESS_ENDED` when its access was ended

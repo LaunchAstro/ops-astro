@@ -25,7 +25,7 @@ afterEach(async () => {
   window.sessionStorage.clear();
 });
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const TASK = '.dpanel[data-panel-id="task"]';
 const TAB = '.dock__tab[data-panel="task"]';
 const DOOR = '#perspective-panel-team [data-panel-door="log"]';

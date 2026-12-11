@@ -15,8 +15,8 @@ import type { StepUpResult } from '../../apps/web/src/session/step-up.ts';
 import { mount } from './mount.tsx';
 import { fourEyesWorld, tick, type FourEyesWorld } from './settings-four-eyes-world.tsx';
 
-const ADA: Session = { businessKey: 'alpha', email: 'ada@alpha.local' };
-const NOAH: Session = { businessKey: 'alpha', email: 'noah@alpha.local' };
+const ADA: Session = { portal: null, businessKey: 'alpha', email: 'ada@alpha.local' };
+const NOAH: Session = { portal: null, businessKey: 'alpha', email: 'noah@alpha.local' };
 
 const signInAgain = (): Promise<StepUpResult> =>
   Promise.resolve({ ok: false, because: 'not used' });

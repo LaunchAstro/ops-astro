@@ -17,7 +17,12 @@ import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { INFORMATION_KINDS } from '../../packages/core-records/src/index.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
-const SESSION = { token: 'the-live-token', businessKey: 'alpha', email: 'ada@alpha.local' };
+const SESSION = {
+  portal: null,
+  token: 'the-live-token',
+  businessKey: 'alpha',
+  email: 'ada@alpha.local',
+};
 const READ_URL = '/api/b/alpha/operations/read';
 const RECORD_URL = '/api/b/alpha/privacy/record_incident';
 

@@ -17,11 +17,15 @@
 // credential, which the register keeps as null (`agent-applied.ts`). A launch
 // that can no longer run is answered `ended` with its cause and no credential.
 
-import { takeLaunch } from '../../../core-records/src/index.ts';
+import {
+  checkDelegatedAuthority,
+  resolveLiveById,
+  takeLaunch,
+} from '../../../core-records/src/index.ts';
 import type { AgentCall, AgentRequest } from './agent-call.ts';
 import { isIdentifier } from './operands.ts';
-import { applied, refused, type HandlerOutcome, type Refused } from './outcome.ts';
-import { refuseCommand } from './refusal.ts';
+import { applied, refused, type HandlerOutcome, type JudgedLast, type Refused } from './outcome.ts';
+import { refuseCommand, type CommandRefusal } from './refusal.ts';
 
 const NOT_YOURS_FIX = 'Take only a launch made for you; ask with no launch named for your own.';
 
@@ -53,18 +57,35 @@ export const presentedCredential = ({ credential }: AgentCall): Refused | undefi
     ? undefined
     : notYours('Take a launch on your own login, presenting no credential.');
 
+async function takenStillStands(
+  tx: Parameters<typeof takeLaunch>[0],
+  call: AgentCall,
+  taken: Awaited<ReturnType<typeof takeLaunch>>,
+): Promise<CommandRefusal | undefined> {
+  // Empty and ended receipts confer no authority; the envelope judges their identity.
+  if (taken.kind !== 'started') return;
+  const held = await resolveLiveById(tx, call.session.actorId, taken.delegationId);
+  if (held === undefined) return refuseCommand('DELEGATION_NOT_LIVE', [], [NOT_YOURS_FIX]);
+  const reach = await checkDelegatedAuthority(tx, held, {
+    collection: 'task',
+    action: 'read',
+    scope: { kind: 'record', id: taken.taskId },
+  });
+  return reach.ok ? undefined : reach.refusal;
+}
+
 export async function serveTakeLaunch(
   tx: Parameters<typeof takeLaunch>[0],
   call: AgentCall,
   { launchId, malformed }: TakeOperands,
-): Promise<HandlerOutcome> {
-  const presented = presentedCredential(call);
+): Promise<JudgedLast> {
+  const presented = presentedCredential(call) ?? (malformed ? notYours(NOT_YOURS_FIX) : undefined);
   if (presented !== undefined) return presented;
-  if (malformed) return notYours(NOT_YOURS_FIX);
   const taken = await takeLaunch(tx, call.session.actorId, launchId);
+  const lastCheck = async () => await takenStillStands(tx, call, taken);
   switch (taken.kind) {
     case 'none':
-      return applied(null, null, { state: 'none' });
+      return { ...applied(null, null, { state: 'none' }), lastCheck };
     case 'not-yours':
       return notYours(NOT_YOURS_FIX);
     case 'no-key':
@@ -87,6 +108,7 @@ export async function serveTakeLaunch(
           cause: taken.cause,
         }),
         auditSubjectId: taken.taskId,
+        lastCheck,
       };
     case 'started':
       return {
@@ -97,6 +119,7 @@ export async function serveTakeLaunch(
           credential: taken.credential,
         }),
         auditSubjectId: taken.taskId,
+        lastCheck,
         handsOver: taken.delegationId,
       };
   }

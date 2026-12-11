@@ -17,6 +17,7 @@ import { mount, settle, type Mounted } from './mount.tsx';
 
 /** The tab's credential: a canary that must never be drawn. */
 const SESSION = {
+  portal: null,
   token: 'c58-bearer-canary-token',
   businessKey: 'alpha',
   email: 'ada@alpha.local',

@@ -4,6 +4,7 @@
 // can filter by, built only from the rows the reader was handed, so no facet
 // names a client, person or stage outside the reader's scope.
 
+import { TASK_CATEGORIES } from '../../../core-wire/src/index.ts';
 import type { Facet } from './types.ts';
 import type { ProjectRow } from './project-row.ts';
 import { pad } from './project-words.ts';
@@ -75,7 +76,8 @@ function byAssignee(
 
 /**
  * The facets these rows offer: client, assignee, stage, status, category and
- * overdue. `viewer` is the signed-in person, whose filter is always offered.
+ * overdue. The nine task categories stay offered even without matching rows.
+ * `viewer` is the signed-in person, whose filter is always offered.
  * `clients` are the names of the clients the reader reaches (`client.list`),
  * each offered even with no row of theirs, so a Clients row door to a quiet
  * client opens on no task rather than on every client's work.
@@ -93,7 +95,12 @@ export function projectFacets(
     ...byAssignee(rows, viewer),
     ...byField('Stage', rows, (row) => row.stage),
     ...byField('Status', rows, (row) => row.status),
-    ...byField('Category', rows, (row) => row.category),
+    ...byField(
+      'Category',
+      rows,
+      (row) => row.category,
+      TASK_CATEGORIES.list().map((category) => category.label),
+    ),
     {
       id: 'due:overdue',
       kind: 'Due',

@@ -117,6 +117,7 @@ if (serverUrl === undefined) {
 const LIST_KEYS: ReadonlyMap<string, string> = new Map([
   ['client.list', 'clients'],
   ['service.list', 'services'],
+  ['client_tag.list', 'tags'],
 ]);
 
 describe.skipIf(serverUrl === undefined)('the role and case matrix, over every declaration', () => {

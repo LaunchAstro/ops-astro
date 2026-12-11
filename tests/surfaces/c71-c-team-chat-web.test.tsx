@@ -173,7 +173,7 @@ describe('C71 web (2) the open thread moves on its own topic', () => {
 describe("C71 web (3) the Team tab's unread chip moves on the board stream", () => {
   it('paints at load from chat.conversations and re-reads it when the board topic signals', async () => {
     const api = server();
-    const session: Session = { businessKey: 'alpha', email: 'ana@example.test' };
+    const session: Session = { portal: null, businessKey: 'alpha', email: 'ana@example.test' };
     function Chip(): ReactElement {
       const unread = useTeamUnread(api.client, session, true);
       return <b data-chip>{unread === null ? 'none' : String(unread)}</b>;

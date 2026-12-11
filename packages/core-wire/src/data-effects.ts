@@ -136,6 +136,7 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   'session.capabilities': READ,
   // The person menu (C23): the caller's own name; the sign-out writes only its audit event.
   'session.person': READ,
+  'session.portal': READ,
   'session.end': READ,
   // The caller's own preferences (MP-2-11a), a row of their own in the business.
   'preference.read': READ,

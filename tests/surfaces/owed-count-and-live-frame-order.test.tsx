@@ -27,7 +27,7 @@ it('an older inbox count cannot overwrite the latest completed read', async () =
       return new Response('', { status: 503 });
     },
   });
-  const session = { businessKey: 'alpha', email: 'ada@example.test' };
+  const session = { portal: null, businessKey: 'alpha', email: 'ada@example.test' };
   function Count() {
     return <output>{useOwedCount(client, session, true)}</output>;
   }

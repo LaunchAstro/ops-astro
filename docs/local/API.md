@@ -693,8 +693,9 @@ with any value, `accepted` included, is `TRANSITION_PROTECTED` 422 naming
 `intake_state=task.triage`; `source` is `SOURCE_SPOOFED` 403. On `task.create`
 both are `SOURCE_SPOOFED` (`SPOOFABLE_ON_CREATE`, `SPOOFABLE_ON_UPDATE` and
 `refuseSpoof`, called from `createTask` and `updateTask` in
-`commands/tasks-write.ts`). Either answer writes nothing, and the attempted
-value goes to the audit row only. By root ruling, the transaction contract's
+`commands/tasks-write.ts`). Either answer writes nothing. The audit row keeps
+the field's name alone, as for every client-data command, and never the value.
+By root ruling, the transaction contract's
 T1-N3 and contract-ledger row D03 take precedence here over the older
 minimum-contract 6.1 wording, which answered `SOURCE_SPOOFED` to
 `intake_state: accepted` on any write.
@@ -1121,8 +1122,9 @@ field. It is the agent actor of the session. A caller who sends it, under either
 spelling, is refused `FIELD_NOT_WRITABLE` naming `successor.proposedByActorId`,
 on both entries, with the fix "The successor is recorded as proposed by the
 actor of your session, …" (`successor.ts`).
-The attempted value goes to the audit row and never to the response, as with
-every other system-owned field. The result carries four handles,
+The audit row keeps the attempt as with every other system-owned field (the
+field's name alone for a client-data command), and the response never holds the
+value. The result carries four handles,
 `successorVersionId`, `successorGateId`, `successorRunId` and `successorStepId`,
 all four null together when no successor was asked for.
 
@@ -1263,8 +1265,10 @@ authority.** A `reservationId` that is not a string is `COMMAND_BODY_INVALID`
 422, naming the keys, with nothing written (D06). `business_id`, `actor_id`,
 `person_id`, `created_at`, `updated_at`, `revision`, `source`, `author` and
 their camel-case spellings are all derived by the server, and the check is in
-`prepareCommand`, which every command goes through. The attempted values go to
-the audit event and never to the response.
+`prepareCommand`, which every command goes through. The response never holds
+the attempted values. The audit event keeps them only for a `made-up-safe` command. Reads,
+client-data and invitation commands keep the field names alone, as
+`{ keys: [...] }`, since a value sent to it may be a client's own text.
 
 A text field value holding a NUL or an unpaired surrogate, and a json field
 value holding either in any string or key, is refused `FIELD_VALUE_INVALID`
@@ -1999,7 +2003,7 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `task.set_category`                        | `setCategory` (`commands/tasks-category.ts`)                                              | served under a live delegation, on its own task (`serve`)                                                                                                                              |
 | `task.share_with_client`                   | `shareWithClient` (`commands/tasks-client-access.ts`)                                     | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `task.revoke_client_share`                 | `revokeClientShare` (`commands/tasks-client-access.ts`)                                   | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
-| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, under a live delegation for that client record; never a client                                                                  |
+| `record.create`                            | `createRecord` (`commands/record-create.ts`)                                              | a person, a contact of the client in `clientRecordId`, or a tag on that client (#2928), under a live delegation for that client record; never a client                                 |
 | `record.link`                              | `recordLink` (`commands/service-handlers.ts`)                                             | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.unlink`                            | `recordUnlink` (`commands/service-handlers.ts`)                                           | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
 | `record.set_main_contact`                  | `recordSetMainContact` (`commands/contact-handlers.ts`)                                   | served under a live delegation for the client record in `recordId` (`contact-agent.ts`)                                                                                                |
@@ -2061,6 +2065,7 @@ says what an agent reaches and `AGENT_OPERATIONS` says how each is served.
 | `chat.conversations`                       | `readChatConversations` (`reads/chat.ts`)                                                 | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `chat.messages`                            | `readChatMessages` (`reads/chat.ts`)                                                      | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `session.person`                           | `readOwnName` (`reads/people.ts`)                                                         | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
+| `session.portal`                           | `portalOf` (`reads/session-portal.ts`)                                                    | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `session.end`                              | `endOwnSession` (`commands/session-end.ts`)                                               | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `settings.set_money_step_up`               | `setBusinessSetting` (`commands/settings-write.ts`)                                       | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
 | `settings.set_conversation_window`         | `setBusinessSetting` (`commands/settings-write.ts`)                                       | refused `DELEGATION_EXCLUDES_OPERATION`                                                                                                                                                |
@@ -2617,8 +2622,8 @@ whatever their letter case, because `namedTaskId` lower-cases a uuid
 **The request's shape is checked before authority** (`parseOperands`, called
 from `runAgentCommand` before `authorise`). A system-owned field
 (`SYSTEM_OWNED_FIELDS` in `commands/prepare.ts`) is refused
-`FIELD_NOT_WRITABLE` 422 naming the keys, and the attempted values go to the
-audit row only (D06). `leaseSeconds` on a pickup or heartbeat, when present,
+`FIELD_NOT_WRITABLE` 422 naming the keys (D06). The audit row keeps the
+attempt, by name alone for a client-data command, and the response never does. `leaseSeconds` on a pickup or heartbeat, when present,
 must be a positive whole number, and `report` on a handback, when present, must
 be an object. Any other present value, `null` included, is
 `FIELD_VALUE_INVALID` 422. Leave either out to take the default. A `report` or a
@@ -3117,6 +3122,17 @@ refusal, the shared answer and an agent's read carry none.
 | `session.capabilities` | `/session/capabilities` | `{}`; it takes no fields | `{ ok: true, personId, businessKey, grants: [{ collection, action }] }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `SCOPE_NOT_GRANTED` 403, `FIELD_NOT_WRITABLE` 422, `AUTH_NO_MEMBERSHIP` 403, `AUTH_SESSION_EXPIRED` 401    |
 | `access.read`          | `/access/read`          | `{}`; it takes no fields | `{ ok: true, team, clients, agents, clientRecords, clientPrivacy }` (`clientRecords`: every client `{ clientId, name }`; `clientPrivacy`: each client's settings, C60): each person `{ personId, name, permissions: [{ collection, action, scope, stepUp }], grants: [{ grantId, collection, action, scope }] }` (`stepUp`: per key, the money step-up is asked before that key, by `asksMoneyStepUp`, C59; switching the money step-up off is asked on its own and is not marked; `grants`: their live grant rows in this business, each revocable by `access.revoke`), each agent its `person`, `purpose`, `expiresAt` and `permissions` | `SCOPE_NOT_GRANTED` 403 without `access:manage`, `FIELD_NOT_WRITABLE` 422, `AUTH_NO_MEMBERSHIP` 403        |
 | `session.person`       | `/session/person`       | `{}`; it takes no fields | `{ ok: true, person: { name } }`, the caller's own name                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `FIELD_NOT_WRITABLE` 422, `COMMAND_BODY_INVALID` 400, `AUTH_NO_MEMBERSHIP` 403, `AUTH_SESSION_EXPIRED` 401 |
+| `session.portal`       | `/session/portal`       | `{}`; it takes no fields | `{ ok: true, portal }`: `null` for a teammate; `{ client: { id, name } }` for a client's login reaching one client; `{ client: null }` for one reaching none or several                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `FIELD_NOT_WRITABLE` 422, `COMMAND_BODY_INVALID` 400, `AUTH_NO_MEMBERSHIP` 403, `AUTH_SESSION_EXPIRED` 401 |
+
+`session.portal` is the sign-in's face read (#2724): asked after
+`session.person`, it says whether the session is drawn in the team's frame
+(`null`) or a client's, and which one client it opens. Like `session.person` it
+asks no grant, takes no identifier and is never an agent's; a person with no
+membership and a business-wide grant is refused at the door as before. It and
+`questionnaire.get` are served from one snapshot, as `task.read` is
+(`reads/execute.ts`): standing, grant and rows at one instant, so a revoke
+committed during the read leaves an answer true at that instant and the next
+request is refused.
 
 `session.person` and the command `session.end` are the person menu's (C23).
 Neither asks the grant model: `session.person` answers anyone signed in with
@@ -3226,8 +3242,8 @@ rather than a second copy, so `actor_id`, `business_id`, `revision`,
 exactly as they are on a write (D06). This used to be a silent drop with a `200`
 on top, which is the weaker answer the accepted ledger rules out. A client that
 believed it had set `actor_id` got a success and no correction, so the mistake
-lived in the client and the server looked fine. The attempted values go to
-the audit row's `attempted` column and never to the response.
+lived in the client and the server looked fine. The audit row's `attempted` column keeps only the sorted field names,
+never their values. No attempted value reaches the response either.
 
 **A read takes only its own identifier.** `task.read` takes `recordId`,
 `chat.messages` takes `conversationId`, `task.mentionable` takes `recordId`; `task.board` takes `board`, or `mode: "aggregate"`, with optional `person` and `client`; `task.todos` takes `person`, `client`, or both as an intersection;
@@ -4034,8 +4050,8 @@ linked from the client's record:
 serviceRecordId }`, the client record and the service, add the service to the
   client and remove it (the link is deleted; the service stays). A second add
   or removal answers `linked: false` or `removed: false` and writes nothing.
-  A link command names `contactRecordId` or `serviceRecordId`, never both or
-  neither (`FIELD_VALUE_INVALID`).
+  A link command names exactly one of `contactRecordId`, `serviceRecordId` and
+  `tagRecordId` (`FIELD_VALUE_INVALID`, all three named, otherwise).
 
 The grant (or an agent's delegation) is asked at the client first, as for a
 contact; then the service must be a live service record of this business, or
@@ -4052,6 +4068,43 @@ reach a client (as `client.list` reaches them: the whole business, or a live
 client) reads it; a caller holding none,
 or whose grants reach no client, is refused `SCOPE_NOT_GRANTED`, a client
 login is refused `NOT_FOUND`, and an agent never reads it.
+
+A client's tags (#2928) are records of the `client_tag` type linked from the
+client's record by `tag` links. They are their own list: task tags
+(`tag.create`, `tag.list`) are never offered or taken for a client, nor a
+client tag for a task.
+
+- `record.create` with `{ operationId, type: 'client_tag', clientRecordId,
+fields: { name } }` adds the business's tag of that name to the client,
+  making it first when the business has none of that name in any letter case.
+  It is asked at the client, as a contact is, and an agent's under its
+  delegation. The name is 1 to 40 characters, trimmed, on one line; anything
+  else is `FIELD_VALUE_INVALID` naming `fields`. It answers `{ recordId,
+clientRecordId, made, linked }`: the tag's id, whether the tag was made, and
+  whether the client did not carry it already. Two adds of one name at once
+  leave one tag. A business without the `agency` preset's client tag type
+  gets it with its first tag.
+- `record.link` and `record.unlink` with `{ operationId, recordId,
+tagRecordId }` add a tag the business has to the client and remove it (the
+  link is deleted; the tag stays). A second add or removal answers `linked:
+false` or `removed: false` and writes nothing.
+
+The grant (or an agent's delegation) is asked at the client first; then a
+named tag must be a live client tag of this business, or the write is
+`CLIENT_TAG_NOT_FOUND` 404 with nothing written: another business's tag, a
+task tag, a service, a person, a client and a made-up id alike. The client's
+archive and "no agent edits" switches are read under its lock before anything
+is written, so `CLIENT_ARCHIVED` and `CLIENT_NO_AGENT_EDITS` (an agent, by
+delegation or standing credential) make no tag. Each change is audited
+against the client. `record.get` of a client answers `tags`, `{ recordId,
+name }` by name.
+
+`client_tag.list` takes `{}` and answers `{ tags }`, the business's client
+tags as `{ recordId, name }` by name: the list a client's tag box offers as a
+teammate types, this business's alone. It is read as `service.list` is: a team
+member whose grants can reach a client reads it; a caller holding none is
+refused `SCOPE_NOT_GRANTED`, a client login `NOT_FOUND`, and an agent never
+reads it.
 
 ### A client's Xero contact (#2643)
 
@@ -4235,8 +4288,9 @@ untouched, until Nathan says otherwise. The export is one JSON object:
   alike; an archived client is `CLIENT_ARCHIVED` 409. A client that already
   has brand voice answers is refused 409, so a copy never overwrites and a
   second run copies nothing: `VOICE_ALREADY_COPIED` when an earlier
-  `questionnaire.import` wrote them (any field of the client's records changed
-  under one of its operations, by the same actor), even if they were changed
+  `questionnaire.import` copied them (any field of the client's records changed
+  under one of its operations that copied brand voice answers, by the same
+  actor), even if they were changed
   or moved to a later release since, and `VOICE_ALREADY_ANSWERED` when they
   were given here. An answer
   its question cannot take is `VOICE_ANSWER_REFUSED` 422 naming the question,
@@ -4258,6 +4312,145 @@ submission, referenceCount }`: counts, never an answer.
   3 when the server did not answer and 4 on a fault; a file it cannot read is
   2, named by its fault alone. Running it on production is a switch-on step on
   Nathan's go, after the first-client gate.
+
+#### The space's other sections: website, Scaling Roadmap and consent receipts
+
+A space may also carry the client's standalone Scaling Roadmap answers and the
+consent receipts the client's voice account recorded:
+
+```json
+{
+  "clientId": "<the Ops Astro client's id>",
+  "spaceCode": "<the voice space's code>",
+  "answers": {},
+  "roadmap": {
+    "version": "roadmap-2026-10-13-v1",
+    "answers": { "roadmap-attract-search": { "main": "Yes", "followup": "", "note": "" } }
+  },
+  "consents": [
+    {
+      "revision": 3,
+      "noticeVersion": "voice-consent-2026-10-11-v1",
+      "termsAgreed": true,
+      "privacyAcknowledged": true,
+      "allowExternalAi": false,
+      "acceptedAt": "2026-10-11T04:05:06.000Z",
+      "recordedAt": "2026-10-12T04:05:06.000Z",
+      "privacyVersion": "<the privacy notice's version>",
+      "privacySourceUrl": "<its address>",
+      "privacySourceSha256": "<64 hex>",
+      "termsSourceUrl": "<the terms' address>",
+      "termsPolicyId": "<the terms' policy id>",
+      "termsSnapshotSha256": "<64 hex>"
+    }
+  ]
+}
+```
+
+- `roadmap.answers` are keyed by question source id, which the standalone
+  roadmap and the brand voice questionnaire's Scaling Roadmap section share
+  (`roadmap-attract-search` and its 23 siblings). `consents` are the voice
+  app's `voice_consent_events` rows for the client's voice account, at most
+  100, each once by `revision`, the voice account's own id left out. A space
+  with no brand voice answers sends `answers: {}` or leaves `answers` and
+  `unmapped` out.
+- The command line sends a space's sections as a second `questionnaire.import`
+  for the same client, `{ operationId, clientId, spaceCode, roadmap?,
+consents?, apply? }`, in its own transaction, after the brand voice answers:
+  only when those were copied, copied earlier, already given in Ops Astro
+  (`VOICE_ALREADY_ANSWERED`), or the space has none. Otherwise the sections
+  are skipped as `BRAND_VOICE_NOT_COPIED`, so a roadmap answer never makes the
+  brand voice record that a refused copy still has to make. A call carrying
+  `roadmap` or `consents` with any of `answers`, `unmapped`, `version`,
+  `submittedAt` or `referenceCount` is `FIELD_VALUE_INVALID` naming that
+  field.
+- A dry run writes no brand voice answers, so after a space's answers would
+  copy, its sections call also sends `brandVoiceCodes`: the codes of the
+  questions those answers fill (any with text). The server counts those
+  questions as answered, so a roadmap answer to a question the space's brand
+  voice answers also fill is counted kept, as the apply counts it. On an apply,
+  or when it is not a list of at most 500 question codes, `brandVoiceCodes` is
+  `FIELD_VALUE_INVALID` naming it.
+- A roadmap copied onto a client before any brand voice answers makes the
+  client's brand voice record, so a later brand voice copy for that client is
+  refused as `VOICE_ALREADY_ANSWERED`, never as `VOICE_ALREADY_COPIED`, which
+  only a copy of brand voice answers earns.
+- Under the client row's lock, a roadmap answer is written only where the
+  client has no answer to that question; one the client has is kept and
+  counted, never overwritten, so a second run copies nothing. Each is checked
+  as the client's own answer is: one it cannot take is `VOICE_ANSWER_REFUSED`
+  naming the question, and a source id naming no Scaling Roadmap question is
+  the same refusal naming `roadmap`, never the id. Either refuses the whole
+  call, receipts included. The written answers' changes are kept as any copy's.
+- A receipt is copied once per client and `revision`
+  (`client_voice_consents`), read only. It is history: copying a receipt
+  whose `allowExternalAi` is true never switches the client's model use on;
+  the client marks that again, or a teammate sets it on the client's written
+  request.
+- The call answers `{ clientId, spaceCode, applied, roadmap: { copied, kept },
+consents: { copied, already } }`: counts, never an answer or a receipt's
+  text. Refusals, authority and the gate are the brand voice call's, above.
+- `questionnaire.get` adds `consentHistory`: the copied receipts, latest
+  revision first, each with `copiedFrom: "voice_app"` and `copiedAt`.
+- The receipt adds `sections: { copied, skipped, totals }`: per client the
+  roadmap answers copied and kept and the receipts copied and already held,
+  so a second run says per client why nothing was copied; `totals` holds
+  `spaces`, `roadmapCopied`, `roadmapKept`, `consentsCopied`,
+  `consentsAlready` and `skipped`. A skipped sections call counts toward the
+  exit as a skipped space does.
+
+#### Website answers in the same sections call
+
+A space may also carry `website`. The CLI sends it with the space's other
+sections, after its brand voice answers and under the same continuation rule.
+A refused brand voice copy leaves the website section waiting with
+`BRAND_VOICE_NOT_COPIED`. The export format remains `ops-astro-voice-export-1`.
+
+```json
+{
+  "website": {
+    "version": "website-2026-11-30-v1",
+    "answers": { "q_website_code": { "main": "Draft answer", "followup": "", "note": "" } },
+    "submission": {
+      "submittedAt": "2026-12-01T03:04:05.000Z",
+      "answers": { "q_website_code": { "main": "Submitted answer", "followup": "", "note": "" } }
+    }
+  }
+}
+```
+
+Replace `q_website_code` with a question code from that released website
+form. `submission` is null when the source was never submitted. Its answer
+snapshot is separate from the current draft, so later edits do not rewrite
+what the client submitted. Either map may be empty, but both cannot be empty.
+Unknown keys, unrecognised versions, malformed answers and future or invalid
+submission dates are refused by field name. Every answer is checked against
+its complete map, independent of key order. These checks apply before any
+section writes, so a refused website section takes back the whole sections
+call. The copied snapshot need not meet today's submit readiness; a client's
+later normal submission still must.
+
+The client row stays locked through the copy. An existing website record is
+left untouched, even if the client cleared its answers. The counts-only
+applied detail adds `website: { answers, submission, reason }`, where `answers`
+is the number of draft answers copied and `submission` says whether the latest
+snapshot copied. `reason` is `copied`, `already_copied` or `already_answered`.
+An existing website does not stop fresh roadmap answers or consent receipts.
+A second apply copies nothing from the website and explains why, including a
+source with an empty draft and only a submitted snapshot.
+
+The CLI adds the same website detail per client and `websiteAnswers` and
+`websiteSubmissions` to its section totals when the file carries website data.
+A dry run gives the same planned counts and writes no client data. Every
+applied copy leaves the source file unchanged. Running this on production
+remains a separate operator switch-on step after the first-client gate.
+
+`questionnaire.get` with `form: "website_onboarding"` and `snapshots: true`
+reads the copied draft and the separate snapshot through the existing client
+permission. Its submission has `copiedFrom: "voice_app"`, `copiedAt` and the
+original `submittedAt`; a normal submission has null copy provenance. Website
+and brand voice submission lists remain separate. There is no new export
+command or permission.
 
 ### A client's login (C39-C)
 
@@ -4327,11 +4520,19 @@ voice one (`packages/core-records/src/voice/website-store.ts`).
   `questionnaire.get` lists its own submissions only.
 - `questionnaire.get` with `form: website_onboarding` answers `{ questionnaire:
 { clientId, form, version, archived, recordId, answers, shows, followups,
-progress, submissions } }`, `history` with `history: true`, naming a client's
-  own login's changes only, as for brand voice. `shows`
+progress, submissions, offers } }`, `history` with `history: true`, naming a
+  client's own login's changes only, as for brand voice. `shows`
   holds a fallback question only while its link question shows and holds no
   valid link; `progress` counts the shown questions and adds `missingLinks`,
-  the required link questions still unmet. Reading writes nothing.
+  the required link questions still unmet. `offers` are the prefill offers ("Use
+  this"), by question code: `{ code, value, text, from }`, worked out from that
+  client's own brand voice answers and earlier website answers only, never into
+  a question that holds an answer or was answered in the latest website
+  submission, and none for an archived client. `value` is `null` when nothing
+  can be filled: an address that will not split is only shown as written in
+  `text`, never filled. Reading writes nothing;
+  accepting an offer is an ordinary `questionnaire.answer` of its `value`. The
+  account's sign-in email is not offered.
 
 ### Ending a person's access (C58)
 

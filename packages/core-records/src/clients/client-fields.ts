@@ -10,8 +10,9 @@
 // The preset describes the fields it ships. A field it does not describe (a
 // business's own, or the conformance fixture's, RC-21) is still drawn and
 // checked, by its definition's value type alone, so a new field needs no code
-// change. Storing a field's format on its definition comes with the
-// custom-field screen (#2645).
+// change. Since migration 20261210164800 each definition also carries its kind,
+// place and tracked mark, written from this list; the client record still
+// draws from this list until it reads them from the definition.
 
 import { isUuid } from '../tenancy/ids.ts';
 

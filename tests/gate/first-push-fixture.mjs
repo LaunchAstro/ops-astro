@@ -85,16 +85,20 @@ export const installHook = (repo) => {
 // Every push brings the fixture's private list: a push without one is refused.
 const pushFrom =
   (repo, terms) =>
-  (remote, ref, { gate, publicContent, env = {} } = {}) => {
+  (remote, ref, { gate, publicContent, env = {}, force = false } = {}) => {
     const inherited = { ...process.env, FIRST_PUSH_HOOK: hook };
     for (const name of ambient) delete inherited[name];
     inherited.HUB_GATE_TERMS = terms;
     if (gate !== undefined) inherited.HUB_GATE_CMD = gate;
     if (publicContent !== undefined) inherited.HUB_PUBLIC_CONTENT_CMD = publicContent;
-    const result = run(repo, ['push', remote, `${ref}:refs/heads/${ref}`], {
-      ...inherited,
-      ...env,
-    });
+    const result = run(
+      repo,
+      ['push', ...(force ? ['--force-with-lease'] : []), remote, `${ref}:refs/heads/${ref}`],
+      {
+        ...inherited,
+        ...env,
+      },
+    );
     return { ...result, output: result.stdout + result.stderr };
   };
 
@@ -131,6 +135,10 @@ export function firstPushFixture(t, { gitleaksConfig, hooked = true } = {}) {
     git('init', '-q', '--bare', path);
     git('remote', 'add', name, path);
   }
+  // Same bare receiver, a different destination name: its history is not
+  // covered by the policy for normal origin pushes.
+  remotes.mirror = remotes.origin;
+  git('remote', 'add', 'mirror', remotes.mirror);
   committedScanners(repo);
   if (gitleaksConfig === undefined) {
     copyFileSync(join(source, '.gitleaks.toml'), join(repo, '.gitleaks.toml'));

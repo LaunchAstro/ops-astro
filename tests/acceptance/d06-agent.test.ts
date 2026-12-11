@@ -24,6 +24,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SYSTEM_OWNED_FIELDS } from '../../packages/core-commands/src/commands/prepare.ts';
 import { AGENT_SURFACE } from '../../packages/core-commands/src/commands/agent-envelope.ts';
+import { COMMAND_EFFECTS, classOf } from '../../packages/core-wire/src/index.ts';
 import { TOP_LEVEL_FIELDS } from './d06-cases.ts';
 import {
   COMMAND_SURFACE,
@@ -243,7 +244,14 @@ describe.skipIf(serverUrl === undefined)('D06 on the agent prefix', () => {
         door: after.doorLog - before.doorLog,
       });
       expect(after.doorLog - before.doorLog).toBeGreaterThan(0);
-      expect(audit['attempted']).toStrictEqual({ [cell.key]: value });
+      // A client-data command's refused row keeps the field's name and never its value; any
+      // other command keeps both.
+      if (classOf(COMMAND_EFFECTS[cell.operation]) === 'client-data') {
+        expect(audit['attempted']).toStrictEqual({ keys: [cell.key] });
+        if (typeof value === 'string') expect(JSON.stringify(audit)).not.toContain(value);
+      } else {
+        expect(audit['attempted']).toStrictEqual({ [cell.key]: value });
+      }
 
       const clean = await send(cell.operation, {
         ...prepared,

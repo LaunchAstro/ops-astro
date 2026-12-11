@@ -1,7 +1,7 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-only
 #
-# Before the model agent is loaded (docs/local/model-agent.md): Ollama listens
+# Before optional provider keys are added (docs/local/model-agent.md): Ollama listens
 # on loopback only, the settings and credential files are readable by their
 # owner alone, and the credential file holds no secret. Prints no value.
 #
@@ -27,9 +27,22 @@ for file in "${1:?settings file}" "${2:?credential file}"; do
   [ "$(stat -f '%Lp' "$file")" = 600 ] || fault 'a file is missing or readable by others'
 done
 
-node -e '
-  const entries = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
-  const none = (entry) => entry.scheme === "none" && !("value" in entry) && !("header" in entry);
-  process.exit(Array.isArray(entries) && entries.length > 0 && entries.every(none) ? 0 : 1);
-' "$2" || fault 'the credential file holds an entry not filed as none'
+root=$(cd "${0%/*}/../.." && pwd)
+node --input-type=module - "$root" "$2" <<'JS' || fault 'invalid or keyed credential file: this is an Ollama-only check; see docs/local/model-agent.md'
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+
+const [root, file] = process.argv.slice(2);
+const { parseCredentials } = await import(pathToFileURL(`${root}/packages/core-custody/src/credentials.ts`).href);
+let entries;
+try {
+  entries = JSON.parse(readFileSync(file, 'utf8'));
+} catch {
+  process.exit(1);
+}
+const parsed = parseCredentials(entries);
+const none = parsed.ok && parsed.credentials.size > 0 &&
+  [...parsed.credentials.values()].every((entry) => entry.scheme === 'none');
+process.exit(none ? 0 : 1);
+JS
 echo 'model agent install check: passed'

@@ -31,6 +31,7 @@ import { DocsPage } from './docs/DocsPage.tsx';
 import { DocsTree, type Writing } from './docs/DocsTree.tsx';
 import type { Draft } from './docs/PageEditor.tsx';
 import { useDocsWrite } from './docs/docs-write.ts';
+import { docsAt, pageNamedIn } from './docs/docs-address.ts';
 
 /** Whether the session holds `docs:write`, as `session.capabilities` answers it. */
 const holdsDocsWrite = (state: ReadState<CapabilitiesResult>): boolean =>
@@ -41,6 +42,9 @@ interface DocsProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly rollup: RollupFloor;
+  readonly address?: string | undefined;
+  readonly navigate?: ((address: string) => void) | undefined;
+  readonly inPanel?: boolean | undefined;
 }
 
 /** The tree, whether this session may write, the open act, and a count of answered changes. */
@@ -120,9 +124,22 @@ function ActPanel(props: {
 
 const EMPTY_TREE: DocsTreeResult = { ok: true, folders: [], pages: [] };
 
+/** Tab choices live in the address; an embedded panel keeps only its own choice. */
+function usePageChoice(props: DocsProps) {
+  const [localChoice, setLocalChoice] = useState<string | null>(null);
+  const addressed =
+    props.inPanel !== true && props.address !== undefined && props.navigate !== undefined;
+  const chosen = addressed ? pageNamedIn(props.address ?? '') : localChoice;
+  const choose = (pageId: string) => {
+    if (addressed) props.navigate?.(docsAt(pageId, props.address ?? ''));
+    else setLocalChoice(pageId);
+  };
+  return { chosen, choose };
+}
+
 /** The screen for one business and sign-in: its tree, its page, and what it may write. */
 function DocsFor(props: DocsProps): ReactElement {
-  const [chosen, setChosen] = useState<string | null>(null);
+  const { chosen, choose } = usePageChoice(props);
   const { act, setAct, drafting, changes, changed, tree, writing } = useDocsScreen(props);
   const { state, reload } = tree;
   return (
@@ -131,7 +148,7 @@ function DocsFor(props: DocsProps): ReactElement {
         <ActPanel act={act} writing={writing} state={state} setAct={setAct} changed={changed} />
       )}
       {writing !== null && state.outcome === 'empty' ? (
-        <DocsTree tree={EMPTY_TREE} chosen={null} onChoose={setChosen} writing={writing} />
+        <DocsTree tree={EMPTY_TREE} chosen={null} onChoose={choose} writing={writing} />
       ) : null}
       <RecordState
         state={state}
@@ -146,7 +163,7 @@ function DocsFor(props: DocsProps): ReactElement {
       >
         {(value) => (
           <div className="docs">
-            <DocsTree tree={value} chosen={chosen} onChoose={setChosen} writing={writing} />
+            <DocsTree tree={value} chosen={chosen} onChoose={choose} writing={writing} />
             <div className="docs__page">
               {chosen === null ? (
                 <Empty title="Choose a page." description="Pick a page in a folder to read it." />

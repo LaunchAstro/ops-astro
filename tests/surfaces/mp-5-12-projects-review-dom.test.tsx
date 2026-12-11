@@ -4,7 +4,7 @@
 // MP-5-12: the Projects board's viewer preset, category chips and Review
 // mode drawn, on synthetic rows. Every board opens on All tasks (#2347): the
 // viewer's chip is off at load, and a plain click narrows to their own.
-// Category chips come only for categories in scope, carry no count, and are
+// The nine service chips are always offered, carry no count, and are
 // flagged where a client or a mention waits. The Review chip carries the
 // live count of tasks waiting on the viewer's decision; pressing it narrows
 // the table to them and drops every assignee filter. The last suite draws it
@@ -111,18 +111,34 @@ describe('the viewer preset, one click away, while every board opens on All task
 });
 
 describe('MP-5-12 category chips are flagged by an unanswered client signal or open mention, with no count', () => {
-  it('draws a chip per category in scope, flagged where a client waits, with no count', async () => {
+  it('draws all nine service chips in reference order, flagged only where a client waits, with no count', async () => {
     const board = await open();
     const chips = board.all('.cbd__preset--cat');
-    expect(chips.map((chip) => chip.textContent)).toStrictEqual(['Branding', 'SEO']);
-    expect(chips.map((chip) => chip.classList.contains('is-flagged'))).toStrictEqual([true, false]);
-    expect(chips[0]?.getAttribute('title')).toContain('A client or a mention is waiting here');
+    expect(chips.map((chip) => chip.textContent)).toStrictEqual([
+      'Admin',
+      'Branding',
+      'Content',
+      'Dev & Integrations',
+      'Paid Ads',
+      'Reporting',
+      'SEO',
+      'Videography',
+      'Website Edits',
+    ]);
+    expect(
+      chips.filter((chip) => chip.classList.contains('is-flagged')).map((chip) => chip.textContent),
+    ).toStrictEqual(['Branding']);
+    expect(chips[1]?.getAttribute('title')).toContain('A client or a mention is waiting here');
     expect(board.all('.cbd__preset--cat .cbd__count')).toStrictEqual([]);
   });
 
-  it('only categories present in scope appear as chips (P-13, M-04)', async () => {
+  it('offers a service with no matching task and selects an empty list', async () => {
     const board = await open({ rows: ROWS.filter((each) => each.category === 'SEO') });
-    expect(board.all('.cbd__preset--cat').map((chip) => chip.textContent)).toStrictEqual(['SEO']);
+    expect(board.all('.cbd__preset--cat')).toHaveLength(9);
+    await board.click('[data-preset="cat-admin"]');
+    expect(drawn(board)).toStrictEqual([]);
+    expect(board.find('[data-preset="cat-admin"]')?.getAttribute('aria-pressed')).toBe('true');
+    expect(board.text()).toContain('No task matches that.');
   });
 
   it('pressing a chip narrows to the category', async () => {
@@ -130,6 +146,24 @@ describe('MP-5-12 category chips are flagged by an unanswered client signal or o
     await board.click('.cbd__preset--cat[data-preset="cat-seo"]');
     expect(drawn(board)).toStrictEqual(['m1', 'a2']);
   });
+});
+
+it('uses the reference icon for each service', async () => {
+  const board = await open();
+  expect(
+    board.all('.cbd__preset--cat .cbd__presi').map((icon) => (icon as HTMLElement).dataset['icon']),
+  ).toStrictEqual([
+    'folder',
+    'palette',
+    'document',
+    'code-simple',
+    'megaphone',
+    'stats',
+    'search',
+    'video-camera-alt',
+    'browser',
+  ]);
+  expect(board.all('.cbd__preset--cat svg')).toHaveLength(9);
 });
 
 describe('MP-5-12 Review mode drops assignee filters', () => {

@@ -37,7 +37,7 @@ function Page(props: {
 describe('S0-6 session cookie', () => {
   it('a delayed sign-out cannot clear the next person’s session', async () => {
     const sessions = new SessionStore(null);
-    sessions.set({ businessKey: 'alpha', email: 'first@example.test' });
+    sessions.set({ portal: null, businessKey: 'alpha', email: 'first@example.test' });
     let cookie: string | null = 'first-person-token';
     let finishOldSignOut: (() => void) | undefined;
     const own = (async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {

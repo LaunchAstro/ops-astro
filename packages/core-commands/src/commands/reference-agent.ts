@@ -9,9 +9,10 @@ import {
 } from '../../../core-records/src/index.ts';
 import type { CommandName } from '../../../core-wire/src/index.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
+import { serveDelegated } from './agent-last-check.ts';
 import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
 import { invalid } from './operands.ts';
-import { applied, refused, type HandlerOutcome, type Refused } from './outcome.ts';
+import { applied, refused, type JudgedLast, type Refused } from './outcome.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
 import { referenceAgentProvider } from './reference-runtime.ts';
 
@@ -27,7 +28,7 @@ interface ReferenceAgentRow {
     operands: NoOperands,
     delegation: Delegation,
     clientId: string | undefined,
-  ) => Promise<HandlerOutcome>;
+  ) => Promise<JudgedLast>;
 }
 
 const MODEL_OFF = refuseCommand(
@@ -44,7 +45,7 @@ const REFERENCE_LIST: ReferenceAgentRow = {
     isUuid(request['clientId'])
       ? {}
       : refused(invalid('clientId', 'Send the client your delegation names.')),
-  serve: async (tx, _call, _operands, delegation, clientId) => {
+  serve: serveDelegated(async (tx, _call, _operands, delegation, clientId) => {
     if (clientId === undefined) return refused(refuseNotFound([]));
     const provider = referenceAgentProvider();
     if (provider === undefined) return refused(MODEL_OFF);
@@ -66,7 +67,7 @@ const REFERENCE_LIST: ReferenceAgentRow = {
       clients: [clientId],
     });
     return applied(null, null, { clientId, references });
-  },
+  }, 'party'),
 };
 
 export const referenceAgentRows = <T>(

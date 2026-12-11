@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A client's website prefill offers through questionnaire.get: offered from the same client's brand voice answers only, reading writes nothing, accepting one is an ordinary answer, and an answered or submitted question is never offered over."
+}

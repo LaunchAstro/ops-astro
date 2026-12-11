@@ -20,6 +20,9 @@ import { isCommandRefusal } from '../../packages/core-commands/src/commands/refu
 import { aiWorld, assign, created, revisionOf, type AiWorld } from './ai-assign-world.ts';
 import { codeOf, type Decider } from './agent-fixture.ts';
 import { grantTo } from './fixture.ts';
+import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { privatePostgres, type PrivatePostgres } from '../support/private-postgres.ts';
+import { expectFixtureCluster } from '../support/expect-fixture-cluster.ts';
 
 const LINK = '20261011155623_proposal_launch_delegation';
 const GUARD = '20261011193804_pending_launch_proposals_refuse_upgrade';
@@ -29,16 +32,22 @@ const RUN_OUTCOMES = '20261019105500_run_outcomes.sql';
 let prefixDirectory: string;
 let w: AiWorld;
 let r: Decider;
+let cluster: PrivatePostgres | undefined;
 vi.mock('../support/fresh-database.ts', async (importOriginal) => {
   const original = await importOriginal<typeof import('../support/fresh-database.ts')>();
   return {
     ...original,
     createFreshDatabase: async (options: Parameters<typeof original.createFreshDatabase>[0]) =>
-      await original.createFreshDatabase({ ...options, migrationsDirectory: prefixDirectory }),
+      await original.createFreshDatabase({
+        ...options,
+        serverUrl: cluster!.url,
+        migrationsDirectory: prefixDirectory,
+      }),
   };
 });
 
 beforeAll(async () => {
+  cluster = await privatePostgres(databaseUrlFromEnvironment()!);
   prefixDirectory = mkdtempSync(join(tmpdir(), 'launch-upgrade-'));
   for (const file of readdirSync('migrations').filter(
     (name) => name.endsWith('.sql') && (name < LINK || name === RUN_OUTCOMES),
@@ -56,8 +65,12 @@ beforeAll(async () => {
   ]);
 }, 180_000);
 afterAll(async () => {
-  await w?.world.drop();
-  if (prefixDirectory !== undefined) rmSync(prefixDirectory, { recursive: true, force: true });
+  try {
+    await w?.world.drop();
+    if (prefixDirectory !== undefined) rmSync(prefixDirectory, { recursive: true, force: true });
+  } finally {
+    cluster?.close();
+  }
 });
 
 /** The owner assigns the task to the agent and `p` launches it: the Launch's delegation and credential. */
@@ -176,6 +189,10 @@ async function rejectedByR(gate: { gateId: string; versionId: string }): Promise
   });
   expect(codeOf(decided)).toBe('not-a-refusal');
 }
+
+it('uses a separate cluster in parallel and the measured parent in conformance', async () => {
+  await expectFixtureCluster(w.world.db.admin);
+});
 
 it('refuses to upgrade while a launcher could approve a proposal whose delegation an earlier-started revocation ended', async () => {
   const taskId = await created(w, w.q, 'Revoked across the proposal');

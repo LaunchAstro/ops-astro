@@ -33,7 +33,10 @@
 // fixed, and a retired identifier naming who retired it. Since #2708 it reads
 // how links are read (`live-link-conformance.ts`): the application holds
 // nothing on `record_links`, the live view holds no ended link, and the
-// history function answers the caller's business alone. Like
+// history function answers the caller's business alone. And the shape rules
+// (`shape-conformance.ts`): each field's kind agrees with its value type, a
+// choice option belongs to a choice field of its own business, eight tracked
+// fields at most per type, and a field a business added stays plain. Like
 // T1a's set it reads the catalogue of a database migrated from empty, because
 // the catalogue is what the server built.
 
@@ -41,6 +44,7 @@ import type { AdminConnection } from '../tenancy/database.ts';
 import type { Finding } from '../tenancy/conformance.ts';
 import { linkConformance } from './link-conformance.ts';
 import { liveLinkConformance } from './live-link-conformance.ts';
+import { shapeConformance } from './shape-conformance.ts';
 import { readSlotColumns, readSlotTable, SLOT_SQL_TYPE } from './slots.ts';
 
 type Read = AdminConnection['execute'];
@@ -174,6 +178,7 @@ export async function domainModelConformance(read: Read): Promise<readonly Findi
     ...(await slotTableAgrees(read)),
     ...(await linkConformance(read)),
     ...(await liveLinkConformance(read)),
+    ...(await shapeConformance(read)),
   ];
   const slots = new Map((await readSlotTable(read)).map((slot) => [slot.slot, slot]));
   const rows = await fields(read);

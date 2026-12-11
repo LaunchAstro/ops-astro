@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { join } from 'node:path';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import test from 'node:test';
+import { firstPushFixture, source, tokenShaped, githubShaped } from './first-push-fixture.mjs';
+
+const history = (f) => {
+  const result = spawnSync(
+    'bash',
+    [join(source, 'scripts/ops/nightly-parts.sh'), '--history', f.repo, f.git('rev-parse', 'HEAD')],
+    {
+      encoding: 'utf8',
+      timeout: 120000,
+      env: { ...process.env, HUB_GATE_TERMS: f.terms },
+    },
+  );
+  return { ...result, output: result.stdout + result.stderr };
+};
+
+test('the nightly history stage accepts a clean complete history', (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  const result = history(f);
+  assert.equal(result.status, 0, result.output);
+  assert.match(result.output, /history scan passed/u);
+});
+
+test('the nightly history stage refuses a credential deleted before the main baseline', (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  f.commit('old.txt', `token = ${tokenShaped()}\n`, 'old content');
+  f.commit('old.txt', null, 'remove old content');
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const result = history(f);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /contamination/u);
+});
+
+for (const kind of ['public', 'literal', 'lockfile']) {
+  test(`the nightly stage refuses deleted historical ${kind} content despite a main baseline and receipts`, (t) => {
+    const f = firstPushFixture(t, { hooked: false });
+    const path = kind === 'lockfile' ? 'pnpm-lock.yaml' : 'removed.txt';
+    const content =
+      kind === 'public'
+        ? `https://${'pitch'}.example.invalid/fixture\n`
+        : kind === 'literal'
+          ? readFileSync(f.terms, 'utf8')
+          : `lockfileVersion: '9.0'\n  token: ${githubShaped()}\n`;
+    f.commit(path, content, 'content');
+    f.commit(path, null, 'remove content');
+    f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+    const common = f.git('rev-parse', '--path-format=absolute', '--git-common-dir');
+    writeFileSync(join(common, 'gate-passed'), 'damaged receipt\n');
+    writeFileSync(join(common, 'gate-public-passed'), 'damaged receipt\n');
+    const result = history(f);
+    assert.equal(result.status, 1, result.output);
+    assert.match(result.output, /refusing the push/iu);
+  });
+}
+
+test('the nightly Gitleaks history scan refuses a deleted key outside the lockfile', (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  const marker = githubShaped();
+  f.commit('old.txt', `token = ${marker}\n`, 'old content');
+  f.commit('old.txt', null, 'remove old content');
+  const result = history(f);
+  assert.equal(result.output.includes(marker), false, 'the generated key must stay redacted');
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /leaks found/u);
+});
+
+test('the nightly history stage refuses when its private list cannot be read', (t) => {
+  const f = firstPushFixture(t, { hooked: false });
+  rmSync(f.terms);
+  const result = history(f);
+  assert.equal(result.status, 1, result.output);
+  assert.match(result.output, /literal sweep did not run/u);
+});

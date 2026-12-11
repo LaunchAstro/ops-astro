@@ -13,6 +13,7 @@ import { App } from './App.tsx';
 import type { AppProps } from './app-props.ts';
 import { dropSignInLink, withoutSignInLink } from './session/sign-in-link.ts';
 import { TabHistory } from './tab-history.ts';
+import { grantKeyOf } from './session/token.ts';
 
 export interface RootProps extends Omit<AppProps, 'path' | 'navigate' | 'steps'> {
   readonly window: Window;
@@ -53,22 +54,25 @@ export function Root(props: RootProps): ReactElement {
   // A sign-in service's link leaves the address before it is first read (`sign-in-link.ts`).
   const history = useMemo(() => {
     dropSignInLink(tab);
-    return new TabHistory(tab);
-  }, [tab]);
-  const read = () => ({
-    path: addressOf(tab.location),
+    return new TabHistory(tab, grantKeyOf(props.sessions.session));
+  }, [tab, props.sessions]);
+  // SessionStore changes before App navigates. Read it here, not from a render's session,
+  // so a new owner's destination is cleared before it can be tagged as their choice.
+  const owner = () => grantKeyOf(props.sessions.session);
+  const read = (initial = false) => ({
+    path: history.arrive(addressOf(tab.location), owner(), initial),
     canBack: history.canBack,
     canForward: history.canForward,
   });
-  const [at, setAt] = useState(read);
+  const [at, setAt] = useState(() => read(true));
   useTabMoves(tab, history, () => {
     setAt(read());
   });
   // An address the app pushes or replaces fires no event, so it is cleaned before it is written.
   const navigate = (to: string, options?: { readonly replace?: boolean }): void => {
     const next = withoutSignInLink(to);
-    if (options?.replace === true) history.replace(next);
-    else history.push(next);
+    if (options?.replace === true) history.replace(next, owner());
+    else history.push(next, owner());
     setAt(read());
   };
   return (

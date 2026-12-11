@@ -15,7 +15,7 @@ export const TITLES: Readonly<Record<string, string>> = {
   bravo: 'Bravo unrelated task',
 };
 const CANARY = 'alpha-draft-canary';
-export const MIA = { businessKey: 'alpha', email: 'mia@alpha.local' };
+export const MIA = { portal: null, businessKey: 'alpha', email: 'mia@alpha.local' };
 export const DRAFT_PREFIX = 'ops-astro.task-draft.';
 const OPEN_PREFIX = 'ops-astro.task-open.';
 const silent = (): Promise<Response> =>

@@ -21,7 +21,7 @@ it('a fresh visit at the newest history entry has no Forward step', async () => 
   // retaining this tab's sessionStorage. It is now the newest entry.
   window.history.pushState(null, '', '/dashboard/');
   const sessions = new SessionStore(null);
-  sessions.set({ businessKey: 'alpha', email: 'ada@example.test' });
+  sessions.set({ portal: null, businessKey: 'alpha', email: 'ada@example.test' });
   const view = await mount(
     <Root
       window={window}

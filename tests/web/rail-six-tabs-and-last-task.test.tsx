@@ -15,7 +15,7 @@ import { SessionStore, type StorageLike } from '../../apps/web/src/session/token
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { granted } from './mp-2-1-support.tsx';
 
-const SESSION = { token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
+const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 const OPEN = 'ops-astro.task-open.alpha:mia@alpha.local';
 const LAST = 'ops-astro.task-last.alpha:mia@alpha.local';
 const SIX = ['ai', 'notifs', 'team', 'clients', 'todos', 'task'];

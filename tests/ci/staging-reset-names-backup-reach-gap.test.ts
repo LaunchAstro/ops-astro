@@ -22,6 +22,12 @@ it.skipIf(serverUrl === undefined)(
   'staging reset stopped by the backup reach check names the table the backup identity cannot read',
   async () => {
     await onDatabase(async (admin) => {
+      // The trigger also runs during emptying, before migrations create this role.
+      await admin.execute(`do $$ begin
+        if not exists (select 1 from pg_roles where rolname = 'ops_astro_backup') then
+          create role ops_astro_backup nologin;
+        end if;
+      end $$`);
       await admin.execute('create schema reach_gap');
       await admin.execute('create table auth.unread_by_backup (x int)');
       await admin.execute(`create function reach_gap.take_back() returns event_trigger

@@ -56,6 +56,8 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   'questionnaire.handoff': READ,
   // #2703: the business's services, read.
   'service.list': READ,
+  // The business's client tags, read.
+  'client_tag.list': READ,
   // #2643: a client's Xero ContactID, each change's old and new id beside it.
   'record.set_external_id': writing(client('record_external_ids', 'record_external_id_changes')),
   // #2716: one submission of the client's answers, a snapshot beside them, never changed.
@@ -76,10 +78,17 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ...business('grants', 'delegations', 'actors', 'access_endings'),
   ]),
   'client_login.get': READ,
-  // A voice app space copied: the client's record, link, answers with their changes and the
-  // copied submission; the preset's type and the unmapped answers' field come with the first.
+  // A voice app space copied: the client's record, link, answers with their changes, the copied
+  // submission and consent receipts; the preset's type and the unmapped answers' field come with
+  // the first.
   'questionnaire.import': writing([
-    ...client('records', 'record_links', 'record_field_changes', 'questionnaire_submissions'),
+    ...client(
+      'records',
+      'record_links',
+      'record_field_changes',
+      'questionnaire_submissions',
+      'client_voice_consents',
+    ),
     ...business('record_types', 'field_defs'),
   ]),
 };

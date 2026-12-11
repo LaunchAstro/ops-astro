@@ -31,8 +31,18 @@ function map(): StorageLike & { readonly held: Map<string, string> } {
   };
 }
 
-const ADA_ALPHA: Session = { businessKey: 'alpha', email: 'ada@example.test', sessionId: 's-ada' };
-const ADA_BRAVO: Session = { businessKey: 'bravo', email: 'ada@example.test', sessionId: 's-ada' };
+const ADA_ALPHA: Session = {
+  portal: null,
+  businessKey: 'alpha',
+  email: 'ada@example.test',
+  sessionId: 's-ada',
+};
+const ADA_BRAVO: Session = {
+  portal: null,
+  businessKey: 'bravo',
+  email: 'ada@example.test',
+  sessionId: 's-ada',
+};
 
 const keep = (storage: StorageLike, session: Session, values: { fourEyes: number }) => {
   sessionMemory(storage, session.businessKey, grantKeyOf(session)).keep(values);
@@ -107,7 +117,12 @@ it.each([['acme.co'], ['Acme']])(
   (businessKey) => {
     const storage = map();
     const first = new SessionStore(storage);
-    const odd: Session = { businessKey, email: 'ada@example.test', sessionId: 's-ada' };
+    const odd: Session = {
+      portal: null,
+      businessKey,
+      email: 'ada@example.test',
+      sessionId: 's-ada',
+    };
     first.set(ADA_ALPHA);
     first.set(odd);
     first.set(ADA_BRAVO);

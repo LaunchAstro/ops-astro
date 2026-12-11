@@ -35,6 +35,8 @@ export const PHONE: string = webCode('w-facts-phone');
 /** The logo link question, and the question that stands in for it when there is no logo. */
 export const LOGO_LINK: string = webCode('w-link-logo');
 export const LOGO_NONE: string = webCode('w-file-logo-none');
+/** The ABN question, which the client's brand voice ABN is offered into. */
+export const WEB_ABN: string = webCode('w-facts-abn');
 
 export interface WebOptions {
   readonly token?: string;

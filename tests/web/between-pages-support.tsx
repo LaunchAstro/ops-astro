@@ -152,7 +152,7 @@ export async function signedInAsAda(
 ) {
   const api = server(grants);
   const sessions = new SessionStore(null);
-  sessions.set({ businessKey: 'alpha', email: 'ada@alpha.local' });
+  sessions.set({ portal: null, businessKey: 'alpha', email: 'ada@alpha.local' });
   let go: ((path: string) => void) | null = null;
   /** The page's text at every commit React makes, in order: no frame is merged with the next. */
   const commits: string[] = [];
