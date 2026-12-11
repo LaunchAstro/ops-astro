@@ -66,7 +66,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect((await g.say(g.zed, 'after rejoining', conversationId)).status).toBe(200);
       expect(await g.bodiesOf(g.zed, conversationId)).toEqual(['after rejoining']);
     });
-    it('a rename waiting for a channel name rechecks the creator authority before writing', async () => {
+    it('a rename waiting for a channel name rechecks the creator staff membership before writing', async () => {
       const conversationId = await start();
       const { world } = g.chat.harness;
       const target = `waiting-${randomUUID()}`;
@@ -76,9 +76,8 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
         async () => await g.as(g.chat.tess, 'chat.rename_group', { conversationId, name: target }),
         async () => {
           await world.db.admin.execute(
-            `update public.grants set revoked_at = greatest(now(), granted_at)
-         where business_id = $1 and subject_id = $2 and collection = 'chat'
-           and action = 'comment' and revoked_at is null`,
+            `update public.memberships set active = false
+             where business_id = $1 and person_id = $2`,
             [world.alpha, g.chat.tess.personId],
           );
         },
