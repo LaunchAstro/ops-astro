@@ -51,7 +51,7 @@ it.skipIf(serverUrl === undefined)(
     await idleFor(session.sessionId, IDLE_PAST);
     expect((await read(session.token)).code).toBe('AUTH_SESSION_EXPIRED');
     const renewed = await renew(session.token, { inputSecondsAgo: 0 });
-    expect(renewed.code).toBe('AUTH_SESSION_EXPIRED');
+    expect(renewed.code).toBe('AUTH_SESSION_IDLE');
     expect(renewed.setCookies).toEqual([]);
     expect(asked).toEqual([]);
     expect(await ended(session.sessionId)).toBe(true);

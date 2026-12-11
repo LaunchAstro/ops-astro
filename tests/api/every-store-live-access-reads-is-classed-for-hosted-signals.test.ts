@@ -55,6 +55,8 @@ const CLASSED: Readonly<Record<string, 'access' | 'content' | 'session' | 'ident
   'ops.subject_resets': 'session',
   // A renewable session's idle end: the next mint after it is refused.
   'ops.session_renewals': 'session',
+  // A renewable session ended at its idle end: its renewal answers that ending as idle.
+  'ops.idle_ended_sessions': 'session',
   // A provider subject's own row: who it maps to moves through person_logins and actor_logins.
   'public.logins': 'identity',
 };

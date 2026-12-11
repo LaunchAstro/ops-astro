@@ -84,7 +84,7 @@ describe.skipIf(serverUrl === undefined)('a renewal’s ending waits for a write
     await idleFor(session.sessionId, IDLE_PAST);
     const ask = await lastAsk(session);
     const renewed = await behind(ask, async () => await renew(session.token), 'the renewal');
-    expect(renewed.code, renewed.text).toBe('AUTH_SESSION_EXPIRED');
+    expect(renewed.code, renewed.text).toBe('AUTH_SESSION_IDLE');
     expect(await ended(session.sessionId)).toBe(true);
   });
 

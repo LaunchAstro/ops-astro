@@ -151,7 +151,7 @@ it.skipIf(serverUrl === undefined)(
     await idleFor(session.sessionId, SESSION_IDLE_SECONDS + 1);
     expect((await read(session.token)).code).toBe('AUTH_SESSION_EXPIRED');
     const renewed = await renew(session.token, { inputSecondsAgo: 0 });
-    expect(renewed.code).toBe('AUTH_SESSION_EXPIRED');
+    expect(renewed.code).toBe('AUTH_SESSION_IDLE');
     expect(asked).toEqual([]);
     expect(await ended(session.sessionId)).toBe(true);
     expect(await rowOf(session.sessionId)).toBeUndefined();

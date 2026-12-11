@@ -51,9 +51,9 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   // column, which stays refused; s0-5-gate-commands proves the column.
   ['s', 'ops.installation'],
   ['si', 'ops.gate_items'],
-  // 0061 (C58): an ended provider session, installation-wide; the application
-  // inserts and reads its id column alone, and changes or removes nothing.
-  ['si', 'ops.ended_provider_sessions'],
+  // 0061 (C58), 20261211061036: an ended provider session and one ended idle, installation-wide;
+  // the application inserts and reads their id column alone, and changes or removes nothing.
+  ...['ops.ended_provider_sessions', 'ops.idle_ended_sessions'].map((t) => ['si', t] as const),
   // 0063 (C58): other sessions ended in every business, by subject digest.
   ['si', 'ops.ended_subject_sessions'],
   // 0064 (C59): a second factor verified or removed, by subject digest, for every business.
