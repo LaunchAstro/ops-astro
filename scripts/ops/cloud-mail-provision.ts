@@ -72,10 +72,17 @@ export async function enableMailScheduling(admin: AdminConnection): Promise<void
         'select mode from ops.mail_control where singleton for update',
       );
       if (control?.mode !== 'off') throw new Error('Pause mail before installing scheduling.');
-      await query('create extension if not exists pg_cron with schema pg_catalog');
-      await query('grant usage on schema cron to postgres');
-      await query('grant all privileges on all tables in schema cron to postgres');
-      await query('create extension if not exists pg_net with schema extensions');
+      const installed = await query<{ extname: string }>(
+        "select extname from pg_extension where extname in ('pg_cron', 'pg_net')",
+      );
+      // Supabase's extension hooks also fire for IF NOT EXISTS; do not rerun their grants.
+      if (!installed.some((extension) => extension.extname === 'pg_cron')) {
+        await query('create extension pg_cron with schema pg_catalog');
+        await query('grant usage on schema cron to postgres');
+        await query('grant all privileges on all tables in schema cron to postgres');
+      }
+      if (!installed.some((extension) => extension.extname === 'pg_net'))
+        await query('create extension pg_net with schema extensions');
     },
     { deadline: Date.now() + 15000 },
   );
