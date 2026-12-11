@@ -47,6 +47,7 @@ import {
   BODY_FIXES,
   checkCode,
   codeOf,
+  settleUnsent,
   ENROLLED_FIXES,
   enrolledElsewhere,
   freshSignIn,
@@ -159,12 +160,13 @@ export async function verifySecondFactor(
   );
   if (precondition !== undefined || code === undefined)
     return precondition ?? refuseCommand('COMMAND_BODY_INVALID', [], BODY_FIXES);
-  const found = seen.factor ?? (await heldElsewhere(caller, provider, seen.held));
-  if (found === undefined || 'code' in found) {
-    const refused = found ?? refuseCommand('FACTOR_NOT_ENROLLED', [], NOT_ENROLLED_FIXES);
-    return (await judged(sending, act, () => Promise.resolve(refused))) ?? refused;
+  const target = seen.factor ?? (await heldElsewhere(caller, provider, seen.held));
+  if (target === undefined || 'code' in target) {
+    const refused = target ?? refuseCommand('FACTOR_NOT_ENROLLED', [], NOT_ENROLLED_FIXES);
+    const recorded = await judged(sending, act, () => Promise.resolve(refused));
+    await settleUnsent(caller, sending.attempt);
+    return recorded ?? refused;
   }
-  const target = found;
   const verified = await provider.verify(caller.accessToken, target.providerFactorId, code);
   let settled: VerifyRecord = {};
   const recorded = await judged({ ...sending, proven: verified.ok }, act, async (tx, session) => {
@@ -172,6 +174,7 @@ export async function verifySecondFactor(
     settled = await recordVerify(tx, session, caller, target);
     return settled.refusal;
   });
+  if (!verified.ok && verified.fault === 'unsent') await settleUnsent(caller, sending.attempt);
   // A session or access ended during the record step's waits undoes what it
   // decided (`judged`), answered with its own refusal in place of the check's:
   // no losing enrolment was removed, so none goes at the provider.
@@ -235,6 +238,7 @@ export async function removeSecondFactor(
     await recordFactorRemoved(tx, ownFactor(caller, session, live.id));
     return undefined;
   });
+  if (!proved.ok && proved.fault === 'unsent') await settleUnsent(caller, sending.attempt);
   if (recorded !== undefined || !proved.ok)
     return recorded ?? providerRefusal('malformed', 'answer');
   // Only once the record commits; a refusal here removes nothing there.

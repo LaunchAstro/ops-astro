@@ -3559,8 +3559,16 @@ completing enrolments for one login at once queue too: the later is refused
 `FACTOR_ALREADY_ENROLLED`, and the factor the provider has just verified for it
 is removed there, best effort, so the login holds one verified factor.
 
+A code that never reaches verification spends no wrong-code allowance. Failed
+challenges answer `PROVIDER_ANSWER_INVALID` with `unsent`; failed or empty
+lookups of a factor held elsewhere also release that attempt. Settlement uses
+the login's codes lock and does not depend on the session still being active.
+The refused audit event commits first. If settlement fails, the reservation
+stays counted. Once verification starts, uncertain answers and verify-step
+rate limits still count.
+
 `PROVIDER_ANSWER_INVALID` names only the kind of fault (`malformed`,
-`oversized`, `slow`, `unreachable` or `refused`), never the provider's words.
+`oversized`, `slow`, `unreachable`, `refused` or `unsent`), never the provider's words.
 The authenticator secret is in the enrol answer and nowhere else: not a log,
 not an audit event, not the `second_factors` row.
 
