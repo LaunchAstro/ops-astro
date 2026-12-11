@@ -10,6 +10,7 @@ export const CHAT_OPERANDS = {
   'chat.mark_read': { conversationId: 'id', upTo: 'any' },
   // C71-G: a group's name and its people are checked by value by the handler.
   'chat.start_group': { name: 'any', members: 'any', open: 'any?' },
+  'chat.react': { messageId: 'id', emoji: 'any', present: 'any' },
   'chat.join': { conversationId: 'id' },
   'chat.send_group': { conversationId: 'id', body: 'any', mentions: 'any?' },
   'chat.rename_group': { conversationId: 'id', name: 'any?', about: 'any?' },

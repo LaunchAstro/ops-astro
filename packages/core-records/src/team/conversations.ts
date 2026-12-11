@@ -2,9 +2,6 @@
 //
 // Team conversations (C71-D; C71-G builds its groups on the same rows).
 //
-// Conversations use team_conversation records; messages use task_comment records.
-// team_conversation_members carries each person's joined_at, left_at and read marker.
-//
 // **Membership is the filter, inside every query.** A conversation is read, listed and counted only
 // through the reader's own member row, so another person's conversation, or another business's, is
 // not there to be answered. A member reads nothing written before they joined or after they left,
@@ -12,6 +9,7 @@
 // administrators hold no way round it: a conversation is private to its members (CAPABILITY-SLICES,
 // team chat's audience, 27 September 2026).
 
+import { MESSAGE_REACTIONS, type ReactionCount } from './reactions.ts';
 import { randomUUID } from 'node:crypto';
 import { checkAuthority, type Subject } from '../authority/grants.ts';
 import { advisoryLock, type TenantQuery } from '../tenancy/database.ts';
@@ -242,6 +240,7 @@ export interface ConversationMessage {
   /** When it was written, as ISO text; tied messages carry a count (`shownAt`). */
   readonly at: string;
   readonly body: string;
+  readonly reactions: readonly ReactionCount[];
 }
 
 /** The reader's member row with each message, or none: one statement, so a revocation serves neither. */
@@ -266,7 +265,8 @@ export async function readConversation(
   if (!isUuid(conversationId)) return undefined;
   const rows = await tx.query<MemberMessage>(
     `select ${LAST_READ}, c.id, p.id as "authorId", p.display_name as author, c.ts_1 as at,
-            count(*) over (partition by c.ts_1) as tied, c.data ->> 'body' as body
+            count(*) over (partition by c.ts_1) as tied, c.data ->> 'body' as body,
+            ${MESSAGE_REACTIONS} as reactions
        from public.team_conversation_members m
        join public.records r on r.business_id = m.business_id and r.id = m.conversation_id
         and r.record_type_id = $5 and r.deleted_at is null
@@ -292,6 +292,7 @@ export async function readConversation(
               author: row.author,
               at: shownAt(row.at, Number(row.tied)),
               body: row.body,
+              reactions: row.reactions,
             },
           ],
     ),

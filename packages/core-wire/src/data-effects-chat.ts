@@ -16,6 +16,7 @@ export const CHAT_EFFECTS: {
   'chat.send_direct': writing(client('records', 'team_conversation_members')),
   'chat.conversations': READ,
   'chat.channels': READ,
+  'chat.react': writing(client('chat_reactions')),
   'chat.join': writing(client('team_conversation_members')),
   'chat.messages': READ,
   'chat.mark_read': writing(client('team_conversation_members')),

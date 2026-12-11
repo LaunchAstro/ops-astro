@@ -188,6 +188,7 @@ const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string,
     'chat.send_group': ['conversationId', 'c71-g-isolation'],
     'chat.rename_group': ['conversationId', 'c71-g-isolation'],
     'chat.change_members': ['conversationId', 'c71-g-isolation'],
+    'chat.react': ['messageId', 'chat-reactions'],
     'chat.join': ['conversationId', 'chat-open-channels'],
     'chat.leave': ['conversationId', 'c71-g-isolation'],
   };

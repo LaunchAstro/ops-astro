@@ -559,6 +559,10 @@ vi.mock('../../packages/core-commands/src/commands/chat.ts', async (original) =>
   sendDirect: recorder('sendDirect'),
   markOwnRead: recorder('markOwnRead'),
 }));
+vi.mock('../../packages/core-commands/src/commands/chat-reactions.ts', async (original) => ({
+  ...(await original<object>()),
+  reactToMessage: recorder('reactToMessage'),
+}));
 vi.mock('../../packages/core-commands/src/commands/chat-groups.ts', async (original) => ({
   ...(await original<object>()),
   joinChannel: recorder('joinChannel'),
@@ -735,6 +739,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'notifications.set_channel': [],
   'chat.send_direct': ['teammateId'],
   'chat.mark_read': ['conversationId'],
+  'chat.react': ['messageId'],
   'chat.join': ['conversationId'],
   'chat.start_group': [],
   'chat.send_group': ['conversationId'],
@@ -811,6 +816,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'chat.leave',
   'chat.mark_read',
   'chat.messages',
+  'chat.react',
   'chat.rename_group',
   'chat.send_direct',
   'chat.send_group',
@@ -1509,6 +1515,7 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'inbox.seen', operationId: 'op', itemId: 'item' },
   { command: 'chat.send_direct', operationId: 'op', teammateId: 'mate', body: 'hello' },
   { command: 'chat.mark_read', operationId: 'op', conversationId: 'talk', upTo: 'then' },
+  { command: 'chat.react', operationId: 'op', messageId: 'message', emoji: '👍', present: true },
   { command: 'chat.join', operationId: 'op', conversationId: 'channel' },
   {
     command: 'chat.start_group',
@@ -1751,6 +1758,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'inbox.seen': ['stampOwnSeen', 'item'],
   'chat.send_direct': ['sendDirect', 'mate', 'hello'],
   'chat.mark_read': ['markOwnRead', 'talk', 'then'],
+  'chat.react': ['reactToMessage', 'message', '👍', true],
   'chat.join': ['joinChannel', 'channel'],
   'chat.start_group': ['startGroupConversation', 'crew', ['m1', 'm2'], true],
   'chat.send_group': ['sendGroupMessage', 'group', 'hi all'],
