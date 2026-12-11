@@ -1,0 +1,101 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- complete behavioural cases share one fixture */
+import { randomBytes, randomUUID } from 'node:crypto';
+import { describe, expect, it, vi } from 'vitest';
+import { createAuthAdminHandler } from '../../apps/auth-admin/handler.ts';
+import { createAuthAdminClient } from '../../apps/api/auth-admin-client.ts';
+import { providerPassword } from '../../apps/auth-admin/password.ts';
+
+const business = randomUUID();
+const id = randomUUID();
+const secret = randomBytes(32).toString('base64url');
+const password = randomBytes(24).toString('base64url');
+const token = randomBytes(32).toString('base64url');
+const request = (body: unknown, authorised = true) =>
+  new Request('https://project.supabase.co/functions/v1/auth-admin', {
+    method: 'POST',
+    headers: { authorization: authorised ? `Bearer ${secret}` : 'Bearer invalid' },
+    body: JSON.stringify(body),
+  });
+
+describe('the hosted login administrator boundary', () => {
+  it('admits only its exact recorded-job shapes with the caller secret', async () => {
+    const run = vi.fn(() => Promise.resolve({ ok: true as const, value: 'done' as const }));
+    const serve = createAuthAdminHandler({ secret, run });
+    for (const job of ['provision', 'ban', 'factor']) {
+      // eslint-disable-next-line no-await-in-loop -- each case checks its own boundary result
+      expect((await serve(request({ job, business, id }))).status).toBe(200);
+    }
+    expect((await serve(request({ job: 'password', business, id, token, password }))).status).toBe(
+      200,
+    );
+    expect(run).toHaveBeenCalledTimes(4);
+  });
+
+  it('refuses arbitrary identities, extra fields, unspent-token shapes and missing authority before touching a job', async () => {
+    const run = vi.fn(() => Promise.resolve({ ok: true as const, value: 'done' as const }));
+    const serve = createAuthAdminHandler({ secret, run });
+    const valid = { job: 'password', business, id, token, password };
+    for (const body of [
+      { job: 'delete', business, id },
+      { job: 'provision', business, id, email: 'nobody@example.test' },
+      { ...valid, subject: randomUUID() },
+      { ...valid, token: '' },
+      { ...valid, password: 'short' },
+      { ...valid, id: '../users' },
+      { ...valid, business: '' },
+      { ...valid, password: 'x'.repeat(2048) },
+    ])
+      // eslint-disable-next-line no-await-in-loop -- each case checks its own boundary result
+      expect((await serve(request(body))).status).toBeGreaterThanOrEqual(400);
+    expect((await serve(request(valid, false))).status).toBe(401);
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('withholds passwords, caller keys and provider errors from every answer', async () => {
+    const serve = createAuthAdminHandler({
+      secret,
+      run: () => Promise.reject(new Error(`${secret}:${password}`)),
+    });
+    const response = await serve(request({ job: 'password', business, id, token, password }));
+    const text = await response.text();
+    expect(response.status).toBe(503);
+    expect(text.includes(password) || text.includes(secret) || text.includes(token)).toBe(false);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+  });
+
+  it('uses only the issuer function endpoint and refuses redirected or malformed answers without retry', async () => {
+    const send = vi.fn<typeof fetch>(() =>
+      Promise.resolve(Response.json({ ok: true, value: 'done', leaked: password })),
+    );
+    const call = createAuthAdminClient('https://project.supabase.co/auth/v1', secret, send);
+    expect(await call({ job: 'password', business, id, token, password })).toStrictEqual({
+      ok: false,
+      code: 'UNAVAILABLE',
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(String(send.mock.calls[0]?.[0])).toBe(
+      'https://project.supabase.co/functions/v1/auth-admin',
+    );
+    expect(send.mock.calls[0]?.[1]?.redirect).toBe('error');
+    for (const issuer of [
+      'http://remote.test/auth/v1',
+      'https://project.supabase.co/wrong',
+      'https://name:pass@example.test/auth/v1',
+    ]) {
+      expect(() => createAuthAdminClient(issuer, secret, send)).toThrow(/GOTRUE_URL/u);
+    }
+  });
+
+  it('asks the provider to change the bound user password alone and never returns its response body', async () => {
+    const send = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id })));
+    const set = providerPassword('https://project.supabase.co/auth/v1', secret, send);
+    expect(await set(id, password)).toBe('set');
+    const args = send.mock.calls[0];
+    expect(String(args?.[0])).toBe(`https://project.supabase.co/auth/v1/admin/users/${id}`);
+    expect(args?.[1]?.redirect).toBe('error');
+    expect(Object.keys(JSON.parse(String(args?.[1]?.body)) as object)).toStrictEqual(['password']);
+    send.mockResolvedValueOnce(Response.json({ id, metadata: password }));
+    expect(await set(id, password)).toBe('fault');
+  });
+});

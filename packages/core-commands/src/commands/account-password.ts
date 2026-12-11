@@ -5,24 +5,10 @@
 // ends. No provider session is trusted, opened or handed out: the token is
 // the authority, and the answer carries no credential.
 //
-// 1. Find the token. Its SHA-256 is looked up once, by one narrow security
-//    definer function that answers the business and the token's id, and only
-//    for a hash exactly one business holds (`password_reset_token_find`). The
-//    token is then read in its own business: live only while unspent and
-//    inside its life (a reset link's 30 minutes, an invited login's first
-//    link's 72 hours, `first_password_links`). Every other token, an unknown
-//    one among them, is one answer: `RESET_LINK_INVALID`.
-// 2. Where the token's login stands, business by business. A login mapped in
-//    none of the deployment's businesses is `RESET_LINK_INVALID` too.
-// 3. A login with a live verified second factor, in any business, cannot
-//    reset by link (ORCH77-C40MFA): `RESET_NEEDS_SUPPORT`, before anything is
-//    spent, whatever code is sent, so the token stays live, the password and
-//    sessions stay as they were, and nothing is written. Support resets it.
-//    A fault reading where the login stands is `RESET_UNAVAILABLE`, never a set.
-//    A login the token's own business no longer admits is `RESET_LINK_INVALID`.
-//    That admission is read here, before the locks, and not again: a person
-//    deactivated there between this read and the spend still resets, a
-//    decided risk (deactivation takes no lock the reset could share).
+// 1. Resolve the one live token by hash, then read it inside its business.
+// 2. Find where its login stands in every deployment business.
+// 3. A verified second factor refuses link reset before any token is spent.
+//    An ended login is refused too. A failed standing read is unavailable.
 // 4. Spend it, in one transaction: under the business's access lock, shared,
 //    then C59's login lock, which a factor's verification takes too, then the
 //    token row's lock, the token is read again (spent or past its life is
@@ -65,12 +51,15 @@ import {
   type TenantQuery,
   type VerifiedSubject,
 } from '../../../core-records/src/index.ts';
+import { type LoginPasswordSet } from '../../../core-custody/src/index.ts';
+import { audited, endIn, UNSET } from './account-password-steps.ts';
+
 import {
-  setLoginPassword,
-  type Broker,
-  type LoginPasswordSet,
-} from '../../../core-custody/src/index.ts';
-import { audited, endIn, UNSET, whileUnended } from './account-password-steps.ts';
+  dispatchPassword,
+  stampFirstPassword,
+  type ResetDependencies,
+} from './account-password-dispatch.ts';
+export type { ResetDependencies } from './account-password-dispatch.ts';
 
 export { RESET_COMMAND } from './account-password-steps.ts';
 
@@ -89,10 +78,6 @@ const NO_BUSINESS = '00000000-0000-0000-0000-000000000000';
 export interface PasswordReset {
   readonly token: string;
   readonly password: string;
-}
-
-export interface ResetDependencies {
-  readonly broker: Broker;
 }
 
 export type PasswordResetCode =
@@ -175,6 +160,7 @@ async function mappedIn(
 async function spend(
   tx: TenantQuery,
   found: Found,
+  hosted: boolean,
 ): Promise<{ readonly window: string } | 'invalid' | 'factored'> {
   // The access lock first, shared, as every write judging who may act: an ending holds it
   // exclusive, so one committed before this read refuses the token and one after it waits.
@@ -197,11 +183,17 @@ async function spend(
   if (state?.live !== true) return 'invalid';
   if (await loginHasVerifiedFactor(tx, found.subject)) return 'factored';
   await tx.query(
-    `update password_reset_tokens set spent_at = now()
+    `update password_reset_tokens set spent_at = clock_timestamp()
       where business_id = $1 and login_id = $2 and spent_at is null`,
     [tx.businessId, held.login_id],
   );
-  return { window: await openResetWindow(tx, found.subject) };
+  const window = await openResetWindow(tx, found.subject);
+  if (hosted)
+    await tx.query(
+      'update password_reset_tokens set dispatch_window = $3 where business_id = $1 and id = $2',
+      [tx.businessId, found.tokenId, window],
+    );
+  return { window };
 }
 
 /** What steps 5 and 6 need once the token is spent. */
@@ -215,9 +207,9 @@ interface Spent {
 /** Steps 5 and 6: the provider's answer, the sessions ended, the window settled. */
 async function setAndEnd(
   database: Database,
-  broker: Broker,
+  dependencies: ResetDependencies,
   { found, mapped, own, window }: Spent,
-  password: string,
+  reset: PasswordReset,
 ): Promise<LoginPasswordSet | 'ended'> {
   let set: LoginPasswordSet = 'fault';
   const seen: { ended?: boolean } = {};
@@ -225,8 +217,7 @@ async function setAndEnd(
   const unset = () => (set === 'set' ? undefined : found.subject);
   try {
     try {
-      const admit = whileUnended(database, found.business, found.subject, seen);
-      set = await setLoginPassword(broker, found.subject, password, admit);
+      set = await dispatchPassword(database, dependencies, found, reset, seen);
     } finally {
       // Set or not, the sessions each business saw end there, so its list
       // agrees with its door; the token's business's
@@ -250,7 +241,10 @@ async function setAndEnd(
       // the endings below, which take session keys.
       await holdSubjectEnding(tx, found.subject);
       await endIn(tx, own.session, unset());
-      if (ended && set === 'set') await audited(tx, own.session);
+      if (ended && set === 'set') {
+        await audited(tx, own.session);
+        await stampFirstPassword(tx, found.tokenId);
+      }
       await settleResetWindow(tx, window);
     };
     await (set === 'set'
@@ -287,14 +281,17 @@ export async function setPasswordByToken(
   if (mapped === 'factored') return refused('RESET_NEEDS_SUPPORT');
   const own = mapped.find((one) => one.business === found.business);
   if (own === undefined) return refused('RESET_LINK_INVALID');
-  const spent = await database.withBusiness(found.business, async (tx) => await spend(tx, found));
+  const spent = await database.withBusiness(
+    found.business,
+    async (tx) => await spend(tx, found, dependencies.dispatchPassword !== undefined),
+  );
   if (spent === 'factored') return refused('RESET_NEEDS_SUPPORT');
   if (spent === 'invalid') return refused('RESET_LINK_INVALID');
   const set = await setAndEnd(
     database,
-    dependencies.broker,
+    dependencies,
     { found, mapped, own, window: spent.window },
-    reset.password,
+    reset,
   );
   return set === 'set' ? { ok: true } : refused(UNSET[set]);
 }

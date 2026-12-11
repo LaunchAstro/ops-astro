@@ -24,6 +24,16 @@ const COLUMN_UPDATES: readonly {
   { table: 'public.planned_runs', from: '0086', columns: ['state'] },
   // C40B and C39-T: a reset or an enrolment token is spent by `spent_at` alone.
   { table: 'public.password_reset_tokens', from: '20261005144947', columns: ['spent_at'] },
+  {
+    table: 'public.password_reset_tokens',
+    from: '20261211103521',
+    columns: ['dispatch_window', 'dispatch_claimed_at'],
+  },
+  {
+    table: 'public.first_password_links',
+    from: '20261211103521',
+    columns: ['generation', 'completed_at'],
+  },
   { table: 'public.enrolment_tokens', from: '20261013053949', columns: ['spent_at'] },
   // C33: an activation's setting, pin and switch, each change by a person.
   {

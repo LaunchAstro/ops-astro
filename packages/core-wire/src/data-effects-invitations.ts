@@ -11,7 +11,9 @@ type InvitationCommand = Extract<CommandName, `invitation.${string}`>;
 export const INVITATION_EFFECTS: { readonly [Name in InvitationCommand]: DataEffects } = {
   // Admits no outsider, sends nothing; a create writes its person, expiring a lapsed one.
   'invitation.create': writing(business('people', 'invitations', 'actors')),
-  'invitation.resend': writing(business('invitations')),
+  'invitation.resend': writing(
+    business('invitations', 'first_password_links', 'password_reset_tokens'),
+  ),
   'invitation.revoke': writing(business('invitations')),
   'invitation.list': READ,
 };

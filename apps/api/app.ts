@@ -108,6 +108,7 @@ import { liveStream } from './live-stream.ts';
 import { mountLiveRealtime, type LiveRealtimeOptions } from './live-realtime.ts';
 import { recordsIn } from './records-in.ts';
 import { settleAfterCommit } from './settle-after-commit.ts';
+import type { AuthAdminClient } from './auth-admin-client.ts';
 import { mountFactorRoutes, mountPublicLegal } from './account-routes.ts';
 import { signalOf, type Outcome, type SecuritySignal } from './alerts/detect.ts';
 import type { ErrorSinkLink } from './health/error-sink-link.ts';
@@ -227,6 +228,7 @@ export interface ApiOptions extends AgentAnswerOptions {
    * commits. Absent, they stay owed for the server's retry.
    */
   readonly logins?: LoginProvider;
+  readonly authAdmin?: AuthAdminClient;
   /**
    * Whether an ended login's subject is still live in another business, on the
    * owner's connection (`loginLiveElsewhere`, ORCH46 ruling A). Without it the
