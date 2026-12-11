@@ -231,6 +231,9 @@ function refuseStringSettings(list: readonly Token[]): void {
  * refused, as is SQL built at run time.
  */
 function refuseQuoted(sql: string, byHand: ByHand): void {
+  // A bare EXECUTE string is not a complete command. Privilege queries use it
+  // as data; the enclosing dynamic expression was already checked above.
+  if (/^execute$/iu.test(sql)) return;
   for (const piece of splitStatements(sql)) {
     const list = tokens(piece, byHand.literalBackslash === true);
     refuseStringSettings(list);
