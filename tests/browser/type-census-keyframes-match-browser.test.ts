@@ -3,8 +3,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium } from 'playwright';
 import { expect, it } from 'vitest';
+import { launchChromium } from '../support/chromium.ts';
 
 it.each([
   ['escaped frame', 'font-size: 99px; font-weight: 900; letter-spacing: 9px', '99px', 1],
@@ -17,7 +17,7 @@ it.each([
   ],
 ] as const)('judges %s as Chromium applies it', async (name, declaration, expectedSize, status) => {
   const scratch = mkdtempSync(join(tmpdir(), 'census-browser-'));
-  const browser = await chromium.launch({ headless: true });
+  const browser = await launchChromium({ headless: true });
   try {
     const page = await browser.newPage();
     await page.route('**/*', (route) => route.abort());
