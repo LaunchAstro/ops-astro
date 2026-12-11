@@ -104,7 +104,7 @@ async function candidatePage(
     `${DUE}
     and ($9::timestamptz is null or (i.raised_at, i.id) > ($9::timestamptz, $10::uuid))
     and not (i.recipient_person_id = any($11::uuid[]))
-    and not exists (select 1 from jsonb_to_recordset($12::jsonb) as rejected(recipient uuid, reason text)
+    and not exists (select 1 from jsonb_to_recordset($12::text::jsonb) as rejected(recipient uuid, reason text)
       where rejected.recipient = i.recipient_person_id and rejected.reason = i.reason)
     order by i.raised_at, i.id limit $8`,
     [
