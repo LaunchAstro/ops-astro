@@ -11,6 +11,7 @@
 // pencil, and a business or person switch (a new grant key) drops the record
 // from the screen. A server stand-in answers; every name is made up.
 
+import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -53,6 +54,7 @@ function recordAt(revision: number, values: Readonly<Record<string, unknown>> = 
 interface Stand {
   readonly client: OperationsClient;
   readonly sent: { readonly path: string; readonly body: Record<string, unknown> }[];
+  invalidate(topic: string): void;
 }
 
 /** A server: one client in the book, its record, and `record.update` answered by `onUpdate`. */
@@ -62,6 +64,7 @@ function standIn(
     json({ ok: true }),
 ): Stand {
   const sent: Stand['sent'] = [];
+  let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
   const client = new OperationsClient({
     origin: 'http://api.test',
     businessKey: 'alpha',
@@ -70,6 +73,16 @@ function standIn(
       const path = new URL(String(url)).pathname;
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
       sent.push({ path, body });
+      if (path.endsWith('/live'))
+        return Promise.resolve(
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(c) {
+                stream = c;
+              },
+            }),
+          ),
+        );
       const answer = path.endsWith('/client/list')
         ? json({ ok: true, clients: [CLIENT] })
         : path.endsWith('/record/get')
@@ -82,7 +95,13 @@ function standIn(
       return Promise.resolve(answer);
     },
   });
-  return { client, sent };
+  return {
+    client,
+    sent,
+    invalidate(topic) {
+      stream?.enqueue(new TextEncoder().encode(`event: invalidate\ndata: ${topic}\n\n`));
+    },
+  };
 }
 
 const EDIT = `[aria-label="Edit ${CLIENT.name}'s facts"]`;
@@ -108,6 +127,56 @@ async function opened(stand: Stand, grantKey = 'alpha:ada', at?: string): Promis
 }
 
 describe('a client record on the Clients panel', () => {
+  it('a remote revision preserves an unsent edit and its original revision and lost-save retry id', async () => {
+    let revision = 3;
+    const stand = standIn(
+      () =>
+        recordAt(revision, { referral_partner: revision === 3 ? 'First value' : 'Remote value' }),
+      () => new Response('{}', { status: 503 }),
+    );
+    const page = await opened(stand);
+    await page.click(EDIT);
+    await page.type('#client-field-referral_partner', 'Local unsent value');
+    const input = page.find('#client-field-referral_partner');
+    await page.click('[data-client-edit] button[type="submit"]');
+    await settle();
+    revision = 4;
+    const reads = () => stand.sent.filter((each) => each.path.endsWith('/record/get')).length;
+    const before = reads();
+    await act(async () => {
+      stand.invalidate(`client:${CLIENT.clientId}`);
+      await settle();
+    });
+    expect(reads()).toBe(before + 1);
+    expect(page.find('#client-field-referral_partner')).toBe(input);
+    expect((input as HTMLInputElement).value).toBe('Local unsent value');
+    await page.click('[data-client-edit] button[type="submit"]');
+    await settle();
+    const updates = stand.sent.filter((each) => each.path.endsWith('/record/update'));
+    expect(updates).toHaveLength(2);
+    expect(updates.map((each) => each.body['expectedRevision'])).toEqual([3, 3]);
+    expect(updates[1]?.body['operationId']).toBe(updates[0]?.body['operationId']);
+    await page.click(CANCEL);
+    await settle();
+    expect(page.find('[data-field="referral_partner"] dd')?.textContent).toBe('Remote value');
+  });
+
+  it('a remote archive withdraws the editor and its unsent changes', async () => {
+    let archived = false;
+    const stand = standIn(() => recordAt(3, { archived }));
+    const page = await opened(stand);
+    await page.click(EDIT);
+    await page.type('#client-field-referral_partner', 'Local unsent value');
+    archived = true;
+    await act(async () => {
+      stand.invalidate(`client:${CLIENT.clientId}`);
+      await settle();
+    });
+    expect(page.find('[data-client-edit]')).toBeNull();
+    expect(page.text()).toContain('This client is archived');
+    expect(stand.sent.filter((each) => each.path.endsWith('/record/update'))).toEqual([]);
+  });
+
   it("a client's name opens its card, each field drawn by its format, a field the type adds among them", async () => {
     const stand = standIn(() =>
       recordAt(3, {

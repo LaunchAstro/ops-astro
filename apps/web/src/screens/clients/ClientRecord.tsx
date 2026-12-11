@@ -169,8 +169,8 @@ function RecordBody(props: BodyProps): ReactElement {
       {record.archived ? (
         <p className="card__sub">This client is archived: its record reads and does not change.</p>
       ) : null}
-      {/* A new revision starts the boxes afresh from what was saved. */}
-      <Facts key={`${String(record.revision)} ${String(props.editing)}`} {...props} />
+      {/* Keep a mounted edit through remote revisions; a new edit starts with fresh facts. */}
+      <Facts key={`${record.recordId} ${String(props.editing && !record.archived)}`} {...props} />
       <ClientTags
         client={client}
         clientId={record.recordId}
