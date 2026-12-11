@@ -16,9 +16,12 @@ as $$
        and jsonb_typeof(claims -> 'ops_live' -> 't') = 'array'
        and (claims -> 'ops_live' -> 't') ? topic
        and split_part(topic, ':', 2) = claims -> 'ops_live' ->> 'b'
-       and topic ~ ('^live:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:'
+       and (((claims -> 'ops_live' -> 'public') is distinct from 'true'::jsonb
+         and topic ~ ('^live:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:'
                     '(board|settings|clients|services|docs|access|people|secrets|automation|connections|operations|finance|allowance|corrections|(party|map|task|conversation|person|client|questionnaire|client-login|review|agent-conversation|finance|connections|correction|account|agents|agent-history):'
-                    '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$')
+                    '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'))
+         or ((claims -> 'ops_live' -> 'public') = 'true'::jsonb
+          and topic ~ '^public-legal:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(client-terms|privacy-policy|data-handling)$'))
       from (select case when pg_input_is_valid(raw, 'jsonb') then raw::jsonb end as claims
               from (select nullif(current_setting('request.jwt.claims', true), '') as raw) given
            ) parsed
