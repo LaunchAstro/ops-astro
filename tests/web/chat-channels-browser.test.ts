@@ -85,7 +85,7 @@ async function exercise(page: Page, name: string, writes: Write[]): Promise<void
   const saved = writes.find((one) => one.name === 'rename_group');
   expect(saved?.body).toMatchObject({ conversationId: CHANNEL, about: 'Updated plan' });
   expect(saved?.body).not.toHaveProperty('name');
-  const composer = page.locator('.composer textarea');
+  const composer = page.locator('.chat-composer textarea');
   await composer.fill('Ready to launch');
   await composer.press('Enter');
   await expect
