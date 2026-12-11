@@ -577,6 +577,35 @@ rollback. It did not show B reading A's row, because B's own setup overwrites
 the session-wide value first. That case passes under the leak, so the proof
 does not rest on it.
 
+### Catalogue platform baseline
+
+The catalogue-state check supports PostgreSQL 17. Its fixed withheld relation
+list comes from PostgreSQL's initdb, system views and information schema,
+independently of mutable `pg_init_privs`. It allows only the named public
+metadata columns of `pg_subscription`, never `subconninfo`. Outside views and
+rules over withheld sources also refuse; pinned initdb references are read
+from the PG17 rewrite tree because `pg_depend` can omit them. That fallback
+conservatively includes every subscription column. Only 37 named built-in views
+remain trusted relays, with complete reviewed definition hashes, the bootstrap
+owner (PG17 role OID 10), exact security options and a single enabled SELECT
+`_RETURN` rule. Added write rules or changed metadata remove that trust. A new
+view in a system schema gets no exemption.
+
+Large-object compatibility must be off, without a migrator/database override
+masking the server setting or API authority to enable it. The three statistics
+views must retain their complete reviewed definition hashes and security
+barriers. Those definitions match stock PostgreSQL 17.10, Supabase 17.6 and
+the authorised production 17.11 catalogue read. A missing baseline object or
+another major version refuses. Future definition changes need a reviewed
+successor under the check-replacement process tracked in #3019; applied
+migrations are immutable.
+
+The deploy inventory records version, settings source, parameter ACLs, stored
+role/database overrides and statistics definition hashes without reading
+application or secret values. These checks make no repairs and do not monitor
+later privileged DDL. Routine file/connection capabilities are maintained in
+the separate routine-policy check's single capability list.
+
 ### The migration prefixes
 
 Running the conformance set only against the end state misses real states.
