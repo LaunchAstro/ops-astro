@@ -63,7 +63,9 @@ describe.skipIf(serverUrl === undefined)(
             expect(read['answers']).toMatchObject({ [LINE]: { main: 'Newest held answer' } });
             expect(answerSaves(on)).toBe(3);
             recorded = true;
-            return await endedClient.mutate('session.end', {});
+            const result = await endedClient.mutate('session.end', {});
+            expect(result).toMatchObject({ ok: true });
+            return result;
           },
           { apiOrigin: '', fetch: () => Promise.resolve(Response.json({ ok: true })) },
           { businessKey: 'alpha' },
