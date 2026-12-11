@@ -21,9 +21,11 @@
 //   and the tab ends only if the renewal says the session ended.
 // - **Which ending** it was is the keeper's to say, since the server refuses
 //   a renewal alike for the idle end, a session ended elsewhere (another
-//   device, a second-factor change, a password reset) and a replayed cookie:
-//   a refusal from the warning on, by the idle end the server last answered,
-//   is the idle end; any earlier one is an ordinary ending.
+//   device, a second-factor change, a password reset) and a replayed cookie.
+//   A refusal is the idle end only from a minute before the idle end the
+//   server last answered, and only when the call reported no input made before
+//   that minute: the server keeps a session for such input, so its refusal
+//   then is an ending elsewhere. Any other refusal is an ordinary ending.
 //
 // Times are the page's clock (`Date.now()`), the server's ends moved by its
 // `Date` (`renewal-calls.ts`). The keeper holds one timer and one call at a
@@ -43,6 +45,8 @@ export const RENEW_BEFORE_MS = 12 * MINUTE_MS;
 export const RETRY_MS = 30_000;
 /** After the server keeps a session past its idle end, it is asked again no sooner than this. */
 const ASK_AGAIN_MS = MINUTE_MS;
+/** The server judges the idle end by its own clock: a refusal this near it may be the idle end. */
+const IDLE_EDGE_MS = MINUTE_MS;
 
 export interface KeeperHooks {
   /** One renewal call: with the seconds since the latest input to report, or none. */
@@ -111,7 +115,9 @@ export class IdleKeeper {
     this.#asking = false;
     if (this.#stopped) return;
     if (answer.answer === 'ended') {
-      const idle = Date.now() >= this.#idleEndsAtMs - WARN_BEFORE_MS;
+      const edge = this.#idleEndsAtMs - IDLE_EDGE_MS;
+      const kept = unreported && input < edge;
+      const idle = !kept && Date.now() >= edge;
       this.stop();
       this.#hooks.onEnded(answer.refusal, idle);
       return;
