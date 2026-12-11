@@ -8,7 +8,7 @@ import { SCREENS } from '../../apps/web/src/screen-registry.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { ClientBoardRow } from '../../packages/core-wire/src/views-client-board.ts';
 import { mount, settle } from '../surfaces/mount.tsx';
-import { json } from './mp-2-1-support.tsx';
+import { json, open } from './mp-2-1-support.tsx';
 
 const clients: readonly ClientBoardRow[] = [
   {
@@ -100,6 +100,7 @@ describe('the Clients board', () => {
   case4();
   case5();
   case6();
+  case7();
 });
 
 function case1(): void {
@@ -168,7 +169,7 @@ function case4(): void {
   it('opens a row and a newly created client in the side panel', async () => {
     const { page, opened } = await board();
     await page.click('tbody tr');
-    expect(opened).toEqual([`/clients/?client=${clients[0]?.clientId}`]);
+    expect(opened).toEqual([`/clients/?client=${clients[0]?.clientId}&view=card`]);
     await page.click('.clientboard__tabs button');
     await page.type('[aria-label="New client\'s name"]', 'A new made-up client');
     await act(() => {
@@ -178,7 +179,7 @@ function case4(): void {
     });
     await settle();
     expect(opened).toHaveLength(2);
-    expect(opened[1]).toBe(`/clients/?client=${clients[0]?.clientId}`);
+    expect(opened[1]).toBe(`/clients/?client=${clients[0]?.clientId}&view=card`);
   });
 }
 
@@ -248,4 +249,16 @@ function case6(): void {
       expect(opened).toEqual([]);
     },
   );
+}
+
+function case7(): void {
+  it('opens a direct card link on the page with its explicit view', async () => {
+    const id = clients[0]?.clientId;
+    const { view } = await open(`/clients/?client=${id}&view=card`);
+    expect(
+      view.host.querySelector<HTMLElement>('.content [data-client-record]')?.dataset[
+        'clientRecord'
+      ],
+    ).toBe(id);
+  });
 }

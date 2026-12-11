@@ -58,4 +58,29 @@ describe.skipIf(serverUrl === undefined)('U116 history lookup on the command lin
     expect(brief.exit).toBe(1);
     expect(brief.out).toContain('FIELD_VALUE_INVALID');
   });
+  plainTaskRead(() => cli);
 });
+
+function plainTaskRead(caller: () => Caller): void {
+  it('task get --plain formats only requested reads and default JSON keeps stored Markdown', async () => {
+    const cli = caller();
+    const id = idOf(
+      await cli.run(
+        'task',
+        'create',
+        '--title',
+        'Rich read',
+        '--description',
+        '**Strong**\n\n- one\n- two',
+      ),
+    );
+    const stored = json((await cli.run('task', 'get', id, '--json')).out);
+    expect(stored['description']).toBe('**Strong**\n\n- one\n- two');
+    const plain = await cli.run('task', 'get', id, '--plain', '--json');
+    expect(plain.exit, plain.out).toBe(0);
+    expect(json(plain.out)['description']).toBe('Strong\n\none\ntwo');
+    expect(json((await cli.run('task', 'get', id, '--json')).out)['description']).toBe(
+      stored['description'],
+    );
+  });
+}

@@ -12,7 +12,7 @@
 // typed meanwhile stay, and the next save starts from the version that save made (S2527-2).
 
 import { useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
-import { Markdown } from '../task/Markdown.tsx';
+import { Markdown } from './Markdown.tsx';
 import type { DocsSend } from './docs-write.ts';
 
 /** The draft and its preview, side by side on a desktop. */

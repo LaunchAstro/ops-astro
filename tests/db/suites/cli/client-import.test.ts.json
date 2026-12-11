@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "CSV import through the shipped CLI and served API: dry-run writes nothing, twenty clients and main contacts with facts and links, repeat-safe matching, row refusals without partial clients, and agent refusal."
+}

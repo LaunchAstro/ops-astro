@@ -22,6 +22,7 @@ import { unheld } from './task-look.ts';
 import { mount, page, unmountAll } from './perspective-support.tsx';
 import { BRIEF, field, textOf } from './writing-support.tsx';
 import { panel, serving } from './panel-fields-support.tsx';
+import { editDescription, DESCRIPTION_BOX } from './rich-description-support.tsx';
 import { drawnStyle } from './app-cascade.ts';
 import type { Mounted } from '../surfaces/mount.tsx';
 
@@ -138,18 +139,19 @@ describe('MP-4-7 brief facts read from headings', () => {
 /** The dock task panel's description and brief families, and the sans and mono stacks. */
 async function dockFonts(): Promise<Record<string, string | null>> {
   const docked = await panel(serving({ description: 'd', agentBrief: 'b' }).client);
+  await editDescription(docked);
   return drawnStyle(
     docked.host.innerHTML,
     'font-family',
     {
-      description: 'textarea[data-writing="description"]',
+      description: DESCRIPTION_BOX,
       brief: 'textarea[data-writing="brief"]',
     },
     { sans: 'var(--font-sans)', mono: 'var(--font-mono)' },
   );
 }
 
-describe('MP-4-7 read prose is sans and drawer editors are mono (R20261012)', () => {
+describe('MP-4-7 description prose and editor are sans; the raw brief editor is mono (R20261012)', () => {
   const css = readFileSync(
     join(import.meta.dirname, '../../packages/ui/src/styles/5-task.css'),
     'utf8',
@@ -167,7 +169,7 @@ describe('MP-4-7 read prose is sans and drawer editors are mono (R20261012)', ()
     return new RegExp(`${style}:[^;]*var\\((--font-[a-z]+)\\)\\s*;`, 'u').exec(tokens)?.[1];
   };
 
-  it('read prose is sans and both drawer editors use the reference mono stack', async () => {
+  it('the rich description uses sans while the raw brief editor uses mono', async () => {
     const { client, onSaved } = field();
     const view = await mount(
       <>
@@ -181,7 +183,8 @@ describe('MP-4-7 read prose is sans and drawer editors are mono (R20261012)', ()
         <BriefField client={client} recordId={TASK_ID} revision={4} value="b" onSaved={onSaved} />
       </>,
     );
-    expect(view.find('textarea[data-writing="description"]')?.className).toBe('tf__ta');
+    await editDescription(view);
+    expect(view.host.querySelector(DESCRIPTION_BOX)?.className).toContain('tt__prose');
     expect(view.find('textarea[data-writing="brief"]')?.className).toBe('tf__ta tf__ta--md');
     expect(family('.tf__ta')).toBe('--font-sans');
     expect(family('.tf__ta--md')).toBe('--font-mono');
@@ -189,7 +192,7 @@ describe('MP-4-7 read prose is sans and drawer editors are mono (R20261012)', ()
     // Drawn: in the dock task panel, under the app's whole cascade.
     const fonts = await dockFonts();
     expect(fonts['sans']).not.toBe(fonts['mono']);
-    expect([fonts['description'], fonts['brief']]).toEqual([fonts['mono'], fonts['mono']]);
+    expect([fonts['description'], fonts['brief']]).toEqual([fonts['sans'], fonts['mono']]);
   }, 30_000);
 
   it('the page draws the description and the rendered brief as sans prose', async () => {

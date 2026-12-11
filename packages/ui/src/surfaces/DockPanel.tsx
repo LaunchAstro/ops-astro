@@ -168,7 +168,7 @@ function DockPanelHead(props: {
   );
 }
 
-function HistoryButton(props: {
+export function HistoryButton(props: {
   readonly act: 'back' | 'forward';
   readonly able: boolean;
   readonly onPress: () => void;

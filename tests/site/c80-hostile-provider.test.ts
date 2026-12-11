@@ -162,6 +162,19 @@ describe('C80 hostile provider (source control and hosting paths)', () => {
     expect(result).toEqual({ kind: 'refused', code: 'DESTINATION_ADDRESS_DENIED' });
     expect(transport.seen).toHaveLength(0);
   });
+
+  it.each(['3fff::1', '5f00::1'])(
+    'refuses a non-global IPv6 provider address before any connection: %s',
+    async (address) => {
+      const transport = httpOf(json({}));
+      const result = await callConnector(publishRegistration, params, {
+        ...deps(transport),
+        resolve: () => Promise.resolve([address]),
+      });
+      expect(result).toEqual({ kind: 'refused', code: 'DESTINATION_ADDRESS_DENIED' });
+      expect(transport.seen).toHaveLength(0);
+    },
+  );
 });
 
 describe('C80 hostile provider (source control and hosting paths)', () => {

@@ -410,6 +410,10 @@ vi.mock('../../packages/core-commands/src/commands/site-bind-write.ts', async (o
   ...(await original<object>()),
   bindClientSite: recorder('bindClientSite'),
 }));
+vi.mock('../../packages/core-commands/src/commands/client-import.ts', async (original) => ({
+  ...(await original<object>()),
+  importClient: recorder('importClient'),
+}));
 vi.mock('../../packages/core-commands/src/commands/client-archive.ts', async (original) => ({
   ...(await original<object>()),
   setClientArchived: recorder('setClientArchived'),
@@ -647,6 +651,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'client.create': [],
   'client_tag.rename': ['tagRecordId'],
   'client_tag.delete': ['tagRecordId'],
+  'client.import': [],
   'record.create': ['clientRecordId'],
   'onboarding.start': ['clientId'],
   'onboarding.step_result': ['recordId'],
@@ -810,6 +815,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'client.bind_site',
   'client.board',
   'client.create',
+  'client.import',
   'client.list',
   'client.set_privacy',
   'client.unarchive',
@@ -1197,6 +1203,7 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'operations.record_gate_item', operationId: 'op', item: 'i', evidence: 'e' },
   { command: 'operations.change_installation_mode', operationId: 'op', mode: 'm' },
   { command: 'client.create', operationId: 'op', name: 'n' },
+  { command: 'client.import', operationId: 'op', row: { name: 'Example import' }, apply: true },
   { command: 'record.create', operationId: 'op', type: 'client', fields: { name: 'n' } },
   { command: 'onboarding.start', operationId: 'op', clientId: 'c', templateKey: 'standard' },
   { command: 'onboarding.step_result', operationId: 'op', recordId: 'r', outcome: 'done' },
@@ -1605,6 +1612,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'client.create': ['createClientRecord', 'request'],
   'client_tag.rename': ['manageClientTag', 'request'],
   'client_tag.delete': ['manageClientTag', 'request'],
+  'client.import': ['importClient', 'request'],
   'record.create': ['createRecord', 'request'],
   'onboarding.start': ['startOnboarding', 'request'],
   'onboarding.step_result': ['recordStepResult', 'request'],

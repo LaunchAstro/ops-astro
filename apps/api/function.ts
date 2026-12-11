@@ -12,9 +12,6 @@
 // header notwithstanding, is refused 421 before anything is read. So once the alias has moved, the deployment it moved
 // from serves nothing.
 //
-// What `main` does that a function does not: the loopback identity route and
-// the live channel's LISTEN.
-//
 // **Recovery has one owner here: the function.** The worker holds no database,
 // so the function runs the reconciliation pass (`passDeployment`: sweep,
 // replay, the register's answers) over the businesses `RECOVERY_BUSINESS_KEYS`
@@ -38,9 +35,7 @@
 // read on `DATABASE_LOOKUP_URL`, a login in the lookup identity (0046) that
 // reads business ids and keys and nothing else; `/api/health` runs on it too.
 // Unset, the runtime login stands in and every business key is refused.
-// The entry refuses to start with `DATABASE_ADMIN_URL` in its environment, so
-// a breach of the function's settings never holds a login that reads every
-// business.
+// The entry refuses every setting in HELD_ELSEWHERE before opening its connections.
 //
 // **Alerts go to the outbox (S0-2).** A function has no route to the error
 // sink and no memory another instance shares: a deployment (`OPS_ENVIRONMENT`
@@ -90,7 +85,8 @@ import {
   registerEffectLookup,
   SWEEP_INTERVAL_MS,
 } from './recovery-entry.ts';
-import { HELD_ELSEWHERE, passwordSetRefused } from './held-elsewhere.ts';
+import { HELD_ELSEWHERE } from './held-elsewhere.ts';
+import { hostedAuth } from './hosted-auth.ts';
 import { adminConnections, composeApi, withLive } from './server.ts';
 
 type Settings = Readonly<Record<string, string | undefined>>;
@@ -104,7 +100,8 @@ const HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9]
  * naming the setting and never its value, so the function does not start.
  */
 export function createFunctionHandler(settings: Settings): (request: Request) => Promise<Response> {
-  const seam = crashSeamProblem(settings) ?? passwordSetRefused(settings);
+  refuseHeldSettings(settings);
+  const seam = crashSeamProblem(settings);
   if (seam !== undefined) throw new Error(seam);
   const required = (name: string): string => {
     const value = settings[name];
@@ -114,7 +111,6 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
   const servedHost = required('SERVED_HOST').toLowerCase();
   if (!HOST.test(servedHost)) throw new Error('SERVED_HOST is not a bare host name.');
   const databaseUrl = required('DATABASE_URL');
-  // Unset, the runtime login stands in: no key resolves on it, and health still measures.
   const lookupUrl = settings['DATABASE_LOOKUP_URL'] || databaseUrl;
   const issuer = required('GOTRUE_URL');
   const keySetUrl = keySetUrlFor(settings['SUPABASE_KEY_SET_URL'] ?? '', issuer);
@@ -123,7 +119,6 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
       'SUPABASE_KEY_SET_URL may name a loopback key set only, for a loopback issuer.',
     );
   }
-  // The keyring from the settings alone: `runtimeKeys` would make a key file no instance shares.
   for (const name of ['DELEGATION_CREDENTIAL_KEY_ID', 'DELEGATION_CREDENTIAL_KEYS']) required(name);
   const keys = runtimeKeys(settings);
   const keysProblem = runtimeKeysProblem(keys);
@@ -141,6 +136,7 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
     ...(alerts === undefined ? {} : { alerts }),
     agentLimits: perInstance(settings['AGENT_QUOTA_INSTANCES']),
     ...carriedOption(settings),
+    ...hostedAuth(settings, database, lookup),
   });
   const pass = recoveryPass(settings, databaseUrl, lookup, keys);
 
@@ -279,12 +275,7 @@ let handler: ((request: Request) => Promise<Response>) | undefined;
 
 /** Vercel's Node.js function signature, one export per method: built on first use. */
 async function handle(request: Request): Promise<Response> {
-  const held = HELD_ELSEWHERE.filter((name) => (process.env[name] ?? '') !== '');
-  if (held.length > 0) {
-    throw new Error(
-      `${held.join(', ')} set: the function never holds the admin login, the sink key, the provider's admin key or a backup credential.`,
-    );
-  }
+  refuseHeldSettings(process.env);
   handler ??= createFunctionHandler(process.env);
   return await handler(request);
 }
@@ -298,3 +289,12 @@ export {
   handle as POST,
   handle as PUT,
 };
+
+function refuseHeldSettings(settings: Settings): void {
+  const held = HELD_ELSEWHERE.filter((name) => (settings[name] ?? '') !== '');
+  if (held.length > 0) {
+    throw new Error(
+      `${held.join(', ')} set: the function never holds the admin login, the sink key, the provider's admin key or a backup credential.`,
+    );
+  }
+}

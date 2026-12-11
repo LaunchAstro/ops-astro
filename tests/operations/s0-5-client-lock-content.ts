@@ -21,6 +21,7 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   // WF-2: a chart files a new map and its tickets; it names no existing task.
   'map.chart': 'the creation of a map and its tickets, as task.create',
   'client.create': 'writes a client, not a task',
+  'client.import': 'creates clients and contacts through CRM commands, not task content',
   'record.create': "writes a client, or a client's contact (#2644), not a task",
   'onboarding.start': "lays a template out as new tasks on the client, each one's creation",
   'client.set_privacy': "a client's privacy settings, not a task",
@@ -39,6 +40,8 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'questionnaire.answer': "a client's brand voice answer, not a task",
   'questionnaire.submit': "a client's brand voice submission, not a task",
   'questionnaire.upgrade': "a client's brand voice answers moved to a later release, not a task",
+  // #2880: first-password renewal writes login rows, never content on a task.
+  'invitation.resend': 'a team invitation or first-password link sent again, not a task',
   // A client's login: its invitation names the client, never a task.
   'client_login.invite': "a client's login invited, not a task",
   'client_login.resend': "a client's login invitation sent again, not a task",

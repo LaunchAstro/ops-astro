@@ -7,6 +7,7 @@
 // (TR-S-PI6-4). The draft itself is mp-4-13-draft.test.tsx.
 
 import { act } from 'react';
+import { setDraftDescription } from './rich-description-support.tsx';
 import { afterEach, describe, expect, it } from 'vitest';
 import { TASK_ID, tick } from './task-page-stub.tsx';
 import { mount, typeInto, unmountAll } from './perspective-support.tsx';
@@ -83,7 +84,7 @@ describe('MP-4-13 CS-4.37 the client, the list and the retry', () => {
     const storage = store();
     const { view, outcome } = await draft({ client, storage });
     await typeInto(view, '#panel-draft-name', 'New brief');
-    await typeInto(view, '#panel-draft-description', 'Legal review first.');
+    await setDraftDescription(view, 'Legal review first.');
     await create(view);
     expect(view.find('[data-draft-missed]')?.textContent).toContain('the description');
     expect(outcome.created).toBeNull();

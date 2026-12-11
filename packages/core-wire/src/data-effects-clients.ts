@@ -8,6 +8,17 @@ import { business, client, writing, type DataEffects } from './data-effects-type
 import { READ } from './data-effects-shapes.ts';
 
 export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects } = {
+  'client.import': writing([
+    ...client(
+      'clients',
+      'records',
+      'people',
+      'person_identifiers',
+      'record_links',
+      'record_field_changes',
+    ),
+    ...business('record_types', 'field_defs'),
+  ]),
   'client.set_privacy': writing(client('clients')),
   'client.bind_site': writing(client('party_sites', 'party_site_pages')),
   'client.archive': writing(client('clients')),
@@ -50,7 +61,10 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
   // outsider (the gate's invitation class); ending it only withdraws access, a stop control
   // the gate never holds.
   'client_login.invite': { ...writing(client('invitations')), access: true },
-  'client_login.resend': { ...writing(client('invitations')), access: true },
+  'client_login.resend': {
+    ...writing(client('invitations', 'first_password_links', 'password_reset_tokens')),
+    access: true,
+  },
   'client_login.revoke': writing([
     ...client('invitations'),
     ...business('grants', 'delegations', 'actors', 'access_endings'),
