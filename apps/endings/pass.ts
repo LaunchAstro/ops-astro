@@ -3,8 +3,7 @@
 // C58's endings loop, one pass and its settings (ORCH46 ruling B, ORCH47),
 // C59's factor resets beside the endings (ORCH65-Q3), #1734's logins owed
 // for accepted invitations, and ended client logins' addresses given up.
-// It runs on the environment's machine, beside the forwarder, and is the only
-// hosted process that holds the provider's admin key. The owner's login reads
+// Hosted retries send recorded job IDs to the Edge Function; only loopback tests hold a key. The owner's login reads
 // across businesses (business ids with an owed ending, and whether a login is
 // live elsewhere) and nothing else; each business's endings are read, settled
 // and stamped on the application login, inside that business's tenancy.
@@ -23,17 +22,13 @@ import {
   settleLoginProvisions,
   type LoginProvider,
 } from '../../packages/core-commands/src/index.ts';
+import { createAuthAdminClient, type AuthAdminClient } from '../api/auth-admin-client.ts';
 import { providerAdminKey } from '../api/auth/provider-logins.ts';
 
 /** How often the loop retries the provider steps an access ending owes. */
 export const ACCESS_ENDING_RETRY_SECONDS = 60;
 
-const REQUIRED = [
-  'DATABASE_URL',
-  'DATABASE_ADMIN_URL',
-  'GOTRUE_URL',
-  'SUPABASE_SERVICE_KEY',
-] as const;
+const REQUIRED = ['DATABASE_URL', 'DATABASE_ADMIN_URL', 'GOTRUE_URL'] as const;
 
 /**
  * The loop's settings, checked before anything connects: each one present,
@@ -44,7 +39,8 @@ const REQUIRED = [
 export function endingsSettings(
   environment: Readonly<Record<string, string | undefined>>,
 ):
-  | { readonly ok: true; readonly adminKey: () => Promise<string> }
+  | { readonly ok: true; readonly kind: 'local'; readonly adminKey: () => Promise<string> }
+  | { readonly ok: true; readonly kind: 'hosted'; readonly authAdmin: AuthAdminClient }
   | { readonly ok: false; readonly problem: string } {
   const missing = REQUIRED.filter((name) => (environment[name] ?? '') === '');
   if (missing.length > 0) return { ok: false, problem: `set ${missing.join(', ')}` };
@@ -53,12 +49,34 @@ export function endingsSettings(
       return { ok: false, problem: `${name} is not a postgres connection string with one host` };
     }
   }
-  // No local key directory: the loop is hosted, and a hosted key is the service key.
-  const adminKey = providerAdminKey(environment, '/nonexistent');
-  if (adminKey === undefined) {
-    return { ok: false, problem: 'GOTRUE_URL must be https (or loopback) to carry the key' };
+  const issuer = environment['GOTRUE_URL'] as string;
+  let parsed: URL;
+  try {
+    parsed = new URL(issuer);
+  } catch {
+    return { ok: false, problem: 'GOTRUE_URL must name the auth issuer.' };
   }
-  return { ok: true, adminKey };
+  if (parsed.hostname === '127.0.0.1' && parsed.protocol === 'http:') {
+    const adminKey = providerAdminKey(environment, '/nonexistent');
+    return adminKey === undefined
+      ? { ok: false, problem: 'Local tests need SUPABASE_SERVICE_KEY.' }
+      : { ok: true, kind: 'local', adminKey };
+  }
+  if (environment['SUPABASE_SERVICE_KEY'] || environment['SUPABASE_SERVICE_ROLE_KEY']) {
+    return {
+      ok: false,
+      problem: 'Provider service keys belong only in the auth-admin Edge Function.',
+    };
+  }
+  try {
+    return {
+      ok: true,
+      kind: 'hosted',
+      authAdmin: createAuthAdminClient(issuer, environment['AUTH_ADMIN_SECRET'] ?? ''),
+    };
+  } catch {
+    return { ok: false, problem: 'Set the hosted GOTRUE_URL and AUTH_ADMIN_SECRET.' };
+  }
 }
 
 /**

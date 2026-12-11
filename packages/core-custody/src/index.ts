@@ -57,6 +57,7 @@ export {
 } from './broker-invitation.ts';
 export { deliverAuthMessage, type AuthMessageOutcome } from './broker-auth-email.ts';
 export { deliverOwedPasswordLinks, PASSWORD_PATH } from './broker-password-link.ts';
+export { renewPasswordLink, PASSWORD_LINK_RENEWABLE } from './password-link-renewal.ts';
 export { callModelInConversation } from './broker-priced.ts';
 export type { ConversationCallRequest, ConversationScope } from './broker-conversation-types.ts';
 export type { PaidCaller, PaidSeams } from './broker-types.ts';

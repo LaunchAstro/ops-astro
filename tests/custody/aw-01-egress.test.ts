@@ -80,6 +80,10 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
   // Main's, taken at the a352c11 join (reviewed in batch 2):
   'apps/api/auth/factors.ts':
     "the sign-in provider's second-factor calls at its one fixed address (C59)",
+  'apps/api/auth-admin-client.ts':
+    'recorded jobs to the auth issuer’s fixed HTTPS Edge Function, no redirect',
+  'apps/auth-admin/password.ts':
+    'one claimed password dispatch to the provider’s fixed admin user path, no redirect',
   'apps/api/auth/logins.ts': "the sign-in provider's admin calls for an ended login (C58)",
   'apps/api/auth/provider-logins.ts':
     "names the `https` issuer C58's admin key is for; it calls nothing (a comment's word)",
