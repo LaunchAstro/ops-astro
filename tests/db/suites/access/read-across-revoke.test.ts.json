@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C39-C read window: a client login's read, or the live channel's recheck, stopped after its login resolved while the login is revoked and its person given grants again is refused as ended, never served on what came after the ending"
+}

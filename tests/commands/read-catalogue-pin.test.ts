@@ -1,13 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The per-read facts, pinned as they stood at 06ab232. Written before the read facts were folded
-// into one typed catalogue (thermo review b483399, H3), and green before and after. Identifiers and
-// whether an outsider is told NOT_FOUND are pinned by literal, and each operand check by the exact
-// refusal it gives each body, so a refactor that moved, loosened or reworded a check fails here
-// first. Since the catalogue landed, each fact is read off the read's row, with the row's spine,
-// subject and authority mode pinned beside them. The refusal order is pinned by
-// `tests/acceptance/identifier-timing` and `identifier-negatives`. This suite moves the database
-// counter by zero, so it is a unit suite and must not be named in `tests/db/named-suites.json`.
+// Pin identifiers, outsider refusals, authority and operand checks for every read.
+// This unit suite makes no database calls. Identifier timing and negative suites
+// separately verify refusal order against a real database.
 
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
@@ -23,10 +18,12 @@ const PINNED_IDENTIFIERS = {
   'agent.mine': [],
   'automation.history': ['activationId'],
   'automation.registry': [],
+  'chat.channels': [],
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
   'client.list': [],
   'client_login.get': ['clientId'],
+  'client_tag.list': [],
   'connection.fleet': [],
   'connection.graduation': [],
   'connection.signal': [],
@@ -224,19 +221,18 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'operations.read': BODIES.map(() => null),
   'privacy.draft_breach_notices': BODIES.map(() => INCIDENT_ID),
   'client.list': BODIES.map(() => null),
-  // #2642: a client's id, which none of these bodies carries as one.
+  // #2642, #2715: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
-  // #2715: a client's id, which none of these bodies carries.
   'questionnaire.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'client_login.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   // #2703: the business's services take nothing.
   'service.list': BODIES.map(() => null),
+  'client_tag.list': BODIES.map(() => null),
   'inbox.read': BODIES.map(() => null),
   'inbox.count': BODIES.map(() => null),
   'inbox.unattended': BODIES.map(() => null),
-  // C80's correction, which none of these bodies carries.
+  // C80's correction, which none of these bodies carries; #1694: the list takes nothing.
   'live_correction.read': unsent('correctionId', 'Send correctionId as the correction.'),
-  // #1694: the list takes nothing; the receipts read takes the correction.
   'live_correction.list': BODIES.map(() => null),
   'live_correction.receipts': unsent('correctionId', 'Send correctionId as the correction.'),
   // C35's review, which none of these bodies carries.
@@ -244,6 +240,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'review.picture': unsent('pictureId', 'Send pictureId as the landed picture.'),
   'review.list': BODIES.map(() => null),
   // C71-D: a conversation is named by its id, which none of these bodies carries.
+  'chat.channels': BODIES.map(() => null),
   'chat.conversations': BODIES.map(() => null),
   'chat.messages': unsent('conversationId', 'Send conversationId as a conversation’s identifier.'),
   'invitation.list': BODIES.map(() => null),
@@ -265,8 +262,8 @@ function answerOf(read: ReadName, body: Readonly<Record<string, unknown>>): unkn
 }
 
 describe('the per-read facts at 06ab232', () => {
-  it('names the same sixty-two reads', () => {
-    expect(READS).toHaveLength(62);
+  it('names the same sixty-four reads', () => {
+    expect(READS).toHaveLength(64);
     expect([...READS].toSorted()).toStrictEqual(Object.keys(PINNED_IDENTIFIERS));
   });
 
@@ -274,7 +271,7 @@ describe('the per-read facts at 06ab232', () => {
     expect({ ...READ_IDENTIFIERS }).toStrictEqual(PINNED_IDENTIFIERS);
   });
 
-  it('tells an outsider NOT_FOUND on the same fourteen', () => {
+  it('tells an outsider NOT_FOUND on the pinned nineteen', () => {
     expect([...OUTSIDER_NOT_FOUND].toSorted()).toStrictEqual(PINNED_OUTSIDER_NOT_FOUND);
   });
 

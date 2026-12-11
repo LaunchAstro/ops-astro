@@ -317,6 +317,18 @@ The pre-pickup pair is not a grant and is not reported. A credential that is
 presented but not live stays `DELEGATION_NOT_LIVE`, or `DELEGATION_NARROWED`
 when it was revoked for `authority_lost` (`resolveDelegation`).
 
+Every serving row in `AGENT_OPERATIONS` returns `JudgedLast`: a success must
+provide `lastCheck`. `workJudged` runs the handler inside a savepoint, holds
+the delegation, actor, login and audit chain, then calls that check. The check
+asks the row's lease, grants and delegation again at the current clock.
+A refusal rolls back the handler's work. Pickup checks the authority it just
+minted, and a launch take checks the authority it hands over. Docs also asks
+the delegating person's business-scope key. Queue and capabilities refresh
+their projections after the waits. A handback may settle its own delegation,
+an observation may settle money after lease expiry, and a helper handback
+checks its credential binding even when that credential has expired or been
+revoked. These exceptions confer no new authority.
+
 The same holds on replay. A bare agent replay of a handback, with no credential,
 answers `DELEGATION_EXCLUDES_OPERATION` without receipt content, and a presented
 credential that is not live stays `DELEGATION_NOT_LIVE` (`replaySettledHandback`,
@@ -615,6 +627,20 @@ own member row, self-scoped like `inbox.seen`, and not audited (CS-7.25). The
 client projection refuses a `direct` comment, as it refuses an internal note.
 `tests/api/c71-d-direct-messages.test.ts`, `tests/api/c71-d-isolation.test.ts` and
 `tests/api/c71-c-chat-messages-after-revocation.test.ts` hold it.
+
+### Open channels
+
+Open channels reuse group membership and message access. `chat.channels` exposes only live
+channel names, descriptions, member counts and the caller's joined state to staff with
+`chat:comment` in the same business. Its query rechecks standing. It exposes no message or
+member identifier. Clients and agents cannot discover or join channels.
+
+`chat.join` adds only the session person, after the conversation lock and a fresh authority
+check. A current member's join is unchanged. Rejoining after leaving replaces the prior
+window, so earlier messages stay unreadable. `chat.rename_group` changes only the supplied
+name or description under the existing creator/manager rule. Channel creation and rename
+serialise normalised names per business; private group names do not participate.
+`tests/api/chat-open-channels.test.ts` proves the boundaries and name races.
 
 ### Group conversations (C71-G)
 
@@ -968,6 +994,15 @@ holds it. A teammate's ended login keeps its address. A client's services
 must be one of this business's or the write is `SERVICE_NOT_FOUND`; making a
 service (`record.create` of type `service`) is `record:write` asked of the
 whole business, never an agent's, so a grant held at one client makes none. A
+client's tags (#2928: `record.create` of type `client_tag` naming the client in
+`clientRecordId`, and `record.link` and `record.unlink` naming the tag in
+`tagRecordId`) are `record:write` asked at that client, an agent's only under a
+delegation for that client's record or a standing credential with
+`record:write`, and refused on a client with "no agent edits" on. A tag named
+by id must be one of this business's client tags or the write is
+`CLIENT_TAG_NOT_FOUND`. Adding a tag by name makes it when the business has
+none of that name, so a grant at one client can add a name to the business's
+client tag list: names only, which every teammate who reaches a client reads. A
 client's brand voice answers (#2715) are `questionnaire:write` asked at that
 client's party scope: a client person's, on their own client, issued with the
 client login (#2723) and never through Settings ▸ Access, which offers
@@ -991,7 +1026,8 @@ grants reach that client, as `client.list` does. The business's services, the
 list a client's card picks from (`service.list`, #2703), ask a live grant
 that can reach a client, as `client.list` reaches them: one over the whole
 business, or one at a live client. A grant at a task alone reads none. Names only, this business's alone, never an outside
-party's or an agent's.
+party's or an agent's. The business's client tags (`client_tag.list`, #2928)
+are read the same way.
 Pasting, changing or clearing a client's Xero ContactID
 (`record.set_external_id`, #2643) is `billing:manage`, a money key with the
 step-up, asked at that client's party scope, never an agent's: no delegation

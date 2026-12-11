@@ -10,7 +10,7 @@ import type { CommandName } from '../../packages/core-wire/src/surface.ts';
 type Body = Readonly<Record<string, unknown>>;
 
 /**
- * The sixty-two operations that name no identifier, each with a minimal valid body.
+ * The operations that name no identifier, each with a minimal valid body.
  * A positive request moves and shows nothing of bravo's, and a `recordId` aimed at bravo is
  * refused `COMMAND_BODY_INVALID` (SC2, TRANSACTION-CONTRACT line 113, root ruling 3). There is no
  * foreign target to compare with a fabricated one, so their matrix row is "not applicable".
@@ -89,6 +89,8 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['client.list', {}],
   // #2703: the business's services name no row.
   ['service.list', {}],
+  // The business's client tags name no row.
+  ['client_tag.list', {}],
   ['client.create', { name: 'A made-up client made while bravo is watched' }],
   // The one record-create command (C41-A) names no row; a name of its own each run.
   [
@@ -151,6 +153,7 @@ export const TARGET_FREE: readonly (readonly [CommandName, Body])[] = [
   ['notifications.set_channel', { channel: 'in_app', mode: 'on' }],
   // The reader's own team conversations (C71-D).
   ['chat.conversations', {}],
+  ['chat.channels', {}],
   // C39-T: a new invitation names a person and an address, no record.
   ['invitation.create', { name: 'Invited Ivy', email: 'ivy@example.test', role: 'member' }],
   // C39-T: the business's invitations, which names no record.

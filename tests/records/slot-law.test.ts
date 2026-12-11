@@ -53,6 +53,9 @@ function definition(
     searchable: false,
     uniqueValue: false,
     origin: 'core',
+    kind: null,
+    position: null,
+    tracked: false,
     deactivatedAt: null,
     ...overrides,
   };

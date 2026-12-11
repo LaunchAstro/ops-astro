@@ -30,6 +30,7 @@
 
 import {
   delegatingSubjects,
+  coveredAt,
   isUuid,
   readDocsPage,
   readDocsTree,
@@ -37,10 +38,11 @@ import {
 } from '../../../core-records/src/index.ts';
 import type { Delegation, DocsWriter, TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandName } from '../../../core-wire/src/index.ts';
+import { judged, serveDelegated } from './agent-last-check.ts';
 import type { AgentCall, AgentRequest, NoOperands } from './agent-call.ts';
 import { NOT_GRANTED, fileDocsFolderAs, fileDocsPageAs, reviseDocsPageAs } from './docs.ts';
 import { invalid } from './operands.ts';
-import { applied, isRefused, refused, type HandlerOutcome } from './outcome.ts';
+import { applied, isRefused, refused, type HandlerOutcome, type JudgedLast } from './outcome.ts';
 import { refuseCommand, refuseNotFound } from './refusal.ts';
 import type { CommandRequest } from './requests.ts';
 
@@ -61,7 +63,7 @@ export interface DocsAgentRow {
     operands: NoOperands,
     delegation: Delegation,
     taskId: string | undefined,
-  ) => Promise<HandlerOutcome>;
+  ) => Promise<JudgedLast>;
 }
 
 const NAME_THE_TASK = refused(
@@ -113,13 +115,27 @@ const docsRow = (serve: Serve, replay: DocsAgentRow['replay']): DocsAgentRow => 
   // an identifier, is checked on no task and refused DELEGATION_OUT_OF_PURPOSE, as a foreign
   // and a fabricated one are (`namedTaskId`).
   operands: () => ({}),
-  serve: async (tx, call, _operands, delegation, taskId) => {
+  serve: serveDelegated(async (tx, call, _operands, delegation, taskId) => {
     // The check was made on this task (`namedTaskId`), never the body read again.
     if (taskId === undefined || !isUuid(taskId)) return NAME_THE_TASK;
     if (await holdsClient(tx, taskId)) return CLIENT_TASK;
     const outcome = await serve(tx, call, delegation, taskId);
-    return isRefused(outcome) ? outcome : { ...outcome, auditSubjectId: taskId };
-  },
+    return judged(
+      isRefused(outcome) ? outcome : { ...outcome, auditSubjectId: taskId },
+      async () => {
+        const stands = await coveredAt(
+          tx,
+          {
+            subjects: await delegatingSubjects(tx, delegation),
+            collection: 'docs',
+            action: call.declaration.action,
+          },
+          null,
+        );
+        return stands ? undefined : NOT_GRANTED.refusal;
+      },
+    );
+  }),
 });
 
 /** A write, as the delegating person, the row naming its task and delegation. */

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { execFileSync } from 'node:child_process';
+import { historyGitLimits, runHistoryGit } from './gate/public-history-git.mjs';
 
 const historyMaxBuffer = 64 * 1024 * 1024;
 
@@ -85,11 +85,12 @@ function historicalObjects(git, oids, type) {
 }
 
 export function historyReader(repository) {
+  const limits = historyGitLimits();
   const git = (args, input) =>
-    execFileSync('git', ['--no-replace-objects', '-C', repository, ...args], {
-      stdio: 'pipe',
+    runHistoryGit(args, {
+      cwd: repository,
       input,
-      maxBuffer: historyMaxBuffer,
+      ...limits,
     });
   if (git(['rev-parse', '--is-shallow-repository']).toString().trim() !== 'false') {
     throw new Error('history policy requires a complete Git checkout');

@@ -596,7 +596,7 @@ async function seedCap(tx) {
  * person's does.
  *
  * It is created here rather than in `scripts/local/auth-seed.mjs` because that
- * script seeds the five synthetic *people* and the agent is not one of them —
+ * script seeds the synthetic *people* and the agent is not one of them —
  * and because the subject GoTrue assigns has to be the subject this script
  * writes into `public.logins`, so the two writes belong in one place.
  *

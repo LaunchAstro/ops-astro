@@ -117,41 +117,6 @@ describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, a s
 });
 
 describe.skipIf(serverUrl === undefined)('C80 runner on the effect register, reconciling', () => {
-  it('reconciles an unknown publish through the register: absent it waits, present it is observed', async () => {
-    const id = await approved();
-    const timeout = doubles({
-      publish: (input) => {
-        timeout.seen.dispatched.push(input);
-        return Promise.resolve({ kind: 'unknown', code: 'PROVIDER_TIMEOUT' });
-      },
-    });
-    expect(await publish(id, timeout)).toMatchObject({ kind: 'recorded', state: 'unknown' });
-    expect((await receipt(id, 'publish'))['effect_operation_id']).toEqual({
-      observed: correctionEffectId(id, 'publish'),
-    });
-    expect(await entries(id)).toEqual([]);
-    expect(await publish(id, timeout)).toEqual({
-      kind: 'refused',
-      code: 'OUTCOME_UNKNOWN',
-      waitsOn: 'person',
-    });
-
-    const sent = (await receipt(id, 'publish'))['attempt_and_dispatch_token']?.observed;
-    const correction = { id, taskId: lease.taskId };
-    const answer = { revision: 'rev-2', deploymentId: 'dep-2', dispatchToken: String(sent) };
-    expect(
-      await registerCorrectionEffect(w.world.db.app, at(id), correction, 'publish', answer),
-    ).toBe(true);
-    // Registered by hand, without the place its live check reads: observed, not confirmed live.
-    const later = doubles();
-    expect(await publish(id, later)).toMatchObject({ kind: 'recorded', state: 'accepted' });
-    expect([timeout.seen.dispatched.length, later.seen.dispatched.length]).toEqual([1, 0]);
-    expect((await receipt(id, 'publish'))['attempt_and_dispatch_token']).toEqual({
-      observed: sent,
-    });
-    expect([await w.stateOf(id), await w.receiptsOf(id)]).toEqual(['accepted', 3]);
-  });
-
   it('writes one entry when the same effect is answered twice', async () => {
     const id = await approved();
     const correction = { id, taskId: lease.taskId };

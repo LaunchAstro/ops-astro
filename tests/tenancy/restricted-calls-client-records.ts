@@ -3,7 +3,8 @@
 // #2642's part of the restricted-calls contract (20261208100000): each changed
 // field of a client record, its old and new value, and the one function that
 // installs the client type. With it, each submission of a client's brand voice
-// questionnaire and its answer snapshot (20261209002000). Gathered with the other parts in
+// questionnaire and its answer snapshot (20261209002000), and a record type's
+// choice options and shape history (20261210164800). Gathered with the other parts in
 // `restricted-calls-mandates.ts` and spread into the main lists; the seeds are
 // spread into each suite's own. Apart from them to keep each under the line
 // limit.
@@ -17,6 +18,10 @@ export const CLIENT_RECORD_GROUPS: readonly (readonly [string, string])[] = [
   ['si', 'questionnaire_submissions'],
   // A consent receipt copied from the voice app is never changed or removed (20261210051710).
   ['si', 'client_voice_consents'],
+  // A choice option is retired, never deleted (20261210164800).
+  ['siu', 'field_choices'],
+  // The shape history is written once and never changed or removed (20261210164800).
+  ['si', 'shape_changes'],
 ];
 
 /**
@@ -38,31 +43,68 @@ export const CLIENT_RECORD_SEEDS: Readonly<Record<string, string>> = {
        from (select id, revision from public.records where business_id = $1 order by id limit 1) r,
             (select id from public.actors where business_id = $1 order by id limit 1) a
      returning 1`,
+  // One option and one shape change per business: the journey changes no shape.
+  // The option's field is a choice field of its own, so a copy of the row meets its key.
+  'public.field_choices': `with f as (
+       insert into public.field_defs
+         (business_id, id, record_type_id, key, label, value_type, write_mode, origin, kind)
+       select $1, gen_random_uuid(), t.id, 'restricted_calls_band', 'Restricted calls band',
+              'text', 'generic', 'business', 'choice'
+         from (select id from public.record_types where business_id = $1 order by id limit 1) t
+       returning id)
+     insert into public.field_choices (business_id, field_def_id, key, label, position)
+     select $1, f.id, 'restricted_calls_seed', 'Restricted calls seed', 1 from f
+     returning 1`,
+  'public.shape_changes': `insert into public.shape_changes
+       (business_id, record_type_id, shape_revision, actor_id, operation_id, actions)
+     select $1, t.id, 2, a.id, 'restricted-calls-seed', '[{"kind":"add_field"}]'::jsonb
+       from (select id from public.record_types where business_id = $1 order by id limit 1) t,
+            (select id from public.actors where business_id = $1 order by id limit 1) a
+     returning 1`,
 };
 
 /**
- * One brand voice submission and one copied consent receipt per business, on the client the
- * suite's own seed writes, by the actor who made it, so a copy of the row meets its keys;
- * spread after that seed.
+ * One brand voice submission per business, by the actor who made the suite's own seed client,
+ * on a client of its own written here with the record the client trigger makes (the seeds run
+ * with triggers off), so a copy of the row meets its keys to the client and its record; and one
+ * copied consent receipt per business on the suite's own seed client, by the actor who made it.
+ * The suite's seed client keeps no record, so a copy of it can fire that trigger again. Spread
+ * after that seed.
  */
 export const SUBMISSION_SEEDS: Readonly<Record<string, string>> = {
-  'public.questionnaire_submissions': `insert into public.questionnaire_submissions
+  'public.questionnaire_submissions': `with client as (
+       insert into public.clients (business_id, id, name, created_by_actor_id)
+       select business_id, gen_random_uuid(), 'restricted calls submitting client',
+              created_by_actor_id
+         from public.clients where business_id = $1 order by id limit 1
+       returning business_id, id, created_by_actor_id
+     ), made as (
+       insert into public.records (business_id, id, record_type_id, data)
+       select c.business_id, c.id, public.client_record_type(c.business_id), '{}'::jsonb
+         from client c
+       returning 1
+     )
+     insert into public.questionnaire_submissions
        (business_id, id, client_id, version, answers, record_revision, submitted_by_actor_id,
         operation_id)
      select business_id, gen_random_uuid(), id, 'voice-2026-10-22-v5', '{}'::jsonb, 1,
             created_by_actor_id, 'restricted-calls-seed'
-       from public.clients where business_id = $1 order by id limit 1 returning 1`,
-  // A consent receipt copied from the voice app onto that client; no journey copies one.
+       from client returning 1`,
+  // A consent receipt copied from the voice app onto the suite's seed client (the one with no
+  // record); no journey copies one.
   'public.client_voice_consents': `insert into public.client_voice_consents
        (business_id, client_id, voice_revision, notice_version, terms_agreed,
         privacy_acknowledged, allow_external_ai, accepted_at, recorded_at, privacy_version,
         privacy_source_url, privacy_source_sha256, terms_source_url, terms_policy_id,
         terms_snapshot_sha256, copied_by_actor_id, operation_id)
-     select business_id, id, 1, 'restricted-calls-seed', true, true, false, now(), now(),
+     select c.business_id, c.id, 1, 'restricted-calls-seed', true, true, false, now(), now(),
             'restricted-calls-seed', 'https://example.test/privacy', repeat('a', 64),
             'https://example.test/terms', 'restricted-calls-seed', repeat('b', 64),
-            created_by_actor_id, 'restricted-calls-seed'
-       from public.clients where business_id = $1 order by id limit 1 returning 1`,
+            c.created_by_actor_id, 'restricted-calls-seed'
+       from public.clients c where c.business_id = $1
+        and not exists (select 1 from public.records r
+                         where r.business_id = c.business_id and r.id = c.id)
+      order by c.id limit 1 returning 1`,
 };
 
 /** The same at each migration prefix (`restricted-calls-prefixes.test.ts`), foreign keys off. */
@@ -103,5 +145,18 @@ export const CLIENT_RECORD_PREFIX_SEEDS: Readonly<
     terms_snapshot_sha256: 'b'.repeat(64),
     copied_by_actor_id: randomUUID(),
     operation_id: 'restricted-calls-seed',
+  },
+  'public.field_choices': {
+    field_def_id: randomUUID(),
+    key: 'restricted_calls_seed',
+    label: 'Restricted calls seed',
+    position: 1,
+  },
+  'public.shape_changes': {
+    record_type_id: randomUUID(),
+    shape_revision: 2,
+    actor_id: randomUUID(),
+    operation_id: 'restricted-calls-seed',
+    actions: [{ kind: 'add_field' }],
   },
 };

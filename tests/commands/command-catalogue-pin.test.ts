@@ -553,6 +553,7 @@ vi.mock('../../packages/core-commands/src/commands/chat.ts', async (original) =>
 }));
 vi.mock('../../packages/core-commands/src/commands/chat-groups.ts', async (original) => ({
   ...(await original<object>()),
+  joinChannel: recorder('joinChannel'),
   startGroupConversation: recorder('startGroupConversation'),
   sendGroupMessage: recorder('sendGroupMessage'),
   renameGroupConversation: recorder('renameGroupConversation'),
@@ -649,8 +650,8 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'client.archive': ['clientId'],
   'client.unarchive': ['clientId'],
   'record.update': ['recordId', 'clientRecordId'],
-  'record.link': ['recordId', 'contactRecordId', 'serviceRecordId'],
-  'record.unlink': ['recordId', 'contactRecordId', 'serviceRecordId'],
+  'record.link': ['recordId', 'contactRecordId', 'serviceRecordId', 'tagRecordId'],
+  'record.unlink': ['recordId', 'contactRecordId', 'serviceRecordId', 'tagRecordId'],
   'record.set_main_contact': ['recordId', 'contactRecordId'],
   'record.set_external_id': ['recordId'],
   'questionnaire.answer': ['clientId'],
@@ -723,6 +724,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'notifications.set_channel': [],
   'chat.send_direct': ['teammateId'],
   'chat.mark_read': ['conversationId'],
+  'chat.join': ['conversationId'],
   'chat.start_group': [],
   'chat.send_group': ['conversationId'],
   'chat.rename_group': ['conversationId'],
@@ -792,7 +794,9 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'budget.top_up',
   'budget.write_off',
   'chat.change_members',
+  'chat.channels',
   'chat.conversations',
+  'chat.join',
   'chat.leave',
   'chat.mark_read',
   'chat.messages',
@@ -810,6 +814,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'client_login.invite',
   'client_login.resend',
   'client_login.revoke',
+  'client_tag.list',
   'connection.fleet',
   'connection.graduation',
   'connection.signal',
@@ -1480,9 +1485,22 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'inbox.seen', operationId: 'op', itemId: 'item' },
   { command: 'chat.send_direct', operationId: 'op', teammateId: 'mate', body: 'hello' },
   { command: 'chat.mark_read', operationId: 'op', conversationId: 'talk', upTo: 'then' },
-  { command: 'chat.start_group', operationId: 'op', name: 'crew', members: ['m1', 'm2'] },
+  { command: 'chat.join', operationId: 'op', conversationId: 'channel' },
+  {
+    command: 'chat.start_group',
+    operationId: 'op',
+    name: 'crew',
+    members: ['m1', 'm2'],
+    open: true,
+  },
   { command: 'chat.send_group', operationId: 'op', conversationId: 'group', body: 'hi all' },
-  { command: 'chat.rename_group', operationId: 'op', conversationId: 'group', name: 'crew 2' },
+  {
+    command: 'chat.rename_group',
+    operationId: 'op',
+    conversationId: 'group',
+    name: 'crew 2',
+    about: 'Plans',
+  },
   { command: 'chat.change_members', operationId: 'op', conversationId: 'group', add: ['m3'] },
   { command: 'chat.leave', operationId: 'op', conversationId: 'group' },
   { command: 'notifications.set_channel', operationId: 'op', channel: 'in_app', mode: 'on' },
@@ -1706,9 +1724,10 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'inbox.seen': ['stampOwnSeen', 'item'],
   'chat.send_direct': ['sendDirect', 'mate', 'hello'],
   'chat.mark_read': ['markOwnRead', 'talk', 'then'],
-  'chat.start_group': ['startGroupConversation', 'crew', ['m1', 'm2']],
+  'chat.join': ['joinChannel', 'channel'],
+  'chat.start_group': ['startGroupConversation', 'crew', ['m1', 'm2'], true],
   'chat.send_group': ['sendGroupMessage', 'group', 'hi all'],
-  'chat.rename_group': ['renameGroupConversation', 'group', 'crew 2'],
+  'chat.rename_group': ['renameGroupConversation', 'group', 'crew 2', 'Plans'],
   'chat.change_members': ['changeGroupConversationMembers', 'group', 'request'],
   'chat.leave': ['leaveGroupConversation', 'group'],
   'notifications.set_channel': ['setNotificationChannel', 'request'],
@@ -1739,7 +1758,7 @@ const agentReach = (reach: readonly string[]) =>
     .toSorted();
 
 describe('the per-command tables at 06ab232', () => {
-  it('shapes the same runtime identifier for the same ten commands', () => {
+  it('shapes the pinned runtime identifiers for exactly the pinned commands', () => {
     expect({ ...RUNTIME_SHAPED }).toStrictEqual(PINNED_RUNTIME_SHAPED);
   });
 
@@ -1754,13 +1773,13 @@ describe('the per-command tables at 06ab232', () => {
     expect(seen).toStrictEqual(PINNED_UNTARGETED_IDENTIFIERS);
   });
 
-  it('exempts the same one hundred and forty-nine from an expected revision', () => {
+  it('exempts exactly the pinned commands from an expected revision', () => {
     expect([...NEEDS_NO_EXPECTED_REVISION].toSorted()).toStrictEqual(
       PINNED_NEEDS_NO_EXPECTED_REVISION,
     );
   });
 
-  it('lets an agent reach the same thirty-seven, three of them before a pickup', () => {
+  it('lets an agent reach exactly the pinned commands and before-pickup subset', () => {
     expect(agentReach(['delegated', 'before-pickup'])).toStrictEqual(PINNED_AGENT_SURFACE);
     expect(agentReach(['before-pickup'])).toStrictEqual(PINNED_BEFORE_PICKUP);
     expect([...AGENT_SURFACE].toSorted()).toStrictEqual(PINNED_AGENT_SURFACE);

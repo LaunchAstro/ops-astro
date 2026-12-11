@@ -23,7 +23,27 @@ naming the repository to read. The hook sets `GIT_NO_REPLACE_OBJECTS`, so neithe
 pass what the pushed rules refuse, and a branch that changes a scanner is
 judged by its own version.
 
-A later push of a branch scans what the remote said it did not hold. A
+A normal pinned push to `origin` scans `origin/main..TIP` for each pushed ref.
+The hook resolves main once before scanning, so a fetch in another worktree
+cannot move that boundary during the push. Every branch commit is checked
+again on an update or force-push, regardless of earlier receipts. Missing main
+refuses the push with a fetch instruction, and shallow history is refused.
+The first publication of main itself has no baseline and scans its whole
+history. Deletions scan nothing. Public content skips only exact blob/path
+pairs from the pinned main tree; renamed paths and changed bytes are checked.
+An older pushed public scanner receives the explicit range and checks its
+complete commit trees. Scanner overrides and unpinned environments retain the
+conservative checks below.
+
+The nightly main run calls `scripts/gate/full-history.sh REPO COMMIT`.
+It scans all reachable history with the hash/shape, public-content and literal
+checks, path-free lockfile scans and Gitleaks history detection. It neither
+reads nor writes scan receipts. Missing private terms fail the stage. Detailed
+findings stay in the runner's local history log; the issue contains a fixed
+failure message. These nightly checks cover main's older history, which normal
+origin pushes no longer rescan.
+
+For other destinations and `pass-main.sh` maintenance, a later push of a branch scans what the remote said it did not hold. A
 branch's first push scans every commit this machine's gate has not already
 passed. Nothing local proves what a receiver holds (a remote-tracking ref can
 be stale, and a rewritten URL or SSH command can reach another receiver), so
@@ -49,7 +69,7 @@ replacements. The machine's own interpreters and their site files are
 trusted as the hook itself is. The range stays one
 `BASE..HEAD`, so scanners in a commit from before this rule still read it.
 
-The public-content check selects commits not reachable from `origin/main` or
+On that conservative path, the public-content check selects commits not reachable from `origin/main` or
 from this machine's matching public receipts. It skips only exact blob/path
 pairs already in those baseline trees. Changed bytes, renamed paths and old
 versions reintroduced by a new commit are still checked, including content
@@ -69,6 +89,23 @@ The hook uses branch selection only when the pushed scanner's
 `--supports-branch` probe declares `branch-v1`. Older scanners receive the
 full tip through their existing `--range` interface and create no public
 branch receipt.
+
+The JavaScript public-content history reader runs each Git read under a
+supervisor with a 30-second deadline and a 64 MiB combined stdout/stderr limit.
+`HISTORY_GIT_TIMEOUT_MS` accepts whole milliseconds from 1 to 600000;
+`HISTORY_GIT_MAX_BYTES` accepts whole bytes from 1 to 67108864. An unset value
+uses its default. Empty, malformed, zero, negative or larger values refuse the
+scan. Deadline and output-limit failures identify only a fixed Git operation,
+kill that read's owned process group, and refuse publication, including when
+Git has exited but a descendant retains its output pipes. They never fall back
+to a successful scan or write a receipt. Ordinary unavailable legacy baseline
+state still falls back to scanning full history as described above.
+
+These limits cover reads through `scripts/history-objects.mjs`, including its
+branch and pinned-baseline reads. They do not bound the hook's shell Git calls,
+index/candidate reads or other scanners. Killing the supervisor with SIGKILL
+cannot run its cleanup; a descendant that creates a separate session is outside
+its process group. The supervisor keeps its deadline if its caller exits.
 
 These rules apply to all four:
 
@@ -117,7 +154,19 @@ The pre-push hook refuses a push when that happens: its message names
 `HUB_GATE_TERMS`, never the list or its path. Every machine that pushes needs
 the list; `HUSKY=0` still skips every hook, deliberately.
 
-The historical approval checks give each Git read 120 seconds (`HUB_GATE_GIT_TIMEOUT` sets another bound). A read that runs over stops the sweep with exit 3 and says it timed out; it never passes.
+Every Git read in the Python gate sweep has a 120-second limit. `HUB_GATE_GIT_TIMEOUT` sets
+another finite, positive limit in seconds. A read that exceeds it stops the
+sweep with exit 3 and names the Git operation. Its process group is stopped,
+including helpers holding output pipes after Git exits. The push is refused.
+The history and literal phases print commit and blob counts every 100 items
+and at completion, so a large scan shows progress without disclosing content.
+
+A bare SHA in the hook's `scanning what this push would publish` line means
+the full reachable history. A `BASE..HEAD` range means a matching local scan
+receipt covers the earlier history. A different PATH or scanner version
+requires a fresh scan. To prepare main's receipt, run
+`sh scripts/gate/pass-main.sh` in the same shell environment used to push.
+This scans through the normal hook and publishes nothing.
 
 Neither layer is sufficient alone. Together with gitleaks over the full
 history, and with the rule that no material is ever copied across by hand,
@@ -232,7 +281,7 @@ blob. Approved selections require explicit commits or two-dot ranges, whose
 endpoints resolve to commits. Implicit or ambiguous selections fail closed. A tuple applies only when every inspected occurrence commit is an ancestor of the
 approved anchor. Later reuse of identical bytes, a new path, changed bytes or
 another term still fails. Path rules, unreadable content refusal, hashed/shape
-checks and first-push inspection of every commit this machine has not passed remain unchanged. Invalid supplied
+checks remain unchanged. Normal origin pushes check the outgoing range above; nightly checks retain full-history inspection. Invalid supplied
 approval data exits 3. An absent receipt enables no exception. Diagnostics count
 approved historical matches without printing the private receipt or term.
 

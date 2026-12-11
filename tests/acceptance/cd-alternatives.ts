@@ -179,14 +179,15 @@ export const IDENTIFIER_BEARING: Readonly<
 /** Identifier-bearing operations compared in their own isolation suite, not identifier-negatives. */
 const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string, suite: string]>>> =
   {
-    'chat.send_direct': ['teammateId', 'c71-d'],
-    'chat.messages': ['conversationId', 'c71-d'],
-    'chat.mark_read': ['conversationId', 'c71-d'],
-    'chat.start_group': ['members', 'c71-g'],
-    'chat.send_group': ['conversationId', 'c71-g'],
-    'chat.rename_group': ['conversationId', 'c71-g'],
-    'chat.change_members': ['conversationId', 'c71-g'],
-    'chat.leave': ['conversationId', 'c71-g'],
+    'chat.send_direct': ['teammateId', 'c71-d-isolation'],
+    'chat.messages': ['conversationId', 'c71-d-isolation'],
+    'chat.mark_read': ['conversationId', 'c71-d-isolation'],
+    'chat.start_group': ['members', 'c71-g-isolation'],
+    'chat.send_group': ['conversationId', 'c71-g-isolation'],
+    'chat.rename_group': ['conversationId', 'c71-g-isolation'],
+    'chat.change_members': ['conversationId', 'c71-g-isolation'],
+    'chat.join': ['conversationId', 'chat-open-channels'],
+    'chat.leave': ['conversationId', 'c71-g-isolation'],
   };
 
 /** An agent login's own operation: a person is refused by design, so the comparison runs on the agent entry. */
@@ -209,7 +210,7 @@ export function alternativeFor(name: CommandName): string | undefined {
   const own = OWN_SUITE[name];
   if (own !== undefined) {
     return (
-      `executed alternative: ${own[1]}-isolation.test.ts compares a foreign and a fabricated ` +
+      `executed alternative: ${own[1]}.test.ts compares a foreign and a fabricated ` +
       `${own[0]} by status and raw bytes, audited at home`
     );
   }

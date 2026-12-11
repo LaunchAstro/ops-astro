@@ -128,7 +128,30 @@ end $$;
 
 -- Nothing but what is granted below, whatever a role made earlier held.
 revoke all on all tables in schema public from ops_astro_link_path;
-revoke all on all functions in schema public from ops_astro_link_path;
+-- A hosted migrator cannot revoke on unrelated functions owned by restricted
+-- roles. Visit only explicit grants to this role, and refuse any left behind.
+do $$
+declare
+  held record;
+begin
+  for held in
+    select p.oid, p.oid::pg_catalog.regprocedure as signature
+      from pg_catalog.pg_proc p
+     where p.pronamespace = 'public'::pg_catalog.regnamespace
+       and exists (select from pg_catalog.aclexplode(p.proacl) a
+                    where a.grantee = 'ops_astro_link_path'::pg_catalog.regrole)
+  loop
+    execute pg_catalog.format('revoke all on function %s from ops_astro_link_path',
+                              held.signature);
+    if exists (select from pg_catalog.pg_proc p,
+                           lateral pg_catalog.aclexplode(p.proacl) a
+                where p.oid = held.oid
+                  and a.grantee = 'ops_astro_link_path'::pg_catalog.regrole) then
+      raise exception 'ops_astro_link_path still holds a function privilege'
+        using errcode = 'insufficient_privilege';
+    end if;
+  end loop;
+end $$;
 grant usage on schema public to ops_astro_link_path;
 grant execute on function public.app_business_id() to ops_astro_link_path;
 grant select, insert, update, delete on public.record_links to ops_astro_link_path;

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Record shape storage: a new business's client type installs each field's kind, place and tracked mark; shape changes are append only; a choice option never points at another business's field, keeps its key, and reads back in order only in its own business."
+}

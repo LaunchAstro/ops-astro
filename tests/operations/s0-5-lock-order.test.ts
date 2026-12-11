@@ -71,6 +71,10 @@ const BEFORE_LOCK: readonly (readonly [RegExp, string])[] = [
   ],
   [/^select set_config\('app\.business_id', \$1, true\)$/u, 'the business, set locally'],
   [/^select l\.id as login_id, pl\.person_id, /u, 'the sign-in resolved (held: runtime half)'],
+  [
+    /^select 1 from public\.access_endings where business_id = \$1 and login_id = \$2 limit 1$/u,
+    "the sign-in resolved: the login's own ending, read only",
+  ],
   [/^insert into public\.authentication_attempts /u, 'sign-in bookkeeping, never task content'],
   [/^select command, payload_digest, outcome, result from operations /u, 'the idempotency read'],
   [/^select distinct key from public\.field_defs /u, 'system-owned fields refused'],

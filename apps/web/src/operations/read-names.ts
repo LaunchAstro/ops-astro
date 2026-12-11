@@ -102,6 +102,8 @@ export const READ_NAMES = [
   'client_login.get',
   // The business's services, the list a client's services card picks from (#2703).
   'service.list',
+  // The business's client tags, the list a client's tag box offers.
+  'client_tag.list',
   // The operations view (C55), under `operations:read` on the server.
   'operations.read',
   // The breach drill's notices (C81), under `privacy:manage` on the server.
@@ -112,6 +114,7 @@ export const READ_NAMES = [
   'inbox.count',
   // The caller's team conversations and one conversation's messages (C71-D),
   // membership-filtered on the server; the Team panel draws them in C71's web piece.
+  'chat.channels',
   'chat.conversations',
   'chat.messages',
   // Items no path reaches (INB-1e), for `operations:read`; the operations view

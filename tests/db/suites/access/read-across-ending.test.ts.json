@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "C58 read window: a teammate's read, the task stream's admission at the door and on recheck, and the board's join, stopped at their grant reads while the teammate's access is ended and a task shared with them, are refused as ended, never served on the share"
+}

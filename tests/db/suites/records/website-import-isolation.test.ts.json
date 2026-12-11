@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Website imports refuse foreign and unknown clients alike, archived clients, client people, unprivileged teammates and agents; planted content never crosses business, client or person boundaries or enters receipts and logs."
+}

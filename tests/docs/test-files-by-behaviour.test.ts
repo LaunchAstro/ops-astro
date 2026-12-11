@@ -19,7 +19,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseSync } from 'vite';
+import { parseSync, Visitor } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { gitHistory } from '../support/git-history.ts';
 
@@ -105,7 +105,7 @@ function literalText(node: unknown): string | undefined {
  * the parsed calls: a string that only holds `it('...` is not a call.
  */
 function titles(file: string, text: string): { readonly line: number; readonly title: string }[] {
-  const program = parse(file, text);
+  const program = parse(file, text).program as unknown as Node;
   // `it`, `test`, `describe` and `suite`, under whatever name the file
   // imported them from vitest.
   const titled = new Set(UNIMPORTED);
@@ -161,12 +161,12 @@ const MODIFIERS: ReadonlySet<string> = new Set([
   'todo',
 ]);
 
-/** The parsed program; a file that does not parse fails the check rather than passing it. */
-function parse(file: string, text: string): Node {
+/** A file that does not parse fails the check rather than passing it. */
+function parse(file: string, text: string, parser = parseSync): ReturnType<typeof parseSync> {
   const lang = file.endsWith('.tsx') ? 'tsx' : /\.[cm]?js$/u.test(file) ? 'js' : 'ts';
-  const parsed = parseSync(file, text, { lang });
+  const parsed = parser(file, text, { lang });
   if (parsed.errors.length > 0) throw new Error(`${file} does not parse`);
-  return parsed.program as unknown as Node;
+  return parsed;
 }
 
 const testFiles = (): string[] =>
@@ -253,9 +253,13 @@ describe('test files named by what they prove', () => {
 });
 
 describe('test files named by what they prove', () => {
-  // Reads every test file's titles: 2.0 to 4.1 s on the hosted runner in October
-  // 2026, against vitest's 5 s default, so it names its own.
-  it('no test file name contains final-r, review-fixes or a round number, and no test title cites a review id', () => {
+  // A complete file run took 27 s on a busy M5. Budget the title scan for
+  // twice that whole-file measurement, rounded up to a minute.
+  it('no test file name contains final-r, review-fixes or a round number, and no test title cites a review id', ({
+    task,
+  }) => {
+    // Keep twice the observed M5 load-time floor before scanning the real tree.
+    expect(task.timeout).toBeGreaterThanOrEqual(27_000 * 2);
     const files = testFiles();
     expect(files.length).toBeGreaterThan(200);
     const named = tracked('tests').filter((file) => ROUND_NAME.test(file));
@@ -270,7 +274,7 @@ describe('test files named by what they prove', () => {
     }
     expect(seen).toBeGreaterThan(2000);
     expect({ named, cited }).toEqual({ named: [], cited: [] });
-  }, 12_000);
+  }, 60_000);
 });
 
 /** Each workspace package's name, and the file its bare name resolves to. */
@@ -296,10 +300,14 @@ function packageEntries(): Map<string, string> {
  * workspace package's name. Read from the parsed program, so a comment or a
  * string that only looks like an import is not one.
  */
-function importsOf(file: string, text: string, packages: ReadonlyMap<string, string>): string[] {
+function importsOf(
+  file: string,
+  text: string,
+  packages: ReadonlyMap<string, string>,
+  parser = parseSync,
+): string[] {
   const found: string[] = [];
-  const add = (source: unknown): void => {
-    const spec = literalText(source);
+  const add = (spec: string | undefined): void => {
     if (spec === undefined) return;
     if (spec.startsWith('./') || spec.startsWith('../')) {
       found.push(normalize(join(dirname(file), spec)));
@@ -307,24 +315,25 @@ function importsOf(file: string, text: string, packages: ReadonlyMap<string, str
       found.push(packages.get(spec) ?? spec);
     }
   };
-  const visit = (node: unknown): void => {
-    if (Array.isArray(node)) {
-      for (const child of node) visit(child);
-      return;
-    }
-    if (node === null || typeof node !== 'object') return;
-    const n = node as Node;
-    if (
-      n['type'] === 'ImportDeclaration' ||
-      n['type'] === 'ExportAllDeclaration' ||
-      n['type'] === 'ExportNamedDeclaration' ||
-      n['type'] === 'ImportExpression'
-    ) {
-      add(n['source']);
-    }
-    for (const value of Object.values(n)) visit(value);
-  };
-  visit(parse(file, text));
+  const parsed = parse(file, text, parser);
+  const module = parsed.module;
+  // Most files need only the native import index, without materialising a
+  // whole syntax tree. The index omits empty re-exports and imports inside
+  // TypeScript modules and global declarations. Any possible occurrence takes the full walk, as do
+  // dynamic imports whose string expression needs to be read.
+  if (
+    module.dynamicImports.length === 0 &&
+    !/\b(?:declare|export|module|namespace)\b/u.test(text)
+  ) {
+    for (const { moduleRequest } of module.staticImports) add(moduleRequest.value);
+    return found;
+  }
+  new Visitor({
+    ImportDeclaration: (node) => add(literalText(node.source)),
+    ExportAllDeclaration: (node) => add(literalText(node.source)),
+    ExportNamedDeclaration: (node) => add(literalText(node.source)),
+    ImportExpression: (node) => add(literalText(node.source)),
+  }).visit(parsed.program);
   return found;
 }
 
@@ -398,6 +407,19 @@ const TREE_SCAN = 30_000;
 
 describe('product source holds what the product uses', () => {
   it('counts an import only where the code makes one', () => {
+    const file = 'apps/a/main.ts';
+    const ordinary = "import type { A } from './types.ts'; import './setup.ts';";
+    const parsed = parseSync(file, ordinary, { lang: 'ts' });
+    Object.defineProperty(parsed, 'program', {
+      get: () => {
+        throw new Error('ordinary imports must not materialise the whole syntax tree');
+      },
+    });
+    expect(importsOf(file, ordinary, new Map(), () => parsed)).toEqual([
+      'apps/a/types.ts',
+      'apps/a/setup.ts',
+    ]);
+
     const source = [
       "// import { validateView } from './views.ts';",
       'const hint = "from \'./hint.ts\'";',
@@ -420,7 +442,39 @@ describe('product source holds what the product uses', () => {
       'packages/ui/src/index.ts',
     ]);
   });
+});
 
+describe('product source holds what the product uses', () => {
+  it('counts re-exports, type imports and nested dynamic imports in source order', () => {
+    expect(
+      importsOf('apps/a/main.ts', "declare global { import { A } from './global.ts'; }", new Map()),
+    ).toEqual(['apps/a/global.ts']);
+    const source = [
+      "export { a, b } from './exports.ts';",
+      "import type { A } from './types.ts';",
+      "declare module 'outer' { import { c } from './inner.ts'; }",
+      "const load = () => import('./' + 'lazy.ts');",
+      'const template = () => import(`./template.ts`);',
+      "export {} from './empty.ts';",
+    ].join('\n');
+    expect(importsOf('apps/a/main.ts', source, new Map())).toEqual([
+      'apps/a/exports.ts',
+      'apps/a/types.ts',
+      'apps/a/inner.ts',
+      'apps/a/lazy.ts',
+      'apps/a/template.ts',
+      'apps/a/empty.ts',
+    ]);
+  });
+
+  it('refuses a source file that cannot be parsed even if its imports are valid', () => {
+    expect(() =>
+      importsOf('apps/a/main.ts', "import './ok.ts'; const broken = ;", new Map()),
+    ).toThrow('apps/a/main.ts does not parse');
+  });
+});
+
+describe('product source holds what the product uses', () => {
   it('nothing in packages/ or apps/ is imported only by tests', { timeout: TREE_SCAN }, () => {
     const product = tracked('packages', 'apps').filter((file) => isCode(file) && !isTest(file));
     const importers = new Map<string, { product: number; tests: number }>();

@@ -107,14 +107,31 @@ describe.skipIf(serverUrl === undefined)('the live links migration on a cluster'
         await execute(`create role ${migrator} nologin createrole nosuperuser nobypassrls`);
         await execute(`alter schema public owner to ${migrator}`);
         await execute(`grant ${OWNER} to ${migrator} with admin true, set false, inherit false`);
+        // A separate owner, as with the hosted sign-in lookup, grants the migrator nothing.
+        await execute(
+          'create function public.private_lookup(text) returns boolean language sql as $$ select false $$',
+        );
+        await execute('revoke all on function public.private_lookup(text) from public');
         await execute(`set local role ${migrator}`);
         for (const statement of BEFORE.slice(1)) {
           // oxlint-disable-next-line no-await-in-loop -- in order
           await execute(statement);
         }
+        await execute(
+          'create function public."old link helper"(text) returns boolean language sql as $$ select false $$',
+        );
+        await execute('revoke all on function public."old link helper"(text) from public');
+        await execute(`grant execute on function public."old link helper"(text) to ${OWNER}`);
       },
       async (execute) => {
         await execute('reset role');
+        expect(
+          await execute<{ readonly allowed: boolean }>(
+            `select has_function_privilege('${OWNER}', 'public."old link helper"(text)', 'execute') as allowed
+           union all select has_function_privilege($1, 'public.private_lookup(text)', 'execute')`,
+            [migrator],
+          ),
+        ).toEqual([{ allowed: false }, { allowed: false }]);
         return await execute<{ readonly what: string; readonly owner: string }>(
           `select 'view' as what, pg_get_userbyid(c.relowner) as owner from pg_class c
             where c.oid = 'public.live_record_links'::regclass
@@ -139,5 +156,34 @@ describe.skipIf(serverUrl === undefined)('the live links migration on a cluster'
       { what: 'migrator true', owner: OWNER },
       { what: 'view', owner: OWNER },
     ]);
+  });
+
+  it('refuses a function grant the migrator cannot revoke', async () => {
+    const migrator = `planted_migrator_${randomUUID().slice(0, 8)}`;
+    await expect(
+      db.admin.transaction(async (execute) => {
+        await execute(BEFORE[0] ?? '');
+        await execute(`create role ${migrator} nologin createrole nosuperuser nobypassrls`);
+        await execute(`alter schema public owner to ${migrator}`);
+        await execute(`grant ${OWNER} to ${migrator} with admin true, set false, inherit false`);
+        await execute(
+          'create function public.private_lookup(text) returns boolean language sql as $$ select false $$',
+        );
+        await execute('revoke all on function public.private_lookup(text) from public');
+        await execute(
+          `grant execute on function public.private_lookup(text) to ${OWNER}, ${migrator}`,
+        );
+        await execute(`set local role ${migrator}`);
+        for (const statement of BEFORE.slice(1)) {
+          // oxlint-disable-next-line no-await-in-loop -- in order
+          await execute(statement);
+        }
+        for (const statement of live?.statements ?? []) {
+          // oxlint-disable-next-line no-await-in-loop -- in order
+          await execute(statement);
+        }
+        throw new Error('migration accepted an unrevokeable grant');
+      }),
+    ).rejects.toThrow('ops_astro_link_path still holds a function privilege');
   });
 });

@@ -1,19 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// AW-11's two agent operations, the operands, serves and replays their rows
-// in `agent-operations.ts` are built from:
-//
-//   run.delegate_child   the parent's holder hands part of its work to a
-//                        helper on its own lease, at its own fence. The parent
-//                        is the delegation `authorise` resolved from the
-//                        caller's credential (`run:write` on the lease's task),
-//                        never one the body names; the runtime binds it to the
-//                        lease under the locks (`delegateChild`).
-//   run.child_handback   the helper hands its work back on its own child
-//                        credential, which the runtime binds to the helper's
-//                        own login (`handBackChild`). No grant is asked: a
-//                        revoked or run-out child still hands back its partial
-//                        work, and a handback grants nothing.
+// AW-11's agent operations and their replays. `run.delegate_child` hands work to a helper
+// on the parent's own lease and fence, under the delegation `authorise` resolved. The body
+// names no parent; `delegateChild` binds it to the lease under the runtime locks.
+// `run.child_handback` binds the child's credential to the helper's own login through
+// `handBackChild`. It asks no grant: revoked or expired children still hand back partial
+// work, and the handback grants nothing.
 //
 // Neither answer's credential reaches the register (`agent-applied.ts`): the
 // hand-over's replay derives the child's credential again, as a pickup's does.
@@ -33,7 +25,7 @@ import {
   type ChildPickup,
 } from '../../../core-runtime/src/index.ts';
 import type { AgentCall, AgentRequest } from './agent-call.ts';
-import { refused, type HandlerOutcome, type Refused } from './outcome.ts';
+import { refused, type JudgedLast, type Refused } from './outcome.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
 import type { CommandHandle } from './register-store.ts';
 import { MAXIMUM_LEASE_SECONDS } from './tasks-pickup.ts';
@@ -125,10 +117,10 @@ const NOT_A_HELPER = 'Name another agent of this business as the helper.';
 
 export async function serveDelegateChild(
   tx: TenantQuery,
-  _call: AgentCall,
+  call: AgentCall,
   operands: DelegateChildOperands,
   parent: Delegation,
-): Promise<HandlerOutcome> {
+): Promise<JudgedLast> {
   // An agent of this business, or the same answer for anything else: a
   // person's id and a made-up one are one refusal, and neither reaches the
   // mint's foreign key.
@@ -150,7 +142,17 @@ export async function serveDelegateChild(
     },
   });
   if (!handed.ok) return refused(handed.refusal);
-  return { recordId: null, revision: null, detail: onTheWire(handed.value) };
+  const outcome = { recordId: null, revision: null, detail: onTheWire(handed.value) };
+  return {
+    ...outcome,
+    lastCheck: async () => {
+      const replay = await replayChildPickup(tx, call, {
+        command: call.request.command,
+        ...outcome,
+      });
+      return 'code' in replay ? replay : undefined;
+    },
+  };
 }
 
 /** The pickup as the register and the wire hold it: dates as ISO text, as a replay reads them. */
@@ -186,13 +188,26 @@ export function childHandbackOperands(
 
 export async function serveChildHandback(
   tx: TenantQuery,
-  { session }: AgentCall,
+  call: AgentCall,
   { handback }: { readonly handback: ChildHandback },
   credential: string,
-): Promise<HandlerOutcome> {
-  const back = await handBackChild(tx, { agentActorId: session.actorId, credential }, handback);
+): Promise<JudgedLast> {
+  const back = await handBackChild(
+    tx,
+    { agentActorId: call.session.actorId, credential },
+    handback,
+  );
   if (!back.ok) return refused(back.refusal);
-  return { recordId: null, revision: null, detail: { ...back.value, outcome: handback.outcome } };
+  const outcome = {
+    recordId: null,
+    revision: null,
+    detail: { ...back.value, outcome: handback.outcome },
+  };
+  return {
+    ...outcome,
+    lastCheck: async () =>
+      await replayChildHandback(tx, call, { command: call.request.command, ...outcome }),
+  };
 }
 
 const REPLAY_FIXES: readonly string[] = [
