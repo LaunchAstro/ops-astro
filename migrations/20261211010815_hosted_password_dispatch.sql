@@ -1,8 +1,10 @@
 -- SPDX-License-Identifier: AGPL-3.0-only
 -- Only the token actually presented to the API receives a dispatch receipt.
 -- The Edge Function consumes it before sending, including when the answer is lost.
+-- Reset windows are global subject records, not tenant parents. Dispatch joins the
+-- window and verifies its subject digest before claiming the tenant-qualified token.
 alter table public.password_reset_tokens
-  add column dispatch_window uuid references ops.subject_resets(id),
+  add column dispatch_window uuid,
   add column dispatch_claimed_at timestamptz,
   add constraint password_reset_dispatch_spent
     check (dispatch_window is null or spent_at is not null),
