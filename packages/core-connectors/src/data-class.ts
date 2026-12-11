@@ -27,7 +27,8 @@
 // With no local route configured, a call carrying such a field is refused
 // before any route is chosen (`LOCAL_MODEL_REQUIRED`).
 
-export type DataClass = 'business_internal' | 'client_scoped' | 'free_text' | 'personal';
+export type DataClass =
+  'business_internal' | 'client_scoped' | 'free_text' | 'personal' | 'web_text';
 
 /** Where a field's value was read from. Anything but `business_internal` may hold personal information. */
 export type FieldSource =
@@ -67,6 +68,8 @@ export function effectiveClass(
   switch (named) {
     case 'business_internal':
       return field.source === 'business_internal' ? 'business_internal' : 'personal';
+    case 'web_text':
+      return 'web_text';
     case 'client_scoped':
     case 'free_text':
       return named;
