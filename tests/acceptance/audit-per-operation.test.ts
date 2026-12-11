@@ -483,20 +483,21 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     return undefined;
   }
 
+  function refusedBody(declaration: CommandDeclaration): object {
+    // Preview rolls back audit too; exercise a refused apply attempt here.
+    if (declaration.name === 'client.import') {
+      return { row: { name: 'Example refused import' }, apply: true };
+    }
+    const { operationId: _identity, ...probe } = w.h.probeBody(declaration);
+    return probe;
+  }
+
   async function refused(declaration: CommandDeclaration): Promise<Cell> {
     const { name } = declaration;
     const noah = w.h.world.noah;
     const own = refusedOwn(name) ?? refusedOwnGroup(name) ?? refusedOwnAgent(name);
     if (own !== undefined) return own;
     switch (name) {
-      case 'client.import':
-        // Preview rolls back audit too; exercise a refused apply attempt here.
-        return personCell(
-          noah,
-          name,
-          { row: { name: 'Example refused import' }, apply: true },
-          'SCOPE_NOT_GRANTED',
-        );
       // R2 against work that exists and would admit its owner, so the refusal
       // is authority's and not a missing reservation's or a stranger's lease.
       case 'task.pickup': {
@@ -533,8 +534,7 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
         // `session.capabilities` included: contract 8.2 case 3 names every
         // endpoint, and the root's routing (ROOT-REVIEW-74d583c-ROUTING) says
         // the membership-only answer is to be repaired, not waived.
-        const { operationId: _identity, ...probe } = w.h.probeBody(declaration);
-        return personCell(noah, name, probe, 'SCOPE_NOT_GRANTED');
+        return personCell(noah, name, refusedBody(declaration), 'SCOPE_NOT_GRANTED');
       }
     }
   }
