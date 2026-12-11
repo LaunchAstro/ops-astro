@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
   clientsReached,
+  heldScopes,
   checkAuthority,
   subjectsOf,
   EFFECTIVE_GRANTS,
@@ -24,6 +25,7 @@ const READS: Readonly<Record<string, ReadRequest>> = {
   connections: { read: 'connection.fleet' },
   operations: { read: 'operations.read' },
   finance: { read: 'finance.skill_costs' },
+  allowance: { read: 'conversation.allowance' },
   corrections: { read: 'live_correction.list' },
   agents: { read: 'agent.mine' },
   'agent-history': { read: 'conversation.list' },
@@ -62,6 +64,40 @@ async function clientChannels(
     : clients.map((client) => `client:${client.clientId}`);
 }
 
+async function scopedChannels(
+  tx: TenantQuery,
+  session: Session,
+  topic: 'finance' | 'connections',
+): Promise<string[]> {
+  const scopes = await heldScopes(tx, subjectsOf(session), {
+    collection: topic === 'finance' ? 'finance' : 'connection',
+    action: 'read',
+  });
+  return scopes.some((scope) => scope.kind === 'business')
+    ? [topic]
+    : scopes.filter((scope) => scope.kind === 'party').map((scope) => `${topic}:${scope.id}`);
+}
+
+async function correctionChannels(
+  tx: TenantQuery,
+  session: Session,
+  corrections: readonly { readonly correctionId: string }[],
+): Promise<string[]> {
+  const run = await checkAuthority(tx, subjectsOf(session), {
+    collection: 'run',
+    action: 'write',
+    scope: { kind: 'business', id: null },
+  });
+  const tasks = await checkAuthority(tx, subjectsOf(session), {
+    collection: 'task',
+    action: 'read',
+    scope: { kind: 'business', id: null },
+  });
+  return run.ok && tasks.ok
+    ? ['corrections']
+    : corrections.map((row) => `correction:${row.correctionId}`);
+}
+
 /** Refused domains are absent. No content from these reads leaves the mint. */
 export async function domainAdmissions(
   tx: TenantQuery,
@@ -86,24 +122,13 @@ export async function domainAdmissions(
     const { outcome } = await serveUnaudited(tx, session, request);
     if (!isCommandRefusal(outcome)) {
       let channels = [PRIVATE.has(topic) ? `${topic}:${session.personId}` : topic];
+      if (topic === 'finance' || topic === 'connections') {
+        // eslint-disable-next-line no-await-in-loop -- same scoped authority as the admitted read.
+        channels = await scopedChannels(tx, session, topic);
+      }
       if (topic === 'corrections' && 'corrections' in outcome) {
-        // A filtered list must not hear another client's correction activity.
-        // eslint-disable-next-line no-await-in-loop -- both keys must cover the whole business.
-        const run = await checkAuthority(tx, subjectsOf(session), {
-          collection: 'run',
-          action: 'write',
-          scope: { kind: 'business', id: null },
-        });
-        // eslint-disable-next-line no-await-in-loop -- same transaction, next authority check.
-        const tasks = await checkAuthority(tx, subjectsOf(session), {
-          collection: 'task',
-          action: 'read',
-          scope: { kind: 'business', id: null },
-        });
-        channels =
-          run.ok && tasks.ok
-            ? ['corrections']
-            : outcome.corrections.map((row) => `correction:${row.correctionId}`);
+        // eslint-disable-next-line no-await-in-loop -- filtered correction scope in the same transaction.
+        channels = await correctionChannels(tx, session, outcome.corrections);
       }
       served.set(topic, [...channels, `person:${session.personId}`]);
     }

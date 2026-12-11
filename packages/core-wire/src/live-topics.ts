@@ -14,6 +14,7 @@ export const LIVE_DOMAINS = [
   'connections',
   'operations',
   'finance',
+  'allowance',
   'corrections',
   'agents',
   'agent-history',
