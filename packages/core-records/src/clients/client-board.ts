@@ -39,8 +39,7 @@ const BOARD_SQL = `${EFFECTIVE}, mine as (
         and exists (select 1 from jsonb_to_recordset($2::text::jsonb)
           as subject(kind text, id uuid, keys jsonb, active_only boolean)
           where subject.kind = e.subject_kind and subject.id = e.subject_id
-            and (subject.keys is null or (subject.keys ? 'record:read'
-              and e.collection = 'record' and e.action = 'read'))
+            and subject.keys is null
             and (not subject.active_only or subject.kind <> 'actor'
               or exists (select 1 from public.actors a where a.business_id = $1
                           and a.id = subject.id and a.active)))

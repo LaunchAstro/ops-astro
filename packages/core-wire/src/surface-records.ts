@@ -21,7 +21,7 @@ const CLIENT_TARGET = (untargetedIdentifiers: readonly string[]) =>
   }) as const;
 
 export const RECORD_SURFACE: readonly CommandDeclaration[] = [
-  read('client.board', 'record', { agent: 'delegated', authority: [] }),
+  read('client.board', 'session', { authority: [] }),
   declare('client.import', 'write', {
     ...RECORD_WRITE,
     untargetedIdentifiers: [],
