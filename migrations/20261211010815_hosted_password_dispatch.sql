@@ -41,12 +41,6 @@ grant update (generation, completed_at) on public.first_password_links to ops_as
 alter table public.password_reset_tokens
   add column link_generation integer not null default 0 check (link_generation >= 0);
 
--- Preserve successful setups recorded before this column existed.
-update public.first_password_links f set completed_at = (
-  select max(a.occurred_at) from public.audit_events a
-    join public.actors actor on actor.business_id = a.business_id and actor.id = a.actor_id
-    join public.person_logins pl on pl.business_id = actor.business_id and pl.person_id = actor.person_id
-   where pl.business_id = f.business_id and pl.login_id = f.login_id
-     and a.command = 'account.password_changed' and a.outcome = 'applied'
-     and a.occurred_at >= f.created_at
-);
+-- Historical password audits identify a person, not a login. They cannot prove
+-- which first-password link completed. Existing tokens retain their mail state;
+-- only future successful token settlement stamps the exact login's completion.
