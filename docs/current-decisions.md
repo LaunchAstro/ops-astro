@@ -335,8 +335,15 @@ owner sets up the account and domain. Status: ticketed (#1549); built in part
 
 ### OD-28 Supabase Data API and sign-up off, 8 December
 
-The Data API's public schema and open sign-up are switched off on production.
-Status: no ticket; completion not recorded (reg 39).
+On 8 December, the owner authorised switching off the Data API's public
+schema and open sign-up on production (reg 39). Completion was not recorded;
+this is a decision record, not evidence that either switch was changed.
+
+**Data API direction superseded, 11 December 2026**: the owner said to keep
+the Data API available and harden it, patching its access holes instead of
+switching it off (reg 48a; `NATHAN-MORNING-1211.md`, Q9). This replaces the
+Data API switch-off direction only. Status: no ticket recorded here; the
+original sign-up decision's completion remains unrecorded.
 
 ### OD-29 First-client gate: the OAIC opt-in item removed, 8 December
 
