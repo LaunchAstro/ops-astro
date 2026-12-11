@@ -1,13 +1,17 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { lockLoginFactors, type TenantQuery } from '../../core-records/src/index.ts';
-import { LIVE } from './password-link-rows.ts';
+import { LIVE, UNSENT } from './password-link-rows.ts';
+
+// These are catalogue constants, never caller input.
+const UNSENT_SQL = UNSENT.map((value) => `'${value.replaceAll("'", "''")}'`).join(',');
 
 /** A link aliased f may be renewed only by an explicit, authorised resend. */
 export const PASSWORD_LINK_RENEWABLE: string = `${LIVE} and f.completed_at is null and coalesce((
   select (t.spent_at is null and t.expires_at <= clock_timestamp())
       or (t.spent_at < clock_timestamp() - interval '6 minutes')
       or (t.spent_at is null and coalesce((
-        select a.state = 'asked' and a.observed_at < clock_timestamp() - interval '1 minute'
+        select (a.state = 'asked' or (a.state = 'failed' and not coalesce(a.evidence = any(array[${UNSENT_SQL}]::text[]), false)))
+          and a.observed_at < clock_timestamp() - interval '1 minute'
           from public.first_password_link_attempts a
          where a.business_id = t.business_id and a.token_id = t.id
          order by a.observed_seq desc limit 1), false))

@@ -71,9 +71,11 @@ export function hostedAuth(
         const answer = await client({ job: 'password', ...request });
         return answer.ok && answer.value === 'done'
           ? 'set'
-          : !answer.ok && answer.code === 'PASSWORD_REFUSED'
-            ? 'refused'
-            : 'fault';
+          : !answer.ok && answer.code === 'REFUSED'
+            ? 'invalid'
+            : !answer.ok && answer.code === 'PASSWORD_REFUSED'
+              ? 'refused'
+              : 'fault';
       },
     },
   };

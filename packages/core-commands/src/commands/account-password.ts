@@ -212,7 +212,7 @@ async function setAndEnd(
   reset: PasswordReset,
 ): Promise<LoginPasswordSet | 'ended'> {
   let set: LoginPasswordSet = 'fault';
-  const seen: { ended?: boolean } = {};
+  const seen: { ended?: boolean; invalid?: boolean } = {};
   let ended = false;
   const unset = () => (set === 'set' ? undefined : found.subject);
   try {
@@ -251,7 +251,7 @@ async function setAndEnd(
       ? waitForNextSecond(database, found.business, settle)
       : database.withBusiness(found.business, settle));
   }
-  return seen.ended === true ? 'ended' : set;
+  return seen.ended === true || seen.invalid === true ? 'ended' : set;
 }
 
 /** Set a new password with a reset token, then end every session of its login. */
