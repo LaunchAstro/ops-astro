@@ -182,6 +182,7 @@ export const IDENTIFIER_BEARING: Readonly<
 /** Identifier-bearing operations compared in their own isolation suite, not identifier-negatives. */
 const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string, suite: string]>>> =
   {
+    'reference.import': ['clientId', '../records/client-references-import'],
     'reference.upload_start': ['clientId', '../records/client-references'],
     'reference.upload_parts': ['referenceId', '../records/client-references'],
     'reference.upload_complete': ['referenceId', '../records/client-references'],

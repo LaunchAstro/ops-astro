@@ -24,7 +24,30 @@ export const REFERENCE_UPLOAD: Readonly<{
   digest: storedDigestOf(BYTES),
 };
 
+export function referenceImportBody(clientId: string): Readonly<Record<string, unknown>> {
+  return {
+    phase: 'prepare',
+    clientId,
+    apply: true,
+    files: [
+      {
+        voiceReferenceId: randomUUID(),
+        clientId,
+        ...REFERENCE_UPLOAD,
+        uploadedAt: '2026-01-01T00:00:00Z',
+        kind: 'writing',
+        direction: 'keep',
+        currentFit: 'current',
+        likes: '',
+        dislikes: '',
+        desiredChanges: '',
+      },
+    ],
+  };
+}
+
 export const REFERENCE_NAMES: ReadonlySet<string> = new Set([
+  'reference.import',
   'reference.upload_start',
   'reference.upload_parts',
   'reference.upload_complete',
@@ -73,6 +96,7 @@ export async function referencePositiveBody(
   context: BodyContext,
 ): Promise<Prepared> {
   const clientId = await madeClient(context);
+  if (name === 'reference.import') return { body: referenceImportBody(clientId) };
   if (name === 'reference.list') return { body: { clientId } };
   if (name === 'reference.upload_start') return { body: { clientId, ...REFERENCE_UPLOAD } };
   const started = await context.asPerson('reference.upload_start', {

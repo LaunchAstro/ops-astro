@@ -4,6 +4,13 @@
 // with the archive commands, #2209, to keep that file under the product line limit).
 
 export const CLIENT_OPERANDS = {
+  'reference.import': {
+    clientId: 'id',
+    phase: 'any',
+    files: 'any',
+    voiceReferenceIds: 'any',
+    apply: 'any',
+  },
   'reference.upload_start': {
     clientId: 'id',
     originalName: 'any',

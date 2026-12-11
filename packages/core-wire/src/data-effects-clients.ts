@@ -8,6 +8,11 @@ import { business, client, writing, type DataEffects } from './data-effects-type
 import { READ } from './data-effects-shapes.ts';
 
 export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects } = {
+  'reference.import': {
+    ...writing(client('client_references', 'client_reference_copies')),
+    intake: ['upload'],
+    outside: [{ provider: 'media-store', forClient: true }],
+  },
   'reference.upload_start': {
     ...writing(client('client_references')),
     intake: ['upload'],

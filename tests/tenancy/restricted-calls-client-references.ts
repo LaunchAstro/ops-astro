@@ -3,9 +3,15 @@ import { randomUUID } from 'node:crypto';
 
 export const CLIENT_REFERENCE_GROUPS: readonly (readonly [string, string])[] = [
   ['sid', 'client_references'],
+  ['si', 'client_reference_copies'],
 ];
 
 export const CLIENT_REFERENCE_UPDATES = [
+  {
+    table: 'public.client_reference_copies',
+    from: '20261211012550',
+    columns: ['reference_id', 'copied_at'],
+  },
   {
     table: 'public.client_references',
     from: '20261210123409',
@@ -26,6 +32,7 @@ export const CLIENT_REFERENCE_UPDATES = [
 ] as const;
 
 export const CLIENT_REFERENCE_SEEDS: Readonly<Record<string, string>> = {
+  'public.client_reference_copies': `insert into public.client_reference_copies (business_id,voice_source_id,client_id,reference_id,manifest_digest,source_uploaded_at) select $1,gen_random_uuid(),id,gen_random_uuid(),'sha256:' || repeat('0',64),'2026-01-01T00:00:00Z'::timestamptz from public.clients where business_id=$1 order by id limit 1 returning 1`,
   'public.client_references': `with identity as (
        select gen_random_uuid() as id, gen_random_uuid() as object_id),
      client as (select id from public.clients where business_id = $1 order by id limit 1),
@@ -45,6 +52,13 @@ export const CLIENT_REFERENCE_SEEDS: Readonly<Record<string, string>> = {
 export const CLIENT_REFERENCE_PREFIX_SEEDS: Readonly<
   Record<string, Readonly<Record<string, unknown>>>
 > = {
+  'public.client_reference_copies': {
+    voice_source_id: randomUUID(),
+    client_id: randomUUID(),
+    reference_id: randomUUID(),
+    manifest_digest: `sha256:${'0'.repeat(64)}`,
+    source_uploaded_at: '2026-01-01T00:00:00Z',
+  },
   'public.client_references': {
     client_id: randomUUID(),
     uploaded_by_person_id: randomUUID(),

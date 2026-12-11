@@ -39,7 +39,7 @@ import { foreignInvitation } from './foreign-invitation.ts';
 import { foreignLaunch } from './foreign-launch.ts';
 import { serverUrl, type AgentIdentity, type Caller } from './world.ts';
 import { seedForeignAsset, UPLOAD } from './media-bodies.ts';
-import { seedForeignReference, REFERENCE_UPLOAD } from './reference-bodies.ts';
+import { seedForeignReference, REFERENCE_UPLOAD, referenceImportBody } from './reference-bodies.ts';
 import { createIdentWorld, type IdentWorld, type RawAnswer } from './ident-audit-cases.ts';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -661,6 +661,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       templateKey: 'standard',
     }));
     const reference = await seedForeignReference(db, w.h.world.bravo, f.clientId, f.admin);
+    byAda('reference.import', 'clientId', f.clientId, (clientId) => referenceImportBody(clientId));
     byAda('reference.upload_start', 'clientId', f.clientId, (clientId) => ({
       clientId,
       ...REFERENCE_UPLOAD,

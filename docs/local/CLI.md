@@ -405,3 +405,13 @@ tasks. `--person <UUID>` and `--client <UUID>` intersect that pool or a selected
 scopes; the CLI adds no authority rule. Combining board and aggregate mode
 is refused by the API. The low-level `task.board --json` form accepts the same
 body, including ordinary unpaged reads when no paging operands are sent.
+
+### Copy the voice app's References files
+
+Run `ops-astro reference.import --directory <private-export-directory>` to
+preview, then add `--apply` to copy. It requires a person's business-wide
+`questionnaire:manage` grant. The directory's manifest and UUID-named files
+follow [the References export format](API.md#copying-the-voice-apps-references-export).
+The receipt prints only source IDs, counts and fault codes. Files and notes
+stay out of terminal output. A repeat run skips completed copies and resumes
+pending uploads. Nothing in the source directory is changed.

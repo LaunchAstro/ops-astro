@@ -5271,3 +5271,83 @@ pnpm cli questionnaire.handoff --json '{"clientId":"<client-id>","form":"brand_v
 
 No model runs and no provider or AI-permission choice is part of this
 operator-only operation.
+
+## Copying the voice app's References export
+
+`reference.import` is a person-only operator command requiring business-wide
+`questionnaire:manage`. The command line reads a private directory:
+
+```sh
+ops-astro reference.import --directory <export-directory>         # dry run
+ops-astro reference.import --directory <export-directory> --apply # copy
+```
+
+The directory contains `manifest.json` and one file per source reference,
+whose filename is its lowercase UUID. It must be owned by the operator and
+have mode `0700`; the exporter writes files with mode `0600`. Links and
+non-regular files are refused. No path from the manifest is opened.
+
+The manifest format for voice-generator's file exporter is:
+
+```json
+{
+  "format": "ops-astro-reference-export-1",
+  "references": [
+    {
+      "voiceReferenceId": "11111111-1111-4111-8111-111111111111",
+      "clientId": "22222222-2222-4222-8222-222222222222",
+      "originalName": "Example.pdf",
+      "type": "application/pdf",
+      "byteCount": 123,
+      "digest": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+      "uploadedAt": "2026-01-01T00:00:00Z",
+      "kind": "writing",
+      "direction": "keep",
+      "currentFit": "current",
+      "likes": "A made-up note",
+      "dislikes": "",
+      "desiredChanges": ""
+    }
+  ]
+}
+```
+
+The example's size and digest are placeholders. Each real entry must match
+its bytes. Files are 1 byte to 25 MiB; manifests are at most 16 MiB and
+10,000 entries. Names are at most 255 characters. `kind` is `writing`,
+`visual`, `brand_asset` or `other`; `direction` is `keep`, `partly`,
+`move_away` or `unsure`; `currentFit` is `current`, `dated`, `moved_on` or
+`unsure`. The other three notes are each at most 10,000 characters.
+`uploadedAt` is a valid ISO UTC instant, no later than now. Extra fields and
+duplicate source IDs are refused.
+
+The CLI verifies each file's size and SHA-256 before sending metadata. It
+stages files through `reference.import { operationId, phase: 'prepare',
+clientId, files, apply }`, at most 20 files per call. Omitting `apply` means
+preview. Preview uses the normal login, authority and real-data gate checks,
+then rolls back its database work, including quota, operation and audit rows.
+It opens no upload and writes no object.
+
+With `apply: true`, preparation returns short-lived signed multipart PUTs.
+Bytes go directly to those URLs, without API credentials, and redirects are
+refused. The CLI then sends each client's source IDs in one
+`reference.import { operationId, phase: 'complete', clientId,
+voiceReferenceIds, apply: true }`. Completion uses the References upload
+contract's size, type, streamed digest and scanner checks. Each client's
+successful copies and six notes commit together. Another client's refusal
+does not stop the rest.
+
+The printed receipt contains `applied`, `copied`, `skipped`, `planned`,
+`refused` and their totals. Entries contain source reference IDs and fixed
+fault codes, never names, notes, bytes or signed URLs. Operation receipts
+retain source identities and regenerate upload URLs after current authority
+checks. `reference.list` includes `copiedFromVoice` with the source ID,
+original upload time and copy date for completed imports.
+
+A source identity stays bound to its original client and manifest digest.
+An interrupted pending copy can resume. A completed identity is skipped,
+even after someone removes its Ops Astro file, so another import cannot
+restore a file they removed. The import only reads the export. It never
+changes the voice database, storage bucket, manifest or source bytes.
+Running the live copy remains a switch-on step after the source export and
+storage prerequisites, the first-client gate and Nathan's go.

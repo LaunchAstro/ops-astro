@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+/* eslint-disable max-lines-per-function -- each case follows one complete import and its receipt */
 import { randomUUID } from 'node:crypto';
 import { chmodSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -51,6 +52,7 @@ function server() {
   const copied = new Set<string>();
   const payloads: Readonly<Record<string, unknown>>[] = [];
   const run: Run = async (_verb, payload) => {
+    await Promise.resolve();
     payloads.push(payload);
     const empty = { copied: [], skipped: [], planned: [], refused: [], uploads: [] };
     if (payload['phase'] === 'complete') {
@@ -158,6 +160,6 @@ describe('the copy-only References command line', () => {
     const result = await importReferenceExport(run, root, true, transfer);
     expect(result.receipt.refused).toHaveLength(1);
     expect(result.receipt.copied).toEqual([]);
-    expect(JSON.stringify(result)).not.toMatch(/CANARY|store.example/);
+    expect(JSON.stringify(result)).not.toMatch(/CANARY|store.example/u);
   });
 });

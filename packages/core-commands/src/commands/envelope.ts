@@ -27,6 +27,8 @@
 // asks and reports. No authority check lives only here, and none lives only in
 // the transport above it.
 
+import { replayReferenceImport } from './reference-import-replay.ts';
+import { referenceImportDatabase } from './reference-import-preview.ts';
 import { keepReferenceReceipt, replayReferenceUpload } from './reference-replay.ts';
 import { replayReferenceRemoval } from './reference-remove.ts';
 import { createHash } from 'node:crypto';
@@ -281,6 +283,7 @@ export async function executeCommand(
   // Typed callers and unchecked bodies alike: either is parsed against its row.
   request: CommandRequest | UncheckedRequest,
 ): Promise<CommandResult> {
+  database = referenceImportDatabase(database, request);
   const result = await retryOnce(
     async () => await callOnce(database, businessId, presented, entryPoint, request),
     // Only when the fault is actually being handed to the caller. A review
@@ -570,6 +573,8 @@ async function withheldNow(
   const shut = await firstClientGate(tx, declaration.name, request);
   if (shut !== undefined) return { released: refused(shut) };
   const { asked } = prepared;
+  if (declaration.name === 'reference.import')
+    return { released: await replayReferenceImport(tx, session, stored), asked };
   if (declaration.name === 'reference.remove') {
     return await replayReferenceRemoval(tx, session, stored);
   }

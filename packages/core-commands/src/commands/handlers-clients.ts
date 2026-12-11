@@ -5,6 +5,7 @@
 // to a later release, and the voice app's answers copied),
 // spread into `handlers.ts`'s table, which is at its line cap.
 
+import { importReferences } from './reference-import.ts';
 import { startReference, completeReference, referenceParts } from './reference-upload.ts';
 import { removeClientReference } from './reference-remove.ts';
 import { annotateClientReference } from './reference-annotate.ts';
@@ -26,6 +27,7 @@ import { importQuestionnaire } from './questionnaire-import.ts';
 export const CLIENT_HANDLERS: {
   readonly [
     K in
+      | 'reference.import'
       | 'reference.upload_start'
       | 'reference.upload_parts'
       | 'reference.upload_complete'
@@ -50,6 +52,7 @@ export const CLIENT_HANDLERS: {
       | 'questionnaire.import'
   ]: Handler<K>;
 } = {
+  'reference.import': importReferences,
   'reference.upload_start': startReference,
   'reference.upload_parts': referenceParts,
   'reference.upload_complete': completeReference,

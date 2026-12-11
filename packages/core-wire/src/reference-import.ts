@@ -67,6 +67,18 @@ export interface ReferenceImportDetail {
   readonly refused: readonly { readonly voiceReferenceId: string | null; readonly code: string }[];
   readonly uploads: readonly ReferenceImportUpload[];
 }
+export const referenceImportUploadSchema: z.ZodType<ReferenceImportUpload> = z.object({
+  voiceReferenceId: uuid,
+  referenceId: uuid,
+  partBytes: z.number().int().positive(),
+  parts: z.array(
+    z.object({
+      partNumber: z.number().int().positive(),
+      url: z.string().url(),
+      method: z.literal('PUT'),
+    }),
+  ),
+});
 export const referenceImportDetailSchema: z.ZodType<ReferenceImportDetail> = z.object({
   copied: z.array(uuid),
   skipped: z.array(uuid),
@@ -74,18 +86,33 @@ export const referenceImportDetailSchema: z.ZodType<ReferenceImportDetail> = z.o
   refused: z.array(
     z.object({ voiceReferenceId: uuid.nullable(), code: z.string().regex(/^[A-Z][A-Z_]{0,63}$/u) }),
   ),
-  uploads: z.array(
-    z.object({
-      voiceReferenceId: uuid,
-      referenceId: uuid,
-      partBytes: z.number().int().positive(),
-      parts: z.array(
-        z.object({
-          partNumber: z.number().int().positive(),
-          url: z.string().url(),
-          method: z.literal('PUT'),
-        }),
-      ),
-    }),
-  ),
+  uploads: z.array(referenceImportUploadSchema),
 });
+
+export type ReferenceImportPayload =
+  | {
+      readonly phase: 'prepare';
+      readonly clientId: string;
+      readonly files: readonly ReferenceExportFile[];
+      readonly apply: boolean;
+    }
+  | {
+      readonly phase: 'complete';
+      readonly clientId: string;
+      readonly voiceReferenceIds: readonly string[];
+      readonly apply: true;
+    };
+export const referenceImportPayloadSchema: z.ZodType<ReferenceImportPayload> = z.union([
+  z.object({
+    phase: z.literal('prepare').default('prepare'),
+    clientId: referenceExportIdSchema,
+    files: z.array(referenceExportFileSchema).min(1).max(20),
+    apply: z.boolean().default(false),
+  }),
+  z.object({
+    phase: z.literal('complete'),
+    clientId: referenceExportIdSchema,
+    voiceReferenceIds: z.array(referenceExportIdSchema).min(1).max(10_000),
+    apply: z.literal(true),
+  }),
+]);

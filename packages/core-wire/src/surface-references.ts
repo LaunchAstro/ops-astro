@@ -3,6 +3,12 @@ import { declare, read } from './surface-builders.ts';
 import type { CommandDeclaration } from './surface-declaration.ts';
 
 export const REFERENCE_SURFACE: readonly CommandDeclaration[] = [
+  declare('reference.import', 'manage', {
+    collection: 'questionnaire',
+    targetsExistingRecord: false,
+    serialise: 'reference-import',
+    untargetedIdentifiers: ['clientId'],
+  }),
   read('reference.list', 'questionnaire', { agent: 'delegated' }),
   read('reference.sign_read', 'questionnaire'),
   declare('reference.remove', 'manage', {

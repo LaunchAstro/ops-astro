@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-/* eslint-disable max-lines-per-function, no-await-in-loop -- exercise each client transaction serially and compare durable state */
+/* eslint-disable max-lines-per-function, no-await-in-loop -- compare each import transaction with its durable state */
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import { withReferenceScanner } from '../../packages/core-commands/src/index.ts';
-import type { ReferenceExportFile } from '../../apps/cli/reference-export.ts';
 import { agentPath, bearer, call, serverUrl } from '../acceptance/world.ts';
 import { MEDIA_STORE } from '../acceptance/media-envelope.ts';
 import {
@@ -14,76 +12,10 @@ import {
   tiaToken,
   useClientsWorld,
 } from '../authority/c32-clients-world.ts';
-import { PASS_SCAN, PDF, send } from './client-references-world.ts';
+import { file, prepare, complete, upload, snapshot } from './client-references-import-world.ts';
+import { PDF, send } from './client-references-world.ts';
 import { storedDigestOf } from '../../packages/core-records/src/review/storage.ts';
-
 useClientsWorld();
-function file(clientId: string): ReferenceExportFile {
-  return {
-    voiceReferenceId: randomUUID(),
-    clientId,
-    originalName: 'CANARY-import-name.pdf',
-    type: 'application/pdf',
-    byteCount: PDF.length,
-    digest: storedDigestOf(PDF),
-    uploadedAt: '2026-01-01T00:00:00Z',
-    kind: 'writing',
-    direction: 'partly',
-    currentFit: 'dated',
-    likes: 'CANARY-import-likes',
-    dislikes: 'CANARY-import-dislikes',
-    desiredChanges: 'CANARY-import-changes',
-  };
-}
-const prepare = (
-  clientId: string,
-  files: readonly ReferenceExportFile[],
-  apply = false,
-  token?: string,
-) =>
-  as(
-    '/reference/import',
-    { operationId: randomUUID(), phase: 'prepare', clientId, files, apply },
-    token,
-  );
-const complete = (clientId: string, voiceReferenceIds: readonly string[]) =>
-  withReferenceScanner(PASS_SCAN, () =>
-    as('/reference/import', {
-      operationId: randomUUID(),
-      phase: 'complete',
-      clientId,
-      voiceReferenceIds,
-      apply: true,
-    }),
-  );
-async function upload(one: ReferenceExportFile): Promise<Record<string, unknown>> {
-  const answer = await prepare(one.clientId, [one], true);
-  expect(answer.status).toBe(200);
-  expect(answer.code).toBe('ok');
-  const [started] = detailOf(answer)['uploads'] as Record<string, unknown>[];
-  expect(started).toBeDefined();
-  send(started!, PDF);
-  return started!;
-}
-async function snapshot() {
-  const { admin } = harness.world.db;
-  const tables = await admin.execute<{ schemaname: string; tablename: string }>(
-    "select schemaname, tablename from pg_tables where schemaname in ('public','ops') order by 1,2",
-  );
-  const hashes: unknown[] = [];
-  for (const { schemaname, tablename } of tables) {
-    if (!/^[a-z_][a-z0-9_]*$/u.test(tablename)) throw new Error('Unexpected test table');
-    // oxlint-disable-next-line no-await-in-loop -- snapshot every table, including the operation and audit registries
-    hashes.push([
-      schemaname,
-      tablename,
-      await admin.execute(
-        `select md5(coalesce(string_agg(row_to_json(t)::text, '' order by row_to_json(t)::text), '')) as digest from "${schemaname}"."${tablename}" t`,
-      ),
-    ]);
-  }
-  return hashes;
-}
 
 describe.skipIf(serverUrl === undefined)('client-references import isolation', () => {
   it('copies five scanned files over two clients with all six notes and skips a second apply', async () => {
@@ -111,10 +43,24 @@ describe.skipIf(serverUrl === undefined)('client-references import isolation', (
         voice_source_id: string;
         status: string;
       }>(
-        'select * from public.client_references where business_id = $1 and client_id = $2 order by voice_source_id',
+        'select r.*, c.voice_source_id, c.copied_at, c.source_uploaded_at from public.client_references r join public.client_reference_copies c on c.business_id=r.business_id and c.reference_id=r.id where r.business_id = $1 and r.client_id = $2 order by c.voice_source_id',
         [harness.world.alpha, clientId],
       );
       expect(rows).toHaveLength(group.length);
+      const listed = await as('/reference/list', { clientId });
+      expect(listed.status).toBe(200);
+      expect(listed.body).toMatchObject({
+        references: group.map((one) =>
+          expect.objectContaining({
+            digest: one.digest,
+            likes: one.likes,
+            copiedFromVoice: expect.objectContaining({
+              voiceReferenceId: one.voiceReferenceId,
+              uploadedAt: '2026-01-01T00:00:00.000Z',
+            }),
+          }),
+        ),
+      });
       for (const row of rows)
         expect(row).toMatchObject({
           declared_digest: storedDigestOf(PDF),

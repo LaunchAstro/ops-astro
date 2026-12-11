@@ -10,11 +10,13 @@ import {
   signReferenceParts,
   referenceMissing,
 } from '../../../core-records/src/index.ts';
+import { keepImportReceipt } from './reference-import-replay.ts';
 import { deploymentMediaStore } from './context.ts';
 import { endedRefusal, standsAfterWaits } from './live-correction-standing.ts';
 import type { CommandHandle, CommandResult } from './register-store.ts';
 
 export function keepReferenceReceipt(command: string, handle: CommandHandle): CommandHandle {
+  if (command === 'reference.import') return keepImportReceipt(handle);
   if (command !== 'reference.upload_start' && command !== 'reference.upload_parts') return handle;
   const { parts: _parts, signed: _signed, ...detail } = handle.detail;
   return { ...handle, detail };
