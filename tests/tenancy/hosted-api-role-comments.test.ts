@@ -14,6 +14,21 @@ const TABLE = `create table public.R_note (id integer constraint R_positive chec
   revoke all on public.R_note from public, anon, authenticated, service_role`;
 
 const REFUSED_COMMENTS = [
+  [
+    'a case-preserving PostgREST schema declaration',
+    `create schema "R_Api"; create table "R_Api".note(id int);
+      comment on table "R_Api".note is 'short-canary'; set local pgrst.db_schemas = 'public, R_Api'`,
+  ],
+  [
+    'a stored case-preserving PostgREST schema declaration',
+    `create schema "R_Api"; create table "R_Api".note(id int);
+      comment on table "R_Api".note is 'short-canary'; alter role anon set pgrst.db_schemas = 'public, R_Api'`,
+  ],
+  [
+    'literal quote marks in a PostgREST schema name',
+    `create schema """R api"""; create table """R api""".note(id int);
+      comment on table """R api""".note is 'short-canary'; set local pgrst.db_schemas = 'public, "R api"'`,
+  ],
   ['a short table comment', `${TABLE}; comment on table public.R_note is 'short-canary'`],
   ['a column comment', `${TABLE}; comment on column public.R_note.id is 'short-canary'`],
   [
@@ -102,6 +117,11 @@ const REFUSED_COMMENTS = [
 ];
 
 const PRESERVED_COMMENTS = [
+  [
+    'SQL case folding for an unquoted search-path name',
+    `create schema "R_Api"; create table "R_Api".note(id int);
+      comment on table "R_Api".note is 'outside-scope'; alter role anon set search_path = R_Api, public`,
+  ],
   ['all reviewed comments', 'select 1'],
   ['a removed approved comment', 'comment on view public.live_record_links is null'],
   ['an uncommented new object', TABLE],
