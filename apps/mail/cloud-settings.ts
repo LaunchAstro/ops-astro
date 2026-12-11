@@ -31,6 +31,13 @@ function databaseAddress(name: string, value: string): string {
   return value;
 }
 
+export function addressOnDomain(name: string, value: string, domain: string): string {
+  const [local, host, extra] = value.split('@');
+  if (!/^[a-z0-9._+-]+$/u.test(local ?? '') || host !== domain || extra !== undefined)
+    throw new Error(`${name} must use the approved Agency domain.`);
+  return value;
+}
+
 /** Agency identity is an installation constraint, never a value supplied by a trigger caller. */
 export function cloudMailSettings(
   env: Readonly<Record<string, string | undefined>>,
@@ -40,13 +47,8 @@ export function cloudMailSettings(
     if (!value) throw new Error(`${name} is not set.`);
     return value;
   };
-  const address = (name: string, domain: string): string => {
-    const value = required(name);
-    if (!new RegExp(`^[a-z0-9._+-]+@${domain.replaceAll('.', '\\.')}$`, 'u').test(value)) {
-      throw new Error(`${name} must use the approved Agency domain.`);
-    }
-    return value;
-  };
+  const address = (name: string, domain: string): string =>
+    addressOnDomain(name, required(name), domain);
   const appOrigin = required('MAIL_APP_ORIGIN');
   if (appOrigin !== 'https://ops.agencyastro.com')
     throw new Error('MAIL_APP_ORIGIN is not approved.');
