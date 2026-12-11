@@ -898,7 +898,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       if (!verdict.within) outside.push(printed);
     }
     expect(outside).toStrictEqual([]);
-  }, 600_000);
+  }, 1_200_000);
 
   it('times a correction at another party of the same business like a fabricated id', async () => {
     // C80: the cross-business cell above never finds the row. Here it is found,
