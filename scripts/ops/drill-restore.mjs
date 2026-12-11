@@ -146,6 +146,10 @@ export async function restoreDrill({
     const expected = await timed('restore', async () => {
       const listed = await must(exec(['pg_restore', '--list'], dump()));
       record.sourceMajor = Number(/Dumped from database version: (\d+)/u.exec(listed)?.[1]);
+      // Database dumps retain policies that name roles, but omit the cluster's
+      // role definitions. They must exist before pg_restore creates the policies.
+      // Both stay unprivileged and cannot sign in to this isolated target.
+      await psql(`create role ${APP_ROLE} nologin`, 'create role ops_astro_forwarder nologin');
       // The archive makes its own public schema; the empty one would collide.
       await psql('drop schema public');
       const flags = ['--exit-on-error', '--single-transaction', '--no-owner', '--no-privileges'];
@@ -169,7 +173,6 @@ export async function restoreDrill({
       // or business scope), or the business's people manager (Sol's reviews of
       // #120). Live is the product's definition, parent chain included.
       await psql(
-        `create role ${APP_ROLE} nologin`,
         `grant usage on schema public to ${APP_ROLE}`,
         `grant select on all tables in schema public to ${APP_ROLE}`,
         `grant execute on function public.app_business_id() to ${APP_ROLE}`,
