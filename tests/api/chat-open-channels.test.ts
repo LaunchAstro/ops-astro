@@ -94,6 +94,30 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)('Open team channels'
     expect(listed.text).not.toContain('direct canary');
   });
 
+  it('agents and staff without chat permission cannot discover or join', async () => {
+    const conversationId = await channel();
+    const credential = await g.chat.agentCredential();
+    for (const asked of [undefined, credential]) {
+      for (const [name, body] of [
+        ['chat.channels', {}],
+        ['chat.join', { conversationId }],
+      ] as const) {
+        // eslint-disable-next-line no-await-in-loop -- distinct credentials exercise both agent doors in order
+        const answer = await g.asAgent(name, body, asked);
+        expect(answer.body['refused'], answer.text).toBe(true);
+        expect(answer.text).not.toContain(conversationId);
+      }
+    }
+    const { world } = g.chat.harness;
+    const outsider = await enrolCaller(world.db, world.alpha, 'alpha', 'no-chat', {
+      membership: true,
+      actions: [],
+      collections: [],
+    });
+    expect((await channels(outsider)).body['refused']).toBe(true);
+    expect((await join(outsider, conversationId)).body['refused']).toBe(true);
+  });
+
   it('leaving and rejoining starts a fresh window without restoring earlier messages', async () => {
     const id = await channel();
     expect((await join(g.zed, id)).status).toBe(200);

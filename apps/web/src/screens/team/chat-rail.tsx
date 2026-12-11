@@ -52,7 +52,11 @@ function RailRow({
       href={`${pathTo('agency:chat')}?conversation=${encodeURIComponent(one.conversationId)}`}
       aria-current={selected === one.conversationId ? 'page' : undefined}
     >
-      <Icon name={one.kind === 'group' ? 'lock' : 'user'} size="sm" />
+      {one.kind === 'channel' ? (
+        <span aria-hidden="true">#</span>
+      ) : (
+        <Icon name={one.kind === 'group' ? 'lock' : 'user'} size="sm" />
+      )}
       <span className="crow__name">{name}</span>
       <CountBadge count={one.unread} title={`${one.unread} unread`} />
     </a>
@@ -79,6 +83,32 @@ function RailRows({
     );
   return (
     <section className="chat-rail" aria-label="Chat">
+      <RailHeading navigate={navigate} />
+      {(['group', 'direct'] as const).map((kind) => (
+        <div key={kind}>
+          {kind === 'direct' ? <h3>Direct messages</h3> : null}
+          {recent
+            .filter((one) => (kind === 'group' ? one.kind !== 'direct' : one.kind === 'direct'))
+            .map((one) => {
+              const other = one.members.find((id) => id !== members.you);
+              const name =
+                kind === 'group' ? (one.name ?? 'Channel') : (names.get(other ?? '') ?? 'Teammate');
+              return <RailRow key={one.conversationId} one={one} name={name} selected={selected} />;
+            })}
+          {kind === 'group' ? (
+            <a className="rail__item" href={`${pathTo('agency:chat')}?browse=channels`}>
+              Browse channels
+            </a>
+          ) : null}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function RailHeading({ navigate }: { readonly navigate: (path: string) => void }) {
+  return (
+    <>
       <div className="chat-rail__head">
         <h2>Chat</h2>
       </div>
@@ -90,19 +120,6 @@ function RailRows({
           onClick={() => navigate(`${pathTo('agency:chat')}?create=channel`)}
         />
       </div>
-      {(['group', 'direct'] as const).map((kind) => (
-        <div key={kind}>
-          {kind === 'direct' ? <h3>Direct messages</h3> : null}
-          {recent
-            .filter((one) => one.kind === kind)
-            .map((one) => {
-              const other = one.members.find((id) => id !== members.you);
-              const name =
-                kind === 'group' ? (one.name ?? 'Channel') : (names.get(other ?? '') ?? 'Teammate');
-              return <RailRow key={one.conversationId} one={one} name={name} selected={selected} />;
-            })}
-        </div>
-      ))}
-    </section>
+    </>
   );
 }

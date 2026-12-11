@@ -6,7 +6,7 @@
 // checkbox, its label the teammate's name.
 
 import { useState, type ReactElement } from 'react';
-import { Checkbox } from '../kit/controls-toggles.tsx';
+import { Checkbox, Segmented } from '../kit/controls-toggles.tsx';
 import type { GroupAction, GroupThread, Teammate } from '../state/team.ts';
 
 type Act = (action: GroupAction) => void;
@@ -19,11 +19,13 @@ export function StartGroup(props: {
   readonly closeOnSubmit?: boolean;
   readonly submitLabel?: string;
   readonly busy?: boolean | undefined;
+  readonly allowOpen?: boolean;
 }): ReactElement {
   const [name, setName] = useState('');
   const [chosen, setChosen] = useState<readonly string[]>([]);
+  const [open, setOpen] = useState(false);
   const said = name.trim();
-  const ready = said !== '' && chosen.length >= 2 && props.busy !== true;
+  const ready = said !== '' && (open || chosen.length >= 2) && props.busy !== true;
   const toggle = (id: string): void => {
     setChosen((was) => (was.includes(id) ? was.filter((c) => c !== id) : [...was, id]));
   };
@@ -33,13 +35,21 @@ export function StartGroup(props: {
       onSubmit={(event) => {
         event.preventDefault();
         if (!ready) return;
-        props.onGroup({ do: 'start', name: said, members: chosen });
+        props.onGroup({
+          do: 'start',
+          name: said,
+          members: chosen,
+          ...(open ? { open: true } : {}),
+        });
         if (props.closeOnSubmit !== false) props.onClose();
       }}
     >
       <NameField value={name} onChange={setName} />
+      {props.allowOpen === true ? (
+        <Visibility open={open} onChange={setOpen} busy={props.busy} />
+      ) : null}
       <fieldset className="tmc__pick">
-        <legend>With</legend>
+        <legend>{open ? 'Invite people (optional)' : 'With'}</legend>
         {props.teammates.map((person) => (
           <label key={person.personId} data-pick={person.personId}>
             <Checkbox
@@ -59,6 +69,33 @@ export function StartGroup(props: {
         onCancel={props.onClose}
       />
     </form>
+  );
+}
+
+function Visibility(props: {
+  readonly open: boolean;
+  readonly onChange: (value: boolean) => void;
+  readonly busy: boolean | undefined;
+}): ReactElement {
+  return (
+    <>
+      <Segmented
+        label="Visibility"
+        value={props.open ? 'open' : 'invited'}
+        options={[
+          { value: 'open', label: 'Everyone on the team' },
+          { value: 'invited', label: 'Invited people only' },
+        ]}
+        onChange={(value) => props.onChange(value === 'open')}
+        disabled={props.busy}
+      />
+      {props.open ? (
+        <p className="field__hint">
+          Any teammate can find and join this channel. New members read messages from joining
+          onward.
+        </p>
+      ) : null}
+    </>
   );
 }
 

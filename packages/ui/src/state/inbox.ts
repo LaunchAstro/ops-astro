@@ -39,7 +39,7 @@ export interface InboxTask {
 /** A team conversation: a group's name, null on a direct one. */
 export interface InboxConversation {
   readonly conversationId: string;
-  readonly kind: 'direct' | 'group';
+  readonly kind: 'direct' | 'group' | 'channel';
   readonly name: string | null;
 }
 

@@ -99,6 +99,10 @@ const CHAT_SELF: ReadonlyMap<string, string> = new Map([
     'not applicable: the reader’s own read marker; a conversation they are not ' +
       'in is NOT_FOUND in tests/api/c71-d-direct-messages.test.ts',
   ],
+  [
+    'chat.join',
+    'not applicable: joins only the caller; foreign and private conversations are NOT_FOUND in tests/api/chat-open-channels.test.ts',
+  ],
   ...['chat.rename_group', 'chat.change_members', 'chat.leave'].map(
     (name) =>
       [

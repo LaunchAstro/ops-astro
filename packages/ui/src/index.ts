@@ -124,3 +124,5 @@ export * from './surfaces/ChatPage.tsx';
 export * from './surfaces/ChatMessages.tsx';
 export * from './surfaces/ChatComposer.tsx';
 export * from './surfaces/ChatDialog.tsx';
+export { ChatBrowse, type BrowseChannel } from './surfaces/ChatBrowse.tsx';
+export { ChatDescription } from './surfaces/ChatDescription.tsx';

@@ -251,7 +251,7 @@ export function talkOf(chat: ChatModel, me: string): Talk | null {
     const readable = { lastRead: left ? (messages.at(-1)?.at ?? null) : held.lastRead, messages };
     const other = view.members.find((id) => id !== me);
     if (view.kind === 'direct' && other !== undefined) threads.push({ with: other, ...readable });
-    else if (view.kind === 'group') {
+    else if (view.kind !== 'direct') {
       const { conversationId: id, members } = view;
       const name = view.name ?? 'A group you left';
       groups.push({ id, name, members, canManage: view.canManage, left, ...readable });
