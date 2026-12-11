@@ -155,7 +155,7 @@ type DocsWrite<R> = (tx: TenantQuery, writer: DocsWriter, request: R) => Promise
 async function namesClientFolder(
   tx: TenantQuery,
   request: Readonly<Record<string, unknown>>,
-  left: string | undefined,
+  left?: string,
 ): Promise<{ readonly field: string; readonly what: string } | undefined> {
   const pageId = request['pageId'];
   const { held, pageFolderId } = await clientFolderView(
@@ -174,7 +174,7 @@ async function namesClientFolder(
 
 /**
  * A write that never reaches into a client's folder: one naming it is the fabricated id's answer.
- * The page it names is held first, so no person moves it while the write is judged. Asked again
+ * Its destination is held before its page, so no person moves the page while the write is judged. Asked again
  * once the store holds the write's rows, whatever it answered: a person's move of a folder into a
  * client's that committed meanwhile turns the answer, and the write rolls back with it.
  */
@@ -183,7 +183,16 @@ export const outsideClientFolders =
   async (tx, writer, request) => {
     const named = request as Readonly<Record<string, unknown>>;
     const pageId = named['pageId'];
-    const left = await holdDocsPage(tx, typeof pageId === 'string' ? pageId : undefined);
+    const folderId = named['folderId'];
+    if (typeof pageId === 'string' && typeof folderId === 'string') {
+      const destination = await namesClientFolder(tx, named);
+      if (destination !== undefined) return notFound(destination.field, destination.what);
+    }
+    const left = await holdDocsPage(
+      tx,
+      typeof pageId === 'string' ? pageId : undefined,
+      typeof folderId === 'string' ? folderId : undefined,
+    );
     const before = await namesClientFolder(tx, named, left);
     if (before !== undefined) return notFound(before.field, before.what);
     const outcome = await write(tx, writer, request);
