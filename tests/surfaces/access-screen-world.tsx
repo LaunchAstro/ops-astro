@@ -128,6 +128,7 @@ export function server(
     if (at.endsWith('/session/person')) return Promise.resolve(json({ ok: true, person: {} }));
     if (at.endsWith('/preference/read'))
       return Promise.resolve(json({ ok: true, preferences: {} }));
+    if (at.endsWith('/time/running')) return Promise.resolve(json({ ok: true, running: null }));
     // The dock bell's owed count (MP-7-3) and its board topic are the frame's too.
     if (at.endsWith('/inbox/count')) return Promise.resolve(json({ ok: true, owed: 0 }));
     // As is the Team tab's unread (C71).
