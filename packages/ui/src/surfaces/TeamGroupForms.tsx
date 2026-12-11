@@ -48,27 +48,43 @@ export function StartGroup(props: {
       {props.allowOpen === true ? (
         <Visibility open={open} onChange={setOpen} busy={props.busy} />
       ) : null}
-      <fieldset className="tmc__pick">
-        <legend>{open ? 'Invite people (optional)' : 'With'}</legend>
-        {props.teammates.map((person) => (
-          <label key={person.personId} data-pick={person.personId}>
-            <Checkbox
-              label={person.name}
-              checked={chosen.includes(person.personId)}
-              onChange={() => {
-                toggle(person.personId);
-              }}
-            />
-            {person.name}
-          </label>
-        ))}
-      </fieldset>
+      <PeoplePicker teammates={props.teammates} chosen={chosen} toggle={toggle} open={open} />
       <FormButtons
         label={props.submitLabel ?? 'Start'}
         disabled={!ready}
         onCancel={props.onClose}
       />
     </form>
+  );
+}
+
+function PeoplePicker({
+  teammates,
+  chosen,
+  toggle,
+  open,
+}: {
+  readonly teammates: readonly Teammate[];
+  readonly chosen: readonly string[];
+  readonly toggle: (id: string) => void;
+  readonly open: boolean;
+}): ReactElement {
+  return (
+    <fieldset className="tmc__pick">
+      <legend>{open ? 'Invite people (optional)' : 'With'}</legend>
+      {teammates.map((person) => (
+        <label key={person.personId} data-pick={person.personId}>
+          <Checkbox
+            label={person.name}
+            checked={chosen.includes(person.personId)}
+            onChange={() => {
+              toggle(person.personId);
+            }}
+          />
+          {person.name}
+        </label>
+      ))}
+    </fieldset>
   );
 }
 
