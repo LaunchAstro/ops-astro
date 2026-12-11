@@ -5,7 +5,9 @@
 // idle end, and the renewal records the input the page reports, ends the
 // session once 8 hours pass with none, and answers the new ends. As the
 // server, it refuses input reported as older than the idle limit
-// `COMMAND_BODY_INVALID` before it looks at the session. A business
+// `COMMAND_BODY_INVALID` before it looks at the session, and it refuses a
+// session it ended at the idle end `AUTH_SESSION_IDLE`, then and after, and
+// one ended any other way `AUTH_SESSION_EXPIRED`. A business
 // call made with a token past its end is refused `AUTH_SESSION_EXPIRED`, as
 // the door refuses it, and the session goes on. Everything else goes to the
 // session-end harness's stand-in, whose business calls are refused once the
@@ -44,12 +46,15 @@ interface State {
   /** When the token the tab holds runs out. */
   tokenEndsAt: number;
   ended: boolean;
+  /** The session ended at its idle end, as the server keeps it. */
+  endedIdle: boolean;
   down: boolean;
   coded: boolean;
 }
 
-const expired = (): Response =>
-  json({ refused: true, code: 'AUTH_SESSION_EXPIRED', names: [], fixes: [] }, 401);
+const refusedAs = (code: string): Response =>
+  json({ refused: true, code, names: [], fixes: [] }, 401);
+const expired = (): Response => refusedAs('AUTH_SESSION_EXPIRED');
 /** A new token handed to the tab: its end and the idle end. */
 function endsOf(state: State) {
   state.tokenEndsAt = seconds() + TOKEN_SECONDS;
@@ -63,10 +68,13 @@ function renewal(state: State, inner: Inner, body: Record<string, unknown>): Res
   if (ago !== undefined && !(Number.isSafeInteger(ago) && Number(ago) <= IDLE_SECONDS)) {
     return json({ refused: true, code: 'COMMAND_BODY_INVALID', names: [], fixes: [] }, 400);
   }
-  if (state.ended || seconds() >= state.activeAt + IDLE_SECONDS) {
+  if (state.endedIdle) return refusedAs('AUTH_SESSION_IDLE');
+  if (state.ended) return expired();
+  if (seconds() >= state.activeAt + IDLE_SECONDS) {
     state.ended = true;
+    state.endedIdle = true;
     inner.end();
-    return expired();
+    return refusedAs('AUTH_SESSION_IDLE');
   }
   if (typeof ago === 'number') state.activeAt = Math.max(state.activeAt, seconds() - ago);
   return json({ ok: true, ...endsOf(state) });
@@ -83,6 +91,7 @@ async function signingIn(
   if (to.endsWith('/token?grant_type=password')) {
     await inner.fetch(to, init);
     state.ended = false;
+    state.endedIdle = false;
     state.activeAt = seconds();
     return json({ access_token: 'fresh-token', refresh_token: REFRESH_CANARY, expires_in: 3600 });
   }
@@ -108,6 +117,7 @@ export function renewingServer(options: Options = {}) {
     activeAt: seconds(),
     tokenEndsAt: seconds() + TOKEN_SECONDS,
     ended: false,
+    endedIdle: false,
     down: false,
     coded: false,
   };
