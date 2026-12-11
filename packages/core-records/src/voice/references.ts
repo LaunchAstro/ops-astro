@@ -28,7 +28,7 @@ export interface ReferenceRow {
   readonly likes: string;
   readonly dislikes: string;
   readonly desired_changes: string;
-  readonly status: 'pending' | 'ready';
+  readonly status: 'pending' | 'ready' | 'removing';
   readonly created_at: Date;
   readonly updated_at: Date;
 }

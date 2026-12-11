@@ -253,6 +253,8 @@ export async function completeReferenceUpload(
   const denied = await judge(row.client_id);
   if (denied !== undefined) return denied;
   if (row.status === 'ready') return { referenceId, status: 'ready' };
+  if (row.status === 'removing')
+    return refuseCommand('UPLOAD_NOT_OPEN', [], ['This reference is being removed.']);
   if (scanner === undefined)
     return refuseCommand(
       'REFERENCE_SCAN_UNAVAILABLE',

@@ -57,6 +57,7 @@ export interface TaskRow {
 }
 
 export interface CommandContext {
+  readonly preparingReferenceRemoval?: true;
   readonly session: Session;
   readonly declaration: CommandDeclaration;
   readonly entryPoint: EntryPoint;

@@ -5206,7 +5206,7 @@ operator's #2045 step; these commands do not provision a bucket or scanner.
 `reference.list { clientId }` returns `{ ok: true, clientId, references }` under
 `questionnaire:read` at that client. Each reference has its identifier, filename,
 type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
-its pending uploads; teammates see ready files. An outside login sees only its
+its pending uploads and references awaiting removal; teammates see ready files. An outside login sees only its
 own uploads. `record.get` includes `referenceCount` for the same readable files,
 or zero when the caller does not hold questionnaire read authority.
 
@@ -5219,14 +5219,18 @@ signed attachment refuses the read. URLs are response-only.
 `reference.remove { operationId, referenceId }` returns the usual write envelope
 with detail `{ referenceId, clientId, removed: true }`. An outside login may remove its own
 upload under `questionnaire:write`; a teammate needs `questionnaire:manage`.
-Removal waits for note saves and signing reads, removes the stored object, then
-deletes the row. An unfinished multipart upload is aborted first. A storage
-failure returns `STORE_REFUSED` and keeps the row as pending for removal retry,
-with no scan evidence. The uploader can still see that pending row; downloads
-and handoff attachments exclude it. A previously ready file loses its upload
-completion handle, so completion cannot make an uncertain deletion ready again.
-The refusal does not claim the bytes survived. Archived clients cannot have
-references removed.
+Removal waits for note saves and signing reads, then commits status `removing`
+with cleared scan evidence and a `reference.remove_prepared` audit event. That
+preparation reserves the caller's operation identity without recording final
+success. A second transaction rechecks authority, aborts any multipart upload,
+removes the stored object, then deletes the row and records the final receipt.
+A storage failure returns `STORE_REFUSED`; a database rollback or lost process
+cannot restore the reference to ready after deletion. The uploader sees the
+`removing` row and can retry removal. Lists for teammates, signing and handoff
+attachments exclude it. Upload start/parts replay and completion refuse
+`UPLOAD_NOT_OPEN`, so upload retries cannot make it ready again. A retry after
+a failed final transaction can use the same operation identity; a stored
+refusal needs a new identity. Archived clients cannot have references removed.
 
 A delegated agent can list ready files and notes only while the client allows its trusted
 server-bound provider. The reader holds that permission until its transaction ends;

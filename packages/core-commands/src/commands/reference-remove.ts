@@ -11,26 +11,17 @@ import {
 import { referenceAccess, referenceStillAllowed } from '../reads/reference-access.ts';
 import { deploymentMediaStore, type CommandContext } from './context.ts';
 import type { RequestOf } from './handler-types.ts';
-import { applied, refused, refusedRetaining, type HandlerOutcome } from './outcome.ts';
+import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import type { CommandHandle, CommandResult } from './register-store.ts';
 
-async function keepUnavailable(tx: TenantQuery, referenceId: string): Promise<HandlerOutcome> {
-  await tx.query(
-    `update public.client_references
-      set upload_id = case when status = 'ready' then null else upload_id end,
-          status = 'pending', scan_engine = null, scanned_at = null,
-          updated_at = clock_timestamp()
-      where business_id = $1 and id = $2`,
-    [tx.businessId, referenceId],
-  );
-  return refusedRetaining(
+const unavailable = () =>
+  refused(
     refuseCommand(
       'STORE_REFUSED',
       [],
       ['Removal could not be confirmed. The reference is unavailable. Try removing it again.'],
     ),
   );
-}
 
 export async function removeClientReference(
   tx: TenantQuery,
@@ -52,17 +43,26 @@ export async function removeClientReference(
     return refused(
       refuseCommand('MEDIA_STORE_OFF', [], ['The operator must configure reference storage.']),
     );
+  if (context.preparingReferenceRemoval === true) {
+    await tx.query(
+      `update public.client_references
+        set status = 'removing', scan_engine = null, scanned_at = null,
+            updated_at = clock_timestamp()
+        where business_id = $1 and id = $2`,
+      [tx.businessId, row.id],
+    );
+    return applied(null, null, { referenceId: row.id, clientId: row.client_id, removing: true });
+  }
+  if (row.status !== 'removing') return unavailable();
   let removed: boolean;
   try {
     const aborted =
-      row.status === 'pending' && row.upload_id !== null
-        ? await store.abort(row.object_key, row.upload_id)
-        : true;
+      row.upload_id !== null ? await store.abort(row.object_key, row.upload_id) : true;
     removed = typeof aborted === 'boolean' && (await store.remove(row.object_key)) === true;
   } catch {
-    return await keepUnavailable(tx, row.id);
+    return unavailable();
   }
-  if (!removed) return await keepUnavailable(tx, row.id);
+  if (!removed) return unavailable();
   await tx.query('delete from public.client_references where business_id = $1 and id = $2', [
     tx.businessId,
     row.id,

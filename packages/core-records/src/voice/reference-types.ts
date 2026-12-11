@@ -21,7 +21,7 @@ export interface ReferenceSummary extends ReferenceNotes {
   readonly type: string;
   readonly byteCount: number;
   readonly digest: string;
-  readonly status: 'pending' | 'ready';
+  readonly status: 'pending' | 'ready' | 'removing';
   readonly uploadedBy: string;
   readonly createdAt: string;
   readonly updatedAt: string;

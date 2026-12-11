@@ -35,6 +35,8 @@ export async function replayReferenceUpload(
     covering: { subjects: subjectsOf(session), collection: 'questionnaire', action: 'write' },
   });
   if (stood !== 'stands') return endedRefusal(stood, false);
+  if (row.status === 'removing')
+    return refuseCommand('UPLOAD_NOT_OPEN', [], ['This reference is being removed.']);
   if (row.status === 'ready')
     return command === 'reference.upload_parts'
       ? refuseCommand('UPLOAD_NOT_OPEN', [], ['This upload is no longer pending.'])
