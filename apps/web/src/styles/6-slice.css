@@ -738,3 +738,16 @@
 .clientframe .clientframe__out:hover {
   background: color-mix(in oklch, var(--on-dark) 10%, transparent);
 }
+
+/* A renewable sign-in's idle warning (`use-renewal.tsx`): over every page, above the shell. */
+.idle-warning {
+  position: fixed;
+  top: 1rem;
+  left: 50%;
+  z-index: 95;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  width: min(640px, calc(100vw - 2rem));
+  transform: translateX(-50%);
+}

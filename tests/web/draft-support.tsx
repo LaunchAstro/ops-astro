@@ -6,6 +6,7 @@
 //
 // A harness, not a suite: nothing here runs on its own.
 
+import { editDescription, saveDescription } from './rich-description-support.tsx';
 import { useEffect, type ReactElement } from 'react';
 import { parseDuration } from '../../packages/core-records/src/tasks/time.ts';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -146,11 +147,15 @@ export const fill = async (view: View): Promise<void> => {
   await view.choose('#panel-draft-estimate', '60');
   await typeInto(view, '#panel-draft-steps', 'Call the client');
   await press(view, '#panel-draft-steps', 'Enter');
-  await typeInto(view, '#panel-draft-description', 'From the kickoff call.');
+  await editDescription(view, 'From the kickoff call.');
+  await saveDescription(view);
 };
 
 export const valueOf = (view: View, selector: string): string =>
-  view.host.querySelector<HTMLInputElement>(selector)?.value ?? '';
+  selector === '#panel-draft-description'
+    ? (view.find('#panel-draft-description')?.closest('.field')?.querySelector('.md')
+        ?.textContent ?? '')
+    : (view.host.querySelector<HTMLInputElement>(selector)?.value ?? '');
 
 export const create = async (view: View): Promise<void> => {
   await view.click('[data-draft="create"]');

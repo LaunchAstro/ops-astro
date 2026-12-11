@@ -54,7 +54,7 @@ describe.skipIf(serverUrl === undefined)("the business's client tags", () => {
     expect(ids).toContain(alpha);
     expect(ids).toContain(zeta);
     expect(ids.indexOf(alpha)).toBeLessThan(ids.indexOf(zeta));
-    expect(Object.keys(listed[0] ?? {}).toSorted()).toEqual(['name', 'recordId']);
+    expect(Object.keys(listed[0] ?? {}).toSorted()).toEqual(['name', 'recordId', 'revision']);
     const names = listed.map((row) => row.name.toLowerCase());
     expect(names).toEqual(names.toSorted());
     const raw = JSON.stringify(listed);
@@ -97,7 +97,7 @@ describe.skipIf(serverUrl === undefined)("the business's client tags", () => {
       {
         type: 'client_tag',
         clientRecordId: client.id,
-        fields: { name: unique('Standing Tag') },
+        fields: { name: hidden },
       },
     ]);
     expect(outcome(wrote)).toEqual(OK);

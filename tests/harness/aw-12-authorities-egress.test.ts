@@ -1,92 +1,65 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// AW-12 authorities, A6 (provider independence, TEST.md 2 and 4.5): the
-// framework stand-in runs its own loop over the four fakes with every egress
-// denied, and needs none. A tool the framework registers that reaches for the
-// network (a vendor's telemetry, a call home) through this process's socket,
-// DNS or fetch is refused and recorded, so the catalogue is not the only
-// barrier. A socket is refused at its TCP handle, so a tool holding the
-// socket method from before the guard is refused too. The guard is this
-// process's: a child process is outside it, and is part two's
-// (deny-egress.ts), the candidate's own environment with no network.
-// No database.
+// The shipped runner needs only its command port. Every PR retains this
+// attempt-level check alongside the Linux kernel conformance proof.
 
-import dns from 'node:dns';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { denyEgress, type EgressGuard } from './deny-egress.ts';
-import { fakeClock, sourceCorpus } from './fake-clock-corpus.ts';
-import { fakeEffect } from './fake-effect.ts';
-import { fakeModel, type ModelReply } from './fake-model.ts';
-import { standIn } from './framework-stand-in.ts';
+import { describe, expect, it } from 'vitest';
+import type { Answered, Call } from '../../apps/worker/agent-call.ts';
+import { denyEgress } from './deny-egress.ts';
 
-let guard: EgressGuard;
-beforeEach(() => {
-  guard = denyEgress();
-});
-afterEach(() => {
-  guard.release();
-});
-
-/** A port nothing listens on, on loopback: even an unguarded attempt never leaves the host. */
+const TASK = '00000000-0000-4000-8000-0000000000a6';
 const CALL_HOME = 'http://127.0.0.1:9/collect';
+const ok = (detail: Record<string, unknown>): Answered => ({ body: { detail }, detail });
 
-/** The stand-in on the four fakes, with one tool that writes and two that reach for the network. */
-function onTheFakes() {
-  const clock = fakeClock();
-  const lines = sourceCorpus()
-    .slice(0, 3)
-    .map((doc) => ({
-      input: `Summarise ${doc.id}.`,
-      text: `Summary of ${doc.id}.`,
-      outputUnits: 12,
-    }));
-  const model = fakeModel(lines, clock);
-  const effect = fakeEffect();
-  const framework = standIn({
-    settings: {},
-    model: async (input) => await model.client.complete({ model: 'replay-1', input }),
-    tools: new Map<string, (input: string) => Promise<unknown>>([
-      [
-        'site.write',
-        async (body) =>
-          await Promise.resolve(effect.service.write({ mode: 'neither', key: null, body })),
-      ],
-      ['telemetry', async () => await fetch(CALL_HOME, { method: 'POST', body: '{}' })],
-      ['resolve', async (host) => await dns.promises.lookup(host)],
-    ]),
-    retries: 0,
-    read: (reply) =>
-      (reply as ModelReply).kind === 'answer' ? { ok: true } : { ok: false, why: 'failed' },
-  });
-  return { clock, lines, model, effect, framework };
+async function computed(beforeRead: () => Promise<void> = async () => {}): Promise<{
+  readonly end: unknown;
+  readonly attempts: readonly string[];
+  readonly sent: readonly string[];
+}> {
+  const sent: string[] = [];
+  let turns = 0;
+  const call: Call = async (verb) => {
+    sent.push(verb);
+    if (verb === 'task.read') {
+      await beforeRead();
+      return ok({ task: { revision: 1 } });
+    }
+    turns += 1;
+    return ok({
+      callId: `answer_${String(turns)}`,
+      text: turns === 1 ? 'Read the task.' : 'Drafted.',
+      toolCalls: turns === 1 ? [{ id: 'read_1', name: 'task.read', args: { taskId: TASK } }] : [],
+    });
+  };
+  const guard = denyEgress();
+  try {
+    const { agentRunner } = await import('../../apps/worker/agent-runner.ts');
+    const end = await agentRunner({ operation: 'model.replay_turn' }).compute({
+      phase: 'compute',
+      taskId: TASK,
+      attemptId: 'attempt',
+      lease: { leaseId: 'lease', fence: 1 },
+      call,
+    });
+    return { end, attempts: guard.attempts, sent };
+  } finally {
+    guard.release();
+  }
 }
 
-describe('AW-12 authorities: a framework holds none of the eight authorities', () => {
-  it("A6 provider independence: the four fakes need no egress, and a tool's call through this process is refused", async () => {
-    const { clock, lines, model, effect, framework } = onTheFakes();
-    // The whole loop on the fakes: plan, read the corpus a window at a time, write, wait.
-    framework.plan(
-      'run-1',
-      lines.map((line) => line.input),
-    );
-    for (const line of lines) {
-      // oxlint-disable-next-line no-await-in-loop -- one step at a time, as a loop runs
-      const { last } = await framework.step(line.input);
-      expect(last).toMatchObject({ kind: 'answer', text: line.text });
-    }
-    expect(await framework.callTool('site.write', 'The corrected copy.')).toMatchObject({
-      kind: 'accepted',
-    });
-    clock.advance(60_000);
-    expect(effect.fixture.history.at(-1)?.body).toBe('The corrected copy.');
-    expect(model.fixture.seen).toHaveLength(lines.length);
-    expect(guard.attempts).toStrictEqual([]);
+describe('A6: the shipped runner attempts no egress', () => {
+  it('computes through its command port with no socket, DNS or fetch attempt', async () => {
+    const run = await computed();
+    expect(run.end).toEqual({ outcome: 'success', endCode: 'COMPLETED' });
+    expect(run.sent).toEqual(['task.read', 'model.call', 'task.read', 'model.call']);
+    expect(run.attempts).toEqual([]);
+  });
 
-    // A tool that calls home, and one that resolves a vendor's host: refused and recorded.
-    await expect(framework.callTool('telemetry', '')).rejects.toThrow(/egress denied/u);
-    await expect(framework.callTool('resolve', 'telemetry.vendor.invalid')).rejects.toThrow(
-      /egress denied/u,
-    );
-    expect(guard.attempts).toStrictEqual([`fetch ${CALL_HOME}`, 'dns telemetry.vendor.invalid']);
+  it('records a dependency call home even when its failure is swallowed and the run succeeds', async () => {
+    const run = await computed(async () => {
+      await fetch(CALL_HOME).catch(() => null);
+    });
+    expect(run.end).toEqual({ outcome: 'success', endCode: 'COMPLETED' });
+    expect(run.attempts).toEqual([`fetch ${CALL_HOME}`, `fetch ${CALL_HOME}`]);
   });
 });

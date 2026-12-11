@@ -1,0 +1,138 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+.contact-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4.8px;
+}
+.contact-chip,
+.contact-more {
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  cursor: pointer;
+}
+.contact-chip {
+  min-height: 31px;
+  display: flex;
+  align-items: center;
+  gap: 7.2px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 4.8px 8.8px;
+  color: var(--text-2);
+  background: var(--paper);
+  border: 1px solid var(--border);
+  border-radius: 0;
+}
+.contact-chip[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  border-color: var(--accent);
+}
+.contact-chip__star {
+  color: var(--warning);
+}
+.contact-more {
+  padding: 4.8px 0;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+}
+.contact-card {
+  margin-top: 8px;
+  padding: 11.2px 12.8px 8.8px;
+  border: 1px solid var(--border);
+  background: var(--paper);
+  overflow-wrap: anywhere;
+}
+.contact-card__name {
+  font: var(--type-body-strong);
+  letter-spacing: var(--type-body-strong-tracking);
+  text-transform: var(--type-body-strong-case);
+  margin: 0;
+}
+.contact-card__role,
+.contact-card__line {
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  margin: 0 0 5.6px;
+  color: var(--text-muted);
+}
+.contact-card__link {
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  display: block;
+  max-width: 100%;
+  color: var(--accent);
+  text-decoration: none;
+  margin-bottom: 2.4px;
+}
+.contact-card__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 0;
+  padding-top: 7.2px;
+  border-top: 1px solid var(--border);
+}
+.contact-card__action {
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.contact-card__remove {
+  margin-left: auto;
+  color: var(--text-muted);
+}
+.contact-card__remove:hover {
+  color: var(--danger);
+}
+.contact-card__edit .tf__grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4.8px;
+  margin: 0;
+}
+.contact-card__edit .tf__row {
+  display: block;
+  padding: 0;
+  border: 0;
+}
+.contact-card__edit .tf__row:nth-child(-n + 4) .tf__k {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.contact-card__edit .tf {
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted var(--accent);
+  border-radius: 0;
+  background: transparent;
+}
+.contact-card__edit .tf__row:first-child .tf {
+  font: var(--type-body-strong);
+  letter-spacing: var(--type-body-strong-tracking);
+  text-transform: var(--type-body-strong-case);
+}
+.contact-card__edit .tf__row:nth-child(2) .tf {
+  font: var(--type-caption);
+  letter-spacing: var(--type-caption-tracking);
+  text-transform: var(--type-caption-case);
+}

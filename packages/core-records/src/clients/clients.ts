@@ -20,7 +20,10 @@ import { EFFECTIVE, type Subject } from '../authority/grants.ts';
 import { slotOf, TASK_SPINE } from '../tasks/spine.ts';
 import { REACH, REACHED_CLIENTS, reachParams } from './client-reach.ts';
 
+import type { ClientRow } from './client-row.ts';
+
 export { clientBook, type ClientBookRow } from './client-book.ts';
+export type { ClientRow } from './client-row.ts';
 
 const CLIENT = slotOf(TASK_SPINE, 'client');
 const STATE = slotOf(TASK_SPINE, 'state');
@@ -29,11 +32,6 @@ const STATE = slotOf(TASK_SPINE, 'state');
 export type AccessDecision<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly refusal: CommandRefusal };
-
-export interface ClientRow {
-  readonly clientId: string;
-  readonly name: string;
-}
 
 /** A client on the Access read: archived ones marked, so they are named but never offered. */
 export interface ClientRecordRow extends ClientRow {

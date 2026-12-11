@@ -6,6 +6,17 @@
 // task and the tag.
 
 export type TagRequest<Envelope> =
+  | ({
+      readonly command: 'client_tag.rename';
+      readonly tagRecordId: string;
+      readonly name: unknown;
+      readonly expectedRevision?: unknown;
+    } & Envelope)
+  | ({
+      readonly command: 'client_tag.delete';
+      readonly tagRecordId: string;
+      readonly expectedRevision?: unknown;
+    } & Envelope)
   | ({ readonly command: 'tag.create'; readonly name: string } & Envelope)
   // #2209: a tag set aside and brought back, named by itself.
   | ({ readonly command: 'tag.archive' | 'tag.unarchive'; readonly tagId: string } & Envelope)

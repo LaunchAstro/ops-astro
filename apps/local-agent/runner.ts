@@ -26,6 +26,7 @@ import { promptOf, runCodex, UNKNOWN, type CodexResult } from './codex.ts';
 import { authorised, readCall, send, streamed, type CallRequest } from './door.ts';
 import { callNeed, decide, REFUSAL_MESSAGES, type CallRefusal, type Refused } from './gate.ts';
 import { holdHome } from './home-lock.ts';
+import { listenLoopback } from './runner-listener.ts';
 import { appendLedger, type LedgerRow } from './ledger.ts';
 import type { RunnerSettings } from './settings.ts';
 
@@ -257,9 +258,7 @@ export async function createRunner(
       else send(response, 400);
     });
   });
-  await new Promise<void>((resolve) => {
-    server.listen(port, '127.0.0.1', resolve);
-  });
+  await listenLoopback(server, port, releaseHome);
   const address = server.address() as AddressInfo;
   // Closed once: a second close waits on the first and lets go of nothing again.
   let closed: Promise<void> | undefined;

@@ -21,6 +21,8 @@ export interface InvitationView {
   /** The last delivery the provider took, or null when none has been taken. */
   readonly sentAt: string | null;
   readonly expiresAt: string;
+  /** Present only when an accepted login is eligible for a fresh first-password link. */
+  readonly canRenewPassword?: boolean;
 }
 
 /** `invitation.list`'s answer, newest first. */

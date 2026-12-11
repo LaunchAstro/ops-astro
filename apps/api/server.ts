@@ -48,6 +48,7 @@ import {
   connectAsAdmin,
   connectListener,
   createQuotaGate,
+  createRenewalSealer,
   loginLiveElsewhere,
   isBusinessId,
   KEY_FILE_VARIABLE,
@@ -87,12 +88,13 @@ import type { RuntimeKeys } from '../../packages/core-runtime/src/index.ts';
 import { siteCatalogue } from '../../packages/core-connectors/src/index.ts';
 import type { AgentLimits } from './auth/agent-quota.ts';
 import { createGoTrueFactors } from './auth/factors.ts';
+import { createGoTrueRefresh } from './auth/refresh.ts';
 import { publishableKey } from './auth/publishable-key.ts';
 import { errorSinkLink, type ErrorSinkLink } from './health/error-sink-link.ts';
 import { createLangfuseHealth } from './health/tracing.ts';
 import { goTrueLogins, providerAdminKey } from './auth/provider-logins.ts';
 import {
-  createSupabaseVerifier,
+  createSupabaseVerifiers,
   keySetUrlFor,
   type SupabaseVerifierOptions,
 } from './auth/supabase.ts';
@@ -108,6 +110,7 @@ import { mailDeliverySettings, startMailDelivery } from './mail-delivery.ts';
 import { mountEnrolment } from './enrolment.ts';
 import { mountPasswordSet, type PasswordSetOptions } from './password-set.ts';
 import { passwordSetSettings, startPasswordSet } from './password-set-settings.ts';
+import type { AuthAdminClient } from './auth-admin-client.ts';
 import { startTraceExporter, traceExportSettings } from './trace-exporter.ts';
 import { startConversationSweeper } from './conversation-sweeper.ts';
 import { startOccurrenceSweeper } from './occurrence-sweeper.ts';
@@ -248,6 +251,9 @@ export interface ApiConfig {
   readonly authEmailHook?: AuthEmailHookOptions;
   /** C40's `POST /api/password/set` over these businesses and broker; absent, not mounted. */
   readonly passwordSet?: PasswordSetOptions;
+  /** The hosted key holder acts only on recorded jobs. */
+  readonly authAdmin?: AuthAdminClient;
+  readonly provisionAccepted?: (token: string) => Promise<void>;
   /** `model.call` through the credential broker; absent where none is configured. */
   readonly executeModelCall?: ModelCallExecutor;
   /** AW-03's exchange through the same broker; absent where none is configured. */
@@ -398,10 +404,17 @@ export function composeApi(config: ApiConfig): ComposedApi {
     mountAuthEmailHook(server, database, { ...config.authEmailHook, ...observe });
   }
   // C39-T: an invitation accepted on its one-time link, which needs the database alone.
-  mountEnrolment(server, database);
+  mountEnrolment(server, database, config.provisionAccepted);
   // C40: a reset token's password set, mounted when given; `main()` does not yet.
   if (config.passwordSet !== undefined) mountPasswordSet(server, database, config.passwordSet);
 
+  const verifiers = createSupabaseVerifiers({
+    ...config.signIn,
+    // The reason alone: an answer the provider sent is never repeated.
+    onRefusal: ({ reason }) => {
+      console.error(`api: the sign-in key set answer was refused (${reason})`);
+    },
+  });
   server.route(
     '/',
     createApi({
@@ -409,13 +422,22 @@ export function composeApi(config: ApiConfig): ComposedApi {
       ...(config.agentLimits === undefined
         ? {}
         : { agentCredentials: { limits: config.agentLimits } }),
-      verify: createSupabaseVerifier({
-        ...config.signIn,
-        // The reason alone: an answer the provider sent is never repeated.
-        onRefusal: ({ reason }) => {
-          console.error(`api: the sign-in key set answer was refused (${reason})`);
-        },
-      }),
+      verify: verifiers.verify,
+      // A sign-in the page asks to renew, renewed through the provider's refresh grant,
+      // only once the server holds the key its kept tokens are sealed under
+      // (`SESSION_RENEWAL_KEY`): without it every trade gets today's cookie.
+      ...(config.keys.renewal instanceof Buffer
+        ? {
+            renewal: {
+              verify: verifiers.renewal,
+              refresh: createGoTrueRefresh({
+                baseUrl: config.signIn.issuer,
+                ...(key === '' ? {} : { projectKey: key }),
+              }),
+              sealer: createRenewalSealer(config.keys.renewal),
+            },
+          }
+        : {}),
       resolveBusiness,
       executeRead,
       executeCommand,
@@ -440,6 +462,7 @@ export function composeApi(config: ApiConfig): ComposedApi {
         ...(key === '' ? {} : { projectKey: key }),
       }),
       logins,
+      ...(config.authAdmin === undefined ? {} : { authAdmin: config.authAdmin }),
       // Only where a provider key is held (the local server): the Vercel
       // function has none, so it asks the owner nothing and leaves every
       // provider step to the endings loop (ORCH47).
@@ -781,17 +804,21 @@ async function main(): Promise<void> {
 
   // R7: the conversation sweep (AW-03) over the same businesses, hourly, as
   // system work once the port is bound; each wrap-up names this commit.
-  const conversations = startConversationSweeper(database, {
-    businesses: async () => await Promise.resolve(traced),
-    codeRevision: identity.commit,
-  });
+  const conversations = withRuntimeKeys(keys, () =>
+    startConversationSweeper(database, {
+      businesses: async () => await Promise.resolve(traced),
+      codeRevision: identity.commit,
+    }),
+  );
 
   // A1 (#1653): this long-running API process fires only with an explicit opt-in.
   const occurrences =
     environment['AUTOMATION_FIRING'] === 'on'
-      ? startOccurrenceSweeper(database, {
-          businesses: async () => await Promise.resolve(traced),
-        })
+      ? withRuntimeKeys(keys, () =>
+          startOccurrenceSweeper(database, {
+            businesses: async () => await Promise.resolve(traced),
+          }),
+        )
       : undefined;
   console.log(`api process: automation firing ${occurrences === undefined ? 'off' : 'on'}`);
 

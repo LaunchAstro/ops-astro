@@ -15,6 +15,7 @@ import type { QuestionnaireCommandName } from './surface-questionnaire.ts';
 export type ClientCommandName =
   | QuestionnaireCommandName
   | ClientLoginCommandName
+  | 'client.import'
   | 'client.set_privacy'
   | 'client.bind_site'
   | 'client.archive'
@@ -24,6 +25,9 @@ export type ClientCommandName =
   | 'record.link'
   | 'record.unlink'
   | 'record.set_main_contact'
+  | 'client.board'
   | 'service.list'
   | 'client_tag.list'
+  | 'client_tag.rename'
+  | 'client_tag.delete'
   | 'record.set_external_id';

@@ -116,6 +116,7 @@ if (serverUrl === undefined) {
 /** The reads answered to any grant holder, and the list each answers in (C32, #2703). */
 const LIST_KEYS: ReadonlyMap<string, string> = new Map([
   ['client.list', 'clients'],
+  ['client.board', 'clients'],
   ['service.list', 'services'],
   ['client_tag.list', 'tags'],
 ]);
@@ -961,7 +962,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
               ? childProbe(harness.world.agent.actorId)
               : {}),
           }
-        : declaration.name === 'run.child_handback'
+        : declaration.name === 'run.child_handback' || declaration.name === 'client.board'
           ? probe
           : declaration.name === 'live_correction.request'
             ? { ...probe, ...C80_REQUEST, taskId: sibling.id }

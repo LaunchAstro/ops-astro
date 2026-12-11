@@ -120,7 +120,7 @@ function Funnel(props: FunnelProps): ReactElement {
 
 function FunnelList(props: FunnelProps): ReactElement {
   const { menu, setMenu, find } = props.menu;
-  const listing = funnelMenu(props.ranked, menu.q, menu.all);
+  const listing = funnelMenu(props.ranked, menu.q, menu.all, props.ids);
   return (
     <div className="cbd__menu" id="cbd-menu" role="group" aria-label="Filters" hidden={!menu.open}>
       <div className="cbd__menuhd">

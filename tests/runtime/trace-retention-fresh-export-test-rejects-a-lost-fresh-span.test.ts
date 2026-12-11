@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { usePrivateTraceCluster } from '../support/private-trace-cluster.ts';
 import { readFileSync } from 'node:fs';
 import { stripTypeScriptTypes } from 'node:module';
 import { expect, it as vitestIt } from 'vitest';
+import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import { exportDeployment, retainDeployment } from '../../apps/api/trace-exporter.ts';
 import { derivedId, TRACE_WINDOW_DAYS } from '../../packages/core-runtime/src/index.ts';
 import {
@@ -13,9 +15,11 @@ import {
   type Schedules,
 } from './schedules-harness.ts';
 import { age } from './aw-13-retention-world.ts';
-import { drain, noDatabase, spanIds, t, TRACE_KEY, useAw13World } from './aw-13-world.ts';
+import { awaitDue, drain, noDatabase, spanIds, t, TRACE_KEY, useAw13World } from './aw-13-world.ts';
 
 const it = noDatabase ? vitestIt.skip : vitestIt;
+
+usePrivateTraceCluster();
 
 useAw13World('retention_lost_fresh_span');
 
@@ -51,6 +55,26 @@ it('the retention regression test must reject a replay that restores only an old
     expect(spanIds([oldBody])).toHaveLength(1);
   };
   let exports = 0;
+  const older = connect(t.alpha.db.appUrl, { max: 1, source: 'trace-horizon-blocker' });
+  const releaseHorizon = latch();
+  let horizon: Promise<void> | undefined;
+  const handbackBehindHorizon: typeof asAgent = async (...args) => {
+    const started = latch();
+    // A real older transaction makes the committed handback ineligible for
+    // export, as another suite's transaction can on the shared cluster.
+    horizon = older.withBusiness(t.alpha.business, async (tx) => {
+      await tx.query('select pg_current_xact_id()');
+      started.resolve();
+      await releaseHorizon.promise;
+    });
+    await started.promise;
+    return await asAgent(...args);
+  };
+  const waitForFreshEvent: typeof awaitDue = async (s) => {
+    releaseHorizon.resolve();
+    await horizon;
+    await awaitDue(s);
+  };
   const loseFreshSpan: typeof exportDeployment = async (database, businesses, key, deliver) => {
     exports += 1;
     await exportDeployment(
@@ -78,6 +102,7 @@ it('the retention regression test must reject a replay that restores only an old
     'drain',
     'age',
     'TRACE_WINDOW_DAYS',
+    'awaitDue',
     `${stripTypeScriptTypes(helper)}; return ${stripTypeScriptTypes(test)};`,
   );
   const actualTest: () => Promise<void> = invoke(
@@ -87,7 +112,7 @@ it('the retention regression test must reject a replay that restores only an old
     TRACE_KEY,
     latch,
     expect,
-    asAgent,
+    handbackBehindHorizon,
     handbackBody,
     codeOf,
     loseFreshSpan,
@@ -96,6 +121,7 @@ it('the retention regression test must reject a replay that restores only an old
     rememberOldSpan,
     age,
     TRACE_WINDOW_DAYS,
+    waitForFreshEvent,
   );
   let rejected = false;
   try {
@@ -103,6 +129,10 @@ it('the retention regression test must reject a replay that restores only an old
   } catch (error) {
     if (!(error instanceof Error) || error.name !== 'AssertionError') throw error;
     rejected = true;
+  } finally {
+    releaseHorizon.resolve();
+    await horizon;
+    await older.close();
   }
   expect(exports).toBe(2);
   const [fresh] = await t.alpha.db.app.withBusiness(

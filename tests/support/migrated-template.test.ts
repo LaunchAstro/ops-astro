@@ -30,8 +30,12 @@ import {
 } from './fresh-database.ts';
 import { besideUrl } from './global-setup.ts';
 import { ensureMigratedTemplate, TEMPLATE_SWITCH, templateName } from './migrated-template.ts';
+import { migrationTestServer } from './migration-test-server.ts';
+import { migrationRoleContention } from './migration-role-contention.ts';
 
-const serverUrl = databaseUrlFromEnvironment();
+const configuredUrl = databaseUrlFromEnvironment();
+const serverUrl = migrationTestServer();
+const databaseOptions = serverUrl === undefined ? {} : { serverUrl };
 if (serverUrl === undefined) {
   console.warn('migrated template: DATABASE_URL is unset, so nothing below ran.');
 }
@@ -95,6 +99,8 @@ const keep = (db: FreshDatabase) => {
   made.push(db);
   return db;
 };
+
+migrationRoleContention(serverUrl, configuredUrl);
 
 describe('the template name', () => {
   it('follows the code that applies the migrations: a change to any of it names a new template', () => {
@@ -173,8 +179,8 @@ function theTemplate() {
 function aClone() {
   it('equals a database migrated from empty: catalogue, privileges, settings, roles and migration result', async () => {
     const [clone, fromEmpty] = await Promise.all([
-      createFreshDatabase({ part: 'tplclone' }).then(keep),
-      createFreshDatabase({ part: 'tplempty', fromEmpty: true }).then(keep),
+      createFreshDatabase({ ...databaseOptions, part: 'tplclone' }).then(keep),
+      createFreshDatabase({ ...databaseOptions, part: 'tplempty', fromEmpty: true }).then(keep),
     ]);
     // Each took the path it names: the clone ran no migration of its own.
     expect([migratedHere(clone), migratedHere(fromEmpty)]).toStrictEqual([false, true]);
@@ -205,7 +211,7 @@ function aClone() {
   it('clones made side by side each get a database of their own', async () => {
     const clones = await Promise.all(
       [1, 2, 3, 4].map(async (n) =>
-        keep(await createFreshDatabase({ part: `tplside${String(n)}` })),
+        keep(await createFreshDatabase({ ...databaseOptions, part: `tplside${String(n)}` })),
       ),
     );
     expect(new Set(clones.map((db) => db.name)).size).toBe(4);
@@ -221,7 +227,11 @@ function theWaysAroundIt() {
     onTestFinished(() => rmSync(copy, { recursive: true, force: true }));
     cpSync('migrations', copy, { recursive: true });
     const custom = keep(
-      await createFreshDatabase({ part: 'tplcustom', migrationsDirectory: copy }),
+      await createFreshDatabase({
+        ...databaseOptions,
+        part: 'tplcustom',
+        migrationsDirectory: copy,
+      }),
     );
     expect(migratedHere(custom)).toBe(true);
 
@@ -231,11 +241,13 @@ function theWaysAroundIt() {
       if (before === undefined) delete process.env[TEMPLATE_SWITCH];
       else process.env[TEMPLATE_SWITCH] = before;
     });
-    expect(migratedHere(keep(await createFreshDatabase({ part: 'tploff' })))).toBe(true);
+    expect(
+      migratedHere(keep(await createFreshDatabase({ ...databaseOptions, part: 'tploff' }))),
+    ).toBe(true);
   }, 300_000);
 
   it('createEmptyDatabase still holds no schema at all', async () => {
-    const empty = await createEmptyDatabase({ part: 'tplbare' });
+    const empty = await createEmptyDatabase({ ...databaseOptions, part: 'tplbare' });
     try {
       const [row] = await empty.admin.execute<{ ledger: string | null }>(
         `select to_regclass('ops.schema_migrations')::text ledger`,

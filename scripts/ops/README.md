@@ -57,12 +57,25 @@ stay in `<date>-history.log` beside it, and never enter an issue body. Configure
 `HUB_GATE_TERMS` with the external private-list path and, where required,
 `HUB_GATE_LITERAL_HISTORY_RECEIPT` with the external approval receipt path in
 the LaunchAgent environment. A missing list is a failed history scan.
+If no approval receipt is needed, replace
+`@NIGHTLY_GATE_LITERAL_HISTORY_RECEIPT@` with an empty string, or omit both
+the `HUB_GATE_LITERAL_HISTORY_RECEIPT` key and its string from the plist.
+Do not leave the placeholder text as the variable's value.
 To install on the M5, copy
 the script outside any checkout (to
 `~/Library/Application Support/ops-astro-nightly-parts/`), fill the plist's
 `@...@` fields into `~/Library/LaunchAgents/`, then
 `launchctl bootstrap gui/501 <plist>`: through `gui/501`, never bare ssh, since
 only there does `gh` reach the keychain.
+
+For a manual history check, the installed copy supports
+`bash "/path/to/installed/nightly-parts.sh" --history "/path/to/repo" FULL_COMMIT_SHA`.
+It uses `scripts/gate/full-history.sh` and the scanners in the supplied
+checkout, so use a trusted, complete checkout at the revision being checked.
+The repository path may be absolute or relative to your current directory.
+Set the same private-list and optional receipt variables in your terminal.
+Keep its output private, since it contains detailed scan findings. This
+manual mode runs only the history check and does not change the schedule.
 
 ## Fill a business with demo data, and take it out again
 

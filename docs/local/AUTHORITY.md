@@ -470,6 +470,9 @@ fields and client-audience comments only".
   identity. Any live business grant disqualifies. A scoped `comment` or
   `write` row alone is no standing, and the login answers
   `AUTH_NO_MEMBERSHIP`.
+  An access expiry between the envelope's last ask, `askedAtCommit` in
+  `commands/prepare.ts` using `statement_timestamp()`, and `COMMIT` is not
+  caught, and no check before commit can catch an expiry in that remaining interval.
 - **The one write on business records is a client comment.** A session with
   no membership reaches no write except those in `EXTERNAL_WRITES`
   (core-wire `surface.ts`, checked in `commands/prepare.ts` before the
@@ -894,9 +897,15 @@ reaches the rows an agent may reach under a delegation that need no lease
 `task.edit_comment`, `task.delete_comment`, `task.propose`,
 `run.child_handback`, `onboarding.step_result` and `session.capabilities`), held
 to a delegated agent's limits where the handler has them (`updateTask`,
-`assignTask`, `commentOnTask`, and `onboarding.step_result`'s agent steps only);
-anything else is `DELEGATION_EXCLUDES_OPERATION`,
-`run.revise_state` included by name (`OUTSIDE_REACH`), though a run's delegation
+`assignTask`, `commentOnTask`, and `onboarding.step_result`'s agent steps only).
+Other operations are `DELEGATION_EXCLUDES_OPERATION`, except `client.list`,
+`record.get`, `docs.tree` and `docs.page`. Those four remain closed and return
+`CLIENT_MODEL_USE_OFF` with empty names because standing credentials have no
+server-bound model provider. The refusal does not look up the supplied client
+or page, so it reveals no content or existence. A client's AI permission alone
+cannot enable these reads. Task-delegated reads keep their existing behaviour.
+The excluded operations include
+`run.revise_state` by name (`OUTSIDE_REACH`), though a run's delegation
 reaches it.
 A create asks the person's business-wide `task:write` within the ticked keys; it
 is audited against the agent and the task's `source` is `agent:api`.
@@ -986,9 +995,12 @@ client's tags (#2928: `record.create` of type `client_tag` naming the client in
 delegation for that client's record or a standing credential with
 `record:write`, and refused on a client with "no agent edits" on. A tag named
 by id must be one of this business's client tags or the write is
-`CLIENT_TAG_NOT_FOUND`. Adding a tag by name makes it when the business has
-none of that name, so a grant at one client can add a name to the business's
-client tag list: names only, which every teammate who reaches a client reads. A
+`CLIENT_TAG_NOT_FOUND`. Adding an existing tag by name needs the same client authority.
+Making a new name requires a person with business-wide `record:write`, checked
+again before commit; client-scoped people and both agent surfaces cannot mint.
+`client_tag.rename` and `client_tag.delete` require that same business-wide
+person authority. The tag list exposes names and revisions to teammates who
+reach a client, plus `canManage` for the management controls. A
 client's brand voice answers (#2715) are `questionnaire:write` asked at that
 client's party scope: a client person's, on their own client, issued with the
 client login (#2723) and never through Settings ▸ Access, which offers

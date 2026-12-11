@@ -229,7 +229,7 @@ const STANDING = `
     left join public.actors a
       on a.business_id = g.business_id and a.id = g.subject_id and a.kind = 'person'
    where g.revoked_at is null
-     and (g.expires_at is null or g.expires_at > now())
+     and (g.expires_at is null or g.expires_at > statement_timestamp())
      and ((g.subject_kind = 'person' and g.subject_id = $1)
           or (g.subject_kind = 'actor' and a.person_id = $1))`;
 

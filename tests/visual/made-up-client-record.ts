@@ -22,6 +22,7 @@ import {
   voiceReadiness,
 } from '../../packages/core-records/src/voice/index.ts';
 import { HARBOUR, MERIDIAN, MIA, NATHAN } from './made-up-access.ts';
+import { CONTACTS } from './made-up-client-contacts.ts';
 
 const AT = '2026-09-24T03:00:00.000Z';
 
@@ -60,12 +61,15 @@ const HARBOUR_RECORD: RecordGetResult = {
           },
         ],
       },
+      { key: 'client_type', label: 'Type', format: 'text', value: 'Retainer' },
+      { key: 'package', label: 'Package', format: 'text', value: 'Grow' },
+      { key: 'client_since', label: 'Client since', format: 'date', value: '2025-03-01' },
       { key: 'owner', label: 'Owner', format: 'person', value: MIA.personId, history: [] },
       { key: 'lifecycle', label: 'Lifecycle', format: 'text', value: 'Active', history: [] },
       { key: 'monthly_value', label: 'Monthly value', format: 'money', value: 1500 },
     ],
   },
-  contacts: [],
+  contacts: CONTACTS,
   services: [SEO],
   tags: [ALLIED_HEALTH],
   brandVoiceRecordId: null,
@@ -151,6 +155,13 @@ export const CLIENT_READS: {
   },
   'record.get': HARBOUR_RECORD,
   'service.list': { ok: true, services: [SEO, WEBSITES] },
-  'client_tag.list': { ok: true, tags: [ALLIED_HEALTH, RETAINER] },
+  'client_tag.list': {
+    ok: true,
+    canManage: true,
+    tags: [
+      { ...ALLIED_HEALTH, revision: 1 },
+      { ...RETAINER, revision: 1 },
+    ],
+  },
   'questionnaire.get': HARBOUR_VOICE,
 };

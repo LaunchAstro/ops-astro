@@ -14,6 +14,7 @@ export const PINNED_SHAPE = {
   'chat.messages': { spine: false, subject: false, authority: 'declared' },
   'automation.registry': { spine: false, subject: false, authority: 'declared' },
   'automation.history': { spine: false, subject: false, authority: 'declared' },
+  'client.board': { spine: false, subject: false, authority: 'holds-any-grant' },
   'client.list': { spine: false, subject: false, authority: 'holds-any-grant' },
   'record.get': { spine: false, subject: false, authority: 'holds-any-grant' },
   'questionnaire.get': { spine: false, subject: false, authority: 'holds-any-grant' },
@@ -77,6 +78,7 @@ export const PINNED_SHAPE = {
 export const PINNED_OUTSIDER_NOT_FOUND: readonly string[] = [
   'chat.conversations',
   'chat.messages',
+  'client.board',
   'client_tag.list',
   'map.frontier',
   'map.list',

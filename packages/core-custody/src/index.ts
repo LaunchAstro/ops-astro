@@ -41,6 +41,7 @@ export {
 export { routeTemplate, siteCustody, siteDestination } from './site-custody.ts';
 export { onThisMachine, startLoopbackMockCustody } from './email-mock-custody.ts';
 export { custodySenderSource, type DomainRead } from './email-sender-custody.ts';
+export { holdsWork } from './broker-holds.ts';
 export { stopAtBudget, stopWords, type BudgetStopped } from './broker-wait.ts';
 export { recordStop, retireAttempt, type StoppedAs } from './broker-stop.ts';
 export { giveBack, giveBackReleased } from './broker-give-back.ts';
@@ -56,6 +57,7 @@ export {
 } from './broker-invitation.ts';
 export { deliverAuthMessage, type AuthMessageOutcome } from './broker-auth-email.ts';
 export { deliverOwedPasswordLinks, PASSWORD_PATH } from './broker-password-link.ts';
+export { renewPasswordLink, PASSWORD_LINK_RENEWABLE } from './password-link-renewal.ts';
 export { callModelInConversation } from './broker-priced.ts';
 export type { ConversationCallRequest, ConversationScope } from './broker-conversation-types.ts';
 export type { PaidCaller, PaidSeams } from './broker-types.ts';

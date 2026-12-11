@@ -27,8 +27,8 @@
 // person's grants still cover (`readCapabilities` asks within them) and the
 // agent actor as the acting identity. A shared person handler holds the agent's
 // limits itself (`updateTask`, `assignTask`, `commentOnTask`, #420). The rows in `OUTSIDE_REACH` are excluded by name.
-// Anything else is refused `DELEGATION_EXCLUDES_OPERATION`, recorded against
-// the agent.
+// Excluded client-content reads return `CLIENT_MODEL_USE_OFF`; other excluded
+// calls return `DELEGATION_EXCLUDES_OPERATION`, each recorded against the agent.
 
 import { createHash } from 'node:crypto';
 import {
@@ -56,6 +56,7 @@ import {
 } from './refusal.ts';
 import type { CommandResult } from './register-store.ts';
 import { credentialNotLive, lapsedSince, readWhileLive } from './credential-not-live.ts';
+import { credentialReachRefusal } from './credential-reach-refusal.ts';
 import type { UncheckedRequest } from './requests.ts';
 
 /** Rows the rule below would admit that a credential still never reaches. */
@@ -121,11 +122,6 @@ export interface CredentialCall {
   readonly now: Date;
   readonly quota?: CredentialQuota;
 }
-
-const OUTSIDE_FIXES: readonly string[] = [
-  'An agent credential reads, adds and comments on tasks, proposes changes and asks what it may do, within the keys it was issued for.',
-  'Every other operation belongs to a person.',
-];
 
 const LIMITED_FIXES: readonly string[] = [
   'This agent credential, its person or its business has made too many calls, or too many at once.',
@@ -229,12 +225,8 @@ async function attempt(
     return limited();
   }
   const session = sessionOf(standing, tx.businessId);
-  if (!CREDENTIAL_REACH.has(request.command)) {
-    const outside = refuseCommand(
-      'DELEGATION_EXCLUDES_OPERATION',
-      [request.command],
-      OUTSIDE_FIXES,
-    );
+  const outside = credentialReachRefusal(request.command, CREDENTIAL_REACH.has(request.command));
+  if (outside !== undefined) {
     return await enter(tx, session, request, { outside });
   }
   const ran =

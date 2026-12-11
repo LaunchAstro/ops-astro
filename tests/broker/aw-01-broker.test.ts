@@ -18,6 +18,7 @@
 
 import { expect, it as vitestIt } from 'vitest';
 import { randomUUID } from 'node:crypto';
+import { auditPayloadDigest } from '../../packages/core-commands/src/commands/audit-digest.ts';
 import { REPLAY_COMPOSE } from '../../packages/core-connectors/src/index.ts';
 import { callModel } from '../../packages/core-custody/src/index.ts';
 import { liveWork } from '../runtime/schedules-harness.ts';
@@ -115,7 +116,14 @@ it('AW-01 settlement releases the difference: held at the maximum, settled at th
   };
   const events = await s.db.admin.execute<{ command: string; outcome: string }>(
     `select command, outcome from public.audit_events where payload_digest = $1`,
-    [digestOf(detail)],
+    [
+      auditPayloadDigest(s.business, {
+        actorId: s.agentActorId,
+        command: 'model.call_dispatched',
+        outcome: 'applied',
+        payloadDigest: digestOf(detail),
+      }),
+    ],
   );
   expect(events).toEqual([{ command: 'model.call_dispatched', outcome: 'applied' }]);
 });

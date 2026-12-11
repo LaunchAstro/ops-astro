@@ -5,6 +5,7 @@
 // to a later release, and the voice app's answers copied),
 // spread into `handlers.ts`'s table, which is at its line cap.
 
+import { manageClientTag } from './client-tag-handlers.ts';
 import type { Handler } from './handler-types.ts';
 import { setClientArchived } from './client-archive.ts';
 import { setClientPrivacy } from './client-privacy-write.ts';
@@ -18,12 +19,16 @@ import { submitQuestionnaire } from './questionnaire-submit.ts';
 import { upgradeQuestionnaire } from './questionnaire-upgrade.ts';
 import { clientLoginAct } from './client-login.ts';
 import { importQuestionnaire } from './questionnaire-import.ts';
+import { importClient } from './client-import.ts';
 
 export const CLIENT_HANDLERS: {
   readonly [
     K in
       | 'client.set_privacy'
+      | 'client.import'
       | 'client.bind_site'
+      | 'client_tag.rename'
+      | 'client_tag.delete'
       | 'client.archive'
       | 'client.unarchive'
       | 'record.update'
@@ -40,9 +45,12 @@ export const CLIENT_HANDLERS: {
       | 'questionnaire.import'
   ]: Handler<K>;
 } = {
+  'client.import': importClient,
   'client.set_privacy': setClientPrivacy,
   'client.bind_site': bindClientSite,
   'client.archive': setClientArchived,
+  'client_tag.rename': manageClientTag,
+  'client_tag.delete': manageClientTag,
   'client.unarchive': setClientArchived,
   'record.update': async (tx, context, request) => await updateRecord(tx, context, request),
   'record.link': recordLink,

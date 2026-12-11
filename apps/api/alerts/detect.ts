@@ -28,6 +28,8 @@ export type SecuritySignal =
     }
   // #1999 D3: a sign-in refused because its login is in two businesses; the installation's, naming no one.
   | { readonly kind: 'login-in-two-businesses' }
+  // A renewable session's cookie two or more renewals old was presented: a copy, kept and replayed.
+  | { readonly kind: 'renewal-cookie-replayed' }
   | {
       readonly kind: 'export';
       readonly business: string;
@@ -110,6 +112,12 @@ export const RULES: Readonly<Record<SecuritySignal['kind'], Rule>> = {
     threshold: 1,
     windowMs: MINUTE,
   },
+  // A replayed sign-in cookie: one signal raises, at once.
+  'renewal-cookie-replayed': {
+    alert: 'renewal-cookie-replayed',
+    threshold: 1,
+    windowMs: MINUTE,
+  },
   // A starting figure for the owner to tune: a busy person refreshing lists stays under it.
   export: { alert: 'export-volume', threshold: 5000, windowMs: 60 * MINUTE },
 };
@@ -137,6 +145,7 @@ export function scopeOf(signal: SecuritySignal): string {
       return signal.business;
     case 'secret-scan-failed':
     case 'login-in-two-businesses':
+    case 'renewal-cookie-replayed':
       return '';
   }
 }

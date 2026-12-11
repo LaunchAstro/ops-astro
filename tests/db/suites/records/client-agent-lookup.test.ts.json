@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "A standing credential without a trusted provider receives one content-free refusal for client facts, lists and Docs, whatever the client's mark or the supplied identifier."
+}

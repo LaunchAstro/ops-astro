@@ -4,6 +4,9 @@
 // with the archive commands, #2209, to keep that file under the product line limit).
 
 export const CLIENT_OPERANDS = {
+  'client.import': { row: 'map', apply: 'flag?' },
+  'client_tag.rename': { tagRecordId: 'id', name: 'any', expectedRevision: 'any' },
+  'client_tag.delete': { tagRecordId: 'id', expectedRevision: 'any' },
   // A client's login: the client, and for a new login the contact it is for.
   'client_login.invite': { clientId: 'id', contactRecordId: 'id' },
   'client_login.resend': { clientId: 'id' },

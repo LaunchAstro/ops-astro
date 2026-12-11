@@ -37,6 +37,7 @@ import type {
   RecordGetResult,
   ServiceListResult,
 } from '../../../core-wire/src/index.ts';
+import { clientTagManagementLost } from '../commands/client-tag-authority.ts';
 import { invalid } from '../commands/operands.ts';
 import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
@@ -154,7 +155,11 @@ export const CLIENT_READS: {
     async serve(tx, session) {
       if (!isInternalReader(session.roleKey)) return refuseNotFound();
       if ((await reachesClients(tx, subjectsOf(session))) !== true) return NO_GRANT_AT_ALL;
-      return { ok: true, tags: await listBusinessClientTags(tx) };
+      return {
+        ok: true,
+        tags: await listBusinessClientTags(tx),
+        canManage: (await clientTagManagementLost(tx, session)) === undefined,
+      };
     },
   },
 };

@@ -75,7 +75,7 @@ through `admit` (`apps/api/app.ts`), which asks in this order:
 1. A missing, forged, unsigned or subject-less bearer is `AUTH_UNKNOWN_LOGIN` 401.
 2. An expired bearer is `AUTH_SESSION_EXPIRED` 401, before the business key or
    the body is read. So is a session past its 12-hour absolute limit (C58,
-   "Sessions" below).
+   "Sessions" below), or a renewable one idle past 8 hours.
 3. A body that is not a JSON object is `COMMAND_BODY_INVALID` 400, whatever
    business the key names. Admission writes one `authentication_attempts` row
    only when the key resolved to a business. Its owner is `person_login` or
@@ -269,6 +269,80 @@ bearer beside it, or a forged or lapsed token, ends nothing but the cookie,
 and the answer is `{ ok: true }` whatever the provider says. A bearer is read
 first.
 
+**A renewable sign-in** stays signed in while it is used and ends after
+8 hours with no input (`SESSION_IDLE_SECONDS`), with no fixed end while it
+is used and no 12-hour limit; a sign-out, an ending or the person's access ended still end it at
+once. Only
+a sign-in the page asks to renew is one: the trade's body
+`{ renewable: true, businessKey, refreshToken? }` (any body without
+`renewable` is today's trade; a malformed ask is `COMMAND_BODY_INVALID` 400).
+The API keeps the provider's refresh token in `ops.session_renewals` and
+answers none. The row holds that token and the cookie's access token only
+sealed under `SESSION_RENEWAL_KEY` (32 random bytes, base64; AES-256-GCM
+bound to the session and the column, `renewal-sealing.ts`), so a reader of
+the table finds ciphertext. With no key set no sign-in renews: the trade
+answers today's cookie, the renewal answers 503, and the give-back below
+writes nothing and only deletes the cookie. A key of the wrong size stops the
+server. A row whose tokens do not open under the key (the key was changed) is
+`AUTH_SESSION_EXPIRED` at its next renewal; not opening ends nothing itself,
+and the row still ends as any row does.
+The refresh token comes from the code step that asked to renew, or, for
+a login with no second factor, from `refreshToken` in that one body. With a
+refresh token kept, the trade sets `ops-astro-session-r-<id>` (`id` a digest
+of the provider session) with no `Max-Age`, so closing the browser drops it,
+and answers `{ ok: true, session, renewable: true, expiresAt, idleEndsAt }`
+(`idleEndsAt` when the idle limit ends, so the page can warn before it);
+with none, it sets today's cookie. The door serves that cookie by the idle
+rule (`ops.session_refusal`) and keeps it when its token's `exp` passes. A
+session already renewing trades a live token past the 12 hours too (a
+step-up's, late in a long day), judged by the idle rule; any other token past
+them is `AUTH_SESSION_EXPIRED` 401 as before. At sign-out the page gives the
+renewable cookie back at `POST /api/b/<key>/account/sessions/renew/end` (the
+cookie is sent only under `/api/b/`, never to `/api/session/end`): its session
+ends in every business, even when its token has expired, so no copy of the
+cookie renews after a sign-out the door refused, and the answer deletes the
+cookie. A token that does not verify ends nothing; the answer is `{ ok: true }`.
+
+`POST /api/b/<key>/account/sessions/renew`, with the renewable cookie, its
+session header and the CSRF header, takes `{}` or `{ inputSecondsAgo }`
+(whole seconds, 0 to the idle limit: when the person last gave input) and
+answers `{ ok: true, expiresAt, idleEndsAt }`. The cookie's token must be the
+session's current one or the one before it. The current one is renewed at the
+provider once it has under 15 minutes left, and the new token set as the
+cookie; the one before gets the current token back. No renewal raises a
+cookie's assurance: the token a step-up's trade replaced never renews again
+(`AUTH_SESSION_EXPIRED`, no provider call, nothing ended), even after a late
+answer put it back in the browser; and when the provider's new token carries
+a newer second factor than the cookie's (a step-up not yet traded), the
+session keeps it and that cookie is refused the same way, then and after, so
+no pre-step-up cookie ever holds a token that passes a money action's
+step-up check. Any older token is
+`AUTH_SESSION_EXPIRED` 401 and ends nothing, and raises the
+`renewal-cookie-replayed` security alert, which names no one: the browser
+keeps one cookie for every tab, so such a token is a kept copy. The renewal resolves the login as
+the door does, before asking the provider and again after; a session idle
+past the limit, or whose refresh token the provider refuses (a 400), is
+ended in every business, without a further provider call when idle. A provider that does not answer, or answers any other
+status (a rate limit, a refused project key) or tokens past what the row
+holds, is 503 and changes nothing.
+
+**Which ending.** The page keeps the person's unsaved drafts at the idle end
+alone, so the renewal tells that ending from every other one. A session ended
+at its idle end, by this renewal or by the sweep that each new sign-in's row
+runs, is kept as one (`ops.idle_ended_sessions`, the session id and the time,
+nothing else), and its renewal is refused `AUTH_SESSION_IDLE` 401 then and at
+every renewal after, also once its row is gone. A sign-out, the cookie given
+back, a password reset, a revocation, a second-factor change, a kept copy or a
+kept token that does not open is `AUTH_SESSION_EXPIRED` 401, as before. So is
+a session ended any of those ways and then left past its idle time: an ending
+elsewhere leaves the renewal row, so the idle end keeps no session whose
+provider session already ended, and the renewal answers idle only when no
+ending of the person's (other sessions ended from another device, a password
+reset) covers the token's sign-in. A person-wide ending after the idle end is
+read as that ending. Only the renewal answers `AUTH_SESSION_IDLE`, and only to
+a verified token of that session; the door answers `AUTH_SESSION_EXPIRED` for
+every ending, and the page hands that refusal to its renewal.
+
 Nothing else reaches identity. Not a body field, not a host or forwarded
 header, not an `apikey`, not a query parameter. A request carrying `actorId` or
 `businessId` alongside its token is a request with those fields nowhere to go.
@@ -357,8 +431,9 @@ query or a header, and every answer is `private, no-store`
   with no membership, gets `{ answer: 'business', key }`. A login with a
   verified factor and a password-only token gets `{ answer: 'code' }` and no
   key.
-- `/api/session/factor` takes `{ code }` and nothing else (another field is
-  `COMMAND_BODY_INVALID` 400). It runs `account.factor.verify` in that one
+- `/api/session/factor` takes `{ code }`, and `renewable: true` beside it to
+  keep the session's refresh token for a renewable trade, and nothing else
+  (another field is `COMMAND_BODY_INVALID` 400). It runs `account.factor.verify` in that one
   business and answers `{ accessToken }`, the upgraded token, alone. A wrong
   code is the factor step's own refusal, with no business named.
 - `/api/session/abandon` ends a half-made sign-in. It answers `{ ok: true }`
@@ -1269,6 +1344,23 @@ their camel-case spellings are all derived by the server, and the check is in
 the attempted values. The audit event keeps them only for a `made-up-safe` command. Reads,
 client-data and invitation commands keep the field names alone, as
 `{ keys: [...] }`, since a value sent to it may be a client's own text.
+
+New audit `payload_digest` values use HMAC-SHA256 under a separate audit subkey
+of the server-held delegation keyring. The fingerprint binds the business,
+actor, command and request digest, so an audit reader cannot confirm a guessed
+email or name by hashing a candidate body. Every writer uses this boundary,
+including reads, refusals and background work. The writer accepts only the
+keyring handed over by the composition root; it never reads or creates a key
+file. Without a key, successful and replayed writes fail before audit insertion;
+refused or failed attempts retain a value-free zero digest.
+The standalone access-endings loop has a refusal-only audit path for a login
+held elsewhere. It holds no audit keyring and deliberately stores that zero
+digest while retaining the command, actor, login subject and refusal code.
+
+The operation register keeps its existing replay fingerprint. Audit readers and
+chain verification need no key and accept both old and new rows. Historical
+rows are unchanged. The operation register and historical digests still permit
+dictionary guesses by table or backup readers, tracked in #3073.
 
 A text field value holding a NUL or an unpaired surrogate, and a json field
 value holding either in any string or key, is refused `FIELD_VALUE_INVALID`
@@ -2600,6 +2692,7 @@ exactly the one task it was minted for.
 | ------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `AUTH_NO_AGENT_IDENTITY`        | 401    | the login is not an agent login in this business                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `AUTH_SESSION_EXPIRED`          | 401    | the bearer's signature verifies and its `exp` has passed, or its session is past the 12-hour limit or was ended (C58)                                                                                                                                                                                                                                                                                                                                  |
+| `AUTH_SESSION_IDLE`             | 401    | the renewal of a renewable session that ended at its idle end (8 hours with no input); the door answers `AUTH_SESSION_EXPIRED`                                                                                                                                                                                                                                                                                                                         |
 | `DELEGATION_NOT_LIVE`           | 401    | a presented credential that answers to no live delegation                                                                                                                                                                                                                                                                                                                                                                                              |
 | `DELEGATION_OUT_OF_PURPOSE`     | 403    | a sibling task, a collection or an action the purpose does not carry, or a call over the whole business (`task.create`)                                                                                                                                                                                                                                                                                                                                |
 | `DELEGATION_NARROWED`           | 403    | the purpose reaches the call and the person's live grants no longer cover it, or the delegation was revoked for `authority_lost`                                                                                                                                                                                                                                                                                                                       |
@@ -3450,11 +3543,11 @@ factor of its own and answers `FACTOR_NOT_ENROLLED`. Replacing the app is a
 `remove` with a code from the old one, then a new `enrol`; the web app opens
 the removal when `enrol` answers `FACTOR_ALREADY_ENROLLED` (`WEB.md`).
 
-| Route                    | Body                   | Answer                                                                                             | Refusals                                                                                                                                                                                                      |
-| ------------------------ | ---------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `/account/factor/enrol`  | `{}`                   | `{ factorId, qrCode, secret, uri }`, shown once                                                    | `FRESH_SIGN_IN_REQUIRED` 403 (no password sign-in in the last 60 minutes), `FACTOR_ALREADY_ENROLLED` 409, `VERSION_STALE` 409 (a newer enrolment recorded first), `PROVIDER_ANSWER_INVALID` 502               |
-| `/account/factor/verify` | `{ code }`, six digits | `{ accessToken, refreshToken, expiresIn }` at `aal2`; completing an enrolment adds `otherSessions` | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `FACTOR_ALREADY_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422 (recorded as the failed attempt), `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502 |
-| `/account/factor/remove` | `{ code }`, six digits | `{ removed: true, otherSessions }`                                                                 | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422, `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502                                                                 |
+| Route                    | Body                   | Answer                                                                                                                   | Refusals                                                                                                                                                                                                      |
+| ------------------------ | ---------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/account/factor/enrol`  | `{}`                   | `{ factorId, qrCode, secret, uri }`, shown once                                                                          | `FRESH_SIGN_IN_REQUIRED` 403 (no password sign-in in the last 60 minutes), `FACTOR_ALREADY_ENROLLED` 409, `VERSION_STALE` 409 (a newer enrolment recorded first), `PROVIDER_ANSWER_INVALID` 502               |
+| `/account/factor/verify` | `{ code }`, six digits | `{ accessToken, expiresIn }` at `aal2`, never the provider's refresh token; completing an enrolment adds `otherSessions` | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `FACTOR_ALREADY_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422 (recorded as the failed attempt), `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502 |
+| `/account/factor/remove` | `{ code }`, six digits | `{ removed: true, otherSessions }`                                                                                       | `COMMAND_BODY_INVALID` 400, `FACTOR_NOT_ENROLLED` 409, `SECOND_FACTOR_INVALID` 422, `SECOND_FACTOR_LOCKED` 429, `PROVIDER_ANSWER_INVALID` 502                                                                 |
 
 Five wrong codes in fifteen minutes answer `SECOND_FACTOR_LOCKED` 429 on
 `verify` and `remove` without asking the provider, so a caller holding only the
@@ -3526,7 +3619,8 @@ password with a reset link's one-time token (C40, ORCH77-C40B,
 businesses and the broker; `main()` mounts it only with `PASSWORD_SET=on`
 and `PASSWORD_SET_CREDENTIALS_FILE`, custody holding the provider's service
 key for the issuer alone, its admin route under the issuer's own path; the
-hosted function refuses the switch, as it never holds that key). No provider
+hosted function uses the [auth-admin Edge Function](AUTH-ADMIN.md), which holds
+the key and consumes the API's one-use dispatch receipt). No provider
 session is read, trusted, opened or answered: the token is the authority, and
 no cookie or bearer is read or set. A token is 32 random bytes, base64url,
 kept only as its SHA-256 in `password_reset_tokens` (20261005144947), for one
@@ -4076,7 +4170,9 @@ client tag for a task.
 
 - `record.create` with `{ operationId, type: 'client_tag', clientRecordId,
 fields: { name } }` adds the business's tag of that name to the client,
-  making it first when the business has none of that name in any letter case.
+  making it first when the business has none of that name in any letter case
+  only for a person holding business-wide `record:write`. A client-scoped person
+  or agent may select an existing name; a new name is `SCOPE_NOT_GRANTED`.
   It is asked at the client, as a contact is, and an agent's under its
   delegation. The name is 1 to 40 characters, trimmed, on one line; anything
   else is `FIELD_VALUE_INVALID` naming `fields`. It answers `{ recordId,
@@ -4099,12 +4195,22 @@ delegation or standing credential) make no tag. Each change is audited
 against the client. `record.get` of a client answers `tags`, `{ recordId,
 name }` by name.
 
-`client_tag.list` takes `{}` and answers `{ tags }`, the business's client
-tags as `{ recordId, name }` by name: the list a client's tag box offers as a
+`client_tag.list` takes `{}` and answers `{ tags, canManage }`, the business's client
+tags as `{ recordId, name, revision }` by name: the list a client's tag box offers as a
 teammate types, this business's alone. It is read as `service.list` is: a team
 member whose grants can reach a client reads it; a caller holding none is
 refused `SCOPE_NOT_GRANTED`, a client login `NOT_FOUND`, and an agent never
 reads it.
+
+`canManage` is true only for a person with business-wide `record:write`.
+`client_tag.rename` takes `{ operationId, tagRecordId, name, expectedRevision }`;
+`client_tag.delete` takes `{ operationId, tagRecordId, expectedRevision }`.
+Both require that authority. Rename keeps assignments and rejects another live
+tag's name in any letter case. Delete removes all assignments and soft-deletes
+the tag. Both compare the list's revision (`VERSION_STALE` on a mismatch) and
+return `{ tagRecordId, oldRevision, newRevision, clientRecordIds }` as detail.
+The tag and affected clients receive audit events without the name. A link
+waiting behind deletion rechecks that the tag is live before it can be added.
 
 ### A client's Xero contact (#2643)
 
@@ -4575,7 +4681,8 @@ mapped after the stamp. The wait for that lock is bounded
 cannot take it in time is left unstamped and owed for the next pass, and
 counted as a fault, so `--once` exits 1. Under the lock the ending's stamps are read again with its row locked,
 so a step another retry stamped while this one waited is never asked again. The calls carry the
-admin key, `SUPABASE_SERVICE_KEY` (hosted, the project's service key; with none
+admin key, `SUPABASE_SERVICE_KEY` (loopback tests only; hosted jobs use the
+[auth-admin Edge Function](AUTH-ADMIN.md); with none
 set on a local stack, a five-minute `service_role` bearer signed with the local
 auth key, minted per call); with neither, nothing is sent and both steps stay
 owed. Sign-in never reads the key (`apps/api/server.ts`, `providerAdminKey`,
@@ -4594,7 +4701,7 @@ still owed, one another retry holds included. `pnpm endings --once` runs one
 pass and exits 1 if it could not finish or a step ended on a fault, so
 a scheduler sees the backlog. It refuses to start without `DATABASE_URL`,
 `DATABASE_ADMIN_URL`, `GOTRUE_URL` (https or loopback) and
-`SUPABASE_SERVICE_KEY`, and refuses a database setting postgres.js would not
+`AUTH_ADMIN_SECRET` for the hosted Edge Function, and refuses a database setting postgres.js would not
 read as written (a host list, or a raw comma or second `@` before the host),
 naming the setting and never its value. Each owed ending is claimed for 30
 seconds just before its own calls, so two retries never call the provider at
@@ -4680,6 +4787,12 @@ not read the classes. C62's retention table and the privacy-request workflows
 read the same rows through the records package (`readDataClasses`).
 
 ## Agent credentials (API-2)
+
+An API-2 bearer receives `CLIENT_MODEL_USE_OFF` (403) for `client.list`,
+`record.get`, `docs.tree` and `docs.page`. Each returns the same empty `names`
+and explanation that the credential has no trusted model provider. No client
+or page is looked up, even when its AI permission is on. Other credential
+operations and task-delegated reads keep their existing behaviour.
 
 Two tracked actions on the person prefix only, each under `credential:write`
 and never an agent's (an agent is refused `DELEGATION_EXCLUDES_OPERATION`):

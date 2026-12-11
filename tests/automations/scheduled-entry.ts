@@ -7,6 +7,7 @@
 // adopted one-minute activation in the first business, due every minute.
 
 import { insertActivation } from '../../packages/core-records/src/index.ts';
+import { randomBytes } from 'node:crypto';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { firingOf } from './firing.ts';
 import type { AutomationWorld } from './world.ts';
@@ -22,6 +23,8 @@ export function entrySettings(w: AutomationWorld, keys: string): Record<string, 
     DATABASE_URL: w.db.appUrl,
     DATABASE_LOOKUP_URL: lookup.toString(),
     AUTOMATION_BUSINESS_KEYS: keys,
+    DELEGATION_CREDENTIAL_KEY_ID: 'scheduled-test',
+    DELEGATION_CREDENTIAL_KEYS: `scheduled-test:${randomBytes(32).toString('base64url')}`,
   };
 }
 

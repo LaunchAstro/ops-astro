@@ -18,6 +18,7 @@ import { world } from './sign-in-world.ts';
 
 export const STOPS = {
   S1: 'at the entry to the first lookup transaction',
+  L1: "after the first lookup returned, before the admission's transaction",
   S2: 'inside the admission, after its standing read and before its key read',
   S3: "at the entry to the act's before transaction",
   S4: 'at the entry to the record transaction, after the provider answered',
@@ -30,6 +31,7 @@ export type Stop = keyof typeof STOPS;
 /** The event each stop comes straight after, on the stable path. */
 export const ANCHORS: Readonly<Record<Stop, string>> = {
   S1: 'lookup 1 entered',
+  L1: 'lookup 1 returned',
   S2: 'business 1 entered',
   S3: 'business 2 entered',
   S4: 'business 3 entered',

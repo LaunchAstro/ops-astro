@@ -161,6 +161,13 @@ including helpers holding output pipes after Git exits. The push is refused.
 The history and literal phases print commit and blob counts every 100 items
 and at completion, so a large scan shows progress without disclosing content.
 
+Cancelling the Python sweep with SIGTERM exits 143 and stops its current Git
+process group, including helpers. Ctrl-C and read timeouts also clean up that
+group. Cancellation never reports that scan as clean, so the hook refuses the
+push without recording a receipt. SIGKILL cannot be caught: killing the sweep
+with SIGKILL can leave its separate Git group running. A stronger guarantee
+would need an owner or supervisor outside the killed sweep process.
+
 A bare SHA in the hook's `scanning what this push would publish` line means
 the full reachable history. A `BASE..HEAD` range means a matching local scan
 receipt covers the earlier history. A different PATH or scanner version

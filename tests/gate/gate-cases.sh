@@ -492,6 +492,12 @@ else
   fail "blocked Git reads stop the sweep without passing unscanned history" "synthetic timeout controls failed"
 fi
 
+if python3 "$REPO_ROOT/tests/gate/sweep-signal-cases.py" "$GATE_DIR"; then
+  pass "cancelling the sweep stops only its owned Git process group"
+else
+  fail "cancelling the sweep stops only its owned Git process group" "synthetic cancellation controls failed"
+fi
+
 echo
 echo "gate cases: $PASSED passed, $FAILED failed"
 [ "$FAILED" -eq 0 ]

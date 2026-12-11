@@ -93,4 +93,11 @@ export const PAGE_ROUTES = {
     surface: 'none',
     authenticated: true,
   },
+  'portal:website': {
+    namespace: 'portal',
+    path: '/portal/:client/website/',
+    title: 'Your website',
+    surface: 'none',
+    authenticated: true,
+  },
 } as const;

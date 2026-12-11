@@ -14,7 +14,6 @@
 // nothing records an outcome.
 
 import { randomUUID } from 'node:crypto';
-import { setTimeout as delay } from 'node:timers/promises';
 import { expect, it as vitestIt } from 'vitest';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import { cutProxy, liveWork, scalar, type Work } from '../runtime/schedules-harness.ts';
@@ -95,13 +94,18 @@ it('a budget stop whose reply is lost after commit records its outcome once', as
   const proxy = await cutProxy(s.db.appUrl, 'after-commit');
   const cut = connect(proxy.url, { source: 'sol1623 lost reply' });
   try {
-    await modelCall(work, door(cut), body).catch(() => null);
+    // Hono logs this deliberate cut and turns it into a handled HTTP500.
+    // It must not escape as an unhandled rejection or a different response.
+    const interrupted = await modelCall(work, door(cut), body);
+    expect(interrupted.status, 'setup: the lost commit reply reaches the error boundary').toBe(500);
     expect(proxy.cut(), 'setup: the reserve reply was lost').toBe(true);
   } finally {
-    // A pool whose one connection was cut may never finish ending; it is let
-    // go of after a second rather than awaited for ever.
-    await Promise.race([cut.close().catch(() => null), delay(1_000)]);
-    await proxy.close();
+    // Let the driver's pending work finish before removing its transport.
+    try {
+      await cut.close();
+    } finally {
+      await proxy.close();
+    }
   }
   expect(await asksOf(work), 'setup: the stop committed before its reply was lost').toBe(1);
 

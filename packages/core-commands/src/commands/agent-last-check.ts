@@ -8,6 +8,7 @@ import {
   type TenantQuery,
 } from '../../../core-records/src/index.ts';
 import type { AgentCall } from './agent-call.ts';
+import { holdsWork } from '../../../core-custody/src/index.ts';
 import { leaseHeldAt, leaseReason, lockedInstant } from '../../../core-runtime/src/index.ts';
 import { isRefused, type HandlerOutcome, type JudgedLast } from './outcome.ts';
 import { refuseCommand, type CommandRefusal } from './refusal.ts';
@@ -94,7 +95,10 @@ async function servingLease(
   if (typeof leaseId !== 'string' || typeof fence !== 'number') {
     return refuseCommand('LEASE_NOT_OWNED', [], [leaseReason('not_owned'), LEASE_FIX]);
   }
-  const caller = { claimant: 'agent' as const, actorId: call.session.actorId, delegationId };
+  const caller = await leaseCaller(tx, call, delegationId, leaseId);
+  if (caller === undefined) {
+    return refuseCommand('LEASE_NOT_OWNED', [], [leaseReason('not_owned'), LEASE_FIX]);
+  }
   const at = await lockedInstant(tx);
   if (call.request.command === 'task.handback') {
     const [lease] = await tx.query<{ readonly expired: boolean }>(
@@ -121,4 +125,39 @@ async function servingLease(
     call.request.command !== 'task.observe',
   );
   return owned === undefined || owned.ok ? undefined : owned.refusal;
+}
+
+/** Model spend admits a live helper; every other lease command needs the holder itself. */
+async function leaseCaller(
+  tx: TenantQuery,
+  call: AgentCall,
+  delegationId: string,
+  leaseId: string,
+): Promise<
+  | { readonly claimant: 'agent'; readonly actorId: string; readonly delegationId: string }
+  | undefined
+> {
+  const caller = { claimant: 'agent' as const, actorId: call.session.actorId, delegationId };
+  if (call.request.command !== 'model.call') return caller;
+  const [lease] = await tx.query<{ holder_actor_id: string; delegation_id: string | null }>(
+    `select holder_actor_id, delegation_id from public.leases
+      where business_id = $1 and id = $2`,
+    [tx.businessId, leaseId],
+  );
+  if (
+    lease === undefined ||
+    lease.delegation_id === null ||
+    !(await holdsWork(
+      tx,
+      {
+        actorId: caller.actorId,
+        delegationId,
+        attendedByPersonId: null,
+      },
+      lease,
+    ))
+  )
+    return undefined;
+  // Once the broker proves this caller may spend, keep the existing fence and live-lease checks.
+  return { claimant: 'agent', actorId: lease.holder_actor_id, delegationId: lease.delegation_id };
 }

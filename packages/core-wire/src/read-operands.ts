@@ -51,7 +51,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   'conversation.list': NONE,
   'conversation.allowance': { conversationId: 'id?|null' },
   'conversation.models': { conversationId: 'id?|null' },
-  'task.read': { ...RECORD, ...PAGING, historyEventId: 'id?' },
+  'task.read': { ...RECORD, ...PAGING, historyEventId: 'id?', plain: 'flag?' },
   // `mode: 'aggregate'` stands in place of `board`, never beside it: two forms.
   'task.board': {
     oneOf: [
@@ -95,6 +95,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   'access.read': NONE,
   'invitation.list': NONE,
   'client.list': NONE,
+  'client.board': NONE,
   'record.get': { recordId: 'id' },
   'questionnaire.get': {
     clientId: 'id',

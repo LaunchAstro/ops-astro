@@ -10,7 +10,6 @@
 
 import { Fragment, type ReactElement, type ReactNode } from 'react';
 import { Gallery } from '@launchastro/ui';
-import { clientNamedIn } from './client-address.ts';
 import { type AuthenticatedRouteId, type ParamsOf, type RouteMatch } from './routes.ts';
 import type { PanelId } from './panels.ts';
 export { drawOpenScreen, type OpenContext } from './open-screens.tsx';
@@ -18,10 +17,11 @@ import { tabRollupFloor } from './data/rollup-floor.ts';
 import type { OperationsClient } from './operations/client.ts';
 import { BrandVoiceScreen } from './screens/brand-voice/BrandVoice.tsx';
 import { RoadmapResultsScreen } from './screens/brand-voice/RoadmapResults.tsx';
+import { WebsiteScreen } from './screens/website-onboarding/WebsiteScreen.tsx';
 import { ConnectionsScreen } from './screens/Connections.tsx';
 import { ConversationScreen } from './screens/Conversation.tsx';
 import { AccessScreen } from './screens/Access.tsx';
-import { ClientsScreen } from './screens/Clients.tsx';
+import { ClientsRoute } from './screens/clients/ClientsRoute.tsx';
 import { InboxScreen } from './screens/Inbox.tsx';
 import { MapsScreen } from './screens/Maps.tsx';
 import { DocsScreen } from './screens/Docs.tsx';
@@ -34,6 +34,7 @@ import { Projects } from './screens/Projects.tsx';
 import { SettingsGeneralScreen } from './screens/SettingsGeneral.tsx';
 import { AuthenticatorSetup } from './screens/settings/authenticator.tsx';
 import { OwnSessions } from './screens/settings/sessions.tsx';
+import type { LayoutStore } from './shell/layout-store.ts';
 import { TaskDetailScreen } from './screens/TaskDetail.tsx';
 import { TaskUnnamed } from './screens/task/Absent.tsx';
 import { TodosScreen } from './screens/todos/Todos.tsx';
@@ -42,6 +43,7 @@ import { TelemetryScreen } from './screens/Telemetry.tsx';
 import type { ConversationTab, PanelDoor } from './screens/task/Perspectives.tsx';
 import type { TaskPanelHost } from './screens/task/panel-host.ts';
 import type { PageContext } from './screens/task/task-prefill.ts';
+import type { SplitPageOptions } from './screens/task/SplitTaskPage.tsx';
 
 export type { TaskPanelHost };
 
@@ -54,6 +56,8 @@ export interface ScreenContext<Id extends AuthenticatedRouteId = AuthenticatedRo
   /** Why the board was reached instead of the address that was held. */
   readonly notice: ReactNode;
   readonly storage: Storage | null;
+  readonly layoutStore?: LayoutStore;
+  readonly dockHistory?: SplitPageOptions['dockHistory'];
   /** Absent where no panel can open, and then a door cannot be pressed. */
   readonly taskPanel?: TaskPanelHost;
   readonly fileTask?: ((page: PageContext) => void) | null;
@@ -147,13 +151,7 @@ export const SCREENS: {
       {...(context.taskPanel === undefined ? {} : { taskPanel: context.taskPanel })}
     />
   ),
-  'agency:clients': (context) => (
-    <ClientsScreen
-      client={context.client}
-      grantKey={context.grantKey}
-      at={clientNamedIn(context.address)}
-    />
-  ),
+  'agency:clients': (context) => <ClientsRoute {...context} />,
   'agency:team': (context) => (
     <TeamScreen
       client={context.client}
@@ -201,6 +199,9 @@ export const SCREENS: {
       client={context.client}
       grantKey={context.grantKey}
       taskKey={context.params.key}
+      layoutStore={context.layoutStore}
+      dockHistory={context.dockHistory}
+      onNewTask={context.fileTask ?? undefined}
       {...(context.taskPanel === undefined
         ? {}
         : {
@@ -252,6 +253,14 @@ export const SCREENS: {
       client={context.client}
       grantKey={context.grantKey}
       clientId={context.params.client}
+    />
+  ),
+  'portal:website': (context) => (
+    <WebsiteScreen
+      client={context.client}
+      grantKey={context.grantKey}
+      clientId={context.params.client}
+      storage={context.storage}
     />
   ),
 };

@@ -73,6 +73,7 @@ import {
 } from './internal-task-mentions.tsx';
 
 export interface CommentsProps {
+  readonly focusComment?: { readonly id: string; readonly visit: number } | null | undefined;
   /** Optional authority identity for hosts that reuse a client across grants. */
   readonly grantKey?: string;
   readonly client: OperationsClient;
@@ -172,6 +173,7 @@ function OwnedComments(props: CommentsProps): ReactElement {
   const hostDraft = props.draft ?? EMPTY;
   const draft = useCommentDraft(props, held);
   const { body, tab, pending } = draft.current;
+  const { section, navigation, setNavigation } = useCommentNavigation(props);
   const { audience, kind, parentId } = draft.intent;
   // `closed` is set when the server has said this reader may not comment. It
   // disables the control rather than merely reporting, so the same refusal is
@@ -182,13 +184,14 @@ function OwnedComments(props: CommentsProps): ReactElement {
   const closed = (hold.failure?.kind === 'closed' && !hold.uncertain) || props.refusal !== null;
   // On All nobody has said who may read a post, so there is nothing to post,
   // unless it is a reply, which goes where its message is.
-  const picking = pending === null && tab === 'all' && parentId === null;
+  const picking = navigation !== null || (pending === null && tab === 'all' && parentId === null);
   const locked = busy || closed || picking;
   const cleanup = !hold.kept && pending === null;
   // Let go, but its stored copy is still there: the one control clears that copy.
   const letGo = cleanup && hold.answered === 'abandoned';
   const cannotPost = busy || (!cleanup && (locked || draft.needsPeople));
   const rows = useRowActions(props, (commentId) => {
+    setNavigation(null);
     draft.put({ replyTo: commentId });
   });
   const because = hold.failure?.because ?? props.refusal;
@@ -217,15 +220,18 @@ function OwnedComments(props: CommentsProps): ReactElement {
   };
 
   return (
-    <section className="sb__sect" data-comments="section">
-      {props.scope === 'panel' ? null : <CommentsHead count={props.comments.length} />}
+    <section ref={section} className="sb__sect" data-comments="section">
+      {props.scope === undefined ? <CommentsHead count={props.comments.length} /> : null}
 
       <Conversation
         name={scoped('conversation')}
         comments={props.comments}
-        tab={tab}
+        tab={navigation === null ? tab : 'all'}
         actions={rows.actions}
-        onTab={draft.onTab}
+        onTab={(next) => {
+          setNavigation(null);
+          draft.onTab(next);
+        }}
       />
       <RowRefusal because={rows.because} />
 
@@ -294,11 +300,33 @@ function OwnedComments(props: CommentsProps): ReactElement {
         <PostButton busy={busy} letGo={letGo} cleanup={cleanup} disabled={cannotPost} />
         {closed ? <ClosedNote because={because} /> : null}
       </form>
-      {props.scope === 'panel' ? null : (
+      {props.scope === undefined ? (
         <PanelDoorButton door="reply" tab={tab} onOpenPanel={props.onOpenPanel} />
-      )}
+      ) : null}
     </section>
   );
+}
+
+/** Jumping to activity keeps the composer draft and audience in place. */
+function useCommentNavigation(props: CommentsProps) {
+  const section = useRef<HTMLElement>(null);
+  const [navigation, setNavigation] = useState<NonNullable<CommentsProps['focusComment']> | null>(
+    null,
+  );
+  useEffect(() => {
+    const next = props.focusComment ?? null;
+    if (next !== null) setNavigation(next);
+  }, [props.focusComment]);
+  useEffect(() => {
+    if (navigation === null) return;
+    const target = [
+      ...(section.current?.querySelectorAll<HTMLElement>('[data-comment-id]') ?? []),
+    ].find((row) => row.dataset['commentId'] === navigation.id);
+    target?.setAttribute('tabindex', '-1');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+  }, [navigation, props.comments]);
+  return { section, navigation, setNavigation };
 }
 
 /**

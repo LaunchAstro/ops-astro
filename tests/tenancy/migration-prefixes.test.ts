@@ -19,7 +19,6 @@ import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database
 import {
   APPLICATION_ROLE,
   createEmptyDatabase,
-  databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
 import {
@@ -35,8 +34,10 @@ import {
   type PrefixProof,
 } from '../support/prefix-harness.ts';
 import { readMigrations } from '../../packages/core-records/src/tenancy/migrate.ts';
+import { migrationTestServer } from '../support/migration-test-server.ts';
 
-const serverUrl = databaseUrlFromEnvironment();
+const serverUrl = migrationTestServer();
+const databaseOptions = serverUrl === undefined ? {} : { serverUrl };
 
 if (serverUrl === undefined) {
   console.warn(
@@ -51,7 +52,7 @@ describe.skipIf(serverUrl === undefined)('M01/M02: every migration prefix', () =
   let proofs: readonly PrefixProof[];
 
   beforeAll(async () => {
-    db = await createEmptyDatabase({ part: 'p' });
+    db = await createEmptyDatabase({ ...databaseOptions, part: 'p' });
     proofs = await proveEachPrefix(db, onDisk);
   }, 180_000);
 
@@ -246,7 +247,7 @@ describe.skipIf(serverUrl === undefined)('M02: a permissive intermediate prefix'
   );
 
   beforeAll(async () => {
-    db = await createEmptyDatabase({ part: 'q' });
+    db = await createEmptyDatabase({ ...databaseOptions, part: 'q' });
     const spliced = spliceAfter(
       spliceAfter(onDisk, onDisk[1]?.version ?? '', [opened]),
       onDisk[reachCheck - 1]?.version ?? '',
