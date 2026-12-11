@@ -24,6 +24,10 @@ describe('a submitted handoff snapshot', () => {
   it('returns the latest submitted snapshot unchanged', () => {
     expect(submittedSnapshot(state)).toEqual(submitted);
   });
+  it('returns only the declared submission fields even when stored metadata has more fields', () => {
+    const copied = { ...submitted, copiedFrom: 'copy-source', copiedAt: 'copy-time' };
+    expect(submittedSnapshot({ ...state, submissions: [copied] })).toEqual(submitted);
+  });
   it('refuses an unsubmitted questionnaire by name', () => {
     expect(submittedSnapshot({ ...state, submissions: [] })).toMatchObject({
       code: 'VOICE_NOT_SUBMITTED',

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": false,
+  "why": "Exercises real custody media commands and the bounded business chain lock."
+}

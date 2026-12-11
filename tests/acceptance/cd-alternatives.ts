@@ -132,6 +132,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'access.reset_factor': ['holderId', 'control'],
   // C60: a client's privacy settings, by its client.
   'client.set_privacy': ['clientId', 'control'],
+  'client.set_ai_permission': ['clientId', 'control'],
+  'client.ai_permission': ['clientId', 'control'],
   // #2316: a client's site and pages, by its client.
   'client.bind_site': ['clientId', 'control'],
   // #2209: a client archived or brought back, by its client.
@@ -184,6 +186,9 @@ const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string,
     'reference.upload_parts': ['referenceId', '../records/client-references'],
     'reference.upload_complete': ['referenceId', '../records/client-references'],
     'reference.annotate': ['referenceId', '../records/client-references'],
+    'reference.list': ['clientId', '../records/client-references-read'],
+    'reference.sign_read': ['referenceId', '../records/client-references-read'],
+    'reference.remove': ['referenceId', '../records/client-references-read'],
     'chat.send_direct': ['teammateId', 'c71-d'],
     'chat.messages': ['conversationId', 'c71-d'],
     'chat.mark_read': ['conversationId', 'c71-d'],

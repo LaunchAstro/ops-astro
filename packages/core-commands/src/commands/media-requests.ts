@@ -6,6 +6,7 @@
 import type { Envelope } from './request-envelope.ts';
 
 export type MediaRequest =
+  | ({ readonly command: 'media.store_read_back'; readonly hint: unknown } & Envelope)
   | ({
       readonly command: 'media.upload_start';
       readonly taskId: unknown;

@@ -665,6 +665,9 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       clientId,
       ...REFERENCE_UPLOAD,
     }));
+    byAda('reference.list', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('reference.sign_read', 'referenceId', reference, (referenceId) => ({ referenceId }));
+    byAda('reference.remove', 'referenceId', reference, (referenceId) => ({ referenceId }));
     byAda('reference.upload_parts', 'referenceId', reference, (referenceId) => ({ referenceId }));
     byAda('reference.upload_complete', 'referenceId', reference, (referenceId) => ({
       referenceId,
@@ -680,6 +683,11 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       version: 'voice-2026-10-22-v5',
       questionCode: 'q_9b3091711feb',
       value: { main: 'A timed answer', followup: '', note: '' },
+    }));
+    byAda('client.ai_permission', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('client.set_ai_permission', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      enabled: false,
     }));
     byAda('questionnaire.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('questionnaire.handoff', 'clientId', f.clientId, (clientId) => ({ clientId }));
@@ -899,10 +907,10 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('covers all 176 identifier-bearing operations', () => {
+  it('covers all 181 identifier-bearing operations', () => {
     const names = table.map((cell) => cell.op);
-    expect(new Set(names).size, 'distinct operations').toBe(176);
-    expect(names).toHaveLength(176);
+    expect(new Set(names).size, 'distinct operations').toBe(181);
+    expect(names).toHaveLength(181);
     expect(names.toSorted(), 'every identifier-bearing declaration').toStrictEqual(bearing);
   });
 

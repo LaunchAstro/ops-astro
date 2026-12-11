@@ -398,6 +398,13 @@ vi.mock('../../packages/core-commands/src/commands/onboarding.ts', async (origin
   startOnboarding: recorder('startOnboarding'),
   recordStepResult: recorder('recordStepResult'),
 }));
+vi.mock(
+  '../../packages/core-commands/src/commands/client-ai-permission-write.ts',
+  async (original) => ({
+    ...(await original<object>()),
+    setClientAiPermission: recorder('setClientAiPermission'),
+  }),
+);
 vi.mock('../../packages/core-commands/src/commands/client-privacy-write.ts', async (original) => ({
   ...(await original<object>()),
   setClientPrivacy: recorder('setClientPrivacy'),
@@ -426,6 +433,10 @@ vi.mock('../../packages/core-commands/src/commands/service-handlers.ts', async (
 vi.mock('../../packages/core-commands/src/commands/record-external-id.ts', async (original) => ({
   ...(await original<object>()),
   setRecordExternalId: recorder('setRecordExternalId'),
+}));
+vi.mock('../../packages/core-commands/src/commands/reference-remove.ts', async (original) => ({
+  ...(await original<object>()),
+  removeClientReference: recorder('removeClientReference'),
 }));
 vi.mock('../../packages/core-commands/src/commands/reference-upload.ts', async (original) => ({
   ...(await original<object>()),
@@ -536,6 +547,9 @@ vi.mock('../../packages/core-commands/src/commands/media-commands.ts', async (or
   completeUpload: recorder('completeUpload'),
   abandonUpload: recorder('abandonUpload'),
 }));
+vi.mock('../../packages/core-commands/src/commands/media-store-readback.ts', () => ({
+  storeReadBack: recorder('storeReadBack'),
+}));
 vi.mock('../../packages/core-commands/src/commands/review-decide.ts', async (original) => ({
   ...(await original<object>()),
   decideReview: recorder('decideReview'),
@@ -639,6 +653,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'reference.upload_parts': ['referenceId'],
   'reference.upload_complete': ['referenceId'],
   'reference.annotate': ['referenceId'],
+  'reference.remove': ['referenceId'],
   'activation.change': ['activationId', 'versionId'],
   'definition.release': ['definitionId'],
   'activation.adopt': ['activationId', 'versionId'],
@@ -658,6 +673,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'record.create': ['clientRecordId'],
   'onboarding.start': ['clientId'],
   'onboarding.step_result': ['recordId'],
+  'client.set_ai_permission': ['clientId'],
   'client.set_privacy': ['clientId'],
   'client.bind_site': ['clientId'],
   'client.archive': ['clientId'],
@@ -714,6 +730,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'review.propose_change': ['commentId'],
   'review.record_astra_review': ['reviewId'],
   'map.chart': [],
+  'media.store_read_back': [],
   'media.upload_abandon': ['assetId'],
   'media.upload_complete': ['assetId'],
   'media.upload_parts': ['assetId'],
@@ -814,10 +831,12 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'chat.send_direct',
   'chat.send_group',
   'chat.start_group',
+  'client.ai_permission',
   'client.archive',
   'client.bind_site',
   'client.create',
   'client.list',
+  'client.set_ai_permission',
   'client.set_privacy',
   'client.unarchive',
   'client_login.get',
@@ -882,6 +901,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'map.frontier',
   'map.list',
   'map.view',
+  'media.store_read_back',
   'media.upload_abandon',
   'media.upload_complete',
   'media.upload_parts',
@@ -916,6 +936,9 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'record.unlink',
   'record.update',
   'reference.annotate',
+  'reference.list',
+  'reference.remove',
+  'reference.sign_read',
   'reference.upload_complete',
   'reference.upload_parts',
   'reference.upload_start',
@@ -1015,6 +1038,7 @@ const PINNED_AGENT_SURFACE = [
   'record.set_main_contact',
   'record.unlink',
   'record.update',
+  'reference.list',
   'review.capture',
   'review.capture_claim',
   'review.capture_land',
@@ -1056,6 +1080,7 @@ const PINNED_BEFORE_PICKUP = ['task.pickup', 'task.queue', 'task.take_launch'];
 
 /** One request per write, each operand a distinct value so a dropped or swapped one shows. */
 const REQUESTS: readonly CommandRequest[] = [
+  { command: 'reference.remove', operationId: 'op', referenceId: 'ref' },
   {
     command: 'reference.upload_start',
     operationId: 'op',
@@ -1269,6 +1294,12 @@ const REQUESTS: readonly CommandRequest[] = [
     referenceCount: 0,
   },
   {
+    command: 'client.set_ai_permission',
+    operationId: 'op',
+    clientId: 'client',
+    enabled: false,
+  },
+  {
     command: 'client.set_privacy',
     operationId: 'op',
     clientId: 'client',
@@ -1427,6 +1458,7 @@ const REQUESTS: readonly CommandRequest[] = [
     codec: 'avc1',
     digest: 'd',
   },
+  { command: 'media.store_read_back', operationId: 'op', hint: 'oc' },
   { command: 'media.upload_parts', operationId: 'op', assetId: 'a', want: 1 },
   { command: 'media.upload_complete', operationId: 'op', assetId: 'a' },
   { command: 'media.upload_abandon', operationId: 'op', assetId: 'a' },
@@ -1531,6 +1563,7 @@ const REQUESTS: readonly CommandRequest[] = [
 
 /** Where each request went: `[handler, ...what it was handed after tx and context]`. */
 const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
+  'reference.remove': ['removeClientReference', 'request'],
   'reference.upload_start': ['startReference', 'request'],
   'reference.upload_parts': ['referenceParts', 'request'],
   'reference.upload_complete': ['completeReference', 'request'],
@@ -1630,6 +1663,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'record.create': ['createRecord', 'request'],
   'onboarding.start': ['startOnboarding', 'request'],
   'onboarding.step_result': ['recordStepResult', 'request'],
+  'client.set_ai_permission': ['setClientAiPermission', 'request'],
   'client.set_privacy': ['setClientPrivacy', 'request'],
   'client.bind_site': ['bindClientSite', 'request'],
   'client.archive': ['setClientArchived', 'request'],
@@ -1679,6 +1713,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'review.capture_land': ['landCaptureAsPerson', 'request'],
   'review.carry_pins': ['carryPinsAsPerson', 'request'],
   'review.pin_comment': ['pinComment', 'request'],
+  'media.store_read_back': ['storeReadBack', 'request'],
   'media.upload_start': ['startUpload', 'request'],
   'media.upload_parts': ['uploadParts', 'request'],
   'media.upload_complete': ['completeUpload', 'request'],

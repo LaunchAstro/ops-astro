@@ -3916,6 +3916,17 @@ handlesHealth, noAgentEdits }`, and never the written requests.
 C78): `CLIENT_NO_AGENT_EDITS` while "no agent edits" is on, else
 `checkClientModelUse`'s answer for the run's provider.
 
+### A client's AI permission
+
+`client.ai_permission { clientId }` returns the choice and request history to
+that client's bound live login, or to a teammate whose live grants reach the
+client. Agents cannot read it. A client outside that reach, a foreign client
+and a fabricated identifier all return `NOT_FOUND` 404 without permission
+or request data. The same refusal applies to a teammate holding no grants.
+An identity outside the business is still refused at business admission with
+`AUTH_NO_MEMBERSHIP`. The read holds access authority through its response,
+so login revocation waits for an already admitted read.
+
 ### A client's site and pages (#2316)
 
 `client.bind_site` takes `{ operationId, clientId, repository, defaultBranch,
@@ -5187,9 +5198,44 @@ method: "PUT", expiresAt }] }`. Explicit resume uses a new operation ID. A trans
 
 Brand voice submission refuses `REFERENCES_PENDING` while any reference on that
 client is pending. It names a pending ID only when the submitter uploaded it.
-List, signed read (`reference.sign_read`) and remove remain #2736's typed read/removal
-seam. There is no fingerprint dependency on #2739. Storage activation remains the
+List, signed read (`reference.sign_read`) and remove are described below. There is no fingerprint dependency on #2739. Storage activation remains the
 operator's #2045 step; these commands do not provision a bucket or scanner.
+
+### Reference lists and removal
+
+`reference.list { clientId }` returns `{ ok: true, clientId, references }` under
+`questionnaire:read` at that client. Each reference has its identifier, filename,
+type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
+its pending uploads; teammates see ready files. An outside login sees only its
+own uploads. `record.get` includes `referenceCount` for the same readable files,
+or zero when the caller does not hold questionnaire read authority.
+
+`reference.sign_read { referenceId }` returns `{ ok: true, referenceId, url,
+method: "GET", expiresAt }` for a ready, scanned reference. The link is an
+attachment download valid for 60 seconds and scoped to that stored object.
+Pending files return `REFERENCE_NOT_READY`. Storage which cannot provide a
+signed attachment refuses the read. URLs are response-only.
+
+`reference.remove { operationId, referenceId }` returns the usual write envelope
+with detail `{ referenceId, clientId, removed: true }`. An outside login may remove its own
+upload under `questionnaire:write`; a teammate needs `questionnaire:manage`.
+Removal waits for note saves and signing reads, removes the stored object, then
+deletes the row. An unfinished multipart upload is aborted first. A storage
+failure returns `STORE_REFUSED` and keeps the row for retry. Archived clients
+cannot have references removed.
+
+A delegated agent can list files and notes only while the client allows its trusted
+server-bound provider. The reader holds that permission until its transaction ends;
+withdrawal waits for an in-flight read, and a later read or replay is refused.
+A missing provider binding fails closed pending #2954. A request cannot choose
+its own provider. Agent downloads remain refused pending the policy in #3006.
+These operations do not enable production storage or scanning.
+
+## Media storage read-back
+
+The operator command `media.store_read_back` records the configured bucket's
+location and lifecycle under `settings:manage`. Read-back can run while
+uploads stay off. See [Media storage read-back](MEDIA-STORE.md).
 
 ### Operator questionnaire handoff
 
@@ -5208,14 +5254,14 @@ answers fall below readiness, and `VOICE_ANSWERS_CHANGED` when the release or
 answers differ from the latest snapshot. Foreign and out-of-scope clients
 are indistinguishable from missing clients.
 
-Once the References reader is connected, the answer is `{ ok: true, handoff:
+The answer is `{ ok: true, handoff:
 { clientId, form, submission, references } }`. `submission` carries its id,
 version, author, submission time and answers. The typed reference manifest
 carries ready files, their notes and digests, and a short-lived attachment
-download per file. The reader is not connected yet (#2736): a valid submitted
-questionnaire currently refuses `REFERENCE_READ_UNAVAILABLE` 501 and returns
-no snapshot or manifest. It never substitutes an empty manifest. The source
-fingerprint is deferred with #2739.
+download per file. Each file must belong to the requested client. A failed
+reference read or signature withholds the whole handoff; an empty manifest
+means that the client has no ready references. Submission fields are explicit,
+without internal copy metadata. The source fingerprint is deferred with #2739.
 
 The existing CLI sends this same read:
 

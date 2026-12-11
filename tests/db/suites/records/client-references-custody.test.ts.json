@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Proves reference completion verifies actual custody-stored bytes even when the store returns no verified digest."
+}

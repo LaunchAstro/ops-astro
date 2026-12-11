@@ -139,10 +139,10 @@ it('upload ids, part numbers, lives, part lists and ranges out of bounds are ref
 });
 
 it('a range whose last byte is the largest safe offset is read as asked', async () => {
-  const from = Number.MAX_SAFE_INTEGER - 1024 * 1024;
+  const from = Number.MAX_SAFE_INTEGER;
   const margin = rangeMargin({ scheme: 'sigv4', value: world.secret });
   // The store's object ends at the asked byte, so its answer stops there.
-  world.answerNext((seen) => seen.headers['range'] === `bytes=${from - margin}-${from + margin}`, {
+  world.answerNext((seen) => seen.headers['range'] === `bytes=${from - margin}-${from}`, {
     status: 206,
     headers: { 'content-range': `bytes ${from - margin}-${from}/${from + 1}` },
     body: Buffer.alloc(margin + 1, 0x41),

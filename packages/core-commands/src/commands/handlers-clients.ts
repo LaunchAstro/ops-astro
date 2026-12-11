@@ -6,10 +6,12 @@
 // spread into `handlers.ts`'s table, which is at its line cap.
 
 import { startReference, completeReference, referenceParts } from './reference-upload.ts';
+import { removeClientReference } from './reference-remove.ts';
 import { annotateClientReference } from './reference-annotate.ts';
 import type { Handler } from './handler-types.ts';
 import { setClientArchived } from './client-archive.ts';
 import { setClientPrivacy } from './client-privacy-write.ts';
+import { setClientAiPermission } from './client-ai-permission-write.ts';
 import { bindClientSite } from './site-bind-write.ts';
 import { updateRecord } from './record-update.ts';
 import { recordSetMainContact } from './contact-handlers.ts';
@@ -28,7 +30,9 @@ export const CLIENT_HANDLERS: {
       | 'reference.upload_parts'
       | 'reference.upload_complete'
       | 'reference.annotate'
+      | 'reference.remove'
       | 'client.set_privacy'
+      | 'client.set_ai_permission'
       | 'client.bind_site'
       | 'client.archive'
       | 'client.unarchive'
@@ -49,8 +53,10 @@ export const CLIENT_HANDLERS: {
   'reference.upload_start': startReference,
   'reference.upload_parts': referenceParts,
   'reference.upload_complete': completeReference,
+  'reference.remove': removeClientReference,
   'reference.annotate': annotateClientReference,
   'client.set_privacy': setClientPrivacy,
+  'client.set_ai_permission': setClientAiPermission,
   'client.bind_site': bindClientSite,
   'client.archive': setClientArchived,
   'client.unarchive': setClientArchived,

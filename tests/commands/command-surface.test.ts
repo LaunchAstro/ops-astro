@@ -37,7 +37,7 @@ if (serverUrl === undefined) {
 }
 /** Every path is a collection and an operation; the collections are named in the case below. */
 const PATH_SHAPE =
-  /^\/(?:agent|task|team|person|preset|settings|session|grant|delegation|budget|time|tag|gate|conversation|model|run|definition|trace|harness|chat|preference|access|operations|privacy|legal|credential|client|client_login|client_tag|inbox|notifications|secret|map|connection|connector|automation|activation|approval|invitation|record|onboarding|mandate|graduation|live_correction|finance|review|media|docs|questionnaire|service|reference)\/[a-z_]+$/u;
+  /^\/(?:agent|task|team|person|preset|settings|session|grant|delegation|budget|time|tag|gate|conversation|model|run|definition|trace|harness|chat|preference|access|operations|privacy|legal|credential|client|client_login|client_tag|inbox|notifications|secret|map|connection|connector|automation|activation|approval|invitation|record|onboarding|mandate|graduation|live_correction|finance|review|media|docs|questionnaire|reference|service)\/[a-z_]+$/u;
 
 describe('the surface as a table', () => {
   it('carries the contract’s nine, named', () => {
@@ -85,13 +85,13 @@ describe('the surface as a table', () => {
     // C41-A; `live_correction` C80; `finance` MP-14-9, MP-14-6; `review` C35; `agent`, own agents;
     // `docs`, the Docs thin slice (#2493); `questionnaire`, a client's brand voice answers (#2715);
     // `media`, a review's media uploads; `client_login`, a client's own login to its
-    // questionnaire; `client_tag`, the business's client tags.
+    // questionnaire; `client_tag`, the business's client tags; `reference`, private client files.
     expect(paths.every((path) => PATH_SHAPE.test(path))).toBe(true);
   });
 });
 
 describe('the surface as a table', () => {
-  it('declares the sixty-four reads as reads, and everything else as a write', () => {
+  it('declares the sixty-seven reads as reads, and everything else as a write', () => {
     expect([...READS].toSorted()).toStrictEqual(DECLARED_READS);
     for (const command of COMMAND_SURFACE) {
       expect(command.kind === 'read', command.name).toBe(READS.includes(command.name));

@@ -263,6 +263,7 @@ export {
 } from './site-plan.ts';
 export type { ClientLoginGetResult, ClientLoginView } from './surface-client-login.ts';
 export type { SessionPortal, SessionPortalResult } from './views-session-portal.ts';
+export type * from './views-client-ai-permission.ts';
 // the command catalogue and its parity check (API-1)
 export * from './catalogue.ts';
 // each command's data effects and its class, read by the first-client gate (S0-5)
@@ -296,3 +297,4 @@ export {
 export { AGENT_MODEL_CALL_LIMIT, AGENT_TOOLS, type ToolCall, type TurnPart } from './turns.ts';
 // The section reads' answers (Review, Docs, the bin, My time, a client's record).
 export type * from './views-sections.ts';
+export type { MediaCommandName } from './surface-media-names.ts';

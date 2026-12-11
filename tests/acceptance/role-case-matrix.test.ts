@@ -150,9 +150,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         'a-permitted',
         declaration.name,
         answer,
-        declaration.name === 'questionnaire.handoff'
-          ? refusal('REFERENCE_READ_UNAVAILABLE')
-          : SUCCESS,
+        declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
       );
     }
     expect(failures('a-permitted')).toStrictEqual([]);
@@ -395,7 +393,11 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           expect(own.body['refused'] === true, `${caller.name}/${declaration.name}`).toBe(none);
           continue;
         }
-        if (declaration.authorisedOn === 'self' && grants !== undefined) {
+        if (
+          declaration.authorisedOn === 'self' &&
+          declaration.name !== 'reference.remove' &&
+          grants !== undefined
+        ) {
           // The person menu's two (C23): `account:write` and the caller's own
           // name are every signed-in person's, on their own account only, so a
           // member holding no grant is not R2 for them. `noah`'s row is the
@@ -512,13 +514,16 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
         // member of the other business: neither reaches the grant model at all,
         // so their refusal is identity's rather than authority's. `noah` is a
         // member holding nothing, which is the one that must be
-        // `SCOPE_NOT_GRANTED`.
+        // `SCOPE_NOT_GRANTED`, except the client permission read, which hides
+        // a client outside the caller's reach even when they hold no grants.
+        const denied =
+          declaration.name === 'client.ai_permission' ? 'NOT_FOUND' : 'SCOPE_NOT_GRANTED';
         observe(
           caller.name,
           'e-no-grant',
           declaration.name,
           answer,
-          refusal(grants === undefined ? 'AUTH_NO_MEMBERSHIP' : 'SCOPE_NOT_GRANTED'),
+          refusal(grants === undefined ? 'AUTH_NO_MEMBERSHIP' : denied),
         );
         // The other half of N2, and the reason this case exists at all: a
         // refusal, never an empty list a caller would read as "nothing here".
@@ -706,9 +711,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           'e-member-positive',
           declaration.name,
           answer,
-          declaration.name === 'questionnaire.handoff'
-            ? refusal('REFERENCE_READ_UNAVAILABLE')
-            : SUCCESS,
+          declaration.name === 'client.set_ai_permission' ? refusal('SCOPE_NOT_GRANTED') : SUCCESS,
         );
       }
     }
@@ -981,7 +984,7 @@ describe.skipIf(serverUrl === undefined)('the role and case matrix, over every d
           ? probe
           : declaration.name === 'live_correction.request'
             ? { ...probe, ...C80_REQUEST, taskId: sibling.id }
-            : declaration.name === 'questionnaire.get'
+            : declaration.name === 'questionnaire.get' || declaration.name === 'reference.list'
               ? { ...probe, clientId: sibling.id }
               : { ...probe, recordId: sibling.id };
       // eslint-disable-next-line no-await-in-loop

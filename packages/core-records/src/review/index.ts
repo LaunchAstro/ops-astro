@@ -20,3 +20,4 @@ export * from './upload-contract.ts';
 export * from './mp4-probe.ts';
 export * from './media-scan.ts';
 export * from './media-quota.ts';
+export { commandMediaStore, MediaStoreExpired } from './media-budget.ts';

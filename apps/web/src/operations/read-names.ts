@@ -37,6 +37,7 @@ export const READ_NAMES = [
   'team.list',
   'settings.read',
   'session.capabilities',
+  'client.ai_permission',
   // The last two reads, which the client reached only through `mutate()` and
   // so with an operation identity a read does not carry (SPEC-ADJUDICATE (b)).
   // The same permission applies as on the API and the command line: the
@@ -98,6 +99,9 @@ export const READ_NAMES = [
   'record.get',
   // A client's brand voice questionnaire (#2715).
   'questionnaire.get',
+  'reference.list',
+  'reference.sign_read',
+
   'questionnaire.handoff',
   // A client's login state, under `access:share` at that client on the server.
   'client_login.get',
