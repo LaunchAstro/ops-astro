@@ -494,3 +494,37 @@
   border-color: var(--accent);
   background: var(--accent-wash);
 }
+
+.chat-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.chat-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.chat-thread {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+}
+.chat-thread h2 {
+  margin: 0;
+  font: var(--type-heading);
+}
+@media (max-width: 900px) {
+  .chat-page--thread .chat-main {
+    display: none;
+  }
+  .chat-thread {
+    border-left: 0;
+  }
+}
