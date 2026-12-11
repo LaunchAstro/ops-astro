@@ -47,8 +47,13 @@ interface Options {
 const without = (map: ReadonlyMap<string, string>, code: string): ReadonlyMap<string, string> =>
   new Map([...map].filter(([held]) => held !== code));
 
-function useQueue(options: Options, store: DraftStore, save: Save): VoiceSaveQueue {
-  const { client, clientId, version } = options;
+function useQueue(
+  options: Options,
+  store: DraftStore,
+  save: Save,
+  latest: ReadonlyMap<string, number>,
+): VoiceSaveQueue {
+  const { client, clientId, version, enabled } = options;
   const queue = useMemo(() => new VoiceSaveQueue(save, store.current), [store, clientId, version]);
   queue.save = save;
   useEffect(() => {
@@ -58,7 +63,20 @@ function useQueue(options: Options, store: DraftStore, save: Save): VoiceSaveQue
       queue.stop();
     };
   }, [queue]);
-  useEffect(() => registerPendingWrites(client, () => queue.capture()), [client, queue]);
+  useEffect(
+    () =>
+      registerPendingWrites(client, () =>
+        queue.capture(
+          new Map(
+            Object.entries(enabled ? store.of(clientId) : {}).map(([code, answer]) => [
+              code,
+              { answer, edit: latest.get(code) ?? 0 },
+            ]),
+          ),
+        ),
+      ),
+    [client, clientId, enabled, latest, queue, store],
+  );
   return queue;
 }
 
@@ -97,7 +115,7 @@ export function useVoiceSaves(options: Options): VoiceSaves {
     },
     [client, clientId, version, store],
   );
-  const queue = useQueue(options, store, save);
+  const queue = useQueue(options, store, save, latest.current);
   const edit = useCallback(
     (code: string, answer: VoiceAnswer): void => {
       if (!enabled || !store.current()) return;
