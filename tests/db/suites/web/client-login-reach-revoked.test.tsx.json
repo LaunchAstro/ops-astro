@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "Client login revocation during reference upload and both completion/revoke lock orders through the real API (#2742)"
+}

@@ -8,7 +8,7 @@
 // pages; the client workspace's pages; the sign-in page; an unknown address.
 // Each draws the one shared refusal, names neither that client nor that
 // business, offers no rail or tab, and sends no read at all. Only its own
-// questionnaire's address opens. Two logins of two businesses walk it. Over
+// onboarding addresses open. Two logins of two businesses walk it. Over
 // the real API; every name and address is made up.
 
 // Sequential on purpose: one tab, one address at a time.
@@ -40,7 +40,12 @@ afterEach(async () => {
   window.sessionStorage.clear();
 });
 
-const OWN_PAGE = ROUTES['portal:brand-voice'].path;
+const OWN_PAGES = {
+  [ROUTES['portal:brand-voice'].path]: 'brand-voice',
+  [ROUTES['portal:brand-voice-references'].path]: 'brand-voice-references',
+  [ROUTES['portal:website'].path]: 'website-onboarding',
+  [ROUTES['portal:brand-voice-roadmap'].path]: 'roadmap-results',
+};
 
 /** Every portal address the application answers, the manifest's and the registry's, once each. */
 const PORTAL = [
@@ -69,7 +74,7 @@ const ELSEWHERE = (own: string, other: string): readonly string[] => [
   '/no-such-page/',
 ];
 
-/** Sign `who` in, then walk every address: only `own`'s questionnaire opens. */
+/** Walk every address: only the four onboarding pages for `own` open. */
 async function walk(
   page: Opened,
   using: ReturnType<typeof browser>,
@@ -84,8 +89,9 @@ async function walk(
     const from = using.sent.length;
     await page.go(address);
     await aMoment(100);
-    if (address === filled(OWN_PAGE, own)) {
-      await until(() => page.view.find('[data-screen="brand-voice"]') !== null, 'its own opens');
+    const screen = Object.entries(OWN_PAGES).find(([path]) => address === filled(path, own))?.[1];
+    if (screen !== undefined) {
+      await until(() => page.view.find(`[data-screen="${screen}"]`) !== null, 'its own opens');
       expect(page.view.find('[data-outcome="denied"]'), address).toBeNull();
       continue;
     }
@@ -102,9 +108,9 @@ async function walk(
 }
 
 describe.skipIf(serverUrl === undefined)('a client login is refused everywhere else', () => {
-  it('MP-11-1 portal isolation: two logins of two businesses walk every portal address; only their own page opens', async () => {
+  it('MP-11-1 portal isolation: two logins of two businesses walk every portal address; only their four onboarding pages open', async () => {
     expect(PORTAL.length).toBeGreaterThan(20);
-    expect(PORTAL).toContain(OWN_PAGE);
+    for (const path of Object.keys(OWN_PAGES)) expect(PORTAL).toContain(path);
     const cal = person();
     const ben = person();
     const own = await seatedAt('alpha', await clientOf('alpha', 'Harbour Physio'), cal);
