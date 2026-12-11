@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { THREAD_ROOT_READABLE } from './thread-visibility.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { chatsNow } from '../inbox/access.ts';
 
@@ -27,7 +28,7 @@ export async function reactionConversation(
        join public.team_conversation_members m on m.business_id = r.business_id
         and m.conversation_id = r.id and m.person_id = $3 and m.left_at is null
       where c.business_id = $1 and c.id = $2 and c.deleted_at is null
-        and c.ts_1 >= m.joined_at and ${chatsNow('m.person_id')}`,
+        and c.ts_1 >= m.joined_at and ${THREAD_ROOT_READABLE} and ${chatsNow('m.person_id')}`,
     [tx.businessId, messageId, personId],
   );
   return rows[0]?.id;
