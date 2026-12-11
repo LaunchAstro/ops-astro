@@ -102,20 +102,51 @@ describe('the hosted login administrator boundary', () => {
   it('asks the provider to change the bound user password alone and never returns its response body', async () => {
     const send = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id })));
     const set = providerPassword('https://project.supabase.co/auth/v1', secret, send);
-    expect(await set(id, password)).toBe('set');
+    expect(await set(id, password, Date.now() + 30_000)).toBe('set');
     const args = send.mock.calls[0];
     expect(String(args?.[0])).toBe(`https://project.supabase.co/auth/v1/admin/users/${id}`);
     expect(args?.[1]?.redirect).toBe('error');
     expect(Object.keys(JSON.parse(String(args?.[1]?.body)) as object)).toStrictEqual(['password']);
     send.mockResolvedValueOnce(Response.json({ id, metadata: password }));
-    expect(await set(id, password)).toBe('fault');
+    expect(await set(id, password, Date.now() + 30_000)).toBe('fault');
   });
+  it('does not send a password after its recorded dispatch deadline', async () => {
+    const send = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id })));
+    const set = providerPassword('https://project.example.test/auth/v1', secret, send);
+    expect(await set(id, password, Date.now() - 1)).toBe('fault');
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it.each([Infinity, -Infinity, NaN])(
+    'refuses a nonfinite provider deadline',
+    async (deadlineAt) => {
+      const send = vi.fn<typeof fetch>(() => Promise.resolve(Response.json({ id })));
+      const set = providerPassword('https://project.example.test/auth/v1', secret, send);
+      expect(await set(id, password, deadlineAt)).toBe('fault');
+      expect(send).not.toHaveBeenCalled();
+    },
+  );
+
+  it('ends a pending provider call at the earlier recorded deadline', async () => {
+    vi.useFakeTimers();
+    try {
+      const send = vi.fn<typeof fetch>(() => new Promise(() => {}));
+      const set = providerPassword('https://project.example.test/auth/v1', secret, send);
+      const pending = set(id, password, Date.now() + 500);
+      await vi.advanceTimersByTimeAsync(500);
+      expect(await pending).toBe('fault');
+      expect(send.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('bounds a hung provider even when its transport ignores abort', async () => {
     vi.useFakeTimers();
     try {
       const send = vi.fn<typeof fetch>(() => new Promise(() => {}));
       const set = providerPassword('https://project.example.test/auth/v1', secret, send);
-      const pending = set(id, password);
+      const pending = set(id, password, Date.now() + 30_000);
       await vi.advanceTimersByTimeAsync(10_000);
       expect(await pending).toBe('fault');
       expect(send.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
@@ -134,6 +165,6 @@ describe('the hosted login administrator boundary', () => {
     const set = providerPassword('https://project.example.test/auth/v1', secret, () =>
       Promise.resolve(reply()),
     );
-    expect(await set(id, password)).toBe('fault');
+    expect(await set(id, password, Date.now() + 30_000)).toBe('fault');
   });
 });

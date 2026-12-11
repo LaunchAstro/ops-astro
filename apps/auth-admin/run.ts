@@ -24,7 +24,11 @@ import {
 export interface AuthAdminDependencies {
   readonly database: Database;
   readonly provider: LoginProvider;
-  readonly setPassword: (subject: string, password: string) => Promise<LoginPasswordSet>;
+  readonly setPassword: (
+    subject: string,
+    password: string,
+    deadlineAt: number,
+  ) => Promise<LoginPasswordSet>;
 }
 
 /** Recorded jobs retain their existing claim, retry and settlement rules at the key holder. */
@@ -133,8 +137,12 @@ async function setPassword(
          on t.dispatch_window = w.id where t.business_id = $1 and t.id = $2 for share of w`,
       [request.business, request.id],
     );
-    const [live] = await tx.query<{ live: boolean }>(
-      `select t.spent_at > clock_timestamp() - interval '1 minute'
+    // Read the database's remaining time against a host timestamp taken before the query.
+    const at = Date.now();
+    const [live] = await tx.query<{ live: boolean; left_ms: number }>(
+      `select (extract(epoch from least(w.open_until, t.spent_at + interval '1 minute')
+                - clock_timestamp()) * 1000)::float8 as left_ms,
+              t.spent_at > clock_timestamp() - interval '1 minute'
               and w.settled_at is null and w.open_until > clock_timestamp() + interval '15 seconds'
               and not exists (select 1 from public.access_endings e
                                where e.business_id = t.business_id and e.login_id = t.login_id) as live
@@ -143,7 +151,7 @@ async function setPassword(
       [request.business, request.id],
     );
     if (live?.live !== true || (await loginHasVerifiedFactor(tx, subject))) return ADMIN_REFUSED;
-    const result = await deps.setPassword(subject, request.password);
+    const result = await deps.setPassword(subject, request.password, Math.floor(at + live.left_ms));
     return result === 'set'
       ? { ok: true, value: 'done' }
       : result === 'refused'
