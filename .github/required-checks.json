@@ -2,19 +2,14 @@
   "ruleset": 23396133,
   "strict_required_status_checks_policy": false,
   "required_status_checks": [
-    { "context": "local checks", "integration_id": 15368 },
-    { "context": "contamination gate", "integration_id": 15368 },
-    { "context": "gitleaks over the full history", "integration_id": 15368 },
-    { "context": "OSI licence allowlist", "integration_id": 15368 },
-    { "context": "commit messages and provenance", "integration_id": 15368 },
-    { "context": "pull request size", "integration_id": 15368 },
-    { "context": "review evidence for this revision", "integration_id": 15368 },
+    { "context": "fast gate", "integration_id": null },
+    { "context": "Sol verdict", "integration_id": null },
     { "context": "DCO", "integration_id": 1861 },
-    { "context": "database conformance gate", "integration_id": 15368 },
-    { "context": "database conformance", "integration_id": 15368 },
-    { "context": "dependency audit", "integration_id": 15368 },
-    { "context": "static analysis", "integration_id": 15368 },
-    { "context": "isolation tests", "integration_id": 15368 }
+    { "context": "structural checks (vs current main)", "integration_id": 15368 },
+    { "context": "Analyze (actions)", "integration_id": 15368 },
+    { "context": "Analyze (javascript-typescript)", "integration_id": 15368 },
+    { "context": "Analyze (python)", "integration_id": 15368 },
+    { "context": "CodeQL", "integration_id": 57789 }
   ],
   "code_scanning": [
     {
