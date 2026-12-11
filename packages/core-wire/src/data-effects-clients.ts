@@ -24,14 +24,14 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.upload_complete': {
-    ...writing(client('client_references')),
+    ...writing(client('client_references', 'client_reference_copies')),
     intake: ['upload'],
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.list': READ,
   'reference.sign_read': READ,
   'reference.remove': {
-    ...writing(client('client_references')),
+    ...writing(client('client_references', 'client_reference_copies')),
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.annotate': writing(client('client_references')),

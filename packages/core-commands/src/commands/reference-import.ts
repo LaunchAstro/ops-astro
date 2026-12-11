@@ -160,15 +160,16 @@ async function prepareFile(
   tally: Tally,
 ): Promise<void> {
   const row = await sourceRow(tx, file.voiceReferenceId);
-  if (
-    row !== undefined &&
-    (row.client_id !== file.clientId || row.manifest_digest !== manifestDigest(file))
-  ) {
+  if (row !== undefined && row.client_id !== file.clientId) {
     tally.refused.push({ voiceReferenceId: file.voiceReferenceId, code: 'SOURCE_MISMATCH' });
     return;
   }
   if (row !== undefined && row.copied_at !== null) {
     tally.skipped.push(file.voiceReferenceId);
+    return;
+  }
+  if (row !== undefined && row.manifest_digest !== manifestDigest(file)) {
+    tally.refused.push({ voiceReferenceId: file.voiceReferenceId, code: 'SOURCE_MISMATCH' });
     return;
   }
   const admission = referenceAdmission(file);
@@ -228,10 +229,6 @@ async function completeFile(
     tally.refused.push({ voiceReferenceId: sourceId, code: result.code });
     return;
   }
-  await tx.query(
-    'update public.client_reference_copies set copied_at=clock_timestamp() where business_id=$1 and voice_source_id=$2',
-    [tx.businessId, sourceId],
-  );
   tally.copied.push(sourceId);
 }
 

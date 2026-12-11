@@ -22,3 +22,18 @@ create policy authority_client_reference_copies on public.client_reference_copie
   using (true) with check (true);
 grant select, insert on public.client_reference_copies to ops_astro_app;
 grant update (reference_id, copied_at) on public.client_reference_copies to ops_astro_app;
+
+-- Every completion path stamps the identity in the same statement as the ready transition.
+create function public.reference_copy_completed() returns trigger
+language plpgsql set search_path = pg_catalog as $$
+begin
+  update public.client_reference_copies set copied_at = clock_timestamp()
+    where business_id = new.business_id and client_id = new.client_id
+      and reference_id = new.id and copied_at is null;
+  return new;
+end;
+$$;
+revoke all on function public.reference_copy_completed() from public;
+create trigger reference_copy_completed after update of status on public.client_references
+  for each row when (old.status is distinct from new.status and new.status = 'ready')
+  execute function public.reference_copy_completed();

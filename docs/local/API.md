@@ -5344,10 +5344,11 @@ retain source identities and regenerate upload URLs after current authority
 checks. `reference.list` includes `copiedFromVoice` with the source ID,
 original upload time and copy date for completed imports.
 
-A source identity stays bound to its original client and manifest digest.
-An interrupted pending copy can resume. A completed identity is skipped,
-even after someone removes its Ops Astro file, so another import cannot
-restore a file they removed. The import only reads the export. It never
+A source identity stays bound to its original client. A pending copy also
+binds its manifest digest and can resume. Every successful upload completion
+records the copy date atomically. A completed identity is skipped,
+even if later source notes change or someone removes its Ops Astro file, so
+another import cannot replace their notes or restore a file they removed. The import only reads the export. It never
 changes the voice database, storage bucket, manifest or source bytes.
 Running the live copy remains a switch-on step after the source export and
 storage prerequisites, the first-client gate and Nathan's go.
