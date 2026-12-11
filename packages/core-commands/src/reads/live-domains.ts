@@ -67,11 +67,11 @@ async function clientChannels(
 async function scopedChannels(
   tx: TenantQuery,
   session: Session,
-  topic: 'finance' | 'connections',
+  topic: 'finance' | 'connections' | 'secrets',
 ): Promise<string[]> {
   const scopes = await heldScopes(tx, subjectsOf(session), {
-    collection: topic === 'finance' ? 'finance' : 'connection',
-    action: 'read',
+    collection: topic === 'finance' ? 'finance' : topic === 'secrets' ? 'custody' : 'connection',
+    action: topic === 'secrets' ? 'manage' : 'read',
   });
   return scopes.some((scope) => scope.kind === 'business')
     ? [topic]
@@ -122,7 +122,7 @@ export async function domainAdmissions(
     const { outcome } = await serveUnaudited(tx, session, request);
     if (!isCommandRefusal(outcome)) {
       let channels = [PRIVATE.has(topic) ? `${topic}:${session.personId}` : topic];
-      if (topic === 'finance' || topic === 'connections') {
+      if (topic === 'finance' || topic === 'connections' || topic === 'secrets') {
         // eslint-disable-next-line no-await-in-loop -- same scoped authority as the admitted read.
         channels = await scopedChannels(tx, session, topic);
       }

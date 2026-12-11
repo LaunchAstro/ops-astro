@@ -94,6 +94,47 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect(await topics()).toEqual([]);
     });
 
+    it('public legal drafts and approvals emit nothing, publication is content-free, and rollback is silent', async () => {
+      const id = randomUUID();
+      await db.app.withBusiness(world.id, async (tx) => {
+        await tx.query(
+          `insert into public.legal_document_versions
+          (business_id,id,document,version,body,body_digest,drafted_by_actor)
+          values ($1,$2,'privacy-policy','1.0','Example public policy','',$3)`,
+          [world.id, id, world.ada.actor],
+        );
+        await tx.query(
+          'update public.legal_document_versions set approved_at=now(),approved_by_actor=$3,approved_digest=body_digest where business_id=$1 and id=$2',
+          [world.id, id, world.ada.actor],
+        );
+      });
+      const messages = async () =>
+        await db.admin.execute<{ topic: string; payload: Record<string, unknown> }>(
+          "select topic,payload from realtime.messages where topic like 'public-legal:%'",
+        );
+      expect(await messages()).toEqual([]);
+      await expect(
+        db.app.withBusiness(world.id, async (tx) => {
+          await tx.query(
+            'update public.legal_document_versions set published_at=now(),published_by_actor=$3 where business_id=$1 and id=$2',
+            [world.id, id, world.ada.actor],
+          );
+          throw new Error('rollback public publication');
+        }),
+      ).rejects.toThrow('rollback public publication');
+      expect(await messages()).toEqual([]);
+      await db.app.withBusiness(world.id, async (tx) => {
+        await tx.query(
+          'update public.legal_document_versions set published_at=now(),published_by_actor=$3 where business_id=$1 and id=$2',
+          [world.id, id, world.ada.actor],
+        );
+      });
+      const sent = await messages();
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.topic).toBe(`public-legal:${world.id}:privacy-policy`);
+      expect(Object.keys(sent[0]?.payload ?? {}).toSorted()).toEqual(['id', 'r']);
+    });
+
     it('moving an answer link tells both old and new client scopes', async () => {
       await db.app.withBusiness(world.id, async (tx) => {
         await tx.query(

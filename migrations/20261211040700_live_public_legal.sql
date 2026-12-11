@@ -17,3 +17,13 @@ $$;
 create trigger live_public_legal after insert or update on public.legal_document_versions
 for each row execute function public.live_public_legal_emit();
 revoke all on function public.live_public_legal_emit() from public;
+do $$
+declare role_name text;
+begin
+  foreach role_name in array array['anon','authenticated','service_role','ops_astro_app','ops_astro_live_receiver'] loop
+    if exists (select 1 from pg_roles where rolname = role_name) then
+      execute format('revoke all on function public.live_public_legal_emit() from %I', role_name);
+    end if;
+  end loop;
+end;
+$$;
