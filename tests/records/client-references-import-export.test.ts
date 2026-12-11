@@ -109,6 +109,8 @@ describe('the private References export reader', () => {
   });
 
   it.each([
+    { originalName: '   ' },
+    { originalName: '\t\n' },
     { byteCount: 0 },
     { byteCount: 25 * 1024 * 1024 + 1 },
     { byteCount: 1.5 },
