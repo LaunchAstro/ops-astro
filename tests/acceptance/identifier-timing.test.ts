@@ -84,9 +84,8 @@ const SHARE = 0.2;
 /** The least delay injected on one arm to prove the comparator can say "outside". */
 const INJECTED_MS = 15;
 /**
- * The injected delay as a multiple of the bound this machine's medians give
- * just before. Under load the medians grow and the bound with them, and a
- * fixed 15 ms read as within (16.66 ms against 17.88 ms, product issue 56).
+ * The injected delay covers both the median bound and observed request jitter.
+ * Scaling only the bound can leave the two rank distributions overlapping.
  */
 const INJECTED_BOUNDS = 3;
 
@@ -149,6 +148,27 @@ function compare(foreign: readonly number[], fabricated: readonly number[]): Ver
   return { foreignMedian, fabricatedMedian, z, difference, bound, within };
 }
 
+function calibrationDelay(baseline: {
+  foreign: readonly number[];
+  fabricated: readonly number[];
+}): number {
+  const observed = [...baseline.foreign, ...baseline.fabricated];
+  const spread = Math.max(...observed) - Math.min(...observed);
+  const bound = compare(baseline.foreign, baseline.fabricated).bound;
+  return Math.max(INJECTED_MS, Math.ceil(INJECTED_BOUNDS * Math.max(bound, spread)));
+}
+
+it('calibrates the injected delay against broad request jitter', () => {
+  const foreign = Array.from({ length: PAIRS }, (_, index) => {
+    if (index < 14) return 10;
+    return index < 16 ? 30 : 500;
+  });
+  const baseline = { foreign, fabricated: foreign.toReversed() };
+  const delay = calibrationDelay(baseline);
+  const injected = baseline.fabricated.map((elapsed) => elapsed + delay);
+  expect(compare(foreign, injected).within).toBe(false);
+});
+
 const line = (cell: Pick<Cell, 'op' | 'operand'>, n: number, v: Verdict): string =>
   `timing ${cell.op} ${cell.operand}: n=${String(n)} ` +
   `foreign median=${v.foreignMedian.toFixed(2)}ms fabricated median=${v.fabricatedMedian.toFixed(2)}ms ` +
@@ -168,6 +188,11 @@ const atFirst = (activationId: string): Record<string, unknown> => ({
 
 describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
   let w: IdentWorld;
+  let table: readonly Cell[] = [];
+  const sampled = new Set<CommandName>();
+  const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
+    .filter((name) => !TARGET_FREE.has(name))
+    .toSorted();
 
   beforeAll(async () => {
     w = await createIdentWorld('ident_timing');
@@ -177,7 +202,8 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     await w.h.world.db.app.withBusiness(w.h.world.alpha, async (tx) => {
       await grantTo(tx, w.h.world.ada as Member, 'write', undefined, false, 'run');
     });
-  }, 181_000);
+    table = await cells();
+  }, 180_000);
   afterAll(async () => {
     await w?.close();
   });
@@ -881,31 +907,33 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     return out;
   }
 
-  it('times foreign and fabricated identifiers alike on all 181 operations', async () => {
-    const table = await cells();
+  it('covers all 181 identifier-bearing operations', () => {
     const names = table.map((cell) => cell.op);
     expect(new Set(names).size, 'distinct operations').toBe(181);
     expect(names).toHaveLength(181);
-    const bearing = COMMAND_SURFACE.map((declaration) => declaration.name)
-      .filter((name) => !TARGET_FREE.has(name))
-      .toSorted();
-    expect(
-      names.toSorted(),
-      'every declaration outside the sixty-two target-free ones',
-    ).toStrictEqual(bearing);
-    const outside: string[] = [];
-    for (const cell of table) {
-      // eslint-disable-next-line no-await-in-loop -- one operation at a time, so arms share load
+    expect(names.toSorted(), 'every identifier-bearing declaration').toStrictEqual(bearing);
+  });
+
+  it.each(bearing)(
+    'times foreign and fabricated identifiers alike for %s',
+    { concurrent: false, timeout: 30_000 },
+    async (name) => {
+      const cell = table.find((candidate) => candidate.op === name);
+      if (cell === undefined) throw new Error(`timing: missing recipe for ${name}`);
       const { foreign, fabricated } = await sample(cell);
       expect(foreign).toHaveLength(PAIRS);
       expect(fabricated).toHaveLength(PAIRS);
       const verdict = compare(foreign, fabricated);
       const printed = line(cell, PAIRS, verdict);
       console.log(printed);
-      if (!verdict.within) outside.push(printed);
-    }
-    expect(outside).toStrictEqual([]);
-  }, 600_000);
+      sampled.add(name);
+      expect(verdict.within, printed).toBe(true);
+    },
+  );
+
+  it('sampled every identifier-bearing operation', () => {
+    expect([...sampled].toSorted()).toStrictEqual(bearing);
+  });
 
   it('times a correction at another party of the same business like a fabricated id', async () => {
     // C80: the cross-business cell above never finds the row. Here it is found,
@@ -953,10 +981,7 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       fabricated: () => ({ recordId: randomUUID() }),
     };
     const baseline = await sample(cell);
-    const delay = Math.max(
-      INJECTED_MS,
-      Math.ceil(INJECTED_BOUNDS * compare(baseline.foreign, baseline.fabricated).bound),
-    );
+    const delay = calibrationDelay(baseline);
     const { foreign, fabricated } = await sample(cell, delay);
     const verdict = compare(foreign, fabricated);
     console.log(`${line(cell, PAIRS, verdict)} injected=${String(delay)}ms`);

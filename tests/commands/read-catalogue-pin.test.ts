@@ -1,4 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+//
+// Exact identifiers, outsider refusals and operand refusals for every declared read.
+// PINNED_SHAPE also covers spine, subject and authority modes. Refusal order is proved
+// by identifier-timing and identifier-negatives. This suite uses no database and must
+// not be listed in tests/db/named-suites.json.
 
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
