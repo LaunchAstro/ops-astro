@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Lead creation is atomic and replayable; changing lifecycle retains the client and its facts; invalid lifecycle and absent write authority leave no client or field change."
+}

@@ -18,6 +18,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@launchastro/ui';
+import './styles/12-client-leads.css';
 import './styles/6-slice.css';
 import { Root } from './root.tsx';
 import { withProviderKey } from './session/provider-key.ts';

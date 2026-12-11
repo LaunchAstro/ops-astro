@@ -11,7 +11,7 @@ export const CLIENT_OPERANDS = {
   'client_login.invite': { clientId: 'id', contactRecordId: 'id' },
   'client_login.resend': { clientId: 'id' },
   'client_login.revoke': { clientId: 'id' },
-  'client.create': { name: 'any' },
+  'client.create': { name: 'any', lifecycle: 'any?' },
   'client.archive': { clientId: 'id' },
   'client.unarchive': { clientId: 'id' },
   // #2642: the client record's id, its revision as read, and the fields to change.

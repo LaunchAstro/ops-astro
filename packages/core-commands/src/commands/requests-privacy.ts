@@ -81,7 +81,11 @@ export type PrivacyRequest<E> =
   | ({ readonly command: 'operations.change_installation_mode'; readonly mode: unknown } & E)
   // C32: the client record and Settings ▸ Access, each field checked by the
   // handler in its own words (`access-write.ts`).
-  | ({ readonly command: 'client.create'; readonly name: unknown } & E)
+  | ({
+      readonly command: 'client.create';
+      readonly name: unknown;
+      readonly lifecycle?: unknown;
+    } & E)
   | ({ readonly command: 'client.archive' | 'client.unarchive'; readonly clientId: string } & E)
   // #2644: a client's contact links, the client record as `recordId`; #2646: or its service
   // links; or its tags.

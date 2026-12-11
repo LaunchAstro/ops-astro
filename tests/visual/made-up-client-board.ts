@@ -2,10 +2,12 @@
 // Made-up board rows, separate from the dock's smaller client.list answer.
 import type { ClientBoardResult } from '../../packages/core-wire/src/views-client-board.ts';
 import { HARBOUR, MERIDIAN } from './made-up-access.ts';
+import { LEAD_ROWS } from './made-up-leads.ts';
 
 export const CLIENT_BOARD: ClientBoardResult = {
   ok: true,
   clients: [
+    ...LEAD_ROWS,
     {
       clientId: HARBOUR.clientId,
       name: HARBOUR.name,
