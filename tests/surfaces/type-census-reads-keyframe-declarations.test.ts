@@ -69,7 +69,7 @@ it.each([
 ])('reports an invalid priority in a %s', (_name, css) => {
   const result = census(css);
   expect(result.status).toBe(1);
-  expect(result.stderr).toContain('invalid priority');
+  expect(result.stderr).toContain('animation.css:1: invalid priority');
 });
 
 it.each([
