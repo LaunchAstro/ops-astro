@@ -21,6 +21,7 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   // WF-2: a chart files a new map and its tickets; it names no existing task.
   'map.chart': 'the creation of a map and its tickets, as task.create',
   'client.create': 'writes a client, not a task',
+  'client.import': 'creates clients and contacts through CRM commands, not task content',
   'record.create': "writes a client, or a client's contact (#2644), not a task",
   'onboarding.start': "lays a template out as new tasks on the client, each one's creation",
   'client.set_privacy': "a client's privacy settings, not a task",
