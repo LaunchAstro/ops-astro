@@ -80,6 +80,9 @@ const frameJson = (body: unknown): Response =>
 
 /** The frame's reads, answered empty; undefined for every other address. */
 const frameAnswer = (url: string): Response | undefined => {
+  // This operations stand-in supplies no business person:read grant.
+  if (url.endsWith('/team/list'))
+    return json({ refused: true, code: 'SCOPE_NOT_GRANTED', names: ['person'], fixes: [] }, 403);
   if (url.endsWith('/time/running')) return frameJson({ ok: true, running: null });
   if (url.endsWith('/session/person')) return frameJson({ ok: true, person: {} });
   if (url.endsWith('/preference/read')) return frameJson({ ok: true, preferences: {} });
