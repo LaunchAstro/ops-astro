@@ -11,7 +11,14 @@
     "node": true,
     "es2024": true
   },
-  "ignorePatterns": ["node_modules", "dist", "tests/gate/canary.txt", ".claude/skills", ".codex"],
+  "ignorePatterns": [
+    "node_modules",
+    "dist",
+    "tests/gate/canary.txt",
+    ".claude/skills",
+    ".codex",
+    "designs/*/app.js"
+  ],
   "overrides": [
     {
       "files": [
