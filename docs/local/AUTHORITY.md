@@ -851,16 +851,23 @@ the permission key catalogue (`docs/design-system/CAPABILITY-SLICES.md`) says
 an agent may hold none, and every credential is an agent's, so a scope with
 one is `CREDENTIAL_MONEY_KEY_EXCLUDED` before any grant walk, on any sign-in.
 No credential is held by a person, so no money step-up is asked at issue.
-Its expiry is at most
-`CREDENTIAL_MAX_DAYS` (90) from issue, set in that one constant.
+Its expiry is at most `CREDENTIAL_MAX_DAYS` (90) days of 24 hours from the
+transaction timestamp that stamps its issue. New database inserts enforce
+that ceiling and reject future issue timestamps. Legacy rows remain revocable.
+After the last audit wait, issuance asks the issuer's own credential grant,
+every ticked key and the credential's expiry again on the database clock.
 
 The secret is derived as a delegation's credential is, under the delegation
 credential key, in its own domain (`AGENT_CREDENTIAL_DOMAIN`), so it can never
 equal a delegation's. It is in the issue answer only: the row keeps its SHA-256,
 the scheme and the key id, the register keeps the answer with the credential
 null, and the issuer's replay of the same operation derives it again while the
-credential is theirs and live. A live one holding a money key, issued before
-that rule, is refused `CREDENTIAL_MONEY_KEY_EXCLUDED` on replay instead.
+credential is theirs and live. Replay checks the session, credential expiry
+and every stored key after its audit lock wait. A key no longer held across
+the business is `CREDENTIAL_SCOPE_WIDENS`, even if a narrower grant remains.
+A forbidden key is `CREDENTIAL_ACTION_EXCLUDED`, or
+`CREDENTIAL_MONEY_KEY_EXCLUDED` for a money key. Refusal leaves the stored
+success unchanged and releases no secret.
 
 `credential.revoke` is `credential:write` too. The issuer revokes their own;
 anyone else needs `access:manage` as well, and without it another person's

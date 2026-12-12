@@ -733,7 +733,7 @@ const ACCESS_LOCKERS =
  * key, so its `access:share` at the client is asked again after its last wait like any write's.
  */
 const JUDGED_BY_HANDLER =
-  /^(?:access\.(?:grant|grant_preset|revoke|end|reset_factor)|grant\.revoke|credential\.issue)$/u;
+  /^(?:access\.(?:grant|grant_preset|revoke|end|reset_factor)|grant\.revoke)$/u;
 
 /**
  * The door's grant and money step-up asked once more after the command's last
