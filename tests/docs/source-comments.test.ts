@@ -9,11 +9,24 @@
 // not in the set: they name the rule.
 
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseSync } from 'vite';
 import { describe, expect, it } from 'vitest';
 
 const root = new URL('../../', import.meta.url);
+const approvedBinaries = new Map(
+  readFileSync(new URL('scripts/gate/binary-allowlist.txt', root), 'utf8')
+    .split('\n')
+    .flatMap((line): [string, string][] => {
+      const match = /^([0-9a-f]{64})\s+(\S+)\s*$/u.exec(line);
+      return match === null ? [] : [[match[2]!, match[1]!]];
+    }),
+);
+
+function approvedBinary(file: string, bytes: Buffer): boolean {
+  return approvedBinaries.get(file) === createHash('sha256').update(bytes).digest('hex');
+}
 
 /** What a comment may not cite, by the label a failure reports. */
 const CITATIONS: readonly (readonly [string, RegExp])[] = [
@@ -521,6 +534,14 @@ describe('a source comment cites no review, lane or finding id', () => {
   it('holds over every comment in packages/ and apps/', ({ task }) => {
     // Keep twice the observed M5 load-time floor before scanning the real tree.
     expect(task.timeout).toBeGreaterThanOrEqual(5_000 * 2);
+    const picture = 'packages/ui/assets/website-styles/bold-energetic.jpg';
+    const pictureBytes = readFileSync(new URL(picture, root));
+    expect(approvedBinary(picture, pictureBytes)).toBe(true);
+    expect(approvedBinary(`${picture}.copy`, pictureBytes)).toBe(false);
+    expect(approvedBinary(picture, Buffer.concat([pictureBytes, Buffer.from('changed')]))).toBe(
+      false,
+    );
+    expect(approvedBinary(picture, Buffer.from('ordinary text'))).toBe(false);
     // Mode and path of every tracked file, so a symlink is refused rather than
     // read through, and a file in a format with no reader fails instead of
     // being skipped by its extension.
@@ -541,7 +562,9 @@ describe('a source comment cites no review, lane or finding id', () => {
       .map(({ file }) => file)
       .filter((file) => !NO_COMMENTS.has(file.slice(file.lastIndexOf('.') + 1)));
     for (const file of files) {
-      const { lines, errors } = readComments(readFileSync(new URL(file, root), 'utf8'), file);
+      const bytes = readFileSync(new URL(file, root));
+      if (approvedBinary(file, bytes)) continue;
+      const { lines, errors } = readComments(bytes.toString('utf8'), file);
       if (errors.length > 0) unread.push(`${file}: ${errors.length} unread`);
       for (const { line, comment } of passages(lines)) {
         const citation = citationIn(comment);

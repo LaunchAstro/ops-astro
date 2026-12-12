@@ -32,14 +32,8 @@ const rules = [
 // A raw commit object, as `git cat-file commit` prints it, is indexed under
 // this synthetic path by publicHistory.
 //
-// Round nine, 23 September, found the comment that used to sit here wrong. It
-// said nothing in a working tree can take that shape, and a tracked file
-// named `commit-<40 hex>-metadata` takes it exactly: the filename alone
-// bought the commit-provenance exemption, and a contributor address inside
-// that blob passed both the staged scan and the history scan. A filename is
-// not provenance. The scope now travels with the entry that publicHistory
-// built from a real commit object, and the shape is checked as well, so a
-// tracked path can no longer claim it however it is named.
+// Commit provenance requires both this path shape and the scope declared by
+// publicHistory from a real commit object. A tracked filename cannot claim it.
 const commitMetadataPath = /^commit-[0-9a-f]{40}-metadata$/u;
 
 // A set, not one digest, and for the same reason the gate's exemption file
@@ -50,13 +44,27 @@ const approvedShapeDigests = new Set([
   'b6b9ae5cdad61b3087e053e27f87fddb94f0ad205310a55544eca9a6517e5299',
 ]);
 
-// The trailers that carry an identity, and so may carry a GitHub no-reply
-// address as provenance. `Signed-off-by` is the human certification
-// CONTRIBUTING.md and AI_POLICY.md describe; `Co-authored-by` is GitHub's
-// co-author trailer, allowed in tests/ci/public-history-cases.mjs since the
-// address policy was scoped. No other key is an identity: the repository's
-// own trailers (`Assisted-by`, `Agent-model`, `Agent-tool`, .gitmessage)
-// name a model and a tool, not a person.
+// Approved generic website demos from LaunchAstro/voice-generator at
+// 0cef403e2d448a08a369d94f7f50aa1dd387d3fb, public/website-styles/.
+// Only these exact path/byte pairs may bypass text decoding. The contamination
+// gate pins the same pairs in scripts/gate/binary-allowlist.txt.
+const approvedImages = new Map([
+  [
+    'packages/ui/assets/website-styles/bold-energetic.jpg',
+    'd65a2d41182a403f7f8a37153bedf0cb144497935b94ab3632b45caa742207b0',
+  ],
+  [
+    'packages/ui/assets/website-styles/earthy-natural.jpg',
+    '0fcba72dafe57badc5a15555b6dae59594996a5395ab6e028d9e0fd75f968ca5',
+  ],
+  [
+    'packages/ui/assets/website-styles/premium-refined.jpg',
+    '0d83237b3bd4e6b260d7ce7cd2c07311ae95046c388916592af5b45d671fc745',
+  ],
+]);
+
+// Only Signed-off-by and Co-authored-by trailers allow GitHub no-reply provenance.
+// Model and tool trailers remain ordinary published content.
 const identityTrailer = /^(?:Co-authored-by|Signed-off-by): /iu;
 
 // A raw commit object is headers, a blank line, then the message. Only the
@@ -110,6 +118,11 @@ export function scanPublicFiles(entries) {
     // A prohibited value can be in the filename itself. Withhold that path.
     const display = pathRules.length ? '<withheld-path>' : path;
     for (const rule of pathRules) findings.push({ file: display, rule });
+    if (approvedImages.has(path)) {
+      if (approvedImages.get(path) !== createHash('sha256').update(bytes).digest('hex'))
+        findings.push({ file: display, rule: 'unapproved-website-picture' });
+      continue;
+    }
     let text;
     try {
       text = decoder.decode(bytes);
