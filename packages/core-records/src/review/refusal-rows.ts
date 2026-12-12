@@ -109,6 +109,12 @@ export const REVIEW_ROWS = [
     source: 'U89 #2038, the media store',
   },
   {
+    code: 'UPLOAD_UNVERIFIED',
+    status: 409,
+    meaning: 'The stored file has no verified checksum; nothing became a revision',
+    source: 'U89, the media store',
+  },
+  {
     code: 'UPLOAD_GONE',
     status: 409,
     meaning: 'The store no longer knows the upload; abandon it and start again',

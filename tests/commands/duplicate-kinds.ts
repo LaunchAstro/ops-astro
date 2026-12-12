@@ -76,6 +76,7 @@ const shared = async (taskId: string): Promise<CommandResult> => {
 export const DECLARED: Readonly<
   Record<string, { readonly carry: Carry; readonly plant?: Plant | string }>
 > = {
+  'media.store_read_back': { carry: 'not carried', plant: 'a business setting' },
   'task.update': {
     carry: 'name only',
     plant: writeOn('task.update', () => ({

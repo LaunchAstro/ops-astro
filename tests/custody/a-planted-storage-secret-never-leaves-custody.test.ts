@@ -62,7 +62,10 @@ it('an upload id that spells the secret, plainly or in base64, is withheld', asy
 });
 
 it('a location that spells the secret is withheld', async () => {
-  expect(await call('locate')).toEqual({ kind: 'answer', answer: { location: 'oc' } });
+  expect(await call('locate')).toEqual({
+    kind: 'answer',
+    answer: { location: 'oc', bucket: BUCKET },
+  });
   world.location = SECRET;
   expect(await call('locate')).toEqual(WITHHELD);
   world.location = 'oc';

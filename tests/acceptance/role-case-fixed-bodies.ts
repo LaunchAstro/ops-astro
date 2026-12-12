@@ -64,6 +64,7 @@ const EMPTY: readonly CommandName[] = [
 
 export const FIXED_BODIES: Readonly<Partial<Record<CommandName, Body>>> = {
   ...Object.fromEntries(EMPTY.map((name) => [name, {}])),
+  'media.store_read_back': { hint: 'oc' },
   'task.create': { fields: { title: 'the admin creates a task' } },
   'task.board': { board: null },
   'task.ledger': { timeZone: 'UTC' },
@@ -138,6 +139,7 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
   if (name.startsWith('client_login.')) return clientLoginOperands(name);
+  if (name === 'media.store_read_back') return { hint: 'oc' };
   if (name === 'questionnaire.import') return { clientId: randomUUID(), ...IMPORT_PROBE };
   if (name === 'questionnaire.answer') {
     return {
