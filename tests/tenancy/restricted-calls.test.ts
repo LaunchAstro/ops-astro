@@ -526,14 +526,19 @@ const UNREACHED: Readonly<Record<string, string>> = {
          from f returning business_id, id, created_by_actor_id)
      insert into public.docs_page_versions (business_id, page_id, number, title, body, actor_id)
      select business_id, id, 1, 'seed', '', created_by_actor_id from p returning 1`,
-  // C35-X: the journey decides no review. Astra's review of the seeded revision, and its
-  // approval by another person of the business (the author, marked, only if there is none).
+  // The journey decides no review. A person note names the latest revision and its writer's
+  // actor/person pair. The independent decision below is made by another person if available.
   'public.review_astra_reviews': `insert into public.review_astra_reviews
        (business_id, id, review_id, revision_id, digest, verdict, review, recorded_by_actor_id,
         recorded_by_person_id)
-     select business_id, gen_random_uuid(), review_id, id, digest, 'approve', 'seed',
-            created_by_actor_id, created_by_person_id
-       from public.review_revisions where business_id = $1 order by id limit 1 returning 1`,
+     select v.business_id, gen_random_uuid(), v.review_id, v.id, v.digest, 'approve', 'seed',
+            a.id, a.person_id
+       from public.review_revisions v
+       join public.actors a
+         on a.business_id = v.business_id and a.kind = 'person' and a.active
+        and a.person_id is not null
+      where v.business_id = $1
+      order by v.review_id, v.number desc, a.id limit 1 returning 1`,
   'public.review_decisions': `insert into public.review_decisions
        (business_id, id, review_id, revision_id, digest, response, author_person_id,
         decided_by_actor_id, decided_by_person_id, single_operator_self_approval)

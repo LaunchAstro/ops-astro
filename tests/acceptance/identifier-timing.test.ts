@@ -24,6 +24,7 @@ import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
 import { seedForeignTag, freshClientTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
+import { reviewRun } from './review-run-recipe.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
@@ -872,6 +873,15 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
         fence: picked.fence,
         changeRequestId: randomUUID(),
       }),
+    });
+    const run = await reviewRun(w);
+    out.push({
+      op: 'review.record_run_review',
+      operand: 'revisionId',
+      by: { kind: 'agent', identity: run.agent, credential: run.credential },
+      code: 'NOT_FOUND',
+      foreign: () => ({ ...run.body, revisionId: review.revisionId }),
+      fabricated: () => ({ ...run.body, revisionId: randomUUID() }),
     });
     return out;
   }

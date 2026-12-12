@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A non-superuser schema owner can apply the migration while historical notes and decisions remain unchanged."
+}

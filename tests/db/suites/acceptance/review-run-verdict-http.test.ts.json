@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Real HTTP requests record an audited agent verdict and refuse person, foreign and fabricated identifiers without domain changes."
+}
