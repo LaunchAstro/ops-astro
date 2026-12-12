@@ -38,6 +38,11 @@ With two roles, the server refuses runtime DDL, so no convention has to forbid
 it. `force row level security` is then the barrier itself, not the last line of
 one.
 
+The [API metadata inventory](API-METADATA.md) distinguishes catalogue SQL
+from OpenAPI and GraphQL visibility. Revoking table grants does not hide
+column defaults, enum labels, object names or shared descriptions from SQL.
+Its synthetic container proof records the remaining channels and fix tickets.
+
 ## Commands
 
 Node 24 must be on the path, as [the slice's prerequisites](README.md#prerequisites)
