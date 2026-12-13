@@ -2,7 +2,8 @@
 --
 -- API introspection can expose comments without table SELECT. Pin reviewed
 -- object addresses and exact text; never echo a refused comment. Stored
--- PostgREST declarations include authenticator and database settings. API-role
+-- PostgREST declarations (db_schemas, its db_schema alias and
+-- db_extra_search_path) include authenticator and database settings. API-role
 -- search paths also bound GraphQL introspection, conservatively even when its
 -- extension is absent. External PostgREST configuration must agree with these
 -- declarations; a catalogue cannot observe dashboard-only configuration.
@@ -28,16 +29,23 @@ begin
   if api is not null then
     for declaration, postgrest_names in
       select current_setting('pgrst.db_schemas',true),true
+      union select current_setting('pgrst.db_schema',true),true
+      union select current_setting('pgrst.db_extra_search_path',true),true
       union select boot_val,false from pg_show_all_settings() where name='search_path'
-      union select substring(v from position('=' in v)+1),split_part(v,'=',1)='pgrst.db_schemas'
+      union select substring(v from position('=' in v)+1),split_part(v,'=',1)<>'search_path'
         from pg_db_role_setting s cross join lateral unnest(s.setconfig) v
        where s.setdatabase in (0,(select oid from pg_database where datname=current_database()))
          and (s.setrole=0 or exists(select 1 from pg_roles r where r.oid=s.setrole
               and (r.rolname='authenticator' or r.oid=any(api)
                    or exists(select 1 from unnest(api) x where pg_has_role(x,r.oid,'member')))))
-         and split_part(v,'=',1) in ('pgrst.db_schemas','search_path')
+         and split_part(v,'=',1) in ('pgrst.db_schemas','pgrst.db_schema',
+                                     'pgrst.db_extra_search_path','search_path')
     loop
       if declaration is null or declaration='' then continue; end if;
+      -- PostgREST strips Unicode whitespace that the trims below would keep.
+      if declaration ~ '[^ -~]' then
+        raise exception 'unreviewed API-exposed comment: malformed schema declaration';
+      end if;
       if postgrest_names then
         -- PostgREST splits on commas and trims; case and quote marks are literal.
         -- Keep these names in addition to the conservative SQL spellings below.

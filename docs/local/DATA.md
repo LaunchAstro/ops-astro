@@ -668,10 +668,13 @@ another overload and copied text on another object refuse. Removing a comment
 passes. The baseline contains the public schema description and the seven
 link view/function descriptions in `20261210013841_live_record_links.sql`.
 
-Its scope includes `public`, `graphql_public`, stored PostgREST schema
-settings for the database, authenticator and API roles, and API search paths
-used by GraphQL. Quoted identifiers and `$user` schemas are resolved before
-checking. The guard reads catalogues as the migrating role, changes no
+Its scope includes `public`, `graphql_public`, the stored PostgREST settings
+`pgrst.db_schemas`, its singular alias `pgrst.db_schema` and
+`pgrst.db_extra_search_path` for the database, authenticator and API roles,
+and API search paths used by GraphQL. Quoted identifiers and `$user` schemas
+are resolved before checking. A declaration holding any non-ASCII or control
+character refuses, because PostgREST strips Unicode whitespace that SQL
+keeps. The guard reads catalogues as the migrating role, changes no
 comments and never prints comment contents in a refusal.
 
 A new API comment needs a reviewed successor to the exact-object baseline.
@@ -681,7 +684,8 @@ until then a new comment refuses. Keeping comments in code review also avoids
 turning introspection into a path for private information.
 
 The deploy inventory must confirm that dashboard-only PostgREST exposed
-schemas agree with the database declarations; SQL cannot observe that external
+schemas and extra search path (`db-schemas`, `db-extra-search-path`) agree
+with the database declarations; SQL cannot observe that external
 configuration. SQL catalogue visibility is broader than HTTP OpenAPI or
 GraphQL visibility. Defaults, enum labels, object names and shared role
 comments remain tracked in #3111. This guard does not claim to close those
