@@ -2,6 +2,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, expect, it as vitestIt, vi } from 'vitest';
+import { auditPayloadDigest } from '../../packages/core-commands/src/commands/audit-digest.ts';
 import { executeCredentialCommand } from '../../packages/core-commands/src/commands/credential-envelope.ts';
 import { payloadDigest } from '../../packages/core-digest/src/index.ts';
 import {
@@ -197,7 +198,14 @@ it('a failed refusal of a sealed credential request keeps a keyed digest and no 
     delegationCredentialKeys(),
   );
   expect(expected.unkeyed).toBe(false);
-  expect(events[0]?.payload_digest === expected.digest).toBe(true);
+  const keyed = auditPayloadDigest(world.alpha, {
+    actorId: String(detail['agentActorId']),
+    command: body.command,
+    outcome: 'failed',
+    payloadDigest: expected.digest,
+  });
+  expect(events[0]?.payload_digest === keyed).toBe(true);
+  expect(events[0]?.payload_digest === expected.digest).toBe(false);
   expect(JSON.stringify(events).includes(body.value)).toBe(false);
   expect(JSON.stringify(events).includes(call.credential)).toBe(false);
 });
