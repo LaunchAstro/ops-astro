@@ -41,6 +41,10 @@ not represented here as current-candidate certification. The curated
 [technical references](technical-references.md) help reproduce the reasoning;
 they do not replace that digest or its verdicts.
 
+The [owner record, Dec 2026](owner-record-2026-12.md) links the owner's
+decisions of 6 to 10 December 2026 to their tickets, mockups and pull
+requests.
+
 [Publication checklist](publication-checklist.md) lists the remaining gates.
 [Ruleset procedure](ruleset.md) describes intended hosted enforcement. Exact
 candidate manifests, local results, and independent review reports belong

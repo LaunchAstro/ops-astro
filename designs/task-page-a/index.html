@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en-AU" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Ops Astro task page, concept A: conversation first. One activity timeline, a properties sidebar you edit in place, and the next move at the top.">
+  <title>Task page · Concept A · Conversation first</title>
+  <link rel="icon" href="data:,">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chivo+Mono:wght@300;400;500&family=Funnel+Display:wght@400;500;600&family=Funnel+Sans:wght@300..800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Icons: Lucide outlines at stroke 1.75, the set Ops Astro draws. -->
+  <svg class="sprite" aria-hidden="true">
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.94 15.5A2 2 0 0 0 8.5 14.06l-6.13-1.58a.5.5 0 0 1 0-.96L8.5 9.94A2 2 0 0 0 9.94 8.5l1.58-6.13a.5.5 0 0 1 .96 0L14.06 8.5A2 2 0 0 0 15.5 9.94l6.13 1.58a.5.5 0 0 1 0 .96L15.5 14.06a2 2 0 0 0-1.44 1.44l-1.58 6.13a.5.5 0 0 1-.96 0z"/><path d="M20 3v4M22 5h-4"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9V3z"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/></symbol>
+    <symbol id="i-sun-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14"/><path d="M4 16V4h12"/></symbol>
+    <symbol id="i-diamond" viewBox="0 0 24 24"><path d="M2.7 10.3a2.41 2.41 0 0 0 0 3.41l7.59 7.59a2.41 2.41 0 0 0 3.41 0l7.59-7.59a2.41 2.41 0 0 0 0-3.41l-7.59-7.59a2.41 2.41 0 0 0-3.41 0Z"/></symbol>
+  </svg>
+
+  <!-- The mockup's own bar. Not part of the task page. -->
+  <header class="appbar">
+    <a class="wordmark" href="../" aria-label="Back to all three concepts">
+      <b>OPS ASTRO</b><small>TASK PAGE · CONCEPT A · CONVERSATION FIRST</small>
+    </a>
+    <div class="appbar__tools">
+      <a class="quiet" href="../">All concepts</a>
+      <button class="quiet" type="button" id="resetDemo">Reset demo</button>
+      <button class="iconbtn" type="button" id="themeToggle" aria-label="Switch between light and dark"><svg><use href="#i-sun-moon"/></svg></button>
+    </div>
+  </header>
+
+  <main class="shell" id="top">
+
+    <!-- 1. What this is, and whose move it is. -->
+    <header class="head">
+      <nav class="crumb" aria-label="Where this task sits">
+        <a href="../">Tasks</a><span aria-hidden="true">/</span>
+        <span id="crumbClient">Meridian Dental</span><span aria-hidden="true">/</span>
+        <span class="crumb__key">T-48</span>
+        <button class="ghost" type="button" data-action="copy-link" aria-label="Copy the link to this task" title="Copy the link to this task"><svg><use href="#i-link"/></svg></button>
+      </nav>
+      <h1 class="title" id="title" tabindex="0" role="textbox" aria-label="Task title. Click to rename." spellcheck="false"></h1>
+      <section class="now" id="now" aria-live="polite" aria-label="Status, whose move and the next action"></section>
+    </header>
+
+    <!-- 2. Every field of the task, edited in place. A sidebar on desktop; a fold under the header on a phone. -->
+    <aside class="props" id="props" aria-label="Task details">
+      <button class="props__toggle" type="button" id="propsToggle" aria-expanded="false" aria-controls="propsBody">
+        <span class="k">Details</span>
+        <span class="props__summary" id="propsSummary"></span>
+        <svg><use href="#i-chevron"/></svg>
+      </button>
+      <div class="props__body" id="propsBody">
+        <div class="props__head"><span class="k">Details</span><span class="hint">Click any value to change it</span></div>
+        <div class="plist" id="plist"></div>
+
+        <section class="pblock" aria-label="Time tracked">
+          <div class="pblock__head"><span class="k">Time tracked</span><span class="mono" id="timeTotal"></span></div>
+          <div class="bar"><i id="timeBar"></i></div>
+          <div class="timerow">
+            <button class="btn" type="button" id="timerButton" data-action="timer"><svg><use href="#i-play"/></svg><span>Start timer</span></button>
+            <form class="logform" id="logForm">
+              <input class="input" id="logInput" placeholder="or log, eg 45m" aria-label="Log time, for example 45m or 1h 30m" autocomplete="off">
+              <button class="btn" type="submit">Log</button>
+            </form>
+          </div>
+          <p class="hint">Entries show up in the activity, in order.</p>
+        </section>
+
+        <section class="pblock" aria-label="Agent run">
+          <div class="pblock__head"><span class="k">Agent run</span><span class="mono" id="agentSpend">AUD 0.42 of 20.00</span></div>
+          <p class="agentline" id="agentLine"></p>
+          <button class="textbtn" type="button" data-action="open-run">Brief, steps and spend <svg><use href="#i-arrow"/></svg></button>
+        </section>
+      </div>
+    </aside>
+
+    <!-- 3. The work itself: description, a short checklist, then one conversation. -->
+    <div class="body">
+      <section class="block" aria-labelledby="descLabel">
+        <div class="block__head"><span class="k" id="descLabel">Description</span><button class="textbtn textbtn--quiet" type="button" data-action="edit-desc" id="descEditBtn">Edit</button></div>
+        <div id="desc"></div>
+      </section>
+
+      <section class="block" aria-labelledby="subsLabel">
+        <div class="block__head"><span class="k" id="subsLabel">Subtasks</span><span class="mono muted" id="subsCount"></span></div>
+        <div class="bar bar--thin"><i id="subsBar"></i></div>
+        <ul class="subs" id="subs"></ul>
+        <form class="subadd" id="subForm">
+          <svg aria-hidden="true"><use href="#i-plus"/></svg>
+          <input id="subInput" placeholder="Add a subtask and press Enter" aria-label="Add a subtask" autocomplete="off">
+        </form>
+      </section>
+
+      <section class="block block--activity" aria-labelledby="actLabel">
+        <div class="block__head block__head--activity">
+          <h2 class="h2" id="actLabel">Activity</h2>
+          <div class="filters" role="tablist" aria-label="Show in the activity" id="filters"></div>
+        </div>
+        <ol class="feed" id="feed"></ol>
+
+        <form class="composer" id="composer" data-audience="internal">
+          <span class="tl__mark"><span class="av">NM</span></span>
+          <div class="composer__box">
+            <div class="composer__top">
+              <div class="seg" role="radiogroup" aria-label="Who sees this">
+                <button type="button" role="radio" aria-checked="true" data-audience="internal">Internal note</button>
+                <button type="button" role="radio" aria-checked="false" data-audience="client">Client reply</button>
+              </div>
+              <span class="composer__who" id="composerWho"></span>
+            </div>
+            <textarea id="composerInput" rows="3" aria-label="Write a comment"></textarea>
+            <div class="composer__foot">
+              <span class="hint">Enter to send · Shift + Enter for a new line</span>
+              <button class="btn btn--primary btn--md" type="submit" id="composerSend">Add note</button>
+            </div>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <!-- Technical detail lives here, one click away: the agent's brief, its steps, scope and spend. -->
+  <dialog class="sheet" id="runSheet" aria-labelledby="sheetTitle">
+    <div class="sheet__in" id="sheetBody"></div>
+  </dialog>
+
+  <div class="pop" id="pop" hidden></div>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -205,3 +205,11 @@ tests/records/website-onboarding-samples/*.json
 # voice-generator at 0cef403; tests/records/roadmap-content-digest.test.ts holds the words' digest.
 packages/core-records/src/voice/roadmap-content.json
 tests/records/roadmap-score-cases.json
+
+# Approved UI mockups and their specs, kept as the owner signed them off so a
+# builder can open them as they were shown. Reference only, not product code.
+# Each folder's README.md is formatted as usual.
+designs/*/index.html
+designs/*/styles.css
+designs/*/app.js
+designs/*/SPEC.md
