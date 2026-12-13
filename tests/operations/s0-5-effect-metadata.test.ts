@@ -135,7 +135,9 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
   if (name === 'task.purge') await harness.world.db.admin.execute(TRASH_PAST_WINDOW);
   const before = await fingerprint(harness.world.db.admin);
   const answer = await harness.asPerson(name, prepared.body);
-  if (answer.code !== 'ok') return [`${name}: its fixture was refused ${answer.code}`];
+  if (answer.code !== 'ok' && answer.code !== FAILS_CLOSED[name]) {
+    return [`${name}: its fixture was refused ${answer.code}`];
+  }
   const written = changed(before, await fingerprint(harness.world.db.admin));
   return [
     ...(declaration.kind === 'write' && written.length === 0 && !(name in NO_CHANGE)
@@ -181,6 +183,15 @@ const NO_CHANGE: Readonly<Record<string, string>> = {
     'in-app is always on and email waits on AW-07b, so nothing is stored yet (tests/commands/inbox-escalation-settings.test.ts)',
   'media.upload_parts':
     'it signs part URLs at the store and writes no row (tests/review/finished-media-parts-are-not-sent-again-after-a-disconnect.test.ts)',
+};
+
+/**
+ * Reads that answer one fixed refusal until a seam lands; the refused call is still
+ * fingerprinted, so any row it changes fails as undeclared.
+ */
+const FAILS_CLOSED: Readonly<Record<string, string>> = {
+  // #2736: the References read fails closed, as audit-per-operation and role-case-matrix pin.
+  'questionnaire.handoff': 'REFERENCE_READ_UNAVAILABLE',
 };
 
 const TRASH_PAST_WINDOW = `update records set deleted_at = now() - interval '9 years' where deleted_at is not null`;
