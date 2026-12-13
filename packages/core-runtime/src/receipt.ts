@@ -68,7 +68,7 @@ export async function readReceipt(
                 'commentId', c.id, 'audience', c.data ->> 'audience'),
               'settlement', case when att.state = 'settled'
                 then json_build_object('state', 'settled', 'heldMinor', res.held_minor,
-                  'spentMinor', att.actual_minor, 'releasedMinor', res.held_minor - att.actual_minor)
+                  'spentMinor', res.actual_minor, 'releasedMinor', res.held_minor - res.actual_minor)
                 else json_build_object('state', case when att.state = 'liability_unknown'
                   then 'liability_unknown' else 'unpriced' end, 'heldMinor', res.held_minor)
                 end) as receipt

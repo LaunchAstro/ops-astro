@@ -32,7 +32,6 @@ import {
   type CallResult,
   type WireRefusal,
 } from '../operations/client.ts';
-import { rereading } from './reader.ts';
 
 /**
  * What a read is, before anything draws it: one member per outcome.
@@ -83,6 +82,15 @@ export type ReadState<T> =
       readonly because: string;
       readonly grantKey: string;
     };
+
+/** A read in flight that keeps `previous` drawn, as a reread's `loading` does. */
+export const rereading = <T>(previous: T, grantKey: string): ReadState<T> => ({
+  outcome: 'loading',
+  previous,
+  refusal: null,
+  because: null,
+  grantKey,
+});
 
 export function initialState<T>(grantKey: string): ReadState<T> {
   return { outcome: 'loading', previous: null, refusal: null, because: null, grantKey };

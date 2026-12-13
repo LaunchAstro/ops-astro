@@ -25,7 +25,6 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   APPLICATION_ROLE,
   createEmptyDatabase,
-  databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
 import {
@@ -42,8 +41,10 @@ import { executeCommand } from '../../packages/core-commands/src/commands/envelo
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import { insertBusiness } from '../identity/fixture.ts';
 import { enrol, grantTo, installSpine, type Member } from '../commands/fixture.ts';
+import { migrationTestServer } from '../support/migration-test-server.ts';
 
-const serverUrl = databaseUrlFromEnvironment();
+const serverUrl = migrationTestServer();
+const databaseOptions = serverUrl === undefined ? {} : { serverUrl };
 
 if (serverUrl === undefined) {
   console.warn(
@@ -57,7 +58,7 @@ const LIMIT = 1000;
 const onDisk = readMigrations('migrations');
 
 async function at0028(part: string): Promise<EmptyDatabase> {
-  const db = await createEmptyDatabase({ part });
+  const db = await createEmptyDatabase({ ...databaseOptions, part });
   await applyMigrations(
     db.admin,
     onDisk.filter((m) => THROUGH_0028(m.version)),
@@ -233,7 +234,7 @@ describe.skipIf(serverUrl === undefined)('TEMPORARY after an upgrade from 0028',
   }, 120_000);
 
   it('migrates a fresh database with TEMPORARY refused, as before', async () => {
-    db = await createEmptyDatabase({ part: 'guardtempfresh' });
+    db = await createEmptyDatabase({ ...databaseOptions, part: 'guardtempfresh' });
     const migration = await applyMigrations(db.admin, onDisk);
     expect(migration.applied).toHaveLength(onDisk.length);
     expect(await appHoldsTemporary(db, await insertBusiness(db.app, 'guard-fresh'))).toBe(false);
@@ -388,7 +389,7 @@ describe.skipIf(serverUrl === undefined)('0031 on a fresh database', () => {
   let db: EmptyDatabase;
 
   beforeAll(async () => {
-    db = await createEmptyDatabase({ part: 'guardfresh' });
+    db = await createEmptyDatabase({ ...databaseOptions, part: 'guardfresh' });
   }, 60_000);
 
   afterAll(async () => {

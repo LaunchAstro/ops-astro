@@ -74,6 +74,8 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
   'apps/web/src/held-address.tsx': "threads the page's fetch to the product's own API",
   'apps/local-agent/codex.ts': 'LA-1, laptop only: spawns `codex`, which calls its vendor',
   'apps/local-agent/runner.ts': "LA-1, laptop only: listens on loopback for custody's dispatch",
+  'apps/local-agent/runner-listener.ts':
+    'binds the local runner only to 127.0.0.1; startup opens no outbound connection',
   // C80: not a model call, so not via custody's broker; whether it should be is open for Sol.
   'packages/core-connectors/src/capture/transport.ts':
     "C80's pinned HTTPS transport: only to an address already checked, no redirect",

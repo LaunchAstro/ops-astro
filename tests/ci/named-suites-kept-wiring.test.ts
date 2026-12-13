@@ -50,5 +50,8 @@ describe('the wiring', () => {
     const node = steps.findIndex((s) => String(s['uses']).startsWith('actions/setup-node@'));
     expect(node).toBeGreaterThan(-1);
     expect(steps.indexOf(step)).toBeGreaterThan(node);
+    const install = steps.findIndex((s) => s['run'] === 'pnpm install --frozen-lockfile');
+    expect(install).toBeGreaterThan(node);
+    expect(steps.indexOf(step)).toBeGreaterThan(install);
   });
 });

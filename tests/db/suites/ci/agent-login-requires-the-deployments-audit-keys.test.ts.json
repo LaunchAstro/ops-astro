@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "The agent-login tool owns a loopback provider and proves missing deployment audit keys refuse before any provider or act write."
+}

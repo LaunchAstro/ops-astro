@@ -72,8 +72,16 @@ async function productAt(tree) {
         ...(await load('core-records/src/commands/envelope.ts')),
         ...(await load('core-records/src/commands/refusal.ts')),
       };
+  const credentialPath = 'core-records/src/authority/credential-keys.ts';
+  const credentials = existsSync(join(tree, 'packages', credentialPath))
+    ? await load(credentialPath)
+    : undefined;
+  const keys = credentials?.configuredCredentialKeys({ ...process.env });
   return {
-    executeCommand: commands.executeCommand,
+    executeCommand: (...args) =>
+      credentials?.withCredentialKeys === undefined
+        ? commands.executeCommand(...args)
+        : credentials.withCredentialKeys(keys, () => commands.executeCommand(...args)),
     isCommandRefusal: commands.isCommandRefusal,
     issueGrant: (await load('core-records/src/authority/grants.ts')).issueGrant,
     installTaskSpine: (await load('core-records/src/tasks/install.ts')).installTaskSpine,

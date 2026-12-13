@@ -13,7 +13,7 @@ const withDatabase = it.skipIf(databaseUrlFromEnvironment() === undefined);
 
 const graduation = 'tests/connections/mp-14-10a-graduation-read.test.ts';
 const identifiers = 'tests/reads/a-read-refuses-identifiers-it-does-not-take.test.ts';
-const trees = ['packages', 'apps', 'scripts', 'tests', 'migrations'];
+const trees = ['packages', 'apps', 'scripts', 'tests', 'migrations', 'deploy/staging/compose.json'];
 
 function runCopy(file: string, from: string, to: string, name?: string, suite?: string) {
   const copy = createSourceMutant({ file, from, to, trees });

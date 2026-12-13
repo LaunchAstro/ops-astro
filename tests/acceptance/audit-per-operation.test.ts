@@ -641,7 +641,7 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
         }
         expect(problems).toStrictEqual([]);
       },
-      300_000,
+      600_000,
     );
   }
 

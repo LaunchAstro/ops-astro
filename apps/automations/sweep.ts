@@ -34,6 +34,10 @@ import { HELD_ELSEWHERE } from '../api/held-elsewhere.ts';
 import { occurrenceRound, type SweepOutcome } from '../api/occurrence-sweeper.ts';
 import { parseRecoveryScope } from '../api/recovery-entry.ts';
 import { createBusinessResolver } from '../api/server.ts';
+import {
+  parseCredentialKeys,
+  withCredentialKeys,
+} from '../../packages/core-records/src/authority/credential-keys.ts';
 
 export type Environment = Readonly<Record<string, string | undefined>>;
 
@@ -105,6 +109,13 @@ export async function sweepEntry(
   }
   const settings = sweepSettings(environment);
   if (!settings.ok) return { code: 2, line: `automation sweep: ${settings.problem}` };
+  const auditKeys = parseCredentialKeys(
+    environment['DELEGATION_CREDENTIAL_KEY_ID'],
+    environment['DELEGATION_CREDENTIAL_KEYS'],
+  );
+  if (!auditKeys.ok) {
+    return { code: 2, line: 'automation sweep: DELEGATION_CREDENTIAL key settings required' };
+  }
   const counts: Record<SweepOutcome, number> = { swept: 0, noWorker: 0, failed: 0 };
   const lookup = connectAsAdmin(settings.lookupUrl, { source: 'lookup' });
   const database = connect(settings.databaseUrl, { source: 'runtime' });
@@ -112,13 +123,16 @@ export async function sweepEntry(
     const businesses = await resolveKeys(lookup, settings.keys, () => {
       counts.failed += 1;
     });
-    await occurrenceRound(database, {
-      businesses: async () => await Promise.resolve(businesses),
-      ...(options.now === undefined ? {} : { now: options.now }),
-      report: (outcome) => {
-        counts[outcome] += 1;
-      },
-    })();
+    await withCredentialKeys(
+      auditKeys,
+      occurrenceRound(database, {
+        businesses: async () => await Promise.resolve(businesses),
+        ...(options.now === undefined ? {} : { now: options.now }),
+        report: (outcome) => {
+          counts[outcome] += 1;
+        },
+      }),
+    );
   } finally {
     await Promise.allSettled([lookup.close(), database.close()]);
   }

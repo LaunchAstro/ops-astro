@@ -2,32 +2,26 @@
 import type { TaskReadResult, TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
 import type { CallResult, CommandOutcome, OperationsClient } from '../../operations/client.ts';
 import { settle, type Settlement } from '../../records/use-command.ts';
-import type {
-  Attempt,
-  TimerBinding,
-  TimerCustody,
-  TimerState,
-  TimerTask,
+import {
+  initialTimerState,
+  type Attempt,
+  type ReadFlight,
+  type TimerBinding,
+  type TimerCustody,
+  type TimerState,
+  type TimerTask,
 } from './task-timer-types.ts';
-import { refusedAsRunning, runningElsewhere, unheld } from './task-timer-recover.ts';
+import {
+  refusedAsRunning,
+  refusedAttempt,
+  runningElsewhere,
+  unheld,
+} from './task-timer-recover.ts';
 export type { TimerState, TimerTask } from './task-timer-types.ts';
-
-interface ReadFlight {
-  readonly ticket: number;
-  readonly keys: Set<string>;
-  answer: Promise<CallResult<TaskReadResult>> | null;
-}
-const initial = (): TimerState => ({
-  binding: null,
-  attempt: null,
-  changed: 0,
-  unavailable: false,
-  durability: 'none',
-});
 
 /** One owner's known clock and one exact write envelope; reads cannot settle a lost write. */
 export class TaskTimer {
-  private state: TimerState = initial();
+  private state: TimerState = initialTimerState();
   private version = 0;
   private dispatchVersion = 0;
   private readVersion = 0;
@@ -44,7 +38,7 @@ export class TaskTimer {
     this.ownerOn = ownerOn;
     this.custody = custody;
     if (custody?.restored !== null && custody?.restored !== undefined)
-      this.state = { ...initial(), ...custody.restored, unavailable: true };
+      this.state = { ...initialTimerState(), ...custody.restored, unavailable: true };
     if (this.ownerOn()) this.state = this.keep(this.state);
   }
   private keep(next: TimerState): TimerState {
@@ -59,6 +53,7 @@ export class TaskTimer {
   rebind(client: OperationsClient): void {
     if (!this.ownerOn() || this.client === client) return;
     this.client = client;
+    this.state = { ...this.state, stopDenied: false };
     this.version += 1;
     const attempt = this.state.attempt;
     if (attempt?.status === 'pending')
@@ -163,13 +158,10 @@ export class TaskTimer {
     if (outcome.kind !== 'ok') {
       this.put({
         ...this.state,
-        attempt: {
-          ...current,
-          status: outcome.kind === 'unknown' || attempt.uncertain ? 'unknown' : 'refused',
-          uncertain: attempt.uncertain || outcome.kind === 'unknown',
-          refusal: outcome.kind !== 'unknown',
-          because: outcome.because,
-        },
+        stopDenied:
+          this.state.stopDenied === true ||
+          (attempt.command === 'time.stop' && outcome.kind === 'closed'),
+        attempt: refusedAttempt(attempt, current, outcome),
       });
       // A refused retry of a lost attempt reads the held task, wherever the
       // person is, so Stop waiting is judged against its timer as it is.
@@ -188,6 +180,7 @@ export class TaskTimer {
       ...this.state,
       attempt: null,
       changed: this.state.changed + 1,
+      stopDenied: false,
       binding: this.settledBinding(current, running),
     });
   }

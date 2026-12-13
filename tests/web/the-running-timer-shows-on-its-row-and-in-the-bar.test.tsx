@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act, type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
-import type { ProjectRow } from '@launchastro/ui';
+import type { ProjectRow } from '../../packages/ui/src/index.ts';
 import { ProjectName } from '../../packages/ui/src/surfaces/ProjectName.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { rowActions } from '../../apps/web/src/screens/projects-row.ts';

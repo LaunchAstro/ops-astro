@@ -261,20 +261,22 @@ export async function runCodex(
   if (HOME_INSTRUCTIONS.some((name) => existsSync(join(settings.codexHome, name)))) return null;
   const cwd = folders(settings);
   return await new Promise((resolve) => {
-    const child = spawnCodex(settings, codexArgs(model, cwd), cwd);
+    const { holds, stopGroup, release } = heldGroup();
+    const child = spawnCodex(settings, codexArgs(model, cwd), cwd, true);
     const parts: Buffer[] = [];
+    holds(child.pid);
     let bytes = 0;
     let done = false;
     const finish = (result: CodexResult | typeof UNKNOWN | null): void => {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      stopGroup();
+      release();
+      signal?.removeEventListener('abort', stop);
       resolve(result);
     };
-    const stop = (): void => {
-      child.kill('SIGKILL');
-      finish(UNKNOWN);
-    };
+    const stop = (): void => finish(UNKNOWN);
     const timer = setTimeout(stop, settings.timeoutMs);
     signal?.addEventListener('abort', stop, { once: true });
     child.stdout.on('data', (chunk: Buffer) => {
@@ -335,8 +337,11 @@ function heldGroup(): {
   return { holds, stopGroup, release };
 }
 
-/** On the ChatGPT plan (an API key bills per call): `codex login status` exits 0 with that line. */
-export async function codexLogin(settings: RunnerSettings, deadlineMs = 10_000): Promise<boolean> {
+/** ChatGPT login status, or `not_found` when the executable is absent or cannot run. */
+export async function codexLogin(
+  settings: RunnerSettings,
+  deadlineMs = 10_000,
+): Promise<boolean | 'not_found'> {
   // Codex refuses a CODEX_HOME that is not there, so a missing one holds no login; nothing is made.
   if (!existsSync(settings.codexHome)) return false;
   return await new Promise((resolve) => {
@@ -358,9 +363,11 @@ export async function codexLogin(settings: RunnerSettings, deadlineMs = 10_000):
       resolve(false);
       stopGroup();
     }, deadlineMs);
-    child.on('error', () => {
+    child.on('error', (error: NodeJS.ErrnoException) => {
+      clearTimeout(timer);
+      stopGroup();
       release();
-      resolve(false);
+      resolve(error.code === 'ENOENT' || error.code === 'EACCES' ? 'not_found' : false);
     });
     child.on('close', (code) => {
       clearTimeout(timer);

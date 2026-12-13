@@ -96,3 +96,15 @@ describe('the scheduled entry with firing not on', () => {
     expect(connections).toBe(0);
   }, 30_000);
 });
+
+it('refuses firing with no handed deployment key settings before opening a connection', async () => {
+  const answer = await sweepEntry({
+    AUTOMATION_FIRING: 'on',
+    AUTOMATION_BUSINESS_KEYS: 'none',
+    DATABASE_URL: login,
+    DATABASE_LOOKUP_URL: login,
+  });
+  expect(answer.code).toBe(2);
+  expect(answer.line).toContain('DELEGATION_CREDENTIAL');
+  expect(connections).toBe(0);
+});

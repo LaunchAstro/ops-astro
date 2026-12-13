@@ -71,6 +71,8 @@ function server(answer: () => Response) {
     // The frame's held keys (#2579); unanswered, so nothing is hidden.
     if (String(url).endsWith('/session/capabilities'))
       return Promise.resolve(new Response(null, { status: 503 }));
+    if (String(url).endsWith('/time/running'))
+      return Promise.resolve(json({ ok: true, running: null }));
     urls.push(String(url));
     return Promise.resolve(answer());
   }) as unknown as typeof globalThis.fetch;

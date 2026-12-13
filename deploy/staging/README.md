@@ -495,14 +495,16 @@ businesses, then it exits. Each business is swept in its own transaction as
 its own active worker; a business with none is skipped. No route, command
 line verb or request reaches it.
 
-Its env file, `@STAGING_SWEEP_ENV_FILE@`, holds four settings:
+Its env file, `@STAGING_SWEEP_ENV_FILE@`, holds these settings:
 
-| Setting                    | What it is                                                                                     |
-| -------------------------- | ---------------------------------------------------------------------------------------------- |
-| `AUTOMATION_FIRING`        | exactly `on` to sweep; unset or any other value is off                                         |
-| `AUTOMATION_BUSINESS_KEYS` | the business keys to sweep, comma separated, or `none`, written as `RECOVERY_BUSINESS_KEYS` is |
-| `DATABASE_URL`             | the application login, the one the endings loop holds on this machine                          |
-| `DATABASE_LOOKUP_URL`      | the lookup login, which reads business ids and keys alone                                      |
+| Setting                        | What it is                                                                                     |
+| ------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `AUTOMATION_FIRING`            | exactly `on` to sweep; unset or any other value is off                                         |
+| `AUTOMATION_BUSINESS_KEYS`     | the business keys to sweep, comma separated, or `none`, written as `RECOVERY_BUSINESS_KEYS` is |
+| `DATABASE_URL`                 | the application login, the one the endings loop holds on this machine                          |
+| `DATABASE_LOOKUP_URL`          | the lookup login, which reads business ids and keys alone                                      |
+| `DELEGATION_CREDENTIAL_KEY_ID` | the deployment's active delegation key id, also used for audit fingerprints                    |
+| `DELEGATION_CREDENTIAL_KEYS`   | the deployment's keyring; missing or malformed means firing is refused before connecting       |
 
 Unset means off: the run prints `automation sweep: firing off` and exits 0
 before it reads another setting or opens a connection. On, it prints one

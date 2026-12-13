@@ -26,7 +26,9 @@
 // whose stream sends the same frames; it ends with `floor` when Realtime is
 // off or lost, and the floor then rereads as for `no-channel`.
 
-import { eitherOf } from './live-realtime.ts';
+import { eitherOf, type LiveClient, type OpenTopics } from './live-realtime.ts';
+
+export type { LiveClient, OpenTopics } from './live-realtime.ts';
 
 export const FLOOR_MS = 30_000;
 const REJOIN_MS = 2_000;
@@ -38,12 +40,6 @@ export type LiveChange = 'changed' | 'closed' | 'inbox';
 
 type OnChange = (change: LiveChange) => void;
 type OnSeat = (seat: string | null) => void;
-
-/** Open one stream naming `topics`, null when it is refused or unreachable, or `no-channel` where none is served. */
-export type OpenTopics = (
-  topics: readonly string[],
-  signal: AbortSignal,
-) => Promise<ReadableStream<Uint8Array> | null | 'no-channel'>;
 
 export interface HubOptions {
   readonly visible?: () => boolean;
@@ -275,12 +271,6 @@ export function createLiveHub(
 }
 
 const hubs = new WeakMap<object, LiveHub>();
-
-/** What a hub reads through: the stream, and the live routes (`live/realtime`, the mint). */
-export interface LiveClient {
-  readonly openLive: OpenTopics;
-  readonly live?: (path: string, init: RequestInit) => Promise<unknown>;
-}
 
 /** The tab's one hub for a client: every page drawn through it shares the stream. */
 export function hubOf(client: LiveClient): LiveHub {

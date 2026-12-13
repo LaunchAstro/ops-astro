@@ -25,11 +25,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  createEmptyDatabase,
-  databaseUrlFromEnvironment,
-  type EmptyDatabase,
-} from '../support/fresh-database.ts';
+import { createEmptyDatabase, type EmptyDatabase } from '../support/fresh-database.ts';
 import {
   applyMigrations,
   migrate,
@@ -56,8 +52,10 @@ import {
   type RuntimeFixture,
   stepPlanRecord,
 } from './fixture.ts';
+import { migrationTestServer } from '../support/migration-test-server.ts';
 
-const serverUrl = databaseUrlFromEnvironment();
+const serverUrl = migrationTestServer();
+const databaseOptions = serverUrl === undefined ? {} : { serverUrl };
 
 if (serverUrl === undefined) {
   console.warn(
@@ -241,12 +239,12 @@ interface Built {
 }
 
 async function fresh(): Promise<Built> {
-  const db = await createEmptyDatabase({ part: 'fr1mfresh' });
+  const db = await createEmptyDatabase({ ...databaseOptions, part: 'fr1mfresh' });
   return { db, migration: await applyMigrations(db.admin, onDisk) };
 }
 
 async function upgraded(): Promise<Built> {
-  const db = await createEmptyDatabase({ part: 'fr1mupgraded' });
+  const db = await createEmptyDatabase({ ...databaseOptions, part: 'fr1mupgraded' });
   await applyMigrations(
     db.admin,
     onDisk.filter((m) => SEEDED(m.version)),
@@ -363,7 +361,7 @@ describe.skipIf(serverUrl === undefined).each([
     // The positive-amount check is for the head that lifts the first rule. It
     // is proved here with that rule dropped, in this throwaway database only.
     it('refuses a zero or negative actual once actual is allowed, and keeps a positive one', async () => {
-      const db = await createEmptyDatabase({ part: 'fr1mactual' });
+      const db = await createEmptyDatabase({ ...databaseOptions, part: 'fr1mactual' });
       try {
         await applyMigrations(db.admin, onDisk);
         await db.admin.execute(
@@ -511,7 +509,7 @@ describe.skipIf(serverUrl === undefined)('a 0025 database holding a row a new ru
   it.each(REFUSED_UPGRADES)(
     'refuses the upgrade for %s, stopping before the rule with the rows untouched',
     async (_label, write, message, stopsAt) => {
-      const db = await createEmptyDatabase({ part: 'fr1mrefused' });
+      const db = await createEmptyDatabase({ ...databaseOptions, part: 'fr1mrefused' });
       try {
         await applyMigrations(
           db.admin,

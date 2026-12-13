@@ -6,7 +6,7 @@
 // the answer commands' work (#2733).
 
 import type { VoiceDefinition, VoiceQuestion } from './definition.ts';
-import type { WebsiteQuestion } from './website-definition.ts';
+import type { WebsiteQuestion } from './website-question.ts';
 import { fail, optionalText, record, rowFieldsOf, text, type Raw } from './website-read.ts';
 
 export type PrefillInstrument = 'voice' | 'website' | 'account';

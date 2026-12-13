@@ -31,6 +31,8 @@ import {
   requestDigest,
 } from '../../packages/core-commands/src/commands/payload.ts';
 import type { UncheckedRequest } from '../../packages/core-commands/src/commands/requests.ts';
+import { auditPayloadDigest } from '../../packages/core-commands/src/commands/audit-digest.ts';
+import { withCredentialKeys } from '../../packages/core-records/src/authority/credential-keys.ts';
 import { payloadDigest } from '../../packages/core-digest/src/index.ts';
 import { credentialKeyring } from '../../packages/core-records/src/authority/credential-keys.ts';
 import { createClient } from '../../packages/core-records/src/index.ts';
@@ -414,7 +416,7 @@ describe.skipIf(serverUrl === undefined)('C31 credentials screen (custody)', () 
     ).toBe(200);
   });
 
-  it('C31 commands that carry no secret digest exactly as before', async () => {
+  it('C31 plain operation fingerprints stay stable while audit fingerprints are keyed', async () => {
     const api = apiWith({ delegation: RING_A });
     const commands: [string, Readonly<Record<string, unknown>>][] = [
       ['secret.clear', { secretId: randomUUID() }],
@@ -431,7 +433,25 @@ describe.skipIf(serverUrl === undefined)('C31 credentials screen (custody)', () 
       const golden = payloadDigest(
         comparablePayload({ command, operationId, ...body } as UncheckedRequest),
       );
-      expect(new Set(rows.map((row) => row.digest)), command).toEqual(new Set([golden]));
+      expect(
+        rows.filter((row) => row.source === 'operations').map((row) => row.digest),
+        command,
+      ).toEqual([golden]);
+      const businessId = controls.fixture.business;
+      const actorId = admin.actorId;
+      const auditDigest = withCredentialKeys(RING_A, () =>
+        auditPayloadDigest(businessId, {
+          actorId,
+          command,
+          outcome: 'applied',
+          payloadDigest: golden,
+        }),
+      );
+      expect(
+        rows.filter((row) => row.source === 'audit').map((row) => row.digest),
+        command,
+      ).toEqual([auditDigest]);
+      expect(auditDigest).not.toBe(golden);
     }
   });
 

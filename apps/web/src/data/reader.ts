@@ -60,11 +60,4 @@ export function carryOf<T>(
   return answerOf(held, grantKey);
 }
 
-/** A read in flight that keeps `previous` drawn, as a reread's `loading` does. */
-export const rereading = <T>(previous: T, grantKey: string): ReadState<T> => ({
-  outcome: 'loading',
-  previous,
-  refusal: null,
-  because: null,
-  grantKey,
-});
+export { rereading } from './authorised-read.ts';

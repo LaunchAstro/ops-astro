@@ -24,8 +24,19 @@
 // address. Signals carry no content, so every re-read goes through the API.
 
 import { RealtimeClient, type RealtimeChannel } from '@supabase/realtime-js';
-import type { LiveClient, OpenTopics } from './live.ts';
 import { mintedOf, Pacer, type Kind, type Mint, type Minted } from './live-signals.ts';
+
+/** Open one stream naming `topics`, null when it is refused or unreachable, or `no-channel` where none is served. */
+export type OpenTopics = (
+  topics: readonly string[],
+  signal: AbortSignal,
+) => Promise<ReadableStream<Uint8Array> | null | 'no-channel'>;
+
+/** What a hub reads through: the stream, and the live routes (`live/realtime`, the mint). */
+export interface LiveClient {
+  readonly openLive: OpenTopics;
+  readonly live?: (path: string, init: RequestInit) => Promise<unknown>;
+}
 
 export const REMINT_MS = 240_000;
 const SETTLE_MS = 10_000;

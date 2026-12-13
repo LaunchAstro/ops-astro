@@ -80,15 +80,15 @@ function balance(
   return { heaviest: Math.max(...loads), bound: Math.max(longest, (total / count) * 1.1) };
 }
 
-// DIRSHARD14, the director's 28 October 2026 decision: 14 shards (13 under DIRSHARD13,
-// 19 October), so a merge group runs about 22 jobs at once and two groups fit the account's 60.
-// At most 20 minutes of measured items a shard (13 had reached 20.0 by 28 October), beside about
+// 17 shards since #3233 (13 December 2026): 14 under DIRSHARD14 (28 October) had reached
+// 1199.7 s; 17 carry at most 987.9 s, and a merge group runs about 25 jobs at once, so two
+// groups fit the account's 60. At most 20 minutes of measured items a shard, beside about
 // a minute of checkout, install and the migrated template, well inside the job's 35-minute limit.
 // A plan past it needs more shards or a finer split.
 const SHARD_ITEM_SECONDS = 20 * 60;
 
-it('the run is split 14 ways, each shard near its share', () => {
-  expect(shardCount).toBe(14);
+it('the run is split 17 ways, each shard near its share', () => {
+  expect(shardCount).toBe(17);
   const { heaviest, bound } = balance(items, timings, shardCount);
   expect(heaviest).toBeLessThanOrEqual(bound);
   expect(heaviest, 'the heaviest shard, in seconds of measured items').toBeLessThanOrEqual(

@@ -8,6 +8,7 @@
 // ceiling key and route key (`atCeiling`), as `core-runtime/src/locks.ts` says.
 
 import { randomUUID } from 'node:crypto';
+import { COMMITTED } from './broker-committed.ts';
 import type { TenantQuery } from '../../core-records/src/index.ts';
 import type { ModelOperation } from '../../core-connectors/src/index.ts';
 import type { ConversationCallRequest } from './broker-conversation-types.ts';
@@ -25,12 +26,6 @@ export interface Cap {
   readonly limit_minor: string;
   readonly currency: string;
 }
-
-/** A call's committed amount: its actual once settled, its hold while held, else nothing. */
-export const COMMITTED = `case when m.state = 'settled' then m.actual_minor
-                        when m.state in ('reserved', 'dispatched', 'liability_unknown')
-                          then m.reserved_minor
-                        else 0 end`;
 
 export async function planningCap(tx: TenantQuery, lock: boolean): Promise<Cap | undefined> {
   const [cap] = await tx.query<Cap>(

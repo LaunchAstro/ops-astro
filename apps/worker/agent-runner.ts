@@ -115,10 +115,23 @@ function toolsOver(context: StepContext): ReadonlyMap<string, ToolRun> {
       content: JSON.stringify({ correctionId, state: answer.detail['state'] }),
     };
   };
-  return new Map([
+  const tools = new Map<string, ToolRun>([
     ['task.read', read],
     ['live_correction.request', request],
   ]);
+  const docs =
+    (name: string): ToolRun =>
+    async (args) => {
+      requests += 1;
+      const operationId = `docs:${context.attemptId}:${String(requests)}`;
+      const answer = await context.call(name, { ...args, taskId: context.taskId, operationId });
+      if (!('body' in answer)) return stopOf(answer);
+      return { operationId, content: JSON.stringify(answer.detail) };
+    };
+  for (const name of AGENT_TOOLS.filter((tool) => tool.startsWith('docs.'))) {
+    tools.set(name, docs(name));
+  }
+  return tools;
 }
 
 /** The runner the worker computes an accepted plan with, the agent's loop in place of the synthetic step. */

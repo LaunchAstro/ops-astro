@@ -6,41 +6,12 @@
 // `TURN_MALFORMED`, never a re-ask.
 
 import { canonicalPayload } from '../../core-digest/src/index.ts';
-import { declarationOf, type ToolCall, type TurnPart } from '../../core-wire/src/index.ts';
+import { type ToolCall, type TurnPart } from '../../core-wire/src/index.ts';
+import { argumentsKept, toolKnown } from './broker-tool-arguments.ts';
 import type { TurnRequest } from './broker-types.ts';
 
 const MOST_PARTS = 64;
 const MOST_ARGUMENT_BYTES = 16 * 1024;
-
-/**
- * A correction's operands, as a person sends them (#1624 R7): the agent's
- * request names exactly the command's declared operands, `{taskId, page,
- * word, replacement}` (#1693), so it asks nothing a person could not, and
- * never a base revision: the M5 pins that (register 65).
- */
-const REQUEST_KEYS = Object.keys(declarationOf('live_correction.request').operands ?? {});
-
-/** The longest any operand may be, in UTF-16 units; the command judges its words (#1693). */
-const MOST_OPERAND_UNITS = 4096;
-
-/** The tools the catalogue offers a turn (`AGENT_TOOLS`), each with its operands, every one a string. */
-const TOOLS: ReadonlyMap<string, readonly string[]> = new Map([
-  ['task.read', ['taskId']],
-  ['live_correction.request', REQUEST_KEYS],
-]);
-
-/** A call's arguments are its tool's operands exactly, each a string of 1 to 4,096 units. */
-function argumentsKept(name: string, args: Readonly<Record<string, unknown>>): boolean {
-  const operands = TOOLS.get(name);
-  return (
-    operands !== undefined &&
-    keysAre(args, operands) &&
-    operands.every((key) => {
-      const value = args[key];
-      return typeof value === 'string' && value !== '' && value.length <= MOST_OPERAND_UNITS;
-    })
-  );
-}
 
 /** The tool each kind of result answers. */
 const ANSWERS: Readonly<Record<'task' | 'correction', string>> = {
@@ -117,6 +88,15 @@ function partOf(value: unknown, first: boolean): Part | undefined {
     }
     case 'task':
       return taskOf(value);
+    case 'docs': {
+      const { operationId, toolCallId } = value;
+      if (!keysAre(value, ['ref', 'operationId', 'toolCallId'])) return undefined;
+      return typeof operationId === 'string' &&
+        /^[A-Za-z0-9][A-Za-z0-9._:-]{7,199}$/u.test(operationId) &&
+        typeof toolCallId === 'string'
+        ? { ref: 'docs', operationId, toolCallId }
+        : undefined;
+    }
     case 'correction': {
       const { correctionId, toolCallId } = value;
       if (!keysAre(value, ['ref', 'correctionId', 'toolCallId'])) return undefined;
@@ -135,6 +115,7 @@ function partOf(value: unknown, first: boolean): Part | undefined {
 function inOrder(parts: readonly Part[]): boolean {
   const asked = new Set<string>();
   const answered = new Set<string>();
+  const receipts = new Set<string>();
   for (const part of parts) {
     if (part.ref === 'answer') {
       for (const call of part.toolCalls) {
@@ -142,11 +123,15 @@ function inOrder(parts: readonly Part[]): boolean {
         asked.add(call.id);
       }
     } else if (
-      (part.ref === 'task' || part.ref === 'correction') &&
+      (part.ref === 'task' || part.ref === 'correction' || part.ref === 'docs') &&
       part.toolCallId !== undefined
     ) {
       if (!asked.has(part.toolCallId) || answered.has(part.toolCallId)) return false;
       answered.add(part.toolCallId);
+      if (part.ref === 'docs') {
+        if (receipts.has(part.operationId)) return false;
+        receipts.add(part.operationId);
+      }
     }
   }
   return true;
@@ -167,7 +152,7 @@ export function readTurn(raw: TurnRequest): Turn | undefined {
 
 /** Step 3: every tool offered or asked for is the catalogue's, with arguments of its schema. */
 export function toolsKept(turn: Turn): boolean {
-  if (!turn.tools.every((tool) => TOOLS.has(tool))) return false;
+  if (!turn.tools.every((tool) => toolKnown(tool))) return false;
   const offered = new Set(turn.tools);
   const asked = new Map<string, ToolCall>();
   for (const part of turn.parts) {
@@ -177,12 +162,14 @@ export function toolsKept(turn: Turn): boolean {
         asked.set(call.id, call);
       }
     } else if (
-      (part.ref === 'task' || part.ref === 'correction') &&
+      (part.ref === 'task' || part.ref === 'correction' || part.ref === 'docs') &&
       part.toolCallId !== undefined
     ) {
       const call = asked.get(part.toolCallId);
       // A result answers a call of its own tool, and a read is of the task it asked for.
-      if (call?.name !== ANSWERS[part.ref]) return false;
+      if (part.ref === 'docs') {
+        if (call === undefined || !call.name.startsWith('docs.')) return false;
+      } else if (call?.name !== ANSWERS[part.ref]) return false;
       if (part.ref === 'task' && call.args['taskId'] !== part.taskId) return false;
     }
   }

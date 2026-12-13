@@ -14,8 +14,18 @@
 // (`docs-agent.ts`, #2519): the writer is the agent's actor with its delegating person's grants,
 // and its rows name that task and delegation; an agent's move is asked the same way. A person
 // names no task: a `taskId` on the person path is refused, never dropped.
+//
+// A `clientId` (#2930) opens that client's own folder: made the first time, the same folder
+// every time after, its `detail` saying which. It takes the client's name at the top of the tree,
+// so a `name` or `parentId` beside it is refused, never dropped; a client not of this business is
+// `NOT_FOUND` on `clientId`. Only a person opens one: an agent naming a client is refused.
+//
+// A standing credential (API-2) runs these three as its person, within the keys it carries, as
+// it did before client folders. Like an agent, it opens no client's folder and its write never
+// reaches into one (`outsideClientFolders`): the business's own folders answer it as before.
 
 import {
+  clientFolderView,
   createDocsFolder,
   createDocsPage,
   DOCS_BODY_LIMIT,
@@ -24,6 +34,8 @@ import {
   docsBodyOf,
   docsNameOf,
   docsTitleOf,
+  holdDocsPage,
+  openClientDocsFolder,
   subjectsOf,
   updateDocsPage,
 } from '../../../core-records/src/index.ts';
@@ -71,30 +83,129 @@ const PERSON_NAMES_NO_TASK = refused(
   ),
 );
 
-export const fileDocsFolder: Handler<'docs.create_folder'> = async (tx, context, request) =>
-  request.taskId === undefined
-    ? await fileDocsFolderAs(tx, writerOf(context), request)
-    : PERSON_NAMES_NO_TASK;
+/** A standing credential's call: it writes as an agent does, never into a client's folder. */
+const byCredential = (context: Pick<CommandContext, 'session'>): boolean =>
+  context.session.credentialScope !== undefined;
 
-export const fileDocsPage: Handler<'docs.create_page'> = async (tx, context, request) =>
-  request.taskId === undefined
-    ? await fileDocsPageAs(tx, writerOf(context), request)
-    : PERSON_NAMES_NO_TASK;
+export const fileDocsFolder: Handler<'docs.create_folder'> = async (tx, context, request) => {
+  if (request.taskId !== undefined) return PERSON_NAMES_NO_TASK;
+  if (byCredential(context))
+    return await outsideClientFolders(fileDocsFolderAs)(tx, writerOf(context), request);
+  return request.clientId === undefined
+    ? await fileDocsFolderAs(tx, writerOf(context), request)
+    : await openClientFolder(tx, writerOf(context), request);
+};
+
+/** A client's folder is named by the client and sits at the top: nothing else is sent with it. */
+const CLIENT_FOLDER_ALONE = (field: 'name' | 'parentId'): HandlerOutcome =>
+  refused(
+    refuseCommand(
+      'COMMAND_BODY_INVALID',
+      [field],
+      [`Leave out ${field}: a client's folder takes the client's name, at the top of Docs.`],
+    ),
+  );
+
+async function openClientFolder(
+  tx: TenantQuery,
+  writer: DocsWriter,
+  request: Sent<'docs.create_folder'>,
+): Promise<HandlerOutcome> {
+  if (request.name !== undefined) return CLIENT_FOLDER_ALONE('name');
+  if (request.parentId !== undefined) return CLIENT_FOLDER_ALONE('parentId');
+  const opened = await openClientDocsFolder(tx, writer, { clientId: String(request.clientId) });
+  if (opened.kind === 'no-client') return notFound('clientId', 'client');
+  if (opened.kind === 'not-granted') return NOT_GRANTED;
+  return applied(null, null, { folderId: opened.folderId, created: opened.created });
+}
+
+/** An agent, or a standing credential, files into Docs; a client's own folder is opened by a person. */
+const AGENT_NAMES_NO_CLIENT = refused(
+  refuseCommand(
+    'COMMAND_BODY_INVALID',
+    ['clientId'],
+    ["Leave out clientId: a person opens a client's folder; an agent files into folders."],
+  ),
+);
+
+export const fileDocsPage: Handler<'docs.create_page'> = async (tx, context, request) => {
+  if (request.taskId !== undefined) return PERSON_NAMES_NO_TASK;
+  const write = byCredential(context) ? outsideClientFolders(fileDocsPageAs) : fileDocsPageAs;
+  return await write(tx, writerOf(context), request);
+};
 
 export const reviseDocsPage = async (
   tx: TenantQuery,
   context: CommandContext,
   request: Sent<'docs.update_page'>,
-): Promise<HandlerOutcome> =>
-  request.taskId === undefined
-    ? await reviseDocsPageAs(tx, writerOf(context), request)
-    : PERSON_NAMES_NO_TASK;
+): Promise<HandlerOutcome> => {
+  if (request.taskId !== undefined) return PERSON_NAMES_NO_TASK;
+  const write = byCredential(context) ? outsideClientFolders(reviseDocsPageAs) : reviseDocsPageAs;
+  return await write(tx, writerOf(context), request);
+};
+
+/** One Docs write for a writer, over the body it was sent. */
+type DocsWrite<R> = (tx: TenantQuery, writer: DocsWriter, request: R) => Promise<HandlerOutcome>;
+
+/**
+ * The field of a write that names a folder under a client's, or undefined for none: the folders
+ * and the page's folder read in one statement, and `left`, the folder the page sat in when it was
+ * held, judged too, so a write never takes a page out of a client's folder.
+ */
+async function namesClientFolder(
+  tx: TenantQuery,
+  request: Readonly<Record<string, unknown>>,
+  left?: string,
+): Promise<{ readonly field: string; readonly what: string } | undefined> {
+  const pageId = request['pageId'];
+  const { held, pageFolderId } = await clientFolderView(
+    tx,
+    typeof pageId === 'string' ? pageId : undefined,
+  );
+  for (const field of ['parentId', 'folderId'] as const) {
+    const named = request[field];
+    if (typeof named === 'string' && held.has(named.toLowerCase()))
+      return { field, what: 'folder' };
+  }
+  return [left, pageFolderId].some((folder) => folder !== undefined && held.has(folder))
+    ? { field: 'pageId', what: 'page' }
+    : undefined;
+}
+
+/**
+ * A write that never reaches into a client's folder: one naming it is the fabricated id's answer.
+ * Its destination is held before its page, so no person moves the page while the write is judged. Asked again
+ * once the store holds the write's rows, whatever it answered: a person's move of a folder into a
+ * client's that committed meanwhile turns the answer, and the write rolls back with it.
+ */
+export const outsideClientFolders =
+  <R extends object>(write: DocsWrite<R>): DocsWrite<R> =>
+  async (tx, writer, request) => {
+    const named = request as Readonly<Record<string, unknown>>;
+    const pageId = named['pageId'];
+    const folderId = named['folderId'];
+    if (typeof pageId === 'string' && typeof folderId === 'string') {
+      const destination = await namesClientFolder(tx, named);
+      if (destination !== undefined) return notFound(destination.field, destination.what);
+    }
+    const left = await holdDocsPage(
+      tx,
+      typeof pageId === 'string' ? pageId : undefined,
+      typeof folderId === 'string' ? folderId : undefined,
+    );
+    const before = await namesClientFolder(tx, named, left);
+    if (before !== undefined) return notFound(before.field, before.what);
+    const outcome = await write(tx, writer, request);
+    const after = await namesClientFolder(tx, named, left);
+    return after === undefined ? outcome : notFound(after.field, after.what);
+  };
 
 export async function fileDocsFolderAs(
   tx: TenantQuery,
   writer: DocsWriter,
   request: Sent<'docs.create_folder'>,
 ): Promise<HandlerOutcome> {
+  if (request.clientId !== undefined) return AGENT_NAMES_NO_CLIENT;
   const name = docsNameOf(request.name);
   if (name === undefined) return invalid('name', NAME_FIX);
   const made = await createDocsFolder(tx, writer, {

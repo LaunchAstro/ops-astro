@@ -11,8 +11,9 @@
 //
 // What is stored is the digest, never the payload. An audit event carries a
 // payload digest rather than the payload (minimum contract 4.2, audit row),
-// and the register carries the same digest so the two can be tied together
-// without either of them holding a value.
+// and the register carries the request digest. The audit writer keys its copy
+// with a server-held HMAC key so audit readers cannot confirm guessed values.
+// The operation identity ties the two records together.
 //
 // This refuses rather than coerces. A `Date`, a `bigint`, a function and a
 // non-finite number all have a JSON spelling that loses information — a Date
@@ -84,7 +85,7 @@ export function canonicalPayload(value: unknown): string {
   return write(value, 'payload');
 }
 
-/** The digest the register compares and the audit event carries. */
+/** The request digest the register compares. The audit writer keys its copy separately. */
 export function payloadDigest(value: unknown): string {
   return createHash('sha256').update(canonicalPayload(value), 'utf8').digest('hex');
 }

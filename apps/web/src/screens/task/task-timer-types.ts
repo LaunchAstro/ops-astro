@@ -1,8 +1,19 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // The timer's state and its custody contract, apart from both, so that the
 // timer and its custody each import them and not each other.
-import type { SearchHit, TaskTimeView } from '../../../../../packages/core-wire/src/index.ts';
+import type {
+  SearchHit,
+  TaskReadResult,
+  TaskTimeView,
+} from '../../../../../packages/core-wire/src/index.ts';
 
+import type { CallResult } from '../../operations/client.ts';
+
+export interface ReadFlight {
+  readonly ticket: number;
+  readonly keys: Set<string>;
+  answer: Promise<CallResult<TaskReadResult>> | null;
+}
 export type TimerTask = Pick<SearchHit, 'id'> & Partial<Pick<SearchHit, 'key' | 'title'>>;
 export interface TimerBinding {
   readonly task: TimerTask;
@@ -28,9 +39,19 @@ export interface Attempt {
   readonly entryId: string | null;
 }
 export interface TimerState {
+  /** A stop refused by this transport stays unavailable until authority is read afresh. */
+  readonly stopDenied?: boolean;
   readonly binding: TimerBinding | null;
   readonly attempt: Attempt | null;
   readonly changed: number;
   readonly unavailable: boolean;
   readonly durability: TimerDurability;
 }
+
+export const initialTimerState = (): TimerState => ({
+  binding: null,
+  attempt: null,
+  changed: 0,
+  unavailable: false,
+  durability: 'none',
+});

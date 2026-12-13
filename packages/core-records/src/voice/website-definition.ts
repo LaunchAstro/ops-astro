@@ -22,28 +22,14 @@ import {
 } from './definition.ts';
 import { registerQuestionnaireRelease } from './releases.ts';
 import { readPrefill, type WebsitePrefill } from './website-prefill.ts';
+import type { WebsiteQuestion } from './website-question.ts';
 import { fail, optionalText, record, rowFieldsOf, text, texts, type Raw } from './website-read.ts';
 
 export type { PrefillInstrument, WebsitePrefill } from './website-prefill.ts';
+export type { WebsiteQuestion } from './website-question.ts';
 
 /** The voice app commit the website bank and its link cases were copied from. */
 export const WEBSITE_V1_SOURCE_COMMIT = '0cef403e2d448a08a369d94f7f50aa1dd387d3fb';
-
-export interface WebsiteQuestion extends VoiceQuestion {
-  /** Must be met, when shown, before the form can be submitted. */
-  readonly required: boolean;
-  /** Where the answer feeds the build, as the voice app's handoff reads it. */
-  readonly feeds: readonly string[];
-  /** A link question's hosts: an entry starting with "." matches that domain and its subdomains. */
-  readonly linkHosts: readonly string[];
-  readonly linkTitle: string;
-  /** The source_id of the link question this one stands in for, or null. */
-  readonly fallbackFor: string | null;
-  /** The repeatable-fields columns that hold a sentence. */
-  readonly longFields: readonly string[];
-  /** Each option's key, in option order, or its text where it has none (the voice app's optionKey). */
-  readonly optionKeys: readonly string[];
-}
 
 export interface WebsiteSection extends VoiceSection {
   readonly id: string;

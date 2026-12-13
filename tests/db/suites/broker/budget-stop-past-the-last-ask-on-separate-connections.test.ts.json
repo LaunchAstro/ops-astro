@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Final budget stops race on independent connections and survive before/after commit cuts with one terminal outcome and exact held money."
+}

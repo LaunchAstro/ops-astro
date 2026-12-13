@@ -87,4 +87,8 @@ const followAnswers = (tell: () => void): (() => void) => {
  * reads as it always did.
  */
 export const useAnsweredKeys = (client: OperationsClient): HeldKeys =>
-  useSyncExternalStore(followAnswers, () => answeredBy.get(client) ?? null);
+  useSyncExternalStore(
+    followAnswers,
+    () => answeredBy.get(client) ?? null,
+    () => null,
+  );

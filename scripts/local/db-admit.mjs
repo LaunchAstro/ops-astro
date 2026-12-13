@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
 import { readEnvFile } from '../../packages/core-records/src/env-file.ts';
 import { admitBeforeSignIns } from '../ops/made-up-only.ts';
-import { PEOPLE } from './synthetic-logins.mjs';
+import { signInAddresses } from './synthetic-logins.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const local = process.env['OPS_SEED_DIR'] || `${root}.local`;
@@ -29,13 +29,12 @@ if (!adminUrl) {
 const admin = connectAsAdmin(adminUrl, { source: 'seed' });
 try {
   const confirmed = process.env['LOCAL_SEED_MADE_UP'] === 'confirm';
-  const signs = await admitBeforeSignIns(
-    admin,
-    confirmed,
-    PEOPLE.map((person) => person.email),
-  );
+  const signs = await admitBeforeSignIns(admin, confirmed, signInAddresses());
   if (signs.length > 0) {
     console.error(`db-admit: REFUSED, not provably made-up data: ${signs.join('; ')}.`);
+    console.error(
+      'db-admit: after an extra or interrupted local sign-in, rebuild the local database',
+    );
     console.error('db-admit: a person confirms a new database once: LOCAL_SEED_MADE_UP=confirm');
     process.exitCode = 1;
   } else {

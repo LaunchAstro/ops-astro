@@ -16,6 +16,7 @@ import { renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { LOCAL_GPT_PROVIDER } from '../../packages/core-connectors/src/index.ts';
+import { parseCredentials } from '../../packages/core-custody/src/index.ts';
 import { codexLogin } from './codex.ts';
 import { createRunner, type Runner } from './runner.ts';
 import { readSettings, type RunnerSettings } from './settings.ts';
@@ -102,13 +103,37 @@ async function claimHome(
   try {
     return { ok: true, runner: await createRunner(settings, print, port) };
   } catch (error) {
-    if (!String(error).includes('LOCAL_HOME_IN_USE')) throw error;
+    if ((error as NodeJS.ErrnoException).code === 'EADDRINUSE') {
+      return { ok: false, code: 'PORT_IN_USE', message: 'OPS_LOCAL_AGENT_PORT is taken' };
+    }
+    const why = /^LOCAL_HOME_IN_USE: (.*)$/u.exec(String((error as Error).message))?.[1];
+    if (why === undefined) throw error;
     return {
       ok: false,
       code: 'LOCAL_HOME_IN_USE',
-      message: 'another runner holds this OPS_LOCAL_AGENT_HOME',
+      message: why,
     };
   }
+}
+
+/** No executable is distinct from an executable whose ChatGPT login is missing. */
+async function loginRefusal(settings: RunnerSettings): Promise<Refusal | null> {
+  const login = await codexLogin(settings);
+  if (login === 'not_found') {
+    return {
+      ok: false,
+      code: 'CODEX_NOT_FOUND',
+      message: 'install Codex, or set OPS_LOCAL_AGENT_CODEX_BIN to an executable',
+    };
+  }
+  if (!login) {
+    return {
+      ok: false,
+      code: 'CODEX_NOT_SIGNED_IN',
+      message: `sign the runner's Codex home in to ChatGPT once: mkdir -p -m 700 '${settings.home}' '${settings.codexHome}' && CODEX_HOME='${settings.codexHome}' codex login`,
+    };
+  }
+  return null;
 }
 
 /** Everything checked before the home is claimed: the settings, the home and the login. */
@@ -121,6 +146,9 @@ async function ready(
 > {
   const read = readSettings({ ...env, OPS_LOCAL_AGENT_KEY: key }, userHome);
   if (!read.ok) return { ok: false, code: read.code, message: read.message };
+  if (!parseCredentials([credentialOf(key)]).ok) {
+    return { ok: false, code: 'KEY_REFUSED', message: 'custody refuses OPS_LOCAL_AGENT_KEY' };
+  }
   const { settings } = read;
   const installation = env['OPS_LOCAL_AGENT_INSTALLATION'] || 'local';
   if (![settings.home, installation].every((value) => QUOTABLE.test(value))) {
@@ -141,13 +169,8 @@ async function ready(
   // Nothing is made before the login is checked; a home not there yet holds no login.
   const before = homeRefusal(settings.home, false);
   if (before !== null) return before;
-  if (!(await codexLogin(settings))) {
-    return {
-      ok: false,
-      code: 'CODEX_NOT_SIGNED_IN',
-      message: `sign the runner's Codex home in to ChatGPT once: mkdir -p -m 700 '${settings.home}' '${settings.codexHome}' && CODEX_HOME='${settings.codexHome}' codex login`,
-    };
-  }
+  const login = await loginRefusal(settings);
+  if (login !== null) return login;
   // Checked again once signed in: the key is filed in this home next, as it stands now.
   const after = homeRefusal(settings.home, true);
   if (after !== null) return after;
@@ -201,8 +224,8 @@ export async function startStack(
   }
   print(`local agent: runner on ${runner.origin}`);
   // The API and custody read the port and key only when they start.
-  print(`local agent: source ${apiEnvFile}, then start or restart the API (pnpm api:up)`);
-  print('local agent: after every launcher start, re-source it and restart the API');
+  print(`local agent: start or restart the API with (. '${apiEnvFile}' && pnpm api:up)`);
+  print('local agent: after every launcher start, restart the API that way');
   return {
     ok: true,
     stack: { home: settings.home, runner, credentialsFile, apiEnvFile, close: runner.close },

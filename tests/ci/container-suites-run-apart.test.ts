@@ -6,9 +6,10 @@
 // 36796131629). So `local checks` runs `pnpm check` with those suites left out
 // and runs them in a step of their own after it, never beside the captures.
 
-import { execFileSync } from 'node:child_process';
+import { execFile } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
+import { promisify } from 'node:util';
 import { describe, expect, it } from 'vitest';
 
 const LIST = 'tests/ci/container-suites.json';
@@ -29,39 +30,44 @@ const testFiles = (): string[] =>
 /** A relative module a file imports, statically or dynamically, or re-exports. */
 const IMPORTS = /\b(?:from|import)\s*\(?\s*'(\.{1,2}\/[^']+)'/gu;
 
-/**
- * Whether a file, or a module it reaches through its relative imports, makes a
- * docker call that starts something. A suite that starts its container through
- * a helper module starts one all the same (CI-SPEED: the list used to read only
- * the test file's own text).
- */
-const modules = new Map<string, { starts: boolean; imports: string[] }>();
+/** Docker starts and existing relative imports in one module. */
 function moduleAt(file: string): { starts: boolean; imports: string[] } {
-  let read = modules.get(file);
-  if (read === undefined) {
-    const text = readFileSync(file, 'utf8');
-    read = {
-      starts: STARTS.test(text),
-      imports: [...text.matchAll(IMPORTS)]
-        .map(([, spec = '']) => relative('.', resolve(dirname(file), spec)))
-        .filter((path) => existsSync(path)),
-    };
-    modules.set(file, read);
-  }
-  return read;
+  const text = readFileSync(file, 'utf8');
+  return {
+    starts: STARTS.test(text),
+    imports: [...text.matchAll(IMPORTS)]
+      .map(([, spec = '']) => relative('.', resolve(dirname(file), spec)))
+      .filter((path) => existsSync(path)),
+  };
 }
 
-function startsContainer(file: string): boolean {
+/** Read each reachable module once, then carry starts back through its importers, cycles included. */
+function containerStarters(files: readonly string[]): string[] {
   const seen = new Set<string>();
-  const todo = [file];
+  const importers = new Map<string, Set<string>>();
+  const starting = new Set<string>();
+  const todo = [...files];
   for (let next = todo.pop(); next !== undefined; next = todo.pop()) {
     if (seen.has(next)) continue;
     seen.add(next);
     const { starts, imports } = moduleAt(next);
-    if (starts) return true;
+    if (starts) starting.add(next);
+    for (const dependency of imports) {
+      const parents = importers.get(dependency) ?? new Set<string>();
+      parents.add(next);
+      importers.set(dependency, parents);
+    }
     todo.push(...imports);
   }
-  return false;
+  const pending = [...starting];
+  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+    for (const parent of importers.get(next) ?? []) {
+      if (starting.has(parent)) continue;
+      starting.add(parent);
+      pending.push(parent);
+    }
+  }
+  return files.filter((file) => starting.has(file));
 }
 
 /** The `local checks` job's steps, as the workflow writes them. */
@@ -73,7 +79,7 @@ function localCheckSteps(): string[] {
 
 describe('suites that start containers run apart from the browser captures', () => {
   it('lists every suite that starts a container, and only files that exist', () => {
-    const starting = testFiles().filter((file) => startsContainer(file));
+    const starting = containerStarters(testFiles());
     expect(starting.length).toBeGreaterThan(0);
     expect(listed.toSorted()).toStrictEqual(starting.toSorted());
   });
@@ -88,13 +94,13 @@ describe('suites that start containers run apart from the browser captures', () 
     expect(steps[apart]).not.toMatch(/CONTAINER_SUITES/u);
   });
 
-  it('is the list vitest leaves out when asked', () => {
+  it('is the list vitest leaves out when asked', async () => {
     // vitest itself resolves which files a run takes, with and without the switch.
-    const runs = (apart: boolean): string[] => {
+    const runs = async (apart: boolean): Promise<string[]> => {
       const env = { ...process.env };
       delete env['CONTAINER_SUITES'];
       if (apart) env['CONTAINER_SUITES'] = 'apart';
-      const out = execFileSync(
+      const { stdout } = await promisify(execFile)(
         'node_modules/.bin/vitest',
         ['list', '--filesOnly', ...listed, HERE],
         {
@@ -102,11 +108,12 @@ describe('suites that start containers run apart from the browser captures', () 
           env,
         },
       );
-      return out.split('\n').filter((line) => line.startsWith('tests/'));
+      return stdout.split('\n').filter((line) => line.startsWith('tests/'));
     };
-    expect(runs(true)).toStrictEqual([HERE]);
+    const [apart, together] = await Promise.all([runs(true), runs(false)]);
+    expect(apart).toStrictEqual([HERE]);
     // Control: without the switch the same call takes listed suites, so the
     // switch, not the filters or another exclusion, is what leaves them out.
-    expect(runs(false).filter((file) => listed.includes(file)).length).toBeGreaterThan(0);
+    expect(together.filter((file) => listed.includes(file)).length).toBeGreaterThan(0);
   });
 });

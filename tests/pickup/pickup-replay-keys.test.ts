@@ -162,8 +162,10 @@ describe.skipIf(serverUrl === undefined)('the keyring behind replay (group 4)', 
   });
 
   it('refuses a pickup outright when there is no usable key, and claims nothing', async () => {
-    useKeys('test/a@1', `test/a@1:${randomBytes(8).toString('base64url')}`);
+    useKeys('test/a@1', `test/a@1:${keyA}`);
     const { taskId, reservationId } = await world.approved(approver, 'keys_missing');
+    // Preparation needs audit keys; remove them only for the pickup being refused.
+    useKeys('test/a@1', `test/a@1:${randomBytes(8).toString('base64url')}`);
     const answer = await world.asAgent('task.pickup', { operationId: randomUUID(), reservationId });
     expect(answer.body['code']).toBe('DEPENDENCY_NOT_LANDED');
     expect((await world.counts(taskId)).leases).toBe(0);

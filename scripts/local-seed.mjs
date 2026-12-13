@@ -36,7 +36,8 @@ import { declarationOf } from '../packages/core-wire/src/surface.ts';
 import { readEnvFile } from '../packages/core-records/src/env-file.ts';
 import { admitMadeUp, bindSeed, markMadeUp, SEED_TAG } from './ops/made-up-only.ts';
 import { GRANTS_BY_ROLE } from './local-seed-roles.ts';
-import { PEOPLE } from './local/synthetic-logins.mjs';
+import { PEOPLE, BUSINESS_KEYS, agentAddress, externalAddress } from './local/synthetic-logins.mjs';
+import { vouchSignIns } from './ops/made-up-sign-ins.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 // The staging reset names a new owner-only folder of its own (OPS_SEED_DIR), so
@@ -65,8 +66,6 @@ function fromEnvFile(name) {
  * first never reached the login mapped to the second.
  */
 const CAST = PEOPLE;
-
-const BUSINESS_KEYS = { A: 'alpha', B: 'bravo' };
 
 function placeholderUsers() {
   return CAST.map((member) => {
@@ -444,12 +443,10 @@ if (placeholder) {
  * literal in a tracked file, and the whole record lands in gitignored
  * `.local/synthetic-agents.json` and nowhere else.
  */
-const AGENT_LOCAL_PART = 'agent';
-
 function agentFor(businessKey) {
   return {
     business: businessKey,
-    email: `${AGENT_LOCAL_PART}@${businessKey}.local`,
+    email: agentAddress(businessKey),
     password: `local-agent-${randomUUID().slice(0, 12)}`,
     subject: randomUUID(),
   };
@@ -621,7 +618,8 @@ async function seedAgentUser(auth, agent) {
     body: JSON.stringify({ email: agent.email, password: agent.password, email_confirm: true }),
   });
   const body = await created.json().catch(() => {});
-  if (typeof body?.id === 'string') return { subject: body.id, reachable: true };
+  if (created.ok && typeof body?.id === 'string')
+    return { subject: body.id, reachable: true, created: true };
   // Already there: find it, keep the subject GoTrue already issued, and set its
   // password to the file's, so the credential written for it signs in.
   const listed = await fetch(`${auth.url}/admin/users?page=1&per_page=200`, {
@@ -670,13 +668,11 @@ function readAuthEnv(name) {
  * already existed under a password the rewritten file lost. It touches this
  * one user and nobody else.
  */
-const EXTERNAL_LOCAL_PART = 'ext';
-
 function ensureExternalEntry(list) {
   const found = list.find((user) => user.role === 'external');
   if (found !== undefined) return { entry: found, fresh: false };
   const entry = {
-    email: `${EXTERNAL_LOCAL_PART}@${BUSINESS_KEYS.A}.local`,
+    email: externalAddress(BUSINESS_KEYS.A),
     password: `local-ext-${randomUUID().slice(0, 12)}`,
     subject: randomUUID(),
     business: 'A',
@@ -793,6 +789,9 @@ try {
   for (const agent of agents) {
     // oxlint-disable-next-line no-await-in-loop
     const user = await seedAgentUser(auth, agent);
+    // Found or password-reset users are never vouched for as newly created.
+    // oxlint-disable-next-line no-await-in-loop
+    if (user.created) await vouchSignIns(admin, [user.subject]);
     if (user.reachable) authReachable += 1;
     agent.subject = user.subject;
     const tag = Object.keys(BUSINESS_KEYS).find((key) => BUSINESS_KEYS[key] === agent.business);
@@ -820,6 +819,7 @@ try {
 
   const external = ensureExternalEntry(users);
   const externalUser = await seedAgentUser(auth, external.entry);
+  if (externalUser.created) await vouchSignIns(admin, [externalUser.subject]);
   external.entry.subject = externalUser.subject;
   writeFileSync(usersFile, `${JSON.stringify(users, undefined, 2)}\n`, { mode: 0o600 });
   console.log(

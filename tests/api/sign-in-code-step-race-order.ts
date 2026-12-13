@@ -67,6 +67,7 @@ export function racedCodeStep(stop: Stop, schedule: Schedule): CodeRace {
       if (n === 1) await at('S1');
       const result = await lookup.transaction(run, options);
       note(`lookup ${n} returned`);
+      if (n === 1) await at('L1');
       return result;
     },
   };
@@ -197,7 +198,7 @@ export function orderOf(stop: Stop, log: readonly string[], chain: Chain): Order
   // Finished while the step could not move on: held at the stop, or blocked on the test's lock.
   const held = log.indexOf('ending done') < log.indexOf('step free');
   if (held && (stop === 'S5' || stop === 'S6')) return 'inside the record transaction';
-  if (held && stop === 'S1') return "before the admission's commit";
+  if (held && (stop === 'S1' || stop === 'L1')) return "before the admission's commit";
   if (chain.before !== undefined && chain.ending > chain.before) {
     return "between the act's before and the record transaction";
   }

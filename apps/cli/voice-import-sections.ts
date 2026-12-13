@@ -13,7 +13,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { CliAnswer } from './client.ts';
-import type { Run, SkippedSpace } from './voice-import.ts';
+import type { Run, SkippedSpace } from './voice-import-types.ts';
 
 export type Named = Pick<SkippedSpace, 'clientId' | 'spaceCode'>;
 

@@ -74,6 +74,7 @@ class MarksServer {
     this.sent.push({ path, body });
     if (path.startsWith('/api/b/alpha/live?') || SIDE_READS.has(path))
       return new Response('Unavailable in isolated marks fixture', { status: 503 });
+    if (path === '/time/running') return response({ ok: true, running: null });
     if (path === '/task/set_scores') return this.#write(body);
     if (path === '/task/read')
       return this.#readDenial

@@ -31,7 +31,14 @@ export async function main(
     print('OPS_LOCAL_AGENT_PORT is a port number');
     return 2;
   }
-  const runner = await createRunner(read.settings, undefined, port);
+  let runner: Runner;
+  try {
+    runner = await createRunner(read.settings, undefined, port);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+    print('PORT_IN_USE: OPS_LOCAL_AGENT_PORT is taken');
+    return 1;
+  }
   print(`local-gpt runner on ${runner.origin}`);
   return runner;
 }

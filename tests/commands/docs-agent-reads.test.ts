@@ -11,6 +11,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expectGrantableFixtures } from '../support/grantable-fixtures.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { enrol, grantTo } from './fixture.ts';
 import {
@@ -35,7 +36,7 @@ const READS = ['docs.tree', 'docs.page'] as const;
 /** What `grant.revoke` asks of whoever revokes a business `docs:read`. */
 const DOCS_MANAGER = [
   ['task', 'manage'],
-  ['docs', 'manage'],
+  ['access', 'manage'],
   ['docs', 'read'],
 ] as const;
 
@@ -130,11 +131,14 @@ live(
 );
 
 live(
-  'a delegation without docs (the task’s own) is refused DELEGATION_EXCLUDES_OPERATION for both reads',
+  'a task-only delegation without docs is refused DELEGATION_EXCLUDES_OPERATION for both reads',
   async () => {
+    const taskOnly = await mintDocsDelegation(world, decider, picked.taskId, ['task'], false, [
+      'read',
+    ]);
     for (const name of READS) {
       // eslint-disable-next-line no-await-in-loop -- each refusal checked on its own
-      const answer = await read(name, picked.taskId, picked.credential);
+      const answer = await read(name, picked.taskId, taskOnly.credential);
       expect(codeOf(answer), name).toBe('DELEGATION_EXCLUDES_OPERATION');
       expect(names(answer), name).toBe(false);
     }
@@ -256,8 +260,7 @@ live(
       // eslint-disable-next-line no-await-in-loop -- each first answer checked on its own
       expect(names(await send())).toBe(true);
     }
-    // The fixture's manager manages tasks only, and `grant.revoke` asks the revoker for `manage`
-    // and the pair on the grant's own collection, so a Docs manager of its own revokes this one.
+    // Docs has no management key: its revoker holds access management and Docs read.
     const docsManager = await enrol(world.db.app, world.business, 'docs-manager');
     await world.db.app.withBusiness(world.business, async (tx) => {
       for (const [collection, action] of DOCS_MANAGER) {
@@ -279,3 +282,7 @@ live(
     }
   },
 );
+
+live('every grant held by the Docs read fixtures is grantable', async () => {
+  await expectGrantableFixtures(world.db.admin);
+});

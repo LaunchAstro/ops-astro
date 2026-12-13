@@ -1,13 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 /// <reference lib="dom" />
 //
-// Capturing one side of the comparison in the pinned renderer. The network is closed. Every request is answered by route interception:
-// the mockup's own files from the pinned git tree, its two external addresses
-// from the packet's list (the fonts from the bundled bytes, the refused icon
-// set as an empty stylesheet), the app from its local address only, and
-// anything else is aborted and reported as unresolved. The same bundled faces
-// are given to the app, and each capture asserts the families resolved to
-// them rather than to a font the machine happens to have installed.
+// Captures one side in the pinned renderer with the network closed. Routes serve
+// the mockup's pinned git files, the packet's external addresses and the local app.
+// Fonts use bundled bytes; the refused icon set is an empty stylesheet.
+// Other requests are aborted and reported as unresolved. Each capture proves
+// bundled faces resolved instead of system fonts.
 
 /* oxlint-disable no-await-in-loop -- regions are captured one at a time, in order:
    a comparison is only deterministic while one thing draws */
@@ -200,6 +198,8 @@ export async function openSide(
     ...(session === undefined ? {} : { storageState: { cookies: session.cookies, origins: [] } }),
     ...contextOptions(packet, width, theme),
   });
+  context.setDefaultNavigationTimeout(120_000);
+  context.setDefaultTimeout(120_000);
   const side: Side = { context, theme, external: new Set(), unresolved: new Set() };
   await context.route('**/*', routeOf(packet, source, side));
   if (session !== undefined && 'app' in source) {

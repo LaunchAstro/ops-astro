@@ -804,17 +804,21 @@ async function main(): Promise<void> {
 
   // R7: the conversation sweep (AW-03) over the same businesses, hourly, as
   // system work once the port is bound; each wrap-up names this commit.
-  const conversations = startConversationSweeper(database, {
-    businesses: async () => await Promise.resolve(traced),
-    codeRevision: identity.commit,
-  });
+  const conversations = withRuntimeKeys(keys, () =>
+    startConversationSweeper(database, {
+      businesses: async () => await Promise.resolve(traced),
+      codeRevision: identity.commit,
+    }),
+  );
 
   // A1 (#1653): this long-running API process fires only with an explicit opt-in.
   const occurrences =
     environment['AUTOMATION_FIRING'] === 'on'
-      ? startOccurrenceSweeper(database, {
-          businesses: async () => await Promise.resolve(traced),
-        })
+      ? withRuntimeKeys(keys, () =>
+          startOccurrenceSweeper(database, {
+            businesses: async () => await Promise.resolve(traced),
+          }),
+        )
       : undefined;
   console.log(`api process: automation firing ${occurrences === undefined ? 'off' : 'on'}`);
 

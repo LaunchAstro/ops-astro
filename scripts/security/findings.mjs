@@ -59,10 +59,14 @@ for (const problem of problems) console.error(`findings: ${problem}`);
 
 mkdirSync(out, { recursive: true });
 const gate = severityGate(scans);
+const fails = gate.fails || problems.length > 0;
 writeFileSync(join(out, 'findings.md'), findingsTable(scans, problems));
-writeFileSync(join(out, 'findings.json'), `${JSON.stringify({ gate, scans }, undefined, 2)}\n`);
+writeFileSync(
+  join(out, 'findings.json'),
+  `${JSON.stringify({ fails, problems, gate, scans }, undefined, 2)}\n`,
+);
 console.log(
   `findings: blockers ${gate.blocker}, majors ${gate.major}, minors ${gate.minor}, ` +
     `informational ${gate.info}`,
 );
-process.exit(gate.fails || problems.length > 0 ? 1 : 0);
+process.exit(fails ? 1 : 0);

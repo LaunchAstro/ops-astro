@@ -22,11 +22,7 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import postgres from 'postgres';
 import { afterEach, describe, expect, it } from 'vitest';
-import {
-  createEmptyDatabase,
-  databaseUrlFromEnvironment,
-  type EmptyDatabase,
-} from '../support/fresh-database.ts';
+import { createEmptyDatabase, type EmptyDatabase } from '../support/fresh-database.ts';
 import {
   applyMigrations,
   MigrationLockTimeout,
@@ -46,8 +42,10 @@ import {
 } from '../../packages/core-records/src/tenancy/database.ts';
 import { createStatementLog } from '../../packages/core-records/src/tenancy/statements.ts';
 import { syntheticMigration } from '../support/prefix-harness.ts';
+import { migrationTestServer } from '../support/migration-test-server.ts';
 
-const serverUrl = databaseUrlFromEnvironment();
+const serverUrl = migrationTestServer();
+const databaseOptions = serverUrl === undefined ? {} : { serverUrl };
 
 if (serverUrl === undefined) {
   console.warn(
@@ -209,7 +207,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   });
 
   async function at0023(part: string): Promise<EmptyDatabase> {
-    const built = await createEmptyDatabase({ part });
+    const built = await createEmptyDatabase({ ...databaseOptions, part });
     db = built;
     await applyMigrations(built.admin, THROUGH_0023);
     return built;
@@ -269,7 +267,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   }, 120_000);
 
   it('passes with the application connected when nothing is pending', async () => {
-    const built = await createEmptyDatabase({ part: 'fr6uptodate' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'fr6uptodate' });
     db = built;
     await migrate(built.admin, 'migrations');
     const app = await hold(built.appUrl);
@@ -304,7 +302,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   }, 120_000);
 
   it('refuses after its bounded lock waits and retries when a session holds a lock on a public table', async () => {
-    const built = await createEmptyDatabase({ part: 'busylock' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'busylock' });
     db = built;
     await migrate(built.admin, 'migrations');
     const holder = await holdBusy(
@@ -343,7 +341,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   // #1992 proof 4 as ruled (FIX2007C): a statement queued behind the run's
   // locks may already have run an old function definition, so it counts.
   it('refuses a query that arrives mid-run and waits on the locks, which then reads the old schema', async () => {
-    const built = await createEmptyDatabase({ part: 'busylate' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'busylate' });
     db = built;
     await migrate(built.admin, 'migrations');
     const pooled = await hold(built.appUrl);
@@ -376,7 +374,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   }, 120_000);
 
   it('keeps the strict reader the staging reset asks, which still counts an idle session', async () => {
-    const built = await createEmptyDatabase({ part: 'busyreset' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'busyreset' });
     db = built;
     const idle = await hold(built.appUrl);
     held.push(idle.pool);
@@ -390,7 +388,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   // timestamp IDs, one run at a time, in ID order. The planted IDs are in 2099
   // so they sort after every real migration, timestamped ones included.
   it("upgrades a database at main's newest migration to timestamp IDs, in ID order", async () => {
-    const built = await createEmptyDatabase({ part: 'mtupgrade' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'mtupgrade' });
     db = built;
     await migrate(built.admin, 'migrations');
     const first = syntheticMigration('20991231000000_mt_first', 'create table ops.mt_a (id int)');
@@ -406,7 +404,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   }, 120_000);
 
   it('catches a session that starts a transaction after the first check, inside the migration, before its commit', async () => {
-    const built = await createEmptyDatabase({ part: 'fr6late' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'fr6late' });
     db = built;
     await migrate(built.admin, 'migrations');
     const slow = syntheticMigration('9001_fr6_slow', 'select pg_sleep(3)');
@@ -437,7 +435,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   // migrations has run its statements and written its ledger row when a
   // session arrives during the second; the refusal must leave neither.
   it('leaves neither migration nor ledger row when a session arrives during the second of two', async () => {
-    const built = await createEmptyDatabase({ part: 'fr7batch' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'fr7batch' });
     db = built;
     await migrate(built.admin, 'migrations');
     const first = syntheticMigration('9001_fr7_first', 'create table ops.fr7_first (id int)');
@@ -474,7 +472,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   }, 120_000);
 
   it('leaves the first of two pending migrations out when the second fails', async () => {
-    const built = await createEmptyDatabase({ part: 'fr7fails' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'fr7fails' });
     db = built;
     await migrate(built.admin, 'migrations');
     const before = await state(built);
@@ -514,7 +512,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   ])(
     'refuses a hidden COMMIT (%s) before the first of three files runs',
     async (part, sql) => {
-      const built = await createEmptyDatabase({ part });
+      const built = await createEmptyDatabase({ ...databaseOptions, part });
       db = built;
       await migrate(built.admin, 'migrations');
       const before = await state(built);
@@ -556,7 +554,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   // piece is built by hand, past the splitter, so the guard reads it as one
   // CREATE TABLE and lets it through.
   it('has PostgreSQL refuse a piece holding two commands, and rolls the run back whole', async () => {
-    const built = await createEmptyDatabase({ part: 'fr10backstop' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'fr10backstop' });
     db = built;
     await migrate(built.admin, 'migrations');
     const before = await state(built);
@@ -596,7 +594,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   // sent, so PostgreSQL refuses what it cannot read rather than the runner
   // dropping it.
   it('runs the statement after a lone-CR comment, and sends a piece with no verb', async () => {
-    const built = await createEmptyDatabase({ part: 'fr11cr' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'fr11cr' });
     db = built;
     await migrate(built.admin, 'migrations');
 
@@ -629,7 +627,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   // SOL-FR11-1: a block comment the file ends inside is PostgreSQL's lexical
   // error (<xc><<EOF>>), so the piece is sent and refused, and the run with it.
   it('refuses a file that ends inside a block comment, and applies nothing', async () => {
-    const built = await createEmptyDatabase({ part: 'fr11eof' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'fr11eof' });
     db = built;
     await migrate(built.admin, 'migrations');
     const before = await state(built);
@@ -675,7 +673,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
     const add = syntheticMigration('9002_fr11_add', "alter type ops.fr11_k add value 'b'");
     const use = syntheticMigration('9003_fr11_use', "select 'b'::ops.fr11_k");
 
-    const fresh = await createEmptyDatabase({ part: 'fr11enumfresh' });
+    const fresh = await createEmptyDatabase({ ...databaseOptions, part: 'fr11enumfresh' });
     db = fresh;
     await expect(
       applyMigrations(fresh.admin, [...onDisk, create, add, use]),
@@ -685,7 +683,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
     await fresh.drop();
     db = undefined;
 
-    const upgraded = await createEmptyDatabase({ part: 'fr11enumup' });
+    const upgraded = await createEmptyDatabase({ ...databaseOptions, part: 'fr11enumup' });
     db = upgraded;
     await applyMigrations(upgraded.admin, [...onDisk, create]);
     const outcome = await applyMigrations(upgraded.admin, [...onDisk, create, add, use]).catch(
@@ -706,7 +704,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   // that nothing was applied. The connection turns one marked statement into
   // COMMIT, standing for any misreading still to be found.
   it('stops at once when a statement ends the run, and says earlier work may be committed', async () => {
-    const built = await createEmptyDatabase({ part: 'fr11trip' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'fr11trip' });
     db = built;
     await migrate(built.admin, 'migrations');
     const marker = 'select 1 /* fr11: the server ends the transaction here */';
@@ -757,7 +755,7 @@ describe.skipIf(serverUrl === undefined)('the runner refuses while connected', (
   // sees other roles' sessions with a null backend_type, so a predicate on it
   // would see nobody. The runner must refuse rather than find the room empty.
   it('refuses when its role cannot read every session, rather than seeing nobody', async () => {
-    const built = await createEmptyDatabase({ part: 'fr7blind' });
+    const built = await createEmptyDatabase({ ...databaseOptions, part: 'fr7blind' });
     db = built;
     await migrate(built.admin, 'migrations');
     const blind = `${built.name}_mig`;
@@ -1020,7 +1018,7 @@ describe.skipIf(serverUrl === undefined)('the log and standard_conforming_string
   async function database(
     part: string,
   ): Promise<{ readonly built: EmptyDatabase; readonly url: string }> {
-    const built = await createEmptyDatabase({ part });
+    const built = await createEmptyDatabase({ ...databaseOptions, part });
     db = built;
     const url = new URL(serverUrl ?? '');
     url.pathname = `/${built.name}`;
