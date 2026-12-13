@@ -7,7 +7,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261210214045_api_roles_exposed_comments_check.sql',
+  '../../migrations/20261213201527_api_roles_exposed_comments_check.sql',
   import.meta.url,
 );
 const TABLE = `create table public.R_note (id integer constraint R_positive check (id > 0));
