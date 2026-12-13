@@ -114,6 +114,21 @@ const REFUSED_COMMENTS = [
         set local pgrst.db_schemas = 'public, "R,api"'`,
   ],
   ['a malformed API-schema declaration', `set local pgrst.db_schemas = 'public,,broken'`],
+  [
+    'an API schema behind Unicode whitespace that PostgREST strips',
+    `create schema R_api; create table R_api.note(id int);
+      comment on table R_api.note is 'short-canary'; set local pgrst.db_schemas = E'public, \\u00A0R_api'`,
+  ],
+  [
+    'the singular API-schema alias',
+    `create schema R_api; create table R_api.note(id int);
+      comment on table R_api.note is 'short-canary'; set local pgrst.db_schema = 'public, R_api'`,
+  ],
+  [
+    'a PostgREST extra search path',
+    `create schema R_api; create table R_api.note(id int);
+      comment on table R_api.note is 'short-canary'; alter role anon set pgrst.db_extra_search_path = 'public, R_api'`,
+  ],
 ];
 
 const PRESERVED_COMMENTS = [
