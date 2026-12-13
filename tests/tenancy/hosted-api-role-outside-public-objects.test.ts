@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Large objects, `lo_compat_privileges` and `pg_stat_statements` for
-// `20261209171353_api_roles_outside_public_check.sql`, on a hosted-shaped
+// `20261213200407_api_roles_outside_public_check.sql`, on a hosted-shaped
 // database (`hosted-shaped-database.ts`); its other cases are in
 // `hosted-api-role-outside-public.test.ts`. A routine in
 // `public` may copy `public`'s rows into a table elsewhere, which no catalogue
@@ -19,7 +19,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261209171353_api_roles_outside_public_check.sql',
+  '../../migrations/20261213200407_api_roles_outside_public_check.sql',
   import.meta.url,
 );
 
