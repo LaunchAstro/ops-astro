@@ -7,7 +7,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261213140121_api_roles_routine_policy_reach_check.sql',
+  '../../migrations/20261213171315_api_roles_routine_policy_reach_check.sql',
   import.meta.url,
 );
 const EXTENSION = `create role R_platform nologin superuser;
