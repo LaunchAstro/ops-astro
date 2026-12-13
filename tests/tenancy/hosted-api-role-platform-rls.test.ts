@@ -7,7 +7,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261210205614_api_roles_platform_row_security_check.sql',
+  '../../migrations/20261213101800_api_roles_platform_row_security_check.sql',
   import.meta.url,
 );
 const TABLE = `create schema R_s; grant usage on schema R_s to public;
