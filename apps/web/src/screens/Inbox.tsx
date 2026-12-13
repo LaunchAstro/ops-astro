@@ -15,8 +15,7 @@
 // Clients panel has a tab the head is a link the application follows. The
 // reader's own work is a name. A task row goes to the task's page; Shift
 // opens it in the dock's Task panel beside the rest, where there is a dock.
-// A chat mention's row opens the Team panel by the same law. The panel takes
-// no conversation by address yet, so it opens on the first unread one (R36).
+// A chat mention opens the Chat page on its conversation.
 
 import type { ReactElement } from 'react';
 import {
@@ -73,9 +72,9 @@ function groupsByEntry(items: Inbox['items']): (item: { readonly id: string }) =
 }
 
 const taskHref = (key: string): string => pathTo('agency:task-detail', { key });
-/** A mention's door: Team, opened on the conversation it was made in. */
+/** A mention's door: Chat, opened on the conversation it was made in. */
 const conversationAt = (conversationId: string): string =>
-  `${pathTo('agency:team')}?conversation=${encodeURIComponent(conversationId)}`;
+  `${pathTo('agency:chat')}?conversation=${encodeURIComponent(conversationId)}`;
 
 interface Inbox {
   readonly items: InboxReadResult['inbox'];
@@ -127,8 +126,7 @@ export function InboxScreen(props: {
     if (openPanel?.(panel, how.beside, place) !== true) navigate(place);
   };
   const onOpenClient = (id: string, how: OpenHow): void => openAt('clients', clientsAt(id), how);
-  const onOpenConversation = (id: string, how: OpenHow): void =>
-    openAt('team', conversationAt(id), how);
+  const onOpenConversation = (id: string, _how: OpenHow): void => navigate(conversationAt(id));
   // A live re-read keeps the list drawn, so the tab the person chose holds (C4 live-sync 4).
   return (
     <RecordState state={state} subject="inbox" onRetry={reload} keep>

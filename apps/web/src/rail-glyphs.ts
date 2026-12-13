@@ -17,6 +17,7 @@ export const RAIL_GLYPHS: Readonly<Record<string, GlyphName>> = {
   'agency:clients': 'users',
   'agency:connections': 'plug',
   'agency:docs': 'document',
+  'agency:chat': 'comments',
   'agency:general': 'settings-sliders',
   'clients:brief': 'document',
   'clients:projects': 'briefcase',
