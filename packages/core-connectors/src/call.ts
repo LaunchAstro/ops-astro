@@ -29,7 +29,6 @@ export type ProviderResult<T> =
   | { readonly kind: 'unknown'; readonly code: string };
 
 export type ConnectorResult = ProviderResult<ProviderValue>;
-
 /** A custody entry by name, never its value. */
 export interface CredentialReference {
   readonly ref: 'source_control' | 'hosting';
@@ -162,6 +161,7 @@ async function prepare(
   } catch {
     return { refused: 'PROVIDER_UNREACHABLE' };
   }
+  if (connector.credential === 'brave') return { refused: 'DESTINATION_NOT_LISTED' };
   let token: string | undefined;
   let send: Send = deps.transport;
   if (connector.credential !== 'none') {

@@ -7,7 +7,7 @@
 // `siteDestination` derives. The owner's steps are deploy/m5/site-custody.md.
 //
 //   <password manager> | node scripts/m5/site-custody.ts load \
-//     --entry <source_control|hosting> --file <credential file>
+//     --entry <source_control|hosting|brave> --file <credential file>
 //   node scripts/m5/site-custody.ts smoke --file <credential file>
 //
 // `load` takes the value on standard input alone, never an argument or a
@@ -45,6 +45,7 @@ import {
 } from '../../packages/core-custody/src/index.ts';
 
 type Entry = 'source_control' | 'hosting';
+type LoadEntry = Entry | 'brave';
 type Refusal = `refused ${string}`;
 
 const ORIGINS: Readonly<Record<Entry, string>> = {
@@ -52,7 +53,8 @@ const ORIGINS: Readonly<Record<Entry, string>> = {
   hosting: 'https://api.vercel.com',
 };
 /** What each token is scoped to: one repository, one project. */
-const ACCOUNTS: Readonly<Record<Entry, string>> = {
+const ACCOUNTS: Readonly<Record<LoadEntry, string>> = {
+  brave: 'brave-research',
   source_control: 'agency-astro-astro',
   hosting: 'agency-astro-web',
 };
@@ -63,7 +65,7 @@ const ABOUT = {
 };
 const PROJECT = { project: 'prj_ZP8jeokQCN6SJsyuzkz4ISihdlHm' };
 
-const isEntry = (name: string): name is Entry => Object.hasOwn(ORIGINS, name);
+const isEntry = (name: string): name is LoadEntry => Object.hasOwn(ACCOUNTS, name);
 
 /**
  * The file, opened without following a link, if it is a plain file of this
@@ -125,7 +127,7 @@ export function loadSiteEntry(
       kind: 'api_key',
       account: ACCOUNTS[entry],
       destination: entry,
-      header: 'authorization',
+      header: entry === 'brave' ? 'x-subscription-token' : 'authorization',
       scheme: 'bearer',
       value,
     };
@@ -220,7 +222,7 @@ if (import.meta.main) {
   const flags = flagsOf(rest, command === 'load' ? ['entry', 'file'] : ['file']);
   if (flags === null || (command !== 'load' && command !== 'smoke')) {
     console.error(
-      'usage: site-custody.ts load --entry <source_control|hosting> --file <path> | smoke --file <path>',
+      'usage: site-custody.ts load --entry <source_control|hosting|brave> --file <path> | smoke --file <path>',
     );
     process.exit(1);
   }
