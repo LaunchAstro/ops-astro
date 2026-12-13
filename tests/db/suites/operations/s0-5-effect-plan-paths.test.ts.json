@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "the plan paths the positive fixtures miss (SEC3BFINAL L1 to L3: accept, handback with a successor, a revision after requested changes) write only the record kinds their commands declare"
+}

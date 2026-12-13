@@ -6,6 +6,24 @@
 
 export const TRASH_ROWS = [
   {
+    code: 'VOICE_NOT_SUBMITTED',
+    status: 409,
+    meaning: 'The questionnaire has no submitted snapshot for handoff',
+    source: '#2744',
+  },
+  {
+    code: 'VOICE_ANSWERS_CHANGED',
+    status: 409,
+    meaning: 'The live questionnaire differs from its submitted snapshot',
+    source: '#2744',
+  },
+  {
+    code: 'REFERENCE_READ_UNAVAILABLE',
+    status: 501,
+    meaning: 'The References manifest and signed download reader is not connected',
+    source: '#2744',
+  },
+  {
     code: 'PARENT_TRASHED',
     status: 409,
     meaning: 'The parent is still in the trash, in the batch named',
