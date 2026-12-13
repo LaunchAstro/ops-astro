@@ -106,6 +106,19 @@ function forgetBusiness(storage: StorageLike | null, businessKey: string): void 
 }
 
 /**
+ * An idle end keeps the brand voice answers for the same person: they were
+ * written under the generation that has just ended (`drafts.ts`), so they move
+ * to the new one, or the next sign-in would find them stale. Only answers of
+ * the ending generation move; older ones stay stale. A request still in flight
+ * from the ended session holds the old generation and still writes nothing.
+ */
+function carryDrafts(storage: StorageLike | null, businessKey: string, from: number): void {
+  const slot = jsonSlot(storage, voiceDraftKey(businessKey), isRecord);
+  const record = slot.read();
+  if (record?.['generation'] === from) slot.write({ ...record, generation: endings });
+}
+
+/**
  * The grant key the read projections are keyed on.
  *
  * Business, person and session generation: a projection survives no change
@@ -226,6 +239,7 @@ export class SessionStore {
   /** The session goes; `keeping`, an idle end's person, keeps their drafts in its business. */
   clear(keeping?: KeptFor): void {
     const ending = this.#session;
+    const endingGeneration = endings;
     endings += 1;
     this.#endings.write(endings);
     owners += 1;
@@ -240,7 +254,10 @@ export class SessionStore {
     held.delete(keeping?.businessKey ?? '');
     for (const businessKey of held) forgetBusiness(this.#storage, businessKey);
     this.#held.remove();
-    if (keeping !== undefined) keepFor(this.#storage, keeping);
+    if (keeping !== undefined) {
+      keepFor(this.#storage, keeping);
+      carryDrafts(this.#storage, keeping.businessKey, endingGeneration);
+    }
   }
 
   #forgetInterruption(): void {
