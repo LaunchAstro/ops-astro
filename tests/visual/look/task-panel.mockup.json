@@ -144,20 +144,20 @@
     },
     "task-panel.description": {
       "1480-light": {
-        "font-family": "Chivo Mono",
-        "font-size": "12px",
-        "color": "rgba(0,0,0,255)",
-        "padding-left": "12px",
-        "border-top-color": "rgba(0,0,0,31)",
-        "background-color": "rgba(255,255,255,255)"
+        "font-family": "Funnel Sans",
+        "font-size": "14px",
+        "font-weight": "400",
+        "letter-spacing": "normal",
+        "text-transform": "none",
+        "color": "rgba(107,99,93,255)"
       },
       "1480-dark": {
-        "font-family": "Chivo Mono",
-        "font-size": "12px",
-        "color": "rgba(248,248,248,255)",
-        "padding-left": "12px",
-        "border-top-color": "rgba(245,245,245,26)",
-        "background-color": "rgba(10,10,13,255)"
+        "font-family": "Funnel Sans",
+        "font-size": "14px",
+        "font-weight": "400",
+        "letter-spacing": "normal",
+        "text-transform": "none",
+        "color": "rgba(248,248,248,184)"
       }
     },
     "task-panel.section-key": {

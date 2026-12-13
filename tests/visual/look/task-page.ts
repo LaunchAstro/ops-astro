@@ -125,16 +125,19 @@ export const PAGE_PROBES: readonly LookProbe[] = [
     props: [...TYPE, 'white-space'],
     ruled: GATE_NOTE_RULED,
   }),
-  // S3, MP-4-7: the description, read on the page and written in the panel.
+  // S3, MP-4-7: the description, read on the page and in the panel. Since #3177
+  // both draw the shared rich text view and open the editor only on "Edit
+  // description"; the mockup's panel draws only its old textarea, so the panel's
+  // view is held to the mockup's read description (#3238).
   text('task.page-description', {
     mockup: `${TEAM} .md p`,
     app: '[data-writing="description"] .tt__prose p',
   }),
   probe({
     id: 'task.panel-description',
-    mockup: { ...PANEL, selector: '.dpanel .tf__ta[data-sb="detail"]' },
-    app: { ...APP_PANEL, selector: 'aside.dtp textarea[data-writing="description"]' },
-    props: [...TYPE, 'padding-left', 'padding-top', 'border-top-color', 'background-color'],
+    mockup: { ...PAGE, selector: `${TEAM} .md p` },
+    app: { ...APP_PANEL, selector: 'aside.dtp [data-writing="description"] .tt__prose p' },
+    props: TYPE,
   }),
   // S4, MP-4-5: the conversation's head and its selected tab.
   text(

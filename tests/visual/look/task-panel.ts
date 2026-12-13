@@ -105,12 +105,19 @@ export const TASK_PANEL: LookScreen = {
         'box.height',
       ],
     ),
-    // DP-35: the description.
-    probe(
-      'task-panel.description',
-      { mockup: '.tf__ta[data-sb="detail"]', app: '[data-writing="description"]' },
-      ['font-family', 'font-size', 'color', 'padding-left', 'border-top-color', 'background-color'],
-    ),
+    // DP-35: the description. Since #3177 the panel draws the shared rich text
+    // view and opens the editor only on "Edit description"; the mockup's dock
+    // panel draws only its old textarea, so the view is held to the mockup's
+    // read description on the task page (#3238).
+    {
+      id: 'task-panel.description',
+      mockup: {
+        path: '/agency/task/?task=proj-grove-hours-copy',
+        selector: '[data-tp-pane="human"] .md p',
+      },
+      app: { ...APP, selector: `${BODY} [data-writing="description"] .tt__prose p` },
+      props: [...TYPE, 'color'],
+    },
     // DT-01 and DT-02: the subtasks head and the add line.
     probe(
       'task-panel.section-key',
