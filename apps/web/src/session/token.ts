@@ -18,9 +18,11 @@
 import type { SessionPortal } from '../../../../packages/core-wire/src/index.ts';
 import { isRecord, jsonSlot, type JsonSlot, type StorageLike } from './storage-slot.ts';
 import { keepFor, settleKept, type KeptFor } from './kept-drafts.ts';
+import { carryDrafts, forgetBusiness } from './business-keys.ts';
 
 export { isRecord, jsonSlot, tabStorage } from './storage-slot.ts';
 export type { JsonSlot, StorageLike } from './storage-slot.ts';
+export { dockKey, layoutKey, settingsCacheKey, voiceDraftKey } from './business-keys.ts';
 
 export interface Session {
   /** `alpha` or `bravo`. It becomes the path prefix, never a body field. */
@@ -39,20 +41,6 @@ const KEY = 'ops-astro.session';
 
 /** Exact timer custody belongs to this tab's admitted owner, and ends on departure. */
 export const taskTimerKey = 'ops-astro.task-timer';
-
-/** `/settings`' last confirmed write, per business: sign-out removes it, so no next person inherits it. */
-export const settingsCacheKey = (businessKey: string): string =>
-  `ops-astro.settings.${businessKey}`;
-
-/** Where the dock keeps its open set, per business. A switch or sign-out removes it. */
-export const dockKey = (businessKey: string): string => `ops-astro.dock.${businessKey}`;
-
-/** The tab's copy of the person's rail and dock sizes, per business. A switch or sign-out removes it. */
-export const layoutKey = (businessKey: string): string => `ops-astro.layout.${businessKey}`;
-
-/** Brand voice answers typed in this tab and not yet saved, per client, for one business. */
-export const voiceDraftKey = (businessKey: string): string =>
-  `ops-astro.voice-drafts.${businessKey}`;
 
 /**
  * How many times a session has ended or its owner departed in this tab.
@@ -97,26 +85,6 @@ const HELD_KEY = 'ops-astro.held-businesses';
  */
 const businessesIn = (value: unknown[]): string[] =>
   value.filter((each): each is string => typeof each === 'string');
-
-/** What the tab keeps for one business: its confirmed settings, dock, layout and answer drafts. */
-function forgetBusiness(storage: StorageLike | null, businessKey: string): void {
-  for (const key of [settingsCacheKey, dockKey, layoutKey, voiceDraftKey]) {
-    jsonSlot(storage, key(businessKey), isRecord).remove();
-  }
-}
-
-/**
- * An idle end keeps the brand voice answers for the same person: they were
- * written under the generation that has just ended (`drafts.ts`), so they move
- * to the new one, or the next sign-in would find them stale. Only answers of
- * the ending generation move; older ones stay stale. A request still in flight
- * from the ended session holds the old generation and still writes nothing.
- */
-function carryDrafts(storage: StorageLike | null, businessKey: string, from: number): void {
-  const slot = jsonSlot(storage, voiceDraftKey(businessKey), isRecord);
-  const record = slot.read();
-  if (record?.['generation'] === from) slot.write({ ...record, generation: endings });
-}
 
 /**
  * The grant key the read projections are keyed on.
@@ -256,7 +224,7 @@ export class SessionStore {
     this.#held.remove();
     if (keeping !== undefined) {
       keepFor(this.#storage, keeping);
-      carryDrafts(this.#storage, keeping.businessKey, endingGeneration);
+      carryDrafts(this.#storage, keeping.businessKey, endingGeneration, endings);
     }
   }
 
