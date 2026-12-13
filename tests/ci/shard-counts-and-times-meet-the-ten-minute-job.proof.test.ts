@@ -58,6 +58,10 @@ it('the completion proof rejects balanced database shards above 35 minutes', () 
       'tests/acceptance/d06-agent.test.ts',
       'tests/acceptance/d06-agent-fixture.ts',
       'tests/tenancy/restricted-calls-prefixes.test.ts',
+      'tests/tenancy/restricted-calls-prefixes-2.test.ts',
+      'tests/tenancy/restricted-calls-prefixes-3.test.ts',
+      'tests/tenancy/restricted-calls-prefixes-4.test.ts',
+      'tests/tenancy/restricted-calls-prefixes.suite.ts',
     ];
     for (const file of files) {
       mkdirSync(dirname(join(dir, file)), { recursive: true });

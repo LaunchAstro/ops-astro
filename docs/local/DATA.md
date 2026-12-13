@@ -238,7 +238,7 @@ onward, `db-migrate.mjs` applies whatever is in it in order, and the prefix
 harness below reads the same directory. No number here says which migration is
 the last one, because the next migration would make it wrong.
 `tests/tenancy/tenancy-conformance.test.ts`,
-`tests/tenancy/restricted-calls-prefixes.test.ts` and
+`tests/tenancy/restricted-calls-prefixes.suite.ts` and
 `tests/tenancy/restricted-calls.test.ts` all read the list from `migrations/`,
 so a new migration edits none of them.
 
@@ -384,7 +384,7 @@ in which a named suite skipped.
 | `runtime-statements.test.ts`        | What six real task commands and reads send. It makes no coverage claim.                              |
 | `statement-capture-full.test.ts`    | T04 and M03 over every operation in `COMMAND_SURFACE`, a positive call and a refusal each.           |
 | `restricted-calls.test.ts`          | I06 and M02 at the full schema: every table and function called by each restricted role.             |
-| `restricted-calls-prefixes.test.ts` | The same calls at every migration prefix, through `proveEachPrefix`.                                 |
+| `restricted-calls-prefixes.test.ts` | The same calls at every migration prefix, through `proveEachPrefix`; part 1 of 4 (`-2` to `-4`).     |
 | `production-lookup.test.ts`         | I14 on the shipped `lockTask`: the tenant predicate and the forced policy, each removed.             |
 
 `statement-capture-full.test.ts` reads its operation list from the registry, so
@@ -545,7 +545,7 @@ provider refuses them at provisioning.
 
 At every migration prefix, every tenant table holds an owner-written row per
 business before the calls, so cross-tenant reads are asked of rows that exist
-(the header of `restricted-calls-prefixes.test.ts`, and its
+(the header of `restricted-calls-prefixes.suite.ts`, and its
 `answers every caller as the contract says after <version>`). At the full
 schema, the suite seeds `person_identifiers`, `person_merges`, `record_links`
 and the three `inbox_` tables itself. The suite counts the own-tenant insert

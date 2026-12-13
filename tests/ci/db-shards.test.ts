@@ -171,6 +171,9 @@ it('a split suite runs each case in exactly one part, and the whole suite when u
     'tests/acceptance/d06-generated.test.ts',
     'tests/acceptance/d06-agent.test.ts',
     'tests/tenancy/restricted-calls-prefixes.test.ts',
+    'tests/tenancy/restricted-calls-prefixes-2.test.ts',
+    'tests/tenancy/restricted-calls-prefixes-3.test.ts',
+    'tests/tenancy/restricted-calls-prefixes-4.test.ts',
   ]);
   // So does the agent prefix's, on both of its lists, through its fixture.
   const agent = read('tests/acceptance/d06-agent.test.ts');
@@ -185,11 +188,25 @@ it('a split suite runs each case in exactly one part, and the whole suite when u
   expect(d06).toContain('it.each(TOP_CELLS)(');
   expect(d06).toContain('it.each(FIELD_CELLS)(');
   expect(d06).toContain('expect(tally.total()).toBe(TOP_CELLS.length + FIELD_CELLS.length);');
-  // The prefix suite applies every migration in each part and proves only its share.
-  const prefixes = read('tests/tenancy/restricted-calls-prefixes.test.ts');
-  expect(prefixes).toContain("const PART = suitePart(process.env['SUITE_PART']);");
-  expect(prefixes).toContain('if (!inPart(index, PART)) continue;');
+});
+
+it('the prefix suite runs as four files, each split again in the parts the plan names', () => {
+  // The prefix suite runs as four files, one part each: each applies every migration and
+  // proves only its share.
+  const prefixes = read('tests/tenancy/restricted-calls-prefixes.suite.ts');
+  expect(prefixes).toContain('export const PREFIX_PARTS = 4;');
+  expect(prefixes).toContain('const part = { index, count: PREFIX_PARTS };');
+  expect(prefixes).toContain("const SUB_PART = suitePart(process.env['SUITE_PART']);");
+  expect(prefixes).toContain('inPart(index, part) ? [{ index, migration }] : [],');
+  expect(prefixes).toContain('if (!inPart(rank, SUB_PART)) continue;');
   expect(prefixes).toContain('await catchUpTo(index);');
+  const partFiles = ['', '-2', '-3', '-4'].map(
+    (n) => `tests/tenancy/restricted-calls-prefixes${n}.test.ts`,
+  );
+  partFiles.forEach((file, i) => {
+    expect(read(file)).toContain(`describeRestrictedPrefixes(${String(i + 1)});`);
+    expect(isolation).toContain(file);
+  });
 });
 
 it('a shard argument that is not i of n is refused', () => {

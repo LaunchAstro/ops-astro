@@ -7,7 +7,10 @@
   "parts": {
     "tests/acceptance/d06-generated.test.ts": 18,
     "tests/acceptance/d06-agent.test.ts": 2,
-    "tests/tenancy/restricted-calls-prefixes.test.ts": 4
+    "tests/tenancy/restricted-calls-prefixes.test.ts": 2,
+    "tests/tenancy/restricted-calls-prefixes-2.test.ts": 2,
+    "tests/tenancy/restricted-calls-prefixes-3.test.ts": 2,
+    "tests/tenancy/restricted-calls-prefixes-4.test.ts": 2
   },
   "seconds": {
     "tests/acceptance/a-credential-cannot-write-another-clients-or-persons-task.test.ts": 4.9,
@@ -1276,10 +1279,14 @@
     "tests/tenancy/pooled-crossover.test.ts": 4.1,
     "tests/tenancy/pooled-interleaved.test.ts": 4.2,
     "tests/tenancy/production-lookup.test.ts": 6.3,
-    "tests/tenancy/restricted-calls-prefixes.test.ts#1/4": 256.2,
-    "tests/tenancy/restricted-calls-prefixes.test.ts#2/4": 330.4,
-    "tests/tenancy/restricted-calls-prefixes.test.ts#3/4": 329.8,
-    "tests/tenancy/restricted-calls-prefixes.test.ts#4/4": 254.5,
+    "tests/tenancy/restricted-calls-prefixes.test.ts#1/2": 128.1,
+    "tests/tenancy/restricted-calls-prefixes.test.ts#2/2": 128.1,
+    "tests/tenancy/restricted-calls-prefixes-2.test.ts#1/2": 165.2,
+    "tests/tenancy/restricted-calls-prefixes-2.test.ts#2/2": 165.2,
+    "tests/tenancy/restricted-calls-prefixes-3.test.ts#1/2": 164.9,
+    "tests/tenancy/restricted-calls-prefixes-3.test.ts#2/2": 164.9,
+    "tests/tenancy/restricted-calls-prefixes-4.test.ts#1/2": 127.25,
+    "tests/tenancy/restricted-calls-prefixes-4.test.ts#2/2": 127.25,
     "tests/tenancy/restricted-calls.test.ts": 31.7,
     "tests/tenancy/runtime-statements.test.ts": 5.2,
     "tests/tenancy/statement-capture-full.test.ts": 33.8,
