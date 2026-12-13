@@ -34,18 +34,21 @@
 // database of its own; it ran as one file of 40 minutes before (#3233's
 // follow-up). Every part applies every migration in order, since each prefix
 // is the state the one before it left, and proves only its share of the
-// prefixes (`inPart`), so every prefix is proved once across the parts.
+// prefixes (`inPart`), so every prefix is proved once across the parts. The
+// hosted runner splits each part file again, SUITE_PART=j/k from
+// tests/db/shard-plan.json `parts`, into shorter items, and the land fast gate
+// skips the files so listed, as it skipped the one file before.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createHash, randomUUID } from 'node:crypto';
-import { readdirSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import {
   createEmptyDatabase,
   databaseUrlFromEnvironment,
   type EmptyDatabase,
 } from '../support/fresh-database.ts';
 import { describePrefix, proveEachPrefix } from '../support/prefix-harness.ts';
-import { inPart } from '../../scripts/db-shards.ts';
+import { inPart, suitePart } from '../../scripts/db-shards.ts';
 import {
   applyMigrations,
   readMigrations,
@@ -90,6 +93,15 @@ const serverUrl = databaseUrlFromEnvironment();
 const onDisk = readMigrations('migrations');
 /** The parts it runs in, one test file each: restricted-calls-prefixes.test.ts, then -2, -3 and -4. */
 export const PREFIX_PARTS = 4;
+/** The part files, part 1 first. */
+export const PART_FILES: readonly string[] = ['', '-2', '-3', '-4'].map(
+  (n) => `tests/tenancy/restricted-calls-prefixes${n}.test.ts`,
+);
+/**
+ * A part file's own share when the hosted runner splits it again (tests/db/shard-plan.json
+ * `parts`, SUITE_PART=j/k); unset, the file proves its whole part.
+ */
+const SUB_PART = suitePart(process.env['SUITE_PART']);
 /** One prefix's catch-up, seed and calls: over 60 s on a quiet M5 by #2385. */
 const PREFIX_TIMEOUT = 300_000;
 
@@ -881,11 +893,20 @@ const CALLERS: readonly CallerName[] = [
 
 /** That the parts share the prefixes out whole: run once, in part 1. */
 function everyPrefixOnce(): void {
-  it('every prefix is proved in exactly one of the parts', () => {
+  it('every prefix is proved in exactly one of the parts and the parts the shard plan names', () => {
+    const plan = JSON.parse(readFileSync('tests/db/shard-plan.json', 'utf8')) as {
+      readonly parts: Readonly<Record<string, number>>;
+    };
     const count = PREFIX_PARTS;
-    const parts = Array.from({ length: count }, (__, i) =>
-      onDisk.filter((_, at) => inPart(at, { index: i + 1, count })).map(({ version }) => version),
-    );
+    const parts = PART_FILES.flatMap((file, i) => {
+      const mine = onDisk.filter((_, at) => inPart(at, { index: i + 1, count }));
+      const subs = plan.parts[file] ?? 1;
+      return Array.from({ length: subs }, (__, j) =>
+        mine
+          .filter((_, rank) => inPart(rank, { index: j + 1, count: subs }))
+          .map(({ version }) => version),
+      );
+    });
     expect(count).toBeGreaterThan(1);
     expect(parts.flat().toSorted()).toStrictEqual(onDisk.map(({ version }) => version).toSorted());
     expect(parts.reduce((sum, part) => sum + part.length, 0)).toBe(onDisk.length);
@@ -1096,8 +1117,11 @@ function proveThePart(part: { readonly index: number; readonly count: number }):
   // before it closes sessions and migrates, so a slow prefix fails alone instead
   // of refusing the next migration and seeding its rows twice (#2385).
   const inTurn = oneAtATime();
-  for (const [index, migration] of onDisk.entries()) {
-    if (!inPart(index, part)) continue;
+  const mine = onDisk.flatMap((migration, index) =>
+    inPart(index, part) ? [{ index, migration }] : [],
+  );
+  for (const [rank, { index, migration }] of mine.entries()) {
+    if (!inPart(rank, SUB_PART)) continue;
     it(
       `answers every caller as the contract says after ${migration.version}`,
       () => inTurn(() => proveAfter(index, migration)),
