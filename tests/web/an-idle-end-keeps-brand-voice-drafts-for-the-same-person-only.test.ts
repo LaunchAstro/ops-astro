@@ -84,3 +84,26 @@ describe('an idle end keeps the brand voice drafts for the same person only', ()
     expect(storage.getItem(voiceDraftKey('alpha'))).toBeNull();
   });
 });
+
+describe('an idle end brings back only the session it ended', () => {
+  it('an answer left from an earlier session is not brought back by the idle end', () => {
+    const storage = tabStorage();
+    const sessions = new SessionStore(storage);
+    sessions.set(MIA);
+    draftStore(storage, 'alpha').put('client-1', 'Q1', ANSWER);
+    sessions.clear();
+    storage.setItem(
+      voiceDraftKey('alpha'),
+      JSON.stringify({ generation: -1, clients: { 'client-1': { Q1: ANSWER } } }),
+    );
+    sessions.set(MIA);
+    sessions.end({
+      address: '/projects/',
+      businessKey: 'alpha',
+      code: 'AUTH_SESSION_EXPIRED',
+      idle: true,
+    });
+    sessions.set(MIA);
+    expect(typed(storage)).toBeUndefined();
+  });
+});

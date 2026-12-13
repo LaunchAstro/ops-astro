@@ -286,6 +286,6 @@ export function App(props: AppProps): ReactElement {
       </TaskPinsProvider>
     </StepUpProviders>
   );
-  const owner = { ...screen, path: here, sessionId: session?.sessionId };
+  const owner = { ...screen, path: here, sessionId: session?.sessionId, timer: agency };
   return frameCustody(owner, session !== null, searchable ? search.open : null, framed);
 }

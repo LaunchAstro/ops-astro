@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+//
+// What the tab keeps for one business, apart from the session itself: its
+// confirmed settings, dock, layout and brand voice drafts. A switch or a
+// sign-out removes them (`token.ts`); an idle end carries the same person's
+// drafts to the next session. Moved from `token.ts`, which re-exports the keys.
+import { isRecord, jsonSlot, type StorageLike } from './storage-slot.ts';
+
+/** `/settings`' last confirmed write, per business: sign-out removes it, so no next person inherits it. */
+export const settingsCacheKey = (businessKey: string): string =>
+  `ops-astro.settings.${businessKey}`;
+
+/** Where the dock keeps its open set, per business. A switch or sign-out removes it. */
+export const dockKey = (businessKey: string): string => `ops-astro.dock.${businessKey}`;
+
+/** The tab's copy of the person's rail and dock sizes, per business. A switch or sign-out removes it. */
+export const layoutKey = (businessKey: string): string => `ops-astro.layout.${businessKey}`;
+
+/** Brand voice answers typed in this tab and not yet saved, per client, for one business. */
+export const voiceDraftKey = (businessKey: string): string =>
+  `ops-astro.voice-drafts.${businessKey}`;
+
+/** What the tab keeps for one business: its confirmed settings, dock, layout and answer drafts. */
+export function forgetBusiness(storage: StorageLike | null, businessKey: string): void {
+  for (const key of [settingsCacheKey, dockKey, layoutKey, voiceDraftKey]) {
+    jsonSlot(storage, key(businessKey), isRecord).remove();
+  }
+}
+
+/**
+ * An idle end keeps the brand voice answers for the same person: they were
+ * written under the generation that has just ended (`drafts.ts`), so they move
+ * to the new one, or the next sign-in would find them stale. Only answers of
+ * the ending generation move; older ones stay stale. A request still in flight
+ * from the ended session holds the old generation and still writes nothing.
+ */
+export function carryDrafts(
+  storage: StorageLike | null,
+  businessKey: string,
+  from: number,
+  to: number,
+): void {
+  const slot = jsonSlot(storage, voiceDraftKey(businessKey), isRecord);
+  const record = slot.read();
+  if (record?.['generation'] === from) slot.write({ ...record, generation: to });
+}

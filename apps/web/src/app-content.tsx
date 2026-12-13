@@ -66,6 +66,11 @@ type FrameOwner = Parameters<typeof timerFrame>[0] & {
   readonly path: string;
   /** The provider session the grant key does not name: a new one starts the kept reads afresh. */
   readonly sessionId: string | undefined;
+  /**
+   * The person's own timer belongs to the agency face: the client face, and
+   * its preview, never asks for it (MP-2-4: a client login is not served it).
+   */
+  readonly timer: boolean;
 };
 
 /**
@@ -82,7 +87,7 @@ export function frameCustody(
 ): ReactElement {
   const framed = timerFrame(
     owner,
-    active,
+    active && owner.timer,
     select,
     <AssignmentProvider
       client={owner.client}
