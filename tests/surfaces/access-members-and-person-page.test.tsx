@@ -145,13 +145,13 @@ describe("Settings ▸ Access a person's page, its words", () => {
     expect(mayDo.match(/needs a second factor in the last hour/gu)).toHaveLength(1);
   });
 
-  it("says a client login's access comes from what is shared with them, with no End access or Remove", async () => {
+  it("shows a client login's grants as policies with Remove, and no End access", async () => {
     const view = await open(server([json(access([ADA, MIA]))]).fetch);
     const page = await pageOf(view, CLEO.personId);
-    expect(page).toContain('shared with them');
+    expect(page).toContain('Specific clients');
     expect(page).toContain(ACME.name);
     expect(view.find('[data-access="person"] [data-end]')).toBeNull();
-    expect(view.find('[data-access="person"] [data-policy-remove]')).toBeNull();
+    expect(view.find('[data-access="person"] [data-policy-remove]')).not.toBeNull();
   });
 
   it('names a client the read does not list as that, never by its id', async () => {

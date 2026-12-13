@@ -2,9 +2,10 @@
 //
 // Settings ▸ Access's page for one person or one agent, drawn from
 // `access.read`'s own row for them and nothing else, so each reread after an
-// act redraws it. A person's live grants are policy rows, one per scope, with
-// clients that hold the same permissions sharing a row; a policy's Remove
-// lists its grants, each removed alone by `access.revoke` once confirmed.
+// act redraws it. A person's live grants, a team member's or a client
+// login's alike, are policy rows, one per scope, with clients that hold the
+// same permissions sharing a row; a policy's Remove lists its grants, each
+// removed alone by `access.revoke` once confirmed.
 // What they may do now is the server's preview, in plain words, with the money
 // step-up said in words. End access (`access.end`) is here, for a team member
 // only. The `collection:action` code sits small beside the words, for support.
@@ -215,17 +216,11 @@ export function PersonPage(props: {
     <div className="stack" data-access="person" data-person-page={person.personId}>
       <Back onBack={props.onBack} />
       <Card title={person.name} sub={props.team ? 'Team member' : 'Client login'}>
-        {props.team ? (
-          <Policies
-            person={person}
-            clients={clients}
-            onRevoke={(grant) => props.onRevokeGrant(person, grant)}
-          />
-        ) : (
-          <p className="card__sub">
-            A client login&apos;s access comes from what is shared with them, not from a grant here.
-          </p>
-        )}
+        <Policies
+          person={person}
+          clients={clients}
+          onRevoke={(grant) => props.onRevokeGrant(person, grant)}
+        />
       </Card>
       <Card
         title="What they may do now"

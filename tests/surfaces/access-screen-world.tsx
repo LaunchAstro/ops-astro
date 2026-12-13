@@ -42,7 +42,14 @@ export const CLEO = {
   permissions: [
     { collection: 'task', action: 'read', scope: { kind: 'party', id: ACME.clientId } },
   ],
-  grants: [],
+  grants: [
+    {
+      grantId: 'g-cleo-acme',
+      collection: 'task',
+      action: 'read',
+      scope: { kind: 'party', id: ACME.clientId },
+    },
+  ],
 };
 export const AGENT = {
   agentActorId: 'a-1',
