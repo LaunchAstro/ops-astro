@@ -7,7 +7,7 @@ import { databaseUrlFromEnvironment, type EmptyDatabase } from '../support/fresh
 import { createHostedShapedDatabase } from './hosted-shaped-database.ts';
 
 const CHECK = new URL(
-  '../../migrations/20261213140255_api_roles_catalogue_state_check.sql',
+  '../../migrations/20261213171414_api_roles_catalogue_state_check.sql',
   import.meta.url,
 );
 const AUTHENTICATOR = `do $$ begin if not exists (select 1 from pg_roles where rolname='authenticator') then create role authenticator nologin; end if; end $$`;
