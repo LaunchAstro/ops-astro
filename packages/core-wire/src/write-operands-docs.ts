@@ -5,7 +5,7 @@
 // the field it refuses.
 
 export const DOCS_OPERANDS = {
-  'docs.create_folder': { name: 'any', parentId: 'id?', taskId: 'id?' },
+  'docs.create_folder': { name: 'any?', parentId: 'id?', clientId: 'id?', taskId: 'id?' },
   'docs.create_page': { folderId: 'id', title: 'any', body: 'any', taskId: 'id?' },
   'docs.update_page': {
     pageId: 'id',

@@ -14,6 +14,9 @@
 //
 // #2581: with no folder yet, New document says "Make a folder first" (`docs/DocsActs.tsx`). That
 // shows only when the last settled tree held no folder, so a refresh never swaps out the form.
+//
+// #2930: at `/docs/?client=<id>` the screen opens that client's own folder, made the first time
+// (`docs/client-folder.ts`), and marks it in the tree under Clients.
 
 import { useState, type Dispatch, type ReactElement, type SetStateAction } from 'react';
 import { Empty } from '@launchastro/ui';
@@ -29,6 +32,7 @@ import { RecordState } from '../views/record-state.tsx';
 import { DocsActForm, type DocsAct } from './docs/DocsActs.tsx';
 import { DocsPage } from './docs/DocsPage.tsx';
 import { DocsTree, type Writing } from './docs/DocsTree.tsx';
+import { useClientFolder } from './docs/client-folder.ts';
 import type { Draft } from './docs/PageEditor.tsx';
 import { useDocsWrite } from './docs/docs-write.ts';
 import { docsAt, pageNamedIn } from './docs/docs-address.ts';
@@ -38,6 +42,10 @@ const holdsDocsWrite = (state: ReadState<CapabilitiesResult>): boolean =>
   state.outcome === 'ready' &&
   state.value.grants.some((grant) => grant.collection === 'docs' && grant.action === 'write');
 
+/** `holdsDocsWrite`, or null while `session.capabilities` has not answered. */
+const mayWriteDocs = (state: ReadState<CapabilitiesResult>): boolean | null =>
+  state.outcome === 'loading' ? null : holdsDocsWrite(state);
+
 interface DocsProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
@@ -45,6 +53,8 @@ interface DocsProps {
   readonly address?: string | undefined;
   readonly navigate?: ((address: string) => void) | undefined;
   readonly inPanel?: boolean | undefined;
+  /** The client whose own folder the address opens (`?client=`), if any. */
+  readonly at?: string | undefined;
 }
 
 /** The tree, whether this session may write, the open act, and a count of answered changes. */
@@ -73,7 +83,23 @@ function useDocsScreen(props: DocsProps) {
     tree.reload();
     setChanges((n) => n + 1);
   };
-  return { act, setAct, drafting: { draft, set: setDraft }, changes, changed, tree, writing };
+  const opening = useClientFolder({
+    at: props.at ?? null,
+    state: tree.state,
+    mayWrite: mayWriteDocs(capabilities.state),
+    send,
+    changed,
+  });
+  return {
+    act,
+    setAct,
+    drafting: { draft, set: setDraft },
+    changes,
+    changed,
+    tree,
+    writing,
+    opening,
+  };
 }
 
 /**
@@ -137,19 +163,39 @@ function usePageChoice(props: DocsProps) {
   return { chosen, choose };
 }
 
-/** The screen for one business and sign-in: its tree, its page, and what it may write. */
-function DocsFor(props: DocsProps): ReactElement {
-  const { chosen, choose } = usePageChoice(props);
-  const { act, setAct, drafting, changes, changed, tree, writing } = useDocsScreen(props);
-  const { state, reload } = tree;
+/** Above the tree: the client folder's note, the open act's form, and an empty tree's acts. */
+function DocsHead(props: {
+  readonly screen: ReturnType<typeof useDocsScreen>;
+  readonly onChoose: (pageId: string) => void;
+}): ReactElement {
+  const { act, setAct, changed, tree, writing, opening } = props.screen;
+  const { state } = tree;
   return (
-    <section className="stack" aria-label="Docs">
+    <>
+      {opening === null ? null : (
+        <p className="muted" role="status" data-docs-note="client-folder">
+          {opening}
+        </p>
+      )}
       {writing === null || act === null ? null : (
         <ActPanel act={act} writing={writing} state={state} setAct={setAct} changed={changed} />
       )}
       {writing !== null && state.outcome === 'empty' ? (
-        <DocsTree tree={EMPTY_TREE} chosen={null} onChoose={choose} writing={writing} />
+        <DocsTree tree={EMPTY_TREE} chosen={null} onChoose={props.onChoose} writing={writing} />
       ) : null}
+    </>
+  );
+}
+
+/** The screen for one business and sign-in: its tree, its page, and what it may write. */
+function DocsFor(props: DocsProps): ReactElement {
+  const { chosen, choose } = usePageChoice(props);
+  const screen = useDocsScreen(props);
+  const { drafting, changes, changed, tree, writing } = screen;
+  const { state, reload } = tree;
+  return (
+    <section className="stack" aria-label="Docs">
+      <DocsHead screen={screen} onChoose={choose} />
       <RecordState
         state={state}
         subject="docs"
@@ -163,7 +209,13 @@ function DocsFor(props: DocsProps): ReactElement {
       >
         {(value) => (
           <div className="docs">
-            <DocsTree tree={value} chosen={chosen} onChoose={choose} writing={writing} />
+            <DocsTree
+              tree={value}
+              chosen={chosen}
+              onChoose={choose}
+              writing={writing}
+              openClientId={props.at ?? null}
+            />
             <div className="docs__page">
               {chosen === null ? (
                 <Empty title="Choose a page." description="Pick a page in a folder to read it." />
