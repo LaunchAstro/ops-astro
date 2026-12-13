@@ -34,6 +34,13 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's brand voice answers moved to a later release, not task content",
   },
+  // #3180 and #3078: a CSV import of client rows, and a client tag's name, neither task content.
+  'client.import': {
+    carry: 'not carried',
+    plant: 'clients imported from a file, not task content',
+  },
+  'client_tag.rename': { carry: 'not carried', plant: "a client tag's name, not task content" },
+  'client_tag.delete': { carry: 'not carried', plant: 'a client tag removed, not task content' },
   'questionnaire.import': {
     carry: 'not carried',
     plant: "a client's brand voice answers copied from the voice app, not task content",
