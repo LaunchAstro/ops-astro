@@ -9,6 +9,8 @@
 // the export has sent of the run since its place: a body sent before the
 // delete may still be stored after it, and restores only its own spans.
 
+import { TERMINAL_RECEIPT } from './trace-receipts.ts';
+
 import type { TenantQuery } from '../../core-records/src/index.ts';
 
 /**
@@ -26,6 +28,7 @@ const OWED_ASKS = `select o.run_id, o.after_tx, o.after_id from (
          or exists (select 1 from public.run_events ev
                      where ev.business_id = $1 and ev.run_id = o.run_id
                        and (ev.tx, ev.id) > (o.after_tx, o.after_id)
+                       and not ${TERMINAL_RECEIPT}
                        and ev.created_at >= now() - make_interval(days => $3))`;
 
 /** An export cursor's place, as an ask read it. */
@@ -78,7 +81,8 @@ export async function owedAsks(
                 where ev.business_id = $1 and ev.run_id = o.run_id
                   and (ev.tx, ev.id) > (o.after_tx, o.after_id)
                   and (ev.tx, ev.id) <= (cur.after_tx, cur.after_id)
-                  and ev.created_at >= now() - make_interval(days => $3)) as sent,
+                  and not ${TERMINAL_RECEIPT}
+                       and ev.created_at >= now() - make_interval(days => $3)) as sent,
               coalesce(r.recorded_at, '-infinity') as turn,
               coalesce(r.answered, false) as answered, r.resume
          from (${OWED_ASKS}) o
@@ -143,7 +147,8 @@ export async function owedSince<T>(
       where ev.business_id = $1
         and (ev.tx, ev.id) > (o.after_tx, o.after_id)
         and (ev.tx, ev.id) <= ($4::xid8, $5::uuid)
-        and ev.created_at >= now() - make_interval(days => $3)
+        and not ${TERMINAL_RECEIPT}
+                       and ev.created_at >= now() - make_interval(days => $3)
       order by ev.tx, ev.id`,
     [tx.businessId, runs, windowDays, from.tx, from.id],
   );

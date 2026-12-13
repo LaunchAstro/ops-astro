@@ -2053,7 +2053,7 @@ and codes, never a sentence, to a trace target an operator reads.
   run or event, so a replay sends the same ids and nothing maps a trace back
   without the key.
 - `core-runtime/src/trace-export.ts`: `exportOnce` reads up to 100 events after
-  the business's cursor, registers each run's copy (`diagnostic_trace`,
+  the business's cursor, registers each eligible run's copy (`diagnostic_trace`,
   `run:<id>`, retained as `trace`) before it is materialised, delivers through
   the `Deliver` port, then advances the cursor or records a gap. An event
   already older than the trace window (30 days, `TRACE_WINDOW_DAYS`) when it
@@ -2071,8 +2071,25 @@ and codes, never a sentence, to a trace target an operator reads.
   batch was read after, read once in the read's transaction, never the row as
   it is when the gap is written: another export may have moved it while this
   one waited on the target. No run reads either table and no run waits on the
-  exporter.
-- `trace_export_cursors`: one row per business, the last delivered event by
+  exporter. OTLP `partialSuccess` is different: a positive `rejectedSpans`
+  records `target_partial_rejection`; a populated zero-count response records
+  `target_partial_warning`. Both return a `gap` outcome, never full delivery.
+  Only lowerCamelCase fields are recognised, per the
+  [OTLP JSON contract](https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding).
+  Target error messages are never stored or returned. Every event in that
+  body becomes terminal because the target identifies no rejected event ids.
+  Its receipts commit before another body is sent, including the next half
+  after a 413. Each actual send renews the lease and refreshes terminal receipts,
+  including receipts a former holder committed after this export read its batch.
+  An entirely terminal body sends nothing and counts no new attempted spans.
+  The attempted count includes each event once even when a 413 splits its body.
+  A later failure keeps the
+  cursor before unsent events while the committed receipts prevent retries.
+  The remote acknowledgement and receipt commit are separate: a crash between
+  them can still repeat a body. A receipt committed after the final refresh
+  cannot fence a transport call already about to start either. This is not
+  exactly-once delivery.
+- `trace_export_cursors`: one row per business, the last processed event by
   its writing transaction's id and its own, `(tx, id)` (`run_events.tx`,
   `xid8`, 0090). The read takes only events below its snapshot's horizon
   (`pg_snapshot_xmin`): every transaction below it has finished and any later
@@ -2093,7 +2110,8 @@ and codes, never a sentence, to a trace target an operator reads.
   keeps the lease to its end, even past a retention step meanwhile, so a late
   store lands before the next export sends; while the target times out, a
   business exports at most once a lease. The other codes are answers that
-  say the target took nothing; a target that stores a body and answers 5xx
+  say the target took nothing; terminal partial acknowledgements also release
+  the lease, after their receipts commit. A target that stores a body and answers 5xx
   anyway is not held off, nor is a store later than the lease. The lease has no
   token the target checks: a holder stalled for most of a minute between its
   renewal and custody's send could still send after a takeover. Such a body,
@@ -2102,8 +2120,16 @@ and codes, never a sentence, to a trace target an operator reads.
   may already be past the window; they go at the run's next due delete. A
   cursor row
   with no place yet (the lease creates it) owes no expiry ask.
-  `trace_export_gaps`: append only (a trigger refuses
-  update and delete). Both under tenancy; the application group may select and
+  `trace_export_gaps`: append only (a trigger refuses update and delete).
+  For `target_partial_rejection` and `target_partial_warning`, `from_tx` and
+  `from_id` identify the terminal event itself and `events=1` counts that
+  event, not a loss. A unique business/event index covers both codes. Other
+  codes retain the cursor-before-batch meaning and batch event count.
+  Receipted events remain pending cursor markers after an interrupted advance,
+  but are never sent or registered again. Retention omits them from expected
+  spans and recovery resends; another missing span of the same run still
+  restores. Existing copies retain their whole-trace expiry policy.
+  Both tables are under tenancy; the application group may select and
   insert, and update the cursor.
 - The port is custody's egress (`apps/api/trace-exporter.ts`): a custody
   process of the exporter's own with the target as its one destination,
@@ -2158,10 +2184,10 @@ and codes, never a sentence, to a trace target an operator reads.
   an unconfirmed run is due again next pass. The store applies a delete
   whenever it likes, even after a timeout or after the pass failed, so an
   ask is owed until a batch confirms its run at its place or later, and
-  while the run has an event after that place inside the window: a
+  while the run has a nonterminal event after that place inside the window: a
   confirmation proves one delete landed, never that no other is still
   queued. Each pass reads back every owed ask it did not just make, page
-  after page; a run the export has sent events of since its place (ones
+  after page; a run the export has sent nonterminal events of since its place (ones
   the window still holds) is read by each such event's span, newest first,
   until one is not there. A delete that landed between two bodies of a
   resend, or before a stale body landed (one a stalled export sent after a
@@ -2190,13 +2216,13 @@ and codes, never a sentence, to a trace target an operator reads.
   twice that when other owed runs are read. Reads the pass made before its
   owed read-back (its own asks') can still spend the allowance unseen
   (#994). A run found gone has
-  its events after its place sent again, in the transaction that confirms
+  its nonterminal events after its place sent again, in the transaction that confirms
   it, and a run that has such events is held back with its ask still owed
   (`expiry_unconfirmed`): the cursor steps back to just before the earliest such event (or
   stays, if already behind it) under its row lock, the lock the export's
   advance takes, and its version changes, so an export that read before
   the step never advances. While a run's ask is owed, an export that sends
-  one of its events sends all of them since the place inside the window,
+  one of its events sends all nonterminal events since the place inside the window,
   earliest first, in bodies of at most 100 owed events with the export's own
   (up to 100 more) in the last, a body over 100 that the target refuses as
   too large (413) going again as two halves in order, so a delete landing between two exports leaves the trace whole
