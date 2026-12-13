@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // C59: a code stops counting toward the wrong-code lockout (five in fifteen
-// minutes) only when the provider proved it good. A provider that answers a
+// minutes) when proved good or known never sent. A provider that answers a
 // code slowly, not at all or in a shape it should not may still have checked
 // the guess, so such a code keeps counting: the fail-closed choice, at worst
 // a fifteen-minute lockout during a provider outage.

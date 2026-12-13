@@ -187,11 +187,11 @@ async function verify(
   factorId: string,
   code: string,
 ): Promise<ProviderAnswer<FactorSession>> {
-  if (!isFactorId(factorId)) return { ok: false, fault: 'refused' };
+  // The code leaves only in the verify request; every earlier failure is unsent.
+  if (!isFactorId(factorId)) return { ok: false, fault: 'unsent' };
   const challenge = await call('POST', `/factors/${factorId}/challenge`, accessToken, {});
-  if (!challenge.ok) return challenge;
-  const challengeId = challenge.value['id'];
-  if (!isFactorId(challengeId)) return { ok: false, fault: 'malformed' };
+  const challengeId = challenge.ok ? challenge.value['id'] : undefined;
+  if (!isFactorId(challengeId)) return { ok: false, fault: 'unsent' };
   const verified = await call('POST', `/factors/${factorId}/verify`, accessToken, {
     challenge_id: challengeId,
     code,
