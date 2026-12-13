@@ -49,6 +49,12 @@ describe('the column-grant contract, against the migrations', () => {
 
 /** A grant, and the column grants read from it. */
 const READS: readonly (readonly [string, string, readonly string[]])[] = [
+  ['an EXECUTE privilege argument', "select has_function_privilege('r', 's.f()', 'EXECUTE');", []],
+  [
+    'an execute privilege argument inside a DO body',
+    "do $$ begin if has_function_privilege('r', 's.f()', 'execute') then null; end if; end $$;",
+    [],
+  ],
   [
     'upper case and tabs',
     'GRANT\tUPDATE (A, b)\nON TABLE Public.T TO R;',
@@ -110,6 +116,10 @@ const READS: readonly (readonly [string, string, readonly string[]])[] = [
 
 /** What the reader refuses rather than skips: each is a column grant it cannot vouch for. */
 const REFUSALS: readonly (readonly [string, string])[] = [
+  [
+    'a command concatenated with a privilege literal',
+    "do $$ begin execute 'EXECUTE' || command; end $$;",
+  ],
   ['a column grant on a table with no schema', 'grant update (a) on t to r;'],
   ['a column grant to current_user', 'grant update (a) on s.t to current_user;'],
   ['a column privilege that is not one', 'grant execute (a) on s.t to r;'],
