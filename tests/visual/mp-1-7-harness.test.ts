@@ -175,7 +175,7 @@ function everyPageAtItsAddress(): void {
 // a Wayfinder map (WF-3), the installation's legal page, Docs, the Maps list (#1552),
 // the Executive page, the onboarding look, /enrol (C39-T), an invited login's
 // /password page and a client's brand voice questionnaire and its Scaling Roadmap
-// results, in the client's face.
+// results and its website onboarding, in the client's face.
 const BUILT_PAGES = [
   'agency:sign-in',
   'agency:legal',
@@ -194,6 +194,7 @@ const BUILT_PAGES = [
   'agency:review-workspace',
   'portal:brand-voice',
   'portal:brand-voice-roadmap',
+  'portal:website',
   'agency:settings',
   'agency:access',
   'agency:telemetry',
