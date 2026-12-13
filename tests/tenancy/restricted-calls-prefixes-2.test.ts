@@ -1,0 +1,6 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// I06 and M02 at every migration prefix, part 2 of 4. The suite, and why it
+// runs in parts, is restricted-calls-prefixes.suite.ts.
+import { describeRestrictedPrefixes } from './restricted-calls-prefixes.suite.ts';
+
+describeRestrictedPrefixes(2);
