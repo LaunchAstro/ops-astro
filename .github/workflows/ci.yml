@@ -525,6 +525,12 @@ jobs:
     strategy:
       # Every shard runs to the end, so one red names all of its suites.
       fail-fast: false
+      # 17 since #3233 (13 December 2026): the 14 shards carried 1198.3 to
+      # 1199.7 s of items each (16791.1 s in all), so one more named suite
+      # passed the 20-minute cap. 16 would carry 1050.0 s at most, with no
+      # room for the 13 suites the open database pull requests add; 17 carry
+      # 986.7 to 987.9 s, about 212 s under the cap. A group runs about 25
+      # jobs at once, so two groups still fit the account's 60.
       # 14 since DIRSHARD14 (director, 28 October 2026): with #2121's suites
       # the 13 shards of DIRSHARD13 (19 October 2026) carried 1200.2 to 1201.5 s
       # of items each (run 40750019356), past the 20-minute cap; 14 run about
@@ -536,11 +542,11 @@ jobs:
       # shard at 12, past the 20-minute cap tests/ci/db-shards.test.ts holds;
       # 13 hold about 1152 s of items each, plus about a minute of setup, and
       # a group runs about 21 jobs at once, so two groups still fit.
-      # scripts/db-census.ts proves the 14- and 30-way splits hold the same
+      # scripts/db-census.ts proves the 17- and 30-way splits hold the same
       # items and tests. One line, which tests/ci/db-shards.test.ts reads.
       matrix:
         # prettier-ignore
-        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
     services:
       postgres:
         # Postgres 17, the hosted database's major (S0-7), pinned by digest:
