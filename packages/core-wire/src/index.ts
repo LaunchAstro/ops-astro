@@ -220,9 +220,8 @@ export type {
   ChangeHistoryEntry,
   OccurrenceHistoryEntry,
 } from './views-automations.ts';
-// Custody's secrets as Settings ▸ Keys reads them (C31), and the connector
-// fleet and the per-client graduation region as Connections & signal reads
-// them (MP-14-7a, MP-14-10a).
+// Custody's secrets as Settings ▸ Keys reads them (C31), and the connector fleet and
+// the per-client graduation region as Connections & signal reads them (MP-14-7a, MP-14-10a).
 export type {
   ConnectionFleetResult,
   ConnectionGraduationResult,
