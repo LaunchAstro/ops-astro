@@ -12,7 +12,9 @@ import { expect, it as vitestIt } from 'vitest';
 import { reserveModelCall } from '../../packages/core-custody/src/index.ts';
 import { REPLAY_COMPOSE } from '../../packages/core-connectors/src/index.ts';
 import { asAgent, codeOf, rows } from '../runtime/schedules-harness.ts';
-import { updateRaw } from '../runtime/aw-11-child-world.ts';
+import { child, parentWork, updateRaw } from '../runtime/aw-11-child-world.ts';
+import { delegateBody } from '../runtime/aw-11-child-commands-world.ts';
+import { holdRow, instantOf, waiterOf, waitPast } from '../support/lock-wait-race.ts';
 import {
   callOn,
   callsOn,
@@ -139,4 +141,108 @@ it('AW-11 parent expired keeps partial work', async () => {
   );
   // The settled call stays on the ledger; nothing new was held.
   expect((await callsOn(w.s, x.work)).map((call) => call.state)).toStrictEqual(['settled']);
+});
+
+it.each([
+  ['child', 'revoked_at = now()', 'DELEGATION_NOT_LIVE'],
+  ['child', 'expires_at = now()', 'DELEGATION_NOT_LIVE'],
+  ['parent', 'revoked_at = now()', 'DELEGATION_REVOKED'],
+] as const)(
+  'a helper refuses its %s with %s and keeps only settled work',
+  async (owner, change, code) => {
+    const x = await childSpend(w.s, w.helper, 2_000);
+    expect(codeOf(await callOn(w.s, x.work, w.helper.presented, x.childCredential))).toBe(
+      'applied',
+    );
+    const [lease] = await rows<{ delegation_id: string }>(
+      w.s,
+      'select delegation_id from public.leases where business_id = $1 and id = $2',
+      [w.s.business, x.work.picked['leaseId']],
+    );
+    expect(
+      await updateRaw(w.s, owner === 'child' ? x.childId : String(lease?.delegation_id), change),
+    ).toBe('updated');
+    expect(codeOf(await callOn(w.s, x.work, w.helper.presented, x.childCredential))).toBe(code);
+    expect((await callsOn(w.s, x.work)).map((call) => call.state)).toStrictEqual(['settled']);
+  },
+);
+
+it('a helper cannot renew its parent lease', async () => {
+  const x = await childSpend(w.s, w.helper, 2_000);
+  const result = await asAgent(
+    { ...w.s, agent: w.helper.presented },
+    {
+      command: 'task.heartbeat',
+      operationId: randomUUID(),
+      leaseId: x.work.picked['leaseId'],
+      fence: x.work.picked['fence'],
+      leaseSeconds: 600,
+    },
+    x.childCredential,
+  );
+  expect(codeOf(result)).toBe('LEASE_NOT_OWNED');
+  expect(await callsOn(w.s, x.work)).toStrictEqual([]);
+});
+
+it('a helper cannot end its parent run or delegate another helper', async () => {
+  const { work, parent } = await parentWork(w.s);
+  const taskChild = await child(w.s, parent, w.helper, { actions: ['read', 'write'] });
+  const runChild = await child(w.s, parent, w.helper, { collections: ['run'], actions: ['write'] });
+  const on = { ...w.s, agent: w.helper.presented };
+  expect(
+    codeOf(
+      await asAgent(
+        on,
+        {
+          command: 'run.end',
+          operationId: randomUUID(),
+          leaseId: work.picked['leaseId'],
+          fence: work.picked['fence'],
+          endCode: 'TOOL_REFUSED',
+        },
+        taskChild.credential,
+      ),
+    ),
+  ).toBe('LEASE_NOT_OWNED');
+  expect(codeOf(await asAgent(on, delegateBody(work, w.helper), runChild.credential))).toBe(
+    'LEASE_NOT_OWNED',
+  );
+  expect(await callsOn(w.s, work)).toStrictEqual([]);
+});
+
+it('a helper model call refuses a different fence without holding spend', async () => {
+  const x = await childSpend(w.s, w.helper, 2_000);
+  const wrong = {
+    ...x.work,
+    picked: { ...x.work.picked, fence: Number(x.work.picked['fence']) + 1 },
+  };
+  expect(codeOf(await callOn(w.s, wrong, w.helper.presented, x.childCredential))).toBe(
+    'LEASE_NOT_OWNED',
+  );
+  expect(await callsOn(w.s, x.work)).toStrictEqual([]);
+});
+
+it('a helper model call whose parent lease expires during the final identity wait keeps no hold', async () => {
+  const x = await childSpend(w.s, w.helper, 2_000);
+  const deadline = await instantOf(
+    w.s.db,
+    "update public.leases set expires_at = clock_timestamp() + interval '3 seconds' where id = $1 returning expires_at::text as at",
+    [x.work.picked['leaseId']],
+  );
+  const hold = await holdRow(
+    w.s.db,
+    'select id from public.actors where business_id = $1 and id = $2 for no key update',
+    [w.s.business, w.helper.actorId],
+  );
+  const pending = callOn(w.s, x.work, w.helper.presented, x.childCredential);
+  let result;
+  try {
+    await waiterOf(w.s.db, hold);
+    await waitPast(w.s.db, deadline);
+  } finally {
+    await hold.letGo();
+    result = await pending;
+  }
+  expect(codeOf(result)).toBe('LEASE_EXPIRED');
+  expect(await callsOn(w.s, x.work)).toStrictEqual([]);
 });
