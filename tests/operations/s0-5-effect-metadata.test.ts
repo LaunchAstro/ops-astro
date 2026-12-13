@@ -10,8 +10,8 @@
 // verification and the live change record) is the same for every call and is
 // not a record kind.
 // A declared kind that is no table fails too, so a misspelt one cannot pass. Two commands have no
-// recipe of their own (a grant id, a live delegation) and get one here. A path a positive fixture
-// misses (SEC3BFINAL) runs alone, writing nothing undeclared; money is `s0-5-effect-money-paths`.
+// recipe of their own (a grant id, a live delegation) and get one here. The paths a positive fixture
+// misses are `s0-5-effect-plan-paths` (SEC3BFINAL L1 to L3) and `s0-5-effect-money-paths`.
 
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -19,20 +19,13 @@ import {
   COMMAND_EFFECTS,
   COMMAND_SURFACE,
   type CommandDeclaration,
-  type CommandName,
 } from '../../packages/core-wire/src/index.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
-import { PROPOSAL, type Prepared } from '../acceptance/role-case-bodies.ts';
+import { type Prepared } from '../acceptance/role-case-bodies.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
 import { AGENT_ONLY } from './s0-5-agent-only.ts';
-import {
-  changed,
-  fingerprint,
-  pathFaults,
-  undeclared,
-  type EffectPath,
-} from './s0-5-effect-diff.ts';
+import { changed, fingerprint, undeclared } from './s0-5-effect-diff.ts';
 import { ON_A_PATH } from './s0-5-effect-on-a-path.ts';
 
 if (serverUrl === undefined) {
@@ -195,89 +188,6 @@ const FAILS_CLOSED: Readonly<Record<string, string>> = {
 };
 
 const TRASH_PAST_WINDOW = `update records set deleted_at = now() - interval '9 years' where deleted_at is not null`;
-const detailOf = (answer: { readonly body: Record<string, unknown> }): Record<string, unknown> =>
-  answer.body['detail'] as Record<string, unknown>;
-
-/** The admin's own plan, approved and picked up (EX-01), and its handback with a successor (AW-08). */
-async function ownPlanLease(): Promise<{
-  readonly recordId: string;
-  readonly lineageId: string;
-  readonly handback: Record<string, unknown>;
-}> {
-  const task = await harness.freshTask(`s0-5 path ${randomUUID()}`);
-  const proposed = await harness.asPerson('task.propose', {
-    recordId: task.id,
-    expectedRevision: task.revision,
-    ...PROPOSAL,
-  });
-  const { gateId, versionId, lineageId } = detailOf(proposed);
-  const decided = await harness.asPerson('task.decide', {
-    gateId,
-    versionId,
-    decision: 'approve',
-    note: 'approved so its lease hands back',
-  });
-  const picked = detailOf(
-    await harness.asPerson('task.pickup', { reservationId: detailOf(decided)['reservationId'] }),
-  );
-  const handback = {
-    leaseId: picked['leaseId'],
-    fence: picked['fence'],
-    outcome: 'completed',
-    report: { summary: 'the reviewed output' },
-    successor: PROPOSAL,
-  };
-  return { recordId: task.id, lineageId: String(lineageId), handback };
-}
-
-const codeOf = async (name: CommandName, body: Record<string, unknown>): Promise<string> =>
-  (await harness.asPerson(name, body)).code;
-
-/** SEC3BFINAL L1 to L3: paths the positive fixtures miss, on the person's route. */
-const PATHS: readonly EffectPath[] = [
-  {
-    // The proposal raised a decision item for the admin; the accept clears it.
-    name: 'task.accept_plan',
-    code: 'ok',
-    drives: ['inbox_items'],
-    prepare: async () => {
-      const gate = await bodyFor(COMMAND_SURFACE.find((one) => one.name === 'task.accept_plan')!);
-      if ('exception' in gate) throw new Error(gate.exception);
-      return async () => await codeOf('task.accept_plan', gate.body);
-    },
-  },
-  {
-    // AW-08: the successor a handback writes is the reviewed output.
-    name: 'task.handback',
-    code: 'ok',
-    drives: ['reviewed_outputs'],
-    prepare: async () => {
-      const { handback } = await ownPlanLease();
-      return async () => await codeOf('task.handback', handback);
-    },
-  },
-  {
-    // AW-09: the lease holder's revision after requested changes is its output too.
-    name: 'task.propose',
-    code: 'ok',
-    drives: ['reviewed_outputs'],
-    prepare: async () => {
-      const { recordId, lineageId, handback } = await ownPlanLease();
-      const successor = detailOf(await harness.asPerson('task.handback', handback));
-      const asked = await harness.asPerson('task.decide', {
-        gateId: successor['successorGateId'],
-        versionId: successor['successorVersionId'],
-        decision: 'request_changes',
-        note: 'revise it',
-      });
-      if (asked.code !== 'ok') throw new Error(`request changes refused ${asked.code}`);
-      const read = await harness.asPerson('task.read', { recordId });
-      const expectedRevision = (read.body['task'] as { revision: number }).revision;
-      const body = { recordId, expectedRevision, ...PROPOSAL, lineageId };
-      return async () => await codeOf('task.propose', body);
-    },
-  },
-];
 
 describe.skipIf(serverUrl === undefined)('S0-5 gate coverage: the effect metadata, proved', () => {
   beforeAll(async () => {
@@ -299,12 +209,4 @@ describe.skipIf(serverUrl === undefined)('S0-5 gate coverage: the effect metadat
     }
     expect(found).toStrictEqual([]);
   }, 300_000);
-
-  it.each(PATHS)(
-    'S0-5 gate coverage (paths): $name, writing $drives, declares what it writes',
-    async (path) => {
-      expect(await pathFaults(harness.world.db.admin, path)).toStrictEqual([]);
-    },
-    120_000,
-  );
 });
