@@ -37,11 +37,16 @@ async function readable(tx: TenantQuery, context: CommandContext, id: string): P
   for (const scope of typeof map === 'string' ? [id, map] : [id]) {
     // At most two: the blocker, then its map.
     // oxlint-disable-next-line no-await-in-loop
-    const held = await checkAuthority(tx, subjectsOf(context.session), {
-      collection: context.declaration.collection,
-      action: 'read',
-      scope: { kind: 'record', id: scope },
-    });
+    const held = await checkAuthority(
+      tx,
+      subjectsOf(context.session),
+      {
+        collection: context.declaration.collection,
+        action: 'read',
+        scope: { kind: 'record', id: scope },
+      },
+      scope === id ? 'task-client' : 'exact',
+    );
     if (held.ok) return true;
   }
   return false;

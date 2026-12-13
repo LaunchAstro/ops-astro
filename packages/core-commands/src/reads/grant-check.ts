@@ -3,7 +3,13 @@
 // A read's grant check at the door, apart from the pipeline that asks it (`dispatch.ts`).
 
 import { checkAuthority, subjectsOf, wayfinderFacts } from '../../../core-records/src/index.ts';
-import type { TenantQuery, Session, ScopeRequest } from '../../../core-records/src/index.ts';
+import type {
+  TenantQuery,
+  Session,
+  ScopeRequest,
+  Decision,
+  EffectiveGrant,
+} from '../../../core-records/src/index.ts';
 import { refuseNotFound, type CommandRefusal } from '../commands/refusal.ts';
 import type { declarationOf } from '../../../core-wire/src/index.ts';
 import type { ReadOperands } from './requests.ts';
@@ -30,7 +36,7 @@ export async function grantRefusal<K extends ReadName>(
     scope:
       recordId === undefined ? { kind: 'business', id: null } : { kind: 'record', id: recordId },
   };
-  let authorised = await checkAuthority(tx, subjectsOf(session), asked);
+  let authorised = await heldReadAuthority(tx, session, asked, recordId);
   // A grant scoped to a map covers its tickets too (W12), as on the command path.
   const map =
     authorised.ok || recordId === undefined || asked.collection !== 'task'
@@ -45,10 +51,10 @@ export async function grantRefusal<K extends ReadName>(
     // before the answer is read. The map grant is asked once more after that
     // read, so a grant that runs out while it waits is not counted (S2114-5).
     if (
-      (await checkAuthority(tx, subjectsOf(session), onMap)).ok &&
+      (await checkAuthority(tx, subjectsOf(session), onMap, 'exact')).ok &&
       (await wayfinderFacts(tx, recordId, true))?.mapId === map
     ) {
-      const again = await checkAuthority(tx, subjectsOf(session), onMap);
+      const again = await checkAuthority(tx, subjectsOf(session), onMap, 'exact');
       if (again.ok) authorised = again;
     }
   }
@@ -56,4 +62,27 @@ export async function grantRefusal<K extends ReadName>(
   // An external party is a session with no membership (`ReadRow.outsiderNotFound`).
   if (session.roleKey === null && row.outsiderNotFound) return refuseNotFound();
   return authorised.refusal;
+}
+
+/** A client-backed read holds its task link and rechecks after any concurrent move. */
+async function heldReadAuthority(
+  tx: TenantQuery,
+  session: Session,
+  asked: ScopeRequest,
+  recordId: string | undefined,
+): Promise<Decision<readonly EffectiveGrant[]>> {
+  let authorised = await checkAuthority(tx, subjectsOf(session), asked);
+  if (
+    authorised.ok &&
+    recordId !== undefined &&
+    authorised.value.every((grant) => grant.scope_kind === 'party')
+  ) {
+    // Hold the client link until the detail is served, then rejudge after any move we waited for.
+    await tx.query('select 1 from public.records where business_id = $1 and id = $2 for share', [
+      tx.businessId,
+      recordId,
+    ]);
+    authorised = await checkAuthority(tx, subjectsOf(session), asked);
+  }
+  return authorised;
 }

@@ -14,6 +14,7 @@
 // task stamped just before the point can come back twice; a duplicate costs a
 // re-read. Points never go backwards: the next is at least the one given.
 
+import { clientTaskRead } from '../authority/client-task-read.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
 import { EFFECTIVE, askedFor, type Subject } from '../authority/grants.ts';
 
@@ -35,11 +36,10 @@ const POINT = /^(?:0|[1-9]\d{0,18})$/u;
 
 const CHANGES_SINCE = `${EFFECTIVE},
   readable as (
-    select e.scope_kind, e.scope_id
+    select e.*
       from effective e
      where e.collection = 'task'
        and e.action = 'read'
-       and e.scope_kind in ('business', 'record')
        and exists (select 1 from unnest($1::text[], $2::uuid[]) as s (kind, id)
                     where s.kind = e.subject_kind and s.id = e.subject_id))
   select greatest(pg_snapshot_xmin(pg_current_snapshot()), $3::xid8)::text as point,
@@ -52,6 +52,9 @@ const CHANGES_SINCE = `${EFFECTIVE},
                       and (exists (select 1 from readable r where r.scope_kind = 'business')
                            or c.subject_id in (select r.scope_id from readable r
                                                 where r.scope_kind = 'record')
+                           or exists (select 1 from public.records ct join readable ce
+                                         on ${clientTaskRead('ce', 'ct')}
+                                       where ct.business_id = c.business_id and ct.id = c.subject_id)
                            or exists (select 1
                                         from public.records t
                                         join public.records p

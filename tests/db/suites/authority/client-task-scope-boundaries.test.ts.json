@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Staff-only client task scope rejects other businesses, non-task slots, external identities and ended authority, and keeps list and change-feed parity."
+}

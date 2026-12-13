@@ -12,6 +12,7 @@
 // effective and still covers it, up to a root grant. So the subset relation is
 // re-checked here at use time, not trusted from grant time.
 
+import { clientTaskRead } from './client-task-read.ts';
 import { EFFECTIVE } from './effective.ts';
 import { refuseCommand, type CommandRefusal } from '../register.ts';
 import type { TenantQuery } from '../tenancy/database.ts';
@@ -110,6 +111,7 @@ export async function effectiveGrants(
   tx: TenantQuery,
   every: readonly Subject[],
   request: ScopeRequest,
+  reach: 'task-client' | 'exact' = 'task-client',
 ): Promise<readonly EffectiveGrant[]> {
   const subjects = askedFor(every, request);
   return await tx.query<EffectiveGrant>(
@@ -125,7 +127,11 @@ export async function effectiveGrants(
                          where a.business_id = e.business_id and a.id = e.subject_id
                            and a.active))
         and (e.scope_kind = 'business'
-             or (e.scope_kind = $5 and e.scope_id = $6::uuid))`,
+             or (e.scope_kind = $5 and e.scope_id = $6::uuid)
+             or ($8::boolean and $5 = 'record' and exists (
+                   select 1 from public.records cr
+                    where cr.business_id = $9 and cr.id = $6::uuid
+                      and ${clientTaskRead('e', 'cr')})))`,
     [
       request.collection,
       request.action,
@@ -134,6 +140,8 @@ export async function effectiveGrants(
       request.scope.kind,
       request.scope.id,
       subjects.filter((subject) => subject.whileActive === true).map((subject) => subject.id),
+      reach === 'task-client',
+      tx.businessId,
     ],
   );
 }
@@ -199,8 +207,9 @@ export async function checkAuthority(
   tx: TenantQuery,
   subjects: readonly Subject[],
   request: ScopeRequest,
+  reach: 'task-client' | 'exact' = 'task-client',
 ): Promise<Decision<readonly EffectiveGrant[]>> {
-  const grants = await effectiveGrants(tx, subjects, request);
+  const grants = await effectiveGrants(tx, subjects, request, reach);
   if (grants.length === 0) {
     return refuse('SCOPE_NOT_GRANTED', 'no live grant covers it', 'ask a holder who may delegate');
   }
@@ -278,7 +287,7 @@ async function exceedsGranter(
 ): Promise<Decision<never> | undefined> {
   if (mayPermit) return refuse('GRANT_DEEPENS', 'only a root grant may permit it', 'drop it');
 
-  const held = await effectiveGrants(tx, granter, proposed);
+  const held = await effectiveGrants(tx, granter, proposed, 'exact');
   const parent = held.find((grant) => grant.id === proposed.parentGrantId);
   if (parent === undefined) {
     return refuse('GRANT_WIDENS', 'the granter holds no live grant covering it', 'narrow it');
