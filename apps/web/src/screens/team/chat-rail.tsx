@@ -6,7 +6,7 @@ import type {
   TeamListResult,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { useRead } from '../../data/use-read.ts';
+import { RETIRED, useRead } from '../../data/use-read.ts';
 import { useChatList } from './chat-list.tsx';
 import { pathTo } from '../../routes.ts';
 
@@ -17,25 +17,32 @@ export function ChatRail(props: {
   readonly navigate: (path: string) => void;
 }) {
   const chat = useChatList();
-  const team = useRead<TeamListResult>({
-    grantKey: props.grantKey,
-    deps: [props.client],
-    run: () => props.client.read<TeamListResult>('team.list', {}),
-  });
   const listed = chat?.listed;
   const value: ChatConversationsResult | null =
     listed === null || listed === undefined || listed === 'none'
       ? null
       : { ok: true, conversations: listed };
+  // Only a direct conversation needs the team's names: no list, or only channels, asks none.
+  const named = value?.conversations.some(isDirect) ?? false;
+  const team = useRead<TeamListResult>({
+    grantKey: props.grantKey,
+    deps: [props.client, named],
+    run: () =>
+      named ? props.client.read<TeamListResult>('team.list', {}) : Promise.resolve(RETIRED),
+  });
   const members =
     team.state.outcome === 'ready' || team.state.outcome === 'empty'
       ? team.state.value
       : team.state.outcome === 'loading'
         ? team.state.previous
         : null;
-  if (value === null || members === null) return null;
+  if (value === null || (named && members === null)) return null;
   return <RailRows value={value} members={members} here={props.here} navigate={props.navigate} />;
 }
+
+/** A direct conversation the reader is still in: its row is named from the team. */
+const isDirect = (one: ChatConversationView): boolean =>
+  one.kind === 'direct' && one.members.length > 0;
 
 function RailRow({
   one,
@@ -66,12 +73,12 @@ function RailRows({
   navigate,
 }: {
   readonly value: ChatConversationsResult;
-  readonly members: TeamListResult;
+  readonly members: TeamListResult | null;
   readonly here: string;
   readonly navigate: (path: string) => void;
 }) {
   const selected = new URL(here, 'https://ops.example').searchParams.get('conversation');
-  const names = new Map(members.people.map((one) => [one.personId, one.name]));
+  const names = new Map((members?.people ?? []).map((one) => [one.personId, one.name]));
   const recent = value.conversations
     .filter((one) => one.members.length > 0)
     .toSorted(
@@ -96,7 +103,7 @@ function RailRows({
           {recent
             .filter((one) => one.kind === kind)
             .map((one) => {
-              const other = one.members.find((id) => id !== members.you);
+              const other = one.members.find((id) => id !== members?.you);
               const name =
                 kind === 'group' ? (one.name ?? 'Channel') : (names.get(other ?? '') ?? 'Teammate');
               return <RailRow key={one.conversationId} one={one} name={name} selected={selected} />;

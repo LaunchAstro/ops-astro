@@ -19,7 +19,12 @@ import type {
   ChatConversationsResult,
   InboxCountResult,
 } from '../../../../packages/core-wire/src/index.ts';
-import { isRefusal, type OperationsClient, type ReadName } from '../operations/client.ts';
+import {
+  isRefusal,
+  type CallResult,
+  type OperationsClient,
+  type ReadName,
+} from '../operations/client.ts';
 import type { Session } from '../session/token.ts';
 import { BOARD } from './board-live.ts';
 import { hubOf } from './live.ts';
@@ -40,11 +45,50 @@ const owedOf: ReadFigure = {
   },
 };
 
+type ConversationsAnswer = CallResult<ChatConversationsResult>;
+/** Each owner's `chat.conversations` ask in flight, and which reader asked it. */
+const conversationsAsked = new WeakMap<
+  OperationsClient,
+  { readonly by: 'figure' | 'list'; readonly ask: Promise<ConversationsAnswer> }
+>();
+/** Each owner's refusal of `chat.conversations` (#2617). */
+const conversationsRefused = new WeakMap<OperationsClient, ConversationsAnswer>();
+
+/** The owner's kept refusal of `chat.conversations`, or null while none is kept. */
+export const conversationsRefusal = (client: OperationsClient): ConversationsAnswer | null =>
+  conversationsRefused.get(client) ?? null;
+
+/**
+ * The owner's conversations, read for the Team tab's figure or the Chat list.
+ * One reader joins the other's ask in flight rather than asking twice, and a
+ * refusal is kept for the owner (`conversationsRefusal`).
+ */
+export function readConversations(
+  client: OperationsClient,
+  by: 'figure' | 'list',
+): Promise<ConversationsAnswer> {
+  const held = conversationsAsked.get(client);
+  if (held !== undefined && held.by !== by) return held.ask;
+  const ask = client
+    .read<ChatConversationsResult>('chat.conversations', {})
+    .then((answer) => {
+      if (isRefusal(answer)) {
+        noteRefused(client, 'chat.conversations');
+        conversationsRefused.set(client, answer);
+      }
+      return answer;
+    })
+    .finally(() => {
+      if (conversationsAsked.get(client)?.ask === ask) conversationsAsked.delete(client);
+    });
+  conversationsAsked.set(client, { by, ask });
+  return ask;
+}
+
 const unreadOf: ReadFigure = {
   name: 'chat.conversations',
   read: async (client) => {
-    const answer = await client.read<ChatConversationsResult>('chat.conversations', {});
-    if (isRefusal(answer)) noteRefused(client, 'chat.conversations');
+    const answer = await readConversations(client, 'figure');
     if (!('value' in answer)) return null;
     // A group the reader has left keeps no marker for them, so its unread could never clear.
     const joined = answer.value.conversations.filter((each) => each.members.length > 0);

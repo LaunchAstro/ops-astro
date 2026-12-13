@@ -32,7 +32,8 @@ it('the rail asks only for the conversation list and shares it with the page', a
       {rail}
     </ChatListProvider>,
   );
-  await tick();
+  // The team's names are asked once the list shows a direct conversation to name.
+  await ready(m, '.chat-rail');
   expect(s.reads).toEqual(['conversations']);
   expect(m.text()).toContain('Channels');
   expect(m.text()).toContain('Direct messages');

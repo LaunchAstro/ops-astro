@@ -4,6 +4,7 @@ import type { ChatConversationsResult } from '../../../../../packages/core-wire/
 import { useRead, type UseReadLive } from '../../data/use-read.ts';
 import { hubOf } from '../../data/live.ts';
 import { BOARD } from '../../data/board-live.ts';
+import { conversationsRefusal, readConversations } from '../../data/dock-counts.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 
 type Listed = ChatConversationsResult['conversations'] | 'none' | null;
@@ -16,9 +17,18 @@ export function ChatListProvider(props: {
   readonly grantKey: string;
   readonly children: ReactNode;
 }) {
+  const opened = useRef<OperationsClient | null>(null);
   const read = useRead<ChatConversationsResult>({
     grantKey: props.grantKey,
-    run: () => props.client.read<ChatConversationsResult>('chat.conversations', {}),
+    run: () => {
+      // The dock's Team figure reads the same list: one ask between them. A list
+      // opened after its owner was refused starts from that refusal (#2617);
+      // only a reload asks again.
+      const opening = opened.current !== props.client;
+      opened.current = props.client;
+      const refused = opening ? conversationsRefusal(props.client) : null;
+      return refused === null ? readConversations(props.client, 'list') : Promise.resolve(refused);
+    },
     deps: [props.client],
     breaks: (state) => state.outcome === 'denied',
     live: { hub: hubOf(props.client), topic: () => BOARD },
