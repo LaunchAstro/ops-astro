@@ -3,10 +3,10 @@
 //
 // A replay is a call, so its stored success goes out only to a caller the door
 // would let in now, judged after the replay's last wait (#2307). A fixture
-// holds the business's audit-chain lock, so the replay's `replayed` audit
-// insert waits on it; while it waits, the grant, credential, delegation or
+// holds the business's audit-chain lock, so the replay's final judgement or
+// audit insert waits on it; while it waits, the grant, credential, delegation or
 // lease the caller stands on expires; then the fixture lets go. The replay is refused
-// as a fresh call would be, the `replayed` event is taken back, and the
+// as a fresh call would be, no `replayed` event remains, and the
 // operation and its record are as the first call left them.
 
 import { randomUUID } from 'node:crypto';
@@ -21,7 +21,7 @@ import type {
 } from '../../packages/core-commands/src/commands/register-store.ts';
 import { connect, type Database } from '../../packages/core-records/src/tenancy/database.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { hold, waitingOn } from '../support/lock-waits.ts';
+import { hold, waiterOf } from '../support/lock-wait-race.ts';
 import { agentWorld, type AgentWorld } from './agent-fixture.ts';
 import { enrol, grantTo, WHOLE_BUSINESS, type Member } from './fixture.ts';
 
@@ -115,15 +115,15 @@ async function waitingOnTheChain(
 ): Promise<CommandResult> {
   const replayer = connect(world.db.appUrl);
   try {
-    const chain = await hold(world.db.appUrl, world.business, async (tx) => {
-      await tx.query('select pg_advisory_xact_lock(hashtextextended($1::text, 0))', [
+    const chain = await hold(world.db, async (execute) => {
+      await execute('select pg_advisory_xact_lock(hashtextextended($1::text, 0))', [
         world.business,
       ]);
     });
     let replaying: Promise<CommandResult> | undefined;
     try {
       replaying = replay(replayer);
-      await waitingOn(world.db.admin, 'advisory', 'audit_events');
+      await waiterOf(world.db, chain);
       await expired();
     } finally {
       await chain.letGo();

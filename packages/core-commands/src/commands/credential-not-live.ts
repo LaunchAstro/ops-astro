@@ -3,11 +3,11 @@
 // The one answer for an API-2 credential not served, at the door or after a lock wait (`onboarding-authority.ts`),
 // and the expiry asked again after a command's or a read's last wait (`credential-envelope.ts`).
 
-import { recordCredentialRefusal } from '../../../core-records/src/index.ts';
+import { advisoryLock, recordCredentialRefusal } from '../../../core-records/src/index.ts';
 import type { Session, TenantQuery } from '../../../core-records/src/index.ts';
-import { runRead } from '../reads/dispatch.ts';
+import { runRead, servedWhileStanding } from '../reads/dispatch.ts';
 import type { ReadRequest, ReadResult } from '../reads/requests.ts';
-import { refuseCommand, type CommandRefusal } from './refusal.ts';
+import { isCommandRefusal, refuseCommand, type CommandRefusal } from './refusal.ts';
 
 const NOT_LIVE_FIXES: readonly string[] = [
   'This agent credential is not live: it was revoked, it has expired, or it was never issued here.',
@@ -36,9 +36,10 @@ export const lapsedSince =
   };
 
 /**
- * A credential's read, its expiry judged again after the read's audit-chain
- * wait (#1011): one that expired meanwhile serves nothing, the read's audit
- * event goes with it, and the refusal is recorded as the door records it.
+ * A credential's read, projected again after the audit-chain wait under the
+ * same grants and ticked keys. The first serve establishes the read's lock
+ * order; only the final answer is audited. A credential that expired during
+ * either serve releases nothing and is refused as it is at the door.
  */
 export async function readWhileLive(
   tx: TenantQuery,
@@ -48,9 +49,17 @@ export async function readWhileLive(
   credential: string,
 ): Promise<ReadResult | CommandRefusal> {
   await tx.query('savepoint credential_read');
-  const read = await runRead(tx, session, request);
+  const first = await servedWhileStanding(tx, session, request);
+  await advisoryLock(tx, tx.businessId.toLowerCase());
+  const served = isCommandRefusal(first.outcome)
+    ? first
+    : await servedWhileStanding(tx, session, request);
   const lapsed = await lapsedSince(credentialId)(tx);
-  if (lapsed === undefined) return read;
+  if (lapsed === undefined) {
+    const read = await runRead(tx, session, request, served);
+    await tx.query('release savepoint credential_read');
+    return read;
+  }
   await tx.query('rollback to savepoint credential_read');
   await recordCredentialRefusal(tx, credential, lapsed.code);
   return lapsed;
