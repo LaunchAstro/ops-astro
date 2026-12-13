@@ -16,7 +16,7 @@
 // through the list. `closed` on a topic (the reader left, or was removed) re-reads the list,
 // which shows a group left read-only; a change re-reads a group it shows departed as such.
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { DirectThread, GroupThread } from '@launchastro/ui';
 import type {
   ChatConversationView,
@@ -25,15 +25,12 @@ import type {
 } from '../../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { BOARD } from '../../data/board-live.ts';
-import { nudgeTeamUnread } from '../../data/dock-counts.ts';
 import { hubOf } from '../../data/live.ts';
-import { describeFailure } from '../../records/submit.ts';
-import { commandOf, type ChatCommand } from './commands.ts';
+import { commandOf } from './commands.ts';
+import { useChatCommands, type ChatRun } from './chat-commands.ts';
 import type { Talk } from './outbox.ts';
 
 const FOLLOWED = 16;
-type Body = Readonly<Record<string, unknown>>;
-type Options = Parameters<OperationsClient['mutate']>[2];
 
 /**
  * The reader's conversations: null until a read answers with them or a
@@ -51,11 +48,7 @@ export interface ChatModel {
   readonly held: Held;
   /** The first list and each of its conversations' messages have answered; unavailable is not. */
   readonly settled: boolean;
-  readonly run: (
-    name: ChatCommand,
-    body: Body,
-    options?: Options,
-  ) => ReturnType<OperationsClient['mutate']>;
+  readonly run: ChatRun;
 }
 
 interface Reads {
@@ -205,19 +198,8 @@ export function useChat(
     settledRef.current = true;
   }
 
-  const run = useCallback(
-    async (name: ChatCommand, body: Body, options?: Options) => {
-      say(null);
-      const result = await client.mutate(name, body, options);
-      const failed = describeFailure(result);
-      say(failed);
-      if (failed === null) {
-        reads?.list();
-        nudgeTeamUnread(client);
-      }
-      return result;
-    },
-    [client, reads, say],
+  const run = useChatCommands(client, grantKey, reads?.list, say, (id) =>
+    Array.isArray(list) ? list.find((view) => view.conversationId === id)?.joinedAt : undefined,
   );
 
   return { list, held, settled: settledRef.current, run };
