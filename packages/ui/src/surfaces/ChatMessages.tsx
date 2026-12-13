@@ -145,14 +145,11 @@ function MessageActions({
         />
       ) : null}
       {props.onReply ? (
-        <button
-          type="button"
-          className="ibtn"
-          aria-label="Reply in thread"
+        <IconButton
+          icon="reply"
+          label="Reply in thread"
           onClick={() => props.onReply?.(message.id)}
-        >
-          ↩
-        </button>
+        />
       ) : null}
       <IconButton icon="link" label="Copy link" onClick={() => props.onCopy(message.id)} />
       <button

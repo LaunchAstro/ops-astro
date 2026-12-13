@@ -519,6 +519,8 @@
 .chat-thread h2 {
   margin: 0;
   font: var(--type-heading);
+  letter-spacing: var(--type-heading-tracking);
+  text-transform: var(--type-heading-case);
 }
 @media (max-width: 900px) {
   .chat-page--thread .chat-main {
