@@ -17,8 +17,6 @@
 // `SYSTEM_OWNED_FIELDS` -- is `FIELD_NOT_WRITABLE`, naming the keys. Ignoring it is the answer
 // the accepted ledger rules out: a client that believed it had set `actor_id` would get a
 // `200` and no correction, so the bug would live in the client.
-//
-// Server-owned operands are refused as FIELD_NOT_WRITABLE, never silently ignored.
 
 import type { TaskReadOperands } from './task-plain.ts';
 import type { PresetField } from '../../../core-records/src/index.ts';
@@ -31,9 +29,6 @@ import type { CostPeriodOperands } from './agent-costs.ts';
 import type {
   AttributionResult,
   AccessReadResult,
-  ChatChannelsResult,
-  ChatConversationsResult,
-  ChatMessagesResult,
   BreachNoticesResult,
   ClientListResult,
   ClientBoardResult,
@@ -216,11 +211,6 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   readonly 'inbox.count': NoOperands;
   /** The business's items no path reaches, for `operations:read` (INB-1e). */
   readonly 'inbox.unattended': NoOperands;
-  /** The reader's team conversations, each with its unread (C71-D). */
-  readonly 'chat.conversations': NoOperands;
-  readonly 'chat.channels': NoOperands;
-  /** One conversation's messages, the reader's own member row the filter. */
-  readonly 'chat.messages': { readonly conversationId: string };
   /** The task whose runs' trace is read (AW-13 readers). */
   readonly 'trace.read': { readonly recordId: string };
   readonly 'invitation.list': NoOperands;
@@ -290,9 +280,6 @@ export type ReadResult =
   | InvitationListResult
   | MapReadResult
   | { readonly ok: true; readonly unattended: readonly UnattendedView[] }
-  | ChatChannelsResult
-  | ChatConversationsResult
-  | ChatMessagesResult
   | {
       readonly ok: true;
       readonly trace: {

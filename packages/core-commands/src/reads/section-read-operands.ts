@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The section reads' operands and answers (Review, Docs, My time, a client's record), joined into `ReadOperands` and
-// `ReadResult` in `requests.ts` through one name each, which keeps that file under its line cap.
+// The section reads' operands and answers (Review, Docs, My time, a client's record, team chat),
+// joined into `ReadOperands` and `ReadResult` in `requests.ts` through one name each, which keeps
+// that file under its line cap.
 
 import type { HandoffReadOperands } from './questionnaire-handoff.ts';
-import type { QuestionnaireHandoffResult } from '../../../core-wire/src/index.ts';
 import type { DocsReadOperands, DocsReadsResult } from './docs-read-operands.ts';
 import type { ReviewReadOperands, ReviewReadsResult } from './review-read-operands.ts';
 import type { TimeReadOperands, TimeReadsResult } from './time-read-operands.ts';
@@ -16,7 +16,15 @@ import type {
   RecordGetResult,
   ServiceListResult,
 } from './client-reads.ts';
-import type { WebsiteQuestionnaireGetResult } from '../../../core-wire/src/index.ts';
+import type {
+  ChatChannelsResult,
+  ChatConversationsResult,
+  ChatMessagesResult,
+  QuestionnaireHandoffResult,
+  WebsiteQuestionnaireGetResult,
+} from '../../../core-wire/src/index.ts';
+
+type NoOperands = Readonly<Record<never, never>>;
 
 export interface SectionReadOperands
   extends
@@ -24,7 +32,13 @@ export interface SectionReadOperands
     DocsReadOperands,
     TimeReadOperands,
     ClientReadOperands,
-    HandoffReadOperands {}
+    HandoffReadOperands {
+  /** The reader's team conversations, each with its unread (C71-D). */
+  readonly 'chat.conversations': NoOperands;
+  readonly 'chat.channels': NoOperands;
+  /** One conversation's messages, the reader's own member row the filter. */
+  readonly 'chat.messages': { readonly conversationId: string };
+}
 
 export type SectionReadsResult =
   | QuestionnaireHandoffResult
@@ -36,4 +50,7 @@ export type SectionReadsResult =
   | ClientLoginGetResult
   | WebsiteQuestionnaireGetResult
   | ServiceListResult
-  | ClientTagListResult;
+  | ClientTagListResult
+  | ChatChannelsResult
+  | ChatConversationsResult
+  | ChatMessagesResult;
