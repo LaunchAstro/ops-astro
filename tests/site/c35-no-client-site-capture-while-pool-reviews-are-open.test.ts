@@ -8,7 +8,7 @@
 // business's own: a runner configured for a client's site captures none of them.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { reviewPool } from '../../apps/site-runner/review-captures.ts';
+import { reviewPool } from '../../apps/site-runner/review-pool.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { B_FILE, B_PAGE, c35World, underReview, type C35World } from '../review/c35-world.ts';
 import { capturesOf, storedObjects } from '../review/c35-landing.ts';
