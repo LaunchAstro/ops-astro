@@ -54,7 +54,7 @@ export const SITE_EXECUTES: readonly string[] = ['public.party_site_under_correc
 export const SITE_UPDATES = [
   {
     table: 'public.media_store_install',
-    from: '20261210100819',
+    from: '20261213201822',
     columns: ['bucket', 'hint', 'reported_location', 'abort_incomplete_days', 'read_at'],
   },
   {
