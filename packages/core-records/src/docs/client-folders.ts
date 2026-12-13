@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A Docs folder for each client (#2930; migration 20261211130502): made the first time the
+// A Docs folder for each client (#2930; migration 20261213102200): made the first time the
 // client's Docs are opened, and the same folder every time after.
 //
 // The client must be one of this business's, read by the session's business on top of the

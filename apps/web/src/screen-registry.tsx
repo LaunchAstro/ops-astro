@@ -25,6 +25,7 @@ import { ClientsRoute } from './screens/clients/ClientsRoute.tsx';
 import { InboxScreen } from './screens/Inbox.tsx';
 import { MapsScreen } from './screens/Maps.tsx';
 import { DocsScreen } from './screens/Docs.tsx';
+import { clientNamedIn } from './client-address.ts';
 import { MapScreen } from './screens/Map.tsx';
 import { ExecutiveScreen } from './screens/Executive.tsx';
 import { ReviewWorkspaceScreen } from './screens/review/ReviewWorkspace.tsx';
