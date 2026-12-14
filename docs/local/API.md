@@ -565,7 +565,11 @@ with that unset refuses every key. It finds a signing-in login's business on
 name `SERVED_HOST`, the environment's own host. Any other, a deployment's
 generated address included, is refused 421 before anything is read, so a
 promotion leaves the previous deployment serving nothing
-(`tests/api/function-entry.test.ts`).
+(`tests/api/function-entry.test.ts`). An optional `BETA_SERVED_HOST` names
+the beta site's host (#3284), answered when the `Host` and the URL both name
+it; a request there never runs the recovery pass, so the background work stays
+with the code the environment's own host serves. A malformed value, or one
+equal to `SERVED_HOST`, stops the function at start, naming the setting.
 Tests build the server with `composeApi` (`compose` in `tests/api/fixture.ts`),
 so they run the wiring the server listens with rather than a copy of it. A
 test that hands the boundary its own executor or recorder calls `createApi`
