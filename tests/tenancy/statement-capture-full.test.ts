@@ -25,7 +25,6 @@ import { createStatementLog } from '../../packages/core-records/src/tenancy/stat
 import { serverUrl } from '../acceptance/world.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import {
-  endLive,
   DRIVER_TYPE_LOOKUP,
   expectedShape,
   observe,
@@ -33,7 +32,7 @@ import {
   type CapturedCall,
   type Observed,
 } from './statement-capture-cases.ts';
-import { AGENT_PATH_RECIPES, AGENT_RECIPES } from './statement-capture-agent-recipes.ts';
+import { AGENT_PATH_RECIPES, AGENT_RECIPES, endLive } from './statement-capture-agent-recipes.ts';
 
 if (serverUrl === undefined) {
   console.warn('statement capture: DATABASE_URL is unset, so nothing below ran.');
@@ -121,9 +120,12 @@ describe.skipIf(serverUrl === undefined)('T04/M03 over the whole exported invent
         const { answer, sent } = await observed.send(call);
         // The worker's own stop applies as the retained `RUN_ENDED` (#1623 R1).
         const ended = declaration.name === 'run.end';
+        // The handoff's References reader is a refusing placeholder until the
+        // signed reader lands (#2736, PR #3208): every handoff refuses, 501.
+        const noReader = declaration.name === 'questionnaire.handoff';
         expect({ status: answer.status, code: answer.code, shape: shapeOf(sent) }).toStrictEqual({
-          status: ended ? 409 : 200,
-          code: ended ? 'RUN_ENDED' : 'ok',
+          status: ended ? 409 : noReader ? 501 : 200,
+          code: ended ? 'RUN_ENDED' : noReader ? 'REFERENCE_READ_UNAVAILABLE' : 'ok',
           shape: expectedShape(declaration, call.prefix, 'applied'),
         });
         captured.positive.add(declaration.name);
