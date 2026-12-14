@@ -52,6 +52,13 @@ afterEach(() => {
 });
 
 describe('#3284 the function entry also answers the beta host', () => {
+  answersBothHosts();
+  refusedWithoutSetting();
+  refusedAtStart();
+  noRecoveryPassOnBeta();
+});
+
+function answersBothHosts() {
   it('answers the beta host and its own, and refuses every other host with 421, reading nothing', async () => {
     const handle = createFunctionHandler(settings);
     for (const host of [BETA, BETA.toUpperCase(), HOST]) {
@@ -85,7 +92,9 @@ describe('#3284 the function entry also answers the beta host', () => {
       expect(await response.text(), name).toBe('');
     }
   });
+}
 
+function refusedWithoutSetting() {
   it('without the setting, the beta host is refused like any other', async () => {
     for (const value of [undefined, '']) {
       const handle = createFunctionHandler({ ...settings, BETA_SERVED_HOST: value });
@@ -93,7 +102,9 @@ describe('#3284 the function entry also answers the beta host', () => {
       expect((await handle(request(BETA))).status, String(value)).toBe(421);
     }
   });
+}
 
+function refusedAtStart() {
   it('refuses to start on a malformed beta host, or one equal to its own, naming the setting and never the value', () => {
     for (const value of [
       `https://${BETA}`,
@@ -108,9 +119,11 @@ describe('#3284 the function entry also answers the beta host', () => {
       expect(problem, value).not.toContain('beta-canary-91d2');
     }
   });
+}
 
+function noRecoveryPassOnBeta() {
   it('never runs the recovery pass for a request on the beta host', async () => {
-    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
     const passLines = () =>
       errors.mock.calls.filter((call) => String(call[0]).startsWith('api: reconciliation pass:'));
     const handle = createFunctionHandler({ ...settings, RECOVERY_BUSINESS_KEYS: 'alpha' });
@@ -120,4 +133,4 @@ describe('#3284 the function entry also answers the beta host', () => {
     expect((await handle(request(HOST))).status).toBe(503);
     expect(passLines().length).toBeGreaterThan(0);
   }, 15_000);
-});
+}
