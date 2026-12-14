@@ -51,6 +51,12 @@ const TRANSPORTS = new Map([
   ['main.tsx', ["window.fetch('/api/sign-in')", 'window.fetch.bind(window)']],
   // wraps that fetch for the sign-in address only, adding the public key: a session, not a record
   ['session/provider-key.ts', ['fetcher: typeof fetch', '): typeof fetch {', 'as typeof fetch']],
+  // References PUT bytes to a URL authorised by upload_parts; commands still own the lifecycle.
+  ['screens/brand-voice/references/UploadPanel.tsx', ['fetch: globalThis.fetch,']],
+  [
+    'screens/brand-voice/references/upload.ts',
+    ['readonly fetch: typeof globalThis.fetch;', 'options.fetch(url.href, {'],
+  ],
   // accepts an invitation, signed out, on its one-time link: the token is the authority, no command
   [
     'screens/Enrol.tsx',

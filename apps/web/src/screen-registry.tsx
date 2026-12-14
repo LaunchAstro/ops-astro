@@ -17,6 +17,7 @@ import { tabRollupFloor } from './data/rollup-floor.ts';
 import type { OperationsClient } from './operations/client.ts';
 import { BrandVoiceScreen } from './screens/brand-voice/BrandVoice.tsx';
 import { RoadmapResultsScreen } from './screens/brand-voice/RoadmapResults.tsx';
+import { ReferencesScreen } from './screens/brand-voice/references/Screen.tsx';
 import { WebsiteScreen } from './screens/website-onboarding/WebsiteScreen.tsx';
 import { ConnectionsScreen } from './screens/Connections.tsx';
 import { ConversationScreen } from './screens/Conversation.tsx';
@@ -75,6 +76,13 @@ export interface ScreenContext<Id extends AuthenticatedRouteId = AuthenticatedRo
    */
   readonly openPanel?: (id: PanelId, beside: boolean, place: string) => boolean;
 }
+
+/** What a client's own portal page is handed: the client in its address and the tab's storage. */
+function ownClientProps(context: ScreenContext<OwnClientPage>) {
+  const { client, grantKey, storage } = context;
+  return { client, grantKey, clientId: context.params.client, storage };
+}
+type OwnClientPage = 'portal:brand-voice' | 'portal:brand-voice-references' | 'portal:website';
 
 export const SCREENS: {
   readonly [Id in AuthenticatedRouteId]: (context: ScreenContext<Id>) => ReactElement;
@@ -253,14 +261,7 @@ export const SCREENS: {
           })}
     />
   ),
-  'portal:brand-voice': (context) => (
-    <BrandVoiceScreen
-      client={context.client}
-      grantKey={context.grantKey}
-      clientId={context.params.client}
-      storage={context.storage}
-    />
-  ),
+  'portal:brand-voice': (context) => <BrandVoiceScreen {...ownClientProps(context)} />,
   'portal:brand-voice-roadmap': (context) => (
     <RoadmapResultsScreen
       client={context.client}
@@ -268,14 +269,8 @@ export const SCREENS: {
       clientId={context.params.client}
     />
   ),
-  'portal:website': (context) => (
-    <WebsiteScreen
-      client={context.client}
-      grantKey={context.grantKey}
-      clientId={context.params.client}
-      storage={context.storage}
-    />
-  ),
+  'portal:brand-voice-references': (context) => <ReferencesScreen {...ownClientProps(context)} />,
+  'portal:website': (context) => <WebsiteScreen {...ownClientProps(context)} />,
 };
 
 /**
