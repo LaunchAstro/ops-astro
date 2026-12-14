@@ -6,11 +6,13 @@
 // `access.read` answers (`tests/reads/effective-permissions.test.ts` pins them
 // on the real server). The API is a stub that records every call.
 
-import { expect } from 'vitest';
 import type { ReactElement } from 'react';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { pageText } from './access-screen-text.tsx';
+
+export { choose, mainText, pageText, RAW_CODE } from './access-screen-text.tsx';
 
 export const SESSION = {
   portal: null,
@@ -274,37 +276,8 @@ export async function pressEnd(view: Mounted, personId: string): Promise<void> {
   await view.click(`[data-end="${personId}"] button`);
 }
 
-/** The open person or agent page, as text. */
-export const pageText = (view: Mounted): string =>
-  view.find('[data-access="person"], [data-access="agent"]')?.textContent ?? '';
-
 /** Open a person's page and give it back as text. */
 export async function pageOf(view: Mounted, personId: string): Promise<string> {
   await openPerson(view, personId);
   return pageText(view);
-}
-
-/**
- * The screen's text with each small support code taken out: what a person
- * reads as the main text. A `collection:action` code left in it is a raw
- * code shown as main text.
- */
-export function mainText(view: Mounted, selector = '[data-screen="access"]'): string {
-  const root = view.find(`${selector}`);
-  const copy = root?.cloneNode(true) as Element | undefined;
-  copy?.querySelectorAll('[data-code]').forEach((code) => code.remove());
-  return copy?.textContent ?? '';
-}
-
-/** A `collection:action` code anywhere in a text. */
-export const RAW_CODE = /\b[a-z]+:[a-z]+\b/u;
-
-/** Choose an option of a kit select by its label, the way a person does. */
-export async function choose(view: Mounted, field: string, label: string): Promise<void> {
-  await view.click(`[data-field="${field}"] button.sel__btn`);
-  const option = view
-    .all(`[data-field="${field}"] [role="option"]`)
-    .find((each) => each.textContent === label);
-  expect(option, `${field}: ${label}`).toBeDefined();
-  await view.click(`#${option?.id ?? ''}`);
 }
