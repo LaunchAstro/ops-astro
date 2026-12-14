@@ -294,11 +294,8 @@ const FREE_OPERANDS: readonly string[] = [
   'where',
 ];
 
-/**
- * An operand the stores cannot hold, refused by name once the caller is
- * authorised and before the target is read, so the handler never reaches the
- * insert that would raise on it.
- */
+// Refuse unstorable operands by name after authorisation and before reading the target,
+// so the handler cannot reach an insert that would raise on them.
 function refuseUnstorableOperands(request: UncheckedRequest, command: string): Refused | undefined {
   // Questionnaire stores check every answer part and refuse it naming the question.
   const unstorable = unstorableOperands(
