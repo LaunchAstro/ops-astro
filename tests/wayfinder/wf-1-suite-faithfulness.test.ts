@@ -19,7 +19,8 @@ withDatabase(
       for (const directory of ['apps', 'packages', 'scripts', 'tests']) {
         cpSync(join(root, directory), join(copy, directory), { recursive: true });
       }
-      for (const file of ['package.json', 'vitest.config.ts']) {
+      // The migration-cluster global setup reads the compose file on loading (private-postgres.ts).
+      for (const file of ['package.json', 'vitest.config.ts', 'deploy/staging/compose.json']) {
         cpSync(join(root, file), join(copy, file));
       }
       for (const directory of ['node_modules', 'migrations']) {
