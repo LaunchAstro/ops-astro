@@ -14,6 +14,7 @@ import {
   startOccurrenceRun,
   type OccurrenceAuthority,
 } from '../../packages/core-commands/src/index.ts';
+import { auditPayloadDigest } from '../../packages/core-commands/src/commands/audit-digest.ts';
 import { racer, rows, scalar } from './schedules-harness.ts';
 import {
   DIGEST,
@@ -250,7 +251,13 @@ it('AW-01 occurrence run: audited as a system write naming the definition, its v
     {
       actor_id: w.worker,
       outcome: 'applied',
-      payload_digest: createHash('sha256').update(JSON.stringify(named)).digest('hex'),
+      // The writer keys the request fingerprint with the audit subkey (#3082).
+      payload_digest: auditPayloadDigest(w.s.business, {
+        actorId: w.worker,
+        command: 'occurrence.run_start',
+        outcome: 'applied',
+        payloadDigest: createHash('sha256').update(JSON.stringify(named)).digest('hex'),
+      }),
       attempted: null,
     },
   ];
