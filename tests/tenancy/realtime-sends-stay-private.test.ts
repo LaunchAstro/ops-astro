@@ -1,10 +1,30 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nonPrivateRealtimeSends } from '../support/private-realtime-sends.ts';
 
 const migrations = new URL('../../migrations/', import.meta.url);
+// Read by a person: these catalogue checks only select from pg_db_role_setting
+// (search_path, lo_compat_privileges and PostgREST schema settings) and write
+// no setting. Pinned by content, so any edit loses the exemption.
+const storeReadsReviewed = new Map([
+  [
+    '20261211144531_api_roles_outside_public_policies_check.sql',
+    'd787b7164b3d7144c8be71a03ccc315f2188809ba83da9d863f7e898e9e58bd9',
+  ],
+  [
+    '20261213171414_api_roles_catalogue_state_check.sql',
+    'ed84008ae7efde72a1a60e4b6e724c610e4d9489fdf5f3e0eb2cabd6faa5492f',
+  ],
+  [
+    '20261213201527_api_roles_exposed_comments_check.sql',
+    '3af6ad528d381803a6fcfd1ecadc686cdada0cf0b9fd3515ea31c4b74a80adc8',
+  ],
+]);
+const reviewed = (name: string, sql: string) =>
+  storeReadsReviewed.get(name) === createHash('sha256').update(sql).digest('hex');
 const call = (argument: string) => `realtime.send('{}', 'event', 'topic'${argument})`;
 
 // eslint-disable-next-line max-lines-per-function -- one static contract with adversarial SQL fixtures
@@ -12,12 +32,29 @@ describe('private Realtime sends', () => {
   it('every migration call passes literal true as its fourth argument', () => {
     const failures = readdirSync(migrations)
       .filter((name) => name.endsWith('.sql'))
-      .flatMap((name) =>
-        nonPrivateRealtimeSends(readFileSync(new URL(name, migrations), 'utf8')).map(
+      .flatMap((name) => {
+        const sql = readFileSync(new URL(name, migrations), 'utf8');
+        return nonPrivateRealtimeSends(sql, reviewed(name, sql)).map(
           (expression) => `${name}: ${expression}`,
-        ),
-      );
+        );
+      });
     expect(failures).toStrictEqual([]);
+  });
+
+  it('lifts only the setting-store refusal for a reviewed file', () => {
+    const read = 'select setconfig from pg_db_role_setting;';
+    expect(() => nonPrivateRealtimeSends(read)).toThrow(/setting storage/u);
+    expect(nonPrivateRealtimeSends(read, true)).toStrictEqual([]);
+    expect(nonPrivateRealtimeSends(`${read} select ${call(', false')};`, true)).toHaveLength(1);
+    expect(() => nonPrivateRealtimeSends('set standard_conforming_strings = off;', true)).toThrow(
+      /standard_conforming_strings/u,
+    );
+  });
+
+  it('pins each reviewed file to a migration that still exists', () => {
+    for (const name of storeReadsReviewed.keys()) {
+      expect(reviewed(name, readFileSync(new URL(name, migrations), 'utf8'))).toBe(true);
+    }
   });
 
   it.each([
