@@ -69,6 +69,10 @@ const SENSITIVE = [
   /^vitest\.config\.ts$/u,
   // The record pins-check holds every pin to.
   /^docs\/supply-chain-pins\.md$/u,
+  // An API-role check. The runner replays every one before commit, and a
+  // `-- supersedes: <id>` line in one switches an earlier check off (#3257), so
+  // adding or changing one is a change to what the database refuses.
+  /^migrations\/[^/]*_api_roles_[^/]*check\.sql$/u,
   /(^|\/)(auth|tenancy|egress|custody|audit)[^/]*\.(ts|tsx|mjs|js|py|sql)$/u,
   // Sign-in, permissions and tenancy also live in directories of those names.
   /(^|\/)(auth|authority|tenancy|egress|custody|audit)\//iu,

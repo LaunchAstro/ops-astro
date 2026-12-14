@@ -159,6 +159,14 @@ nothing. A new check-only migration follows
 the same naming convention. The revoke migrations are excluded because they
 change privileges. The checks remain a no-op on Postgres without API roles.
 
+An applied check cannot be edited, so when a reviewed change makes an old
+check's pins wrong (a policy moved to a new role, say), a new check replaces
+it: a copy with the pins changed, whose leading comments carry
+`-- supersedes: <id>` for the old one. Once that replacement is in the
+supplied list, the runner no longer runs the old check before commit; the
+old one stays in the ledger and must still be supplied. A header that names
+anything but an earlier API-role check in the list refuses the run.
+
 A final reach refusal names the check and the last pending migration. The
 whole batch rolled back. Correct accidental reach with a new migration that
 removes it, then run the upgrade again; there is no skip flag. A deliberate

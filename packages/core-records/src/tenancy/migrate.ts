@@ -14,7 +14,8 @@
 //   it started at: a run cannot stop between two files.
 //   The check-only API-role migrations run after the last pending file,
 //   inside that transaction, so later grants cannot commit unchecked; a
-//   pending one runs only there.
+//   pending one runs only there. One a later supplied check supersedes
+//   (`-- supersedes: <id>`) is not run again (`reachChecks`).
 //   PostgreSQL runs DDL inside transactions, which is what makes this possible
 //   at all, and a file holding a statement it will not run inside one is
 //   refused before anything runs.
@@ -607,7 +608,32 @@ function sqlState(error: unknown): unknown {
  */
 const REACH_CHECK = /_api_roles_.*check$/u;
 
-function reachChecks(
+/** `-- supersedes: <id>` in a check's leading comments names an earlier check it replaces. */
+const SUPERSEDES = /^--\s*supersedes:\s*(\d{14})\s*$/u;
+
+/** The ids a check's leading comment lines name as replaced; its body is not read. */
+function supersededIds(check: Migration): readonly string[] {
+  const ids: string[] = [];
+  for (const line of (check.statements[0] ?? '').split('\n')) {
+    const text = line.trim();
+    if (text === '') continue;
+    if (!text.startsWith('--')) break;
+    const id = SUPERSEDES.exec(text)?.[1];
+    if (id !== undefined) ids.push(id);
+  }
+  return ids;
+}
+
+const idOf = (version: string): string => version.split('_', 1)[0] ?? version;
+
+/**
+ * The checks to run again before commit: every supplied check, but one that a
+ * later supplied check supersedes. A check changed under the same contract
+ * cannot be edited once applied, so its reviewed replacement names it instead.
+ * The replaced check stays in the ledger and must still be supplied. A header
+ * naming anything but an earlier supplied check refuses the run.
+ */
+export function reachChecks(
   migrations: readonly Migration[],
   ledger: ReadonlyMap<string, string> | undefined,
 ): readonly Migration[] {
@@ -619,7 +645,20 @@ function reachChecks(
       );
     }
   }
-  return checks;
+  const replaced = new Set<string>();
+  for (const check of checks) {
+    for (const id of supersededIds(check)) {
+      const earlier = checks.find((one) => idOf(one.version) === id);
+      if (earlier === undefined || earlier.version >= check.version) {
+        throw new Error(
+          `migrate: ${check.version} supersedes ${id}, which is not an earlier API-role check ` +
+            `among the supplied migrations. Nothing was applied.`,
+        );
+      }
+      replaced.add(earlier.version);
+    }
+  }
+  return checks.filter((check) => !replaced.has(check.version));
 }
 
 /** The same statement backstops apply to a file's first run and its final check. */
