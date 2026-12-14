@@ -39,10 +39,10 @@ it('withheld task crumb shows no board and publishes no hidden destination', asy
   expect(app.view.find('[data-crumb="board"]')).toBeNull();
   expect(app.view.host.innerHTML).not.toContain(boardA);
 });
-// 50bf (Nathan): the dock task panel's head is + then the briefcase, which
-// opens the task's full page; the board door and the checklist door are gone
-// (the rail's Tasks is the board, the Task tab already draws the checklist).
-it('panel head holds New task then the briefcase to the full task page, and no board door', async () => {
+// 50bf (Nathan): the dock task panel's head is + then the check-mark, which
+// opens the task's full page (the check-mark means one task, the briefcase
+// all tasks); the board door is gone (the rail's Tasks is the board).
+it('panel head holds New task then the check-mark to the full task page, and no board door', async () => {
   const app = await boardDoorApp();
   await panelOf(app);
   expect(app.view.find(PANEL_DOOR)).toBeNull();
@@ -53,7 +53,7 @@ it('panel head holds New task then the briefcase to the full task page, and no b
     'Open the full task page',
   ]);
   expect(app.view.find('[data-act="door"]')?.getAttribute('href')).toBe(`/task/${KEY}`);
-  expect(app.view.find('[data-act="door"] svg')?.outerHTML).toContain('lucide-briefcase');
+  expect(app.view.find('[data-act="door"] svg')?.outerHTML).toContain('lucide-list-checks');
   expect(commands(app.sent)).toEqual([]);
 });
 it('panel withholds the board door without publishing any hidden destination', async () => {

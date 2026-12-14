@@ -125,9 +125,8 @@ export const taskPanelOf = (
   label: LABEL,
   ariaLabel: 'Task: the task open in the dock',
   icon: 'list-check',
-  // The briefcase opens the task's full page (50bf): the Task tab already
-  // draws the checklist, and the board is the rail's Tasks.
-  doorIcon: 'briefcase',
+  // The door opens the task's full page under the check-mark, which means one
+  // task (50bf, Nathan 11:19); the briefcase means all tasks (the rail's Tasks).
   doorLabel: 'Open the full task page',
   door: task.door,
   ...walked,

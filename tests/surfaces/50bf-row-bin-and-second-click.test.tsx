@@ -188,7 +188,9 @@ describe('50bf the row bin asks first, then sends task.delete', () => {
     expect(receipt?.textContent).toContain('1 task moved to the bin.');
     expect(receipt?.querySelector('[data-task-undo]')).not.toBeNull();
   });
+});
 
+describe('50bf the row bin keeps the existing task.delete rules', () => {
   it('a refusal is said in the server words and the dialog stays open', async () => {
     const world: World = { sent: [], refuse: true };
     const { board } = await screen(world);
@@ -212,26 +214,30 @@ describe('50bf the row bin asks first, then sends task.delete', () => {
   });
 });
 
+/** A plain click on a row's name, handed back so its default can be read. */
+const clickName = async (board: Mounted, id: string): Promise<MouseEvent> => {
+  const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+  // eslint-disable-next-line require-await -- act's async form flushes the event's effects
+  await act(async () => {
+    board.host.querySelector(NAME(id))?.dispatchEvent(click);
+  });
+  return click;
+};
+
 describe('50bf a second click on the task open in the panel goes to its full page', () => {
   it('follows the link for the task the panel shows, and opens any other row in the panel', async () => {
     const { board, panel } = await screen({ sent: [] }, 'TSK-1');
-    const click = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-    // eslint-disable-next-line require-await -- act's async form flushes the event's effects
-    await act(async () => {
-      board.host.querySelector(NAME(ONE))?.dispatchEvent(click);
-    });
+    const click = await clickName(board, ONE);
     // Not prevented: the frame follows the link to the full page in the app.
     expect(click.defaultPrevented).toBe(false);
     expect(board.host.querySelector(NAME(ONE))?.getAttribute('href')).toBe('/task/TSK-1');
 
-    const other = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
-    // eslint-disable-next-line require-await -- act's async form flushes the event's effects
-    await act(async () => {
-      board.host.querySelector(NAME(TWO))?.dispatchEvent(other);
-    });
+    const other = await clickName(board, TWO);
     expect(other.defaultPrevented).toBe(true);
     await act(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await new Promise((resolve) => {
+        setTimeout(resolve, 600);
+      });
     });
     expect(panel.opened).toStrictEqual(['TSK-2']);
   });
