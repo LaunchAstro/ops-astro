@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { agentPath, bearer, call, serverUrl } from '../acceptance/world.ts';
 import {
   as,
@@ -11,7 +12,8 @@ import {
   useClientsWorld,
 } from '../authority/c32-clients-world.ts';
 import { freshClient } from './client-record-world.ts';
-import { clientPerson } from './brand-voice-world.ts';
+import { clientPerson, grantAtClient } from './brand-voice-world.ts';
+import { start, send, scannedComplete } from './client-references-world.ts';
 import { grantTo } from '../commands/fixture.ts';
 import { READY_AT, fill, submit } from './brand-voice-submit-world.ts';
 
@@ -85,18 +87,26 @@ describe.skipIf(serverUrl === undefined)('handoff business boundaries', () => {
   });
 });
 
-describe.skipIf(serverUrl === undefined)('handoff without a signed References reader', () => {
+describe.skipIf(serverUrl === undefined)('handoff without configured reference storage', () => {
   it('refuses a submitted snapshot without disclosing any of its content', async () => {
     const client = await freshClient('Handoff Reader Unavailable');
     const person = await clientPerson(client.id);
+    await grantAtClient(tia, client.id, 'questionnaire', 'write');
+    const upload = await start(client.id);
+    send(upload.detail);
+    expect((await scannedComplete(upload.referenceId)).status).toBe(200);
     await fill(client.id, READY_AT, person.actorId, 'CANARY-unavailable-reader');
     expect(outcome(await submit(client.id, { token: person.token }))).toEqual({
       status: 200,
       code: 'ok',
     });
-    const read = await as('/questionnaire/handoff', { clientId: client.id });
-    expect(outcome(read)).toEqual({ status: 501, code: 'REFERENCE_READ_UNAVAILABLE' });
-    expect(read.body).not.toHaveProperty('handoff');
-    expect(read.text).not.toContain('CANARY-unavailable-reader');
+    const { world } = harness;
+    const read = await executeRead(world.db.app, world.alpha, world.ada.presented, {
+      read: 'questionnaire.handoff',
+      clientId: client.id,
+    });
+    expect(read).toMatchObject({ refused: true, code: 'MEDIA_STORE_OFF' });
+    expect(read).not.toHaveProperty('handoff');
+    expect(JSON.stringify(read)).not.toContain('CANARY-unavailable-reader');
   });
 });

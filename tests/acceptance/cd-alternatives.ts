@@ -196,22 +196,28 @@ const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string,
   };
 
 /**
- * A client's private references, by the operand compared. They keep their own
- * row, with the suite's whole file name, so OWN_SUITE's naming can change apart.
+ * A client's private references, by the operand compared and the suite that compares it. They keep
+ * their own rows, with the suite's whole file name, so OWN_SUITE's naming can change apart.
  */
-const REFERENCE_OPERAND: Readonly<Partial<Record<CommandName, string>>> = {
-  'reference.upload_start': 'clientId',
-  'reference.upload_parts': 'referenceId',
-  'reference.upload_complete': 'referenceId',
-  'reference.annotate': 'referenceId',
+const REFERENCE_ROWS: Readonly<
+  Partial<Record<CommandName, readonly [operand: string, suite: string]>>
+> = {
+  'reference.upload_start': ['clientId', 'client-references-isolation'],
+  'reference.upload_parts': ['referenceId', 'client-references-isolation'],
+  'reference.upload_complete': ['referenceId', 'client-references-isolation'],
+  'reference.annotate': ['referenceId', 'client-references-isolation'],
+  'reference.list': ['clientId', 'client-references-read'],
+  'reference.sign_read': ['referenceId', 'client-references-read'],
+  'reference.remove': ['referenceId', 'client-references-read'],
 };
 
 /** A reference operation's row, read apart from OWN_SUITE's file-name template. */
 function referenceRow(name: CommandName): string | undefined {
-  const operand = REFERENCE_OPERAND[name];
-  if (operand === undefined) return undefined;
+  const row = REFERENCE_ROWS[name];
+  if (row === undefined) return undefined;
+  const [operand, suite] = row;
   return (
-    'executed alternative: ../records/client-references-isolation.test.ts compares a foreign ' +
+    `executed alternative: ../records/${suite}.test.ts compares a foreign ` +
     `and a fabricated ${operand} by status and raw bytes, audited at home`
   );
 }

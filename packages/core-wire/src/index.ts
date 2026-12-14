@@ -219,9 +219,8 @@ export type {
   ChangeHistoryEntry,
   OccurrenceHistoryEntry,
 } from './views-automations.ts';
-// Custody's secrets as Settings ▸ Keys reads them (C31), and the connector
-// fleet and the per-client graduation region as Connections & signal reads
-// them (MP-14-7a, MP-14-10a).
+// Custody's secrets as Settings ▸ Keys reads them (C31), and the connector fleet and
+// the per-client graduation region as Connections & signal reads them (MP-14-7a, MP-14-10a).
 export type {
   ConnectionFleetResult,
   ConnectionGraduationResult,
@@ -298,3 +297,4 @@ export {
 export { AGENT_MODEL_CALL_LIMIT, AGENT_TOOLS, type ToolCall, type TurnPart } from './turns.ts';
 // The section reads' answers (Review, Docs, the bin, My time, a client's record).
 export type * from './views-sections.ts';
+export type { MediaCommandName } from './surface-media-names.ts';

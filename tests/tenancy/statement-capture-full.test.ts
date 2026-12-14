@@ -123,12 +123,9 @@ describe.skipIf(serverUrl === undefined)('T04/M03 over the whole exported invent
         const { answer, sent } = await observed.send(call);
         // The worker's own stop applies as the retained `RUN_ENDED` (#1623 R1).
         const ended = declaration.name === 'run.end';
-        // The handoff's References reader is a refusing placeholder until the
-        // signed reader lands (#2736, PR #3208): every handoff refuses, 501.
-        const noReader = declaration.name === 'questionnaire.handoff';
         expect({ status: answer.status, code: answer.code, shape: shapeOf(sent) }).toStrictEqual({
-          status: ended ? 409 : noReader ? 501 : 200,
-          code: ended ? 'RUN_ENDED' : noReader ? 'REFERENCE_READ_UNAVAILABLE' : 'ok',
+          status: ended ? 409 : 200,
+          code: ended ? 'RUN_ENDED' : 'ok',
           shape: expectedShape(declaration, call.prefix, 'applied'),
         });
         captured.positive.add(declaration.name);

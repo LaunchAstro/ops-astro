@@ -157,7 +157,7 @@ export async function completeMediaUpload<R>(
     // object; otherwise the upload stays open, so abandoning it later can still remove it.
     if ((await store.remove(asset.object_key)) !== true) return mediaRefusal('STORE_REFUSED');
     await abandonUpload(tx, asset.id);
-    return mediaRefusal('UPLOAD_MISMATCH');
+    return mediaRefusal(stored.digest === null ? 'UPLOAD_UNVERIFIED' : 'UPLOAD_MISMATCH');
   }
   const admission = await admitted(store, asset.object_key, declared);
   if (admission === undefined) {
@@ -198,7 +198,7 @@ const declaredOf = (asset: AssetRow) => ({
 async function completeAtStore(
   asset: AssetRow,
   store: ObjectTransfers,
-): Promise<{ readonly byteCount: number; readonly digest: string } | MediaRefusal> {
+): Promise<{ readonly byteCount: number; readonly digest: string | null } | MediaRefusal> {
   const held = await store.listParts(asset.object_key, asset.upload_id);
   if ('refused' in held)
     return mediaRefusal(held.refused === 'UPLOAD_UNKNOWN' ? 'UPLOAD_GONE' : 'STORE_REFUSED');

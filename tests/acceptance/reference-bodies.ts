@@ -29,6 +29,9 @@ export const REFERENCE_NAMES: ReadonlySet<string> = new Set([
   'reference.upload_parts',
   'reference.upload_complete',
   'reference.annotate',
+  'reference.list',
+  'reference.sign_read',
+  'reference.remove',
 ]);
 
 /** Only the setup maker gains this grant; the external caller retains its read share alone. */
@@ -77,13 +80,11 @@ export async function referencePositiveBody(
   context: BodyContext,
 ): Promise<Prepared> {
   const clientId = await madeClient(context);
+  if (name === 'reference.list') return { body: { clientId } };
   if (name === 'reference.upload_start') return { body: { clientId, ...REFERENCE_UPLOAD } };
-  const referenceId = await uploadedReference(
-    context,
-    clientId,
-    name === 'reference.upload_complete',
-  );
-  if (name === 'reference.upload_complete') {
+  const completes = name === 'reference.upload_complete' || name === 'reference.sign_read';
+  const referenceId = await uploadedReference(context, clientId, completes);
+  if (completes) {
     const completed = await withReferenceScanner(PASSING_SCANNER, () =>
       context.asPerson('reference.upload_complete', { referenceId }),
     );

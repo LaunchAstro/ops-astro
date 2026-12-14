@@ -49,5 +49,11 @@ export function submittedSnapshot(state: HandoffState): SubmittedSnapshot | Comm
       ['Ask the client to review their answers and submit again.'],
     );
   }
-  return { ...latest, answers: latest.answers };
+  return {
+    submissionId: latest.submissionId,
+    version: latest.version,
+    submittedBy: latest.submittedBy,
+    submittedAt: latest.submittedAt,
+    answers: latest.answers,
+  };
 }

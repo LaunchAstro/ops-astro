@@ -215,7 +215,7 @@ async function completeReferenceObject(
   try {
     if (
       completed.byteCount !== Number(row.declared_bytes) ||
-      completed.digest !== row.declared_digest
+      (completed.digest !== null && completed.digest !== row.declared_digest)
     )
       refused = failure('UPLOAD_MISMATCH');
     else {
@@ -253,6 +253,8 @@ export async function completeReferenceUpload(
   const denied = await judge(row.client_id);
   if (denied !== undefined) return denied;
   if (row.status === 'ready') return { referenceId, status: 'ready' };
+  if (row.status === 'removing')
+    return refuseCommand('UPLOAD_NOT_OPEN', [], ['This reference is being removed.']);
   if (scanner === undefined)
     return refuseCommand(
       'REFERENCE_SCAN_UNAVAILABLE',

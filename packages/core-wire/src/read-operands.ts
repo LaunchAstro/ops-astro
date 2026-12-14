@@ -98,6 +98,8 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   'client.list': NONE,
   'client.board': NONE,
   'record.get': { recordId: 'id' },
+  'reference.list': { clientId: 'id' },
+  'reference.sign_read': { referenceId: 'id' },
   'questionnaire.get': {
     clientId: 'id',
     form: {

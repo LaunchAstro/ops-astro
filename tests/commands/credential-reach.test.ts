@@ -25,3 +25,11 @@ it('API-2 reach: an agent credential never reaches the Docs reads', () => {
     [],
   );
 });
+
+// A client's references (#2736) are client content: only a delegation for that client, with its
+// provider bound and allowed, reads them. A standing credential reaches neither the list nor a download.
+it('API-2 reach: an agent credential never reaches the client reference reads', () => {
+  expect(
+    ['reference.list', 'reference.sign_read'].filter((name) => CREDENTIAL_REACH.has(name as never)),
+  ).toEqual([]);
+});

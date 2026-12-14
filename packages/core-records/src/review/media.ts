@@ -57,6 +57,7 @@ export type MediaRefusal = {
     | 'UPLOAD_GONE'
     | 'UPLOAD_INCOMPLETE'
     | 'UPLOAD_MISMATCH'
+    | 'UPLOAD_UNVERIFIED'
     | 'STORE_REFUSED'
     | 'TYPE_UNSUPPORTED'
     | 'TOO_LARGE_FOR_CLASS'

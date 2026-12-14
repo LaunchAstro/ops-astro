@@ -17,6 +17,7 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'reference.upload_parts': 'a private client reference',
   'reference.upload_complete': 'a private client reference',
   'reference.annotate': 'a private client reference',
+  'reference.remove': 'a private client reference',
 
   'task.create': 'the creation itself',
   'task.duplicate': 'creates a new task from the shell; the old task is untouched (MP-4-8)',

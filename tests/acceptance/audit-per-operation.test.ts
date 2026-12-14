@@ -384,12 +384,6 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     return personCell(caller, 'client.set_ai_permission', { clientId, enabled: false }, null);
   }
 
-  async function handoffCell(declaration: CommandDeclaration): Promise<Cell> {
-    const prepared = await w.h.positiveBody(declaration);
-    if ('exception' in prepared) throw new Error('audit: no body for questionnaire.handoff');
-    return personCell(w.h.world.ada, declaration.name, prepared.body, 'REFERENCE_READ_UNAVAILABLE');
-  }
-
   const appliedAny = async (declaration: CommandDeclaration): Promise<Cell> =>
     declaration.name === 'run.delegate_child' || declaration.name === 'run.child_handback'
       ? await childCell(declaration.name)
@@ -401,9 +395,7 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
             ? await changeTaskCell()
             : declaration.name === 'client.set_ai_permission'
               ? await clientChoiceCell()
-              : declaration.name === 'questionnaire.handoff'
-                ? await handoffCell(declaration)
-                : await applied(declaration);
+              : await applied(declaration);
 
   /** A live lease ada holds as herself (EX-01), on work she proposed and approved. */
   async function adaLease(

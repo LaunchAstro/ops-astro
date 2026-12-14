@@ -4,6 +4,8 @@
 // joined into `ReadOperands` and `ReadResult` in `requests.ts` through one name each, which keeps
 // that file under its line cap.
 
+import type { ReferenceListResult, ReferenceSignedResult } from './references-read.ts';
+
 import type { HandoffReadOperands } from './questionnaire-handoff.ts';
 import type { DocsReadOperands, DocsReadsResult } from './docs-read-operands.ts';
 import type { ReviewReadOperands, ReviewReadsResult } from './review-read-operands.ts';
@@ -42,6 +44,8 @@ export interface SectionReadOperands
 }
 
 export type SectionReadsResult =
+  | ReferenceListResult
+  | ReferenceSignedResult
   | QuestionnaireHandoffResult
   | ReviewReadsResult
   | DocsReadsResult

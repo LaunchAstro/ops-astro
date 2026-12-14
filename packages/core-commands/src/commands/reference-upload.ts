@@ -50,7 +50,7 @@ export async function startReference(
     return refused(referenceInvalid(['originalName', 'type', 'byteCount', 'digest']));
   const admission = referenceAdmission(declared);
   if (admission !== undefined) return refused(admission);
-  const store = deploymentMediaStore();
+  const store = deploymentMediaStore(tx.businessId);
   if (store === undefined) return refused(storeOff());
   const started = await startReferenceUpload(
     tx,
@@ -69,7 +69,7 @@ export async function completeReference(
   request: RequestOf<'reference.upload_complete'>,
 ): Promise<HandlerOutcome> {
   if (!isUuid(request.referenceId)) return refused(referenceMissing());
-  const store = deploymentMediaStore();
+  const store = deploymentMediaStore(tx.businessId);
   if (store === undefined) return refused(storeOff());
   const done = await completeReferenceUpload(
     tx,
@@ -96,7 +96,7 @@ export async function referenceParts(
   if ('refused' in row) return refused(row);
   const denied = await referenceJudge(tx, context)(row.client_id);
   if (denied !== undefined) return refused(denied);
-  const store = deploymentMediaStore();
+  const store = deploymentMediaStore(tx.businessId);
   if (store === undefined) return refused(storeOff());
   try {
     const parts = await resumeReferenceUpload(row, store);

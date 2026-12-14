@@ -27,6 +27,7 @@ export const EXTERNAL_WRITES: readonly CommandName[] = [
   'reference.upload_parts',
   'reference.upload_complete',
   'reference.annotate',
+  'reference.remove',
   'client.set_ai_permission',
 ];
 

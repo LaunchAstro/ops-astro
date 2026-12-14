@@ -45,6 +45,8 @@ export const DECLARED_READS: string[] = [
   'questionnaire.get',
   'questionnaire.handoff',
   'record.get',
+  'reference.list',
+  'reference.sign_read',
   'review.list',
   'review.picture',
   'review.read',

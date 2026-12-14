@@ -184,3 +184,5 @@ export {
   type ResearchRefusal,
 } from './broker-research.ts';
 export { researchDestination } from './research-destination.ts';
+export { custodyObjectStore } from './media-custody.ts';
+export { startMediaCustody, type MediaCustody } from './media-process.ts';

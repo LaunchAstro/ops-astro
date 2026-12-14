@@ -100,6 +100,8 @@ export const READ_NAMES = [
   'record.get',
   // A client's brand voice questionnaire (#2715).
   'questionnaire.get',
+  'reference.list',
+  'reference.sign_read',
   'questionnaire.handoff',
   // A client's login state, under `access:share` at that client on the server.
   'client_login.get',

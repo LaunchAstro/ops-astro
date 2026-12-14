@@ -927,7 +927,7 @@ reaches the rows an agent may reach under a delegation that need no lease
 to a delegated agent's limits where the handler has them (`updateTask`,
 `assignTask`, `commentOnTask`, and `onboarding.step_result`'s agent steps only).
 Other operations are `DELEGATION_EXCLUDES_OPERATION`, except `client.list`,
-`record.get`, `docs.tree` and `docs.page`. Those four remain closed and return
+`record.get`, `docs.tree`, `docs.page` and `reference.list`. Those five remain closed and return
 `CLIENT_MODEL_USE_OFF` with empty names because standing credentials have no
 server-bound model provider. The refusal does not look up the supplied client
 or page, so it reveals no content or existence. A client's AI permission alone

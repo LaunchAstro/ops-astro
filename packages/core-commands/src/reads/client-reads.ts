@@ -43,6 +43,11 @@ import { refuseCommand, refuseNotFound } from '../commands/refusal.ts';
 import type { ReadRow } from './read-row.ts';
 import { isInternalReader } from './tasks.ts';
 import { QUESTIONNAIRE_READS, type QuestionnaireReadOperands } from './questionnaire-read.ts';
+import {
+  referenceCountForReader,
+  REFERENCE_READS,
+  type ReferenceReadOperands,
+} from './references-read.ts';
 import { CLIENT_LOGIN_READS, type ClientLoginReadOperands } from './client-login-read.ts';
 import {
   CLIENT_AI_PERMISSION_READS,
@@ -50,7 +55,11 @@ import {
 } from './client-ai-permission-read.ts';
 
 export interface ClientReadOperands
-  extends QuestionnaireReadOperands, ClientLoginReadOperands, ClientAiPermissionOperands {
+  extends
+    QuestionnaireReadOperands,
+    ClientLoginReadOperands,
+    ReferenceReadOperands,
+    ClientAiPermissionOperands {
   readonly 'record.get': { readonly recordId: string };
   readonly 'service.list': Readonly<Record<never, never>>;
   readonly 'client_tag.list': Readonly<Record<never, never>>;
@@ -69,6 +78,8 @@ const NO_GRANT_AT_ALL = refuseCommand(
 );
 
 export const CLIENT_READS: {
+  readonly 'reference.list': ReadRow<'reference.list'>;
+  readonly 'reference.sign_read': ReadRow<'reference.sign_read'>;
   readonly 'client.list': ReadRow<'client.list'>;
   readonly 'record.get': ReadRow<'record.get'>;
   readonly 'questionnaire.get': ReadRow<'questionnaire.get'>;
@@ -79,6 +90,7 @@ export const CLIENT_READS: {
 } = {
   // #2715: a client's brand voice questionnaire (`questionnaire-read.ts`).
   ...QUESTIONNAIRE_READS,
+  ...REFERENCE_READS,
   // A client's login, under `access:share` at that client (`client-login-read.ts`).
   ...CLIENT_LOGIN_READS,
   ...CLIENT_AI_PERMISSION_READS,
@@ -131,6 +143,7 @@ export const CLIENT_READS: {
         tags: await listClientTags(tx, recordId),
         // #2715: the client's brand voice record, through its link.
         brandVoiceRecordId: await brandVoiceRecordId(tx, recordId),
+        referenceCount: await referenceCountForReader(tx, session, recordId),
       };
     },
   },

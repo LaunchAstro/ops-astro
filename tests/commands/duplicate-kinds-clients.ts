@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client's own writes in `duplicate-kinds.ts`'s table (C60, #2316, #2209, #2642, #2644, #2715, #2748),
+// A client's own writes in `duplicate-kinds.ts`'s table (C60, #2316, #2209, #2642, #2644, #2715, #2736, #2748),
 // spread into `DECLARED`, which is at its line cap. None is task content.
 
 import type { Carry } from './duplicate-kinds.ts';
@@ -12,6 +12,7 @@ export const CLIENT_KINDS: Readonly<
   'reference.upload_parts': { carry: 'not carried', plant: 'a private client reference' },
   'reference.upload_complete': { carry: 'not carried', plant: 'a private client reference' },
   'reference.annotate': { carry: 'not carried', plant: 'a private client reference' },
+  'reference.remove': { carry: 'not carried', plant: 'a private client reference' },
 
   'client.set_privacy': { carry: 'not carried', plant: "a client's settings, not task content" },
   'client.bind_site': { carry: 'not carried', plant: "a client's site, not task content" },

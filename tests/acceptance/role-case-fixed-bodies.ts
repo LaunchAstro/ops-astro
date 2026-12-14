@@ -66,6 +66,7 @@ const EMPTY: readonly CommandName[] = [
 
 export const FIXED_BODIES: Readonly<Partial<Record<CommandName, Body>>> = {
   ...Object.fromEntries(EMPTY.map((name) => [name, {}])),
+  'media.store_read_back': { hint: 'oc' },
   'task.create': { fields: { title: 'the admin creates a task' } },
   'task.board': { board: null },
   'task.ledger': { timeZone: 'UTC' },
@@ -130,15 +131,20 @@ const CLIENT_ID_ONLY: ReadonlySet<string> = new Set([
   'client.ai_permission',
 ]);
 
+function referenceProbe(name: CommandName): Body {
+  if (name === 'reference.list') return { clientId: randomUUID() };
+  if (name === 'reference.upload_start') return { clientId: randomUUID(), ...REFERENCE_UPLOAD };
+  if (name === 'reference.annotate')
+    return { referenceId: randomUUID(), field: 'likes', value: 'A probe' };
+  return { referenceId: randomUUID() };
+}
+
 /**
  * The operands the probe body (`role-case-harness.ts`) adds beyond its record
  * and revision, so a refusal it measures is authority's and not the body's.
  */
 export function probeOperands(name: CommandName): Body {
-  if (name === 'reference.upload_start') return { clientId: randomUUID(), ...REFERENCE_UPLOAD };
-  if (name === 'reference.annotate')
-    return { referenceId: randomUUID(), field: 'likes', value: 'A probe' };
-  if (name.startsWith('reference.')) return { referenceId: randomUUID() };
+  if (name.startsWith('reference.')) return referenceProbe(name);
   if (READ_OPERANDS.has(name) || name === 'agent.create') return FIXED_BODIES[name] ?? {};
   if (name === 'task.receipt') return { attemptId: randomUUID() };
   if (name === 'review.read') return { reviewId: randomUUID() };
@@ -152,6 +158,7 @@ export function probeOperands(name: CommandName): Body {
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
   if (name.startsWith('client_login.')) return clientLoginOperands(name);
+  if (name === 'media.store_read_back') return { hint: 'oc' };
   if (name === 'questionnaire.import') return { clientId: randomUUID(), ...IMPORT_PROBE };
   if (name === 'questionnaire.answer') {
     return {
