@@ -2,8 +2,8 @@
 //
 // The Docs screen (#2493) on MP-1-7's width-and-theme harness, measured in the pinned browser at
 // 1480, 900 and 390, light and dark: the folder tree beside the page above 640 and above it at
-// 390, the page drawn read-only, and no sideways scroll; with docs:write (#2515), Edit's textarea
-// beside its preview the same way. Each side is opened by `openSide` with
+// 390, the page drawn read-only, and no sideways scroll; with docs:write, the shared editor
+// fits the page at each width. Each side is opened by `openSide` with
 // the made-up session; the made-up reads (`made-up-api.ts`) draw the tree and the page, and the
 // person's name is the one other read answered. The rest of the app frame is mp-2-8-harness's.
 
@@ -18,6 +18,7 @@ import { launchChromium } from '../support/chromium.ts';
 import { madeUpSession, serveApp } from '../visual/app-pages.ts';
 import { load, openSide } from '../visual/capture.ts';
 import { answerMadeUp } from '../visual/made-up-api.ts';
+import { DOCS_READS } from '../visual/made-up-docs.ts';
 
 const MADE_UP_CAPABILITIES = { ok: true, personId: 'p-mia', businessKey: 'alpha' };
 const DOCS_GRANTS = [
@@ -88,8 +89,8 @@ it('Docs harness leg: the folder tree beside the page above 640 and above it at 
   await each(async (width, theme, at) => {
     const page = await open(width, theme);
     await page.locator('[data-page-id="p-first-week"]').click();
-    await page.locator('article .md__h').waitFor();
-    expect(await page.locator('article .md__h').textContent(), at).toBe('Welcome');
+    await page.locator('article .rich-text-view h2').waitFor();
+    expect(await page.locator('article .rich-text-view h2').textContent(), at).toBe('Welcome');
     expect(await page.locator('article textarea, article [contenteditable]').count(), at).toBe(0);
     const tree = await box(page, '.docs__tree');
     const read = await box(page, '.docs__page');
@@ -103,19 +104,65 @@ it('Docs harness leg: the folder tree beside the page above 640 and above it at 
   });
 }, 600_000);
 
-it('Docs harness leg: Edit draws the textarea beside its preview above 640 and above it at 390, light and dark, no sideways scroll', async () => {
+it('Docs harness leg: the shared editor fits the page at desktop and mobile widths, light and dark, no sideways scroll', async () => {
   await each(async (width, theme, at) => {
     const page = await open(width, theme);
     await page.locator('[data-page-id="p-first-week"]').click();
     await page.locator('[data-docs-act="edit"]').click();
-    await page.locator('textarea[data-docs-draft]').waitFor();
-    expect(await page.locator('[data-docs-preview] .md__h').textContent(), at).toBe('Welcome');
-    const draft = await box(page, 'textarea[data-docs-draft]');
-    const preview = await box(page, '[data-docs-preview]');
-    if (width > 640)
-      expect(preview.left, `preview beside the draft at ${at}`).toBeGreaterThan(draft.right - 1);
-    else expect(preview.top, `preview under the draft at ${at}`).toBeGreaterThan(draft.bottom - 1);
+    await page.locator('[contenteditable="true"]').waitFor();
+    expect(
+      await page.locator('[contenteditable] [data-rich-text-level="1"]').textContent(),
+      at,
+    ).toBe('Welcome');
+    expect(await page.locator('[role="toolbar"]').count(), at).toBe(1);
+    expect(await page.locator('article textarea').count(), at).toBe(0);
+    const draft = await box(page, '[contenteditable]');
+    const container = await box(page, '.docs__page');
+    expect(draft.left, at).toBeGreaterThanOrEqual(container.left);
+    expect(draft.right, at).toBeLessThanOrEqual(container.right);
     expect(await sideways(page), `no sideways scroll at ${at}`).toBeLessThanOrEqual(width);
     await page.close();
   });
 }, 600_000);
+
+it('typing and deleting a space keeps the cursor in its paragraph and undo restores only the edit', async () => {
+  const page = await open(1480, 'light');
+  try {
+    await page.route('**/api/b/alpha/docs/page', (route) =>
+      route.fulfill({
+        json: {
+          ...DOCS_READS['docs.page'],
+          document: { ...DOCS_READS['docs.page'].document, body: 'First\n\nSecond' },
+        },
+      }),
+    );
+    await page.locator('[data-page-id="p-first-week"]').click();
+    await page.locator('[data-docs-act="edit"]').click();
+    const editable = page.locator('[contenteditable="true"]');
+    await editable.waitFor();
+    await editable.focus();
+    await editable.evaluate((element) => {
+      const text = element.querySelector('p')?.firstChild;
+      if (text === null || text === undefined) throw new Error('Missing first paragraph.');
+      window.getSelection()?.collapse(text, 5);
+    });
+    await editable.press('Space');
+    await expect.poll(() => editable.locator('p').first().textContent()).toBe('First ');
+    await editable.press('Backspace');
+    const selection = () =>
+      editable.evaluate((element) => {
+        const caret = window.getSelection();
+        return {
+          firstParagraph: element.querySelector('p')?.contains(caret?.anchorNode ?? null),
+          offset: caret?.anchorOffset,
+        };
+      });
+    await expect.poll(selection).toEqual({ firstParagraph: true, offset: 5 });
+    expect(await editable.locator('p').allTextContents()).toEqual(['First', 'Second']);
+    await editable.press('ControlOrMeta+z');
+    expect(await editable.locator('p').allTextContents()).toEqual(['First', 'Second']);
+    await expect.poll(selection).toEqual({ firstParagraph: true, offset: 5 });
+  } finally {
+    await page.close();
+  }
+}, 60_000);

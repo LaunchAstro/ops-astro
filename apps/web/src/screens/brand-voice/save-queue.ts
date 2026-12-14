@@ -79,22 +79,26 @@ export class VoiceSaveQueue {
     this.#pending.clear();
   }
 
-  capture(): PendingWrite | undefined {
+  capture(drafts: ReadonlyMap<string, Queued> = new Map()): PendingWrite | undefined {
     if (!(this.active && this.#current())) return undefined;
     const codes = new Set([
       ...this.waiting.keys(),
       ...this.#pending.keys(),
       ...this.#flights.keys(),
+      ...drafts.keys(),
     ]);
     const held = [...codes]
-      .map((code) => ({
-        code,
-        before: this.#flights.get(code),
-        values: [
+      .map((code) => {
+        const before = this.#flights.get(code);
+        const values = [
           ...(this.#pending.get(code) ?? []),
           ...(this.waiting.has(code) ? [this.waiting.get(code)!] : []),
-        ],
-      }))
+        ];
+        const draft = drafts.get(code);
+        // Failed saves have no timer or flight left. Capture their newest held value once.
+        if (before === undefined && values.length === 0 && draft !== undefined) values.push(draft);
+        return { code, before, values };
+      })
       .filter(({ before, values }) => before !== undefined || values.length > 0);
     const save = this.save;
     this.stop();

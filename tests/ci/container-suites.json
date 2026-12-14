@@ -49,6 +49,7 @@
     "tests/runtime/upgrade-guards.test.ts",
     "tests/support/migrated-template.test.ts",
     "tests/tenancy/migration-prefixes.test.ts",
-    "tests/tenancy/migration-runner-guard.test.ts"
+    "tests/tenancy/migration-runner-guard.test.ts",
+    "tests/tenancy/api-metadata-disclosure.test.ts"
   ]
 }

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+/* eslint-disable require-await -- React act flushes effects through its async form. */
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Docs piece 4b (#2515), Sol's round 1 on #2527: what a person typed is never lost to a refresh
@@ -9,7 +10,8 @@
 // answer for an owner the screen has left draws nothing (the owner guard).
 
 import { afterEach, expect, it, vi } from 'vitest';
-import { useState, type ReactElement } from 'react';
+import { typeDocs, docsText } from './docs-editor.tsx';
+import { act, useState, type ReactElement } from 'react';
 import { open, json, settle } from './mp-2-1-support.tsx';
 import { mount } from '../surfaces/mount.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
@@ -85,8 +87,7 @@ function docsFetch(
 }
 
 const writesOf = (sent: readonly Sent[], name: string) => sent.filter((one) => one.name === name);
-const draftOf = (page: Awaited<ReturnType<typeof open>>) =>
-  (page.view.find('textarea[data-docs-draft]') as HTMLTextAreaElement | null)?.value;
+const draftOf = (page: Awaited<ReturnType<typeof open>>) => docsText(page.view);
 
 async function editing(sent: Sent[], writes = {}) {
   const page = await open('/docs/', { fetch: docsFetch(sent, writes) });
@@ -118,7 +119,7 @@ const stale = () =>
 it('a routine re-read keeps the draft, a refused one included', async () => {
   const sent: Sent[] = [];
   const page = await editing(sent, { 'docs.update_page': stale });
-  await page.view.type('textarea[data-docs-draft]', 'unsaved words');
+  await typeDocs(page.view, 'unsaved words');
   const reads = writesOf(sent, 'docs.page').length;
   await refresh();
   expect(writesOf(sent, 'docs.page').length).toBeGreaterThan(reads);
@@ -144,9 +145,9 @@ it('words typed while a save was in flight stay, and the next save starts from i
     return saves === 1 ? first.answer : Promise.resolve(json({ ok: true, detail: { version: 4 } }));
   };
   const page = await editing(sent, { 'docs.update_page': save });
-  await page.view.type('textarea[data-docs-draft]', 'first draft');
+  await typeDocs(page.view, 'first draft');
   await page.view.click('[data-docs-act="save"]');
-  await page.view.type('textarea[data-docs-draft]', 'first draft and later words');
+  await typeDocs(page.view, 'first draft and later words');
   first.release(json({ ok: true, detail: { pageId: 'p-one', version: 3 } }));
   await settle();
   await settle();
@@ -155,7 +156,7 @@ it('words typed while a save was in flight stay, and the next save starts from i
   await settle();
   const bodies = writesOf(sent, 'docs.update_page').map((s) => s.body);
   expect(bodies[1]).toMatchObject({ expectedVersion: 3, body: 'first draft and later words' });
-  expect(page.view.find('textarea[data-docs-draft]')).toBeNull();
+  expect(page.view.find('[contenteditable]')).toBeNull();
 });
 
 it('a late save answer closes nothing reopened since, even with the same words', async () => {
@@ -167,11 +168,11 @@ it('a late save answer closes nothing reopened since, even with the same words',
     return saves === 1 ? first.answer : Promise.resolve(json({ ok: true, detail: { version: 4 } }));
   };
   const page = await editing(sent, { 'docs.update_page': save });
-  await page.view.type('textarea[data-docs-draft]', 'restore these words');
+  await typeDocs(page.view, 'restore these words');
   await page.view.click('[data-docs-act="save"]');
   await page.view.click('[data-docs-act="cancel"]');
   await page.view.click('[data-docs-act="edit"]');
-  await page.view.type('textarea[data-docs-draft]', 'restore these words');
+  await typeDocs(page.view, 'restore these words');
   first.release(json({ ok: true, detail: { pageId: 'p-one', version: 3 } }));
   await settle();
   await settle();
@@ -245,4 +246,23 @@ it('an answer for an owner the screen has left draws nothing', async () => {
   await settle();
   expect((view.find('button') as HTMLButtonElement | null)?.dataset['answer']).toBe('left');
   await view.unmount();
+});
+
+it('leaving the document does not save, and Control Enter saves through the shared editor', async () => {
+  const sent: Sent[] = [];
+  const page = await editing(sent);
+  await typeDocs(page.view, 'Draft words');
+  await act(async () => {
+    page.view
+      .find('[contenteditable]')
+      ?.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+  });
+  expect(writesOf(sent, 'docs.update_page')).toHaveLength(0);
+  await act(async () => {
+    page.view
+      .find('[contenteditable]')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+  });
+  await settle();
+  expect(writesOf(sent, 'docs.update_page')[0]?.body['body']).toBe('Draft words');
 });
