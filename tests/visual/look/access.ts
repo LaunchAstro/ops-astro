@@ -50,7 +50,7 @@ export const ACCESS: LookScreen = {
     ]),
     probe('sec', 'section.sec:has(#routeHeading)', '[data-screen="access"] .sec', ['row-gap']),
     probe('cards', '#routeChildren', '[data-access-lists]', ['row-gap']),
-    probe('card', CARD, '[data-access="give"] .card', [
+    probe('card', CARD, '[data-access="client-privacy"] .card', [
       'background-color',
       'border-top-color',
       'border-top-width',
@@ -61,12 +61,12 @@ export const ACCESS: LookScreen = {
     probe(
       'card-title',
       `${CARD} .card__title`,
-      '[data-access="agents"] .card__title',
+      '[data-access="members"] .card__title',
       TYPE,
       TITLE_LEADING,
     ),
-    probe('card-sub', `${CARD} .card__sub`, '[data-access="agents"] .card__sub', TYPE),
-    probe('chip', '.topbar__meta .chip', '[data-access="team"] .chip', [
+    probe('card-sub', `${CARD} .card__sub`, '[data-access="members"] .card__sub', TYPE),
+    probe('chip', '.topbar__meta .chip', '[data-access="client-privacy"] .chip', [
       'font-family',
       'font-size',
       'letter-spacing',

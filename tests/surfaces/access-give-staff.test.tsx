@@ -19,6 +19,7 @@ import {
   json,
   open,
   refusal,
+  openPerson,
   rowOf,
   server,
   unmountAll,
@@ -63,7 +64,10 @@ async function namesSixSendsOne(): Promise<void> {
   expect(view.find('[data-access-outcome="done"]')?.textContent).toContain(
     'Gave Mia Alpha staff access.',
   );
-  for (const key of STAFF) expect(rowOf(view, MIA.personId)).toContain(key);
+  expect(rowOf(view, MIA.personId)).toContain('Staff');
+  await openPerson(view, MIA.personId);
+  const codes = view.all('[data-access="may-do"] [data-code]').map((code) => code.textContent);
+  for (const key of STAFF) expect(codes).toContain(key);
 }
 
 async function teamOnly(): Promise<void> {
@@ -90,7 +94,7 @@ async function refusalDrawn(): Promise<void> {
     '/api/b/alpha/access/read',
     '/api/b/alpha/access/grant_preset',
   ]);
-  expect(rowOf(view, MIA.personId)).toContain('No permission');
+  expect(rowOf(view, MIA.personId)).toContain('No access');
 }
 
 describe('Give staff access on Settings ▸ Access', () => {

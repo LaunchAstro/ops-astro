@@ -198,8 +198,9 @@ describe('SL09 pages on the width-and-theme harness (MP-1-7)', () => {
     );
   }, 600_000);
 
-  it('C58 harness captures: Settings ▸ Access with its End access act, in light and dark at 1480, 900 and 390', async () => {
-    await capturesOf('agency:access', { 'access/read': ACCESS }, `[data-end="${MIA.personId}"]`);
+  // End access is on each person's own page; the page captured here is the members list.
+  it('C58 harness captures: Settings ▸ Access with its members list, in light and dark at 1480, 900 and 390', async () => {
+    await capturesOf('agency:access', { 'access/read': ACCESS }, `[data-person="${MIA.personId}"]`);
   }, 600_000);
 
   it('C81 harness captures: the public privacy policy, signed out, in light and dark at 1480, 900 and 390', async () => {

@@ -18,7 +18,7 @@ import {
   stored,
 } from '../web/write-race-support.tsx';
 import { mount, settle, type Mounted } from './mount.tsx';
-import { ADA, AGENT, MIA, access } from './access-screen-world.tsx';
+import { ADA, AGENT, MIA, access, pressRevokeDelegation } from './access-screen-world.tsx';
 
 const live: Mounted[] = [];
 afterEach(async () => {
@@ -53,7 +53,7 @@ async function screen(api: World): Promise<Mounted> {
 }
 
 async function revoke(view: Mounted): Promise<void> {
-  await view.click('[data-revoke="d-1"] button');
+  await pressRevokeDelegation(view, 'd-1');
   await view.click('[data-confirm="revoke-delegation"] [data-act="revoke"] button');
   await settle();
   await settle();
