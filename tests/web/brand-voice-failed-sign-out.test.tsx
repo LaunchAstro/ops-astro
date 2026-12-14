@@ -9,6 +9,7 @@ import { SessionStore, voiceDraftKey } from '../../apps/web/src/session/token.ts
 import { draftStore } from '../../apps/web/src/screens/brand-voice/drafts.ts';
 import { PENDING_WRITE_WAIT_MS, SESSION_END_WAIT_MS } from '../../apps/web/src/sign-out.ts';
 import { SESSION_HEADER, SESSION_PATH } from '../../packages/core-wire/src/index.ts';
+import { AI_PERMISSION_READS } from '../visual/made-up-ai-permission.ts';
 import { CLIENT_READS } from '../visual/made-up-client-record.ts';
 import { mount, settle } from '../surfaces/mount.tsx';
 import { sessionIdFor, signInStandIn } from './sign-in-stand-in.ts';
@@ -48,6 +49,8 @@ async function open(kind: StorageKind = 'working', stalledEnd = false) {
       return json({ ok: true, session: cookie });
     }
     if (path.endsWith('/questionnaire/get')) return json(CLIENT_READS['questionnaire.get']);
+    if (path.endsWith('/client/ai_permission'))
+      return json(AI_PERMISSION_READS['client.ai_permission']);
     if (path.endsWith('/session/capabilities'))
       return json({ grants: [{ collection: 'questionnaire', action: 'write' }] });
     const session = new Headers(init?.headers).get(SESSION_HEADER);

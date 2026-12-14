@@ -19,10 +19,11 @@ import { PAGES } from '../../apps/web/src/manifest.ts';
 import { ROUTES } from '../../apps/web/src/routes.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { useSignInWorld } from '../api/sign-in-world.ts';
-import { browser, person, until } from './sign-in-page-world.tsx';
+import { browser, person } from './sign-in-page-world.tsx';
 import {
   aMoment,
   clientOf,
+  landed,
   openApp,
   operationsSince,
   seatedAt,
@@ -85,7 +86,7 @@ async function walk(
     await page.go(address);
     await aMoment(100);
     if (address === filled(OWN_PAGE, own)) {
-      await until(() => page.view.find('[data-screen="brand-voice"]') !== null, 'its own opens');
+      await landed(page, 'its own opens');
       expect(page.view.find('[data-outcome="denied"]'), address).toBeNull();
       continue;
     }
@@ -115,7 +116,7 @@ describe.skipIf(serverUrl === undefined)('a client login is refused everywhere e
     opened = await openApp(first);
     await signedInAs(opened, cal);
     const page = opened;
-    await until(() => page.view.find('[data-screen="brand-voice"]') !== null, 'it lands');
+    await landed(page, 'it lands');
     await walk(page, first, own.clientId, [sibling, theirs.clientId]);
     await page.view.unmount();
     window.sessionStorage.clear();
@@ -124,7 +125,7 @@ describe.skipIf(serverUrl === undefined)('a client login is refused everywhere e
     opened = await openApp(second);
     await signedInAs(opened, ben);
     const next = opened;
-    await until(() => next.view.find('[data-screen="brand-voice"]') !== null, 'it lands');
+    await landed(next, 'it lands');
     await walk(next, second, theirs.clientId, [own.clientId, sibling]);
   }, 240_000);
 });

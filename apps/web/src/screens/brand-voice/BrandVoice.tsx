@@ -29,6 +29,7 @@ import { describeFailure } from '../../records/submit.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { sectionMinutes, sectionTitle } from './labels.ts';
 import { Overview } from './overview.tsx';
+import { AiPermission } from './AiPermission.tsx';
 import { RoadmapDoor, roadmapOf } from './RoadmapResults.tsx';
 import { QuestionCard } from './question-card.tsx';
 import { useVoiceSaves, type VoiceSaves } from './use-voice-saves.ts';
@@ -220,6 +221,9 @@ function Answering(
   return (
     <section className="page" data-screen="brand-voice" data-voice-mode={modeOf(held)}>
       <HeldBanner held={held} />
+      {open === null ? (
+        <AiPermission client={client} clientId={clientId} grantKey={props.grantKey} />
+      ) : null}
       {open === null ? <RoadmapEntry questionnaire={questionnaire} answers={answers} /> : null}
       {open === null ? (
         <Overview

@@ -86,6 +86,10 @@ import {
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
 import { SET_ANSWERS } from './restricted-calls-live-links.ts';
 import { CLIENT_RECORD_PREFIX_SEEDS } from './restricted-calls-client-records.ts';
+import {
+  CLIENT_REFERENCE_PREFIX_SEEDS,
+  clientReferencePrefixJson,
+} from './restricted-calls-client-references.ts';
 import { EXTERNAL_ID_PREFIX_SEEDS } from './restricted-calls-external-ids.ts';
 import { oneAtATime } from '../support/one-at-a-time.ts';
 
@@ -128,6 +132,7 @@ const SEED_PAGE_PARTY = randomUUID();
 const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
   // #2642: a client's changed field; the journey edits no client's facts.
   ...CLIENT_RECORD_PREFIX_SEEDS,
+  ...CLIENT_REFERENCE_PREFIX_SEEDS,
   // #2643: a client's Xero contact and its change; the journey pastes none.
   ...EXTERNAL_ID_PREFIX_SEEDS,
   'public.person_identifiers': {
@@ -599,6 +604,12 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     credential_key_id: 'seed',
     expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
   },
+  // The operator's provider declaration, read-only to application roles.
+  'public.agent_model_bindings': {
+    agent_actor_id: randomUUID(),
+    provider: 'claude',
+    operator_person_id: randomUUID(),
+  },
   // 0055 (C32): no journey makes a client.
   'public.clients': {
     name: `restricted calls seed ${randomUUID()}`,
@@ -723,6 +734,7 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     outcome: 'activation_off',
   },
   // 20261006074341: nothing in the journey opens a team conversation (C71-D).
+  'public.chat_reactions': { message_id: randomUUID(), person_id: randomUUID(), emoji: '👍' },
   'public.team_conversation_members': { conversation_id: randomUUID(), person_id: randomUUID() },
   // WF-1: the journey charts no map.
   'public.map_components': {
@@ -884,7 +896,7 @@ async function seedPrefix(
           .filter((name) => name in row || name === 'id' || name === 'business_id')
           .map((name) => `"${name}"`)
           .join(', ');
-        const values = JSON.stringify({ ...row, business_id: business, id: randomUUID() });
+        const values = clientReferencePrefixJson(table.qualified, row, business);
         try {
           // oxlint-disable-next-line no-await-in-loop
           await asOwner(

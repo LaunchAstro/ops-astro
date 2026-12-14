@@ -8,6 +8,7 @@ const CLIENT_CONTENT_READS: ReadonlySet<CommandName> = new Set([
   'record.get',
   'docs.tree',
   'docs.page',
+  'reference.list',
 ]);
 
 /** Standing credentials have no server-bound model provider, so client content stays closed. */

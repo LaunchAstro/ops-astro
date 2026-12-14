@@ -9,6 +9,7 @@ import type { TenantQuery } from '../../../core-records/src/index.ts';
 import type { CommandContext } from './context.ts';
 import type { CommandRequest } from './requests.ts';
 import type { HandlerOutcome } from './outcome.ts';
+import { reactToMessage } from './chat-reactions.ts';
 import { markOwnRead, sendDirect } from './chat.ts';
 import {
   changeGroupConversationMembers,
@@ -31,14 +32,16 @@ export const CHAT_HANDLERS: {
 } = {
   // C71-D: the sender and reader are the session's; a body names only the teammate or conversation.
   'chat.send_direct': (tx, context, chat) =>
-    sendDirect(tx, context, chat.teammateId, chat.body, ...mentioning(chat)),
+    sendDirect(tx, context, chat.teammateId, chat.body, ...messageOptions(chat)),
   'chat.mark_read': (tx, context, chat) => markOwnRead(tx, context, chat.conversationId, chat.upTo),
   // C71-G. The creator, the sender and the leaver are the session's.
   'chat.start_group': (tx, context, request) =>
     startGroupConversation(tx, context, request.name, request.members, request.open),
+  'chat.react': (tx, context, request) =>
+    reactToMessage(tx, context, request.messageId, request.emoji, request.present),
   'chat.join': (tx, context, request) => joinChannel(tx, context, request.conversationId),
   'chat.send_group': (tx, context, request) =>
-    sendGroupMessage(tx, context, request.conversationId, request.body, ...mentioning(request)),
+    sendGroupMessage(tx, context, request.conversationId, request.body, ...messageOptions(request)),
   'chat.rename_group': (tx, context, request) =>
     renameGroupConversation(tx, context, request.conversationId, request.name, request.about),
   'chat.change_members': (tx, context, request) =>
@@ -47,7 +50,10 @@ export const CHAT_HANDLERS: {
     leaveGroupConversation(tx, context, request.conversationId),
 };
 
-/** CS-7.42: a message's mentions, handed on only when it names any. */
-function mentioning(request: { readonly mentions?: unknown }): readonly unknown[] {
+function messageOptions(request: {
+  readonly mentions?: unknown;
+  readonly parentId?: unknown;
+}): readonly unknown[] {
+  if (request.parentId !== undefined) return [request.mentions, request.parentId];
   return request.mentions === undefined ? [] : [request.mentions];
 }

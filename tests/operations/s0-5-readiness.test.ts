@@ -25,20 +25,15 @@ import { GATE_ITEMS } from '../../packages/core-commands/src/index.ts';
 import { STOP_CONTROLS } from '../../packages/core-commands/src/commands/first-client-gate.ts';
 import { gateRecordBody } from '../acceptance/role-case-gate-bodies.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
+import { clientAiCaller } from '../acceptance/client-ai-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { grantTo } from '../commands/fixture.ts';
 import { AGENT_ONLY } from './s0-5-agent-only.ts';
+import { changed, digest } from './s0-5-readiness-digest.ts';
 
 if (serverUrl === undefined) {
   console.warn('operations/s0-5-readiness: DATABASE_URL is unset, so nothing below ran.');
 }
-
-/** Written for every call as the record of the act, never a record kind of its own. */
-const BOOKKEEPING: ReadonlySet<string> = new Set([
-  'audit_events',
-  'operations',
-  'authentication_attempts',
-]);
 
 const GATED = COMMAND_SURFACE.filter(
   (d) => classOf(COMMAND_EFFECTS[d.name]) !== 'made-up-safe' && !STOP_CONTROLS.has(d.name),
@@ -46,6 +41,8 @@ const GATED = COMMAND_SURFACE.filter(
 
 let harness: Harness;
 const bodies = new Map<string, Record<string, unknown>>();
+/** Who sends a command other than the admin: a client's own command, by its login. */
+const callers = new Map<string, { readonly token: string }>();
 let agentPickup: Record<string, unknown>;
 
 const admin = async <T>(sql: string, params: unknown[] = []): Promise<T[]> =>
@@ -75,30 +72,7 @@ async function forceOpen(item: string): Promise<void> {
   await admin(`delete from ops.gate_items where item = '${item}'`);
 }
 
-/** Each public table's rows as one digest, read past row security on the owner's connection. */
-async function fingerprint(): Promise<ReadonlyMap<string, string>> {
-  const tables = await admin<{ name: string }>(
-    `select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind in ('r', 'p') order by 1`,
-  );
-  const union = tables
-    .map(
-      ({ name }) =>
-        `select '${name}' as name, md5(coalesce(string_agg(t::text, '|' order by t::text), '')) as digest from public.${name} t`,
-    )
-    .join(' union all ');
-  const rows = await admin<{ name: string; digest: string }>(union);
-  return new Map(rows.map((row) => [row.name, row.digest]));
-}
-
-function changed(
-  before: ReadonlyMap<string, string>,
-  after: ReadonlyMap<string, string>,
-): string[] {
-  return [...after.keys()].filter(
-    (table) => !BOOKKEEPING.has(table) && after.get(table) !== before.get(table),
-  );
-}
+const fingerprint = async (): Promise<ReadonlyMap<string, string>> => await digest(admin);
 
 /** What each gated command was answered, where it was not a plain-words GATE_SHUT naming `open`. */
 async function notShut(
@@ -108,7 +82,7 @@ async function notShut(
   const found: string[] = [];
   for (const { name } of declarations) {
     // eslint-disable-next-line no-await-in-loop
-    const answer = await harness.asPerson(name, bodies.get(name)!);
+    const answer = await harness.asPerson(name, bodies.get(name)!, 'alpha', callers.get(name));
     const fixes = answer.body['fixes'];
     const plain =
       Array.isArray(fixes) && fixes.length > 0 && fixes.every((fix) => typeof fix === 'string');
@@ -123,6 +97,13 @@ async function notShut(
 
 /** The positive recipe, or one made here: a grant to revoke and a live delegation have none. */
 async function bodyFor(declaration: CommandDeclaration): Promise<Record<string, unknown>> {
+  // A client's AI choice is its own login's. Turning it off passes a shut gate as a stop
+  // control does; turning it on is client data, so that is what the gate is asked.
+  if (declaration.name === 'client.set_ai_permission') {
+    const { caller, clientId } = await clientAiCaller(harness.world);
+    callers.set(declaration.name, caller);
+    return { clientId, enabled: true };
+  }
   if (declaration.name === 'grant.revoke') {
     const grantId = await harness.world.db.app.withBusiness(harness.world.alpha, async (tx) => {
       return await grantTo(tx, harness.world.noah as Parameters<typeof grantTo>[1], 'read');
@@ -231,7 +212,7 @@ async function gatedRan(): Promise<string[]> {
   const ran: string[] = [];
   for (const { name } of GATED) {
     // eslint-disable-next-line no-await-in-loop
-    const answer = await harness.asPerson(name, bodies.get(name)!);
+    const answer = await harness.asPerson(name, bodies.get(name)!, 'alpha', callers.get(name));
     if (answer.status < 400) ran.push(`${name}: ${answer.status} ${answer.code}`);
   }
   return ran;

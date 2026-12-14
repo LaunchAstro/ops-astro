@@ -43,6 +43,7 @@ const RECIPIENT: OperandShape = {
 };
 
 export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
+  'client.ai_permission': { clientId: 'id' },
   'map.view': RECORD,
   'map.frontier': RECORD,
   'map.list': NONE,
@@ -97,6 +98,8 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   'client.list': NONE,
   'client.board': NONE,
   'record.get': { recordId: 'id' },
+  'reference.list': { clientId: 'id' },
+  'reference.sign_read': { referenceId: 'id' },
   'questionnaire.get': {
     clientId: 'id',
     form: {

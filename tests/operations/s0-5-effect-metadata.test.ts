@@ -22,11 +22,13 @@ import {
 } from '../../packages/core-wire/src/index.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { type Prepared } from '../acceptance/role-case-bodies.ts';
+import { clientAiCaller } from '../acceptance/client-ai-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
 import { AGENT_ONLY } from './s0-5-agent-only.ts';
 import { changed, fingerprint, undeclared } from './s0-5-effect-diff.ts';
-import { ON_A_PATH } from './s0-5-effect-on-a-path.ts';
+import { EXACT, ON_A_PATH } from './s0-5-effect-on-a-path.ts';
+import { referenceAwareBody, scannedCall, withReferences } from './s0-5-effect-reference.ts';
 
 if (serverUrl === undefined) {
   console.warn('operations/s0-5-effect-metadata: DATABASE_URL is unset, so nothing below ran.');
@@ -99,7 +101,7 @@ async function bodyFor(declaration: CommandDeclaration): Promise<Prepared> {
     if (left.code !== 'ok') throw new Error(`leave before join refused ${left.code}`);
     return channel;
   }
-  return await harness.positiveBody(declaration);
+  return await referenceAwareBody(harness, declaration);
 }
 
 /**
@@ -134,11 +136,12 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
   if ('exception' in prepared && AGENT_ONLY.has(name)) return [];
   if ('exception' in prepared) return [`${name}: no fixture (${prepared.exception})`];
   if (name === 'task.purge') await harness.world.db.admin.execute(TRASH_PAST_WINDOW);
+  // A client's AI choice is the client's own: only its accepted login may make it.
+  const own = name === 'client.set_ai_permission' ? await clientAiCaller(harness.world) : null;
+  const body = own === null ? prepared.body : { clientId: own.clientId, enabled: false };
   const before = await fingerprint(harness.world.db.admin);
-  const answer = await harness.asPerson(name, prepared.body);
-  if (answer.code !== 'ok' && answer.code !== FAILS_CLOSED[name]) {
-    return [`${name}: its fixture was refused ${answer.code}`];
-  }
+  const answer = await scannedCall(name, () => harness.asPerson(name, body, 'alpha', own?.caller));
+  if (answer.code !== 'ok') return [`${name}: its fixture was refused ${answer.code}`];
   const written = changed(before, await fingerprint(harness.world.db.admin));
   return [
     ...(declaration.kind === 'write' && written.length === 0 && !(name in NO_CHANGE)
@@ -154,46 +157,18 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
 }
 
 /**
- * Commands whose declaration is also proved the other way: every kind they
- * declare, their fixture writes, so a kind they never write is not claimed.
- * SL12's commands (batch 3a); each writes all it declares on its one path.
- */
-const EXACT: ReadonlySet<string> = new Set([
-  'task.check',
-  'conversation.start',
-  'conversation.message',
-  'conversation.rename',
-  'conversation.set_scope',
-  'conversation.set_model',
-  'conversation.archive',
-  'conversation.unarchive',
-  'run.top_up',
-  'run.end_at_budget_stop',
-  'run.revise_state',
-]);
-
-/**
  * Write commands whose fixture changes no row, each with where its write is
  * proved instead. Any other write that changes nothing fails: its declaration
  * would be unproved.
  */
-const NO_CHANGE: Readonly<Record<string, string>> = {
+const NO_CHANGE: Readonly<Record<string, string>> = withReferences({
   'session.end':
     'a sign-out writes only its audit event; the browser ends the credential (tests/commands/c23-session-end.test.ts)',
   'notifications.set_channel':
     'in-app is always on and email waits on AW-07b, so nothing is stored yet (tests/commands/inbox-escalation-settings.test.ts)',
   'media.upload_parts':
     'it signs part URLs at the store and writes no row (tests/review/finished-media-parts-are-not-sent-again-after-a-disconnect.test.ts)',
-};
-
-/**
- * Reads that answer one fixed refusal until a seam lands; the refused call is still
- * fingerprinted, so any row it changes fails as undeclared.
- */
-const FAILS_CLOSED: Readonly<Record<string, string>> = {
-  // #2736: the References read fails closed, as audit-per-operation and role-case-matrix pin.
-  'questionnaire.handoff': 'REFERENCE_READ_UNAVAILABLE',
-};
+});
 
 const TRASH_PAST_WINDOW = `update records set deleted_at = now() - interval '9 years' where deleted_at is not null`;
 

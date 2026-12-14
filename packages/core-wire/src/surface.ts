@@ -468,6 +468,14 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: ['clientId'],
   }),
   ...CLIENT_ARCHIVE_SURFACE,
+  declare('client.set_ai_permission', 'write', {
+    collection: 'questionnaire',
+    targetsExistingRecord: false,
+    authorisedOn: 'target',
+    untargetedIdentifiers: ['clientId'],
+  }),
+  // Staff follow client reach; the client's own login also needs questionnaire:read.
+  read('client.ai_permission', 'questionnaire', { authority: [] }),
 
   // Custody (C31). `custody:manage` for all three, never an agent (the key
   // catalogue: owner and administrators). The list is asked per row by the
@@ -799,7 +807,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   declare('chat.send_direct', 'comment', {
     collection: 'chat',
     targetsExistingRecord: false,
-    untargetedIdentifiers: ['teammateId'],
+    untargetedIdentifiers: ['teammateId', 'parentId'],
   }),
   read('chat.conversations', 'chat', { action: 'comment' }),
   read('chat.channels', 'chat', { action: 'comment' }),
@@ -819,6 +827,11 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     targetsExistingRecord: false,
     untargetedIdentifiers: [],
   }),
+  declare('chat.react', 'comment', {
+    collection: CHAT_COLLECTION,
+    targetsExistingRecord: false,
+    untargetedIdentifiers: ['messageId'],
+  }),
   declare('chat.join', 'comment', {
     collection: CHAT_COLLECTION,
     targetsExistingRecord: false,
@@ -827,7 +840,7 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
   declare('chat.send_group', 'comment', {
     collection: CHAT_COLLECTION,
     targetsExistingRecord: false,
-    untargetedIdentifiers: ['conversationId'],
+    untargetedIdentifiers: ['conversationId', 'parentId'],
   }),
   // `chat:manage` is its creator's, or the owner's and administrators': the
   // envelope cannot know who started a conversation, so the handler asks,

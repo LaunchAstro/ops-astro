@@ -71,7 +71,11 @@ const BEFORE_PICKUP: ReadonlySet<string> = new Set([
 ]);
 
 /** Reads whose bodies declare no `recordId`, so a stray one is a malformed body. */
-const NO_RECORD_ID: ReadonlySet<string> = new Set(['session.capabilities', 'questionnaire.get']);
+const NO_RECORD_ID: ReadonlySet<string> = new Set([
+  'session.capabilities',
+  'questionnaire.get',
+  'reference.list',
+]);
 
 /**
  * AW-11's two, and the brand voice read's client, well formed, so the answer before a pickup is
@@ -90,6 +94,8 @@ const AW_11_OPERANDS: Readonly<Record<string, Readonly<Record<string, unknown>>>
   },
   'run.child_handback': { outcome: 'completed' },
   'questionnaire.get': { clientId: randomUUID() },
+  // #2736: a client's references, read before the delegation by the client the body names.
+  'reference.list': { clientId: randomUUID() },
 };
 
 const detail = (answer: Answer): Record<string, unknown> =>

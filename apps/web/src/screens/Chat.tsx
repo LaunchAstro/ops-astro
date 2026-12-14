@@ -16,9 +16,10 @@ import { useRead } from '../data/use-read.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { useChat, talkOf } from './team/chat.ts';
 import { useChatOutbox } from './team/outbox.ts';
+import { threadProps, messageAddress } from './team/chat-links.ts';
 import { useChatTasks } from './team/chat-tasks.ts';
 import { commandOf } from './team/commands.ts';
-import { useChannelWrite } from './team/channel-write.ts';
+import { useChannelWrite, reactionProps } from './team/channel-write.ts';
 import { ChannelBrowse } from './team/channel-browse.tsx';
 import { editedMentions, seedMentions } from './task/mention-bindings.ts';
 import { pathTo } from '../routes.ts';
@@ -113,24 +114,29 @@ function markLatestRead({ view, thread, chat }: Model): void {
     void chat.run('chat.mark_read', { conversationId: view.conversationId, upTo: newest });
 }
 
+function starter(model: Model, members: TeamListResult): string | null {
+  return model.view?.creatorId === members.you
+    ? 'you'
+    : (model.people.find((one) => one.personId === model.view?.creatorId)?.name ?? null);
+}
+
 function pageFor(
   props: ChatScreenProps,
   members: TeamListResult,
   model: Model,
+  reactions: ReturnType<typeof useChannelWrite>,
 ): ChatPageProps | null {
   const { view, thread, other, outbox } = model;
   if (view === undefined || thread === undefined) return null;
   const to = view.kind === 'direct' ? other : view.conversationId;
+  const member = view.members.includes(members.you);
   return {
     name: model.name,
     conversationId: view.conversationId,
     kind: view.kind,
     about: view.about ?? null,
     createdAt: view.createdAt ?? null,
-    startedBy:
-      view.creatorId === members.you
-        ? 'you'
-        : (model.people.find((one) => one.personId === view.creatorId)?.name ?? null),
+    startedBy: starter(model, members),
     onDescription: view.canManage ? () => model.setDescription(view.conversationId) : null,
     me: members.you,
     people: model.people.filter((person) => view.members.includes(person.personId)),
@@ -138,25 +144,29 @@ function pageFor(
     lastRead: thread.lastRead,
     tasks: model.tasks,
     target: model.address.hash.slice(1) || null,
-    canSend: view.members.includes(members.you),
+    ...threadProps(model.address, props.navigate),
+    canSend: member,
     onPeople: view.canManage ? () => model.setShowPeople(view.conversationId) : null,
     onRead: () => markLatestRead(model),
+    ...reactionProps(reactions, member, () => model.chat.reread(view.conversationId)),
     waiting: {
       unsent: outbox.unsent.filter((one) => one.to === to),
       onResend: outbox.onResend,
       onDiscard: outbox.onDiscard,
     },
-    onSend: (body, mentions = []) => {
-      if (to !== undefined) outbox.onSend(view.kind, to, body, mentions);
+    onSend: (body, mentions = [], parentId) => {
+      if (to !== undefined) outbox.onSend(view.kind, to, body, mentions, parentId);
     },
     searchTasks: model.searchTasks,
     translateMentions: editedMentions,
     seedMentions,
     onOpenTask: (key) => props.taskPanel?.open(key, 'open'),
     copyLink: async (id) => {
-      await navigator.clipboard.writeText(
-        `${location.origin}${pathTo('agency:chat')}?conversation=${encodeURIComponent(view.conversationId)}#${encodeURIComponent(id)}`,
-      );
+      const message = thread.messages.find((one) => one.id === id);
+      if (message !== undefined)
+        await navigator.clipboard.writeText(
+          messageAddress(location.origin, view.conversationId, message),
+        );
     },
   };
 }
@@ -242,7 +252,8 @@ function ChatSession({
   readonly members: TeamListResult;
 }) {
   const model = useChatScreen(props, members);
-  const page = pageFor(props, members, model);
+  const reactions = useChannelWrite(props.client, props.grantKey);
+  const page = pageFor(props, members, model, reactions);
   return (
     <>
       {model.address.searchParams.get('browse') === 'channels' ? (
@@ -260,9 +271,9 @@ function ChatSession({
         <ChatPage key={`${props.grantKey}:${page.conversationId}`} {...page} />
       )}
       <ChannelDialogs key={props.address} props={props} members={members} model={model} />
-      {model.creating || model.because === null ? null : (
+      {model.creating || (reactions.because ?? model.because) === null ? null : (
         <p className="field__error" role="alert">
-          {model.because}
+          {reactions.because ?? model.because}
         </p>
       )}
     </>

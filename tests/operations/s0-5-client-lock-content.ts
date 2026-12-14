@@ -13,6 +13,12 @@ import {
 
 /** Commands that write a client-scoped kind but are not content on an existing task. */
 const NOT_CONTENT: Readonly<Record<string, string>> = {
+  'reference.upload_start': 'a private client reference',
+  'reference.upload_parts': 'a private client reference',
+  'reference.upload_complete': 'a private client reference',
+  'reference.annotate': 'a private client reference',
+  'reference.remove': 'a private client reference',
+
   'task.create': 'the creation itself',
   'task.duplicate': 'creates a new task from the shell; the old task is untouched (MP-4-8)',
   'task.set_party': 'a client change, which the lock allows while the task is empty',
@@ -25,6 +31,7 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'record.create': "writes a client, or a client's contact (#2644), not a task",
   'onboarding.start': "lays a template out as new tasks on the client, each one's creation",
   'client.set_privacy': "a client's privacy settings, not a task",
+  'client.set_ai_permission': "a client's own AI permission choice, not a task",
   'client.bind_site': "a client's site and its pages, not a task",
   'client.archive': 'a client set aside, not a task',
   'client.unarchive': 'a client brought back, not a task',

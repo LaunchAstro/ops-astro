@@ -33,6 +33,9 @@ const NOT_DRAWN = new Set([
   'review.list',
   // The client card draws a client login once the card reads it.
   'client_login.get',
+  // #2736: client references and their signed downloads; no screen reads them yet.
+  'reference.list',
+  'reference.sign_read',
 ]);
 
 const at = (name: ReadName): string => `${PREFIX.person}alpha${pathOf(name)}`;
