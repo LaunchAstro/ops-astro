@@ -8,7 +8,8 @@
 // one asked for.
 
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { expiryOf } from '../../packages/core-commands/src/commands/credential-expiry.ts';
 import { executeCommand } from '../../packages/core-commands/src/commands/envelope.ts';
 import { isCommandRefusal } from '../../packages/core-commands/src/commands/refusal.ts';
 import type { CommandResult } from '../../packages/core-commands/src/commands/register-store.ts';
@@ -104,21 +105,10 @@ function thirtyFirstOfAShortMonth(): { readonly missing: string; readonly real: 
 }
 
 /**
- * Runs `act` with the command's clock moved so `day` is ten days out, well
- * inside the credential limit, so a refusal is the missing day's and never
- * the limit's. Only `Date.now()` moves, by one fixed amount; the database's
- * clock does not.
+ * Ten days before `day`: a clock on which `day` is well inside the credential
+ * limit, so a refusal is the missing day's and never the limit's.
  */
-async function tenDaysBefore<T>(day: string, act: () => Promise<T>): Promise<T> {
-  const offset = Date.parse(day) - 10 * DAY_MS - Date.now();
-  const real = Date.now.bind(Date);
-  const moved = vi.spyOn(Date, 'now').mockImplementation(() => real() + offset);
-  try {
-    return await act();
-  } finally {
-    moved.mockRestore();
-  }
-}
+const tenDaysBefore = (day: string): number => Date.parse(day) - 10 * DAY_MS;
 
 const issue = (expiresAt: string) => ({
   command: 'credential.issue',
@@ -128,15 +118,24 @@ const issue = (expiresAt: string) => ({
   expiresAt,
 });
 
+// The command judges expiry on the database's clock, which a test cannot move,
+// so the missing day is often past the limit there. The limit is ruled out on
+// `expiryOf` itself, the one judge the command asks, on a clock ten days before.
+it('a day the month does not have is refused on a clock where the limit allows it', () => {
+  const { missing, real } = thirtyFirstOfAShortMonth();
+  const now = tenDaysBefore(missing);
+  // The month's own last day, on the same clock, is accepted.
+  expect(expiryOf(real, now)?.toISOString()).toBe(new Date(real).toISOString());
+  expect(expiryOf(missing, now)).toBeUndefined();
+});
+
 it.skipIf(serverUrl === undefined)(
   'a credential asked to expire on a day the month does not have is refused',
   async () => {
-    const { missing, real } = thirtyFirstOfAShortMonth();
-    // The month's own last day, as far out on the same clock, is accepted.
-    expect(answerOf(await tenDaysBefore(missing, async () => await send(issue(real))))).toBe(
-      'applied',
-    );
-    const answer = await tenDaysBefore(missing, async () => await send(issue(missing)));
-    expect(answerOf(answer)).toStrictEqual({ code: 'FIELD_VALUE_INVALID', names: ['expiresAt'] });
+    const { missing } = thirtyFirstOfAShortMonth();
+    expect(answerOf(await send(issue(missing)))).toStrictEqual({
+      code: 'FIELD_VALUE_INVALID',
+      names: ['expiresAt'],
+    });
   },
 );

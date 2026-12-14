@@ -11,10 +11,11 @@
 // judged under the business's access lock, which access.end takes too, so an
 // issue either sees the ending and is refused or lands before it and is
 // revoked by it. Its expiry is at
-// most `CREDENTIAL_MAX_DAYS` out. The secret is in the issue answer alone: the
+// most `CREDENTIAL_MAX_DAYS` from the database issue stamp, checked again
+// after the last lock wait. The secret is in the issue answer alone: the
 // register keeps the answer with the credential nulled (`envelope.ts`), and
 // the issuer's replay of the same operation derives it again while the
-// credential is live and carries no money key (`replayIssue`).
+// credential is live and its issuer still holds every allowed key (`replayIssue`).
 //
 // A revocation locks the row and decides under it. The issuer revokes their
 // own; anyone else needs `access:manage` too, and without it another person's
@@ -22,18 +23,21 @@
 // the field alone: the purpose and the secret are in no refusal or detail.
 
 import {
+  advisoryLock,
   checkAuthority,
   AGENT_NEVER_HOLDS,
   CREDENTIAL_EXCLUDED_ACTIONS,
   CREDENTIAL_MAX_DAYS,
   deriveAgentCredential,
   digestOf,
+  ENDED_FIXES,
   isMoneyKey,
   issueAgentCredential,
   isUuid,
   lockAccess,
   lockAgentCredential,
   revokeAgentCredential,
+  sessionEndedSince,
   subjectsOf,
 } from '../../../core-records/src/index.ts';
 import type {
@@ -48,15 +52,13 @@ import { applied, refused, type HandlerOutcome } from './outcome.ts';
 import { refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 import type { CommandHandle } from './register-store.ts';
 import type { CommandRequest } from './requests.ts';
-import { isTimestamp } from './values.ts';
+import { databaseClock, expiryOf } from './credential-expiry.ts';
 
 type Issue = CommandRequest & { readonly command: 'credential.issue' };
 type Revoke = CommandRequest & { readonly command: 'credential.revoke' };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_KEYS = 32;
 const MAX_PURPOSE = 200;
-const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/u;
 const COLLECTION = /^[a-z][a-z_]{0,39}$/u;
 const ACTIONS: ReadonlySet<string> = new Set<Action>([
   'read',
@@ -109,21 +111,6 @@ function keysOf(scope: unknown): readonly CredentialKey[] | undefined {
   return keys;
 }
 
-/**
- * The expiry, or undefined unless it is a real UTC instant after now and within
- * the limit: never a 30 February `Date.parse` would roll into March (#522).
- */
-function expiryOf(expiresAt: unknown, now: number): Date | undefined {
-  if (typeof expiresAt !== 'string' || !INSTANT.test(expiresAt) || !isTimestamp(expiresAt)) {
-    return undefined;
-  }
-  const at = Date.parse(expiresAt);
-  if (!Number.isFinite(at) || at <= now || at > now + CREDENTIAL_MAX_DAYS * DAY_MS) {
-    return undefined;
-  }
-  return new Date(at);
-}
-
 const WIDENS = refuseCommand(
   'CREDENTIAL_SCOPE_WIDENS',
   ['scope'],
@@ -142,6 +129,15 @@ const MONEY = refuseCommand(
 
 const neverCarried = (key: { readonly collection: string; readonly action: Action }): boolean =>
   EXCLUDED.has(key.action) || AGENT_NEVER_HOLDS.has(`${key.collection}:${key.action}`);
+
+const ACTION_EXCLUDED = refuseCommand(
+  'CREDENTIAL_ACTION_EXCLUDED',
+  ['scope'],
+  [
+    'An agent credential never carries decide, share or manage.',
+    `Nor ${[...AGENT_NEVER_HOLDS].join(', ')}: no agent may hold them. Untick them.`,
+  ],
+);
 
 const holdsMoney = (keys: readonly { readonly collection: string; readonly action: Action }[]) =>
   keys.some((key) => isMoneyKey(key.collection, key.action));
@@ -171,19 +167,8 @@ export async function issueCredential(
   const keys = keysOf(request.scope);
   if (keys === undefined) return invalid('scope');
   if (holdsMoney(keys)) return refused(MONEY);
-  if (keys.some((key) => neverCarried(key))) {
-    return refused(
-      refuseCommand(
-        'CREDENTIAL_ACTION_EXCLUDED',
-        ['scope'],
-        [
-          'An agent credential never carries decide, share or manage.',
-          `Nor ${[...AGENT_NEVER_HOLDS].join(', ')}: no agent may hold them. Untick them.`,
-        ],
-      ),
-    );
-  }
-  const expiresAt = expiryOf(request.expiresAt, Date.now());
+  if (keys.some((key) => neverCarried(key))) return refused(ACTION_EXCLUDED);
+  const expiresAt = expiryOf(request.expiresAt, await databaseClock(tx, 'now()'));
   if (expiresAt === undefined) return invalid('expiresAt');
   const { purpose } = request;
   if (typeof purpose !== 'string' || purpose.trim().length === 0 || purpose.length > MAX_PURPOSE) {
@@ -193,6 +178,9 @@ export async function issueCredential(
   await lockAccess(tx);
   const scopeRefusal = await refuseScope(tx, session, keys);
   if (scopeRefusal !== undefined) return refused(scopeRefusal);
+  if (expiresAt.getTime() <= (await databaseClock(tx, 'clock_timestamp()'))) {
+    return invalid('expiresAt');
+  }
   const held = delegationCredentialKeys();
   if (!held.ok) return refused(NO_KEY);
   const issued = await issueAgentCredential(tx, held.keys, {
@@ -202,14 +190,23 @@ export async function issueCredential(
     scope: keys,
     expiresAt,
   });
-  return applied(issued.credentialId, null, {
-    credentialId: issued.credentialId,
-    agentActorId: issued.agentActorId,
-    scope: keys,
-    expiresAt: expiresAt.toISOString(),
-    // In the clear only in this answer; the register keeps it nulled.
-    credential: issued.credential,
-  });
+  return {
+    ...applied(issued.credentialId, null, {
+      credentialId: issued.credentialId,
+      agentActorId: issued.agentActorId,
+      scope: keys,
+      expiresAt: expiresAt.toISOString(),
+      // In the clear only in this answer; the register keeps it nulled.
+      credential: issued.credential,
+    }),
+    lastCheck: async () => {
+      const scope = await refuseScope(tx, session, keys);
+      if (scope !== undefined) return scope;
+      return expiresAt.getTime() <= (await databaseClock(tx, 'clock_timestamp()'))
+        ? invalid('expiresAt').refusal
+        : undefined;
+    },
+  };
 }
 
 export async function revokeCredential(
@@ -256,19 +253,24 @@ export async function replayIssue(
 ): Promise<CommandHandle | CommandRefusal> {
   const named = stored.detail['credentialId'];
   const held = typeof named === 'string' ? await lockAgentCredential(tx, named) : undefined;
-  if (
-    held === undefined ||
-    held.issuedByPersonId !== session.personId ||
-    held.revokedAt !== null ||
-    held.expiresAt.getTime() <= Date.now()
-  ) {
+  if (held === undefined || held.issuedByPersonId !== session.personId || held.revokedAt !== null) {
     return stored;
   }
+  // Prepare holds access before the credential row. Take the audit key before
+  // the session-ending keys, then judge expiry and scope after those waits.
+  await advisoryLock(tx, tx.businessId.toLowerCase());
+  if (await sessionEndedSince(tx, session)) {
+    return refuseCommand('AUTH_SESSION_EXPIRED', [], ENDED_FIXES);
+  }
+  if (held.expiresAt.getTime() <= (await databaseClock(tx, 'clock_timestamp()'))) return stored;
   const scope = held.scope.map((key) => {
     const [collection = '', action = ''] = key.split(':');
     return { collection, action: action as Action };
   });
   if (holdsMoney(scope)) return MONEY;
+  if (scope.some((key) => neverCarried(key))) return ACTION_EXCLUDED;
+  const scopeRefusal = await refuseScope(tx, session, scope);
+  if (scopeRefusal !== undefined) return scopeRefusal;
   const keys = delegationCredentialKeys();
   const credential = keys.ok
     ? deriveAgentCredential(keys.keys, held.keyId, tx.businessId, held)

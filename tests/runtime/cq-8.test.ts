@@ -134,6 +134,9 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   // API-2 reads take the chain after their first serve's locks, then re-serve
   // and audit the final answer while the chain is held.
   'packages/core-commands/src/commands/credential-not-live.ts',
+  // #2412: replay holds the audit key after access and the credential row,
+  // before session-ending keys and the current scope and expiry checks.
+  'packages/core-commands/src/commands/credential-write.ts',
   // #932: the operation identity's key, first in every identified call.
   'packages/core-commands/src/commands/envelope.ts',
   // C80 (#1002 F3-F6): a correction write takes the audit chain's key after
