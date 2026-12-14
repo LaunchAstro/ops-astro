@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A real history read holds admission while login revocation waits; subsequent reads refuse the ended login."
+}

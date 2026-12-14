@@ -38,6 +38,7 @@ import { readMapFrontier, readMapList, readMapView } from './maps.ts';
 import { memberFacts } from './ticket-map.ts';
 import { boardAdmission, boardOf, liveTask, parseBoardScope } from './board-admission.ts';
 import { listPeople, listTeam, readAccess, readOwnName } from './people.ts';
+import { listCredentials } from './credentials.ts';
 import { readTodos } from './todos.ts';
 import { admitTodoScope, parseTodoScope } from './todo-admission.ts';
 import { readQueue } from './queue.ts';
@@ -788,6 +789,15 @@ export const READ_CATALOGUE: { readonly [K in ReadName]: ReadRow<K> } = {
     authority: 'declared',
     outsiderNotFound: false,
     serve: async (tx) => ({ ok: true, ...(await readAccess(tx)) }),
+  },
+  // #1837. Everyone's under `access:manage`, own under `credential:write`; asked by the read.
+  'credential.list': {
+    identifiers: [],
+    parse: NONE,
+    spine: false,
+    authority: 'holds-any-grant',
+    outsiderNotFound: false,
+    serve: async (tx, session) => await listCredentials(tx, session),
   },
   // C39-T. The business's invitations, under `access:share` on the business,
   // which no agent holds. No subject record, as for `access.read`.

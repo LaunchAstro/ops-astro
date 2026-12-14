@@ -9,6 +9,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { BrandVoiceSection } from '../../apps/web/src/screens/clients/brand-voice-section.tsx';
 import type { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { AI_PERMISSION_READS } from '../visual/made-up-ai-permission.ts';
 import { questionnaireView } from '../../packages/core-commands/src/reads/questionnaire-read.ts';
 import {
   NAME,
@@ -27,7 +28,7 @@ afterEach(async () => {
   await Promise.all(live.splice(0).map(async (page) => await page.unmount()));
 });
 
-/** The section, mounted on a reader that answers `questionnaire.get` for a client on `version`. */
+/** The section, mounted on a reader that answers `questionnaire.get` for a client on `version`, and its AI permission. */
 async function drawn(version: string, answers: Record<string, unknown>): Promise<Mounted> {
   const answer = questionnaireView({
     clientId: CLIENT_ID,
@@ -39,7 +40,11 @@ async function drawn(version: string, answers: Record<string, unknown>): Promise
     earlier: [],
     unmapped: [],
   });
-  const client = { read: () => Promise.resolve({ ok: true, value: answer }) };
+  const permission = AI_PERMISSION_READS['client.ai_permission'];
+  const client = {
+    read: (name: string) =>
+      Promise.resolve({ ok: true, value: name === 'client.ai_permission' ? permission : answer }),
+  };
   const page = await mount(
     <BrandVoiceSection
       client={client as unknown as OperationsClient}

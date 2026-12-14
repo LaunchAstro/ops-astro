@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { REFERENCE_UPLOAD } from './reference-bodies.ts';
 //
 // The positive control's fixed recipes: the declarations whose minimal valid
 // body is the same literal every time. `role-case-positive-body.ts` answers
@@ -48,6 +49,9 @@ const EMPTY: readonly CommandName[] = [
   'inbox.unattended',
   // C39-T's `invitation.list` asks `access:share`, which the admin holds.
   'invitation.list',
+  // Settings > Access's agent credentials (#1837): the admin holds `credential:write`
+  // and `access:manage` business-wide, so every person's live credential is listed.
+  'credential.list',
   // The reader's own to-dos (MP-7-1): no operand.
   'task.todos',
   // The reader's own team conversations (C71-D): no operand.
@@ -122,11 +126,28 @@ const IMPORT_PROBE = {
   referenceCount: 0,
 } as const;
 
+/** #2715 and #2982: reads and acts that take only a well-formed client id. */
+const CLIENT_ID_ONLY: ReadonlySet<string> = new Set([
+  'questionnaire.handoff',
+  'questionnaire.get',
+  'questionnaire.submit',
+  'client.ai_permission',
+]);
+
+function referenceProbe(name: CommandName): Body {
+  if (name === 'reference.list') return { clientId: randomUUID() };
+  if (name === 'reference.upload_start') return { clientId: randomUUID(), ...REFERENCE_UPLOAD };
+  if (name === 'reference.annotate')
+    return { referenceId: randomUUID(), field: 'likes', value: 'A probe' };
+  return { referenceId: randomUUID() };
+}
+
 /**
  * The operands the probe body (`role-case-harness.ts`) adds beyond its record
  * and revision, so a refusal it measures is authority's and not the body's.
  */
 export function probeOperands(name: CommandName): Body {
+  if (name.startsWith('reference.')) return referenceProbe(name);
   if (READ_OPERANDS.has(name) || name === 'agent.create') return FIXED_BODIES[name] ?? {};
   if (name === 'task.receipt') return { attemptId: randomUUID() };
   if (name === 'review.read') return { reviewId: randomUUID() };
@@ -135,9 +156,8 @@ export function probeOperands(name: CommandName): Body {
   // #2642: a well-formed client record id, so what answers is authority.
   if (name === 'record.get') return { recordId: randomUUID() };
   // #2715: a well-formed client id and, for an answer, a well-formed answer.
-  if (name === 'questionnaire.handoff') return { clientId: randomUUID() };
-  if (name === 'questionnaire.get') return { clientId: randomUUID() };
-  if (name === 'questionnaire.submit') return { clientId: randomUUID() };
+  if (name === 'client.set_ai_permission') return { clientId: randomUUID(), enabled: false };
+  if (CLIENT_ID_ONLY.has(name)) return { clientId: randomUUID() };
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
   if (name.startsWith('client_login.')) return clientLoginOperands(name);
@@ -168,6 +188,7 @@ export function probeOperands(name: CommandName): Body {
     return { leaseId: randomUUID(), fence: 1, ...childProbe(randomUUID()) };
   }
   if (name === 'run.child_handback') return { outcome: 'completed' };
+  if (name === 'chat.react') return { messageId: randomUUID(), emoji: '👍', present: true };
   if (name === 'chat.messages' || name === 'chat.join') return { conversationId: randomUUID() };
   if (name === 'automation.history') return { activationId: randomUUID() };
   if (name === 'privacy.draft_breach_notices') return breachDrillBody();

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { Fragment, type ReactElement, type ReactNode } from 'react';
+import { AddReaction, ReactionCounts, type ReactToMessage } from './ChatReactions.tsx';
 import { IconButton } from '../kit/controls.tsx';
 import { Icon } from '../primitives/Icon.tsx';
 import { Spill } from '../primitives/Status.tsx';
@@ -121,6 +122,10 @@ interface ChatMessagesProps {
   readonly target: string | null;
   readonly onOpenTask: (key: string) => void;
   readonly onCopy: (messageId: string) => void;
+  readonly onReact?: ReactToMessage | undefined;
+  readonly reactionPending?: boolean;
+  readonly onReply?: ((id: string) => void) | undefined;
+  readonly replyCounts?: ReadonlyMap<string, number>;
 }
 
 function MessageActions({
@@ -132,6 +137,20 @@ function MessageActions({
 }): ReactElement {
   return (
     <div className="msg__bar" aria-label="Message actions">
+      {props.onReact ? (
+        <AddReaction
+          message={message}
+          onReact={props.onReact}
+          pending={props.reactionPending === true}
+        />
+      ) : null}
+      {props.onReply ? (
+        <IconButton
+          icon="reply"
+          label="Reply in thread"
+          onClick={() => props.onReply?.(message.id)}
+        />
+      ) : null}
       <IconButton icon="link" label="Copy link" onClick={() => props.onCopy(message.id)} />
       <button
         type="button"
@@ -145,6 +164,31 @@ function MessageActions({
         <Icon name="task" />
       </button>
     </div>
+  );
+}
+
+function ReplyCount({
+  props,
+  message,
+}: {
+  readonly props: ChatMessagesProps;
+  readonly message: TeamMessage;
+}) {
+  return (
+    <>
+      {props.onReply ? (
+        <button
+          type="button"
+          className="btn btn--ghost btn--sm"
+          data-thread-root={message.id}
+          onClick={() => props.onReply?.(message.id)}
+        >
+          {(props.replyCounts?.get(message.id) ?? 0) === 0
+            ? 'Reply in thread'
+            : `${props.replyCounts?.get(message.id)} ${(props.replyCounts?.get(message.id) ?? 0) === 1 ? 'reply' : 'replies'}`}
+        </button>
+      ) : null}
+    </>
   );
 }
 
@@ -178,6 +222,12 @@ function Message({
           </div>
         )}
         <MessageWords {...props} body={message.body} />
+        <ReactionCounts
+          message={message}
+          onReact={props.onReact}
+          pending={props.reactionPending === true}
+        />
+        <ReplyCount props={props} message={message} />
       </div>
       <MessageActions props={props} message={message} />
     </article>

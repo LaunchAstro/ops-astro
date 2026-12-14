@@ -699,9 +699,10 @@ and the agent's one-task check (`namedTaskId`), and `task.rank` its
 | `chat.change_members`                                                                 | `/chat/change_members`                                 | `operationId`, `conversationId`, `add?`, `remove?`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | C71-G: people added to or removed from a group, by the same people and with the same refusals as `chat.rename_group`; `FIELD_VALUE_INVALID` 422 naming `add` or `remove` when neither names anyone, one names someone twice or in both, `add` names a current member or the caller, or `remove` names the caller (who leaves instead); `NOT_FOUND` 404 when `add` names someone not staff here or `remove` someone not in it; an added member reads from the change on, a re-added one from the new join only, a removed one nothing written after; audited as `conversation members changed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `chat.leave`                                                                          | `/chat/leave`                                          | `operationId`, `conversationId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | C71-G: the caller's own membership of a group ends; self-scoped, no grant asked; `NOT_FOUND` 404 for a conversation they are not a current member of, or a direct one; they read nothing written after; audited as `conversation members changed`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `chat.channels`                                                                       | `/chat/channels`                                       | `{}`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | Staff with `chat:comment` discover only live channels in their business. Answers `{ ok: true, channels: [{ conversationId, name, about, memberCount, joined }] }`; no messages or member identifiers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `chat.react`                                                                          | `/chat/react`                                          | `messageId`, `emoji`, `present`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Set the caller's own reaction to its desired state. Emoji are 👍, ❤️, 😂, 🎉, 👀 and 🚀. Current staff holding `chat:comment`, in the message's current join window, only. Repeated adds and removals are idempotent. Clients, agents, non-members and foreign messages are refused.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `chat.join`                                                                           | `/chat/join`                                           | `operationId`, `conversationId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Adds only the caller to an open channel under `chat:comment`. Private groups, direct conversations and foreign channels are `NOT_FOUND`. Current members keep their join boundary; rejoining starts a fresh window. Answers `{ recordId: conversationId, detail: { conversationId } }`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `chat.conversations`                                                                  | `/chat/conversations`                                  | `{}`; it takes no fields                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | C71-D: `SCOPE_NOT_GRANTED` 403 without `comment` on `chat`, `NOT_FOUND` 404 for a client of the business; answers `{ ok: true, conversations: [{ conversationId, kind, name, about, creatorId, createdAt, members, joinedAt, lastRead, lastMessageAt, unread }] }`, the reader's own conversations only (their membership is the query's filter, the owner's and administrators' included), `unread` the others' messages after the reader's marker, `joinedAt` the reader's own current join, null once they have left a group                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `chat.messages`                                                                       | `/chat/messages`                                       | `conversationId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | C71-D: one conversation's messages, `{ ok: true, conversationId, lastRead, messages: [{ id, authorId, author, at, body }] }`, oldest first, written while the reader was a member; `NOT_FOUND` 404 for a conversation the reader is not in, another business's included                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `chat.messages`                                                                       | `/chat/messages`                                       | `conversationId`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         | C71-D: one conversation's messages, `{ ok: true, conversationId, lastRead, messages: [{ id, authorId, author, at, body, reactions: [{ emoji, count, mine }] }] }`, oldest first, written while the reader was a member; `NOT_FOUND` 404 for a conversation the reader is not in, another business's included                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `account/availability` (person prefix only; not a surface command)                    | `/account/availability`                                | `state`, `'available'` or `'away'`; `reason`, 1 to 140 characters, away only                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | the person's own row, named by the session and never the body; `COMMAND_BODY_INVALID` 400 for any other field, `FIELD_VALUE_INVALID` 422, `NOT_FOUND` 404 for a client; no agent route; audited as `availability.set` with its row in one transaction, and a refusal of a signed-in person audited refused; answers `{ availability }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 `task.assign` takes the `assign` action, `task.set_party` and
@@ -4055,6 +4056,17 @@ handlesHealth, noAgentEdits }`, and never the written requests.
 C78): `CLIENT_NO_AGENT_EDITS` while "no agent edits" is on, else
 `checkClientModelUse`'s answer for the run's provider.
 
+### A client's AI permission
+
+`client.ai_permission { clientId }` returns the choice and request history to
+that client's bound live login, or to a teammate whose live grants reach the
+client. Agents cannot read it. A client outside that reach, a foreign client
+and a fabricated identifier all return `NOT_FOUND` 404 without permission
+or request data. The same refusal applies to a teammate holding no grants.
+An identity outside the business is still refused at business admission with
+`AUTH_NO_MEMBERSHIP`. The read holds access authority through its response,
+so login revocation waits for an already admitted read.
+
 ### A client's site and pages (#2316)
 
 `client.bind_site` takes `{ operationId, clientId, repository, defaultBranch,
@@ -4320,7 +4332,11 @@ clientId, version, archived, recordId, answers, shows, followups, progress }
   while its delegating person holds `questionnaire:read` at that client's party
   scope or business-wide (otherwise `DELEGATION_NARROWED`); another client's or
   a task's delegation is `DELEGATION_OUT_OF_PURPOSE`, and a standing credential
-  is `DELEGATION_EXCLUDES_OPERATION`. A refused answer names its question and
+  is `DELEGATION_EXCLUDES_OPERATION`. Both questionnaire forms also require
+  the acting agent's [operator-managed provider binding](AGENT-MODEL-BINDINGS.md)
+  and the client's current permission for that assessed provider, held through
+  the content read. Missing binding or refused client model use returns
+  `CLIENT_MODEL_USE_OFF` without questionnaire content. A refused answer names its question and
   never repeats the value sent; text holding a NUL or an unpaired surrogate is
   refused `VOICE_ANSWER_REFUSED` the same way.
 - `questionnaire.submit` takes `{ operationId, clientId }` and submits the
@@ -5325,6 +5341,93 @@ only. Todo evidence is batched over admitted tasks, with team-owed reply counts
 kept separate from reader-specific inbox counts. Reads write their normal I13
 audit event and authentication attempt, and change no task record.
 
+Chat reaction counts name no participants. They are returned only inside the caller's readable messages. A departed member retains the existing historical message window but receives an empty reaction list. The chat page rereads followed conversations every 30 seconds, including reaction-only changes.
+
+Chat sends accept optional `parentId` for a one-level reply to a live root in the same conversation and the caller's current join window. `chat.messages` returns `parentId` (null for roots); replies, unread counts and reaction access require both message and root to be readable. Mention recipients must also read the root. Unsent replies retain their root and operation identity through reload. Reply links include `conversation`, `thread` and the reply anchor. Threads use the same message records and 30-second reread, with no new realtime transport.
+
+### Private client references
+
+Reference writes require `questionnaire:write` at the client. The uploader alone can
+resume, complete or annotate their reference, even when another person can write at
+the same client. Agents cannot call these commands. All four are `client-data` and
+pass the first-client gate. An archived client refuses writes with `CLIENT_ARCHIVED`.
+An enrolled client login can use all four writes under its own client's
+`questionnaire:write` grant; this does not grant access to another client's files.
+
+- `reference.upload_start { operationId, clientId, originalName, type, byteCount, digest }`
+  admits PDF, JPEG, PNG, WebP, UTF-8 plain text, Markdown, Word and PowerPoint, at most
+  25 MiB per file. `digest` is `sha256:` followed by 64 lowercase hex characters.
+  It creates a pending reference and returns `{ referenceId, status: "pending",
+partBytes, parts: [{ partNumber, url, method: "PUT", expiresAt }] }`. Object keys
+  contain business, client, reference and object UUIDs only. Part URLs last five minutes.
+- `reference.upload_parts { operationId, referenceId }` returns `{ referenceId,
+partBytes, held: [{ partNumber, byteCount }], signed: [{ partNumber, url,
+method: "PUT", expiresAt }] }`. Explicit resume uses a new operation ID. A transport
+  retry can reuse its operation ID. Both start and resume retries renew URLs after
+  checking current uploader authority. Durable receipts never contain signed URLs.
+- `reference.upload_complete { operationId, referenceId }` compares the stored size
+  and SHA-256 digest with the declaration, checks the stored type through the upload
+  contract, then scans every byte. It returns `{ referenceId, status: "ready" }` only
+  after a passing scan. Missing scanner configuration refuses
+  `REFERENCE_SCAN_UNAVAILABLE`; this build deliberately has no production scanner
+  wiring pending #2127. A mismatch or failed scan removes the object and keeps the
+  reference pending. Remove that pending reference before starting again.
+- `reference.annotate { operationId, referenceId, field, value }` updates one field.
+  `kind` takes `writing`, `visual`, `brand_asset` or `other`; `direction` takes `keep`,
+  `partly`, `move_away` or `unsure`; `currentFit` takes `current`, `dated`, `moved_on`
+  or `unsure`. `likes`, `dislikes` and `desiredChanges` take up to 10,000 characters.
+  Each field uses last-write-wins. Responses contain the reference ID, field name
+  and whether it changed, never the note value.
+
+Brand voice submission refuses `REFERENCES_PENDING` while any reference on that
+client is pending. It names a pending ID only when the submitter uploaded it.
+List, signed read (`reference.sign_read`) and remove are described below. There is no fingerprint dependency on #2739. Storage activation remains the
+operator's #2045 step; these commands do not provision a bucket or scanner.
+
+### Reference lists and removal
+
+`reference.list { clientId }` returns `{ ok: true, clientId, references }` under
+`questionnaire:read` at that client. Each reference has its identifier, filename,
+type, byte count, digest, status, notes, uploader and timestamps. The uploader sees
+its pending uploads and references awaiting removal; teammates see ready files. An outside login sees only its
+own uploads. `record.get` includes `referenceCount` for the same readable files,
+or zero when the caller does not hold questionnaire read authority.
+
+`reference.sign_read { referenceId }` returns `{ ok: true, referenceId, url,
+method: "GET", expiresAt }` for a ready, scanned reference. The link is an
+attachment download valid for 60 seconds and scoped to that stored object.
+Pending files return `REFERENCE_NOT_READY`. Storage which cannot provide a
+signed attachment refuses the read. URLs are response-only.
+
+`reference.remove { operationId, referenceId }` returns the usual write envelope
+with detail `{ referenceId, clientId, removed: true }`. An outside login may remove its own
+upload under `questionnaire:write`; a teammate needs `questionnaire:manage`.
+Removal waits for note saves and signing reads, then commits status `removing`
+with cleared scan evidence and a `reference.remove_prepared` audit event. That
+preparation reserves the caller's operation identity without recording final
+success. A second transaction rechecks authority, aborts any multipart upload,
+removes the stored object, then deletes the row and records the final receipt.
+A storage failure returns `STORE_REFUSED`; a database rollback or lost process
+cannot restore the reference to ready after deletion. The uploader sees the
+`removing` row and can retry removal. Lists for teammates, signing and handoff
+attachments exclude it. Upload start/parts replay and completion refuse
+`UPLOAD_NOT_OPEN`, so upload retries cannot make it ready again. A retry after
+a failed final transaction can use the same operation identity; a stored
+refusal needs a new identity. Archived clients cannot have references removed.
+
+A delegated agent can list ready files and notes only while the client allows its trusted
+server-bound provider. The reader holds that permission until its transaction ends;
+withdrawal waits for an in-flight read, and a later read or replay is refused.
+A missing provider binding fails closed pending #2954. A request cannot choose
+its own provider. Agent downloads remain refused pending the policy in #3006.
+These operations do not enable production storage or scanning.
+
+## Media storage read-back
+
+The operator command `media.store_read_back` records the configured bucket's
+location and lifecycle under `settings:manage`. Read-back can run while
+uploads stay off. See [Media storage read-back](MEDIA-STORE.md).
+
 ### Operator questionnaire handoff
 
 `questionnaire.handoff { clientId, form? }` is an operator-only read under
@@ -5342,14 +5445,14 @@ answers fall below readiness, and `VOICE_ANSWERS_CHANGED` when the release or
 answers differ from the latest snapshot. Foreign and out-of-scope clients
 are indistinguishable from missing clients.
 
-Once the References reader is connected, the answer is `{ ok: true, handoff:
+The answer is `{ ok: true, handoff:
 { clientId, form, submission, references } }`. `submission` carries its id,
 version, author, submission time and answers. The typed reference manifest
 carries ready files, their notes and digests, and a short-lived attachment
-download per file. The reader is not connected yet (#2736): a valid submitted
-questionnaire currently refuses `REFERENCE_READ_UNAVAILABLE` 501 and returns
-no snapshot or manifest. It never substitutes an empty manifest. The source
-fingerprint is deferred with #2739.
+download per file. Each file must belong to the requested client. A failed
+reference read or signature withholds the whole handoff; an empty manifest
+means that the client has no ready references. Submission fields are explicit,
+without internal copy metadata. The source fingerprint is deferred with #2739.
 
 The existing CLI sends this same read:
 

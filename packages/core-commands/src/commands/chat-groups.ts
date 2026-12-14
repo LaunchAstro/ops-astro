@@ -167,6 +167,7 @@ export async function sendGroupMessage(
   conversationId: string,
   body: unknown,
   mentions?: unknown,
+  parentId?: unknown,
 ): Promise<HandlerOutcome> {
   if (!isInternalReader(context.session.roleKey)) return refused(refuseNotFound());
   const words = commentBodyOf(body);
@@ -177,7 +178,16 @@ export async function sendGroupMessage(
   if ('refusal' in own) return own.refusal;
   const lost = await standsNow(tx, context, null);
   if (lost !== undefined) return refused(lost);
-  return await writeMessage(tx, context, own.types, conversationId, 'group', words, named);
+  return await writeMessage(
+    tx,
+    context,
+    own.types,
+    conversationId,
+    'group',
+    words,
+    named,
+    parentId,
+  );
 }
 
 export async function renameGroupConversation(

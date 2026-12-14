@@ -29,6 +29,9 @@
 // asks and reports. No authority check lives only here, and none lives only in
 // the transport above it.
 
+import { keepReferenceReceipt, replayReferenceUpload } from './reference-replay.ts';
+import { replayReferenceRemoval } from './reference-remove.ts';
+import { preparedReferenceRemoval, preparedRemovalMatches } from './reference-removal-intent.ts';
 import { createHash } from 'node:crypto';
 import {
   advisoryLock,
@@ -181,7 +184,32 @@ export async function enter(
   // pickup retried after a lost response replays the lease it already holds.
   const seen = await lookupAttempt(tx, caller.actorId, request.operationId);
   if (seen !== undefined) return await replay(tx, caller, request, digest, seen, entry);
-  return await entry.attempt(request, digest);
+  return (
+    (await reusedRemovalIdentity(tx, caller, request, digest)) ??
+    (await entry.attempt(request, digest))
+  );
+}
+
+/**
+ * A prepared reference removal holds its identity before any final receipt: another request
+ * under that identity is refused as reused, and the same one goes on to settle it.
+ */
+async function reusedRemovalIdentity(
+  tx: TenantQuery,
+  caller: Caller,
+  request: IdentifiedRequest,
+  digest: string,
+): Promise<CommandResult | undefined> {
+  const matches = await preparedRemovalMatches(tx, caller.actorId, request.operationId, digest);
+  if (matches !== false) return undefined;
+  return await settle(
+    tx,
+    caller,
+    request,
+    digest,
+    refuseCommand('OPERATION_ID_REUSED', ['reference.remove'], REUSED_FIXES),
+    'registered',
+  );
 }
 
 /**
@@ -200,9 +228,10 @@ export async function runCommand(
   presented?: VerifiedSubject,
   /** The agent credential the call stands on, judged again then too (`credential-envelope.ts`). */
   credentialLapsed?: StillStanding,
+  preparingReferenceRemoval = false,
 ): Promise<CommandResult> {
   const declaration = declarationOf(request.command);
-  const standing: Standing = { presented, credentialLapsed };
+  const standing: Standing = { presented, credentialLapsed, preparingReferenceRemoval };
   // What the replay's door asked and released, asked again after its audit wait.
   let replayAsked: ScopeRequest | undefined;
   let replayStored: CommandHandle | undefined;
@@ -241,6 +270,7 @@ export type StillStanding = (tx: TenantQuery) => Promise<CommandRefusal | undefi
 
 /** What the caller stands on, asked again after the command's last wait. */
 interface Standing {
+  readonly preparingReferenceRemoval: boolean;
   readonly presented: VerifiedSubject | undefined;
   readonly credentialLapsed: StillStanding | undefined;
 }
@@ -285,7 +315,13 @@ export async function executeCommand(
   request: CommandRequest | UncheckedRequest,
 ): Promise<CommandResult> {
   const result = await retryOnce(
-    async () => await callOnce(database, businessId, presented, entryPoint, request),
+    async () => {
+      if (request.command === 'reference.remove') {
+        const prepared = await callOnce(database, businessId, presented, entryPoint, request, true);
+        if (isCommandRefusal(prepared) || prepared.detail['removing'] !== true) return prepared;
+      }
+      return await callOnce(database, businessId, presented, entryPoint, request);
+    },
     // Only when the fault is actually being handed to the caller. A review
     // found the earlier order leaving a `failed` event beside the `applied`
     // one every time a retry won, which reads as two attempts.
@@ -333,9 +369,19 @@ async function callOnce(
   presented: VerifiedSubject,
   entryPoint: EntryPoint,
   request: UncheckedRequest,
+  preparingReferenceRemoval = false,
 ): Promise<CommandResult> {
   const outcome = await withSession(database, businessId, presented, async (tx, session) => {
-    const run = async () => await runCommand(tx, session, entryPoint, request, presented);
+    const run = async () =>
+      await runCommand(
+        tx,
+        session,
+        entryPoint,
+        request,
+        presented,
+        undefined,
+        preparingReferenceRemoval,
+      );
     return request.command === 'client.import'
       ? await clientImportTransaction(tx, request, run)
       : await run();
@@ -573,9 +619,18 @@ async function withheldNow(
   // S0-5 (#2691): asked where `work()` asks it, after authority, so a shut
   // gate withholds a stored success as it refuses a fresh attempt. The
   // register keeps the success: the gate open again, it answers as stored.
-  const shut = await firstClientGate(tx, declaration.name);
+  const shut = await firstClientGate(tx, declaration.name, request);
   if (shut !== undefined) return { released: refused(shut) };
   const { asked } = prepared;
+  if (declaration.name === 'reference.remove') {
+    return await replayReferenceRemoval(tx, session, stored);
+  }
+  if (
+    declaration.name === 'reference.upload_start' ||
+    declaration.name === 'reference.upload_parts'
+  ) {
+    return { released: await replayReferenceUpload(tx, session, stored, declaration.name), asked };
+  }
   if (declaration.name === 'credential.issue') {
     return { released: await replayIssue(tx, session, stored), asked };
   }
@@ -613,7 +668,12 @@ async function attempt(
   await tx.query('savepoint command_attempt');
   try {
     const worked = await attemptWork(tx, session, entryPoint, request, declaration, standing);
-    const answer = await answerOf(tx, session, request, digest, declaration, worked.outcome);
+    const answer =
+      standing.preparingReferenceRemoval &&
+      request.command === 'reference.remove' &&
+      !isRefused(worked.outcome)
+        ? await preparedReferenceRemoval(tx, session, request.operationId, digest, worked.outcome)
+        : await answerOf(tx, session, request, digest, declaration, worked.outcome);
     // The handler and the audit chain can wait on locks after the door let the
     // call in, and the caller's standing can end in that wait: the session
     // signed out, the access ended (C58), which a person's own write holds no
@@ -737,8 +797,8 @@ async function answerOf(
   const { auditSubjectId } = outcome;
   const kept: KeptHandle =
     auditSubjectId === undefined
-      ? withoutSecret(handle)
-      : { ...withoutSecret(handle), auditSubjectId };
+      ? withoutSecret(keepReferenceReceipt(request.command, handle))
+      : { ...withoutSecret(keepReferenceReceipt(request.command, handle)), auditSubjectId };
   await register(tx, session, request, digest, kept, outcome.recordId);
   if (!declaration.audited) return handle;
   await writeAppliedEvents(
@@ -813,7 +873,7 @@ async function work(
   const notContact = await refuseNotThisClientsContact(tx, declaration.name, request);
   if (notContact !== undefined) return { outcome: refused(notContact) };
   // S0-5: after authority, before the handler touches anything.
-  const shut = await firstClientGate(tx, declaration.name);
+  const shut = await firstClientGate(tx, declaration.name, prepared.request);
   if (shut !== undefined) return { outcome: refused(shut) };
   // The commit's own judgement, for a write that must ask it before it acts outside the database.
   const standsNowEarly = async (): Promise<CommandRefusal | undefined> =>
@@ -831,6 +891,7 @@ async function work(
             ),
           }
         : {}),
+      ...(standing.preparingReferenceRemoval ? { preparingReferenceRemoval: true as const } : {}),
     },
     prepared.request,
   );

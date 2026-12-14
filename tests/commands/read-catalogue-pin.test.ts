@@ -1,9 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// Exact identifiers, outsider refusals and operand refusals for every declared read.
-// PINNED_SHAPE also covers spine, subject and authority modes. Refusal order is proved
-// by identifier-timing and identifier-negatives. This suite uses no database and must
-// not be listed in tests/db/named-suites.json.
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
 import { READ_CATALOGUE, type ReadName } from '../../packages/core-commands/src/reads/catalogue.ts';
@@ -11,7 +6,6 @@ import { PINNED_OUTSIDER_NOT_FOUND, PINNED_SHAPE } from './read-catalogue-shape.
 const rows = Object.entries(READ_CATALOGUE) as [ReadName, (typeof READ_CATALOGUE)[ReadName]][];
 const READ_IDENTIFIERS = Object.fromEntries(rows.map(([name, row]) => [name, row.identifiers]));
 const OUTSIDER_NOT_FOUND = rows.filter(([, row]) => row.outsiderNotFound).map(([name]) => name);
-
 const PINNED_IDENTIFIERS = {
   'access.read': [],
   'agent.mine': [],
@@ -20,6 +14,7 @@ const PINNED_IDENTIFIERS = {
   'chat.channels': [],
   'chat.conversations': [],
   'chat.messages': ['conversationId'],
+  'client.ai_permission': ['clientId'],
   'client.board': [],
   'client.list': [],
   'client_login.get': ['clientId'],
@@ -31,6 +26,7 @@ const PINNED_IDENTIFIERS = {
   'conversation.list': [],
   'conversation.models': ['conversationId'],
   'conversation.read': ['conversationId'],
+  'credential.list': [],
   'definition.attribution': [],
   'docs.page': ['pageId'],
   'docs.tree': [],
@@ -55,6 +51,8 @@ const PINNED_IDENTIFIERS = {
   'questionnaire.get': ['clientId'],
   'questionnaire.handoff': ['clientId'],
   'record.get': ['recordId'],
+  'reference.list': ['clientId'],
+  'reference.sign_read': ['referenceId'],
   'review.list': [],
   'review.picture': ['pictureId'],
   'review.read': ['reviewId'],
@@ -143,7 +141,6 @@ const LEDGER_ZONE = {
 /** The one refusal every body gets for an operand none of them carries. */
 const unsent = (name: string, fix: string) =>
   BODIES.map(() => ({ code: 'FIELD_VALUE_INVALID', names: [name], fixes: [fix] }));
-
 /** For each read, the refusal each body gets, in `BODIES` order; `null` is no refusal. */
 const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'map.view': BODIES.map(([label]) => (label === 'recordId string' ? null : MAP_ID)),
@@ -201,6 +198,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   })),
   'session.capabilities': BODIES.map(() => null),
   'conversation.read': BODIES.map(() => null),
+  'credential.list': BODIES.map(() => null),
   'conversation.list': BODIES.map(() => null),
   // AW-04: an absent conversation is the empty drawer; the id is checked after the door.
   'conversation.allowance': BODIES.map(() => null),
@@ -221,10 +219,13 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'access.read': BODIES.map(() => null),
   'operations.read': BODIES.map(() => null),
   'privacy.draft_breach_notices': BODIES.map(() => INCIDENT_ID),
+  'client.ai_permission': unsent('clientId', 'Name your client by its identifier.'),
   'client.board': BODIES.map(() => null),
   'client.list': BODIES.map(() => null),
   // #2642, #2715: a client's id, which none of these bodies carries as one.
   'record.get': unsent('recordId', 'Send recordId as a client’s id from client.list.'),
+  'reference.list': unsent('clientId', 'Send the client identifier.'),
+  'reference.sign_read': unsent('referenceId', 'Send the reference identifier.'),
   'questionnaire.handoff': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'questionnaire.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),
   'client_login.get': unsent('clientId', 'Send clientId as a client’s id from client.list.'),

@@ -58,6 +58,7 @@ import {
 } from './restricted-calls-callers.ts';
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
 import { CLIENT_RECORD_SEEDS, SUBMISSION_SEEDS } from './restricted-calls-client-records.ts';
+import { CLIENT_REFERENCE_SEEDS } from './restricted-calls-client-references.ts';
 import { EXTERNAL_ID_SEEDS } from './restricted-calls-external-ids.ts';
 import { describeLiveCorrectionLows } from '../site/live-correction-lows.ts';
 import { describeLiveCorrectionLowsRoundTwo } from '../site/live-correction-lows-2.ts';
@@ -275,6 +276,11 @@ const UNREACHED: Readonly<Record<string, string>> = {
        from public.actors p join agent a on a.business_id = p.business_id
       where p.kind = 'person'
       order by p.id limit 1 returning 1`,
+  // No journey declares a provider; use the credential's own agent and issuer.
+  'public.agent_model_bindings': `insert into public.agent_model_bindings
+       (business_id, agent_actor_id, provider, operator_person_id)
+     select business_id, agent_actor_id, 'claude', issued_by_person_id
+       from public.agent_credentials where business_id = $1 order by id limit 1 returning 1`,
   // C32: no journey makes a client, so one is written here.
   'public.clients': `insert into public.clients (business_id, id, name, created_by_actor_id)
      select business_id, gen_random_uuid(), 'restricted calls seed', id
@@ -294,6 +300,7 @@ const UNREACHED: Readonly<Record<string, string>> = {
        from public.onboardings o where o.business_id = $1 order by o.id limit 1 returning 1`,
   // A brand voice submission on that client.
   ...SUBMISSION_SEEDS,
+  ...CLIENT_REFERENCE_SEEDS,
   // C60: no journey records a client's written request, so one is written here.
   'public.client_model_requests': `insert into public.client_model_requests
        (business_id, id, client_id, requested_by, requested_on, request_link, providers, outcome,
@@ -719,6 +726,10 @@ const UNREACHED: Readonly<Record<string, string>> = {
        from public.people where business_id = $1 order by id limit 1 returning 1`,
   // 20261006074341: nothing in the journey opens a team conversation (C71-D); the member
   // row names a record and a person of the business.
+  'public.chat_reactions': `insert into public.chat_reactions (business_id, message_id, person_id, emoji)
+     select r.business_id, r.id, p.id, '👍' from public.records r
+       join public.people p on p.business_id = r.business_id
+      where r.business_id = $1 order by r.id, p.id limit 1 returning 1`,
   'public.team_conversation_members': `insert into public.team_conversation_members
        (business_id, conversation_id, person_id)
      select r.business_id, r.id, p.id

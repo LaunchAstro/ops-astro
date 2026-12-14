@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Reaction desired state is idempotent and person-owned, with tenant, staff, membership, join-window and lock-wait authority boundaries."
+}

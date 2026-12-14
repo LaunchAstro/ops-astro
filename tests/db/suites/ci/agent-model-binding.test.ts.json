@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The operator alone binds, changes and revokes an active same-business agent provider; binding and operator audit commit together or roll back together, and refusals print no secrets."
+}

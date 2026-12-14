@@ -138,8 +138,10 @@ function presigned(call: Call, shape: Message, method: 'PUT' | 'GET'): Message {
   const query: Record<string, string> =
     method === 'PUT'
       ? { partNumber: String(shape['partNumber']), uploadId: shape['uploadId'] as string }
-      : {};
-  const at = new Date(call.now());
+      : shape['disposition'] === 'attachment'
+        ? { 'response-content-disposition': 'attachment' }
+        : {};
+  const at = new Date(Math.floor(call.now() / 1000) * 1000);
   const url = signTransfer(
     {
       endpoint: call.origin,

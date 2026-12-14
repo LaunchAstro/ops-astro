@@ -44,6 +44,7 @@ export async function readConversationMentions(
   tx: TenantQuery,
   conversationId: string,
   personIds: readonly string[],
+  parentId: string | null = null,
 ): Promise<readonly Mentioned[]> {
   const people = await tx.query<{
     readonly id: string;
@@ -57,9 +58,9 @@ export async function readConversationMentions(
               as member,
             exists (select 1 from public.records r
                      where r.business_id = p.business_id and r.id = $3
-                       and ${inConversation('p.id')}) as inside
+                       and ${inConversation('p.id', `(case when $4::uuid is null then 'infinity'::timestamptz else (select root.ts_1 from public.records root where root.business_id = p.business_id and root.id = $4 and root.uuid_4 = r.id and root.uuid_3 is null and root.deleted_at is null) end)`)}) as inside
        from public.people p where p.business_id = $1 and p.id = any($2::uuid[])`,
-    [tx.businessId, personIds, conversationId],
+    [tx.businessId, personIds, conversationId, parentId],
   );
   const asked = new Map(personIds.map((sent) => [sent.toLowerCase(), sent] as const));
   return [...asked].map(([canonical, sent]) => {

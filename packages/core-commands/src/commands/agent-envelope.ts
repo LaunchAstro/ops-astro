@@ -56,6 +56,7 @@
 // delegating person's identity on the agent's audit rows.
 
 import { admitQuota, resolveAgentLogin } from '../../../core-records/src/index.ts';
+import { lockAccess } from '../../../core-records/src/authority/access.ts';
 import type {
   BusinessId,
   Database,
@@ -140,20 +141,15 @@ export async function executeAgentOperation(
   request: AgentRequest,
   operation: AgentOperation | undefined,
 ): Promise<CommandResult> {
-  // One bounded retry, `retryOnce` in `envelope.ts`, which the person entry
-  // takes too, on its shared predicate (`isRetryableViolation`). A
-  // same-operationId retry in flight behind its original waits at `enter`'s
-  // door and replays (#932); a lost `operations_identity_key`, the backstop,
-  // is retried here, and the second attempt reads the committed row and
-  // replays it rather than answering a fault.
-  // The predicate is not identity-only: it also admits
-  // `AffectedSetChanged` and a lost unique-value claim, under the same single
-  // retry. A second retryable failure of any kind propagates. There is no
-  // `onFinalFailure` here: an agent attempt that raised is answered by the
-  // fault alone.
+  // The person envelope's bounded retry also covers operation identity,
+  // affected-set and unique-value races. A second failure propagates;
+  // replay still reauthorises the same operationId before releasing content.
   const result = await retryOnce(
     async () =>
       await database.withBusiness(businessId, async (tx) => {
+        // Provider changes take access exclusively before identity and binding locks.
+        // Match that order before resolving or holding the delegated identity.
+        if (request.command === 'questionnaire.get') await lockAccess(tx, 'shared');
         const session = await resolveAgentLogin(tx, presented);
         // No actor, so no audit event can be attributed. `resolveAgentLogin`
         // has already written the authentication attempt, which is the record

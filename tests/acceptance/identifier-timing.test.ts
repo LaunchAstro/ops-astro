@@ -40,6 +40,7 @@ import { foreignInvitation } from './foreign-invitation.ts';
 import { foreignLaunch } from './foreign-launch.ts';
 import { serverUrl, type AgentIdentity, type Caller } from './world.ts';
 import { seedForeignAsset, UPLOAD } from './media-bodies.ts';
+import { seedForeignReference, REFERENCE_UPLOAD } from './reference-bodies.ts';
 import { createIdentWorld, type IdentWorld, type RawAnswer } from './ident-audit-cases.ts';
 
 type Body = Readonly<Record<string, unknown>>;
@@ -678,12 +679,34 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
       clientId,
       templateKey: 'standard',
     }));
+    const reference = await seedForeignReference(db, w.h.world.bravo, f.clientId, f.admin);
+    byAda('reference.upload_start', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      ...REFERENCE_UPLOAD,
+    }));
+    byAda('reference.list', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('reference.sign_read', 'referenceId', reference, (referenceId) => ({ referenceId }));
+    byAda('reference.remove', 'referenceId', reference, (referenceId) => ({ referenceId }));
+    byAda('reference.upload_parts', 'referenceId', reference, (referenceId) => ({ referenceId }));
+    byAda('reference.upload_complete', 'referenceId', reference, (referenceId) => ({
+      referenceId,
+    }));
+    byAda('reference.annotate', 'referenceId', reference, (referenceId) => ({
+      referenceId,
+      field: 'likes',
+      value: 'A probe',
+    }));
     // #2715: bravo's client named in an alpha brand voice answer and read.
     byAda('questionnaire.answer', 'clientId', f.clientId, (clientId) => ({
       clientId,
       version: 'voice-2026-10-22-v5',
       questionCode: 'q_9b3091711feb',
       value: { main: 'A timed answer', followup: '', note: '' },
+    }));
+    byAda('client.ai_permission', 'clientId', f.clientId, (clientId) => ({ clientId }));
+    byAda('client.set_ai_permission', 'clientId', f.clientId, (clientId) => ({
+      clientId,
+      enabled: false,
     }));
     byAda('questionnaire.get', 'clientId', f.clientId, (clientId) => ({ clientId }));
     byAda('questionnaire.handoff', 'clientId', f.clientId, (clientId) => ({ clientId }));
@@ -824,6 +847,22 @@ describe.skipIf(serverUrl === undefined)('identifier timing (I04)', () => {
     for (const [op, extra] of inGroup) {
       byAda(op, 'conversationId', bravoGroup, (conversationId) => ({ conversationId, ...extra }));
     }
+    const foreignMessage = await w.person(
+      w.foreign.admin,
+      'chat.send_group',
+      {
+        conversationId: bravoGroup,
+        body: NOBODY,
+      },
+      'bravo',
+    );
+    const messageId = (foreignMessage.body['detail'] as Body | undefined)?.['commentId'];
+    if (typeof messageId !== 'string') throw new Error('bravo wrote no timing message');
+    byAda('chat.react', 'messageId', messageId, (id) => ({
+      messageId: id,
+      emoji: '👍',
+      present: true,
+    }));
     out.push({
       op: 'task.pickup',
       operand: 'reservationId',

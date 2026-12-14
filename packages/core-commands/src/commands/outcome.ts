@@ -205,10 +205,7 @@ export function refused(
   return attempted === undefined ? { refusal } : { refusal, attempted };
 }
 
-/**
- * A refusal whose writes are kept. See `Refused.retains`; the only caller is
- * `task.handback` on the two paths where the runtime retained a report.
- */
+/** A refusal whose writes are kept. See `Refused.retains`. */
 export function refusedRetaining(
   refusal: CommandRefusal,
   attempted?: Readonly<Record<string, unknown>>,
