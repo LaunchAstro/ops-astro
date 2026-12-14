@@ -10,7 +10,7 @@
 // running. `SERVED_HOST` names the one host this environment answers on; a
 // request naming any other, in its Host header or its own URL, a forwarding
 // header notwithstanding, is refused 421 before anything is read. So once the alias has moved, the deployment it moved
-// from serves nothing.
+// from serves nothing. The beta site's host (#3284, `served-hosts.ts`) is answered too, with no recovery pass.
 //
 // **Recovery has one owner here: the function.** The worker holds no database,
 // so the function runs the reconciliation pass (`passDeployment`: sweep,
@@ -87,13 +87,12 @@ import {
 } from './recovery-entry.ts';
 import { HELD_ELSEWHERE } from './held-elsewhere.ts';
 import { hostedAuth } from './hosted-auth.ts';
+import { servedHosts } from './served-hosts.ts';
 import { adminConnections, composeApi, withLive } from './server.ts';
 
 type Settings = Readonly<Record<string, string | undefined>>;
 
 const ROOT = join(import.meta.dirname, '..', '..');
-/** A bare host name: no scheme, path, port or trailing dot. */
-const HOST = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*$/u;
 
 /**
  * The function's request handler, built from its settings. A problem throws,
@@ -108,8 +107,7 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
     if (value === undefined || value === '') throw new Error(`${name} is not set.`);
     return value;
   };
-  const servedHost = required('SERVED_HOST').toLowerCase();
-  if (!HOST.test(servedHost)) throw new Error('SERVED_HOST is not a bare host name.');
+  const served = servedHosts(settings);
   const databaseUrl = required('DATABASE_URL');
   const lookupUrl = settings['DATABASE_LOOKUP_URL'] || databaseUrl;
   const issuer = required('GOTRUE_URL');
@@ -141,11 +139,11 @@ export function createFunctionHandler(settings: Settings): (request: Request) =>
   const pass = recoveryPass(settings, databaseUrl, lookup, keys);
 
   return async (request) => {
-    const hosts = [request.headers.get('host') ?? '', new URL(request.url).host];
-    if (hosts.some((host) => host.toLowerCase() !== servedHost)) {
+    const as = served(request);
+    if (as === 'refused') {
       return new Response(null, { status: 421, headers: { 'cache-control': 'private, no-store' } });
     }
-    await pass();
+    if (as === 'own') await pass();
     return await answered(app, request, alerts);
   };
 }
