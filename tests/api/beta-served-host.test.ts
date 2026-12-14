@@ -51,7 +51,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('#3284 the function entry also answers the beta host', () => {
+describe('the function entry also answers the beta host', () => {
   answersBothHosts();
   refusedWithoutSetting();
   refusedAtStart();

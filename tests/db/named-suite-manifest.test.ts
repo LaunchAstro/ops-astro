@@ -68,6 +68,8 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
     'pure: a stubbed fetch and a typed stand-in world, counter 0',
   'tests/api/function-agent-quota.test.ts':
     'pure: the function handler with no database, counter 0',
+  'tests/api/beta-served-host.test.ts':
+    'pure: the function handler against an unreachable database URL, counter 0',
   'tests/api/no-sign-in-renews-until-the-server-holds-its-renewal-key.test.ts':
     'pure: the function handler with no database, counter 0',
   'tests/custody/c31-secret-set-not-task-content.test.ts':
