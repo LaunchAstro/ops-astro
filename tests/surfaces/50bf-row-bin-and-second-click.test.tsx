@@ -190,6 +190,41 @@ describe('50bf the row bin asks first, then sends task.delete', () => {
   });
 });
 
+/** The words of whatever holds the focus. */
+const focused = (): string | null | undefined => document.activeElement?.textContent;
+
+/** Tab or Shift+Tab pressed on whatever holds the focus. */
+const tab = async (shiftKey = false): Promise<void> => {
+  // eslint-disable-next-line require-await -- act's async form flushes the key's effects
+  await act(async () => {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Tab', shiftKey, bubbles: true, cancelable: true }),
+    );
+  });
+};
+
+// S3282-1: the dialog says aria-modal, so it is modal.
+describe('50bf the row bin dialog is modal', () => {
+  it('keeps Tab and Shift+Tab on its buttons, makes the page inert, and gives focus back on close', async () => {
+    const { board } = await screen({ sent: [] });
+    const bin = board.host.querySelector<HTMLElement>(BIN(ONE));
+    bin?.focus();
+    await board.click(BIN(ONE));
+    expect(focused()).toBe('Cancel');
+    await tab();
+    expect(focused()).toBe('Delete task');
+    await tab();
+    expect(focused()).toBe('Cancel');
+    await tab(true);
+    expect(focused()).toBe('Delete task');
+    // The board (and anything else on the page) cannot be reached behind it.
+    expect(board.host.closest('[inert]')).not.toBeNull();
+    await press(`${DIALOG} [data-confirm-keep]`);
+    expect(board.host.closest('[inert]')).toBeNull();
+    expect(document.activeElement).toBe(bin);
+  });
+});
+
 describe('50bf the row bin keeps the existing task.delete rules', () => {
   it('a refusal is said in the server words and the dialog stays open', async () => {
     const world: World = { sent: [], refuse: true };

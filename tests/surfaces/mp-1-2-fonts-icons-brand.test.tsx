@@ -145,8 +145,10 @@ it('MP-1-2 each font ships with its licence file', async () => {
   );
 });
 
-// Every reference glyph has a replacement, plus the timer, menu, rich text, task and task menu (50bf) controls.
-const ADDED = ['stop', 'more', 'list', 'list-ordered', 'quote', 'task', 'copy', 'archive', 'trash'];
+// Every reference glyph has a replacement, plus the timer, menu, rich text and task
+// controls, and the task menu and task page ones (50bf).
+const CONTROLS = ['stop', 'more', 'list', 'list-ordered', 'quote', 'task'];
+const ADDED = [...CONTROLS, 'copy', 'archive', 'trash', 'task-page'];
 it('MP-1-2 icons from an open-licence set drawn to match', () => {
   const mockup = json<{ glyphs: readonly string[] }>(
     `${root}tests/surfaces/fixtures/mp-1-2-mockup-glyphs.json`,

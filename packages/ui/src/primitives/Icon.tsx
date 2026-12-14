@@ -40,6 +40,7 @@ import {
   Code,
   Coins,
   Copy,
+  createLucideIcon,
   Download,
   Eye,
   Ellipsis,
@@ -97,6 +98,19 @@ import {
   Zap,
 } from 'lucide-react';
 import type { ReactElement } from 'react';
+
+/**
+ * The full task page (50bf, Nathan's pick 14 Dec 2026: a window with ticks).
+ * Drawn on the licensed set's own grid and stroke through its renderer; the
+ * check-list stays the quick side-panel task and the briefcase all tasks.
+ */
+const TaskPage = createLucideIcon('task-page', [
+  ['rect', { x: '3', y: '3', width: '18', height: '18', rx: '2', key: 'frame' }],
+  ['path', { d: 'M3 8h18', key: 'bar' }],
+  ['path', { d: 'm7.5 13 1.3 1.3 2.4-2.4', key: 'tick' }],
+  ['path', { d: 'M13.5 13H17', key: 'line' }],
+  ['path', { d: 'M7.5 17.5h9.5', key: 'rule' }],
+]);
 
 const GLYPHS = {
   'angle-double-left': ChevronsLeft,
@@ -170,6 +184,7 @@ const GLYPHS = {
   stats: ChartNoAxesColumnIncreasing,
   target: Target,
   task: SquareCheckBig,
+  'task-page': TaskPage,
   'thumbs-up': ThumbsUp,
   'thumbs-up-trust': HandHeart,
   trash: Trash2,

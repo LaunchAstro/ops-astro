@@ -26,7 +26,8 @@ export interface DockPanel {
   readonly door: string;
   /** The door's glyph: its destination's own (DK-09); the in-app arrow when none is named. */
   readonly icon?: GlyphName | undefined;
-  /** The door's own words where they differ from the panel's (the Task panel's, 50bf). */
+  /** The door's own glyph and words where they differ from the panel's (the Task panel's, 50bf). */
+  readonly doorIcon?: GlyphName | undefined;
   readonly doorLabel?: string | undefined;
   readonly canBack: boolean;
   readonly canForward: boolean;
@@ -150,7 +151,7 @@ function DockPanelHead(props: {
             dock.onDoor(panel.door);
           }}
         >
-          <Icon name={panel.icon ?? 'arrow-small-right'} />
+          <Icon name={panel.doorIcon ?? panel.icon ?? 'arrow-small-right'} />
         </a>
         <span className="dpanel__div" aria-hidden="true" />
         <HistoryButton act="back" able={panel.canBack} onPress={dock.onBack} />
