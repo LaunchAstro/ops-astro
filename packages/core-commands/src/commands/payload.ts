@@ -4,6 +4,10 @@
 // one operation id are compared on, and the digest that compares them.
 
 import { timingSafeEqual } from 'node:crypto';
+import {
+  historicalSecretDigestMatches,
+  isHistoricalSecretDigest,
+} from '../../../core-records/src/authority/historical-secret-digest.ts';
 import { canonicalPayload, payloadDigest } from '../../../core-digest/src/index.ts';
 import type { CredentialKeysDecision } from '../../../core-records/src/index.ts';
 import { COMMAND_EFFECTS, classOf, type CommandName } from '../../../core-wire/src/index.ts';
@@ -160,6 +164,19 @@ export function storedDigestMatches(
   keys: CredentialKeysDecision,
   stored: string,
 ): boolean {
+  if (isHistoricalSecretDigest(stored)) {
+    if (request.command !== 'secret.set' || !keys.ok) return false;
+    const matches = (candidate: string) =>
+      historicalSecretDigestMatches(owner, candidate, stored, keys.keys);
+    if (matches(payloadDigest(comparablePayload(request)))) return true;
+    const value = sealedValue(request);
+    return (
+      value !== undefined &&
+      keys.keys.valueMacMatches(owner.businessId, owner.actorId, value, (valueMac) =>
+        matches(withValue(request, { valueMac })),
+      )
+    );
+  }
   const value = sealedValue(request);
   if (value === undefined) return false;
   const held =
