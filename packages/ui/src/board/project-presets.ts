@@ -82,7 +82,7 @@ export function projectPresets(
   if (viewer === null) return chips;
   const own = rows.find((row) => row.assignee?.id === viewer)?.assignee?.name;
   return [
-    { id: 'all', label: 'All tasks', icon: 'list-check', facetIds: [] },
+    { id: 'all', label: 'All tasks', icon: 'briefcase', facetIds: [] },
     {
       id: `who-${viewer}`,
       label: own ?? 'Mine',
