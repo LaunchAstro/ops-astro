@@ -6,9 +6,13 @@
 // spread into `handlers.ts`'s table, which is at its line cap.
 
 import { manageClientTag } from './client-tag-handlers.ts';
+import { startReference, completeReference, referenceParts } from './reference-upload.ts';
+import { removeClientReference } from './reference-remove.ts';
+import { annotateClientReference } from './reference-annotate.ts';
 import type { Handler } from './handler-types.ts';
 import { setClientArchived } from './client-archive.ts';
 import { setClientPrivacy } from './client-privacy-write.ts';
+import { setClientAiPermission } from './client-ai-permission-write.ts';
 import { bindClientSite } from './site-bind-write.ts';
 import { updateRecord } from './record-update.ts';
 import { recordSetMainContact } from './contact-handlers.ts';
@@ -24,8 +28,14 @@ import { importClient } from './client-import.ts';
 export const CLIENT_HANDLERS: {
   readonly [
     K in
+      | 'reference.upload_start'
+      | 'reference.upload_parts'
+      | 'reference.upload_complete'
+      | 'reference.annotate'
+      | 'reference.remove'
       | 'client.set_privacy'
       | 'client.import'
+      | 'client.set_ai_permission'
       | 'client.bind_site'
       | 'client_tag.rename'
       | 'client_tag.delete'
@@ -46,7 +56,13 @@ export const CLIENT_HANDLERS: {
   ]: Handler<K>;
 } = {
   'client.import': importClient,
+  'reference.upload_start': startReference,
+  'reference.upload_parts': referenceParts,
+  'reference.upload_complete': completeReference,
+  'reference.remove': removeClientReference,
+  'reference.annotate': annotateClientReference,
   'client.set_privacy': setClientPrivacy,
+  'client.set_ai_permission': setClientAiPermission,
   'client.bind_site': bindClientSite,
   'client.archive': setClientArchived,
   'client_tag.rename': manageClientTag,

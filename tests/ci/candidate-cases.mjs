@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -334,3 +335,111 @@ test('receipt refuses an annotated tag before running scans or writing a receipt
     assert.match(result.stderr, /annotated tag publication is not supported/u);
     assert.equal(existsSync(output), false);
   }));
+
+function checkPythonPicture(candidate, data, allowed) {
+  fixture(({ dir, repo, git }) => {
+    mkdirSync(join(repo, candidate, '..'), { recursive: true });
+    writeFileSync(join(repo, candidate), data);
+    git('add', '.');
+    const result = spawnSync('python3', [join(source, 'scripts/gate/sweep.py'), '--staged'], {
+      env: { ...process.env, HUB_GATE_REPO: repo },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, allowed ? 0 : 1, result.stdout + result.stderr);
+    git(
+      '-c',
+      'core.hooksPath=/dev/null',
+      '-c',
+      'commit.gpgsign=false',
+      ...author,
+      'commit',
+      '-qm',
+      'chore: disposable picture fixture',
+    );
+    const terms = join(dir, 'terms.txt');
+    writeFileSync(terms, 'synthetic private organisation\n');
+    const literal = spawnSync(
+      'python3',
+      [join(source, 'scripts/gate/sweep.py'), '--literal', 'HEAD'],
+      {
+        env: {
+          ...process.env,
+          HUB_GATE_REPO: repo,
+          HUB_GATE_TERMS: terms,
+          HUB_GATE_LITERAL_HISTORY_RECEIPT: '',
+        },
+        encoding: 'utf8',
+      },
+    );
+    assert.equal(literal.status, allowed ? 0 : 1, literal.stdout + literal.stderr);
+  });
+}
+
+// Public demo pictures are reviewed bytes, never a blanket image or filename exception.
+test('only the three approved website pictures pass both content guards at their exact paths', () => {
+  const styles = ['bold-energetic', 'earthy-natural', 'premium-refined'];
+  for (const style of styles) {
+    const path = `packages/ui/assets/website-styles/${style}.jpg`;
+    const bytes = readFileSync(join(source, path));
+    const changed = Buffer.concat([bytes, Buffer.from('changed')]);
+    for (const [candidate, data, allowed] of [
+      [path, bytes, true],
+      [path, changed, false],
+      [path, Buffer.from('ordinary text'), false],
+      [`other/${style}.jpg`, bytes, false],
+      [`${path}.copy`, bytes, false],
+      ['packages/ui/assets/website-styles/clean-minimal.jpg', bytes, false],
+      ['packages/ui/assets/website-styles/warm-friendly.jpg', bytes, false],
+    ]) {
+      assert.equal(
+        scanPublicFiles([{ path: candidate, bytes: data }]).length === 0,
+        allowed,
+        candidate,
+      );
+      checkPythonPicture(candidate, data, allowed);
+    }
+  }
+});
+
+test('exported scanner self-test needs no application picture files', () => {
+  fixture(({ repo }) => {
+    mkdirSync(join(repo, 'scripts'), { recursive: true });
+    cpSync(join(source, 'scripts/gate'), join(repo, 'scripts/gate'), { recursive: true });
+    mkdirSync(join(repo, 'tests/gate'), { recursive: true });
+    for (const file of ['canary.txt', 'shape-canary.txt']) {
+      cpSync(join(source, 'tests/gate', file), join(repo, 'tests/gate', file));
+    }
+    const result = spawnSync('python3', [join(repo, 'scripts/gate/sweep.py'), '--self-test'], {
+      env: { ...process.env, HUB_GATE_REPO: repo },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  });
+});
+
+test('binary policy refuses missing, malformed, duplicate and non-exact approvals', () => {
+  fixture(({ repo }) => {
+    mkdirSync(join(repo, 'scripts'), { recursive: true });
+    cpSync(join(source, 'scripts/gate'), join(repo, 'scripts/gate'), { recursive: true });
+    const policy = join(repo, 'scripts/gate/binary-allowlist.txt');
+    const digest = 'a'.repeat(64);
+    for (const content of [
+      '*.jpg',
+      `${digest} assets/*.jpg`,
+      `${digest} ../picture.jpg`,
+      `${digest} /picture.jpg`,
+      `${digest} assets/./picture.jpg`,
+      `${digest} assets/picture.jpg\n${digest} assets/picture.jpg`,
+      `invalid assets/picture.jpg`,
+      null,
+    ]) {
+      if (content === null) rmSync(policy);
+      else writeFileSync(policy, content);
+      const result = spawnSync('python3', [join(repo, 'scripts/gate/sweep.py'), '--staged'], {
+        env: { ...process.env, HUB_GATE_REPO: repo },
+        encoding: 'utf8',
+      });
+      assert.equal(result.status, 3, result.stdout + result.stderr);
+    }
+  });
+});

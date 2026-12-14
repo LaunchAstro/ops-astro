@@ -22,7 +22,13 @@ import { carryDrafts, forgetBusiness } from './business-keys.ts';
 
 export { isRecord, jsonSlot, tabStorage } from './storage-slot.ts';
 export type { JsonSlot, StorageLike } from './storage-slot.ts';
-export { dockKey, layoutKey, settingsCacheKey, voiceDraftKey } from './business-keys.ts';
+export {
+  dockKey,
+  layoutKey,
+  referenceDraftKey,
+  settingsCacheKey,
+  voiceDraftKey,
+} from './business-keys.ts';
 
 export interface Session {
   /** `alpha` or `bravo`. It becomes the path prefix, never a body field. */

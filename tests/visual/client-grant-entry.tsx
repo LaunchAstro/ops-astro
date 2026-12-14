@@ -10,6 +10,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../packages/ui/src/index.ts';
+import '../../apps/web/src/screens/brand-voice/references/references.css';
 import '../../apps/web/src/styles/6-slice.css';
 import { Root } from '../../apps/web/src/root.tsx';
 import { SessionStore, tabStorage } from '../../apps/web/src/session/token.ts';

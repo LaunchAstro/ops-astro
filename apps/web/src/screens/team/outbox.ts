@@ -54,6 +54,7 @@ const isEntry = (value: unknown): value is Entry =>
   typeof value['to'] === 'string' &&
   typeof value['body'] === 'string' &&
   STATES.has(value['state']) &&
+  (value['parentId'] === undefined || typeof value['parentId'] === 'string') &&
   (value['mentions'] === undefined ||
     (Array.isArray(value['mentions']) &&
       value['mentions'].every((id) => typeof id === 'string'))) &&
@@ -200,6 +201,7 @@ function sendThrough(outbox: ChatOutbox, run: Run, entry: Entry): void {
             teammateId: entry.to,
             body: entry.body,
             ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
+            ...(entry.parentId === undefined ? {} : { parentId: entry.parentId }),
           },
           options,
         )
@@ -209,6 +211,7 @@ function sendThrough(outbox: ChatOutbox, run: Run, entry: Entry): void {
             conversationId: entry.to,
             body: entry.body,
             ...(entry.mentions === undefined ? {} : { mentions: entry.mentions }),
+            ...(entry.parentId === undefined ? {} : { parentId: entry.parentId }),
           },
           options,
         );
@@ -261,13 +264,20 @@ export function useChatOutbox(
   const [outbox, unsent] = useOutbox(grantKey, storage);
   return {
     unsent,
-    onSend: (kind: Entry['kind'], to: string, body: string, mentions: readonly string[]) => {
+    onSend: (
+      kind: Entry['kind'],
+      to: string,
+      body: string,
+      mentions: readonly string[],
+      parentId?: string,
+    ) => {
       sendThrough(outbox, run, {
         id: client.newOperationId(),
         kind,
         to,
         body,
         mentions,
+        ...(parentId === undefined ? {} : { parentId }),
         state: 'sending',
       });
     },

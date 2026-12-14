@@ -95,5 +95,14 @@ export function revocationBodies(): Readonly<Record<string, Readonly<Record<stri
     'run.end': { leaseId: randomUUID(), fence: 1, endCode: 'TOOL_REFUSED' },
     // The launched agent's take, named by its launch and never by a record.
     'task.take_launch': { launchId: randomUUID() },
+    // An independent agent's run verdict (#2532), well formed on a lease of no one's.
+    'review.record_run_review': {
+      leaseId: randomUUID(),
+      fence: 1,
+      revisionId: randomUUID(),
+      digest: 'sha256:0',
+      verdict: 'approve',
+      review: 'from outside',
+    },
   };
 }

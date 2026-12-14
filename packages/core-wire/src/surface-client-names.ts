@@ -13,10 +13,19 @@ import type { ClientLoginCommandName } from './surface-client-login.ts';
 import type { QuestionnaireCommandName } from './surface-questionnaire.ts';
 
 export type ClientCommandName =
+  | 'reference.upload_start'
+  | 'reference.upload_parts'
+  | 'reference.upload_complete'
+  | 'reference.annotate'
+  | 'reference.remove'
+  | 'reference.list'
+  | 'reference.sign_read'
   | QuestionnaireCommandName
   | ClientLoginCommandName
   | 'client.import'
   | 'client.set_privacy'
+  | 'client.set_ai_permission'
+  | 'client.ai_permission'
   | 'client.bind_site'
   | 'client.archive'
   | 'client.unarchive'

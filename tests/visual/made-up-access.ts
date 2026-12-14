@@ -6,6 +6,7 @@
 // test side only.
 
 import type {
+  CredentialListResult,
   InvitationListResult,
   AccessGrant,
   AccessReadResult,
@@ -136,8 +137,24 @@ export const INVITATIONS: InvitationListResult = {
   ],
 };
 
-/** Settings ▸ Access's two reads: who may do what, and the invitations. */
+/** One live task-only agent credential Mia made, listed for revoking (#1837). */
+export const CREDENTIALS: CredentialListResult = {
+  ok: true,
+  credentials: [
+    {
+      credentialId: 'cr-mia-1',
+      purpose: 'Morning triage',
+      scope: [{ collection: 'task', action: 'read' }],
+      issuedAt: '2026-09-28T02:00:00.000Z',
+      expiresAt: '2026-10-28T02:00:00.000Z',
+      person: MIA,
+    },
+  ],
+};
+
+/** Settings ▸ Access's reads: who may do what, the invitations, the agent credentials. */
 export const ACCESS_READS: {
   readonly 'access.read': AccessReadResult;
   readonly 'invitation.list': InvitationListResult;
-} = { 'access.read': ACCESS, 'invitation.list': INVITATIONS };
+  readonly 'credential.list': CredentialListResult;
+} = { 'access.read': ACCESS, 'invitation.list': INVITATIONS, 'credential.list': CREDENTIALS };

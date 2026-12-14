@@ -12,6 +12,14 @@
 
 import { ROUTES, type Namespace, type RouteId } from './routes.ts';
 
+/** The pages offered to a client login, restricted to its session's client. */
+export const CLIENT_PAGES = [
+  'portal:brand-voice',
+  'portal:brand-voice-references',
+  'portal:website',
+  'portal:brand-voice-roadmap',
+] as const satisfies readonly RouteId[];
+
 export interface Page {
   readonly namespace: Namespace;
   /** `<namespace>:<section>/<page>`: bare ids repeat across namespaces. */
@@ -144,6 +152,7 @@ portal | Home
   ~brand-voice | Brand voice | @portal:brand-voice | 2720
   ~brand-voice-roadmap | Scaling Roadmap | @portal:brand-voice-roadmap | 2731
   ~website | Your website | @portal:website | 2734
+  ~brand-voice-references | References | @portal:brand-voice-references | 2737
 portal | Reports
   weekly-report | Weekly report | reports/weekly/ | MP-11-3
   monthly-report | Monthly report | reports/monthly/ | MP-11-3

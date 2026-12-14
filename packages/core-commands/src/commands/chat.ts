@@ -45,6 +45,7 @@ import {
   moveReadMarker,
   noMembership,
   raiseMentions,
+  readableThreadRoot,
   readConversationMentions,
   readPositionOf,
   readConversationTypes,
@@ -75,6 +76,7 @@ export async function sendDirect(
   teammateId: string,
   body: unknown,
   mentions?: unknown,
+  parentId?: unknown,
 ): Promise<HandlerOutcome> {
   const { session } = context;
   if (!isInternalReader(session.roleKey)) return refused(refuseNotFound());
@@ -95,7 +97,7 @@ export async function sendDirect(
   );
   const lost = await standsNow(tx, context, teammateId.toLowerCase());
   if (lost !== undefined) return refused(lost);
-  return await writeMessage(tx, context, types, conversationId, 'direct', words, named);
+  return await writeMessage(tx, context, types, conversationId, 'direct', words, named, parentId);
 }
 
 /**
@@ -112,15 +114,24 @@ export async function writeMessage(
   audience: 'direct' | 'group',
   words: string,
   named: readonly string[],
+  parentId?: unknown,
 ): Promise<HandlerOutcome> {
+  if (!(await parentAllowed(tx, context, conversationId, parentId)))
+    return refused(refuseNotFound());
   const authorActorId = context.session.actorId;
-  const mentioned = await readConversationMentions(tx, conversationId, named);
+  const mentioned = await readConversationMentions(
+    tx,
+    conversationId,
+    named,
+    typeof parentId === 'string' ? parentId : null,
+  );
   const unreadable = mentioned.filter((person) => !person.readable);
   if (unreadable.length > 0) {
     return await unreadableMentions(tx, authorActorId, named, unreadable);
   }
   const commentId = await writeComment(tx, types.commentTypeId, {
     taskId: null,
+    parentId: typeof parentId === 'string' ? parentId : null,
     conversationId,
     authorActorId,
     commentType: 'note',
@@ -128,17 +139,38 @@ export async function writeMessage(
     body: words,
     source: context.entryPoint,
   });
-  // The item is about the conversation (its members alone are shown it), raised as the message
-  // is posted, under the lock, so a member who reads the message is shown its mention too.
-  const posted = await tx.query<{ readonly at: string }>(
-    'select ts_1::text as at from public.records where business_id = $1 and id = $2',
-    [tx.businessId, commentId],
+  await mentionMessage(
+    tx,
+    { taskId: conversationId, commentId, authorActorId, audience },
+    mentioned,
   );
-  const postedAt = posted[0]?.at;
-  const about = { taskId: conversationId, commentId, authorActorId, audience, postedAt };
-  await raiseMentions(tx, about, mentioned);
   await moveReadMarker(tx, conversationId, context.session.personId, 'now');
   return applied(conversationId, null, { conversationId, commentId });
+}
+
+async function mentionMessage(
+  tx: TenantQuery,
+  about: Omit<Parameters<typeof raiseMentions>[1], 'postedAt'>,
+  named: Parameters<typeof raiseMentions>[2],
+): Promise<void> {
+  const posted = await tx.query<{ readonly at: string }>(
+    'select ts_1::text as at from public.records where business_id = $1 and id = $2',
+    [tx.businessId, about.commentId],
+  );
+  await raiseMentions(tx, { ...about, postedAt: posted[0]?.at }, named);
+}
+
+async function parentAllowed(
+  tx: TenantQuery,
+  context: CommandContext,
+  conversationId: string,
+  parentId: unknown,
+): Promise<boolean> {
+  if (parentId === null || parentId === undefined) return true;
+  return (
+    context.session.credentialScope === undefined &&
+    (await readableThreadRoot(tx, conversationId, context.session.personId, parentId))
+  );
 }
 
 /** The conversation types, or the refusal a business without them is owed. */

@@ -19,6 +19,7 @@ export interface Message {
   author: string;
   at: string;
   body: string;
+  reactions?: { emoji: string; count: number; mine: boolean }[];
 }
 
 export const said = (id: string, authorId: string, at: string): Message => ({

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Real delegated questionnaire reads serialise client permission and agent provider revocation on separate PostgreSQL connections."
+}

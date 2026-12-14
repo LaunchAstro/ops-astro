@@ -408,6 +408,13 @@ vi.mock('../../packages/core-commands/src/commands/onboarding.ts', async (origin
   startOnboarding: recorder('startOnboarding'),
   recordStepResult: recorder('recordStepResult'),
 }));
+vi.mock(
+  '../../packages/core-commands/src/commands/client-ai-permission-write.ts',
+  async (original) => ({
+    ...(await original<object>()),
+    setClientAiPermission: recorder('setClientAiPermission'),
+  }),
+);
 vi.mock('../../packages/core-commands/src/commands/client-privacy-write.ts', async (original) => ({
   ...(await original<object>()),
   setClientPrivacy: recorder('setClientPrivacy'),
@@ -440,6 +447,20 @@ vi.mock('../../packages/core-commands/src/commands/service-handlers.ts', async (
 vi.mock('../../packages/core-commands/src/commands/record-external-id.ts', async (original) => ({
   ...(await original<object>()),
   setRecordExternalId: recorder('setRecordExternalId'),
+}));
+vi.mock('../../packages/core-commands/src/commands/reference-remove.ts', async (original) => ({
+  ...(await original<object>()),
+  removeClientReference: recorder('removeClientReference'),
+}));
+vi.mock('../../packages/core-commands/src/commands/reference-upload.ts', async (original) => ({
+  ...(await original<object>()),
+  startReference: recorder('startReference'),
+  referenceParts: recorder('referenceParts'),
+  completeReference: recorder('completeReference'),
+}));
+vi.mock('../../packages/core-commands/src/commands/reference-annotate.ts', async (original) => ({
+  ...(await original<object>()),
+  annotateClientReference: recorder('annotateClientReference'),
 }));
 vi.mock('../../packages/core-commands/src/commands/questionnaire-answer.ts', async (original) => ({
   ...(await original<object>()),
@@ -540,6 +561,10 @@ vi.mock('../../packages/core-commands/src/commands/media-commands.ts', async (or
   completeUpload: recorder('completeUpload'),
   abandonUpload: recorder('abandonUpload'),
 }));
+vi.mock('../../packages/core-commands/src/commands/review-run-verdict.ts', async (original) => ({
+  ...(await original<object>()),
+  refusePersonRunReview: recorder('refusePersonRunReview'),
+}));
 vi.mock('../../packages/core-commands/src/commands/media-store-readback.ts', () => ({
   storeReadBack: recorder('storeReadBack'),
 }));
@@ -567,6 +592,10 @@ vi.mock('../../packages/core-commands/src/commands/chat.ts', async (original) =>
   ...(await original<object>()),
   sendDirect: recorder('sendDirect'),
   markOwnRead: recorder('markOwnRead'),
+}));
+vi.mock('../../packages/core-commands/src/commands/chat-reactions.ts', async (original) => ({
+  ...(await original<object>()),
+  reactToMessage: recorder('reactToMessage'),
 }));
 vi.mock('../../packages/core-commands/src/commands/chat-groups.ts', async (original) => ({
   ...(await original<object>()),
@@ -640,9 +669,15 @@ const PINNED_RUNTIME_SHAPED = {
   'review.capture_land': 'leaseId',
   'review.carry_pins': 'leaseId',
   'review.make_change_task': 'leaseId',
+  'review.record_run_review': 'leaseId',
 };
 
 const PINNED_UNTARGETED_IDENTIFIERS = {
+  'reference.upload_start': ['clientId'],
+  'reference.upload_parts': ['referenceId'],
+  'reference.upload_complete': ['referenceId'],
+  'reference.annotate': ['referenceId'],
+  'reference.remove': ['referenceId'],
   'activation.change': ['activationId', 'versionId'],
   'definition.release': ['definitionId'],
   'activation.adopt': ['activationId', 'versionId'],
@@ -665,6 +700,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'record.create': ['clientRecordId'],
   'onboarding.start': ['clientId'],
   'onboarding.step_result': ['recordId'],
+  'client.set_ai_permission': ['clientId'],
   'client.set_privacy': ['clientId'],
   'client.bind_site': ['clientId'],
   'client.archive': ['clientId'],
@@ -720,6 +756,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'review.pin_comment': ['revisionId'],
   'review.propose_change': ['commentId'],
   'review.record_astra_review': ['reviewId'],
+  'review.record_run_review': ['leaseId', 'revisionId'],
   'map.chart': [],
   'media.store_read_back': [],
   'media.upload_abandon': ['assetId'],
@@ -744,11 +781,12 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'invitation.resend': ['invitationId'],
   'invitation.revoke': ['invitationId'],
   'notifications.set_channel': [],
-  'chat.send_direct': ['teammateId'],
+  'chat.send_direct': ['teammateId', 'parentId'],
   'chat.mark_read': ['conversationId'],
+  'chat.react': ['messageId'],
   'chat.join': ['conversationId'],
   'chat.start_group': [],
-  'chat.send_group': ['conversationId'],
+  'chat.send_group': ['conversationId', 'parentId'],
   'chat.rename_group': ['conversationId'],
   'chat.change_members': ['conversationId'],
   'chat.leave': ['conversationId'],
@@ -822,16 +860,19 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'chat.leave',
   'chat.mark_read',
   'chat.messages',
+  'chat.react',
   'chat.rename_group',
   'chat.send_direct',
   'chat.send_group',
   'chat.start_group',
+  'client.ai_permission',
   'client.archive',
   'client.bind_site',
   'client.board',
   'client.create',
   'client.import',
   'client.list',
+  'client.set_ai_permission',
   'client.set_privacy',
   'client.unarchive',
   'client_login.get',
@@ -857,6 +898,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'conversation.start',
   'conversation.unarchive',
   'credential.issue',
+  'credential.list',
   'credential.revoke',
   'definition.attribution',
   'definition.release',
@@ -933,6 +975,13 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'record.set_main_contact',
   'record.unlink',
   'record.update',
+  'reference.annotate',
+  'reference.list',
+  'reference.remove',
+  'reference.sign_read',
+  'reference.upload_complete',
+  'reference.upload_parts',
+  'reference.upload_start',
   'review.capture',
   'review.capture_claim',
   'review.capture_land',
@@ -947,6 +996,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'review.propose_change',
   'review.read',
   'review.record_astra_review',
+  'review.record_run_review',
   'run.child_handback',
   'run.delegate_child',
   'run.end',
@@ -1029,6 +1079,7 @@ const PINNED_AGENT_SURFACE = [
   'record.set_main_contact',
   'record.unlink',
   'record.update',
+  'reference.list',
   'review.capture',
   'review.capture_claim',
   'review.capture_land',
@@ -1037,6 +1088,7 @@ const PINNED_AGENT_SURFACE = [
   'review.open',
   'review.pin_comment',
   'review.propose_change',
+  'review.record_run_review',
   'run.child_handback',
   'run.delegate_child',
   'run.end',
@@ -1070,6 +1122,25 @@ const PINNED_BEFORE_PICKUP = ['task.pickup', 'task.queue', 'task.take_launch'];
 
 /** One request per write, each operand a distinct value so a dropped or swapped one shows. */
 const REQUESTS: readonly CommandRequest[] = [
+  { command: 'reference.remove', operationId: 'op', referenceId: 'ref' },
+  {
+    command: 'reference.upload_start',
+    operationId: 'op',
+    clientId: 'c',
+    originalName: 'reference.pdf',
+    type: 'application/pdf',
+    byteCount: 12,
+    digest: 'sha256:' + '0'.repeat(64),
+  },
+  { command: 'reference.upload_parts', operationId: 'op', referenceId: 'ref' },
+  { command: 'reference.upload_complete', operationId: 'op', referenceId: 'ref' },
+  {
+    command: 'reference.annotate',
+    operationId: 'op',
+    referenceId: 'ref',
+    field: 'likes',
+    value: 'The tone',
+  },
   { command: 'task.create', operationId: 'op', fields: { title: 'f-create' } },
   { command: 'task.update', operationId: 'op', recordId: 'r', fields: { title: 'f-update' } },
   { command: 'task.complete', operationId: 'op', recordId: 'r' },
@@ -1274,6 +1345,12 @@ const REQUESTS: readonly CommandRequest[] = [
     referenceCount: 0,
   },
   {
+    command: 'client.set_ai_permission',
+    operationId: 'op',
+    clientId: 'client',
+    enabled: false,
+  },
+  {
     command: 'client.set_privacy',
     operationId: 'op',
     clientId: 'client',
@@ -1411,6 +1488,16 @@ const REQUESTS: readonly CommandRequest[] = [
     picture: 'AA==',
     observation: {},
   },
+  {
+    command: 'review.record_run_review',
+    operationId: 'op',
+    leaseId: 'l',
+    fence: 1,
+    revisionId: 'v',
+    digest: 'd',
+    verdict: 'approve',
+    review: 't',
+  },
   { command: 'review.decide', operationId: 'op', reviewId: 'r', digest: 'd', response: 'approve' },
   {
     command: 'review.record_astra_review',
@@ -1532,6 +1619,7 @@ const REQUESTS: readonly CommandRequest[] = [
   { command: 'inbox.seen', operationId: 'op', itemId: 'item' },
   { command: 'chat.send_direct', operationId: 'op', teammateId: 'mate', body: 'hello' },
   { command: 'chat.mark_read', operationId: 'op', conversationId: 'talk', upTo: 'then' },
+  { command: 'chat.react', operationId: 'op', messageId: 'message', emoji: '👍', present: true },
   { command: 'chat.join', operationId: 'op', conversationId: 'channel' },
   {
     command: 'chat.start_group',
@@ -1558,6 +1646,11 @@ const REQUESTS: readonly CommandRequest[] = [
 
 /** Where each request went: `[handler, ...what it was handed after tx and context]`. */
 const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
+  'reference.remove': ['removeClientReference', 'request'],
+  'reference.upload_start': ['startReference', 'request'],
+  'reference.upload_parts': ['referenceParts', 'request'],
+  'reference.upload_complete': ['completeReference', 'request'],
+  'reference.annotate': ['annotateClientReference', 'request'],
   'task.create': ['createTask', 'request'],
   'task.update': ['updateTask', 'request'],
   'task.complete': ['setState', 'completed'],
@@ -1657,6 +1750,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'record.create': ['createRecord', 'request'],
   'onboarding.start': ['startOnboarding', 'request'],
   'onboarding.step_result': ['recordStepResult', 'request'],
+  'client.set_ai_permission': ['setClientAiPermission', 'request'],
   'client.set_privacy': ['setClientPrivacy', 'request'],
   'client.bind_site': ['bindClientSite', 'request'],
   'client.archive': ['setClientArchived', 'request'],
@@ -1716,6 +1810,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'review.make_change_task': ['makeChangeTaskAsPerson', 'request'],
   'review.decide': ['decideReview', 'request'],
   'review.record_astra_review': ['recordAstraReview', 'request'],
+  'review.record_run_review': ['refusePersonRunReview', 'request'],
   'settings.set_live_correction_approver': [
     'setBusinessSetting',
     'settings.set_live_correction_approver',
@@ -1776,6 +1871,7 @@ const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'inbox.seen': ['stampOwnSeen', 'item'],
   'chat.send_direct': ['sendDirect', 'mate', 'hello'],
   'chat.mark_read': ['markOwnRead', 'talk', 'then'],
+  'chat.react': ['reactToMessage', 'message', '👍', true],
   'chat.join': ['joinChannel', 'channel'],
   'chat.start_group': ['startGroupConversation', 'crew', ['m1', 'm2'], true],
   'chat.send_group': ['sendGroupMessage', 'group', 'hi all'],

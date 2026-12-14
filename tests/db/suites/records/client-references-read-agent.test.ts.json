@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Proves delegated reference data is confined to one client and requires its held AI permission and trusted provider."
+}

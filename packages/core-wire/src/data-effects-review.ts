@@ -33,5 +33,6 @@ export const REVIEW_EFFECTS: {
   'review.list': writing([]),
   'review.picture': writing([]),
   'review.decide': writing(client('review_decisions')),
+  'review.record_run_review': writing(client('review_astra_reviews')),
   'review.record_astra_review': writing(client('review_astra_reviews')),
 };

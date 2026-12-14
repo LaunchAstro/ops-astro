@@ -9,7 +9,9 @@
 // list is read again on every `board` signal (the server signals a conversation's members there
 // when a message is written) and after each of the reader's own commands. A conversation's
 // messages are read again when its own topic, `conversation:<uuid>`, signals, and whenever the
-// list shows a newer message or a moved marker than the messages held.
+// list shows a newer message or a moved marker than the messages held. A reaction signals
+// nothing: the reactor's own conversation is read again on its answer, and each followed one
+// every 30 seconds, so other people's reactions arrive within that.
 //
 // Every conversation held is followed (the panel keeps which is open to itself), the most
 // recently active first, up to `FOLLOWED` of the tab's 32 topics; one past the cap still moves
@@ -50,6 +52,8 @@ export interface ChatModel {
   /** The first list and each of its conversations' messages have answered; unavailable is not. */
   readonly settled: boolean;
   readonly run: ChatRun;
+  /** Reads one conversation's messages again: a reaction changes them, never the list. */
+  readonly reread: (conversationId: string) => void;
 }
 
 interface Reads {
@@ -162,7 +166,11 @@ function useTopics(client: OperationsClient, reads: Reads | null, list: Listed):
         else reads.messages(id, leftIn(listRef.current, id));
       }),
     );
+    const timer = setInterval(() => {
+      for (const id of topics.split(' ')) reads.messages(id, leftIn(listRef.current, id));
+    }, 30_000);
     return () => {
+      clearInterval(timer);
       for (const stop of stops) stop();
     };
   }, [client, reads, topics]);
@@ -206,7 +214,11 @@ export function useChat(
     Array.isArray(list) ? list.find((view) => view.conversationId === id)?.joinedAt : undefined,
   );
 
-  return { list, held, settled: settledRef.current, run };
+  const reread = (conversationId: string): void => {
+    reads?.messages(conversationId, leftIn(list, conversationId));
+  };
+
+  return { list, held, settled: settledRef.current, run, reread };
 }
 
 /**

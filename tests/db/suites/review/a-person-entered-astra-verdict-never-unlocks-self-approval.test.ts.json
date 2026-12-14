@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Person-entered review notes cannot unlock a new self-approval through either the command or a direct database insert."
+}
