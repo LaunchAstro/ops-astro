@@ -56,12 +56,15 @@ const ROOTS: Readonly<Record<Namespace, string>> = {
 // `?` marks an address the mockup reserved and never designed (R2), which the
 // rail and tabs leave out too. `/dashboard/` is Portfolio Command's and the
 // separate Portfolio tab is gone (R1); its old address is kept as a utility
-// page so a remembered link still lands.
+// page so a remembered link still lands. The Hub rail reads My dashboard,
+// Agency (Portfolio, Executive), Tasks, Clients, Connections & signal, Docs,
+// Settings (#3271): Chat left the rail for the chat dock at its foot, and its
+// address stays a utility page so links into a conversation still land.
 const TABLE = `
 agency | My dashboard
   inbox | My notifications | @agency:inbox | MP-7-3
   todos | My tasks | @agency:todos | MP-7-1
-agency | Dashboard
+agency | Agency
   dashboard | Portfolio | dashboard/ | MP-14-1 | /agency/portfolio/
   ~portfolio | Portfolio | dashboard/portfolio/ | MP-14-1
   executive | Executive | dashboard/executive/ | MP-14-3 | /agency/executive/
@@ -79,8 +82,7 @@ agency | Connections & signal
 agency | Docs
   docs | Docs | @agency:docs | 2493
   ?snippets | Snippets | docs/snippets/ | MP-2-10
-agency | Chat
-  chat | Chat | @agency:chat | 2965
+  ~chat | Chat | @agency:chat | 2965
 agency | Settings
   general | General | @agency:settings | MP-2-11
   ?keys | Keys | settings/keys/ | MP-2-10
