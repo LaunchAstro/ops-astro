@@ -5,19 +5,18 @@
 // folded rail on a canonical address drew blank hit areas. Here they are keyed
 // by section, taken from the mockup's map where it names the section's page
 // and chosen from the licensed set (MP-1-2) where it names none, distinct
-// within each face. The rail draws them only once it folds (MP-2-3).
+// within each face. The rail draws them open and folded (#3271).
 
 import type { GlyphName } from '@launchastro/ui';
 
 /** Keyed `namespace:section`, as the rail's entries are. */
 export const RAIL_GLYPHS: Readonly<Record<string, GlyphName>> = {
   'agency:dashboard': 'apps',
-  'agency:inbox': 'bell',
+  'agency:inbox': 'home',
   'agency:projects': 'briefcase',
   'agency:clients': 'users',
   'agency:connections': 'plug',
   'agency:docs': 'document',
-  'agency:chat': 'comments',
   'agency:general': 'settings-sliders',
   'clients:brief': 'document',
   'clients:projects': 'briefcase',

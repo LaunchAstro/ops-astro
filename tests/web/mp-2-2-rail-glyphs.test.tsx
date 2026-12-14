@@ -5,8 +5,8 @@
 // mockup keyed its icons by legacy address only, so on every canonical address
 // the folded rail was a column of blank hit areas. Here every navigable section
 // of every face names one glyph from the licensed set (MP-1-2), distinct within
-// its face, and the rail draws it hidden beside the label until the rail folds
-// (MP-2-3): the expanded rail stays text, as the mockup's owner ruled.
+// its face, and the rail draws it beside the label, open and folded (#3271,
+// Nathan 50bf, in place of the earlier text-only open rail).
 
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -70,8 +70,8 @@ describe('MP-2-2 each rail section has its own glyph', () => {
     expect(new Set(drawn).size).toBe(drawn.length);
   });
 
-  it('keeps the expanded rail text only: the glyph is not displayed until the rail folds', () => {
+  it('displays the glyph in the open rail too (#3271)', () => {
     const block = /(?:^|\n|\})\s*\.rail__icon\s*\{([^}]*)\}/u.exec(shellCss)?.[1] ?? '';
-    expect(block).toMatch(/display:\s*none/u);
+    expect(block).not.toMatch(/display:\s*none/u);
   });
 });
