@@ -8,6 +8,7 @@ import type { ReactElement } from 'react';
 import type { OpenRouteId, ParamsOf, RouteMatch } from './routes.ts';
 import { EnrolScreen } from './screens/Enrol.tsx';
 import { legalPage } from './screens/Legal.tsx';
+import { ForgotPasswordScreen } from './screens/ForgotPassword.tsx';
 import { PasswordSetScreen } from './screens/PasswordSet.tsx';
 
 /** What an open route's screen is handed: the public reads only, never the session's client. */
@@ -32,6 +33,9 @@ const OPEN_SCREENS: {
       fetch={context.fetch}
       tab={globalThis.window}
     />
+  ),
+  'agency:forgot-password': (_, context) => (
+    <ForgotPasswordScreen apiOrigin={context.apiOrigin} fetch={context.fetch} />
   ),
   'agency:password': (_, context) => (
     <PasswordSetScreen
