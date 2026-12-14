@@ -70,7 +70,7 @@ describe('MP-2-2 each rail section has its own glyph', () => {
     expect(new Set(drawn).size).toBe(drawn.length);
   });
 
-  it('displays the glyph in the open rail too (#3271)', () => {
+  it('displays the glyph in the open rail too', () => {
     const block = /(?:^|\n|\})\s*\.rail__icon\s*\{([^}]*)\}/u.exec(shellCss)?.[1] ?? '';
     expect(block).not.toMatch(/display:\s*none/u);
   });

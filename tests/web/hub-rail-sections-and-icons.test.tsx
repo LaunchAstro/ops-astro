@@ -15,7 +15,7 @@ import { open } from './mp-2-1-support.tsx';
 
 const shellCss = readFileSync(resolve('packages/ui/src/styles/3-shell.css'), 'utf8');
 
-it('#3271 lists the sections in order, Agency in place of Dashboard and no Chat', async () => {
+it('lists the sections in order, Agency in place of Dashboard and no Chat', async () => {
   const { view } = await open('/dashboard/');
   const items = view.all('.rail .rail__group a.rail__item');
   expect(items.map((item) => item.querySelector('.rail__label')?.textContent)).toStrictEqual([
@@ -40,7 +40,7 @@ it('#3271 lists the sections in order, Agency in place of Dashboard and no Chat'
   await view.unmount();
 });
 
-it('#3271 puts Portfolio and Executive under Agency', async () => {
+it('puts Portfolio and Executive under Agency', async () => {
   const { view } = await open('/dashboard/executive/');
   expect(view.find('.rail a.rail__item[data-lit] .rail__label')?.textContent).toBe('Agency');
   expect(view.all('[data-tabs] a[href]').map((tab) => tab.textContent)).toStrictEqual([
@@ -50,7 +50,7 @@ it('#3271 puts Portfolio and Executive under Agency', async () => {
   await view.unmount();
 });
 
-it('#3271 gives each section its own icon, My dashboard a home', async () => {
+it('gives each section its own icon, My dashboard a home', async () => {
   const { view } = await open('/dashboard/');
   const glyphs = view
     .all('.rail .rail__group a.rail__item')
@@ -67,13 +67,13 @@ it('#3271 gives each section its own icon, My dashboard a home', async () => {
   await view.unmount();
 });
 
-it('#3271 shows the icons in the open rail, not only once it folds', () => {
+it('shows the icons in the open rail, not only once it folds', () => {
   const block = /(?:^|\n|\})\s*\.rail__icon\s*\{([^}]*)\}/u.exec(shellCss)?.[1] ?? '';
   expect(block).not.toMatch(/display:\s*none/u);
   expect(block).toMatch(/width:\s*16px/u);
 });
 
-it('#3271 keeps the chat address landing on the chat page, off the rail', () => {
+it('keeps the chat address landing on the chat page, off the rail', () => {
   expect(matchRoute('/chat')?.id).toBe('agency:chat');
   expect(pageAt('/chat')?.page.id).toBe('agency:utility/chat');
 });
