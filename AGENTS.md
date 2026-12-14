@@ -2,8 +2,8 @@
 
 ## Direction
 
-This project is a portable organisational system for records, knowledge,
-tasks, and agent work. People retain authority over access, expenditure, and
+This portable organisational system holds records, knowledge, tasks and
+agent work. People retain authority over access, expenditure, and
 consequential actions. Durable records must explain progress and decisions.
 Build small, verified capabilities that organisations can operate themselves.
 
@@ -19,13 +19,13 @@ Read [current decisions](docs/current-decisions.md) and the ticket before
 work. Read [model roles](docs/agents/model-roles.md) for fresh context,
 independent review, and handoffs. Run the
 [session check](docs/agents/session-check.md) before implementation. For
-built code, start at [the local slice](docs/local/README.md).
+built code, read [local slice](docs/local/README.md).
 
 ## Build and review
 
 One owner, ticket branch, and isolated worktree per ticket. Ticket review
-reads the complete committed change. When commits are held during
-local foundation preparation, review the actual files and diff against an
+reads the complete committed change. For commits held during
+local foundation preparation, review actual files and diff against an
 identified manifest, as [review checkpoints](docs/agents/review-checkpoint.md)
 requires.
 
@@ -52,5 +52,5 @@ For API schema comments, see [the checked comment baseline](docs/local/DATA.md#a
 For naming or public copy, read [Product identity](docs/product-identity.md).
 
 [CONTEXT.md](CONTEXT.md) defines terms. [ADRs](docs/adr/README.md) explain
-decisions. [Vendored skills](.claude/skills/README.md) define the skill set.
+decisions. [Vendored skills](.claude/skills/README.md) define skills.
 Write Australian English, sentence-case headings, no em dashes. Apply `unslop`.
