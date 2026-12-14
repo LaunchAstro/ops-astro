@@ -78,12 +78,18 @@ const run = promisify(execFile);
  */
 async function builderProcess(name: string): Promise<unknown> {
   const script =
-    "const m = await import('./tests/support/migrated-template.ts');" +
+    // The module comes by environment: a literal import here would read, to the
+    // import graph (container-suites-name-their-container), as this file's own.
+    'const m = await import(process.env.TEMPLATE_MODULE);' +
     'const built = await m.ensureMigratedTemplate(process.env.TEMPLATE_SERVER_URL, process.argv[1]);' +
     'console.log(JSON.stringify(built));';
   const { stdout } = await run(process.execPath, ['--input-type=module', '-e', script, name], {
     encoding: 'utf8',
-    env: { ...process.env, TEMPLATE_SERVER_URL: serverUrl },
+    env: {
+      ...process.env,
+      TEMPLATE_SERVER_URL: serverUrl,
+      TEMPLATE_MODULE: './tests/support/migrated-template.ts',
+    },
   });
   return JSON.parse(stdout) as unknown;
 }
