@@ -407,9 +407,9 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     untargetedIdentifiers: [],
   }),
 
-  // API-2: an agent credential is a person's own, so both are `credential:write`
-  // and never an agent's. A revocation of another person's credential asks
-  // `access:manage` too, under the row's lock (`credential-write.ts`).
+  // API-2: an agent credential is a person's own, never an agent's. A revocation of
+  // another's asks `access:manage`, alone at the door (`credential-door.ts`) and
+  // again under the row's lock (`credential-write.ts`).
   declare('credential.issue', 'write', {
     collection: 'credential',
     targetsExistingRecord: false,
@@ -419,6 +419,12 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     collection: 'credential',
     targetsExistingRecord: false,
     untargetedIdentifiers: ['credentialId'],
+    authority: ['credential:write', 'access:manage'],
+  }),
+  // #1837: everyone's for `access:manage`, own for `credential:write`, neither refused.
+  read('credential.list', 'credential', {
+    action: 'write',
+    authority: ['credential:write', 'access:manage'],
   }),
 
   ...RECORD_SURFACE,

@@ -109,6 +109,9 @@ export const READ_NAMES = [
   'service.list',
   // The business's client tags, the list a client's tag box offers.
   'client_tag.list',
+  // Settings ▸ Access's agent credentials (#1837): the caller's own under
+  // `credential:write`, every person's under `access:manage`, on the server.
+  'credential.list',
   // The operations view (C55), under `operations:read` on the server.
   'operations.read',
   // The breach drill's notices (C81), under `privacy:manage` on the server.

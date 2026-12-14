@@ -59,6 +59,7 @@ import { REVIEW_TARGET_LOOKUPS } from './review-lookups.ts';
 import { MEDIA_TARGET_LOOKUPS } from './media-lookups.ts';
 import { REFERENCE_TARGET_LOOKUPS, referenceScope } from './reference-lookups.ts';
 import { CLIENT_FIRST_LOOKUPS, CLIENT_TARGET_LOOKUPS } from './client-lookups.ts';
+import { revokesAsManager } from './credential-door.ts';
 import { deploymentCarrier, readTaskSpine, type CommandContext, type TaskRow } from './context.ts';
 import {
   admitsSelfWrite,
@@ -607,6 +608,7 @@ async function askCovered(
   const authorised = await checkAuthority(tx, subjectsOf(session), asked);
   if (authorised.ok) return {};
   if (await decidesAcrossTheClient(tx, session, declaration, asked)) return {};
+  if (await revokesAsManager(tx, session, declaration)) return {};
   const map = await coveringMap(tx, request, declaration);
   const onMap: ScopeRequest = { ...asked, scope: { kind: 'record', id: map ?? null } };
   const again =

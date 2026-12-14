@@ -173,6 +173,7 @@ export const COMMAND_EFFECTS: { readonly [Name in CommandName]: DataEffects } = 
   ...OPERATIONS_EFFECTS,
   'credential.issue': CREDENTIAL,
   'credential.revoke': CREDENTIAL,
+  'credential.list': READ,
   // Custody (C31): a set may store a client's credential (a clientId), so it
   // is client data and waits on the first-client gate, as a task that may
   // name no client does. A clear gives no one anything, as a share revoked.

@@ -15,3 +15,5 @@ export type * from './time-reads.ts';
 export type * from './views-client-record.ts';
 export type * from './views-website.ts';
 export type * from './views-questionnaire-handoff.ts';
+// Settings ▸ Access's agent credentials (#1837).
+export type * from './views-credentials.ts';

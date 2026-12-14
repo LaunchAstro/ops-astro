@@ -49,6 +49,9 @@ const EMPTY: readonly CommandName[] = [
   'inbox.unattended',
   // C39-T's `invitation.list` asks `access:share`, which the admin holds.
   'invitation.list',
+  // Settings > Access's agent credentials (#1837): the admin holds `credential:write`
+  // and `access:manage` business-wide, so every person's live credential is listed.
+  'credential.list',
   // The reader's own to-dos (MP-7-1): no operand.
   'task.todos',
   // The reader's own team conversations (C71-D): no operand.

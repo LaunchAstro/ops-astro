@@ -21,6 +21,7 @@ export const DECLARED_READS: string[] = [
   'conversation.list',
   'conversation.models',
   'conversation.read',
+  'credential.list',
   'definition.attribution',
   'docs.page',
   'docs.tree',

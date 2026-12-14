@@ -70,6 +70,7 @@ export const PINNED_OPERATIONS = {
   'conversation.start': 'target-free',
   'conversation.unarchive': 'identifier',
   'credential.issue': 'target-free',
+  'credential.list': 'target-free',
   'credential.revoke': 'identifier',
   'definition.attribution': 'target-free',
   'definition.release': 'identifier',

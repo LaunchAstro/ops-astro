@@ -94,6 +94,7 @@ export const READ_OPERANDS: Readonly<Partial<Record<CommandName, ReadBody>>> = {
   'time.running': NONE,
   'agent.mine': NONE,
   'access.read': NONE,
+  'credential.list': NONE,
   'invitation.list': NONE,
   'client.list': NONE,
   'client.board': NONE,

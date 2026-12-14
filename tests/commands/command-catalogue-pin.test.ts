@@ -892,6 +892,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'conversation.start',
   'conversation.unarchive',
   'credential.issue',
+  'credential.list',
   'credential.revoke',
   'definition.attribution',
   'definition.release',

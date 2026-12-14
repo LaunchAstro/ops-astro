@@ -23,11 +23,17 @@ import type {
   ChatChannelsResult,
   ChatConversationsResult,
   ChatMessagesResult,
+  CredentialListResult,
   QuestionnaireHandoffResult,
   WebsiteQuestionnaireGetResult,
 } from '../../../core-wire/src/index.ts';
 
 type NoOperands = Readonly<Record<never, never>>;
+
+/** Settings ▸ Access's agent credentials (#1837): no operand. */
+interface CredentialReadOperands {
+  readonly 'credential.list': Readonly<Record<never, never>>;
+}
 
 export interface SectionReadOperands
   extends
@@ -35,7 +41,8 @@ export interface SectionReadOperands
     DocsReadOperands,
     TimeReadOperands,
     ClientReadOperands,
-    HandoffReadOperands {
+    HandoffReadOperands,
+    CredentialReadOperands {
   /** The reader's team conversations, each with its unread (C71-D). */
   readonly 'chat.conversations': NoOperands;
   readonly 'chat.channels': NoOperands;
@@ -59,4 +66,5 @@ export type SectionReadsResult =
   | ClientTagListResult
   | ChatChannelsResult
   | ChatConversationsResult
-  | ChatMessagesResult;
+  | ChatMessagesResult
+  | CredentialListResult;

@@ -1,5 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-
 import { describe, expect, it } from 'vitest';
 import { READS } from '../../packages/core-wire/src/surface.ts';
 import { READ_CATALOGUE, type ReadName } from '../../packages/core-commands/src/reads/catalogue.ts';
@@ -27,6 +26,7 @@ const PINNED_IDENTIFIERS = {
   'conversation.list': [],
   'conversation.models': ['conversationId'],
   'conversation.read': ['conversationId'],
+  'credential.list': [],
   'definition.attribution': [],
   'docs.page': ['pageId'],
   'docs.tree': [],
@@ -141,7 +141,6 @@ const LEDGER_ZONE = {
 /** The one refusal every body gets for an operand none of them carries. */
 const unsent = (name: string, fix: string) =>
   BODIES.map(() => ({ code: 'FIELD_VALUE_INVALID', names: [name], fixes: [fix] }));
-
 /** For each read, the refusal each body gets, in `BODIES` order; `null` is no refusal. */
 const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   'map.view': BODIES.map(([label]) => (label === 'recordId string' ? null : MAP_ID)),
@@ -199,6 +198,7 @@ const PINNED_OPERANDS: Readonly<Record<string, readonly unknown[]>> = {
   })),
   'session.capabilities': BODIES.map(() => null),
   'conversation.read': BODIES.map(() => null),
+  'credential.list': BODIES.map(() => null),
   'conversation.list': BODIES.map(() => null),
   // AW-04: an absent conversation is the empty drawer; the id is checked after the door.
   'conversation.allowance': BODIES.map(() => null),
