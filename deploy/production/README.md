@@ -266,9 +266,18 @@ on the copy:
 Run the whole rehearsal twice:
 
 - once on the stock image;
-- once with production's platform grants planted before step 2:
-  `realtime.subscription` owned by `supabase_realtime_admin`, with `SELECT` to
-  `anon`, `authenticated` and `service_role`.
+- once with production's platform grants in place before step 2, read back
+  from `pg_class` (owner, row security, access list) before any migration
+  runs:
+  - `realtime.subscription`: planted, owned by `supabase_realtime_admin`,
+    with `SELECT` to `anon`, `authenticated` and `service_role`. On 14 Dec it
+    read back as `owner=supabase_realtime_admin rls=false
+acl={supabase_realtime_admin=arwdDxtm/supabase_realtime_admin,postgres=arwdDxtm/supabase_realtime_admin,dashboard_user=arwdDxtm/supabase_realtime_admin,anon=r/supabase_realtime_admin,authenticated=r/supabase_realtime_admin,service_role=r/supabase_realtime_admin}`.
+  - `vault.secrets`: as the image ships it, not changed, but it must read
+    back as on 14 Dec: `owner=supabase_admin rls=false
+acl={supabase_admin=arwdDxtm/supabase_admin,postgres=r*d*D*x*/supabase_admin,service_role=rd/supabase_admin}`.
+    If the image's grants differ, stop and match production's before the
+    rehearsal counts.
 
 Each run passes only when all of these hold:
 
