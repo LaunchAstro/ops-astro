@@ -74,6 +74,7 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   'chat.rename_group': "a team group's own name",
   'chat.change_members': "a team group's member rows",
   'chat.leave': "the caller's own member row in a team group",
+  'chat.join': "the caller's own member row in an open team channel",
   'model.call':
     'the agent prefix only (the person path refuses it), under a lease: the task already has content',
   // SL11 (batch 3b): AW-11's two, agent-only like `model.call`.

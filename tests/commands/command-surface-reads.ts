@@ -6,6 +6,7 @@ export const DECLARED_READS: string[] = [
   'agent.mine',
   'automation.history',
   'automation.registry',
+  'chat.channels',
   'chat.conversations',
   'chat.messages',
   'client.board',
