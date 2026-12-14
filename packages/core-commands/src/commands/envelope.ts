@@ -414,7 +414,7 @@ const IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]{0,62}$/u;
  * with it. It gets the all-zero digest instead, which the
  * column's shape admits and no SHA-256 of a payload will realistically be.
  */
-function failedDigest(owner: DigestOwner, request: UncheckedRequest): string {
+export function failedDigest(owner: DigestOwner, request: UncheckedRequest): string {
   try {
     return requestDigest(owner, request, delegationCredentialKeys()).digest;
   } catch {
@@ -573,7 +573,7 @@ async function withheldNow(
   // S0-5 (#2691): asked where `work()` asks it, after authority, so a shut
   // gate withholds a stored success as it refuses a fresh attempt. The
   // register keeps the success: the gate open again, it answers as stored.
-  const shut = await firstClientGate(tx, declaration.name);
+  const shut = await firstClientGate(tx, declaration.name, request);
   if (shut !== undefined) return { released: refused(shut) };
   const { asked } = prepared;
   if (declaration.name === 'credential.issue') {
@@ -813,7 +813,7 @@ async function work(
   const notContact = await refuseNotThisClientsContact(tx, declaration.name, request);
   if (notContact !== undefined) return { outcome: refused(notContact) };
   // S0-5: after authority, before the handler touches anything.
-  const shut = await firstClientGate(tx, declaration.name);
+  const shut = await firstClientGate(tx, declaration.name, prepared.request);
   if (shut !== undefined) return { outcome: refused(shut) };
   // The commit's own judgement, for a write that must ask it before it acts outside the database.
   const standsNowEarly = async (): Promise<CommandRefusal | undefined> =>

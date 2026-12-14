@@ -2671,6 +2671,13 @@ never the stored hash or a slice of it. Its calls, reach and refusals are in
 AUTHORITY.md, "Agent credentials (API-2)"; past a limit it answers
 `AGENT_QUOTA_EXCEEDED` 429.
 
+A credential write that still fails after its permitted retry records one
+`failed` audit event in a fresh transaction, attributed to its agent actor,
+while the credential remains live in that business. The original fault is
+returned even if recording also fails. Reads and export-limit refusals do not
+add failed-write events. Neither the bearer nor payload values enter this
+failure record or its warning; sealed values use the existing keyed digest.
+
 An agent login confers nothing on its own. With no `X-Agent-Delegation` header
 it may read `task.queue` and call `task.pickup` (`BEFORE_PICKUP`,
 `commands/agent-envelope.ts`, read off the surface rows whose `agent` is
@@ -4043,6 +4050,17 @@ handlesHealth, noAgentEdits }`, and never the written requests.
 `checkClientEditRun` (core-records) is the one check an edit run calls (C77,
 C78): `CLIENT_NO_AGENT_EDITS` while "no agent edits" is on, else
 `checkClientModelUse`'s answer for the run's provider.
+
+### A client's AI permission
+
+`client.ai_permission { clientId }` returns the choice and request history to
+that client's bound live login, or to a teammate whose live grants reach the
+client. Agents cannot read it. A client outside that reach, a foreign client
+and a fabricated identifier all return `NOT_FOUND` 404 without permission
+or request data. The same refusal applies to a teammate holding no grants.
+An identity outside the business is still refused at business admission with
+`AUTH_NO_MEMBERSHIP`. The read holds access authority through its response,
+so login revocation waits for an already admitted read.
 
 ### A client's site and pages (#2316)
 

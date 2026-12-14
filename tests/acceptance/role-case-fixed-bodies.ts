@@ -121,6 +121,14 @@ const IMPORT_PROBE = {
   referenceCount: 0,
 } as const;
 
+/** #2715 and #2982: reads and acts that take only a well-formed client id. */
+const CLIENT_ID_ONLY: ReadonlySet<string> = new Set([
+  'questionnaire.handoff',
+  'questionnaire.get',
+  'questionnaire.submit',
+  'client.ai_permission',
+]);
+
 /**
  * The operands the probe body (`role-case-harness.ts`) adds beyond its record
  * and revision, so a refusal it measures is authority's and not the body's.
@@ -134,9 +142,8 @@ export function probeOperands(name: CommandName): Body {
   // #2642: a well-formed client record id, so what answers is authority.
   if (name === 'record.get') return { recordId: randomUUID() };
   // #2715: a well-formed client id and, for an answer, a well-formed answer.
-  if (name === 'questionnaire.handoff') return { clientId: randomUUID() };
-  if (name === 'questionnaire.get') return { clientId: randomUUID() };
-  if (name === 'questionnaire.submit') return { clientId: randomUUID() };
+  if (name === 'client.set_ai_permission') return { clientId: randomUUID(), enabled: false };
+  if (CLIENT_ID_ONLY.has(name)) return { clientId: randomUUID() };
   if (name === 'questionnaire.upgrade')
     return { clientId: randomUUID(), toVersion: 'voice-2026-10-22-v5' };
   if (name.startsWith('client_login.')) return clientLoginOperands(name);

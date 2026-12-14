@@ -11,6 +11,7 @@ import type { TimeReadOperands, TimeReadsResult } from './time-read-operands.ts'
 import type {
   ClientLoginGetResult,
   ClientTagListResult,
+  ClientAiPermissionResult,
   ClientReadOperands,
   QuestionnaireGetResult,
   RecordGetResult,
@@ -49,6 +50,7 @@ export type SectionReadsResult =
   | QuestionnaireGetResult
   | ClientLoginGetResult
   | WebsiteQuestionnaireGetResult
+  | ClientAiPermissionResult
   | ServiceListResult
   | ClientTagListResult
   | ChatChannelsResult

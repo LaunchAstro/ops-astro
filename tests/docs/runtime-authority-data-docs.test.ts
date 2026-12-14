@@ -69,8 +69,10 @@ describe('RUNTIME.md on grants judged at the locked instant', () => {
       const source = read(`${RUNTIME_SRC}/${file}`);
       // decide also holds the settings it reads at that instant (#801).
       expect(source, file).toMatch(/const lockedAt = await lockedInstant\(tx(?:, \[[^\]]*\])?\);/u);
-      // A person's own write goes through the one lease path (CQ-8).
-      expect(source, file).toMatch(
+      // A person's own write goes through the one lease path (CQ-8). Pickup's
+      // claimant check lives beside it, in pickup-authority.ts.
+      const checks = file === 'pickup.ts' ? read(`${RUNTIME_SRC}/pickup-authority.ts`) : source;
+      expect(checks, file).toMatch(
         /(?:checkAuthorityAt|personWriteLive)\([\s\S]{0,300}?lockedAt[,)]/u,
       );
     }
@@ -85,7 +87,7 @@ describe('RUNTIME.md on grants judged at the locked instant', () => {
 
   it('says an agent pickup refused this way answers DELEGATION_WIDENS', () => {
     expect(runtime).toMatch(/agent pickup refused this way answers `DELEGATION_WIDENS`/u);
-    expect(read(`${RUNTIME_SRC}/pickup.ts`)).toMatch(
+    expect(read(`${RUNTIME_SRC}/pickup-authority.ts`)).toMatch(
       /checkAuthorityAt\([\s\S]{0,300}?refuseCommand\(\s*'DELEGATION_WIDENS'/u,
     );
   });

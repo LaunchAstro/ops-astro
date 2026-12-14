@@ -22,11 +22,12 @@ import {
 } from '../../packages/core-wire/src/index.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import { type Prepared } from '../acceptance/role-case-bodies.ts';
+import { clientAiCaller } from '../acceptance/client-ai-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { grantTo, type Member } from '../commands/fixture.ts';
 import { AGENT_ONLY } from './s0-5-agent-only.ts';
 import { changed, fingerprint, undeclared } from './s0-5-effect-diff.ts';
-import { ON_A_PATH } from './s0-5-effect-on-a-path.ts';
+import { EXACT, ON_A_PATH } from './s0-5-effect-on-a-path.ts';
 
 if (serverUrl === undefined) {
   console.warn('operations/s0-5-effect-metadata: DATABASE_URL is unset, so nothing below ran.');
@@ -134,8 +135,11 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
   if ('exception' in prepared && AGENT_ONLY.has(name)) return [];
   if ('exception' in prepared) return [`${name}: no fixture (${prepared.exception})`];
   if (name === 'task.purge') await harness.world.db.admin.execute(TRASH_PAST_WINDOW);
+  // A client's AI choice is the client's own: only its accepted login may make it.
+  const own = name === 'client.set_ai_permission' ? await clientAiCaller(harness.world) : null;
+  const body = own === null ? prepared.body : { clientId: own.clientId, enabled: false };
   const before = await fingerprint(harness.world.db.admin);
-  const answer = await harness.asPerson(name, prepared.body);
+  const answer = await harness.asPerson(name, body, 'alpha', own?.caller);
   if (answer.code !== 'ok' && answer.code !== FAILS_CLOSED[name]) {
     return [`${name}: its fixture was refused ${answer.code}`];
   }
@@ -152,25 +156,6 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
       : []),
   ];
 }
-
-/**
- * Commands whose declaration is also proved the other way: every kind they
- * declare, their fixture writes, so a kind they never write is not claimed.
- * SL12's commands (batch 3a); each writes all it declares on its one path.
- */
-const EXACT: ReadonlySet<string> = new Set([
-  'task.check',
-  'conversation.start',
-  'conversation.message',
-  'conversation.rename',
-  'conversation.set_scope',
-  'conversation.set_model',
-  'conversation.archive',
-  'conversation.unarchive',
-  'run.top_up',
-  'run.end_at_budget_stop',
-  'run.revise_state',
-]);
 
 /**
  * Write commands whose fixture changes no row, each with where its write is

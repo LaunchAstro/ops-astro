@@ -143,8 +143,12 @@ it('opens the keyboard menu with disabled Archive and confirms bin then restores
   const { view, sent } = await page();
   await view.click('[aria-label="More actions"]');
   expect(view.find('[role="menuitem"][aria-disabled="true"]')?.textContent).toContain('Archive');
+  // Nathan's mockup (50bf): Archive held with a Soon tag, Delete task… apart under a rule.
+  const items = [...document.querySelectorAll('[role="menuitem"]')].map((each) => each.textContent);
+  expect(items).toStrictEqual(['Copy link', 'Duplicate task', 'ArchiveSoon', 'Delete task…']);
+  expect(view.find('[role="menu"] hr + [data-task-action="delete"]')).not.toBeNull();
   await view.click('[data-task-action="delete"]');
-  expect(view.text()).toContain('Delete Proj-Verity-Pacing?');
+  expect(view.text()).toContain('Delete this task?It moves to the bin.');
   await view.click('[data-confirm-delete]');
   expect(view.text()).toContain('1 task moved to the bin.');
   expect((view.find('.dsplit') as HTMLElement | null)?.dataset['taskState']).toBe('binned');
@@ -245,7 +249,7 @@ it('moves keyboard focus through the menu and returns it on Escape and cancel', 
       new KeyboardEvent('keydown', { bubbles: true, key: 'End' }),
     ),
   );
-  expect(document.activeElement?.textContent).toBe('Delete…');
+  expect(document.activeElement?.textContent).toBe('Delete task…');
   await act(() =>
     document.activeElement?.dispatchEvent(
       new KeyboardEvent('keydown', { bubbles: true, key: 'Escape' }),

@@ -6,11 +6,13 @@
 // `access.read` answers (`tests/reads/effective-permissions.test.ts` pins them
 // on the real server). The API is a stub that records every call.
 
-import { expect } from 'vitest';
 import type { ReactElement } from 'react';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { pageText } from './access-screen-text.tsx';
+
+export { choose, mainText, pageText, RAW_CODE } from './access-screen-text.tsx';
 
 export const SESSION = {
   portal: null,
@@ -42,7 +44,14 @@ export const CLEO = {
   permissions: [
     { collection: 'task', action: 'read', scope: { kind: 'party', id: ACME.clientId } },
   ],
-  grants: [],
+  grants: [
+    {
+      grantId: 'g-cleo-acme',
+      collection: 'task',
+      action: 'read',
+      scope: { kind: 'party', id: ACME.clientId },
+    },
+  ],
 };
 export const AGENT = {
   agentActorId: 'a-1',
@@ -225,15 +234,50 @@ export async function open(
   return view;
 }
 
+/** A person's row on the members list, as text. */
 export const rowOf = (view: Mounted, personId: string): string =>
-  view.find(`[data-person="${personId}"]`)?.closest('tr')?.textContent ?? '';
+  view.find(`[data-access="members"] [data-person="${personId}"]`)?.closest('tr')?.textContent ??
+  '';
 
-/** Choose an option of a kit select by its label, the way a person does. */
-export async function choose(view: Mounted, field: string, label: string): Promise<void> {
-  await view.click(`[data-field="${field}"] button.sel__btn`);
-  const option = view
-    .all(`[data-field="${field}"] [role="option"]`)
-    .find((each) => each.textContent === label);
-  expect(option, `${field}: ${label}`).toBeDefined();
-  await view.click(`#${option?.id ?? ''}`);
+/** Open a person's page from the members list, the way a person does. */
+export async function openPerson(view: Mounted, personId: string): Promise<void> {
+  await view.click(`[data-access="members"] [data-person="${personId}"] button`);
+}
+
+/** Open an agent's page from the members list. */
+export async function openAgent(view: Mounted, delegationId: string): Promise<void> {
+  await view.click(`[data-access="members"] [data-agent="${delegationId}"] button`);
+}
+
+/**
+ * Open a person's page and the Remove list of the policy holding one grant,
+ * so that grant's own Remove can be pressed.
+ */
+export async function showGrant(view: Mounted, personId: string, grantId: string): Promise<void> {
+  if (view.find(`[data-person-page="${personId}"]`) === null) await openPerson(view, personId);
+  if (view.find(`[data-revoke-grant="${grantId}"]`) !== null) return;
+  for (const policy of view.all('[data-access="person"] [data-policy]')) {
+    const id = (policy as HTMLElement).dataset['policy'] ?? '';
+    // eslint-disable-next-line no-await-in-loop -- one policy's list open at a time, as a person opens them
+    await view.click(`[data-policy="${id}"] [data-policy-remove] button`);
+    if (view.find(`[data-revoke-grant="${grantId}"]`) !== null) return;
+  }
+}
+
+/** Open an agent's page unless it is open, then press its Revoke delegation. */
+export async function pressRevokeDelegation(view: Mounted, delegationId: string): Promise<void> {
+  if (view.find('[data-access="agent"]') === null) await openAgent(view, delegationId);
+  await view.click(`[data-revoke="${delegationId}"] button`);
+}
+
+/** Open a person's page unless it is open, then press End access. */
+export async function pressEnd(view: Mounted, personId: string): Promise<void> {
+  if (view.find(`[data-person-page="${personId}"]`) === null) await openPerson(view, personId);
+  await view.click(`[data-end="${personId}"] button`);
+}
+
+/** Open a person's page and give it back as text. */
+export async function pageOf(view: Mounted, personId: string): Promise<string> {
+  await openPerson(view, personId);
+  return pageText(view);
 }

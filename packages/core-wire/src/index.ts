@@ -5,7 +5,6 @@
 // speak, and the read results they answer with (`views.ts`). It imports
 // records for types only and nothing else of the product, so a browser bundle
 // can load it without the database.
-
 export type { ClientBoardRow, ClientBoardResult } from './views-client-board.ts';
 export {
   COMMAND_SURFACE,
@@ -265,6 +264,7 @@ export {
 } from './site-plan.ts';
 export type { ClientLoginGetResult, ClientLoginView } from './surface-client-login.ts';
 export type { SessionPortal, SessionPortalResult } from './views-session-portal.ts';
+export type * from './views-client-ai-permission.ts';
 // the command catalogue and its parity check (API-1)
 export * from './catalogue.ts';
 // each command's data effects and its class, read by the first-client gate (S0-5)

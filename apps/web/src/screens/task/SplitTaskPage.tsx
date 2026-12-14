@@ -73,7 +73,7 @@ function SplitBody(props: Props): ReactElement {
   return (
     <div className="dpage" data-task={task.id} data-revision={task.revision}>
       {title === null ? null : createPortal(task.title ?? task.key, title)}
-      <SplitHeader {...props} subtasks={subtasks} clientName={clientName} />
+      <SplitHeader {...props} clientName={clientName} />
       <TaskSplit
         store={props.layoutStore}
         binned={actions.binned}
@@ -92,10 +92,9 @@ function SplitBody(props: Props): ReactElement {
   );
 }
 
-type HeaderProps = Props & {
-  readonly subtasks: RefObject<HTMLDivElement | null>;
-  readonly clientName: string | undefined;
-};
+// The head's doors (50bf): New task and the briefcase to all tasks; the
+// check-mark means one task, so the page that is that task draws none.
+type HeaderProps = Props & { readonly clientName: string | undefined };
 function SplitHeader(props: HeaderProps): ReactElement {
   return (
     <header className="dpage__bar">
@@ -138,22 +137,6 @@ function SplitDoors(props: HeaderProps): ReactElement {
         <Icon name="plus" />
       </button>
       <PanelBoardDoor task={props.task} compact />
-      <button
-        className="dpanel__btn"
-        type="button"
-        data-task-subtasks-door
-        aria-label="Open the subtasks"
-        title="Open the subtasks"
-        onClick={() => {
-          props.onPerspective('team');
-          requestAnimationFrame(() => {
-            props.subtasks.current?.scrollIntoView?.({ block: 'center' });
-            props.subtasks.current?.querySelector<HTMLInputElement>('[data-step-add]')?.focus();
-          });
-        }}
-      >
-        <Icon name="list-check" />
-      </button>
       <SplitNavigation {...props} />
     </div>
   );

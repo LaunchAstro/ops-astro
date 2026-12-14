@@ -164,7 +164,7 @@ at that instant, held to `write` alone (MP-6-2, `delegatedCollections`). A
 grant that expires while the call waits on its locks does not count. An agent
 pickup refused this way answers
 `DELEGATION_WIDENS`, in `mintDelegation`'s own words, before anything is minted
-(`pickup`, `pickup.ts`; `heartbeat.ts`; `handback.ts`;
+(`claimantMayWork`, `pickup-authority.ts`; `heartbeat.ts`; `handback.ts`;
 `tests/runtime/grants-at-locked-instant.test.ts`).
 
 `decide.ts` once opened the task's envelope before acquiring its locks, a

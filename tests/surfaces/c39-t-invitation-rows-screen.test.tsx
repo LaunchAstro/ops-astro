@@ -142,7 +142,7 @@ describe('C39-T invitations on Settings ▸ Access', () => {
   it("C39-T admin invitation asks access:manage on the screen: without it an admin's invitation has no resend, revoke stays", async () => {
     const api = server([json(access([ADA, MIA]))], undefined, SHARE_ONLY, ADMIN_PENDING);
     const view = await open(api.fetch);
-    expect(view.find('[data-access="team"]'), 'the access list asks access:manage').toBeNull();
+    expect(view.find('[data-access="members"]'), 'the access list asks access:manage').toBeNull();
     expect(view.find(`${ACTS} [data-act="resend"]`)).toBeNull();
     expect(view.find(`${ACTS} [data-act-needs="access:manage"]`)?.textContent).toContain(
       'needs access:manage',
@@ -197,7 +197,7 @@ describe('C39-T invitations on Settings ▸ Access', () => {
     const view = await open(fetch);
     await view.click('[data-invitation-acts="i-pending"] [data-act="resend"] button');
     await choose(view, 'holder', MIA.name);
-    await choose(view, 'key', 'task:read');
+    await choose(view, 'key', 'Tasks: Read');
     await choose(view, 'scope', ACME.name);
     resent.resolve(json({ recordId: 'i-pending', revision: 2 }));
     await settle();
@@ -210,7 +210,7 @@ describe('C39-T invitations on Settings ▸ Access', () => {
       view.find(`[data-field="${field}"] button.sel__btn`)?.textContent ?? undefined;
     expect([chosen('holder'), chosen('key'), chosen('scope')]).toEqual([
       MIA.name,
-      'task:read',
+      'Tasks: Read',
       ACME.name,
     ]);
   });

@@ -125,6 +125,10 @@ export const taskPanelOf = (
   label: LABEL,
   ariaLabel: 'Task: the task open in the dock',
   icon: 'list-check',
+  // The door opens the task's full page under Nathan's window with ticks
+  // (50bf); the check-list is this quick panel's task, the briefcase all tasks.
+  doorIcon: 'task-page',
+  doorLabel: 'Open the full task page',
   door: task.door,
   ...walked,
   body: task.body,

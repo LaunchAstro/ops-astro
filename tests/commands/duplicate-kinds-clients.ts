@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client's own writes in `duplicate-kinds.ts`'s table (C60, #2316, #2209, #2642, #2644, #2715),
+// A client's own writes in `duplicate-kinds.ts`'s table (C60, #2316, #2209, #2642, #2644, #2715, #2748),
 // spread into `DECLARED`, which is at its line cap. None is task content.
 
 import type { Carry } from './duplicate-kinds.ts';
@@ -12,6 +12,10 @@ export const CLIENT_KINDS: Readonly<
   'client.bind_site': { carry: 'not carried', plant: "a client's site, not task content" },
   'client.archive': { carry: 'not carried', plant: 'a client set aside, not task content' },
   'client.unarchive': { carry: 'not carried', plant: 'a client brought back, not task content' },
+  'client.set_ai_permission': {
+    carry: 'not carried',
+    plant: "a client's AI permission choice, not task content",
+  },
   'client_login.invite': { carry: 'not carried', plant: "a client's invitation, not task content" },
   'client_login.resend': { carry: 'not carried', plant: "a client's invitation, not task content" },
   'client_login.revoke': { carry: 'not carried', plant: "a client's access, not task content" },
@@ -34,6 +38,13 @@ export const CLIENT_KINDS: Readonly<
     carry: 'not carried',
     plant: "a client's brand voice answers moved to a later release, not task content",
   },
+  // #3180 and #3078: a CSV import of client rows, and a client tag's name, neither task content.
+  'client.import': {
+    carry: 'not carried',
+    plant: 'clients imported from a file, not task content',
+  },
+  'client_tag.rename': { carry: 'not carried', plant: "a client tag's name, not task content" },
+  'client_tag.delete': { carry: 'not carried', plant: 'a client tag removed, not task content' },
   'questionnaire.import': {
     carry: 'not carried',
     plant: "a client's brand voice answers copied from the voice app, not task content",

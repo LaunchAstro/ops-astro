@@ -9,7 +9,15 @@ import { afterEach, expect, it } from 'vitest';
 import { AccessScreen } from '../../apps/web/src/screens/Access.tsx';
 import { raceServer, refused, stored } from '../web/write-race-support.tsx';
 import { mount, settle, type Mounted } from './mount.tsx';
-import { ACME, ADA, AGENT, MIA, access, choose } from './access-screen-world.tsx';
+import {
+  ACME,
+  ADA,
+  AGENT,
+  MIA,
+  access,
+  choose,
+  pressRevokeDelegation,
+} from './access-screen-world.tsx';
 
 let view: Mounted | undefined;
 afterEach(async () => {
@@ -32,8 +40,10 @@ it('a delegation confirmation left open across a reread that drops it sends no r
   view = await mount(<AccessScreen client={api.client} grantKey="alpha:ada:0" />);
   await settle();
   await settle();
+  await pressRevokeDelegation(view, 'd-1');
+  // The confirmation stays open on the members list, where the privacy card is.
+  await view.click('[data-act="members"] button');
   await choose(view, 'privacy-client', ACME.name);
-  await view.click('[data-revoke="d-1"] button');
   // Another tab revokes it; the privacy save here reads the list again.
   record.agents = [];
   await view.click('[data-privacy-setting="health"] button[role="switch"]');

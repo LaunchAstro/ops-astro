@@ -57,6 +57,7 @@ import {
 import type { CommandResult } from './register-store.ts';
 import { credentialNotLive, lapsedSince, readWhileLive } from './credential-not-live.ts';
 import { credentialReachRefusal } from './credential-reach-refusal.ts';
+import { ExportLimitReached, recordCredentialFailure } from './credential-failure.ts';
 import type { UncheckedRequest } from './requests.ts';
 
 /** Rows the rule below would admit that a credential still never reaches. */
@@ -186,6 +187,7 @@ async function resolvedAndRun(
           businessId,
           async (tx) => await attempt(tx, call, request, doorFull, held),
         ),
+      async (cause) => await recordCredentialFailure(database, businessId, call, request, cause),
     );
   } catch (cause) {
     if (!(cause instanceof ExportLimitReached)) {
@@ -247,9 +249,6 @@ async function attempt(
   }
   return ran;
 }
-
-/** Thrown inside the transaction so an answer over the export limit applies nothing. */
-class ExportLimitReached extends Error {}
 
 const live = async (tx: TenantQuery, call: CredentialCall): Promise<boolean> =>
   await isAgentCredentialLive(tx, call.credential, call.now);

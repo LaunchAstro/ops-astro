@@ -22,10 +22,10 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { COMMAND_SURFACE, type CommandDeclaration } from '../../packages/core-wire/src/surface.ts';
 import { createStatementLog } from '../../packages/core-records/src/tenancy/statements.ts';
+import { clientAiCall } from '../acceptance/client-ai-caller.ts';
 import { serverUrl } from '../acceptance/world.ts';
 import { createHarness, type Harness } from '../acceptance/role-case-harness.ts';
 import {
-  endLive,
   DRIVER_TYPE_LOOKUP,
   expectedShape,
   observe,
@@ -33,7 +33,7 @@ import {
   type CapturedCall,
   type Observed,
 } from './statement-capture-cases.ts';
-import { AGENT_PATH_RECIPES, AGENT_RECIPES } from './statement-capture-agent-recipes.ts';
+import { AGENT_PATH_RECIPES, AGENT_RECIPES, endLive } from './statement-capture-agent-recipes.ts';
 
 if (serverUrl === undefined) {
   console.warn('statement capture: DATABASE_URL is unset, so nothing below ran.');
@@ -50,6 +50,8 @@ async function positiveCall(
   // AW-05's answers need a run the agent picked up and the broker stopped, and
   // the agent holds one live delegation at a time: the captured pickup's ends first.
   if (declaration.name.startsWith('run.')) await endLive(harness);
+  // A client's AI choice is the client's own: only its accepted login may make it.
+  if (declaration.name === 'client.set_ai_permission') return await clientAiCall(harness.world);
   const prepared = await harness.positiveBody(declaration);
   if ('body' in prepared) return { name: declaration.name, prefix: 'person', body: prepared.body };
   const recipe = AGENT_RECIPES[declaration.name];
@@ -121,9 +123,12 @@ describe.skipIf(serverUrl === undefined)('T04/M03 over the whole exported invent
         const { answer, sent } = await observed.send(call);
         // The worker's own stop applies as the retained `RUN_ENDED` (#1623 R1).
         const ended = declaration.name === 'run.end';
+        // The handoff's References reader is a refusing placeholder until the
+        // signed reader lands (#2736, PR #3208): every handoff refuses, 501.
+        const noReader = declaration.name === 'questionnaire.handoff';
         expect({ status: answer.status, code: answer.code, shape: shapeOf(sent) }).toStrictEqual({
-          status: ended ? 409 : 200,
-          code: ended ? 'RUN_ENDED' : 'ok',
+          status: ended ? 409 : noReader ? 501 : 200,
+          code: ended ? 'RUN_ENDED' : noReader ? 'REFERENCE_READ_UNAVAILABLE' : 'ok',
           shape: expectedShape(declaration, call.prefix, 'applied'),
         });
         captured.positive.add(declaration.name);

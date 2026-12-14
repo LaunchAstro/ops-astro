@@ -9,6 +9,7 @@ export const DECLARED_READS: string[] = [
   'chat.channels',
   'chat.conversations',
   'chat.messages',
+  'client.ai_permission',
   'client.board',
   'client.list',
   'client_login.get',

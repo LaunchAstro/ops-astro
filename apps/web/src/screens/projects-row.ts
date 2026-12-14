@@ -13,7 +13,8 @@
 // refusal or an unknown outcome is said in the server's words above the board
 // (`onSettled`), so a change that did not land is never dropped in silence. A
 // plain click opens the task beside the board in the dock task panel
-// (MP-4-8), or its page where the screen has no panel.
+// (MP-4-8), or its page where the screen has no panel; a plain click on the
+// task the panel already shows goes to its full page (50bf).
 // The hover box's timer starts the reader's own clock with `time.start`
 // (MP-4-6, U19), the one clock the task page's time section also reads; the
 // row it runs on is marked, and its Stop sends `time.stop` through that clock.
@@ -52,6 +53,8 @@ export interface BoardPanelHost {
     beside?: boolean,
   ) => void;
   readonly changes: number;
+  /** The key of the task the panel shows now, or null when it shows none (50bf). */
+  readonly showing?: string | null;
 }
 /** The row open beside the board, and the door it was opened by. */
 export interface RowOpened {
@@ -195,6 +198,10 @@ function openers(options: {
       panel.host.open(row.key, 'reply', 'all');
     },
     ...(panel.opened === null ? {} : { opened: panel.opened }),
+    // The task the panel shows: a plain click on its row goes to the full page (50bf).
+    ...(panel.host.showing === undefined || panel.host.showing === null
+      ? {}
+      : { showing: panel.host.showing }),
   };
 }
 

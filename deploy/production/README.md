@@ -215,6 +215,129 @@ the maintenance page on production is refused until that deploy is recorded. A
 rollback made outside this command, in the dashboard or by hand, is not in the
 record: run `vercel promote <deployment>` after the next deploy yourself.
 
+## The pre-deploy check
+
+Every production deploy runs this check at the release ref before the owner's
+go. The deploy agent runs it by hand at deploy time. It has no script and no
+background job. Any failed step stops the deploy: report the step that failed
+and its output. Record the pass, with its evidence paths, before the owner's
+go. The check never connects to production. It uses made-up data only, and
+everything it starts is removed at the end. The commands come from the
+14 Dec 2026 deploy of `fd7ac09b9529`. Machine paths and the copy's names and
+ports live in the private production runbook.
+
+### 1. Build with the live settings
+
+The deploy is prebuilt: the release step stores the build output, and the web
+deploy uploads it. Vercel never runs this build, so a Vite setting takes effect
+only in the release build's own environment. Set it there:
+
+```sh
+pnpm install --frozen-lockfile && VITE_OPS_TASK_SPLIT=true pnpm build
+OPS_ASTRO_DEPLOYMENTS=<record folder> node scripts/ops/release.ts --out <store>/ops-astro-<version>
+```
+
+Pass:
+
+- `apps/web/dist/build.json` carries the ref's 12-character stamp, never `-dirty`.
+- `git status --porcelain` is empty.
+- The release prints `release: <version> sha256:...`.
+- The built bundle has the Tasks page on: its `TaskDetail` code reads `const split = true`.
+
+`VITE_OPS_TASK_SPLIT=true` turns on the Tasks page (#3177). A future Vite
+setting goes in the same place.
+
+### 2. Rehearse the migrations, twice
+
+Use a throwaway copy of Supabase's own Postgres image, at the version
+production runs (`public.ecr.aws/supabase/postgres:17.6.1.134` on 14 Dec).
+In that image `postgres` is not a superuser, as on production. Do these steps
+on the copy:
+
+1. Run the image's admin setup, then make the logins production has.
+2. Apply the live build's migrations as `postgres`: `git archive <live build> migrations`.
+3. Read the ledger. It must list the pending migrations, the ones that
+   `git diff --name-only --diff-filter=A <live build> <ref> -- 'migrations/*.sql'`
+   names.
+4. From the ref's built worktree, run `node scripts/db-migrate.mjs` with
+   `DATABASE_ADMIN_URL` set to the copy.
+5. Run `node scripts/db-migrate.mjs` a second time. It must apply nothing.
+
+Run the whole rehearsal twice:
+
+- once on the stock image;
+- once with production's platform grants in place before step 2, read back
+  from `pg_class` (owner, row security, access list) before any migration
+  runs:
+  - `realtime.subscription`: planted, owned by `supabase_realtime_admin`,
+    with `SELECT` to `anon`, `authenticated` and `service_role`. On 14 Dec it
+    read back as `owner=supabase_realtime_admin rls=false
+acl={supabase_realtime_admin=arwdDxtm/supabase_realtime_admin,postgres=arwdDxtm/supabase_realtime_admin,dashboard_user=arwdDxtm/supabase_realtime_admin,anon=r/supabase_realtime_admin,authenticated=r/supabase_realtime_admin,service_role=r/supabase_realtime_admin}`.
+  - `vault.secrets`: as the image ships it, not changed, but it must read
+    back as on 14 Dec: `owner=supabase_admin rls=false
+acl={supabase_admin=arwdDxtm/supabase_admin,postgres=r*d*D*x*/supabase_admin,service_role=rd/supabase_admin}`.
+    If the image's grants differ, stop and match production's before the
+    rehearsal counts.
+
+Each run passes only when all of these hold:
+
+- both `db-migrate` runs exit 0;
+- the ledger reads `0 pending, 0 not in the target`;
+- the realtime read is ok;
+- the `ops_astro_made_up` schema is absent.
+
+Record the number of migrations applied and the seconds they took.
+
+### 3. Click through a staging copy
+
+The staging project is gone, so build an isolated copy on the operator's
+machine. It serves the released artefact itself, not a fresh build. Make a
+second worktree at the ref and run `pnpm install --frozen-lockfile`. Copy
+`scripts/local/db-up.sh` and `auth-up.sh` into the git-ignored `.local/`, and
+rename their containers, volume, network and ports in the copies, so they
+cannot touch a developer's local stack. Then:
+
+```sh
+bash .local/check/db-up.sh && bash .local/check/auth-up.sh
+set -a; . ./.local/db.env; . ./.local/auth.env; set +a
+node scripts/db-migrate.mjs
+LOCAL_SEED_MADE_UP=confirm node scripts/local/db-admit.mjs
+node scripts/local/auth-seed.mjs && node scripts/local-seed.mjs && node scripts/ops/click-through-seed.mjs
+RECOVERY_BUSINESS_KEYS=alpha,bravo API_PORT=<api port> bash scripts/local/api-up.sh
+```
+
+Serve the artefact's `static/` folder with the response headers its
+`config.json` routes give. Pass `/api` through to the API. A plain static
+server misses the Content-Security-Policy and frame headers, so it cannot test
+them. In a browser, sign in as a made-up person from
+`.local/synthetic-users.json`, then check each item:
+
+| Check                       | Pass                                                                                                                                                                                                                                           |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Sign-in                     | The made-up person lands signed in.                                                                                                                                                                                                            |
+| CRM client                  | The client list opens and one client opens.                                                                                                                                                                                                    |
+| Task save on the Tasks page | Change a task's title and add a note. Both are still there after a reload.                                                                                                                                                                     |
+| Docs page                   | Make a folder and a page, edit the page, save it and reload it.                                                                                                                                                                                |
+| Page load                   | Every page loads in a few seconds. Record the times.                                                                                                                                                                                           |
+| CSP                         | The `/` response has `Content-Security-Policy` with `frame-ancestors 'none'`. It also has `X-Frame-Options: DENY`. The page's meta policy has `script-src 'self'`. The browser shows no `securitypolicyviolation` event and no console errors. |
+
+The task save hits the per-person rate cap if the pages are opened fast. Wait
+a minute and retry before counting a refusal as a failure. Then stop the API
+and the server. Remove the copy's containers with their volumes, then the
+volume and the network. Check that none of them is left.
+
+### 4. Record
+
+Record one pass for the ref, with the evidence paths:
+
+- the build log and the release line;
+- both rehearsal outputs;
+- the click-through screenshots, timings and CSP read.
+
+Only then does the owner get the go screen. After the window, repeat the
+public reads on production: `build.json`, `/api/health`, the headers and the
+meta policy.
+
 ## The M5 unit
 
 `compose.json` here is production's unit on the M5: the forwarder, the

@@ -19,7 +19,7 @@ export interface RailEntry {
   readonly exact?: boolean;
   /** "Back to Clients": a link in the small primary dress above the sections (MP-2-9). */
   readonly kind?: 'section' | 'back';
-  /** The section's own glyph, drawn only once the rail folds (MP-2-2, T-R4). */
+  /** The section's own glyph, beside the label open and alone folded (#3271). */
   readonly icon?: GlyphName | undefined;
 }
 
@@ -75,8 +75,8 @@ export function RailItem(props: {
       {...(props.collapsed ? { title: entry.label } : {})}
       onClick={props.onPress}
     >
-      {/* The section's glyph, drawn once the rail folds (MP-2-2); a section
-          with none keeps its initial. */}
+      {/* The section's glyph, open and folded (#3271); a section with none
+          keeps its initial, shown only folded. */}
       {entry.icon === undefined ? (
         <span className="rail__glyph" aria-hidden="true">
           {entry.label.slice(0, 1)}

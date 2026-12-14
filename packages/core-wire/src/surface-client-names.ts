@@ -17,6 +17,8 @@ export type ClientCommandName =
   | ClientLoginCommandName
   | 'client.import'
   | 'client.set_privacy'
+  | 'client.set_ai_permission'
+  | 'client.ai_permission'
   | 'client.bind_site'
   | 'client.archive'
   | 'client.unarchive'

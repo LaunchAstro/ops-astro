@@ -29,11 +29,18 @@ import {
 
 export { s, own, other };
 export const VERSION = '20261007174205_run_reference_scopes';
-const AGENT_COLUMNS = '20261011115838_agent_record.sql';
-/** A conversation call's message (#1531): a column on model_calls, which the snapshot reads. */
-const CALL_MESSAGE = '20261013010000_model_call_message.sql';
-/** The run outcome (#1623 R1): today's runtime reads a stopped attempt's outcome at pickup. */
-const RUN_OUTCOMES = '20261019105500_run_outcomes.sql';
+/**
+ * Later migrations today's runtime needs: the agent record's columns (it seeds
+ * these rows; its inbox raise joins an agent's owner), a conversation call's
+ * message (#1531, read by the snapshot), launch delegations (its pickup
+ * authority check) and the run outcome (#1623 R1, read at pickup).
+ */
+const LATER: ReadonlySet<string> = new Set([
+  '20261011115838_agent_record.sql',
+  '20261013010000_model_call_message.sql',
+  '20261011125541_task_launches.sql',
+  '20261019105500_run_outcomes.sql',
+]);
 export const ALL: readonly Migration[] = readMigrations('migrations');
 export const noDatabase: boolean = databaseUrlFromEnvironment() === undefined;
 export const REFERENCES = [
@@ -139,15 +146,8 @@ export function useUpgrade(): void {
     process.env['GATE_SIGNING_SECRET'] = randomUUID();
     directory = mkdtempSync(join(tmpdir(), 'reference-before-'));
     for (const file of readdirSync('migrations')) {
-      // With the agent record's columns (20261011115838): today's runtime seeds
-      // these rows, and its inbox raise joins an agent's owner.
-      if (
-        file.endsWith('.sql') &&
-        (file < `${VERSION}.sql` ||
-          file === AGENT_COLUMNS ||
-          file === CALL_MESSAGE ||
-          file === RUN_OUTCOMES)
-      ) {
+      const before = file < `${VERSION}.sql`;
+      if (file.endsWith('.sql') && (before || LATER.has(file))) {
         copyFileSync(join('migrations', file), join(directory, file));
       }
     }

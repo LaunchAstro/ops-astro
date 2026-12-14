@@ -109,8 +109,8 @@
 .rail__item {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--s-2);
+  justify-content: flex-start;
+  gap: var(--s-3);
   box-sizing: border-box;
   height: 36px;
   padding: 0 var(--s-5);
@@ -120,10 +120,14 @@
   text-transform: var(--type-body-case);
   text-decoration: none;
 }
-/* A section's own glyph (MP-2-2, T-R4): the expanded rail stays text; the
-   folded rail (MP-2-3) displays it. */
+/* A section's own glyph (MP-2-2): drawn beside its label in the open rail
+   (#3271, Nathan 50bf) and alone in the folded strip (MP-2-3). */
 .rail__icon {
-  display: none;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 16px;
+  height: 16px;
 }
 .rail__item:hover {
   background: var(--surface-2);

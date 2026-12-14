@@ -7,7 +7,6 @@ import { PERSON } from './projects-draft-app-support.tsx';
 import {
   boardDoorApp,
   panelOf,
-  modified,
   commands,
   boardA,
   KEY,
@@ -40,28 +39,23 @@ it('withheld task crumb shows no board and publishes no hidden destination', asy
   expect(app.view.find('[data-crumb="board"]')).toBeNull();
   expect(app.view.host.innerHTML).not.toContain(boardA);
 });
-it.each([
-  { board: { readable: true as const, id: boardA, title: 'Current board' }, value: boardA },
-  { board: null, value: 'none' },
-])(
-  'panel board door navigates to admitted destination $value and focuses its row',
-  async ({ board, value }) => {
-    const app = await boardDoorApp(board);
-    await panelOf(app);
-    expect(app.view.find(PANEL_DOOR)?.getAttribute('href')).toBe(
-      `/tasks/?board=${value}&target=${KEY}`,
-    );
-    expect(app.view.find('[data-act="door"]')?.getAttribute('href')).toBe(`/task/${KEY}`);
-    await app.view.click(PANEL_DOOR);
-    await tick();
-    expect(app.sent.findLast((one) => one.path === '/task/board')?.body).toEqual({
-      board: value === 'none' ? null : value,
-    });
-    expect(document.activeElement).toBe(app.view.find(`[data-row="${ID}"] a.cbd__nm`));
-    expect(app.view.find('[data-task-panel]')).not.toBeNull();
-    expect(commands(app.sent)).toEqual([]);
-  },
-);
+// 50bf (Nathan): the dock task panel's head is + then the window with ticks,
+// which opens the task's full page (the check-list is the quick panel task,
+// the briefcase all tasks); the board door is gone (the rail's Tasks).
+it('panel head holds New task then the task page glyph to the full page, and no board door', async () => {
+  const app = await boardDoorApp();
+  await panelOf(app);
+  expect(app.view.find(PANEL_DOOR)).toBeNull();
+  const acts = app.view.find('.dpanel__acts');
+  const doors = [...(acts?.querySelectorAll('[data-panel-head="new"], [data-act="door"]') ?? [])];
+  expect(doors.map((one) => one.getAttribute('aria-label'))).toStrictEqual([
+    'New task',
+    'Open the full task page',
+  ]);
+  expect(app.view.find('[data-act="door"]')?.getAttribute('href')).toBe(`/task/${KEY}`);
+  expect(app.view.find('[data-act="door"] svg')?.outerHTML).toContain('lucide-task-page');
+  expect(commands(app.sent)).toEqual([]);
+});
 it('panel withholds the board door without publishing any hidden destination', async () => {
   const app = await boardDoorApp({ readable: false });
   await panelOf(app);
@@ -69,19 +63,6 @@ it('panel withholds the board door without publishing any hidden destination', a
   expect(app.view.find('[data-task-panel]')?.textContent).not.toContain('board you cannot open');
   expect(app.view.host.innerHTML).not.toContain(boardA);
 });
-it.each(['ctrlKey', 'metaKey', 'altKey', 'shiftKey'] as const)(
-  '%s panel click leaves ordinary browser navigation and dock state intact',
-  async (modifier) => {
-    const app = await boardDoorApp();
-    await panelOf(app);
-    const before = app.sent.filter((one) => one.path === '/task/board').length;
-    await modified(app, PANEL_DOOR, modifier);
-    expect(app.view.find('.tpr__title')?.textContent).toBe('Admitted target');
-    expect(app.view.find('[data-task-panel]')).not.toBeNull();
-    expect(app.sent.filter((one) => one.path === '/task/board')).toHaveLength(before);
-    expect(commands(app.sent)).toEqual([]);
-  },
-);
 it('a current refused task read removes its old board crumb and panel door', async () => {
   const app = await boardDoorApp();
   await panelOf(app);
@@ -132,32 +113,6 @@ it('an absent target performs no extra task lookup or wider board read', async (
       .every((one) => one.body['board'] === boardA),
   ).toBe(true);
 });
-it('panel board navigation preserves its running task timer without Stop', async () => {
-  const app = await boardDoorApp();
-  app.state.running = true;
-  await app.reread();
-  await panelOf(app);
-  const panel = app.view.find('[data-task-panel]');
-  await app.view.click(PANEL_DOOR);
-  await tick();
-  expect(app.view.find('[data-task-panel]')).toBe(panel);
-  expect(commands(app.sent)).toEqual([]);
-  expect(app.view.host.querySelector('[data-task-timer-strip]')?.textContent).toContain(
-    'Admitted target',
-  );
-});
-it('panel board navigation keeps its independent unsent comment text', async () => {
-  const app = await boardDoorApp();
-  await panelOf(app);
-  const input = app.view.find('[data-task-panel] textarea');
-  expect(input).not.toBeNull();
-  await app.view.type('[data-task-panel] textarea', 'Kept independent words');
-  await app.view.click(PANEL_DOOR);
-  await tick();
-  expect(app.view.find('[data-task-panel] textarea')).toBe(input);
-  expect(input instanceof HTMLTextAreaElement ? input.value : null).toBe('Kept independent words');
-  expect(commands(app.sent)).toEqual([]);
-});
 it('board navigation preserves an existing kept draft and canonical copy address', async () => {
   const app = await boardDoorApp();
   keepDraft(app.storage, PERSON, { ...emptyDraft(null), title: 'Kept draft' });
@@ -171,8 +126,6 @@ it('board navigation preserves an existing kept draft and canonical copy address
     await app.view.click('[data-copy="address"]');
     expect(write).toHaveBeenCalledWith(`${window.location.origin}/task/${KEY}`);
     await panelOf(app);
-    await app.view.click(PANEL_DOOR);
-    await tick();
     await app.view.click('[data-panel-head="new"]');
     await act(async () => {
       await Promise.resolve();

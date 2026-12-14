@@ -76,19 +76,27 @@ export async function seatedAt(
   return await world.db.app.withBusiness(business, async (tx) => {
     const personId = await insertPerson(tx, 'Casey Contact');
     await insertActor(tx, personId);
-    await insertMapping(tx, await insertLogin(tx, who.subject), personId, owner.actorId as string);
+    const loginId = await insertLogin(tx, who.subject);
+    await insertMapping(tx, loginId, personId, owner.actorId as string);
     await seatAs(tx, {
       personId,
       roleKey: 'client',
       clientId,
       inviter: owner.actorId as string,
     });
+    const invitationId = randomUUID();
     await tx.query(
       `insert into public.invitations (business_id, id, person_id, role_key, address, state,
                                        expires_at, created_by_actor_id, ended_at, client_id)
-       values ($1, gen_random_uuid(), $2, 'client', $3, 'accepted',
-               clock_timestamp() + interval '7 days', $4, clock_timestamp(), $5)`,
-      [tx.businessId, personId, who.email.toLowerCase(), owner.actorId, clientId],
+       values ($1, $2, $3, 'client', $4, 'accepted',
+               clock_timestamp() + interval '7 days', $5, clock_timestamp(), $6)`,
+      [tx.businessId, invitationId, personId, who.email.toLowerCase(), owner.actorId, clientId],
+    );
+    // As acceptance leaves it: the login the invitation provisioned, settled.
+    await tx.query(
+      `insert into public.login_provisions (business_id, id, invitation_id, login_id, state)
+       values ($1, gen_random_uuid(), $2, $3, 'done')`,
+      [tx.businessId, invitationId, loginId],
     );
     const [row] = await tx.query<{ name: string }>('select name from clients where id = $1', [
       clientId,
@@ -171,6 +179,18 @@ export async function signedInAs(opened: Opened, who: Person): Promise<void> {
     'the sign-in ends',
   );
   await settle();
+}
+
+/**
+ * Its questionnaire drawn with the AI permission card answered: the card's own
+ * read goes out once the page draws, so a case that next types an address or
+ * ends the access waits for it, or that read lands in what comes after.
+ */
+export async function landed(page: Opened, what: string): Promise<void> {
+  await until(
+    () => page.view.find('[data-screen="brand-voice"] [data-ai-permission]') !== null,
+    what,
+  );
 }
 
 /** The API paths the browser sent after `from` (an index into `sent`), operations only. */

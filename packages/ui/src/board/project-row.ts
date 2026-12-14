@@ -81,6 +81,14 @@ export interface RowActions {
     readonly door: 'open' | 'reply' | 'add-first';
     readonly origin?: 'row';
   };
+  /**
+   * The key of the task the dock task panel shows now. A plain click on that
+   * row's name follows its link to the full task page instead of opening the
+   * panel again (50bf).
+   */
+  readonly showing?: string;
+  /** The hover box's bin: asks before moving the task to the bin (50bf); drawn only when the page can. */
+  readonly onDelete?: (row: ProjectRow) => void;
   /** The hover box's timer; drawn only when the page can start one. */
   readonly onStartTimer?: (row: ProjectRow) => void;
   /** The id of the row whose task the reader's timer is running on: that row alone shows the pulsing dot. */

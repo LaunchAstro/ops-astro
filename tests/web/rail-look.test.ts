@@ -147,7 +147,7 @@ describe('MP-2-3 the fold button sits clear of the wordmark (DR-61)', () => {
   }, 300_000);
 });
 
-/** Each section: its 16 px glyph when folded, its label in the drawer. */
+/** Each section: its 16 px glyph, alone when folded, beside its label in the drawer (#3271). */
 async function expectSections(page: Page, name: string, folded: boolean): Promise<void> {
   const items = await page.locator('.rail__group .rail__item').all();
   expect(items.length, name).toBeGreaterThan(0);
@@ -155,15 +155,13 @@ async function expectSections(page: Page, name: string, folded: boolean): Promis
     const label = (await item.locator('.rail__label').textContent()) ?? '';
     const icon = item.locator('.rail__icon');
     expect(await item.locator('.rail__glyph').count(), `${name} ${label}`).toBe(0);
-    // Folded, the glyph is what shows and the label is clipped to one
-    // pixel; in the drawer, the label is what shows.
-    expect(await icon.isVisible(), `${name} ${label}`).toBe(folded);
+    // Folded, the glyph alone shows and the label is clipped to one pixel;
+    // in the drawer, the glyph sits beside the label.
+    expect(await icon.isVisible(), `${name} ${label}`).toBe(true);
     const words = await item.locator('.rail__label').boundingBox();
     expect((words?.width ?? 0) > 1, `${name} ${label}`).toBe(!folded);
-    if (folded) {
-      const box = await icon.boundingBox();
-      expect([box?.width, box?.height], `${name} ${label}`).toStrictEqual([16, 16]);
-    }
+    const box = await icon.boundingBox();
+    expect([box?.width, box?.height], `${name} ${label}`).toStrictEqual([16, 16]);
     // The label stays the link's accessible name, drawn or not.
     const named = page.locator('nav.rail').getByRole('link', { name: label, exact: true });
     await expect.poll(() => named.count(), { message: `${name} ${label}` }).toBe(1);

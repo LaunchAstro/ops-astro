@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// The Clients page and the dock's Clients panel draw the business's own
-// clients from `client.list` (C32), and Add client sends `client.create`. No
-// made-up client book is drawn by the application, so none reaches
-// production.
+// The Clients page draws the business's own clients from `client.board`, the
+// dock's Clients panel draws them from `client.list` (C32), and Add client
+// sends `client.create`. No made-up client book is drawn by the application,
+// so none reaches production.
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -12,10 +12,25 @@ import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { json, open } from './mp-2-1-support.tsx';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import type { ClientBoardRow } from '../../packages/core-wire/src/views-client-board.ts';
 
 const RIVERBEND = { clientId: '11111111-1111-4111-8111-111111111111', name: 'Riverbend Bakery' };
 const CORAL = { clientId: '33333333-3333-4333-8333-333333333333', name: 'Coral Coast Yoga' };
 const MADE = '55555555-5555-4555-8555-555555555555';
+
+/** A `client.board` row for a client the book holds, with nothing else known about it. */
+const boardRow = (one: { readonly clientId: string; readonly name: string }): ClientBoardRow => ({
+  ...one,
+  industry: null,
+  lifecycle: null,
+  type: null,
+  mainContact: null,
+  tags: [],
+  services: [],
+  monthlyValue: null,
+  open: 0,
+  createdAt: '2026-12-01T00:00:00Z',
+});
 
 interface Sent {
   readonly to: string;
@@ -35,6 +50,11 @@ function server(create: 'applied' | 'refused' | 'lost' = 'applied') {
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Sent['body'];
     sent.push({ to, body });
     if (to === '/client/list') return Promise.resolve(json({ ok: true, clients }));
+    if (to === '/client/board') {
+      // The server's read orders the book A to Z (core-records clients/client-board.ts).
+      const book = clients.toSorted((a, b) => a.name.localeCompare(b.name));
+      return Promise.resolve(json({ ok: true, clients: book.map((one) => boardRow(one)) }));
+    }
     if (to === '/client/create') {
       if (create === 'refused')
         return Promise.resolve(
@@ -94,15 +114,18 @@ async function add(page: Mounted, name: string): Promise<void> {
 }
 
 describe('the application draws the business’s own clients, never a made-up book', () => {
-  it('the Clients page lists client.list’s clients A to Z and nothing made up', async () => {
+  it('the Clients page lists client.board’s clients in its A to Z order and nothing made up', async () => {
     const api = server();
     const { view } = await open('/clients/', { fetch: api.fetch });
     live.push(view);
     await settle();
-    expect(names(view)).toStrictEqual(['Coral Coast Yoga', 'Riverbend Bakery']);
-    const text = view.find('.clbook')?.textContent ?? '';
+    expect(api.sent.map((one) => one.to)).toContain('/client/board');
+    expect(
+      view.all('[data-client-board] .clientboard__name').map((each) => each.textContent ?? ''),
+    ).toStrictEqual(['Coral Coast Yoga', 'Riverbend Bakery']);
+    const text = view.find('[data-client-board]')?.textContent ?? '';
     expect(text).not.toContain('Sample data');
-    expect(view.find('.clbook [data-provenance="mock"]')).toBeNull();
+    expect(view.find('[data-client-board] [data-provenance="mock"]')).toBeNull();
   });
 });
 

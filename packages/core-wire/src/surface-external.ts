@@ -23,6 +23,7 @@ export const EXTERNAL_WRITES: readonly CommandName[] = [
   'preference.dismiss_tip',
   'questionnaire.answer',
   'questionnaire.submit',
+  'client.set_ai_permission',
 ];
 
 /** Whether a person of this standing may send this write: the envelope and discovery ask it. */
