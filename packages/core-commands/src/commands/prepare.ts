@@ -299,8 +299,12 @@ const FREE_OPERANDS: readonly string[] = [
  * authorised and before the target is read, so the handler never reaches the
  * insert that would raise on it.
  */
-function refuseUnstorableOperands(request: UncheckedRequest): Refused | undefined {
-  const unstorable = unstorableOperands(request, FREE_OPERANDS);
+function refuseUnstorableOperands(request: UncheckedRequest, command: string): Refused | undefined {
+  // Questionnaire stores check every answer part and refuse it naming the question.
+  const unstorable = unstorableOperands(
+    request,
+    FREE_OPERANDS.filter((name) => command !== 'questionnaire.answer' || name !== 'value'),
+  );
   if (unstorable.length === 0) return undefined;
   return refused(refuseUnstorable(unstorable));
 }
@@ -831,7 +835,7 @@ export async function prepareCommand(
   // identifier's.
   const parsed = parseRequest(request, declaration);
   if ('refusal' in parsed && !parsed.afterTarget) return refused(parsed.refusal);
-  const unstorable = refuseUnstorableOperands(request);
+  const unstorable = refuseUnstorableOperands(request, declaration.name);
   if (unstorable !== undefined) return unstorable;
 
   let target: TaskRow | undefined;
