@@ -43,6 +43,23 @@ head state. Inspect its manifest and files for local foundation review. Repeat
 the complete development-session check in the authorised checkout before
 implementation. Do not create history just to satisfy an archive check.
 
+## Global boot-load conditions
+
+The global-file check binds each pre-prompt, operating-context or system-prompt
+load to its own condition. Work-location paths and prompt-editing references
+are not load conditions. Supported directory scopes use “If, and only if, the
+current working directory is inside” or “Only when the working directory is
+inside”, followed by paths (quote paths containing spaces). A matching scope
+or unconditional load is refused. An unfamiliar condition requires inspection
+and keeps the check failing; this is not a general natural-language parser.
+
+For a dispatched task session, run `AGENT_TASK=1 bash scripts/agent-session-check.sh`.
+This establishes which branch to inspect when the global boot explicitly gives
+task agents only their brief and places the pre-prompt load in the immediately
+following “Otherwise” branch. Without that task context the checker requires
+inspection. The variable declares the session context; it does not prove what
+the runtime loaded. Independent foreign loads remain checked in either case.
+
 ## Proof limits
 
 No historical workstation transcript is a portable runtime receipt. A clean
