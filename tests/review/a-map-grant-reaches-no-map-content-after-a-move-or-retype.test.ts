@@ -105,7 +105,7 @@ it('an expired map grant reaches no later map content when its last ticket leave
     (statement, parameters, rows) => {
       received.push(JSON.stringify(rows));
       if (
-        statement.includes('select distinct e.scope_kind, e.scope_id') &&
+        statement.includes('select distinct reached.scope_kind, reached.scope_id') &&
         parameters?.[0] === 'task' &&
         parameters[1] === 'read'
       ) {
