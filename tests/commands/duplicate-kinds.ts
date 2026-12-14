@@ -13,6 +13,7 @@ import { CLIENT_KINDS } from './duplicate-kinds-clients.ts';
 import { DOCS_DECLARED } from './duplicate-kinds-docs.ts';
 import { REVIEW_DECLARED } from './duplicate-kinds-review.ts';
 import { TAG_KINDS } from './duplicate-kinds-tags.ts';
+import { INSTALLATION_DECLARED } from './duplicate-kinds-installation.ts';
 
 export type Carry = 'carried' | 'name only' | 'not carried';
 type Plant = (taskId: string) => Promise<CommandResult>;
@@ -211,8 +212,7 @@ export const DECLARED: Readonly<
   'legal.draft_version': { carry: 'not carried', plant: 'a legal document, not a task' },
   'legal.approve_version': { carry: 'not carried', plant: 'a legal document, not a task' },
   'legal.publish_version': { carry: 'not carried', plant: 'a legal document, not a task' },
-  'operations.record_gate_item': { carry: 'not carried', plant: 'the installation, not a task' },
-  'operations.change_installation_mode': { carry: 'not carried', plant: 'the installation' },
+  ...INSTALLATION_DECLARED,
   'delegation.revoke': { carry: 'not carried', plant: 'authority, not task content' },
   'conversation.start': { carry: 'not carried', plant: 'a person’s own conversation' },
   'conversation.message': { carry: 'not carried', plant: 'needs a conversation' },

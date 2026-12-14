@@ -244,6 +244,7 @@ const CATALOGUE: readonly (readonly [string, number, 'caller' | 'audit'])[] = [
   ['UPLOAD_GONE', 409, 'caller'],
   ['STORE_REFUSED', 502, 'caller'],
   ['STORE_ANSWER_REFUSED', 502, 'caller'],
+  ['POOL_REVIEW_ALREADY_RECORDED', 409, 'caller'],
   ['VOICE_NOT_SUBMITTED', 409, 'caller'],
   ['VOICE_ANSWERS_CHANGED', 409, 'caller'],
   ['REFERENCE_READ_UNAVAILABLE', 501, 'caller'],

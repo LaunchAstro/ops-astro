@@ -13,18 +13,22 @@
 // the task's newest revision still has a carry due, as after a carry refused once every width
 // had landed; the API judges that carry as any other.
 //
+// The fence's pool is read after the claim (#2018): the agency's own pages from the settings,
+// and for a review of a client's page, that page while the client's site binds it and the
+// installation's closed reviews of the pool the fence runs now. Nothing is kept between captures.
+//
 // Spare work: the host runs it after the corrections, one capture a pass. A queue it cannot
 // read fails the pass (`QueueUnread`), as the corrections' does, and so does a claim refused or
 // never answered (`CaptureUnclaimed`), and so does a carry refused or never answered
-// (`PinsUncarried`). A capture the fence or the browser refused lands nothing
-// and hands the lease back failed with the fence's code; a lost lease has nothing to hand back.
+// (`PinsUncarried`) or a pool it could not read (`PoolUnread`). A capture the fence or the
+// browser refused lands nothing and hands the lease back failed with the fence's code; a lost
+// lease has nothing to hand back.
 // Only codes are printed or reported, never a path.
 
 import {
   capturePage,
   capturePicture,
   type CaptureOptions,
-  type CapturePool,
   type FenceCode,
   type PictureBrowser,
 } from '../../packages/core-connectors/src/index.ts';
@@ -36,8 +40,8 @@ import {
   type Database,
 } from '../../packages/core-records/src/index.ts';
 import { printable, queueOf, type AgentCall, type Answer } from './claims.ts';
-import type { ConfiguredSite } from './configured.ts';
 import { carryPins, type PinsUncarried } from './review-carry.ts';
+import { poolFor, poolUnread, type PoolUnread } from './review-pool.ts';
 
 /** The purpose a person's approval gives the step that puts a review's capture on the queue. */
 export const CAPTURE_PURPOSE = 'review_capture';
@@ -52,7 +56,10 @@ export interface CaptureJob {
   readonly call: AgentCall;
   readonly db: Database;
   readonly business: BusinessId;
-  /** The fence's inputs: the agency's own pages (`reviewPool`), the resolver and the transport. */
+  /**
+   * The fence's inputs: the agency's own pages (`reviewPool`), the resolver and the transport.
+   * Its other pages and closed reviews are read from the rows for each capture, never taken here.
+   */
   readonly capture: CaptureOptions;
   readonly browserAt: SizedBrowser;
 }
@@ -75,33 +82,42 @@ export interface Captured {
   readonly outcome: string;
 }
 
-/**
- * The fence's pool for review captures: the configured site's pages when that site is
- * the business's own, and nothing when it is a client's. No other page is reachable until the
- * pool's reviews are recorded (#2018).
- */
-export const reviewPool = (site: ConfiguredSite, business: string): CapturePool => ({
-  agencyPages: site.holder === business ? site.pages.map((page) => page.pageUrl) : [],
-  otherPages: [],
-  closedPoolReviews: [],
-});
+interface Asked {
+  readonly revisionId: string;
+  readonly pageUrl: string;
+  readonly path: string;
+  /** The task's client, or null for the business's own page. */
+  readonly partyId: string | null;
+}
 
 /** The task's oldest revision with a width not yet landed, and the page its review is of. */
 async function askedOn(
   db: Database,
   business: BusinessId,
   taskId: string,
-): Promise<{ readonly revisionId: string; readonly pageUrl: string } | undefined> {
+): Promise<Asked | undefined> {
   return await db.withBusiness(business, async (tx) => {
-    const [row] = await tx.query<{ readonly revision_id: string; readonly page_url: string }>(
-      `select v.id as revision_id, c.page_url from public.review_captures k
+    const [row] = await tx.query<{
+      readonly revision_id: string;
+      readonly page_url: string;
+      readonly path: string;
+      readonly party_id: string | null;
+    }>(
+      `select v.id as revision_id, c.page_url, c.path, c.party_id from public.review_captures k
          join public.review_revisions v on v.business_id = k.business_id and v.id = k.revision_id
          join public.reviews c on c.business_id = v.business_id and c.id = v.review_id
         where k.business_id = $1 and c.task_id = $2 and k.state <> 'landed'
         order by v.created_at, v.id limit 1`,
       [tx.businessId, taskId],
     );
-    return row === undefined ? undefined : { revisionId: row.revision_id, pageUrl: row.page_url };
+    return row === undefined
+      ? undefined
+      : {
+          revisionId: row.revision_id,
+          pageUrl: row.page_url,
+          path: row.path,
+          partyId: typeof row.party_id === 'string' ? row.party_id : null,
+        };
   });
 }
 
@@ -147,14 +163,15 @@ interface Taken {
 async function taken(
   pageUrl: string,
   widths: readonly CaptureWidth[],
-  job: CaptureJob,
+  capture: CaptureOptions,
+  browserAt: SizedBrowser,
 ): Promise<Taken | FenceCode> {
-  const observation = await capturePage(pageUrl, job.capture);
+  const observation = await capturePage(pageUrl, capture);
   if (!observation.ok) return observation.code;
   const pictures: (readonly [CaptureWidth, Uint8Array])[] = [];
   for (const width of widths) {
     // oxlint-disable-next-line no-await-in-loop -- one browser at a time
-    const picture = await capturePicture(pageUrl, job.capture, job.browserAt(width));
+    const picture = await capturePicture(pageUrl, capture, browserAt(width));
     if (!picture.ok) return picture.code;
     pictures.push([width, picture.value.png]);
   }
@@ -162,7 +179,7 @@ async function taken(
 }
 
 /** A step's end that fails the pass after its hand-back. */
-type PassFailing = CaptureUnclaimed | PinsUncarried;
+type PassFailing = CaptureUnclaimed | PinsUncarried | PoolUnread;
 
 /**
  * Claim, capture and land under `lease`, then carry when a land answered `carryDue`; with no
@@ -189,7 +206,9 @@ async function captureUnder(
   if (!('detail' in claimed)) return new CaptureUnclaimed(codeOf(claimed, 'CLAIM_FAULT'));
   const handed = claimed.detail['widths'];
   const widths = CAPTURE_WIDTHS.filter((width) => Array.isArray(handed) && handed.includes(width));
-  const capture = await taken(asked.pageUrl, widths, job);
+  const pool = await poolFor(job.db, job.business, job.capture.pool.agencyPages, asked);
+  if (pool === undefined) return poolUnread();
+  const capture = await taken(asked.pageUrl, widths, { ...job.capture, pool }, job.browserAt);
   if (typeof capture === 'string') return capture;
   // The pictures took a while: the lease is renewed, or nothing lands.
   if (!('detail' in (await call('task.heartbeat', { leaseId, fence }, pickup)))) {
@@ -209,7 +228,8 @@ async function captureUnder(
 
 /**
  * One queued capture step: picked up, captured under its lease, handed back and logged by its
- * task and code. An unclaimed capture or an uncarried pin throws after its hand-back.
+ * task and code. An unclaimed capture, an uncarried pin or an unread pool throws after its
+ * hand-back.
  */
 async function captureStep(
   job: CaptureJob,
