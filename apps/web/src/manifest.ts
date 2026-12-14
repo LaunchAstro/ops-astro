@@ -12,6 +12,14 @@
 
 import { ROUTES, type Namespace, type RouteId } from './routes.ts';
 
+/** The pages offered to a client login, restricted to its session's client. */
+export const CLIENT_PAGES = [
+  'portal:brand-voice',
+  'portal:brand-voice-references',
+  'portal:website',
+  'portal:brand-voice-roadmap',
+] as const satisfies readonly RouteId[];
+
 export interface Page {
   readonly namespace: Namespace;
   /** `<namespace>:<section>/<page>`: bare ids repeat across namespaces. */

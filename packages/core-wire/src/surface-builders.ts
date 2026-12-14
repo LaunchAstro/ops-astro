@@ -53,7 +53,8 @@ export function declare(
 /**
  * A read. It takes the `read` action on the collection it names, targets no
  * revision. It is authorised on the business unless it
- * names one task, which `reads/dispatch.ts` asks about at record scope; the
+ * names one task, which `reads/dispatch.ts` asks about at record scope, or a
+ * target whose scope the read handler checks; the
  * read path decides that from its catalogue row, and
  * `tests/commands/read-authorised-on.test.ts` holds this field to it.
  */
@@ -63,7 +64,7 @@ export function read(
   options: {
     readonly action?: Action;
     readonly agent?: CommandDeclaration['agent'];
-    readonly authorisedOn?: 'record' | 'business' | 'self';
+    readonly authorisedOn?: 'record' | 'business' | 'target' | 'self';
     readonly authority?: readonly string[];
     readonly audited?: boolean;
   } = {},

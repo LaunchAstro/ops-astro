@@ -1,17 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// A client's login's frame: the client's strip (its name, a way back to its
-// questionnaire, and Sign out) over the page's title and the page. No rail,
-// tab row, face switch, search, timer or dock: a client opens one page
-// (`clientFrameAt` in `route-views.tsx`), and the frame offers nothing else.
+// A client login's frame: its name, onboarding pages and Sign out.
 
 import type { MouseEvent, ReactElement, ReactNode } from 'react';
 import type { SessionPortal } from '../../../packages/core-wire/src/index.ts';
 import { FaceProvider } from './face.tsx';
 import type { HeldKeys } from './data/held-keys.ts';
-import { NO_CLIENT_GRANTS, type ClientAccess } from './manifest.ts';
+import { CLIENT_PAGES, NO_CLIENT_GRANTS, type ClientAccess } from './manifest.ts';
 import { ClientRefused, clientFrameAt, frameAt, type FrameAt } from './route-views.tsx';
-import { pathTo } from './routes.ts';
+import { ROUTES, pathTo } from './routes.ts';
 import type { Session } from './session/token.ts';
 
 /** Where a client's login lands with no one client: no page, so its frame draws the refusal. */
@@ -28,8 +25,8 @@ export const clientHomeOf = (session: Session | null): string | undefined =>
   session === null || session.portal === null ? undefined : landingOf(session.portal);
 
 /**
- * The frame for `bare`: a client's login's own (`clientFrameAt`), which opens its questionnaire
- * alone, or the team's (`frameAt`) for a teammate and for nobody signed in. App hands a client's
+ * The frame for `bare`: a client's login's own (`clientFrameAt`), or the team's (`frameAt`)
+ * for a teammate and for nobody signed in. App hands a client's
  * login's session to none of the team's hooks (dock, person menu, frame keys), so they read nothing.
  */
 export const frameOf = (
@@ -44,26 +41,31 @@ export const frameOf = (
 
 interface FrameProps {
   readonly portal: SessionPortal;
+  readonly address: string;
   readonly title: string;
   readonly navigate: (path: string) => void;
   readonly onSignOut: () => void;
+}
+
+function follow(event: MouseEvent<HTMLAnchorElement>, navigate: FrameProps['navigate']): void {
+  if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+    return;
+  event.preventDefault();
+  navigate(event.currentTarget.pathname);
 }
 
 /** The client's strip: its mark and name, back to its landing, and Sign out at the far end. */
 function ClientStrip(props: FrameProps): ReactElement {
   const { client } = props.portal;
   const home = landingOf(props.portal);
-  // A plain press on the client's name moves in the app; any other is the browser's.
-  const goHome = (event: MouseEvent<HTMLAnchorElement>): void => {
-    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-      return;
-    }
-    event.preventDefault();
-    props.navigate(home);
-  };
   return (
     <header className="appbar" data-face="client">
-      <a className="clienthdr clientframe__home" href={home} data-client-home onClick={goHome}>
+      <a
+        className="clienthdr clientframe__home"
+        href={home}
+        data-client-home
+        onClick={(event) => follow(event, props.navigate)}
+      >
         <span className="clienthdr__mark" aria-hidden="true">
           {client === null ? '' : client.name.slice(0, 1).toUpperCase()}
         </span>
@@ -80,11 +82,30 @@ function ClientStrip(props: FrameProps): ReactElement {
 export function ClientFrame(
   props: FrameProps & { readonly refused: boolean; readonly page: ReactNode },
 ): ReactElement {
+  const { client } = props.portal;
   return (
     <div className="clientframe" data-client-frame>
       <main className="main">
         <div className="chrome">
           <ClientStrip {...props} />
+          {client === null ? null : (
+            <nav className="clientframe__nav" aria-label="Your pages">
+              {CLIENT_PAGES.map((id) => {
+                const href = pathTo(id, { client: client.id });
+                return (
+                  <a
+                    key={id}
+                    className="btn btn--sm"
+                    href={href}
+                    aria-current={props.address === href ? 'page' : undefined}
+                    onClick={(event) => follow(event, props.navigate)}
+                  >
+                    {ROUTES[id].title}
+                  </a>
+                );
+              })}
+            </nav>
+          )}
           <header className="topbar">
             <div className="topbar__title">
               <h1 className="t-title">{props.title}</h1>
