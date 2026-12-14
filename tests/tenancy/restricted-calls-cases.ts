@@ -1,15 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// I06 and M02: the machinery for an actual call by every restricted role
-// against every table and function the migrations leave behind. A catalogue
-// assertion says what a role was granted; this issues the statement and
-// classifies the server's reply by SQLSTATE and message, because a policy, a
-// trigger or a schema privilege sits between a grant and an answer.
-//
-// Only the contract is listed by hand: what the application group was granted.
-// Tables, functions and roles are read from the migrated catalogue at call
-// time, so a new table is covered without anybody extending a list, and one the
-// contract does not name fails rather than being skipped. Nothing here asserts.
+// I06 and M02: issue actual calls against the migrated catalogue, then classify
+// the server reply. Only the grant contract is listed by hand; discovering tables,
+// functions and roles from the catalogue makes unlisted additions fail the contract.
 
 import { type AdminConnection } from '../../packages/core-records/src/tenancy/database.ts';
 import { PART_EXECUTES, PART_GROUPS, PART_REVOKED } from './restricted-calls-mandates.ts';
@@ -27,6 +20,8 @@ export const OCCURRENCE_ROLE = 'ops_astro_occurrence';
  */
 const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['', 'ops.schema_migrations ops.agent_login_acts ops.gate_items_retired'],
+  // Cloud mail: its dedicated role alone holds the encrypted ledger and delivery controls.
+  ['', 'ops.mail_control ops.mail_jobs ops.mail_events'],
   // 0045: the installation's operating business; the application reads it only.
   ['s', 'ops.operating_business'],
   // 0070 (C55): the date of the last tested restore; the application reads it

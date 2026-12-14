@@ -297,4 +297,4 @@ export async function mayStillSend(tx: TenantQuery, itemId: string): Promise<boo
 }
 
 /** What a delivery refuses before any item is asked. */
-export type DeliverRefusal = 'OPERATION_NOT_CATALOGUED' | 'SENDER_NOT_VERIFIED';
+export type DeliverRefusal = 'OPERATION_NOT_CATALOGUED' | 'SENDER_NOT_VERIFIED' | 'EMAIL_QUEUED';

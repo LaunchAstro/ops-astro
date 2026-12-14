@@ -769,6 +769,17 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     created_at: '2099-01-01T00:00:00Z',
     expires_at: '2099-01-01T00:10:00Z',
   },
+  // The cloud mail outbox: nothing on the journey queues a mail job. An owner-test job needs no
+  // source or token; a delivered one holds no ciphertext (mail_job_payload_retention).
+  'ops.mail_jobs': {
+    kind: 'owner_test',
+    recipient_class: 'owner_test',
+    worker_actor_id: randomUUID(),
+    address_digest: '0'.repeat(64),
+    payload_digest: '0'.repeat(64),
+    state: 'delivered',
+    expires_at: '2099-01-01T00:00:00Z',
+  },
   // AW-08: only the agent login tool writes an act, and the journey never runs it.
   'ops.agent_login_acts': {
     agent_actor_id: randomUUID(),
