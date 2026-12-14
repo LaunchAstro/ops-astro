@@ -19,6 +19,8 @@
   background: transparent;
   color: var(--text);
   font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
   text-align: left;
   cursor: pointer;
 }
@@ -54,6 +56,8 @@
   background: var(--surface-2);
   color: var(--text-2);
   font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
 }
 .taskmenu__rule {
   width: auto;
@@ -87,8 +91,9 @@
   margin: 0;
 }
 .delconfirm__title {
-  font: var(--type-body);
-  font-weight: var(--weight-medium);
+  font: var(--type-body-strong);
+  letter-spacing: var(--type-body-strong-tracking);
+  text-transform: var(--type-body-strong-case);
 }
 .delconfirm__body {
   color: var(--text-2);

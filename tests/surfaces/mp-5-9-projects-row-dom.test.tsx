@@ -193,7 +193,7 @@ describe('MP-5-9 reopen restores', () => {
   });
 });
 
-describe('MP-5-9 the hover box holds timer, add subtask and (50bf) the bin', () => {
+describe('MP-5-9 the hover box holds timer, add subtask and the bin', () => {
   it('holds add subtask, no door, and no timer or bin the page cannot offer', async () => {
     const { board } = await open();
     const box = one(board, 'tr[data-row="open"] .cbd__routes--pop');
