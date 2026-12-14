@@ -38,6 +38,7 @@ import { useCollapsedGroups } from './collapsed-groups.ts';
 import { useBoardVocabulary } from './board-vocabulary.ts';
 import { useProjectClient } from './project-client.ts';
 import { ProjectsToolbar } from './ProjectsToolbar.tsx';
+import { useRowBin } from './row-bin.tsx';
 import type { OperationsClient } from '../../operations/client.ts';
 
 const NONE: readonly ClientView[] = [];
@@ -117,6 +118,7 @@ function ProjectBoardRead(
     keep: `task.board ${JSON.stringify(boardBody(props.scope))}`,
   });
   const { state, reload, refresh } = read;
+  const bin = useRowBin(client, reload);
   // A change made in the panel is the board's next read, as it is the task page's.
   useRereadOn(panel?.changes ?? 0, reload);
   useRereadOn(timerState.changed, reload);
@@ -201,6 +203,7 @@ function ProjectBoardRead(
         </p>
       )}
       <TaskPinsNotice />
+      {bin.drawn}
 
       {said === null ? null : (
         <p className="field__error" role="alert" data-board-refusal>
@@ -256,17 +259,20 @@ function ProjectBoardRead(
               viewer={admitted ? (answer.viewer ?? null) : null}
               {...(answer.owed === undefined ? {} : { owed: admitted ? answer.owed : 0 })}
               href={(row) => pathTo('agency:task-detail', { key: row.key })}
-              actions={rowActions({
-                client,
-                assignment: assignments.custody,
-                edits: edits.custody,
-                people: persons,
-                timer,
-                href: (key) => pathTo('agency:task-detail', { key }),
-                reload,
-                onSettled: setRefused,
-                ...(panel === undefined ? {} : { panel: { host: panel, opened, setOpened } }),
-              })}
+              actions={{
+                ...rowActions({
+                  client,
+                  assignment: assignments.custody,
+                  edits: edits.custody,
+                  people: persons,
+                  timer,
+                  href: (key) => pathTo('agency:task-detail', { key }),
+                  reload,
+                  onSettled: setRefused,
+                  ...(panel === undefined ? {} : { panel: { host: panel, opened, setOpened } }),
+                }),
+                ...bin.actions,
+              }}
               address={boardQuery}
               {...(props.scope.target === undefined ? {} : { target: props.scope.target })}
               clients={clients ?? NO_CLIENTS}

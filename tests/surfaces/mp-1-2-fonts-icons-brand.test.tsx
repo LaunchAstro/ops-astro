@@ -145,15 +145,14 @@ it('MP-1-2 each font ships with its licence file', async () => {
   );
 });
 
+// Every reference glyph has a replacement, plus the timer, menu, rich text, task and task menu (50bf) controls.
+const ADDED = ['stop', 'more', 'list', 'list-ordered', 'quote', 'task', 'copy', 'archive', 'trash'];
 it('MP-1-2 icons from an open-licence set drawn to match', () => {
   const mockup = json<{ glyphs: readonly string[] }>(
     `${root}tests/surfaces/fixtures/mp-1-2-mockup-glyphs.json`,
   );
   expect(mockup.glyphs.length).toBeGreaterThan(60);
-  // Every reference glyph has a replacement, plus the timer, menu, rich text and task controls.
-  expect([...GLYPH_NAMES].toSorted()).toEqual(
-    [...mockup.glyphs, 'stop', 'more', 'list', 'list-ordered', 'quote', 'task'].toSorted(),
-  );
+  expect([...GLYPH_NAMES].toSorted()).toEqual([...mockup.glyphs, ...ADDED].toSorted());
   for (const name of GLYPH_NAMES) {
     const html = renderToStaticMarkup(<Icon name={name} />);
     expect(html, name).toMatch(/^<svg[^>]*\bclass="[^"]*\bicon icon--md"/u);

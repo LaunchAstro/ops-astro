@@ -54,6 +54,8 @@ export interface TaskPanelHost {
   ) => void;
   /** Changes made in the panel so far: a screen showing the task reads it again on a new one. */
   readonly changes: number;
+  /** The key of the task the panel shows, or null when it is closed or shows a draft (50bf). */
+  readonly showing?: string | null;
 }
 
 export interface TaskPanelState {
@@ -248,6 +250,7 @@ export function useTaskPanel(owner: PanelOwner): TaskPanelState {
     focusOrigin(origin, opening?.door);
     return true;
   }, [opening, leave, creating]);
-  const host = useMemo(() => ({ open, changes }), [open, changes]);
+  const showing = opening?.taskKey ?? null;
+  const host = useMemo(() => ({ open, changes, showing }), [open, changes, showing]);
   return { host, opening, beside, draft, draftKey, changed, close, openDraft, leaving, hold };
 }

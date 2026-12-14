@@ -6,8 +6,9 @@
 // transition); a double-click renames in place, Enter or blur saving, Escape
 // cancelling, and a blank or unchanged name saving nothing (P-32); a plain
 // click opens the task after 500ms unless a second click follows (CS-5.14);
-// the hover box holds add subtask, the door with its in-app mark, and the
-// timer only when the page can start one (P-33). The commands from the
+// the hover box holds add subtask, the bin only when the page can delete
+// (50bf, in place of the door), and the timer only when the page can start one
+// (P-33). The commands from the
 // Projects screen are in mp-5-9-projects-row-screen.test.tsx.
 
 import { act } from 'react';
@@ -192,16 +193,15 @@ describe('MP-5-9 reopen restores', () => {
   });
 });
 
-describe('MP-5-9 the hover box holds timer, add subtask and a door with its in-app or external mark', () => {
-  it('holds add subtask and the door, marked in-app, and no timer the page cannot start', async () => {
+describe('MP-5-9 the hover box holds timer, add subtask and (50bf) the bin', () => {
+  it('holds add subtask, no door, and no timer or bin the page cannot offer', async () => {
     const { board } = await open();
     const box = one(board, 'tr[data-row="open"] .cbd__routes--pop');
     expect(box?.querySelector('[data-route="subtask"]')?.getAttribute('href')).toBe(
       '/tasks/TSK-open#add-subtask',
     );
-    const door = box?.querySelector<HTMLElement>('[data-route="door"]');
-    expect(door?.getAttribute('href')).toBe('/tasks/TSK-open');
-    expect(door?.dataset['mark']).toBe('in-app');
+    expect(box?.querySelector('[data-route="door"]')).toBeNull();
+    expect(box?.querySelector('[data-route="bin"]')).toBeNull();
     expect(box?.querySelector('[data-route="timer"]')).toBeNull();
   });
 

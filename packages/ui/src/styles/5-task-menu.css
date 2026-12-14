@@ -1,0 +1,129 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+/* -- The task ⋯ menu (50bf, Nathan's mockup): full-width rows with a glyph, no
+      box per item; Archive held with a Soon tag; Delete task… under a rule, in
+      red. The menu sits above the page's own content. -- */
+.taskmenu {
+  display: grid;
+  gap: 2px;
+  min-width: 15rem;
+}
+.taskmenu .menu__opt {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 2.25rem;
+  padding: 0 var(--s-2);
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: var(--type-body);
+  text-align: left;
+  cursor: pointer;
+}
+.taskmenu .menu__opt .icon {
+  flex: none;
+  color: var(--text-2);
+}
+.taskmenu .menu__opt:hover:not([aria-disabled='true']),
+.taskmenu .menu__opt:focus-visible {
+  background: var(--surface-2);
+}
+.taskmenu .menu__opt[aria-disabled='true'] {
+  color: var(--text-muted);
+  cursor: default;
+}
+.taskmenu .menu__opt[aria-disabled='true'] .icon {
+  color: var(--text-muted);
+}
+.taskmenu .menu__opt--danger,
+.taskmenu .menu__opt--danger .icon {
+  color: var(--danger);
+}
+.taskmenu .menu__opt--danger:hover,
+.taskmenu .menu__opt--danger:focus-visible {
+  background: color-mix(in oklch, var(--danger) 8%, transparent);
+}
+.menu__label {
+  flex: 1 1 auto;
+}
+.menu__soon {
+  padding: 1px var(--s-2);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font: var(--type-small);
+}
+.taskmenu__rule {
+  width: auto;
+  height: 1px;
+  margin: var(--s-1) var(--s-2);
+  border: 0;
+  background: var(--border);
+}
+
+/* -- "Delete this task?" (50bf): the ⋯ menu's and the board row bin's one
+      confirm step. Over the board it is modal, on a scrim. -- */
+.delconfirm {
+  display: grid;
+  gap: var(--s-3);
+}
+.delconfirm__head {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+}
+.delconfirm__mark {
+  display: inline-grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  background: color-mix(in oklch, var(--danger) 10%, transparent);
+  color: var(--danger);
+}
+.delconfirm__title,
+.delconfirm__body {
+  margin: 0;
+}
+.delconfirm__title {
+  font: var(--type-body);
+  font-weight: var(--weight-medium);
+}
+.delconfirm__body {
+  color: var(--text-2);
+}
+.delconfirm__acts {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s-2);
+}
+.delconfirm__delete {
+  border-color: var(--danger);
+  background: var(--danger);
+  color: var(--on-dark);
+}
+.delconfirm__delete:hover:not(:disabled) {
+  border-color: var(--danger);
+  background: color-mix(in oklch, var(--danger) 85%, black);
+  color: var(--on-dark);
+}
+.delconfirm__delete:disabled {
+  opacity: 0.6;
+}
+.delconfirm__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: var(--s-4);
+  background: oklch(0 0 0 / 35%);
+}
+.delconfirm__scrim .delconfirm {
+  width: min(24rem, 100%);
+  padding: var(--s-5);
+  border: 1px solid var(--border-strong);
+  background: var(--bg);
+  box-shadow: var(--shadow-overlay);
+}

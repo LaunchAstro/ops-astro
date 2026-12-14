@@ -5,11 +5,12 @@
 // task the reader's agent holds it says it sends the work to review. A plain
 // click opens the task after 500ms, the window a double-click needs; a second
 // plain click inside it, however slow, renames in place instead, Enter or blur
-// saving, Escape cancelling, a blank or unchanged name saving nothing. A
-// Shift-click opens it beside at once. The hover box holds the timer (only
-// when the page can start one), add subtask, and the door to where the work
-// lives with its in-app or external mark. Modified clicks keep the link's own
-// behaviour, so middle-click still opens the page. The row the reader's timer
+// saving, Escape cancelling, a blank or unchanged name saving nothing. A plain
+// click on the task the panel already shows follows the link to its full page
+// (50bf). A Shift-click opens it beside at once. The hover box holds the timer
+// (only when the page can start one), add subtask, and the bin (only when the
+// page can ask to delete). Modified clicks keep the link's own behaviour, so
+// middle-click still opens the page. The row the reader's timer
 // runs on shows a pulsing dot beside its name and its own Stop, always in view.
 
 import { useEffect, useRef, useState, type ReactElement } from 'react';
@@ -123,9 +124,10 @@ function NameOrRename(props: ProjectNameProps): ReactElement {
       onClick={(event) => {
         const onOpen = actions?.onOpen;
         if (onOpen === undefined || followsLink(event)) return;
-        event.preventDefault();
         const waiting = opening.current !== null;
         stopOpening();
+        if (followsToPage(event, row, waiting, actions)) return;
+        event.preventDefault();
         if (event.shiftKey) return onOpen(row, true);
         // A second plain click while the open waits, however slow, is a rename.
         if (waiting && actions?.onRename !== undefined) return setRenaming(row);
@@ -146,6 +148,14 @@ function NameOrRename(props: ProjectNameProps): ReactElement {
     </a>
   );
 }
+
+/** A plain click on the task the panel already shows goes to its full page, by the link (50bf). */
+const followsToPage = (
+  event: Pick<MouseEvent, 'shiftKey'>,
+  row: ProjectRow,
+  waiting: boolean,
+  actions: RowActions | undefined,
+): boolean => !event.shiftKey && !waiting && actions?.showing === row.key;
 
 /** The open a plain click starts, waiting `OPEN_DELAY_MS`, and how to stop it. */
 function useOpening() {
@@ -200,7 +210,7 @@ function Rename(props: {
   );
 }
 
-/** The hover box (P-33): the timer when the page can start one, add subtask, the door. */
+/** The hover box (P-33): the timer when the page can start one, add subtask, the bin (50bf). */
 function Routes(props: {
   readonly row: ProjectRow;
   readonly href: string;
@@ -238,16 +248,30 @@ function Routes(props: {
       >
         +
       </a>
-      <a
-        className="cbd__route"
-        data-route="door"
-        data-mark="in-app"
-        href={row.page ?? href}
-        aria-label={`Go to the work on ${row.name}, in the app`}
-        title="Go to the work (in the app)"
-      >
-        <Icon name="arrow-up-right-from-square" size="xs" />
-      </a>
+      <BinRoute row={row} actions={actions} />
     </span>
+  );
+}
+
+/** The bin (50bf): asks the page to delete the task; drawn only when the page can. */
+function BinRoute(props: {
+  readonly row: ProjectRow;
+  readonly actions: RowActions;
+}): ReactElement | null {
+  const { row, actions } = props;
+  if (actions.onDelete === undefined) return null;
+  return (
+    <button
+      className="cbd__route cbd__route--bin"
+      type="button"
+      data-route="bin"
+      aria-label={`Delete ${row.name}`}
+      title="Delete task"
+      onClick={() => {
+        actions.onDelete?.(row);
+      }}
+    >
+      <Icon name="trash" size="xs" />
+    </button>
   );
 }

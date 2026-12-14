@@ -44,6 +44,7 @@ import './styles/4-board.css';
 import './styles/4b-board-machine.css';
 import './styles/4c-review.css';
 import './styles/5-task.css';
+import './styles/5-task-menu.css';
 import './styles/rich-text.css';
 import './styles/5-task-panel.css';
 import './styles/6-agent.css';

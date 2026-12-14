@@ -26,6 +26,9 @@ export interface DockPanel {
   readonly door: string;
   /** The door's glyph: its destination's own (DK-09); the in-app arrow when none is named. */
   readonly icon?: GlyphName | undefined;
+  /** The door's own glyph and words where they differ from the panel's (the Task panel's briefcase, 50bf). */
+  readonly doorIcon?: GlyphName | undefined;
+  readonly doorLabel?: string | undefined;
   readonly canBack: boolean;
   readonly canForward: boolean;
   /** Where the last walk of the dock's history puts this panel's scroll, if anywhere. */
@@ -140,14 +143,15 @@ function DockPanelHead(props: {
           className="dpanel__btn"
           data-act="door"
           href={panel.door}
-          aria-label={`Open ${panel.label} as a page`}
+          aria-label={panel.doorLabel ?? `Open ${panel.label} as a page`}
+          title={panel.doorLabel}
           onClick={(event) => {
             if (inAppAddress(event) === null) return;
             event.preventDefault();
             dock.onDoor(panel.door);
           }}
         >
-          <Icon name={panel.icon ?? 'arrow-small-right'} />
+          <Icon name={panel.doorIcon ?? panel.icon ?? 'arrow-small-right'} />
         </a>
         <span className="dpanel__div" aria-hidden="true" />
         <HistoryButton act="back" able={panel.canBack} onPress={dock.onBack} />

@@ -5,9 +5,8 @@
 // (MP-4-8, MP-4-12), driven from the Projects screen: the Estimates cell and
 // the burn bar draw `task.board`'s `estimateMinutes` against the time logged;
 // the estimate edits in place through `task.update` at the row's revision,
-// offering the task panel's choices; the hover door goes to the task's page
-// link, in the app, and to the task's own page where there is none or where a
-// stored value is not an address inside the product.
+// offering the task panel's choices. The hover door to the page link is gone
+// (50bf, the row's bin took its place).
 
 import { act } from 'react';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -167,19 +166,11 @@ describe('MP-5-10 the estimate edits in place', () => {
   });
 });
 
-describe('MP-5-9 the hover box holds a door with its in-app mark', () => {
-  it('goes to the task’s page link in the app, and to the task’s own page without a safe one', async () => {
+// 50bf: the bin replaced the hover door, so no page link is drawn as one.
+describe('MP-5-9 the hover box draws no door to the page link', () => {
+  it('draws no door on any row, and no stored address that is not the product', async () => {
     const board = await screen([]);
-    const door = (id: string) =>
-      board.host.querySelector<HTMLElement>(`${CELL(id, 'name')} a[data-route="door"]`);
-    expect([door(SET)?.getAttribute('href'), door(SET)?.dataset['mark']]).toStrictEqual([
-      '/clients/acme#brief',
-      'in-app',
-    ]);
-    const own = (id: string) =>
-      board.host.querySelector<HTMLElement>(`${CELL(id, 'name')} a.cbd__nm`)?.getAttribute('href');
-    expect(door(BARE)?.getAttribute('href')).toBe(own(BARE));
-    expect(door(HOSTILE)?.getAttribute('href')).toBe(own(HOSTILE));
+    expect(board.host.querySelector('a[data-route="door"]')).toBeNull();
     expect(board.host.querySelector<HTMLElement>(CELL(HOSTILE, 'name'))?.innerHTML).not.toContain(
       'elsewhere.example',
     );

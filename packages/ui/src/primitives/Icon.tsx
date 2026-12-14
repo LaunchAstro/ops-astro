@@ -8,7 +8,8 @@
 // stroked with round caps and joins, the nearest open set to the regular
 // rounded style. The keys below are the mockup's glyph names without their
 // icon-font prefix, so a catalogue entry that names a glyph finds it here, and
-// the list is exactly the glyphs the mockup draws.
+// the list is exactly the glyphs the mockup draws, plus the controls added
+// since (the timer, menu, rich text, task and task menu glyphs).
 //
 // Every glyph inherits `currentColor`. An icon with no `label` is decoration
 // and is hidden from assistive technology; one with a label is an image with
@@ -18,6 +19,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   Activity,
   AppWindow,
+  Archive,
   ArrowLeftRight,
   ArrowRight,
   Bell,
@@ -37,6 +39,7 @@ import {
   Clock,
   Code,
   Coins,
+  Copy,
   Download,
   Eye,
   Ellipsis,
@@ -85,6 +88,7 @@ import {
   Star,
   Target,
   ThumbsUp,
+  Trash2,
   Undo2,
   User,
   Users,
@@ -104,6 +108,7 @@ const GLYPHS = {
   'angle-small-right': ChevronRight,
   'angle-small-up': ChevronUp,
   apps: LayoutGrid,
+  archive: Archive,
   'arrow-small-right': ArrowRight,
   'arrow-up-right-from-square': SquareArrowOutUpRight,
   'arrows-h': MoveHorizontal,
@@ -118,6 +123,7 @@ const GLYPHS = {
   clock: Clock,
   'code-simple': Code,
   coins: Coins,
+  copy: Copy,
   'comment-alt': MessageSquare,
   comments: MessagesSquare,
   more: Ellipsis,
@@ -166,6 +172,7 @@ const GLYPHS = {
   task: SquareCheckBig,
   'thumbs-up': ThumbsUp,
   'thumbs-up-trust': HandHeart,
+  trash: Trash2,
   undo: Undo2,
   user: User,
   users: Users,
