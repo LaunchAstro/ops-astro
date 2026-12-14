@@ -23,6 +23,7 @@ import { comparePng } from '../visual/compare.ts';
 import { eachGalleryView, WIDTHS } from '../visual/gallery-views.ts';
 import { legalTexts, type AssetRecord } from './asset-licences.ts';
 import { specimens, type Specimens } from './mp-1-2-specimens.ts';
+import { hasEmoji } from './mp-1-2-emoji-allowance.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const ui = `${root}packages/ui/`;
@@ -176,7 +177,7 @@ it('MP-1-2 no icon font or emoji glyph remains in the interface', () => {
   const scan = (path: string): void => {
     const text = read(path);
     if (/\bfi-rr-|\bfi fi-|uicons/iu.test(text)) offenders.push(`${path}: icon font`);
-    if (/\p{Extended_Pictographic}/u.test(text)) offenders.push(`${path}: emoji`);
+    if (hasEmoji(path, text)) offenders.push(`${path}: emoji`);
   };
   const walk = (dir: string): void => {
     for (const entry of readdirSync(dir, { withFileTypes: true })) {

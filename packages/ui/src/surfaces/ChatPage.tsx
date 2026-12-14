@@ -7,6 +7,7 @@ import { Icon } from '../primitives/Icon.tsx';
 import type { TeamMessage } from '../state/team.ts';
 import { ChatComposer, type ChatComposerProps } from './ChatComposer.tsx';
 import { ChatAvatar, ChatMessages, type ChatTask } from './ChatMessages.tsx';
+import type { ReactToMessage } from './ChatReactions.tsx';
 import { Toast } from './ChatDialog.tsx';
 
 export interface ChatPageProps extends ChatComposerProps {
@@ -23,6 +24,8 @@ export interface ChatPageProps extends ChatComposerProps {
   readonly target: string | null;
   readonly canSend: boolean;
   readonly onRead: () => void;
+  readonly onReact?: ReactToMessage | undefined;
+  readonly reactionPending?: boolean;
   readonly onOpenTask: (key: string) => void;
   readonly onPeople: (() => void) | null;
   readonly copyLink: (id: string) => Promise<void>;

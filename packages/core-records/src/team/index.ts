@@ -26,6 +26,12 @@ export {
   startGroup,
   type GroupMembership,
 } from './groups.ts';
+export {
+  reactionConversation,
+  setReaction,
+  REACTION_EMOJI,
+  type ReactionCount,
+} from './reactions.ts';
 export { isStaff } from './staff.ts';
 export { currentConversations, readConversationMentions } from './members.ts';
 export { readPositionOf, type ReadPosition } from './read-position.ts';

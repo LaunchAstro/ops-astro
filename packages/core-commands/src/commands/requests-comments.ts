@@ -49,6 +49,12 @@ export type ChatRequest<E> =
       readonly members: unknown;
       readonly open?: unknown;
     } & E)
+  | ({
+      readonly command: 'chat.react';
+      readonly messageId: string;
+      readonly emoji: unknown;
+      readonly present: unknown;
+    } & E)
   | ({ readonly command: 'chat.join'; readonly conversationId: string } & E)
   | ({
       readonly command: 'chat.send_group';

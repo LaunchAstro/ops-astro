@@ -32,6 +32,7 @@ export const PINNED_OPERATIONS = {
   'chat.leave': 'identifier',
   'chat.mark_read': 'identifier',
   'chat.messages': 'identifier',
+  'chat.react': 'identifier',
   'chat.rename_group': 'identifier',
   'chat.send_direct': 'identifier',
   'chat.send_group': 'identifier',

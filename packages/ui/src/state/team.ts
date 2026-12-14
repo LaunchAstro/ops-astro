@@ -42,6 +42,11 @@ export interface TeamMessage {
   /** ISO time the comment was made. */
   readonly at: string;
   readonly body: string;
+  readonly reactions?: readonly {
+    readonly emoji: string;
+    readonly count: number;
+    readonly mine: boolean;
+  }[];
 }
 
 /** Any team conversation as the reader sees it: their read marker and its messages, oldest first. */

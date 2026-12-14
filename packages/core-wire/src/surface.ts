@@ -821,6 +821,11 @@ export const COMMAND_SURFACE: readonly CommandDeclaration[] = [
     targetsExistingRecord: false,
     untargetedIdentifiers: [],
   }),
+  declare('chat.react', 'comment', {
+    collection: CHAT_COLLECTION,
+    targetsExistingRecord: false,
+    untargetedIdentifiers: ['messageId'],
+  }),
   declare('chat.join', 'comment', {
     collection: CHAT_COLLECTION,
     targetsExistingRecord: false,
