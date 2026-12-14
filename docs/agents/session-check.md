@@ -56,7 +56,9 @@ and keeps the check failing; this is not a general natural-language parser.
 For a dispatched task session, run `AGENT_TASK=1 bash scripts/agent-session-check.sh`.
 This establishes which branch to inspect when the global boot explicitly gives
 task agents only their brief and places the pre-prompt load in the immediately
-following “Otherwise” branch. Without that task context the checker requires
+following “Otherwise” branch. It matches the exact task-boot phrases “the brief
+is your whole boot” and “Load only what it names”; rewording requires inspection.
+Without that task context the checker requires
 inspection. The variable declares the session context; it does not prove what
 the runtime loaded. Independent foreign loads remain checked in either case.
 

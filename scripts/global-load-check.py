@@ -6,6 +6,8 @@ This inspects instruction text, not the effective context of a running model.
 Only paths in a load's own directory condition decide whether it applies.
 """
 
+from __future__ import annotations
+
 import fnmatch
 import os
 import re
@@ -16,6 +18,15 @@ from pathlib import Path
 TARGET = re.compile(r"pre-?prompt|operating context|system prompt", re.I)
 LOAD = re.compile(
     r"(?<![\w/-])(?:load|loads|loaded|loading|follow|read|reads)(?![\w/-])", re.I
+)
+# Explicit editing references are not instructions to load that context.
+EDIT_REFERENCE = re.compile(
+    r"^(?:(?:#+ [\w ]+ )?before adding a rule or a memory anywhere\b|"
+    r"edit (?:the )?(?:pre-?prompt|system prompt)(?: file)? only in\b|"
+    r"before editing (?:the )?(?:pre-?prompt|system prompt), follow\b|"
+    r"edit it only in the vault:|changes? to (?:this file, )?(?:the )?"
+    r"(?:pre-?prompt|system prompt)(?: or memory)? (?:need approval|are proposals))",
+    re.I,
 )
 SCOPE = re.compile(
     r"^(?:Scope rule\.\s*)?(?:If,? and only if,?|Only when)\s+"
@@ -75,6 +86,17 @@ def check(text: str, root: str, task_context: str) -> str | None:
                 "AGENT_TASK=1", "the brief is your whole boot", "Load only what it names"
             )
         )
+        # Inspect each sentence so an editing reference or a supported load
+        # cannot hide an independent load written with an unfamiliar verb.
+        for sentence in re.split(r'[.!?](?:[`)"]*\s|$)', clause):
+            if not TARGET.search(sentence):
+                continue
+            recognised = any(
+                TARGET.search(sentence[load.end():]) for load in LOAD.finditer(sentence)
+            )
+            editing = EDIT_REFERENCE.match(sentence.strip()) and len(TARGET.findall(sentence)) == 1
+            if not recognised and not editing:
+                return "needs inspection: unrecognised foreign-load wording"
         loads = [
             load for load in LOAD.finditer(clause)
             if TARGET.search(re.split(

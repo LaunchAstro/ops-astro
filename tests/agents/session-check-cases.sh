@@ -191,6 +191,47 @@ else
   fail "an unclear load condition explicitly needs inspection" "$line"
 fi
 
+# Direct parser cases also exercise macOS's stock Python, independently of
+# the project-memory check (which uses Python 3.11's tomllib).
+for verb in Apply Use Boot Start Open Import Source Gets Obey; do
+  printf '%s the Fixture Pre-Prompt in every session.\n' "$verb" > "$TMP/unknown-$verb.md"
+done
+cat > "$TMP/mixed-unknown.md" <<'EOF'
+Only when the working directory is inside ~/fixture-workspace, load the Fixture Pre-Prompt. Obey the Other Pre-Prompt in every session.
+EOF
+cat > "$TMP/edit-and-unknown.md" <<'EOF'
+Edit the System Prompt file only in ~/fixture-workspace. Apply the Other Pre-Prompt in every session.
+EOF
+cat > "$TMP/edit-path.md" <<'EOF'
+Edit it only in the vault: `Skills & Automations/System Prompt/Global Instructions.md`.
+Changes to this file, the pre-prompt or memory are proposals to the owner; edit them only after approval.
+EOF
+cat > "$TMP/edit-rules.md" <<'EOF'
+## Rules and memory
+Before adding a rule or a memory anywhere (memory, an `AGENTS.md`, this file or the pre-prompt), follow `~/skills/adding-a-rule/SKILL.md`.
+Changes to this file, the pre-prompt or memory are proposals to the owner; edit them only after approval.
+EOF
+for interpreter in python3 /usr/bin/python3; do
+  for fixture in harmless scoped-elsewhere personal-paths edit-prompt edit-path edit-rules; do
+    output="$("$interpreter" "$REPO_ROOT/scripts/global-load-check.py" "$TMP/$fixture.md" "$REPO_ROOT" 2>&1)"
+    status=$?
+    if [ "$status" -eq 0 ] && printf '%s' "$output" | grep -q 'no applicable foreign load'; then
+      pass "$interpreter accepts $fixture without a foreign boot load"
+    else
+      fail "$interpreter accepts $fixture without a foreign boot load" "$output"
+    fi
+  done
+  for fixture in unknown-Apply unknown-Use unknown-Boot unknown-Start unknown-Open unknown-Import unknown-Source unknown-Gets unknown-Obey mixed-unknown edit-and-unknown; do
+    output="$("$interpreter" "$REPO_ROOT/scripts/global-load-check.py" "$TMP/$fixture.md" "$REPO_ROOT" 2>&1)"
+    status=$?
+    if [ "$status" -eq 1 ] && printf '%s' "$output" | grep -q 'needs inspection'; then
+      pass "$interpreter requires inspection for $fixture"
+    else
+      fail "$interpreter requires inspection for $fixture" "exit=$status $output"
+    fi
+  done
+done
+
 # Project policy detection is independent of the user's global defaults.
 cat > "$TMP/memory-off.toml" <<'EOF'
 [features]
