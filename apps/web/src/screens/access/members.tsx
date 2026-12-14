@@ -8,33 +8,23 @@
 
 import { useState, type ReactElement } from 'react';
 import { Button, Card, SearchBox, Table } from '@launchastro/ui';
-import {
-  ACCESS_PRESETS,
-  type AccessPermission,
-  type AccessReadResult,
-  type ClientView,
+import type {
+  AccessPermission,
+  AccessReadResult,
+  ClientView,
 } from '../../../../../packages/core-wire/src/index.ts';
+import { levelSummary } from './levels.ts';
 import { scopeWords } from './rows.tsx';
 
 type Person = AccessReadResult['team'][number];
 type Agent = AccessReadResult['agents'][number];
 
-const STAFF: ReadonlySet<string> = new Set(ACCESS_PRESETS['staff'] ?? []);
-const keyOf = (each: AccessPermission): string => `${each.collection}:${each.action}`;
-
 /** What a person was given, or for a client login what is shared with them. */
 const heldBy = (person: Person): readonly AccessPermission[] =>
   person.grants.length > 0 ? person.grants : person.permissions;
 
-/** "No access", "Staff" for exactly the staff set business-wide, else "Custom, n permissions". */
-export function accessSummary(held: readonly AccessPermission[]): string {
-  const keys = new Set(held.map((each) => keyOf(each)));
-  if (keys.size === 0) return 'No access';
-  const wholeBusiness = held.every((each) => each.scope.kind === 'business');
-  if (wholeBusiness && keys.size === STAFF.size && [...keys].every((key) => STAFF.has(key)))
-    return 'Staff';
-  return `Custom, ${String(keys.size)} ${keys.size === 1 ? 'permission' : 'permissions'}`;
-}
+/** "No access", or each permission at its level: "Tasks: Edit · Docs: View · +2 more". */
+export const accessSummary = (held: readonly AccessPermission[]): string => levelSummary(held);
 
 /** Where someone's access reaches, in one short phrase. */
 export function reachSummary(
@@ -133,12 +123,14 @@ export function Members(props: {
         flush
       >
         <div className="stack">
-          <SearchBox
-            label="Search members"
-            value={search}
-            onChange={setSearch}
-            placeholder="Search by name"
-          />
+          <div className="card__tools">
+            <SearchBox
+              label="Search members"
+              value={search}
+              onChange={setSearch}
+              placeholder="Search by name"
+            />
+          </div>
           <Table caption="Members" columns={COLUMNS} rows={rows} />
         </div>
       </Card>

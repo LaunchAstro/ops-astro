@@ -50,10 +50,11 @@ describe('C32 Settings ▸ Access', () => {
     expect(rowOf(view, CLEO.personId)).toContain('Client login');
     expect(view.find('[data-access="members"]')?.textContent).toContain('Draft the weekly report');
     // Each person's page says what the grant check would allow, over what.
-    expect(await pageOf(view, ADA.personId)).toContain('Access: Give and end');
+    expect(await pageOf(view, ADA.personId)).toContain('Access: Custom');
+    expect(pageText(view)).toContain('Give and end');
     expect(pageText(view)).toContain('Whole business');
     await view.click('[data-act="members"] button');
-    expect(await pageOf(view, CLEO.personId)).toContain('Tasks: Read');
+    expect(await pageOf(view, CLEO.personId)).toContain('Tasks: Custom');
     expect(pageText(view)).toContain(ACME.name);
     await view.click('[data-act="members"] button');
     expect(await pageOf(view, MIA.personId)).toContain('Nothing yet');
@@ -117,7 +118,7 @@ describe('Settings ▸ Access money step-up', () => {
     };
     const view = await open(server([json(access([ADA, payer]))]).fetch);
     const page = await pageOf(view, MIA.personId);
-    expect(page).toContain('Billing: Approve, needs a second factor in the last hour');
+    expect(page).toContain('Billing: Custom, needs a second factor in the last hour');
     expect(page.match(/in the last hour/gu)).toHaveLength(1);
   });
 });
@@ -196,7 +197,11 @@ describe('C32 agents on Settings ▸ Access', () => {
     const api = server([json(access([ADA, MIA])), json(access([ADA, MIA], []))]);
     const view = await open(api.fetch);
     await openAgent(view, 'd-1');
-    expect(pageText(view)).toContain('Tasks: Edit');
+    expect(pageText(view)).toContain('Tasks: Custom');
+    expect(
+      view.find('[data-access="agent"] [data-custom-details] [data-actions]')?.textContent,
+      'the agent may edit the task, and nothing more',
+    ).toBe('Edit');
     await view.click('[data-revoke="d-1"] button');
     await view.click(CONFIRM_REVOKE);
     await settle();

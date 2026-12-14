@@ -74,7 +74,7 @@ describe('Settings ▸ Access members list', () => {
     const members = view.find('[data-access="members"]');
     expect(members).not.toBeNull();
     expect(rowOf(view, ADA.personId)).toContain('Team member');
-    expect(rowOf(view, ADA.personId)).toContain('Custom, 1 permission');
+    expect(rowOf(view, ADA.personId)).toContain('Access: Custom');
     expect(rowOf(view, ADA.personId)).toContain('Whole business');
     expect(rowOf(view, MIA.personId)).toContain('No access');
     expect(rowOf(view, CLEO.personId)).toContain('Client login');
@@ -91,9 +91,9 @@ describe('Settings ▸ Access members list', () => {
     expect(mainText(view, '[data-access="members"]')).not.toMatch(RAW_CODE);
   });
 
-  it('names exactly the staff set, business-wide, as Staff', async () => {
+  it('names the staff set, business-wide, in levels', async () => {
     const view = await open(server([json(access([ADA, MIA_STAFF]))]).fetch);
-    expect(rowOf(view, MIA.personId)).toContain('Staff');
+    expect(rowOf(view, MIA.personId)).toContain('Tasks: Edit');
   });
 
   it('offers End access on no row of the list', async () => {
@@ -108,10 +108,8 @@ describe("Settings ▸ Access a person's page", () => {
     const view = await open(server([json(access([ADA, MIA_STAFF]))]).fetch);
     const page = await pageOf(view, MIA.personId);
     expect(page).toContain('Whole business');
-    expect(page).toContain('Tasks');
-    expect(page).toContain('Read');
-    expect(page).toContain('Edit');
-    expect(page).toContain('Comment');
+    expect(page).toContain('Tasks: Edit');
+    expect(page).toContain('Docs: View');
     expect(mainText(view, '[data-access="person"]')).not.toMatch(RAW_CODE);
     const codes = view.all('[data-access="person"] [data-code]').map((code) => code.textContent);
     expect(codes).toContain('task:write');
