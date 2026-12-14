@@ -105,7 +105,7 @@ const DECLARED: readonly Declared[] = [
     share: 13.5,
     min: 110,
     labelWidth: 104,
-    icon: 'building',
+    icon: 'users',
     align: 'start',
   },
   {

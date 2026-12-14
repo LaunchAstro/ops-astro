@@ -12,6 +12,7 @@ import type { Nesting, RowPlace } from '../board/nest.ts';
 export const STACK_TIP = ' · shift-click to add it to what is already on';
 
 export const BOARD_ICONS: Readonly<Record<string, GlyphName>> = {
+  briefcase: 'briefcase',
   building: 'briefcase',
   calendar: 'calendar',
   comment: 'comment-alt',
@@ -27,6 +28,7 @@ export const BOARD_ICONS: Readonly<Record<string, GlyphName>> = {
   'video-camera-alt': 'video-camera-alt',
   browser: 'browser',
   rank: 'users',
+  users: 'users',
   'list-check': 'list-check',
   route: 'share',
   hourglass: 'clock',

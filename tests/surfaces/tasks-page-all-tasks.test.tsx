@@ -135,6 +135,34 @@ describe('the All tasks chip shows every task', () => {
   });
 });
 
+// 50bi (Nathan): the briefcase is all tasks, the check-list one task; the
+// Client column is people, not the briefcase it drew before.
+describe('the Tasks page icons', () => {
+  it('draws the All tasks chip with the briefcase', async () => {
+    const board = await open();
+    expect(one(board, `${ALL} .cbd__presi svg`)?.classList.contains('lucide-briefcase')).toBe(true);
+  });
+
+  it('heads the Client column with the people icon', async () => {
+    // The column shows only when the rows name more than one client.
+    mounted = await mount(
+      <ProjectsBoard
+        rows={[row('7', { client: 'Meridian Dental' }), row('8', { client: 'Harbour Physio' })]}
+        withheld={0}
+        stages={[]}
+        href={(each) => `/task/${each.key}`}
+        now={NOW}
+        width={1400}
+        viewport={1480}
+        viewer={ME}
+      />,
+    );
+    const board = mounted;
+    const glyph = one(board, 'th[data-key="client"] .cbd__thi svg');
+    expect(glyph?.classList.contains('lucide-users')).toBe(true);
+  });
+});
+
 // S2349-1: search words and Review narrow the list as filters do.
 describe('All tasks also turns search words and Review off', () => {
   it.each([
