@@ -36,7 +36,7 @@ import { CLIENT_BOARD } from './made-up-client-board.ts';
 import { CLIENT_READS } from './made-up-client-record.ts';
 import { DOCS_READS } from './made-up-docs.ts';
 import { AUTOMATION_HISTORY, AUTOMATION_REGISTRY } from './made-up-automations.ts';
-import { CONVERSATIONS, DIRECT_MESSAGES, messagesOf } from './made-up-chat.ts';
+import { CHAT_READS, messagesOf } from './made-up-chat.ts';
 import { CONNECTION_READS } from './made-up-connections.ts';
 import { COST_READS } from './made-up-costs.ts';
 import { EXECUTION, RECEIPT } from './made-up-data.ts';
@@ -187,9 +187,7 @@ const READS = {
   } satisfies AllowanceResult,
   ...CLIENT_READS,
   'client.board': CLIENT_BOARD,
-  'chat.conversations': CONVERSATIONS,
-  // Answered by the conversation asked for (below); this is the direct one's.
-  'chat.messages': DIRECT_MESSAGES,
+  ...CHAT_READS,
   // Custody's keys (C31) for Settings: one set, one not, never a value.
   'secret.list': SECRET_LIST,
   // Settings ▸ Workflow triggers (C33).

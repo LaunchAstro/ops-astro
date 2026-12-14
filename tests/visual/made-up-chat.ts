@@ -12,6 +12,7 @@
 // the marker, as the panel derives it.
 
 import type {
+  ChatChannelsResult,
   ChatConversationsResult,
   ChatMessagesResult,
 } from '../../packages/core-wire/src/index.ts';
@@ -115,3 +116,36 @@ export function messagesOf(conversationId: unknown): ChatMessagesResult | undefi
   const id = String(conversationId);
   return Object.hasOwn(MESSAGES, id) ? MESSAGES[id as keyof typeof MESSAGES] : undefined;
 }
+
+/** The open channels the browse view lists: one joined, one not. */
+const CHANNELS: ChatChannelsResult = {
+  ok: true,
+  channels: [
+    {
+      conversationId: 'cv-general',
+      name: 'General',
+      about: 'Team-wide notices and quick questions.',
+      memberCount: 2,
+      joined: true,
+    },
+    {
+      conversationId: 'cv-design',
+      name: 'Design crit',
+      about: null,
+      memberCount: 1,
+      joined: false,
+    },
+  ],
+};
+
+/** The three chat reads, as `made-up-api.ts` spreads them into its answers. */
+export const CHAT_READS: {
+  readonly 'chat.conversations': ChatConversationsResult;
+  readonly 'chat.messages': ChatMessagesResult;
+  readonly 'chat.channels': ChatChannelsResult;
+} = {
+  'chat.conversations': CONVERSATIONS,
+  // Answered by the conversation asked for (`messagesOf`); this is the direct one's.
+  'chat.messages': DIRECT_MESSAGES,
+  'chat.channels': CHANNELS,
+};
