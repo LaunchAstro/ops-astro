@@ -14,6 +14,8 @@ export interface DecidableRevision {
   readonly id: string;
   readonly digest: string;
   readonly authorPersonId: string;
+  readonly authorActorId: string;
+  readonly delegationId: string | null;
 }
 
 export interface DecisionView {
@@ -33,32 +35,51 @@ export async function latestRevision(
     readonly id: string;
     readonly digest: string;
     readonly created_by_person_id: string;
+    readonly created_by_actor_id: string;
+    readonly delegation_id: string | null;
   }>(
-    `select id, digest, created_by_person_id from public.review_revisions
+    `select id, digest, created_by_person_id, created_by_actor_id, delegation_id from public.review_revisions
       where business_id = $1 and review_id = $2 order by number desc limit 1`,
     [tx.businessId, reviewId],
   );
   return row === undefined
     ? undefined
-    : { id: row.id, digest: row.digest, authorPersonId: row.created_by_person_id };
+    : {
+        id: row.id,
+        digest: row.digest,
+        authorPersonId: row.created_by_person_id,
+        authorActorId: row.created_by_actor_id,
+        delegationId: row.delegation_id,
+      };
 }
 
 /**
- * Whether Astra's latest review of this exact digest approves it: a later `changes_requested`
- * withdraws an earlier approval, and a review of another digest counts for nothing.
+ * An independent agent approval of this exact digest, with no later refusal from any writer.
+ * Personal approvals do not unlock the gate or override a refusal.
+ * Hold the reviewer's delegation against revocation until the decision commits.
+ * Normal settlement or expiry preserves the verdict of a completed run.
  */
 export async function astraApproves(
   tx: TenantQuery,
   revision: Pick<DecidableRevision, 'id' | 'digest'>,
 ): Promise<boolean> {
-  const [latest] = await tx.query<{ readonly verdict: string }>(
-    `select verdict from public.review_astra_reviews
-      where business_id = $1 and revision_id = $2 and digest = $3
-      order by created_at desc, id desc
-      limit 1`,
+  const [row] = await tx.query<{ readonly approved: boolean }>(
+    `select exists (
+       select 1 from public.review_astra_reviews r
+        join public.delegations d on d.business_id = r.business_id and d.id = r.delegation_id
+        where r.business_id = $1 and r.revision_id = $2 and r.digest = $3
+          and d.revoked_at is null and r.verdict = 'approve'
+          and not exists (
+            select 1 from public.review_astra_reviews later
+             where later.business_id = r.business_id and later.revision_id = r.revision_id
+               and later.digest = r.digest and later.verdict = 'changes_requested'
+               and (later.created_at, later.id) > (r.created_at, r.id)
+          )
+        for share of d
+     ) as approved`,
     [tx.businessId, revision.id, revision.digest],
   );
-  return latest?.verdict === 'approve';
+  return row?.approved === true;
 }
 
 interface Writer {
@@ -66,7 +87,7 @@ interface Writer {
   readonly personId: string;
 }
 
-/** Record Astra's review of the locked review's latest revision, as a person; its id. */
+/** Record a person note or an authenticated run verdict on the locked latest revision. */
 export async function insertAstraReview(
   tx: TenantQuery,
   input: {
@@ -75,14 +96,19 @@ export async function insertAstraReview(
     readonly verdict: 'approve' | 'changes_requested';
     readonly review: string;
     readonly writer: Writer;
+    readonly run?: {
+      readonly leaseId: string;
+      readonly fence: number;
+      readonly delegationId: string;
+    };
   },
 ): Promise<string> {
   const id = randomUUID();
   await tx.query(
     `insert into public.review_astra_reviews
        (business_id, id, review_id, revision_id, digest, verdict, review,
-        recorded_by_actor_id, recorded_by_person_id)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        recorded_by_actor_id, recorded_by_person_id, lease_id, lease_fence, delegation_id)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
     [
       tx.businessId,
       id,
@@ -93,6 +119,9 @@ export async function insertAstraReview(
       input.review,
       input.writer.actorId,
       input.writer.personId,
+      input.run?.leaseId ?? null,
+      input.run?.fence ?? null,
+      input.run?.delegationId ?? null,
     ],
   );
   return id;

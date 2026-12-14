@@ -7,10 +7,16 @@
 // per-file cap.
 
 import { randomUUID } from 'node:crypto';
-import { type CommandName } from '../../packages/core-wire/src/surface.ts';
+import {
+  DELEGATION_HEADER,
+  pathOf,
+  type CommandName,
+} from '../../packages/core-wire/src/surface.ts';
 import { issueGrant } from '../../packages/core-records/src/authority/grants.ts';
 import type { Harness } from '../acceptance/role-case-harness.ts';
 import type { AgentRecipe } from './statement-capture-cases.ts';
+import { reviewRun } from '../acceptance/review-run-recipe.ts';
+import { agentPath, bearer, call } from '../acceptance/world.ts';
 
 /** A reservation an agent may pick up, decided by the admin through the routes. */
 export async function reservation(harness: Harness): Promise<string> {
@@ -62,6 +68,24 @@ async function pickedUp(harness: Harness): Promise<Record<string, unknown>> {
  * captured separately below so the agent path stays covered.
  */
 export const AGENT_RECIPES: Partial<Record<CommandName, AgentRecipe>> = {
+  // Independent verdicts use a dedicated reviewer identity and astra_review pickup.
+  'review.record_run_review': async (harness) => {
+    const run = await reviewRun({
+      h: harness,
+      person: (caller, name, body) => harness.asPerson(name, body, 'alpha', caller),
+      agent: (identity, name, body, credential) =>
+        call(
+          harness.world.api,
+          agentPath('alpha', pathOf(name)),
+          { operationId: randomUUID(), ...body },
+          {
+            ...bearer(identity.token),
+            ...(credential === undefined ? {} : { [DELEGATION_HEADER]: credential }),
+          },
+        ),
+    });
+    return { prefix: 'agent', body: run.body, credential: run.credential, token: run.agent.token };
+  },
   'delegation.revoke': async (harness) => {
     const picked = await pickedUp(harness);
     return { prefix: 'person', body: { delegationId: picked['delegationId'] } };

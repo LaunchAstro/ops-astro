@@ -57,6 +57,14 @@ export const reviewBodies = (
   'review.capture_land': () => ({ ...lease, revisionId, ...LANDING }),
   // The worker's carry of pins onto a revision, asked of the lease as the claim is (#2075, #2483).
   'review.carry_pins': () => ({ ...lease, revisionId }),
+  // A normal task delegation cannot submit an independent astra_review verdict.
+  'review.record_run_review': () => ({
+    ...lease,
+    revisionId,
+    digest: 'sha256:0',
+    verdict: 'approve',
+    review: 'A made-up independent review.',
+  }),
   // A pin on the revision's desktop capture, which the planted review has asked (#2012).
   'review.pin_comment': () => ({
     revisionId,
@@ -81,6 +89,7 @@ export const REVIEW_REASONS: Record<string, string> = Object.fromEntries(
     'review.capture_claim',
     'review.capture_land',
     'review.carry_pins',
+    'review.record_run_review',
     'review.pin_comment',
     'review.propose_change',
     'review.make_change_task',

@@ -95,6 +95,9 @@ const NOT_CONTENT: Readonly<Record<string, string>> = {
   // #1623 R1: the worker's own stop, agent-only like `model.call`.
   'run.end':
     'the agent prefix only (the person path refuses it), under a lease: the task already has content',
+  // #2532: an independent agent's run verdict, agent-only like `model.call`.
+  'review.record_run_review':
+    'the agent prefix only (the person path refuses it), under a lease: the task already has content',
   // #2550: a Docs row names the task an agent filed it under (#2524) and is no content on it.
   'docs.create_folder': "a Docs folder, the business's own, beside tasks",
   'docs.create_page': "a Docs page and its first version, the business's own, beside tasks",

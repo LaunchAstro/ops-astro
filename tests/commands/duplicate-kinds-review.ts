@@ -21,6 +21,10 @@ export const REVIEW_DECLARED: Readonly<
   'review.carry_pins': { carry: 'not carried', plant: 'needs a landed revision under a lease' },
   'review.make_change_task': { carry: 'not carried', plant: 'needs an approved change request' },
   'review.decide': { carry: 'not carried', plant: 'needs a review revision' },
+  'review.record_run_review': {
+    carry: 'not carried',
+    plant: 'needs an independent review delegation and lease',
+  },
   'review.record_astra_review': { carry: 'not carried', plant: 'needs a review revision' },
   'media.upload_start': { carry: 'not carried', plant: 'needs a media review and an upload store' },
   'media.upload_parts': { carry: 'not carried', plant: 'needs a media upload' },

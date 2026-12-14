@@ -21,6 +21,7 @@
 // `grant.revoke` takes it, the next call is `DELEGATION_NARROWED`, audited.
 
 import { clientAiCaller } from './client-ai-caller.ts';
+import { reviewRun } from './review-run-recipe.ts';
 import { randomUUID } from 'node:crypto';
 import { PINNED_OPERATION_NAMES } from './operation-inventory.ts';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -289,6 +290,11 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     return agentCell(agent, 'review.make_change_task', body, p.credential, null);
   }
 
+  async function runReviewCell(): Promise<Cell> {
+    const run = await reviewRun(w);
+    return agentCell(run.agent, 'review.record_run_review', { ...run.body }, run.credential, null);
+  }
+
   async function applied(declaration: CommandDeclaration): Promise<Cell> {
     const { name } = declaration;
     const ada = w.h.world.ada;
@@ -395,7 +401,9 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
             ? await changeTaskCell()
             : declaration.name === 'client.set_ai_permission'
               ? await clientChoiceCell()
-              : await applied(declaration);
+              : declaration.name === 'review.record_run_review'
+                ? await runReviewCell()
+                : await applied(declaration);
 
   /** A live lease ada holds as herself (EX-01), on work she proposed and approved. */
   async function adaLease(
@@ -491,6 +499,16 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     return undefined;
   }
 
+  async function refusedRunReview(): Promise<Cell> {
+    const run = await reviewRun(w);
+    return personCell(
+      w.h.world.noah,
+      'review.record_run_review',
+      { ...run.body },
+      'SCOPE_NOT_GRANTED',
+    );
+  }
+
   function refusedBody(declaration: CommandDeclaration): object {
     // Preview rolls back audit too; exercise a refused apply attempt here.
     if (declaration.name === 'client.import') {
@@ -505,6 +523,7 @@ describe.skipIf(serverUrl === undefined)('I13 and I08: audit per exported operat
     const noah = w.h.world.noah;
     const own = refusedOwn(name) ?? refusedOwnGroup(name) ?? refusedOwnAgent(name);
     if (own !== undefined) return own;
+    if (name === 'review.record_run_review') return await refusedRunReview();
     switch (name) {
       // R2 against work that exists and would admit its owner, so the refusal
       // is authority's and not a missing reservation's or a stranger's lease.
