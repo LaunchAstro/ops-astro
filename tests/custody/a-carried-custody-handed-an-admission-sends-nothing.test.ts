@@ -66,3 +66,18 @@ describe('a carried custody handed an admission', () => {
     expect(asked).toStrictEqual([]);
   });
 });
+
+it('a carried custody refuses a host deadline without joining or offering on the runner', async () => {
+  const asked: string[] = [];
+  const { custody, handoff } = recorded(asked);
+  const outcome = await custody.dispatch(
+    'openrouter',
+    REQUEST,
+    undefined,
+    undefined,
+    handoff,
+    Date.now() + 1000,
+  );
+  expect(outcome).toEqual({ kind: 'refused', started: false, code: 'CUSTODY_REQUEST_MALFORMED' });
+  expect(asked).toEqual([]);
+});

@@ -18,19 +18,27 @@
 // writes nothing until that socket is connected, and writes the request then
 // only if its clock is before the deadline; at or past it, the socket goes and
 // the answer is `lapsed`. A write not on the socket by the deadline is cut the
-// same way, so the provider never holds the whole request after it.
+// same way, so the provider never holds the whole request after it. A call
+// whose time is capped at its deadline and runs out before the connect lapses.
 
-import { lookup as systemLookup } from 'node:dns/promises';
-import type { LookupAddress } from 'node:dns';
 import { request as httpRequest, type RequestOptions } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { researchExtras } from './research-destination.ts';
 import { presented, type StoredCredential } from './credentials.ts';
 import { answerOf, type OnChunk, type Outbound } from './egress-answer.ts';
+import {
+  checkedAddresses,
+  forbiddenAddress,
+  literalOf,
+  pinnedTo,
+  resolveBySystem,
+  type Resolve,
+} from './egress-lookup.ts';
 import { pathAllowed, type Extras, type Method } from './egress-routes.ts';
 
 export type { OnChunk, Outbound, OutboundFault } from './egress-answer.ts';
+export type { Resolve } from './egress-lookup.ts';
+
 /** A listed origin, with any fixed headers and non-POST routes of its own (AW-13). */
 export interface Destination extends Extras {
   readonly key: string;
@@ -47,27 +55,6 @@ const FORBIDDEN_HOST = [
   /^metadata(\.google\.internal)?$/iu,
   /^0\.0\.0\.0$/u,
 ];
-
-/** The same hosts by address, IPv4-mapped IPv6 spellings included (BlockList matches those against the IPv4 rules). */
-const FORBIDDEN_ADDRESS = new BlockList();
-FORBIDDEN_ADDRESS.addSubnet('169.254.0.0', 16, 'ipv4');
-FORBIDDEN_ADDRESS.addAddress('0.0.0.0', 'ipv4');
-FORBIDDEN_ADDRESS.addSubnet('fe80::', 10, 'ipv6');
-FORBIDDEN_ADDRESS.addAddress('fd00:ec2::254', 'ipv6');
-FORBIDDEN_ADDRESS.addAddress('::', 'ipv6');
-
-/** Anything that is not an address is forbidden too: a resolver's answer is data, not trust. */
-function forbiddenAddress(address: string): boolean {
-  const family = isIP(address);
-  if (family === 0) return true;
-  return FORBIDDEN_ADDRESS.check(address, family === 4 ? 'ipv4' : 'ipv6');
-}
-
-/** A URL's hostname as an address, when it is one: IPv6 literals lose their brackets. */
-const literalOf = (hostname: string): string | undefined => {
-  const bare = hostname.startsWith('[') ? hostname.slice(1, -1) : hostname;
-  return isIP(bare) === 0 ? undefined : bare;
-};
 
 /** Custody's destination list, refused whole on any entry that is not a bare http(s) origin. */
 export function parseDestinations(
@@ -137,66 +124,6 @@ export interface OutboundRequest {
   readonly maxResponseBytes: number;
 }
 
-/** How a listed name becomes addresses. The system lookup unless a test supplies one. */
-export type Resolve = (
-  hostname: string,
-) => Promise<readonly { readonly address: string; readonly family: number }[]>;
-
-export const resolveBySystem: Resolve = async (hostname) =>
-  await systemLookup(hostname, { all: true, order: 'verbatim' });
-
-/** The work, or the signal's reason once it aborts. The listener goes when the race ends. */
-async function within<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  signal.throwIfAborted();
-  const done = new AbortController();
-  const aborted = new Promise<never>((_resolve, reject) => {
-    signal.addEventListener(
-      'abort',
-      () => {
-        reject(signal.reason);
-      },
-      { once: true, signal: done.signal },
-    );
-  });
-  try {
-    return await Promise.race([work, aborted]);
-  } finally {
-    done.abort();
-  }
-}
-
-/**
- * The addresses the socket may take, every one checked: none when any is
- * forbidden or the lookup fails, and `timeout` when the request's time ran out
- * first, since the lookup is part of the call.
- */
-export async function checkedAddresses(
-  url: URL,
-  resolve: Resolve,
-  signal: AbortSignal,
-): Promise<readonly LookupAddress[] | 'timeout'> {
-  const literal = literalOf(url.hostname);
-  let addresses: readonly LookupAddress[];
-  try {
-    addresses =
-      literal === undefined
-        ? await within(resolve(url.hostname), signal)
-        : [{ address: literal, family: isIP(literal) }];
-  } catch {
-    return signal.aborted ? 'timeout' : [];
-  }
-  return addresses.some((entry) => forbiddenAddress(entry.address)) ? [] : addresses;
-}
-
-/** A lookup that answers only with the checked addresses: the socket never resolves the name again. */
-export const pinnedTo =
-  (addresses: readonly LookupAddress[]): LookupFunction =>
-  (_hostname, options, callback) => {
-    const [first] = addresses;
-    if (options.all === true) callback(null, [...addresses]);
-    else if (first !== undefined) callback(null, first.address, first.family);
-  };
-
 /** Time left before the gate's deadline on its own clock; none at the deadline itself. */
 const left = (gate: SendGate): number => gate.deadlineAt - (gate.now ?? Date.now)();
 
@@ -210,14 +137,17 @@ async function exchange(
   limit: number,
   onChunk?: OnChunk,
   gate?: SendGate,
+  unconnected: 'lapsed' | 'timeout' = 'timeout',
 ): Promise<Outbound> {
   const signal = options.signal;
   return await new Promise<Outbound>((settle) => {
-    const failed = (status: number | null): Outbound => ({
-      ok: false,
-      fault: signal?.aborted === true ? 'timeout' : 'network',
-      status,
-    });
+    let connected = false;
+    // Before a gated socket connects nothing is written: a time capped at its
+    // deadline running out there is `unconnected`, a lapse.
+    const failed = (status: number | null): Outbound =>
+      signal?.aborted === true
+        ? { ok: false, fault: connected ? 'timeout' : unconnected, status }
+        : { ok: false, fault: 'network', status };
     // A gated send never takes a pooled socket: one already connected would write at once.
     const opened = gate === undefined ? options : { ...options, agent: false };
     const outgoing = (url.protocol === 'https:' ? httpsRequest : httpRequest)(url, opened);
@@ -233,6 +163,7 @@ async function exchange(
     }
     outgoing.once('socket', (socket) => {
       socket.once(url.protocol === 'https:' ? 'secureConnect' : 'connect', () => {
+        connected = true;
         const cut = (): void => {
           settle(LAPSED);
           outgoing.destroy();
@@ -270,9 +201,10 @@ export async function send(
   const url = new URL(request.path, destination.origin);
   if (url.origin !== destination.origin) return { ok: false, fault: 'bad_path', status: null };
   // One deadline for the whole call, the lookup included.
+  const unconnected = gate !== undefined && request.timeoutMs >= left(gate) ? 'lapsed' : 'timeout';
   const signal = AbortSignal.timeout(request.timeoutMs);
   const addresses = await checkedAddresses(url, resolve, signal);
-  if (addresses === 'timeout') return { ok: false, fault: 'timeout', status: null };
+  if (addresses === 'timeout') return { ok: false, fault: unconnected, status: null };
   if (addresses.length === 0) return { ok: false, fault: 'forbidden', status: null };
   if (gate !== undefined && left(gate) <= 0) return LAPSED;
   // The destination's fixed headers first; their names never overlap these.
@@ -296,5 +228,6 @@ export async function send(
     request.maxResponseBytes,
     onChunk,
     gate,
+    unconnected,
   );
 }

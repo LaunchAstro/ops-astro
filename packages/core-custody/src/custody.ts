@@ -52,6 +52,8 @@ export type CustodyOutcome =
   | { readonly kind: 'worker_lost'; readonly started: boolean; readonly fault: 'ours' }
   | { readonly kind: 'withheld'; readonly started: true; readonly reason: 'echoed' | 'malformed' };
 
+export { endBy } from './custody-request.ts';
+
 export interface Carrier {
   readonly credentialKind: StorableKind;
   readonly account: string | null;
@@ -93,6 +95,8 @@ export interface Custody {
     admit?: Admit,
     /** A carried call's handoff from the command layer (`carried-custody.ts`); process custody takes none. */
     handoff?: Handoff,
+    /** Absolute deadline on this host: no write or continued request after it. */
+    deadlineAt?: number,
   ): Promise<CustodyOutcome>;
   /**
    * A carried custody's settlement fence, in the settling transaction: whether
@@ -257,13 +261,13 @@ export async function startCustody(config: CustodyConfig): Promise<ProcessCustod
         await dispatchOn(exchange, body, { written: gate.onWritten, piece: onPiece }),
       );
     },
-    dispatch: async (credentialRef, request, onPiece, admit) =>
+    dispatch: async (credentialRef, request, onPiece, admit, _handoff, deadlineAt) =>
       await admittedDispatch(
         exchange,
-        { type: 'dispatch', credentialRef, request },
+        { type: 'dispatch', credentialRef, request, deadlineAt, bounded: true },
         onPiece,
         admit,
-      ),
+      ).then(lapsedRefused),
     object: objectCallOn(exchange),
     prepare: async () => {
       const reply = await exchange({ type: 'prepare' });

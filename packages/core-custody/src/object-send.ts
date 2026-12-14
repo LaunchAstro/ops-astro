@@ -16,7 +16,7 @@
 
 import { request as httpRequest, type IncomingMessage } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { checkedAddresses, pinnedTo, resolveBySystem, type Resolve } from './egress.ts';
+import { checkedAddresses, pinnedTo, resolveBySystem, type Resolve } from './egress-lookup.ts';
 
 export interface ObjectRequest {
   readonly method: 'GET' | 'HEAD' | 'POST' | 'DELETE';

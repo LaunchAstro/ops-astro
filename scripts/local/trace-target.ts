@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// AW-13's pinned local trace target (`scripts/local/trace-target/`): the
-// vendor's compose file at the pin, byte for byte, the checked override, and
-// the model they render to, which is what runs.
+// AW-13's trace target runs the pinned vendor compose, checked override and rendered model.
 // `profileRefusals` names every way the profile drifts from `pin.json`: a
 // vendor byte, the version, an image or its digest, the service set, a port
 // off loopback, or a setting the contract fixes (telemetry off, no licence
@@ -13,7 +11,15 @@
 
 import { execFileSync } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  closeSync,
+  fchmodSync,
+  mkdirSync,
+  openSync,
+  readFileSync,
+  rmSync,
+  writeSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
@@ -250,7 +256,13 @@ function runSettings(port: number): string {
     `LANGFUSE_INIT_USER_PASSWORD=${hex(16)}`,
   ];
   mkdirSync(dirname(ENV_FILE), { recursive: true });
-  writeFileSync(ENV_FILE, `${lines.join('\n')}\n`, { mode: 0o600 });
+  const file = openSync(ENV_FILE, 'w', 0o600);
+  try {
+    fchmodSync(file, 0o600);
+    writeSync(file, `${lines.join('\n')}\n`);
+  } finally {
+    closeSync(file);
+  }
   return ENV_FILE;
 }
 

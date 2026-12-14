@@ -31,6 +31,7 @@ export async function setLoginPassword(
   id: string,
   password: string,
   admit?: Admit,
+  deadlineAt?: number,
 ): Promise<LoginPasswordSet> {
   const operation = broker.operations.get(AUTH_UPDATE_USER_PASSWORD.key);
   const route = broker.routes.find((entry) => entry.provider === operation?.provider);
@@ -54,6 +55,8 @@ export async function setLoginPassword(
     },
     undefined,
     admit,
+    undefined,
+    deadlineAt,
   );
   if (outcome.kind !== 'answered') return 'fault';
   const { outbound } = outcome;
