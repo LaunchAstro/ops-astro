@@ -58,6 +58,7 @@ import {
 } from './restricted-calls-callers.ts';
 import { columnUpdateFindings } from './restricted-calls-columns.ts';
 import { CLIENT_RECORD_SEEDS, SUBMISSION_SEEDS } from './restricted-calls-client-records.ts';
+import { CLIENT_REFERENCE_SEEDS } from './restricted-calls-client-references.ts';
 import { EXTERNAL_ID_SEEDS } from './restricted-calls-external-ids.ts';
 import { describeLiveCorrectionLows } from '../site/live-correction-lows.ts';
 import { describeLiveCorrectionLowsRoundTwo } from '../site/live-correction-lows-2.ts';
@@ -294,6 +295,7 @@ const UNREACHED: Readonly<Record<string, string>> = {
        from public.onboardings o where o.business_id = $1 order by o.id limit 1 returning 1`,
   // A brand voice submission on that client.
   ...SUBMISSION_SEEDS,
+  ...CLIENT_REFERENCE_SEEDS,
   // C60: no journey records a client's written request, so one is written here.
   'public.client_model_requests': `insert into public.client_model_requests
        (business_id, id, client_id, requested_by, requested_on, request_link, providers, outcome,

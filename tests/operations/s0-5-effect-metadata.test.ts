@@ -28,6 +28,7 @@ import { grantTo, type Member } from '../commands/fixture.ts';
 import { AGENT_ONLY } from './s0-5-agent-only.ts';
 import { changed, fingerprint, undeclared } from './s0-5-effect-diff.ts';
 import { EXACT, ON_A_PATH } from './s0-5-effect-on-a-path.ts';
+import { referenceAwareBody, scannedCall, withReferences } from './s0-5-effect-reference.ts';
 
 if (serverUrl === undefined) {
   console.warn('operations/s0-5-effect-metadata: DATABASE_URL is unset, so nothing below ran.');
@@ -100,7 +101,7 @@ async function bodyFor(declaration: CommandDeclaration): Promise<Prepared> {
     if (left.code !== 'ok') throw new Error(`leave before join refused ${left.code}`);
     return channel;
   }
-  return await harness.positiveBody(declaration);
+  return await referenceAwareBody(harness, declaration);
 }
 
 /**
@@ -139,7 +140,7 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
   const own = name === 'client.set_ai_permission' ? await clientAiCaller(harness.world) : null;
   const body = own === null ? prepared.body : { clientId: own.clientId, enabled: false };
   const before = await fingerprint(harness.world.db.admin);
-  const answer = await harness.asPerson(name, body, 'alpha', own?.caller);
+  const answer = await scannedCall(name, () => harness.asPerson(name, body, 'alpha', own?.caller));
   if (answer.code !== 'ok' && answer.code !== FAILS_CLOSED[name]) {
     return [`${name}: its fixture was refused ${answer.code}`];
   }
@@ -162,14 +163,14 @@ async function runFaults(declaration: CommandDeclaration): Promise<string[]> {
  * proved instead. Any other write that changes nothing fails: its declaration
  * would be unproved.
  */
-const NO_CHANGE: Readonly<Record<string, string>> = {
+const NO_CHANGE: Readonly<Record<string, string>> = withReferences({
   'session.end':
     'a sign-out writes only its audit event; the browser ends the credential (tests/commands/c23-session-end.test.ts)',
   'notifications.set_channel':
     'in-app is always on and email waits on AW-07b, so nothing is stored yet (tests/commands/inbox-escalation-settings.test.ts)',
   'media.upload_parts':
     'it signs part URLs at the store and writes no row (tests/review/finished-media-parts-are-not-sent-again-after-a-disconnect.test.ts)',
-};
+});
 
 /**
  * Reads that answer one fixed refusal until a seam lands; the refused call is still

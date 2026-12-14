@@ -19,6 +19,22 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ),
     ...business('record_types', 'field_defs'),
   ]),
+  'reference.upload_start': {
+    ...writing(client('client_references')),
+    intake: ['upload'],
+    outside: [{ provider: 'media-store', forClient: true }],
+  },
+  'reference.upload_parts': {
+    ...writing([]),
+    intake: ['upload'],
+    outside: [{ provider: 'media-store', forClient: true }],
+  },
+  'reference.upload_complete': {
+    ...writing(client('client_references')),
+    intake: ['upload'],
+    outside: [{ provider: 'media-store', forClient: true }],
+  },
+  'reference.annotate': writing(client('client_references')),
   'client.set_privacy': writing(client('clients')),
   'client.set_ai_permission': writing(client('clients', 'client_model_requests')),
   'client.ai_permission': READ,

@@ -195,6 +195,27 @@ const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string,
     'chat.leave': ['conversationId', 'c71-g-isolation'],
   };
 
+/**
+ * A client's private references, by the operand compared. They keep their own
+ * row, with the suite's whole file name, so OWN_SUITE's naming can change apart.
+ */
+const REFERENCE_OPERAND: Readonly<Partial<Record<CommandName, string>>> = {
+  'reference.upload_start': 'clientId',
+  'reference.upload_parts': 'referenceId',
+  'reference.upload_complete': 'referenceId',
+  'reference.annotate': 'referenceId',
+};
+
+/** A reference operation's row, read apart from OWN_SUITE's file-name template. */
+function referenceRow(name: CommandName): string | undefined {
+  const operand = REFERENCE_OPERAND[name];
+  if (operand === undefined) return undefined;
+  return (
+    'executed alternative: ../records/client-references-isolation.test.ts compares a foreign ' +
+    `and a fabricated ${operand} by status and raw bytes, audited at home`
+  );
+}
+
 /** An agent login's own operation: a person is refused by design, so the comparison runs on the agent entry. */
 const AGENT_ENTRY: Readonly<Partial<Record<CommandName, string>>> = {
   'task.take_launch':
@@ -212,6 +233,8 @@ export function alternativeFor(name: CommandName): string | undefined {
       `and a fabricated ${operand} by status and raw bytes, audited at home (ledger I03)`
     );
   }
+  const reference = referenceRow(name);
+  if (reference !== undefined) return reference;
   const own = OWN_SUITE[name];
   if (own !== undefined) {
     return (

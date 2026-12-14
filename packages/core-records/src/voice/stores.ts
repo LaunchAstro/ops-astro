@@ -12,4 +12,8 @@ export * from './import-store.ts';
 export * from './website-store.ts';
 export * from './website-submissions.ts';
 
+export * from './references.ts';
+export * from './reference-uploads.ts';
+export * from './reference-types.ts';
+export * from './reference-refusals.ts';
 export * from './handoff-store.ts';

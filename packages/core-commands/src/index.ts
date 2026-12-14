@@ -182,3 +182,5 @@ export {
   lockLoginAddress,
   refuseHeldElsewhere,
 } from './commands/login-address.ts';
+
+export { withReferenceScanner } from './commands/reference-runtime.ts';

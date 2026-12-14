@@ -19,6 +19,10 @@ export const SEALED_BODIES: ReadonlySet<string> = new Set(['secret.set']);
 export const UNKEPT_ATTEMPTS: ReadonlySet<string> = new Set([
   ...SEALED_BODIES,
   'questionnaire.import',
+  'reference.upload_start',
+  'reference.upload_complete',
+  'reference.upload_parts',
+  'reference.annotate',
 ]);
 
 /** Whether the effects admit client data or a person; an unknown command also withholds values. */
