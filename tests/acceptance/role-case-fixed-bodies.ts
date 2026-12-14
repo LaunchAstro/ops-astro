@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { REFERENCE_UPLOAD } from './reference-bodies.ts';
+import { REFERENCE_UPLOAD, referenceImportBody } from './reference-bodies.ts';
 //
 // The positive control's fixed recipes: the declarations whose minimal valid
 // body is the same literal every time. `role-case-positive-body.ts` answers
@@ -135,6 +135,7 @@ const CLIENT_ID_ONLY: ReadonlySet<string> = new Set([
 ]);
 
 function referenceProbe(name: CommandName): Body {
+  if (name === 'reference.import') return referenceImportBody(randomUUID());
   if (name === 'reference.list') return { clientId: randomUUID() };
   if (name === 'reference.upload_start') return { clientId: randomUUID(), ...REFERENCE_UPLOAD };
   if (name === 'reference.annotate')

@@ -15,6 +15,11 @@ export interface ReferenceNotes {
 }
 
 export interface ReferenceSummary extends ReferenceNotes {
+  readonly copiedFromVoice?: {
+    readonly voiceReferenceId: string;
+    readonly uploadedAt: string;
+    readonly copiedAt: string;
+  };
   readonly referenceId: string;
   readonly clientId: string;
   readonly originalName: string;

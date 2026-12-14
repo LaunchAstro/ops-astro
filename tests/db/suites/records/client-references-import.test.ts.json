@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Copies scanned References through the real API with business, client and person isolation, all-table preview rollback, replay and durable source identity."
+}

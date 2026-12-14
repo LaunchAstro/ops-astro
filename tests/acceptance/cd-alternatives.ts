@@ -204,6 +204,7 @@ const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string,
 const REFERENCE_ROWS: Readonly<
   Partial<Record<CommandName, readonly [operand: string, suite: string]>>
 > = {
+  'reference.import': ['clientId', 'client-references-import'],
   'reference.upload_start': ['clientId', 'client-references-isolation'],
   'reference.upload_parts': ['referenceId', 'client-references-isolation'],
   'reference.upload_complete': ['referenceId', 'client-references-isolation'],

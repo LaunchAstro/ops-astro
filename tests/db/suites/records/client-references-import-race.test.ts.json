@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Proves two References imports of one voice source for two clients, each on its own connection, stage one copy and refuse the other by source id."
+}
