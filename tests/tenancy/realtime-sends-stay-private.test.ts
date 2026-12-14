@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nonPrivateRealtimeSends } from '../support/private-realtime-sends.ts';
+import { reviewed, storeReadsReviewed } from '../support/realtime-store-reads.ts';
 
 const migrations = new URL('../../migrations/', import.meta.url);
 const call = (argument: string) => `realtime.send('{}', 'event', 'topic'${argument})`;
@@ -12,12 +13,35 @@ describe('private Realtime sends', () => {
   it('every migration call passes literal true as its fourth argument', () => {
     const failures = readdirSync(migrations)
       .filter((name) => name.endsWith('.sql'))
-      .flatMap((name) =>
-        nonPrivateRealtimeSends(readFileSync(new URL(name, migrations), 'utf8')).map(
+      .flatMap((name) => {
+        const sql = readFileSync(new URL(name, migrations), 'utf8');
+        return nonPrivateRealtimeSends(sql, reviewed(name, sql)).map(
           (expression) => `${name}: ${expression}`,
-        ),
-      );
+        );
+      });
     expect(failures).toStrictEqual([]);
+  });
+
+  it('lifts only the setting-store refusal for a reviewed file', () => {
+    const read = 'select setconfig from pg_db_role_setting;';
+    expect(() => nonPrivateRealtimeSends(read)).toThrow(/setting storage/u);
+    expect(nonPrivateRealtimeSends(read, true)).toStrictEqual([]);
+    expect(nonPrivateRealtimeSends(`${read} select ${call(', false')};`, true)).toHaveLength(1);
+    expect(() => nonPrivateRealtimeSends('do language plv8 $$ // opaque $$;', true)).toThrow(
+      /Unsupported executable language/u,
+    );
+    expect(() => nonPrivateRealtimeSends('set standard_conforming_strings = off;', true)).toThrow(
+      /standard_conforming_strings/u,
+    );
+  });
+
+  it('pins each reviewed file to a migration that still exists', () => {
+    for (const name of storeReadsReviewed.keys()) {
+      const sql = readFileSync(new URL(name, migrations), 'utf8');
+      expect(reviewed(name, sql)).toBe(true);
+      expect(reviewed(name, `${sql}\nselect 1;`)).toBe(false);
+      expect(reviewed(`unreviewed-${name}`, sql)).toBe(false);
+    }
   });
 
   it.each([
