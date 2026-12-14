@@ -12,13 +12,14 @@
 // questionnaire instead, inside the same delegation (`questionnaire-website-read.ts`).
 
 import { isUuid, type Delegation, type TenantQuery } from '../../../core-records/src/index.ts';
+import { holdAgentClientModelUse } from '../../../core-records/src/authority/agent-model-binding.ts';
 import type { CommandName } from '../../../core-wire/src/index.ts';
 import type { AgentCall, AgentRequest } from './agent-call.ts';
 import { serveDelegated } from './agent-last-check.ts';
 import { readQuestionnaire } from '../reads/questionnaire-read.ts';
 import { readWebsiteQuestionnaire } from '../reads/questionnaire-website-read.ts';
 import { invalid } from './operands.ts';
-import { isCommandRefusal, refuseNotFound } from './refusal.ts';
+import { isCommandRefusal, refuseCommand, refuseNotFound } from './refusal.ts';
 import { refused, type JudgedLast, type Refused } from './outcome.ts';
 import { WEBSITE_ONBOARDING, questionnaireForm } from './questionnaire-website.ts';
 
@@ -56,8 +57,12 @@ const QUESTIONNAIRE_GET: QuestionnaireAgentRow = {
     return typeof form === 'string' ? { website: form === WEBSITE_ONBOARDING } : refused(form);
   },
   // The client the delegation was checked on is the client read: never the body read again.
-  serve: serveDelegated(async (tx, _call, { website }, _delegation, clientId) => {
+  serve: serveDelegated(async (tx, call, { website }, _delegation, clientId) => {
     if (clientId === undefined) return refused(refuseNotFound(['clientId']));
+    if (!(await holdAgentClientModelUse(tx, call.session.actorId, clientId)))
+      return refused(
+        refuseCommand('CLIENT_MODEL_USE_OFF', [], ['Client model use is unavailable.']),
+      );
     const read = website
       ? await readWebsiteQuestionnaire(tx, clientId)
       : await readQuestionnaire(tx, true, clientId);
