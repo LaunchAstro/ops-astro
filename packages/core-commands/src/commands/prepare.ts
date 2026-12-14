@@ -294,13 +294,15 @@ const FREE_OPERANDS: readonly string[] = [
   'where',
 ];
 
-/**
- * An operand the stores cannot hold, refused by name once the caller is
- * authorised and before the target is read, so the handler never reaches the
- * insert that would raise on it.
- */
+// Refuse unstorable operands by name after authorisation and before reading the target,
+// so the handler cannot reach an insert that would raise on them.
 function refuseUnstorableOperands(request: UncheckedRequest): Refused | undefined {
-  const unstorable = unstorableOperands(request, FREE_OPERANDS);
+  // Questionnaire stores check every answer part and refuse it naming the question.
+  const { command } = request;
+  const unstorable = unstorableOperands(
+    request,
+    FREE_OPERANDS.filter((name) => command !== 'questionnaire.answer' || name !== 'value'),
+  );
   if (unstorable.length === 0) return undefined;
   return refused(refuseUnstorable(unstorable));
 }
