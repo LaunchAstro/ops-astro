@@ -58,6 +58,7 @@ export interface TaskRow {
 }
 
 export interface CommandContext {
+  readonly preparingReferenceRemoval?: true;
   /** Only the person client.import handler receives this bounded command composition. */
   readonly importCommand?: ImportCommandRunner;
   readonly session: Session;

@@ -92,6 +92,7 @@ export const IDENTIFIER_BEARING: Readonly<
   'review.make_change_task': ['changeRequestId', 'changeRequest'],
   'review.decide': ['reviewId', 'reviewDecision'],
   'review.record_astra_review': ['reviewId', 'reviewDecision'],
+  'review.record_run_review': ['revisionId', 'reviewDecision'],
   'conversation.message': ['conversationId', 'conversation'],
   'conversation.read': ['conversationId', 'conversation'],
   // AW-04: the drawer's allowance names the caller's own conversation, or none.
@@ -134,6 +135,8 @@ export const IDENTIFIER_BEARING: Readonly<
   'access.reset_factor': ['holderId', 'control'],
   // C60: a client's privacy settings, by its client.
   'client.set_privacy': ['clientId', 'control'],
+  'client.set_ai_permission': ['clientId', 'control'],
+  'client.ai_permission': ['clientId', 'control'],
   // #2316: a client's site and pages, by its client.
   'client.bind_site': ['clientId', 'control'],
   // #2209: a client archived or brought back, by its client.
@@ -189,9 +192,37 @@ const OWN_SUITE: Readonly<Partial<Record<CommandName, readonly [operand: string,
     'chat.send_group': ['conversationId', 'c71-g-isolation'],
     'chat.rename_group': ['conversationId', 'c71-g-isolation'],
     'chat.change_members': ['conversationId', 'c71-g-isolation'],
+    'chat.react': ['messageId', 'chat-reactions'],
     'chat.join': ['conversationId', 'chat-open-channels'],
     'chat.leave': ['conversationId', 'c71-g-isolation'],
   };
+
+/**
+ * A client's private references, by the operand compared and the suite that compares it. They keep
+ * their own rows, with the suite's whole file name, so OWN_SUITE's naming can change apart.
+ */
+const REFERENCE_ROWS: Readonly<
+  Partial<Record<CommandName, readonly [operand: string, suite: string]>>
+> = {
+  'reference.upload_start': ['clientId', 'client-references-isolation'],
+  'reference.upload_parts': ['referenceId', 'client-references-isolation'],
+  'reference.upload_complete': ['referenceId', 'client-references-isolation'],
+  'reference.annotate': ['referenceId', 'client-references-isolation'],
+  'reference.list': ['clientId', 'client-references-read'],
+  'reference.sign_read': ['referenceId', 'client-references-read'],
+  'reference.remove': ['referenceId', 'client-references-read'],
+};
+
+/** A reference operation's row, read apart from OWN_SUITE's file-name template. */
+function referenceRow(name: CommandName): string | undefined {
+  const row = REFERENCE_ROWS[name];
+  if (row === undefined) return undefined;
+  const [operand, suite] = row;
+  return (
+    `executed alternative: ../records/${suite}.test.ts compares a foreign ` +
+    `and a fabricated ${operand} by status and raw bytes, audited at home`
+  );
+}
 
 /** An agent login's own operation: a person is refused by design, so the comparison runs on the agent entry. */
 const AGENT_ENTRY: Readonly<Partial<Record<CommandName, string>>> = {
@@ -210,6 +241,8 @@ export function alternativeFor(name: CommandName): string | undefined {
       `and a fabricated ${operand} by status and raw bytes, audited at home (ledger I03)`
     );
   }
+  const reference = referenceRow(name);
+  if (reference !== undefined) return reference;
   const own = OWN_SUITE[name];
   if (own !== undefined) {
     return (

@@ -1,0 +1,5 @@
+{
+  "kind": "conformance",
+  "isolation": true,
+  "why": "Enrolled client sessions follow welcome and menu doors and exercise own reference commands (#2742)"
+}

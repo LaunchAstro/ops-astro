@@ -84,6 +84,8 @@ export const DOCS_AND_FACTS: Record<string, (record: string) => Record<string, u
   'docs.tree': (record) => ({ taskId: record }),
   // #2715: a client's brand voice answers, read only under a delegation for that client's record.
   'questionnaire.get': (record) => ({ clientId: clientBehind.get(record) ?? record }),
+  // #2736: a client's references, read the same way, under that client's delegation alone.
+  'reference.list': (record) => ({ clientId: clientBehind.get(record) ?? record }),
   'docs.page': (record) => ({ pageId: randomUUID(), taskId: record }),
   'record.update': (record) => written(clientBehind.get(record) ?? record, { tier: 'made-up' }),
   // A client's contacts, kept only under a delegation minted for that client's record: a person

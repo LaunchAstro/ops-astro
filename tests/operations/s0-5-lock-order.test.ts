@@ -77,6 +77,10 @@ const BEFORE_LOCK: readonly (readonly [RegExp, string])[] = [
   ],
   [/^insert into public\.authentication_attempts /u, 'sign-in bookkeeping, never task content'],
   [/^select command, payload_digest, outcome, result from operations /u, 'the idempotency read'],
+  [
+    /^select payload_digest from public\.audit_events where business_id = \$1 and actor_id = \$2 and operation_id = \$3 and command = \$4$/u,
+    "a prepared reference removal's operation identity, read only before any attempt",
+  ],
   [/^select distinct key from public\.field_defs /u, 'system-owned fields refused'],
   [/^select key, id from record_types /u, 'the task spine (held: runtime half)'],
   [/^select id, data ->> 'key' as key, data ->> 'machine_category' /u, 'the spine (held)'],

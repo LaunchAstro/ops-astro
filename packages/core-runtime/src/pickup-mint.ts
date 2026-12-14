@@ -8,7 +8,7 @@
 // so the launch's revoke or lapse ends it and `launch-take.ts` holds it to the
 // run's commands (#2178).
 
-import { mintDelegation, mintPickupChild } from '../../core-records/src/index.ts';
+import { mintDelegation, mintPickupChild, refuseCommand } from '../../core-records/src/index.ts';
 import type { MintedDelegation, TenantQuery } from '../../core-records/src/index.ts';
 import { checkAuthorityAt } from './recovery.ts';
 import type { RuntimeResult } from './refusals.ts';
@@ -29,24 +29,45 @@ export async function mintAgentDelegation(
   expiresAt: Date,
   lockedAt: string,
 ): Promise<RuntimeResult<MintedDelegation>> {
+  const reviewing = work.purpose === 'astra_review';
+  if (reviewing) {
+    const reach = await checkAuthorityAt(
+      tx,
+      [{ kind: 'person', id: request.authorisedByPersonId }],
+      { collection: 'review', action: 'write', scope: { kind: 'business', id: null } },
+      lockedAt,
+    );
+    if (!reach.ok)
+      return {
+        ok: false,
+        refusal: refuseCommand(
+          'DELEGATION_WIDENS',
+          [],
+          [
+            'A review run requires the authorising person to hold live review:write at business scope.',
+          ],
+        ),
+      };
+  }
+  const collections = await delegatedCollections(tx, request, lockedAt);
   const common = {
     agentActorId: request.agentActorId,
     delegatePersonId: request.authorisedByPersonId,
     mintedByActorId: request.mintedByActorId,
     purpose: work.purpose,
-    collections: await delegatedCollections(tx, request, lockedAt),
+    collections: reviewing ? [...collections, 'review'] : collections,
     expiresAt,
   };
   const minted =
     request.launchDelegationId === undefined
       ? await mintDelegation(tx, {
           ...common,
-          actions: ['read', 'comment', 'write'],
+          actions: reviewing ? ['write'] : ['read', 'comment', 'write'],
           purposeScope: { kind: 'record', id: work.task_id },
         })
       : await mintPickupChild(tx, request.launchDelegationId, {
           ...common,
-          actions: ['read', 'write'],
+          actions: reviewing ? ['write'] : ['read', 'write'],
           taskId: work.task_id,
         });
   return minted.ok ? { ok: true, value: minted.value } : { ok: false, refusal: minted.refusal };

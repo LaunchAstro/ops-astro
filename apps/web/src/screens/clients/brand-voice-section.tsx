@@ -42,6 +42,8 @@ import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { RoadmapDoor, roadmapOf } from '../brand-voice/RoadmapResults.tsx';
+import { ReferencesSection } from '../brand-voice/references/Screen.tsx';
+import { AiPermission } from '../brand-voice/AiPermission.tsx';
 
 type Questionnaire = QuestionnaireGetResult['questionnaire'];
 type History = Readonly<Record<string, readonly RecordFieldChangeView[]>>;
@@ -251,11 +253,13 @@ function BrandVoiceBody(props: { readonly questionnaire: Questionnaire }): React
   );
 }
 
-export function BrandVoiceSection(props: {
+interface BrandVoiceSectionProps {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly clientId: string;
-}): ReactElement | null {
+}
+
+function QuestionnaireSection(props: BrandVoiceSectionProps): ReactElement | null {
   const { client, clientId } = props;
   const { state, reload, refresh } = useRead<QuestionnaireGetResult>({
     grantKey: props.grantKey,
@@ -277,6 +281,16 @@ export function BrandVoiceSection(props: {
       <RecordState state={state} subject="brand voice" onRetry={reload} keep>
         {({ questionnaire }) => <BrandVoiceBody questionnaire={questionnaire} />}
       </RecordState>
+      <ReferencesSection {...props} />
     </section>
+  );
+}
+
+export function BrandVoiceSection(props: BrandVoiceSectionProps): ReactElement {
+  return (
+    <>
+      <AiPermission {...props} readOnly />
+      <QuestionnaireSection {...props} />
+    </>
   );
 }

@@ -6,6 +6,7 @@
 // (`tests/api/the-served-api-ships-media-uploads-off-and-limits-starts-across-processes.test.ts`).
 
 import { executeCommand as envelope } from '../../packages/core-commands/src/commands/envelope.ts';
+import { executeRead as read } from '../../packages/core-commands/src/reads/execute.ts';
 import { withMediaStore, withMediaReadBack } from '../../packages/core-commands/src/index.ts';
 import { mediaStoreDouble } from '../review/media-store-double.ts';
 
@@ -17,3 +18,6 @@ export const executeCommand: typeof envelope = async (...call) =>
     MEDIA_STORE.readBack.bind(MEDIA_STORE),
     async () => await withMediaStore(MEDIA_STORE, async () => await envelope(...call)),
   );
+
+export const executeRead: typeof read = async (...call) =>
+  await withMediaStore(MEDIA_STORE, async () => await read(...call));

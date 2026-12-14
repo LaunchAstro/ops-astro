@@ -21,6 +21,7 @@ import {
   useClientsWorld,
 } from '../authority/c32-clients-world.ts';
 import { freshClient } from './client-record-world.ts';
+import { assessProvider, bindProvider, permitClient } from './agent-client-provider-world.ts';
 import {
   LINE,
   PICK,
@@ -207,6 +208,10 @@ describe.skipIf(serverUrl === undefined)('the brand voice answers on the client 
 
   it("an agent's read inside its delegation carries the answers and never a history", async () => {
     const client = await freshClient('Voice History Agent');
+    // #2954: an agent reads a client's answers only on its operator-set provider, which the client allows.
+    await bindProvider('claude');
+    await assessProvider('claude');
+    await permitClient(client.id);
     const person = await clientPerson(client.id);
     await answer(client.id, LINE, said('Agent Seen'), { token: person.token });
     const delegation = await voiceDelegation(client.id, 'voice_history');

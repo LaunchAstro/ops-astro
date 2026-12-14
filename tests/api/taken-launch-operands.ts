@@ -22,6 +22,8 @@ export const OPERANDS: Readonly<Record<string, Readonly<Record<string, unknown>>
   'run.child_handback': { outcome: 'completed' },
   // A brand voice read names a client in `clientId`, read before the delegation, and no task.
   'questionnaire.get': { clientId: randomUUID() },
+  // A client's references read the same way: a client in `clientId`, and no task (#2736).
+  'reference.list': { clientId: randomUUID() },
 };
 
 /** Operations whose bodies name no task: they take their own operands alone. */
@@ -29,4 +31,5 @@ export const NO_TASK: ReadonlySet<string> = new Set([
   'task.take_launch',
   'run.child_handback',
   'questionnaire.get',
+  'reference.list',
 ]);

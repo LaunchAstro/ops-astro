@@ -26,9 +26,8 @@ import {
   type CommandDeclaration,
   type CommandName,
 } from '../../packages/core-wire/src/surface.ts';
-import { executeRead } from '../../packages/core-commands/src/reads/execute.ts';
 import { executeAgentCommand } from '../../packages/core-commands/src/commands/agent-envelope.ts';
-import { executeCommand } from '../acceptance/media-envelope.ts';
+import { executeCommand, executeRead } from '../acceptance/media-envelope.ts';
 import { connect } from '../../packages/core-records/src/tenancy/database.ts';
 import {
   createStatementLog,
@@ -56,7 +55,7 @@ export interface CapturedCall {
   readonly body: Readonly<Record<string, unknown>>;
   /** `person` is the person prefix with a bearer; `agent` the agent prefix. */
   readonly prefix: 'person' | 'agent';
-  /** The bearer a person call presents. Absent means the admin, `ada`. */
+  /** The caller bearer. Absent means the admin (`person`) or world agent (`agent`). */
   readonly token?: string;
   /** The delegation credential an agent call presents, after a pickup. */
   readonly credential?: string;
@@ -99,7 +98,7 @@ export function observe(world: World, execute: typeof executeCommand = executeCo
       const headers =
         captured.prefix === 'agent'
           ? {
-              ...bearer(world.agent.token),
+              ...bearer(captured.token ?? world.agent.token),
               ...(captured.credential === undefined
                 ? {}
                 : { [DELEGATION_HEADER]: captured.credential }),
@@ -222,45 +221,70 @@ export function shapeOf(sent: readonly RecordedStatement[]): Shape {
   };
 }
 
+// An applied model call spans a network send (AW-01): the envelope's
+// transaction holds the money, then the broker's start and settlement and
+// the answer's read of the ledger are each a tenant transaction of their own.
+// An applied operations.read then asks, in a tenant transaction of its own,
+// whether the caller operates the installation (#637), before it adds the
+// service health. An applied reference removal commits its intent first, then settles it (#2736).
+const APPLIED_TRANSACTIONS: Readonly<Record<string, number>> = {
+  'model.call': 4,
+  'operations.read': 2,
+  'reference.remove': 2,
+};
+/** Each resolved snapshot read is three: charge, snapshot, audit. */
+const SNAPSHOT_READS: ReadonlySet<string> = new Set([
+  'task.read',
+  'session.portal',
+  'questionnaire.get',
+]);
+
+type CaptureOutcome = 'applied' | 'refused' | 'unresolved';
+
+function transactionsOf(declaration: CommandDeclaration, outcome: CaptureOutcome): number {
+  if (SNAPSHOT_READS.has(declaration.name) && outcome !== 'unresolved') return 3;
+  return outcome === 'applied' ? (APPLIED_TRANSACTIONS[declaration.name] ?? 1) : 1;
+}
+
+/** The envelope's work savepoints, in the order the operation opens and closes them. */
+function workOf(
+  declaration: CommandDeclaration,
+  savepoint: string,
+  outcome: CaptureOutcome,
+): string[] {
+  // A read has no savepoint, and a login that resolves to no standing never
+  // reaches the envelope that opens one.
+  if (declaration.kind === 'read' || outcome === 'unresolved') return [];
+  const pair = [`savepoint ${savepoint}`, `release savepoint ${savepoint}`];
+  const applied = outcome === 'applied';
+  // An applied client import runs its row's CRM command through the envelope inside its own
+  // work (`client-import-runner.ts`), so that command's savepoint nests in the import's.
+  const nested = declaration.name === 'client.import' && applied ? pair : [];
+  // Each of an applied removal's two transactions runs the envelope's work once.
+  const before = declaration.name === 'reference.remove' && applied ? pair : [];
+  return [
+    ...before,
+    `savepoint ${savepoint}`,
+    ...nested,
+    `${outcome === 'refused' ? 'rollback to' : 'release'} savepoint ${savepoint}`,
+  ];
+}
+
 /** The shape every captured operation must have, whatever its outcome. */
 export function expectedShape(
   declaration: CommandDeclaration,
   prefix: CapturedCall['prefix'],
-  outcome: 'applied' | 'refused' | 'unresolved',
+  outcome: CaptureOutcome,
 ): Shape {
   // The agent prefix runs its own envelope with its own savepoint name.
   const savepoint = prefix === 'agent' ? 'agent_work' : 'command_work';
-  // An applied model call spans a network send (AW-01): the envelope's
-  // transaction holds the money, then the broker's start and settlement and
-  // the answer's read of the ledger are each a tenant transaction of their own.
-  // An applied operations.read then asks, in a tenant transaction of its own,
-  // whether the caller operates the installation (#637), before it adds the
-  // service health. Each resolved snapshot read is three: charge, snapshot, audit.
-  const applied: Readonly<Record<string, number>> = { 'model.call': 4, 'operations.read': 2 };
-  const snapshots = ['task.read', 'session.portal', 'questionnaire.get'];
-  const snapshot = snapshots.includes(declaration.name) && outcome !== 'unresolved' ? 3 : undefined;
-  const transactions = snapshot ?? (outcome === 'applied' ? (applied[declaration.name] ?? 1) : 1);
-  // An applied client import runs its row's CRM command through the envelope inside its own
-  // work (`client-import-runner.ts`), so that command's savepoint nests in the import's.
-  const nested =
-    declaration.name === 'client.import' && outcome === 'applied'
-      ? [`savepoint ${savepoint}`, `release savepoint ${savepoint}`]
-      : [];
+  const transactions = transactionsOf(declaration, outcome);
   return {
     transactions,
     outside: [],
     afterBegin: Array.from({ length: transactions }, () => LOCAL_SETTING),
     ends: Array.from({ length: transactions }, () => 'commit'),
-    // A read has no savepoint, and a login that resolves to no standing never
-    // reaches the envelope that opens one.
-    work:
-      declaration.kind === 'read' || outcome === 'unresolved'
-        ? []
-        : [
-            `savepoint ${savepoint}`,
-            ...nested,
-            `${outcome === 'refused' ? 'rollback to' : 'release'} savepoint ${savepoint}`,
-          ],
+    work: workOf(declaration, savepoint, outcome),
     schemaChanging: [],
     sessionWide: [],
     // An applied save of a person's own preference joins no chain (CS-2.8):

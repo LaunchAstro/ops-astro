@@ -3,8 +3,8 @@
 // C35's rows in the agent operation table (#2011, #2103), spread into `AGENT_OPERATIONS` with
 // that table's own closure, kept apart for its line cap. The open and the capture ask are
 // `record` rows checked on the task their body names (`reviewTaskOf`), so a delegation reaches
-// them only when it carries `review:write` and was minted for that task; a pickup's never
-// carries `review`. The agent writes for its delegating person, on the grants the delegation
+// them only when it carries `review:write` and was minted for that task. Only a dedicated
+// `astra_review` pickup carries `review`. The agent writes for its delegating person, on the grants the delegation
 // draws on, and both those grants and the delegation are asked again after the write's last
 // lock wait (`review-commands.ts`). An agent credential reaches both through the person
 // envelope with its ticked keys (API-2). The claim, the land and the pin carry (#2075) are
@@ -37,6 +37,7 @@ import {
 import { carryPins } from './review-carry.ts';
 import { PIN_COMMENT } from './review-pin.ts';
 import { PROPOSE_CHANGE } from './review-change.ts';
+import { recordRunReview } from './review-run-verdict.ts';
 import { MAKE_CHANGE_TASK } from './review-change-task.ts';
 
 /** A review row: checked on the task its body names, and served under that delegation. */
@@ -166,6 +167,7 @@ type ReviewAgentName =
   | 'review.carry_pins'
   | 'review.pin_comment'
   | 'review.propose_change'
+  | 'review.record_run_review'
   | 'review.make_change_task';
 
 type JudgedRow<R> = Omit<R, 'serve'> & { readonly serve: ReviewAgentRow['serve'] };
@@ -177,6 +179,14 @@ const CHANGE_ROW: JudgedRow<typeof PROPOSE_CHANGE> = {
   ...PROPOSE_CHANGE,
   serve: serveDelegated(PROPOSE_CHANGE.serve),
 };
+const RUN_REVIEW: UnderLease = {
+  authority: 'record',
+  subjectTask: 'lease',
+  replay: 'reauthorise',
+  operands: () => ({}),
+  serve: serveDelegated(recordRunReview),
+};
+
 const CHANGE_TASK_ROW: JudgedRow<typeof MAKE_CHANGE_TASK> = {
   ...MAKE_CHANGE_TASK,
   serve: serveDelegated(MAKE_CHANGE_TASK.serve),
@@ -188,6 +198,7 @@ export const reviewAgentRows = <T>(
       ReviewAgentRow | UnderLease | typeof PIN_ROW | typeof CHANGE_ROW | typeof CHANGE_TASK_ROW,
   ) => T,
 ): readonly (readonly [ReviewAgentName, T])[] => [
+  ['review.record_run_review', close(RUN_REVIEW)],
   ['review.open', close(OPEN)],
   ['review.capture', close(CAPTURE)],
   ['review.capture_claim', close(underLease(claimCapture))],

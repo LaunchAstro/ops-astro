@@ -66,8 +66,9 @@ const OUTSIDE_REACH: ReadonlySet<CommandName> = new Set<CommandName>([
   'run.revise_state',
   // A live correction is an agent's only inside a pickup's delegation for its own task (C80).
   'live_correction.request',
-  // Docs reads (#2522) and brand voice answers (#2715): under a task's or client's delegation only.
-  ...(['docs.tree', 'docs.page', 'questionnaire.get'] as const),
+  // Docs reads (#2522), brand voice answers (#2715) and a client's references (#2736): under a
+  // task's or client's delegation only.
+  ...(['docs.tree', 'docs.page', 'questionnaire.get', 'reference.list'] as const),
 ]);
 
 /** The rows an agent credential's call may reach. */

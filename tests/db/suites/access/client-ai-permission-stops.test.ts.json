@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Changes installation readiness to prove client withdrawal remains possible while enabling is refused."
+}

@@ -68,6 +68,7 @@ const AGENT_EXCLUDED_BY_DESIGN: ReadonlySet<CommandName> = new Set([
   ...(['task.decide', 'task.create', 'task.request_delete', 'task.take_launch'] as const),
   ...(['review.open', 'review.capture', 'review.pin_comment', 'review.propose_change'] as const),
   'review.make_change_task',
+  'review.record_run_review',
   // The hold's pickup delegation carries no docs: each Docs write (#2519) and read (#2522) is excluded from it.
   ...(['docs.create_folder', 'docs.create_page', 'docs.update_page'] as const),
   ...(['docs.tree', 'docs.page'] as const),
@@ -78,6 +79,8 @@ const AGENT_EXCLUDED_BY_DESIGN: ReadonlySet<CommandName> = new Set([
   ...(['record.create', 'record.link', 'record.unlink', 'record.set_main_contact'] as const),
   // #2715: a client's brand voice answers, read only under a delegation for that client's record.
   'questionnaire.get',
+  // #2736: a client's references, read only under a delegation for that client's record.
+  'reference.list',
 ]);
 const cells = AGENT_OPERATIONS.flatMap((operation) =>
   TOP_LEVEL_FIELDS.map((key) => ({ operation, key })),

@@ -24,6 +24,7 @@ import { seedForeignChangeRequest } from './c57-bodies.ts';
 import { seedForeignDocs } from './docs-recipes.ts';
 import { seedForeignTag, freshClientTag } from './tag-recipes.ts';
 import { ABOUT, PAGE } from '../site/c80-sites.ts';
+import { reviewRun } from './review-run-recipe.ts';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CommandName } from '../../packages/core-wire/src/surface.ts';
@@ -642,6 +643,11 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
             value: { main: 'An answer never saved', followup: '', note: '' },
           })),
         ],
+        ['client.ai_permission', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
+        [
+          'client.set_ai_permission',
+          pair('clientId', f.clientId, (clientId) => ({ clientId, enabled: false })),
+        ],
         ['questionnaire.get', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         ['questionnaire.handoff', pair('clientId', f.clientId, (clientId) => ({ clientId }))],
         // Bravo's client named in an alpha brand voice submit.
@@ -1045,7 +1051,7 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
     CASE.reviewDecision,
     async () => {
       // A review of bravo's and fabricated ids: each pair answers alike.
-      const { reviewId } = await seedForeignReview(
+      const { reviewId, revisionId } = await seedForeignReview(
         w.h.world.db.admin,
         w.h.world.bravo,
         w.foreign.task.id,
@@ -1061,6 +1067,16 @@ describe.skipIf(serverUrl === undefined)('identifier negatives (I03, I04)', () =
       await refuses('review.record_astra_review', 'reviewId', ada, 'NOT_FOUND', {
         foreign: { ...astra, reviewId },
         fabricated: { ...astra, reviewId: randomUUID() },
+      });
+      const run = await reviewRun(w);
+      const presenter: Presenter = {
+        kind: 'agent',
+        identity: run.agent,
+        credential: run.credential,
+      };
+      await refuses('review.record_run_review', 'revisionId', presenter, 'NOT_FOUND', {
+        foreign: { ...run.body, revisionId },
+        fabricated: { ...run.body, revisionId: randomUUID() },
       });
     },
     120_000,

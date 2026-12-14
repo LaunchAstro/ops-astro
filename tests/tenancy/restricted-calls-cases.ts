@@ -126,9 +126,9 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['siu', 'overseas_services'],
   // 0053 (C81): a data class is set by insert or update; never deleted.
   ['siu', 'data_classes'],
-  // 0054 (API-2): an agent credential is issued by insert and revoked by
-  // update; never deleted.
+  // 0054 (API-2): agent credentials are inserted and revoked by update; never deleted.
   ['siu', 'agent_credentials'],
+  ['s', 'agent_model_bindings'],
   // 0055 (C32): a client is written once and never deleted; C60 updates its
   // four privacy settings alone, by the column grant in COLUMN_UPDATES.
   ['si', 'clients'],
@@ -157,7 +157,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['siu', 'time_entries'],
   // 0081: a tag stays in the vocabulary; a task's tag is a row deleted on removal.
   ['si', 'tags'],
-  ['sid', 'task_tags'],
+  ['sid', 'task_tags chat_reactions'],
   // 20261006074341: a conversation member's row; a member leaves by a mark, never a delete.
   ['siu', 'team_conversation_members'],
   // C80: a live correction takes updates (a decision is one); its receipts

@@ -11,6 +11,18 @@ import { run } from '../../scripts/command-parity.mjs';
 
 const root = join(import.meta.dirname, '../..');
 
+it.each([
+  'screens/brand-voice/references/UploadPanel.tsx',
+  'screens/brand-voice/references/upload.ts',
+])('the signed upload transport in %s does not exempt another direct request', (file) => {
+  const original = readFileSync(join(root, 'apps/web/src', file), 'utf8');
+  expect(run(new Map([[file, original]])).failures).toEqual([]);
+  const planted = `${original}\nvoid fetch('/api/b/example/task/delete');\n`;
+  expect(run(new Map([[file, planted]])).failures).toContain(
+    `${file} sends a request itself, with no command or CLI verb`,
+  );
+});
+
 it('a double-quoted stateful action fails parity', () => {
   const files = new Map([
     [

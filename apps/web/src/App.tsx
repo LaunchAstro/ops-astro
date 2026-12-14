@@ -215,7 +215,7 @@ export function App(props: AppProps): ReactElement {
     return (
       <>
         {idleWarning}
-        <ClientFrame portal={portal} page={content} {...shown} />
+        <ClientFrame portal={portal} address={bare} page={content} {...shown} />
       </>
     );
   }

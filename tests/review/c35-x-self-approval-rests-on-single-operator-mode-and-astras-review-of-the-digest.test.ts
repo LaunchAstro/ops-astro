@@ -66,21 +66,14 @@ async function insertDecision(
 }
 
 describe.skipIf(serverUrl === undefined)('C35-X self-approval', () => {
-  it('C35-X self-approval admitted in single-operator mode with Astra’s review recorded for the exact digest', async () => {
+  it('C35-X personal notes remain recorded but do not admit self-approval', async () => {
     expect(codeOf(await w.setMode(w.beta, w.eve, true))).toBe('not-a-refusal');
     const opened = await eveOpens();
     expect(codeOf(await w.astra(w.eve, opened, 'approve', w.beta))).toBe('not-a-refusal');
 
     const approved = await w.decide(w.eve, opened, w.beta);
-    expect(codeOf(approved)).toBe('not-a-refusal');
-    expect(detailOf(approved)).toMatchObject({ singleOperatorSelfApproval: true });
-    expect((await w.decisions(w.beta)).at(-1)).toMatchObject({
-      revision_id: opened.revisionId,
-      digest: opened.digest,
-      author_person_id: w.eve.personId,
-      decided_by_person_id: w.eve.personId,
-      single_operator_self_approval: true,
-    });
+    expect(codeOf(approved)).toBe('ASTRA_REVIEW_MISSING');
+    expect(await w.decisions(w.beta)).toEqual([]);
     // The Astra review is kept with its digest and the person who recorded it, never changed.
     const [astra] = await w.world.db.admin.execute<Record<string, unknown>>(
       `select digest, verdict, review, recorded_by_person_id from public.review_astra_reviews
@@ -137,7 +130,7 @@ describe.skipIf(serverUrl === undefined)('C35-X self-approval', () => {
         mark: false,
       }),
     ).toMatch(/a person decides as themselves/u);
-    expect(await w.decisions(w.beta)).toHaveLength(1);
+    expect(await w.decisions(w.beta)).toHaveLength(0);
   });
 
   it('C35-X self-approval refused without a recorded Astra review, or with one bound to an earlier digest', async () => {
@@ -162,7 +155,7 @@ describe.skipIf(serverUrl === undefined)('C35-X self-approval', () => {
       /no approving Astra review of this digest/u,
     );
     expect(codeOf(await w.astra(w.eve, second, 'approve', w.beta))).toBe('not-a-refusal');
-    expect(codeOf(await w.decide(w.eve, second, w.beta))).toBe('not-a-refusal');
+    expect(codeOf(await w.decide(w.eve, second, w.beta))).toBe('ASTRA_REVIEW_MISSING');
     // A business's earlier self-approval waives nothing: the next revision needs its own review.
     const third = await eveOpens();
     expect(codeOf(await w.decide(w.eve, third, w.beta))).toBe('ASTRA_REVIEW_MISSING');
