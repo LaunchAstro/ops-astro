@@ -16,7 +16,7 @@ import { useRead } from '../data/use-read.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { useChat, talkOf } from './team/chat.ts';
 import { useChatOutbox } from './team/outbox.ts';
-import { threadAddress, messageAddress } from './team/chat-links.ts';
+import { threadProps, messageAddress } from './team/chat-links.ts';
 import { useChatTasks } from './team/chat-tasks.ts';
 import { commandOf } from './team/commands.ts';
 import { useChannelWrite, reactionProps } from './team/channel-write.ts';
@@ -144,8 +144,7 @@ function pageFor(
     lastRead: thread.lastRead,
     tasks: model.tasks,
     target: model.address.hash.slice(1) || null,
-    threadId: model.address.searchParams.get('thread'),
-    onThread: (id) => props.navigate(threadAddress(model.address, id)),
+    ...threadProps(model.address, props.navigate),
     canSend: member,
     onPeople: view.canManage ? () => model.setShowPeople(view.conversationId) : null,
     onRead: () => markLatestRead(model),

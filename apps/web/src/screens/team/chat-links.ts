@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import type { TeamMessage } from '@launchastro/ui';
+import type { ChatPageProps, TeamMessage } from '@launchastro/ui';
 import { pathTo } from '../../routes.ts';
 
 export function threadAddress(address: URL, id: string | null): string {
@@ -8,6 +8,17 @@ export function threadAddress(address: URL, id: string | null): string {
   else next.searchParams.set('thread', id);
   next.hash = '';
   return `${next.pathname}${next.search}`;
+}
+
+/** The reply thread an address opens, and how to open another from it. */
+export function threadProps(
+  address: URL,
+  navigate: (path: string) => void,
+): Pick<ChatPageProps, 'threadId' | 'onThread'> {
+  return {
+    threadId: address.searchParams.get('thread'),
+    onThread: (id) => navigate(threadAddress(address, id)),
+  };
 }
 
 export function messageAddress(origin: string, conversation: string, message: TeamMessage): string {
