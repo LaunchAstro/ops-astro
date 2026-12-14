@@ -80,9 +80,10 @@ describe('Settings ▸ Access keeps same-named clients and records apart', () =>
     await openPerson(view, MIA.personId);
     const places = view.all('[data-access="may-do"] > li').map((each) => each.textContent ?? '');
     expect(places).toHaveLength(2);
-    expect(places[0]).toContain('Tasks: Read');
+    expect(places[0]).toContain('Tasks: Custom');
+    expect(places[0]).toContain('Read');
     expect(places[0]).not.toContain('Edit');
-    expect(places[1]).toContain('Tasks: Edit');
+    expect(places[1]).toContain('Edit');
   });
 
   it('keeps a policy row for each record', async () => {

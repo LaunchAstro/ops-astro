@@ -54,7 +54,7 @@ describe('preview of a teammate on Settings ▸ Access', () => {
     await settle();
     // The preview is the server's reread, not the choice in the form.
     expect(preview(view)).toContain(ACME.name);
-    expect(preview(view)).toContain('Tasks: Read');
+    expect(preview(view)).toContain('Tasks: Custom');
     expect(preview(view)).not.toContain(BOLT.name);
     expect(preview(view)).not.toMatch(/whole business/iu);
   });

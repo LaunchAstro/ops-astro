@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
 // Settings ▸ Access in plain words on a page: what someone may do now, per
-// place it reaches, and a set of keys as one line per permission. The
-// `collection:action` code sits small beside the words, for support only. A
-// client is named only from the read's own records (`scopeWords`).
+// place it reaches, and a set of keys as one line per permission at its level
+// (`levels.ts`). A Custom line has Details listing exactly the actions held.
+// The `collection:action` code sits small beside the words, for support only.
+// A client is named only from the read's own records (`scopeWords`).
 
 import type { ReactElement } from 'react';
 import type { AccessPermission, ClientView } from '../../../../../packages/core-wire/src/index.ts';
 import { scopeWords } from './rows.tsx';
-import { accessWords } from './words.ts';
+import { levelLines, type LevelLine } from './levels.ts';
 
 /** A small support code beside the plain words: never the main text. */
 export const Code = (props: { readonly children: string }): ReactElement => (
@@ -29,13 +30,33 @@ export const Codes = (props: { readonly codes: readonly string[] }): ReactElemen
   </>
 );
 
-/** Keys as lines of plain words, one per permission, the codes small beside them. */
+/** One permission at its level, its codes small beside; a Custom one with Details listing the actions held and their codes. */
+function Line(props: { readonly line: LevelLine; readonly after?: string }): ReactElement {
+  const { line } = props;
+  return (
+    <>
+      {line.words}
+      {props.after ?? ''}
+      {line.level === 'custom' ? (
+        <details data-custom-details>
+          <summary>Details</summary>
+          <span data-actions>{line.actions}</span>
+          <Codes codes={line.codes} />
+        </details>
+      ) : (
+        <Codes codes={line.codes} />
+      )}
+    </>
+  );
+}
+
+/** Keys as lines of plain words, one per permission at its level. */
 export function AccessLines(props: { readonly keys: readonly AccessPermission[] }): ReactElement {
   return (
     <div className="stack">
-      {accessWords(props.keys).map((line) => (
-        <span key={line.collection}>
-          {line.words} <Codes codes={line.codes} />
+      {levelLines(props.keys).map((line) => (
+        <span key={line.collection} data-level-line={line.level}>
+          <Line line={line} />
         </span>
       ))}
     </div>
@@ -81,13 +102,14 @@ function Place(props: {
     <li>
       <strong>{place.charAt(0).toUpperCase() + place.slice(1)}</strong>
       <ul>
-        {accessWords(held).map((line) => {
+        {levelLines(held).map((line) => {
           const stepUp = held.some((x) => x.collection === line.collection && x.stepUp === true);
           return (
-            <li key={line.collection}>
-              {line.words}
-              {stepUp && props.stepUpWords !== undefined ? `, ${props.stepUpWords}` : ''}{' '}
-              <Codes codes={line.codes} />
+            <li key={line.collection} data-level-line={line.level}>
+              <Line
+                line={line}
+                after={stepUp && props.stepUpWords !== undefined ? `, ${props.stepUpWords}` : ''}
+              />
             </li>
           );
         })}
