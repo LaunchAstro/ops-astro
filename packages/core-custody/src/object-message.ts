@@ -46,7 +46,7 @@ import {
   type Message,
 } from './object-call.ts';
 import { signTransfer } from './object-signature.ts';
-import { rangeMargin, spelledIn } from './redaction.ts';
+import { rangeMargin, spelledIn, withholds } from './redaction.ts';
 import { isInt, MOST_AHEAD_MS, opOf, type ObjectOp } from './object-operands.ts';
 
 const NAMESPACE = 'http://s3.amazonaws.com/doc/2006-03-01/';
@@ -214,7 +214,9 @@ async function single(call: Call, op: ObjectOp, key: string, uploadId: string, b
       const read = bucketLocation(reply);
       return typeof read === 'string'
         ? fault(read === 'unknown' ? 'status' : read, true)
-        : kept(call, read.value, { location: read.value });
+        : withholds([read.value, bucket], call.credential)
+          ? fault('withheld', true)
+          : answered({ location: read.value, bucket });
     }
     default:
       return replyOf(abortDays(reply), (days) => ({ abortDays: days }), { abortDays: null });

@@ -109,6 +109,7 @@ export const PINNED_OPERATIONS = {
   'map.revise': 'identifier',
   'map.scope': 'identifier',
   'map.view': 'identifier',
+  'media.store_read_back': 'target-free',
   'media.upload_abandon': 'identifier',
   'media.upload_complete': 'identifier',
   'media.upload_parts': 'identifier',

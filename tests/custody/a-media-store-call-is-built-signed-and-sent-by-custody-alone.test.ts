@@ -79,7 +79,7 @@ it('an upload opens, takes presigned parts, lists, completes and reads back the 
 });
 
 it('the bucket reports its location and the days after which an incomplete upload is aborted', async () => {
-  expect(answerOf(await call('locate'))).toEqual({ location: 'oc' });
+  expect(answerOf(await call('locate'))).toEqual({ location: 'oc', bucket: 'review-media' });
   expect(answerOf(await call('lifecycle'))).toEqual({ abortDays: 7 });
   world.lifecycle = undefined;
   expect(answerOf(await call('lifecycle'))).toEqual({ abortDays: null });
