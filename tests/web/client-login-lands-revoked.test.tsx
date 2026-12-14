@@ -19,6 +19,7 @@ import { browser, person, until } from './sign-in-page-world.tsx';
 import { FIRST_SECTION, YES_NO, card } from './brand-voice-screen-world.tsx';
 import {
   clientOf,
+  landed,
   openApp,
   revoked,
   seatedAt,
@@ -44,6 +45,7 @@ describe.skipIf(serverUrl === undefined)("a client's login revoked while its pag
     await signedInAs(opened, cal);
     const page = opened;
     await until(() => page.view.find('[data-voice-mode="answer"]') !== null, 'it is open');
+    await landed(page, 'its first reads answer');
 
     expect(await revoked(at)).toBe('applied');
     await page.go('/portal/');
@@ -67,6 +69,7 @@ describe.skipIf(serverUrl === undefined)("a client's login revoked while its pag
       () => page.view.find('[data-voice-mode="answer"]') !== null,
       'the questionnaire is open for answering',
     );
+    await landed(page, 'its first reads answer');
     await page.view.click(`[data-voice-section="${FIRST_SECTION}"] [data-voice-open] button`);
     await until(() => page.view.find(card(YES_NO)) !== null, 'the section is open');
 
@@ -99,6 +102,7 @@ describe.skipIf(serverUrl === undefined)("a client's login revoked while its pag
     await signedInAs(opened, cal);
     const first = opened;
     await until(() => first.view.find('[data-voice-mode="answer"]') !== null, 'it is open');
+    await landed(first, 'its first reads answer');
 
     await world.db.app.withBusiness(at.business, async (tx) => {
       await tx.query(

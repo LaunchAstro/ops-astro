@@ -58,7 +58,7 @@ import type {
   PersonView,
 } from '../../../../packages/core-wire/src/index.ts';
 import { GiveAccess, GiveStaffAccess, giveStaffWith } from './access/acts.tsx';
-import { AgentCredential, holdsCredentialWrite } from './access/credential.tsx';
+import { AgentCredential } from './access/credential.tsx';
 import { InviteSection } from './access/invite-section.tsx';
 import { holdsAccess } from './access/invite.tsx';
 import { ClientPrivacy } from './access/privacy.tsx';
@@ -248,17 +248,17 @@ export function AccessScreen(props: AccessScreenProps): ReactElement {
   );
 }
 
-/** The agent credential and invitation sections, each drawn only for a holder of its key. */
+/** The agent credential section (it judges its own viewer) and, for share, the invitations. */
 function MembersExtras(props: {
   readonly client: OperationsClient;
   readonly grantKey: string;
   readonly capabilities: Parameters<typeof holdsAccess>[0];
   readonly invites: ReturnType<typeof useAct>;
 }): ReactElement {
-  const { client, capabilities, invites } = props;
+  const { client, grantKey, capabilities, invites } = props;
   return (
     <>
-      {holdsCredentialWrite(capabilities) ? <AgentCredential client={client} /> : null}
+      <AgentCredential client={client} grantKey={grantKey} capabilities={capabilities} />
       {holdsAccess(capabilities, 'share') ? (
         <InviteSection
           client={client}

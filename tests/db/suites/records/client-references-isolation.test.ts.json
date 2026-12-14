@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "Two-business, wrong-client and same-client second-person isolation; agents refused; names and notes stay out of errors, logs and receipts."
+}

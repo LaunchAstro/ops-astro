@@ -8,7 +8,9 @@
 // the secret. A person switch drops the secret and any answer still out. The
 // server is modelled as `credential-write.ts` and the register answer it: the
 // same operation replays its first success, a new one on a revoked credential
-// is a 409. The world is `access-screen-world.tsx`'s.
+// is a 409. The credential made is listed by `credential.list` once issued
+// (#1837), and still listed after the revocation, as a list read that lags it
+// would. The world is `access-screen-world.tsx`'s.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { AccessScreen } from '../../apps/web/src/screens/Access.tsx';
@@ -42,6 +44,24 @@ const ISSUED = {
   detail: { credentialId: 'cred-r', expiresAt: '2026-11-01T00:00:00.000Z', credential: SECRET },
 };
 const REVOKED = json({ recordId: 'cred-r', revision: 2 });
+const LISTED = {
+  credentialId: 'cred-r',
+  purpose: 'An agent of mine',
+  scope: [
+    { collection: 'task', action: 'read' },
+    { collection: 'task', action: 'write' },
+  ],
+  issuedAt: '2026-10-25T00:00:00.000Z',
+  expiresAt: ISSUED.detail.expiresAt,
+  person: { personId: ADA.personId, name: ADA.name },
+};
+/** `credential.list` for `api`: the credential, once an issue was sent. */
+const listedBy = (api: () => ReturnType<typeof server> | undefined) => () =>
+  api()
+    ?.commands()
+    .some((call) => call.url.endsWith('/credential/issue')) === true
+    ? [LISTED]
+    : [];
 
 async function make(view: Awaited<ReturnType<typeof open>>): Promise<void> {
   await view.type('[data-access="credential"] [data-field="purpose"] input', 'An agent of mine');
@@ -82,6 +102,8 @@ describe('agent credential revocation on Settings ▸ Access', () => {
           : refusal('CREDENTIAL_ALREADY_REVOKED', 409);
       },
       ISSUER,
+      [],
+      listedBy(() => api),
     );
     const view = await open(api.fetch);
     await make(view);
@@ -104,6 +126,8 @@ describe('agent credential revocation on Settings ▸ Access: other answers', ()
           ? json(ISSUED)
           : refusal('CREDENTIAL_ALREADY_REVOKED', 409),
       ISSUER,
+      [],
+      listedBy(() => api),
     );
     const view = await open(api.fetch);
     await make(view);
@@ -123,6 +147,8 @@ describe('agent credential revocation on Settings ▸ Access: other answers', ()
           ? json(ISSUED)
           : refusal('NOT_FOUND', 404),
       ISSUER,
+      [],
+      listedBy(() => api),
     );
     const view = await open(api.fetch);
     await make(view);

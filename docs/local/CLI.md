@@ -7,6 +7,10 @@ It is a client of the same authenticated API the browser uses: each call posts
 one operation over HTTP and prints what the API answered. It has no other path
 to the data.
 
+Before an agent reads client questionnaire content, an operator must
+[bind its identity to its model provider](AGENT-MODEL-BINDINGS.md).
+Use a separate identity and credential for each provider.
+
 ## Running it
 
 Nothing to install beyond the repository's own dependencies. From the
