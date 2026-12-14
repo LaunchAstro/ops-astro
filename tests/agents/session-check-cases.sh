@@ -112,6 +112,126 @@ Prefer ripgrep over grep. Keep replies short.
 EOF
 expect "a global file with no foreign load is fine" "$TMP/harmless.md" ok
 
+# Work locations are not load conditions. Keep the load's own directory scope.
+cat > "$TMP/location-elsewhere.md" <<EOF
+Only when the working directory is inside ~/fixture-workspace,
+load the Fixture Pre-Prompt.
+
+## Where work goes
+New agent work goes in "$REPO_ROOT".
+EOF
+expect "personal work paths do not broaden a foreign load" "$TMP/location-elsewhere.md" ok
+
+cat > "$TMP/personal-paths.md" <<EOF
+Edit the System Prompt file only in ~/fixture-workspace.
+New agent work goes in "$REPO_ROOT".
+EOF
+expect "a system prompt mention and work paths are not a load" "$TMP/personal-paths.md" ok
+
+cat > "$TMP/task-boot.md" <<EOF
+## Start-up
+- **Task agent** (\`AGENT_TASK=1\` is set, or another agent launched you with a brief): the brief is your whole boot. Load only what it names. Finish with close-out.
+- **Otherwise** (a chat with the owner, a director or an orchestrator): follow the Fixture pre-prompt, \`~/fixture-workspace/Fixture Pre-Prompt.md\`.
+
+## Where work goes
+New agent work goes in "$REPO_ROOT".
+EOF
+AGENT_TASK=1 expect "a task-only boot excludes the otherwise load for a task" "$TMP/task-boot.md" ok
+AGENT_TASK=0 expect "an active otherwise load is still refused" "$TMP/task-boot.md" fail
+
+cat > "$TMP/unrelated-condition.md" <<EOF
+Only when the working directory is inside ~/fixture-workspace, keep replies short.
+
+Load the Fixture Pre-Prompt from ~/fixture-workspace.
+EOF
+expect "an unrelated condition cannot scope an unconditional load" "$TMP/unrelated-condition.md" fail
+
+cat > "$TMP/two-loads.md" <<EOF
+Only when the working directory is inside ~/fixture-workspace, load the Fixture Pre-Prompt.
+
+Load the Other Pre-Prompt unconditionally.
+EOF
+expect "every load is checked even after an excluded load" "$TMP/two-loads.md" fail
+
+cat > "$TMP/edit-prompt.md" <<'EOF'
+Before editing the pre-prompt, follow `~/skills/adding-a-rule/SKILL.md`. Changes to the pre-prompt need approval.
+EOF
+expect "a skill instruction about editing a prompt is not a boot load" "$TMP/edit-prompt.md" ok
+
+# A task branch never exempts an independent unconditional load.
+cat "$TMP/task-boot.md" > "$TMP/task-plus-load.md"
+printf '\nLoad the Other Pre-Prompt.\n' >> "$TMP/task-plus-load.md"
+AGENT_TASK=1 expect "a task-only boot does not exempt another load" "$TMP/task-plus-load.md" fail
+
+cat > "$TMP/extra-predicate.md" <<EOF
+Only when the working directory is inside ~/fixture-workspace, load the Fixture Pre-Prompt unless the directory is elsewhere.
+EOF
+expect "a second predicate needs inspection" "$TMP/extra-predicate.md" fail
+
+cat > "$TMP/quoted-space.md" <<EOF
+Only when the working directory is inside "$REPO_ROOT/a space/..", load the Fixture Pre-Prompt.
+EOF
+expect "quoted paths with spaces and dot segments resolve before matching" "$TMP/quoted-space.md" fail
+
+cat > "$TMP/root-scope.md" <<'EOF'
+Only when the working directory is inside /, load the Fixture Pre-Prompt.
+EOF
+expect "a root directory condition applies everywhere" "$TMP/root-scope.md" fail
+
+cat > "$TMP/unknown-context.md" <<'EOF'
+Only when the working directory is inside ~/fixture-workspace or *, load the Fixture Pre-Prompt.
+EOF
+expect "an unsupported scope cannot silently exclude this repository" "$TMP/unknown-context.md" fail
+
+# Unclear prose is an inspection requirement, not a proven match or a pass.
+line="$(verdict "$TMP/vague.md")"
+if printf '%s' "$line" | grep -qi 'PROBLEM.*needs inspection'; then
+  pass "an unclear load condition explicitly needs inspection"
+else
+  fail "an unclear load condition explicitly needs inspection" "$line"
+fi
+
+# Direct parser cases also exercise macOS's stock Python, independently of
+# the project-memory check (which uses Python 3.11's tomllib).
+for verb in Apply Use Boot Start Open Import Source Gets Obey; do
+  printf '%s the Fixture Pre-Prompt in every session.\n' "$verb" > "$TMP/unknown-$verb.md"
+done
+cat > "$TMP/mixed-unknown.md" <<'EOF'
+Only when the working directory is inside ~/fixture-workspace, load the Fixture Pre-Prompt. Obey the Other Pre-Prompt in every session.
+EOF
+cat > "$TMP/edit-and-unknown.md" <<'EOF'
+Edit the System Prompt file only in ~/fixture-workspace. Apply the Other Pre-Prompt in every session.
+EOF
+cat > "$TMP/edit-path.md" <<'EOF'
+Edit it only in the vault: `Skills & Automations/System Prompt/Global Instructions.md`.
+Changes to this file, the pre-prompt or memory are proposals to the owner; edit them only after approval.
+EOF
+cat > "$TMP/edit-rules.md" <<'EOF'
+## Rules and memory
+Before adding a rule or a memory anywhere (memory, an `AGENTS.md`, this file or the pre-prompt), follow `~/skills/adding-a-rule/SKILL.md`.
+Changes to this file, the pre-prompt or memory are proposals to the owner; edit them only after approval.
+EOF
+for interpreter in python3 /usr/bin/python3; do
+  for fixture in harmless scoped-elsewhere personal-paths edit-prompt edit-path edit-rules; do
+    output="$("$interpreter" "$REPO_ROOT/scripts/global-load-check.py" "$TMP/$fixture.md" "$REPO_ROOT" 2>&1)"
+    status=$?
+    if [ "$status" -eq 0 ] && printf '%s' "$output" | grep -q 'no applicable foreign load'; then
+      pass "$interpreter accepts $fixture without a foreign boot load"
+    else
+      fail "$interpreter accepts $fixture without a foreign boot load" "$output"
+    fi
+  done
+  for fixture in unknown-Apply unknown-Use unknown-Boot unknown-Start unknown-Open unknown-Import unknown-Source unknown-Gets unknown-Obey mixed-unknown edit-and-unknown; do
+    output="$("$interpreter" "$REPO_ROOT/scripts/global-load-check.py" "$TMP/$fixture.md" "$REPO_ROOT" 2>&1)"
+    status=$?
+    if [ "$status" -eq 1 ] && printf '%s' "$output" | grep -q 'needs inspection'; then
+      pass "$interpreter requires inspection for $fixture"
+    else
+      fail "$interpreter requires inspection for $fixture" "exit=$status $output"
+    fi
+  done
+done
+
 # Project policy detection is independent of the user's global defaults.
 cat > "$TMP/memory-off.toml" <<'EOF'
 [features]
@@ -172,6 +292,7 @@ CHECKOUT="$TMP/checkout"
 git clone -q --shared "$REPO_ROOT" "$CHECKOUT"
 # The check reads the repository it sits in, so the clone runs its own copy.
 cp "$CHECK" "$CHECKOUT/scripts/agent-session-check.sh"
+cp "$REPO_ROOT/scripts/global-load-check.py" "$CHECKOUT/scripts/global-load-check.py"
 for link in dangling elsewhere same; do
   rm -f "$CHECKOUT/.codex/skills"
   case "$link" in

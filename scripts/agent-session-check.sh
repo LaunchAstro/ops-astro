@@ -166,44 +166,11 @@ fi
 codex_agents="${HUB_CODEX_GLOBAL:-$HOME/.codex/AGENTS.md}"
 if [ ! -f "$codex_agents" ]; then
   note "codex global law" "no file at $codex_agents"
-elif ! grep -qiE 'pre-?prompt|operating context|system prompt' "$codex_agents" 2>/dev/null; then
-  note "codex global law" "no foreign load instruction in it"
 else
-  # It loads something from elsewhere. Is the load scoped at all?
-  if ! grep -qiE 'if,? and only if|only if|only when|in every other directory|does not apply|imposes nothing' "$codex_agents" 2>/dev/null; then
-    bad "codex global law: $codex_agents loads another project's instructions"
-    printf '           in every directory. Scope it to that project'"'"'s folders, or move\n'
-    printf '           the lines into those repositories, before building here.\n'
+  if load_result="$(python3 "$ROOT/scripts/global-load-check.py" "$codex_agents" "$ROOT")"; then
+    note "codex global law" "$load_result"
   else
-    # Scoped. Now the only question that matters: does the scope reach here?
-    paths_file="$(mktemp)"
-    # Whole paths, not first segments: ~/Desktop alone would match this
-    # repository and every other one under it.
-    grep -oE '(~|\$HOME)?/[A-Za-z0-9._*-]+([ /][A-Za-z0-9._*-]+)*' "$codex_agents" 2>/dev/null \
-      | sed 's#[[:space:]]*$##' | sort -u > "$paths_file"
-    scoped_paths="$(wc -l < "$paths_file" | tr -d ' ')"
-    applicable=""
-    while IFS= read -r candidate; do
-      [ -z "$candidate" ] && continue
-      case "$candidate" in
-        '~/'*) expanded="$HOME${candidate#\~}" ;;
-        '$HOME/'*) expanded="$HOME${candidate#\$HOME}" ;;
-        *) expanded="$candidate" ;;
-      esac
-      case "$ROOT" in
-        $expanded|$expanded/*) applicable="$applicable|$candidate" ;;
-      esac
-    done < "$paths_file"
-    rm -f "$paths_file"
-    if [ "$scoped_paths" -eq 0 ]; then
-      bad "codex global law: $codex_agents talks about scope but names no"
-      printf '           folders, so nothing decides whether it applies here.\n'
-    elif [ -n "$applicable" ]; then
-      bad "codex global law: $codex_agents scopes a foreign load to folders that"
-      printf '           include this one: %s\n' "$(printf '%s' "$applicable" | tr '|' ' ')"
-    else
-      note "codex global law" "scoped, and its scope does not reach this directory"
-    fi
+    bad "codex global law: $load_result"
   fi
 fi
 
