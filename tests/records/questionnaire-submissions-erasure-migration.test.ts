@@ -143,7 +143,7 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
       expect(await submissionsOf(erased)).toBe(1);
 
       await db.closeSessions();
-      await applyMigrations(db.admin, MIGRATION);
+      await applyMigrations(db.admin, [...BEFORE, ...MIGRATION]);
 
       expect(await keyValidated()).toBe(false);
       expect(await submissionsOf(erased)).toBe(1);

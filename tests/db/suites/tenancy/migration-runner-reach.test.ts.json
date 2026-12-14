@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": true,
+  "why": "the real migration runner refuses later API-role reach before commit and rolls back the schema and ledger together on a hosted-shaped database"
+}

@@ -70,10 +70,13 @@ async function rolesOf(database: EmptyDatabase): Promise<StorageRoles> {
  * Apply the migrations one at a time, and after each one run the whole set:
  * the tenancy catalogue, the composite-key linter, and default deny with the
  * owner, application and restricted roles separated.
+ * Earlier files supply checks for a database already at a prefix; they are
+ * checksum-checked but are not among the prefixes this call proves.
  */
 export async function proveEachPrefix(
   database: EmptyDatabase,
   migrations: readonly Migration[],
+  earlier: readonly Migration[] = [],
 ): Promise<readonly PrefixProof[]> {
   const roles = await rolesOf(database);
   const proofs: PrefixProof[] = [];
@@ -83,7 +86,7 @@ export async function proveEachPrefix(
     // Prefixes are ordered and each one is the state the one before it left.
     // Applying them together, or in parallel, would be a different proof.
     // oxlint-disable-next-line no-await-in-loop
-    await applyMigrations(database.admin, [migration]);
+    await applyMigrations(database.admin, [...earlier, ...migrations.slice(0, through.length + 1)]);
     through.push(migration.version);
     const read = database.admin.execute;
     // oxlint-disable-next-line no-await-in-loop
