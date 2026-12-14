@@ -861,3 +861,9 @@ tr:focus-within .cbd__routes--pop {
   content: '✓';
   color: var(--accent);
 }
+
+/* The row's bin (50bf): red on hover, so it reads as the one destructive door. */
+.cbd__route--bin:hover {
+  border-color: var(--danger);
+  color: var(--danger);
+}

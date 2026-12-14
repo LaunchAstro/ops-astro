@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useEffect, useRef, type KeyboardEvent, type ReactElement } from 'react';
-import { Button, Icon, Popover } from '@launchastro/ui';
+import { Icon, Popover, type GlyphName } from '@launchastro/ui';
 import type { InternalTaskDetail as Task } from '../../../../../packages/core-wire/src/index.ts';
+import { DeleteConfirm } from './DeleteConfirm.tsx';
 
 type Panel = 'menu' | 'delete' | 'duplicate' | null;
 interface Props {
@@ -26,7 +27,9 @@ function useMenu(props: Props) {
     if (props.panel === null) return;
     wrap.current
       ?.querySelector<HTMLElement>(
-        props.panel === 'menu' ? '[role="menuitem"]' : '.popover button:not([disabled])',
+        props.panel === 'menu'
+          ? '[role="menuitem"]'
+          : '.popover [data-confirm-keep], .popover button:not([disabled])',
       )
       ?.focus();
     const outside = (event: PointerEvent): void => {
@@ -87,7 +90,7 @@ export function TaskMenu(props: Props): ReactElement {
               ? 'Task actions'
               : props.panel === 'delete'
                 ? 'Delete this task'
-                : 'Duplicate without contents'
+                : 'Duplicate task'
           }
         >
           {props.panel === 'menu' ? (
@@ -103,58 +106,61 @@ export function TaskMenu(props: Props): ReactElement {
   );
 }
 
+// The menu as Nathan's mockup draws it (50bf): full-width rows with a glyph,
+// Archive held with a Soon tag, and Delete task… apart under a rule, in red.
+interface Option {
+  readonly action: 'copy' | 'duplicate' | 'archive' | 'delete';
+  readonly label: string;
+  readonly icon: GlyphName;
+  readonly onClick: (() => void) | undefined;
+}
 function MenuOptions(props: Props): ReactElement {
-  const options = [
-    { action: 'copy', label: 'Copy link', onClick: props.onCopy },
+  const options: readonly Option[] = [
+    { action: 'copy', label: 'Copy link', icon: 'link', onClick: props.onCopy },
     {
       action: 'duplicate',
-      label: 'Duplicate without contents',
+      label: 'Duplicate task',
+      icon: 'copy',
       onClick: () => props.onPanel('duplicate'),
     },
-    { action: 'archive', label: 'Archive', onClick: undefined },
-    { action: 'delete', label: 'Delete…', onClick: () => props.onPanel('delete') },
+    { action: 'archive', label: 'Archive', icon: 'archive', onClick: undefined },
   ];
   return (
-    <div className="menu" role="menu">
+    <div className="menu taskmenu" role="menu" aria-label="Task actions">
       {options.map((option) => (
-        <button
-          key={option.action}
-          role="menuitem"
-          tabIndex={-1}
-          className={`menu__opt${option.action === 'delete' ? ' menu__opt--danger' : ''}`}
-          data-task-action={option.action}
-          aria-disabled={option.action === 'archive' || undefined}
-          title={option.action === 'archive' ? 'Archive is not available yet' : undefined}
-          onClick={option.onClick}
-        >
-          {option.label}
-          {option.action === 'archive' ? (
-            <span className="field__hint"> Archive is not available yet</span>
-          ) : null}
-        </button>
+        <MenuOption key={option.action} option={option} />
       ))}
+      <hr className="taskmenu__rule" />
+      <MenuOption
+        option={{
+          action: 'delete',
+          label: 'Delete task…',
+          icon: 'trash',
+          onClick: () => props.onPanel('delete'),
+        }}
+      />
     </div>
   );
 }
-function DeleteConfirmation(props: Props & { readonly close: () => void }): ReactElement {
+function MenuOption({ option }: { readonly option: Option }): ReactElement {
+  const held = option.action === 'archive';
   return (
-    <>
-      <p className="card__body">
-        <b>Delete {props.task.key}?</b> It goes to the bin with its subtasks, time and chat. You can
-        restore it until the retention window ends.
-      </p>
-      <div className="btnrow">
-        <Button onClick={props.close}>Cancel</Button>
-        <button
-          className="btn btn--primary"
-          type="button"
-          disabled={props.busy}
-          onClick={props.onDelete}
-          data-confirm-delete
-        >
-          Delete
-        </button>
-      </div>
-    </>
+    <button
+      role="menuitem"
+      type="button"
+      tabIndex={-1}
+      className={`menu__opt${option.action === 'delete' ? ' menu__opt--danger' : ''}`}
+      data-task-action={option.action}
+      aria-disabled={held || undefined}
+      title={held ? 'Archive is not available yet' : undefined}
+      onClick={option.onClick}
+    >
+      <Icon name={option.icon} size="sm" />
+      <span className="menu__label">{option.label}</span>
+      {held ? <span className="menu__soon">Soon</span> : null}
+    </button>
   );
+}
+function DeleteConfirmation(props: Props & { readonly close: () => void }): ReactElement {
+  return <DeleteConfirm busy={props.busy} onCancel={props.close} onDelete={props.onDelete} />;
 }

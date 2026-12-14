@@ -179,7 +179,7 @@
   }
 }
 @media (max-width: 480px) {
-  .dpage__bar :is([data-panel-head='board'], [data-task-subtasks-door]) {
+  .dpage__bar [data-panel-head='board'] {
     display: none;
   }
   .dsplit__task {

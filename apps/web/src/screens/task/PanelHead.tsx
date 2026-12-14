@@ -35,20 +35,17 @@ export function PanelHead(props: PanelHeadProps): ReactElement {
         <PanelDoors task={task} onNewTask={onNewTask} />
       ) : (
         createPortal(
-          <>
-            <button
-              className="dpanel__btn"
-              type="button"
-              data-panel-head="new"
-              aria-label="New task"
-              title="New task"
-              disabled={onNewTask === undefined}
-              onClick={() => onNewTask?.(taskContext(task))}
-            >
-              <Icon name="plus" />
-            </button>
-            <PanelBoardDoor task={task} compact />
-          </>,
+          <button
+            className="dpanel__btn"
+            type="button"
+            data-panel-head="new"
+            aria-label="New task"
+            title="New task"
+            disabled={onNewTask === undefined}
+            onClick={() => onNewTask?.(taskContext(task))}
+          >
+            <Icon name="plus" />
+          </button>,
           toolbar,
         )
       )}
