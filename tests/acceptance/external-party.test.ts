@@ -205,7 +205,7 @@ describe.skipIf(serverUrl === undefined)('R4: the external party over HTTP', () 
     beforeAll(async () => {
       positiveBody = createPositiveBody({
         ...taskBodyContext(world, shared),
-        assigneePersonId: world.ada.personId as string,
+        assigneePersonId: world.mia.personId as string,
         asPerson: async (name, body) =>
           await as(world.ada, name, { operationId: randomUUID(), ...body }),
         freshTask: async (title) => {
