@@ -91,7 +91,6 @@ const FIXED_ANSWERS: Partial<Record<ReplayMode, unknown>> = {
     usage: { input: 40, output: 30 },
   },
   costly: { text: 'Long.', model: REPLAY_MODEL_WINDOW.model, usage: { input: 400, output: 300 } },
-  planted: { text: PLANTED, usage: { input: 40, output: 30 } },
 };
 
 /** The model a request asked for, else the stand-in's own. */
@@ -190,6 +189,8 @@ export async function startReplayProvider(): Promise<ReplayProvider> {
       if (operation !== null) (NOT_BEGUN.has(current) ? refused : processed).add(operation);
       // An honest answer names the model it was asked for, as a provider's does (CS-7.30).
       if (current === 'answer') answer(response, scripted.shift() ?? answered(askedOf(body)));
+      else if (current === 'planted')
+        answer(response, { text: PLANTED, model: askedOf(body), usage: { input: 40, output: 30 } });
       else respond(current, response, authorization, timers);
     })();
   });

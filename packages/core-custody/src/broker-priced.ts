@@ -21,6 +21,8 @@
 //    the most; a call another writer ended moves no money and keeps nothing.
 
 import { randomUUID } from 'node:crypto';
+import { CONVERSATION_CALL_LIFE_MS } from './broker-conversation-send.ts';
+import { endBy } from './custody.ts';
 import type { BusinessId, Database, TenantQuery } from '../../core-records/src/index.ts';
 import { openrouterModel, type ModelOperation } from '../../core-connectors/src/index.ts';
 import { MALFORMED, WORKER_LOST } from './broker-fault.ts';
@@ -126,6 +128,7 @@ async function heldCall(
     return refused('PROMPT_TOO_LARGE');
   }
   const account = await sendingAccount(broker, route, operation.destination);
+  const deadlineAt = endBy(Date.now(), CONVERSATION_CALL_LIFE_MS);
   const held = await database.withBusiness(
     businessId,
     async (tx) =>
@@ -146,6 +149,7 @@ async function heldCall(
     piecesOf(operation, request.onPiece),
     carrier === undefined ? admission(paid, callId) : undefined,
     carrier === undefined ? undefined : request.carry?.(callId),
+    carrier === undefined ? deadlineAt : undefined,
   );
   const settlement = settlementOf(outcome, operation, adapter);
   const asked = { reserved: held.reserved, settlement, model: request.model, broker };
@@ -240,12 +244,7 @@ const fromAsked = (model: string | undefined, answered: string | null): boolean 
 /** Held as the provider's answer, named in the call's provider code (0110's shape). */
 const MISMATCH = { kind: 'unknown', ...MALFORMED, providerCode: 'model_mismatch' } as const;
 
-/**
- * The settle and the kept reply, one transaction under the call's lock: both
- * or neither. A paid call settles only at a whole cost within its hold, from
- * the model asked, with its reply kept; anything else is released on proof
- * that nothing happened, or holds the most.
- */
+/** Settle and keep together under the call's lock; only the asked model at a cost within its hold. */
 async function settleAndKeep(
   tx: TenantQuery,
   asked: Asked,

@@ -26,10 +26,17 @@ export async function dispatchPassword(
   found: { business: string; tokenId: string; subject: string },
   reset: { token: string; password: string },
   seen: { ended?: boolean; invalid?: boolean },
+  deadlineAt: number,
 ): Promise<LoginPasswordSet> {
   if (dependencies.dispatchPassword === undefined) {
     const admit = whileUnended(database, found.business, found.subject, seen);
-    return await setLoginPassword(dependencies.broker, found.subject, reset.password, admit);
+    return await setLoginPassword(
+      dependencies.broker,
+      found.subject,
+      reset.password,
+      admit,
+      deadlineAt,
+    );
   }
   const result = await dependencies.dispatchPassword({
     business: found.business,

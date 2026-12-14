@@ -39,6 +39,7 @@
 // answered or if custody threw; a worker lost while asking leaves it to
 // expire at the operation's timeout plus `SLOT_MARGIN_MS`.
 
+import { endBy } from './custody.ts';
 import type { BusinessId, Database, TenantQuery } from '../../core-records/src/index.ts';
 import { proofOf, reconcileModeOf, type Proof } from './broker-fault.ts';
 import { giveBack, lockEnvelope } from './broker-give-back.ts';
@@ -148,10 +149,10 @@ async function ask(
   const route = carryingRoute(broker, call, operation.provider);
   if (typeof route === 'string') return nothing(route);
   // A person's own subscription is never carried by unattended work (AW-01's credential rule).
-  if (route.credentialKind === 'subscription') {
+  if (route.credentialKind === 'subscription')
     return nothing("the route's credential is a person's own; a person records the outcome");
-  }
   const request = adapter.lookup(call.id);
+  const deadlineAt = endBy(Date.now(), operation.timeoutMs + SLOT_MARGIN_MS);
   const slot = await database.withBusiness(businessId, async (tx) =>
     (await atCeiling(tx, operation, route))
       ? await waitsItsTurn(tx, call.id)
@@ -159,14 +160,19 @@ async function ask(
   );
   if (slot === null) return 'waits';
   try {
-    const outcome = await broker.custody.dispatch(route.credentialRef, {
-      destination: operation.destination,
-      path: request.path,
-      method: request.method,
-      body: request.body,
-      timeoutMs: operation.timeoutMs,
-      maxResponseBytes: LOOKUP_BYTES,
-    });
+    const outcome = await broker.custody.dispatch(
+      route.credentialRef,
+      {
+        destination: operation.destination,
+        ...request,
+        timeoutMs: operation.timeoutMs,
+        maxResponseBytes: LOOKUP_BYTES,
+      },
+      undefined,
+      undefined,
+      undefined,
+      deadlineAt,
+    );
     if (!sameCarrier(outcome, call)) {
       return nothing('custody asked through another account than the one that carried it');
     }

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "agent comments whose covering grant is revoked or delegation expires during a witnessed task-lock wait are refused by the final standing check and retain no comment"
+}

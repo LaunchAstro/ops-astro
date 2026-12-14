@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "a comment holding its task and a grant revocation on that picked-up task finish in the witnessed lock order without a deadlock; the committed revocation refuses later comments"
+}

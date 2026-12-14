@@ -33,7 +33,7 @@ const serverUrl = databaseUrlFromEnvironment();
 
 const PROBE_KEY = 'sweep-order-probe';
 /** Text naming the ten-minute statement, and the carried sweep's locking read. */
-const TEN_MINUTES = "interval '10 minutes'";
+const TEN_MINUTES = 'c.started_at <=';
 const CARRIED = 'for update of c, k skip locked';
 
 const OFFER = `update model_call_carriers set offered_at = clock_timestamp()

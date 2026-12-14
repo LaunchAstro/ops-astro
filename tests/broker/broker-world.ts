@@ -147,9 +147,9 @@ export const gated = (
   const gate = new Promise<void>((resolve) => {
     release = resolve;
   });
-  const dispatch: Broker['custody']['dispatch'] = async (credentialRef, request) => {
+  const dispatch: Broker['custody']['dispatch'] = async (...args) => {
     await gate;
-    return await base.custody.dispatch(credentialRef, request);
+    return await base.custody.dispatch(...args);
   };
   return {
     broker: { ...base, custody: { ...base.custody, dispatch } },

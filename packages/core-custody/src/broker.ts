@@ -1,10 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// The broker's model call (AW-01): the only way a priced model call is made.
-//
-// Three transactions and one send, in this order. The first can be the
-// caller's own (`reserveModelCall`): the `model.call` command commits the
-// hold with its register row, so one operation id holds once.
+// AW-01's task model call: reserve, start, send and settle.
+// Three transactions and one send. `model.call` commits the first hold with its
+// register row (`reserveModelCall`), so one operation id holds once.
 //
 // 1. Reserve. Under the task, lease, delegation and reservation row locks
 //    (the contract's order), verify the six facts against rows: the business (the
@@ -31,8 +28,7 @@
 //    with its route and credential kind before custody is asked, so a crash
 //    after this point leaves a call the sweep holds as unknown liability and
 //    never releases.
-// 3. Send, through custody, with a request the adapter built from registered
-//    fields. The broker's process opens no connection.
+// 3. Custody sends the adapter's registered fields within the lease deadline.
 // 4. Settle, under the same locks taken by the call's own rows, with the
 //    audit event in the same transaction: priced within the hold settles and
 //    releases the rest; positive proof that nothing happened releases it all;
@@ -40,9 +36,9 @@
 //    until a person records an outcome. A lease that expired or left the
 //    caller mid-call still settles the cost; the work is refused.
 //
-// Step 1 is broker-reserve.ts, the six facts broker-facts.ts, step 4
-// broker-settle.ts; the shapes are broker-types.ts.
+// Reservation: broker-reserve.ts. Facts: broker-facts.ts. Settlement: broker-settle.ts.
 
+import { leaseEnd } from './broker-deadline.ts';
 import type { BusinessId, Database, TenantQuery } from '../../core-records/src/index.ts';
 import { eligibleRoutes } from '../../core-connectors/src/index.ts';
 import { taskAdmission } from './broker-admission.ts';
@@ -56,6 +52,7 @@ import { heldUnknown } from './broker-holds.ts';
 import { clientRefusal } from './broker-sources.ts';
 import { fieldsOf, keptTurnAnswer, type RequestFields } from './broker-turn.ts';
 import { promptCopyRegistered, reserveModelCall, type ReservedCall } from './broker-reserve.ts';
+import { CONVERSATION_CALL_LIFE_MS } from './broker-conversation-send.ts';
 import { sendingAccount } from './broker-carrier.ts';
 import { settle, settlementOf } from './broker-settle.ts';
 import type {
@@ -118,7 +115,9 @@ async function markStarted(
   reserved: ReservedCall,
   broker: Broker,
   sending: { readonly account: string | null; readonly carrier: Carrier | undefined },
-): Promise<{ readonly fields: readonly ResolvedField[] } | BrokerRefusal> {
+): Promise<
+  { readonly fields: readonly ResolvedField[]; readonly deadlineAt: number } | BrokerRefusal
+> {
   const { account, carrier } = sending;
   return await database.withBusiness(businessId, async (tx) => {
     const { key, reach, credentialKind, provider, credentialRef } = reserved.route;
@@ -147,7 +146,7 @@ async function markStarted(
     );
     if (started.length === 0) return 'EFFECT_NOT_RECONCILABLE';
     if (carrier !== undefined) await writeCarriers(tx, reserved.callId, carrier);
-    return { fields: checked.fields };
+    return { fields: checked.fields, deadlineAt: await leaseEnd(tx, request.leaseId) };
   });
 }
 
@@ -249,6 +248,7 @@ export async function sendReservedCall(
         ? taskAdmission(database, businessId, request, reserved)
         : undefined,
       carrier === undefined ? undefined : carry?.(reserved.callId),
+      carrier === undefined ? started.deadlineAt : undefined,
     ));
   const settlement = keptTurnAnswer(settlementOf(outcome, reserved.operation, adapter), request);
   // A turn's answer keeps the class it was made with (#1623 R3).
@@ -284,12 +284,12 @@ export async function sweepModelCalls(
         set state = 'liability_unknown', fault = 'ours', drop_state = 'dropped_no_answer',
             unknown_since = clock_timestamp()
       where c.business_id = $1 and c.conversation_id is not null and c.state = 'dispatched'
-        and c.started_at <= clock_timestamp() - interval '10 minutes'
+        and c.started_at <= clock_timestamp() - $2::float8 * interval '1 millisecond'
         and not exists (select 1 from public.model_call_carriers k
                          where k.business_id = c.business_id and k.call_id = c.id
                            and k.offered_at is not null)
       returning c.id`,
-    [tx.businessId],
+    [tx.businessId, CONVERSATION_CALL_LIFE_MS],
   );
   const carried = await sweepCarried(tx);
   const released = await releaseUnsent(tx);

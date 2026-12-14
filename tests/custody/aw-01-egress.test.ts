@@ -29,6 +29,8 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
   'packages/core-custody/src/custody.ts': "starts custody's own process",
   'packages/core-custody/src/object-send.ts':
     'the one outbound path of a media store call, on the addresses egress.ts checked and pinned',
+  'packages/core-custody/src/egress-lookup.ts':
+    "custody's one DNS lookup of a listed destination, bounded by the call's signal, every answer checked and pinned; it opens no socket",
   'packages/core-connectors/src/replay.ts':
     'the replay stand-in listens on loopback; it calls nothing',
   'packages/core-connectors/src/replay-faults.ts':
