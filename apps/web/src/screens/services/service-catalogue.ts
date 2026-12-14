@@ -10,6 +10,7 @@ import type {
   ServiceListResult,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { ReadState } from '../../data/authorised-read.ts';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useRead } from '../../data/use-read.ts';
 import type { CallResult, OperationsClient } from '../../operations/client.ts';
 
@@ -21,11 +22,12 @@ export function useServiceCatalogue(
   client: OperationsClient,
   grantKey: string,
 ): { readonly catalogue: ServiceCatalogue | null; readonly reload: () => void } {
-  const { state, reload } = useRead<ServiceListResult>({
+  const { state, reload, refresh } = useRead<ServiceListResult>({
     grantKey,
     run: async () => await client.read<ServiceListResult>('service.list', {}),
     deps: [client],
   });
+  useLiveRefresh(client, grantKey, 'services', refresh);
   return { catalogue: catalogueOf(state), reload };
 }
 

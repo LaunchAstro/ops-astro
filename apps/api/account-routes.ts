@@ -54,6 +54,8 @@ export function mountPublicLegal(api: Hono, options: PublicLegalOptions): void {
       return await options.resolveBusiness(context.req.param('businessKey'));
     });
   });
+  api.post(`${PUBLIC_PREFIX}:businessKey/legal/:document/live/realtime`, servePublicLegalToken);
+  api.post(`${INSTALLATION_LEGAL_PREFIX}:document/live/realtime`, servePublicLegalToken);
   // #1999 PR 1: the installation's own documents at an address that names no
   // business, read from the business the write-once pointer names (0059,
   // 0062) and from no other: no pointer is the same one answer.
@@ -62,6 +64,18 @@ export function mountPublicLegal(api: Hono, options: PublicLegalOptions): void {
       return await operatingBusiness(options.database);
     });
   });
+}
+
+/**
+ * Switched off until #3183's receiver role is on main: the live key's id is in
+ * the project's published key set, so any token it signs for an anonymous
+ * caller would be an `authenticated` Data API and Storage session. Until then
+ * the public live address is the one refusal and mints nothing.
+ */
+function servePublicLegalToken(context: Context): Response {
+  // What S0-6's /api middleware serves anyway; said here so the route reads true.
+  context.header('cache-control', 'private, no-store');
+  return context.json({ code: 'NOT_FOUND' }, 404);
 }
 
 /**

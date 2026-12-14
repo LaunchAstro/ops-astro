@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "CRM and questionnaire live signals preserve client scope, old and new links, transaction deduplication and rollback without publishing content"
+}

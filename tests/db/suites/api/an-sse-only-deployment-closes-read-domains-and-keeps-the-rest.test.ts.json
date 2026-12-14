@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "a deployment with the live stream and no Realtime mint closes each read-domain topic alone and keeps every other topic joined, and with the mint mounted a domain still hands the whole join to Realtime with a bare 404"
+}

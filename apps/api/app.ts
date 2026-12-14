@@ -392,6 +392,19 @@ function clearNamedCookie(context: Context, presented: 'expired' | 'absent' | un
   }
 }
 
+/**
+ * SSE carries no read domain. Where the Realtime mint is mounted, a domain hands
+ * the whole join to it through a bare 404; with no mint the stream closes each
+ * domain alone (its page keeps its own floor) and serves the rest.
+ */
+function streamTopics(context: Context, asked: readonly string[], minted: boolean) {
+  const named = topicsOf(asked);
+  if (named === undefined) {
+    return refuse(context, refuseCommand('FIELD_VALUE_INVALID', ['topic'], [TOPICS]));
+  }
+  return minted && named.domains.length > 0 ? context.body(null, 404) : named;
+}
+
 export function createApi(options: ApiOptions): Hono {
   const api = new Hono();
   const now = options.agentCredentials?.now ?? (() => new Date());
@@ -618,10 +631,8 @@ export function createApi(options: ApiOptions): Hono {
       const { businessId } = admitted;
       const asked = context.req.queries('topic');
       if (asked === undefined) return await boardStream(options, live, context, businessId);
-      const named = topicsOf(asked);
-      if (named === undefined) {
-        return refuse(context, refuseCommand('FIELD_VALUE_INVALID', ['topic'], [TOPICS]));
-      }
+      const named = streamTopics(context, asked, options.liveRealtime !== undefined);
+      if (named instanceof Response) return named;
       const asks = watching(options, live, context, businessId);
       const tasks = named.watches;
       const answers =
@@ -638,13 +649,15 @@ export function createApi(options: ApiOptions): Hono {
       const [first] = answers;
       const refused =
         first !== undefined && first !== UNANSWERED && typeof first !== 'string' ? first : board;
-      const none = watched.length === 0 && joined === undefined;
+      // A domain closed on SSE is no refusal: the stream says so beside the rest.
+      const none = watched.length === 0 && joined === undefined && named.domains.length === 0;
       if (none && refused !== undefined && isCommandRefusal(refused))
         return refuse(context, refused);
       return liveStream(context, async (stream) => {
-        for (const watch of tasks.filter((each) => !watched.includes(each))) {
+        const refusedTasks = tasks.filter((each) => !watched.includes(each));
+        for (const label of [...named.domains, ...refusedTasks.map((each) => each.label)]) {
           // eslint-disable-next-line no-await-in-loop -- written in the order named.
-          await stream.writeSSE({ event: 'closed', data: watch.label });
+          await stream.writeSSE({ event: 'closed', data: label });
         }
         if (named.board && joined === undefined) {
           await stream.writeSSE({ event: 'closed', data: BOARD });
