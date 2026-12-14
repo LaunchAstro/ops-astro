@@ -5,7 +5,7 @@ import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { createGroupWorld, type GroupWorld } from '../api/c71-g-world.ts';
 
 const migration = readMigrations('migrations').find((one) =>
-  one.version.startsWith('20261214050002'),
+  one.version.startsWith('20261214064300'),
 );
 
 describe.skipIf(databaseUrlFromEnvironment() === undefined)(
