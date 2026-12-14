@@ -15,6 +15,7 @@ import { usePageToolbar } from './PageToolbar.tsx';
 import { BoardMachine } from './BoardMachine.tsx';
 import type { BoardMachineProps } from './board-props.ts';
 import { projectCell, type CellContext } from './ProjectCell.tsx';
+import { ProjectName } from './ProjectName.tsx';
 import {
   groupReason,
   projectColumns,
@@ -25,6 +26,7 @@ import {
 import { clientFiltersIn, projectFacets } from '../board/project-facets.ts';
 import { projectPresets, reviewBadge, REVIEW_MODE } from '../board/project-presets.ts';
 import { sortRows } from '../board/sort.ts';
+import type { Nesting, RowPlace } from '../board/nest.ts';
 
 export interface ProjectsBoardProps {
   /** The rows the reader may read, as the board's read answered them. */
@@ -128,6 +130,22 @@ function useCells(props: ProjectsBoardProps, now: Date): CellContext {
   };
 }
 
+/** A nested row's name carries its arrow and indent; every other cell is the board's own. */
+const cellOf =
+  (cells: CellContext) =>
+  (row: ProjectRow, key: string, place?: RowPlace): ReactNode =>
+    key === 'name' && place !== undefined ? (
+      <ProjectName row={row} href={cells.href(row)} actions={cells.actions} place={place} />
+    ) : (
+      projectCell(row, key, cells)
+    );
+
+/** A subtask is drawn under its parent; a parent served only for a match below it is no match. */
+const NESTING: Nesting<ProjectRow> = {
+  parentOf: (row) => row.parent,
+  context: (row) => row.context === true,
+};
+
 // oxlint-disable-next-line max-lines-per-function -- the board composes its shared machine with the complete typed configuration.
 export function ProjectsBoard(props: ProjectsBoardProps): ReactElement {
   const viewer = props.viewer ?? null;
@@ -169,7 +187,8 @@ export function ProjectsBoard(props: ProjectsBoardProps): ReactElement {
         ...(props.onToggleGroup === undefined ? {} : { onToggle: props.onToggleGroup }),
       }}
       rowKey={(row) => row.id}
-      cell={(row, key) => projectCell(row, key, cells)}
+      cell={cellOf(cells)}
+      nesting={NESTING}
       {...rowOpeners(props.actions)}
       hay={(row) => `${row.name} ${row.client ?? ''} ${row.assignee?.name ?? ''}`}
       name={(row) => row.name}

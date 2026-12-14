@@ -13,8 +13,10 @@
 // middle-click still opens the page. The row the reader's timer
 // runs on shows a pulsing dot beside its name and its own Stop, always in view.
 
-import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ReactElement } from 'react';
 import type { ProjectRow, RowActions } from '../board/projects.ts';
+import type { RowPlace } from '../board/nest.ts';
+import { Subtasks } from './ProjectSubtasks.tsx';
 import { Icon } from '../primitives/Icon.tsx';
 
 const OPEN_DELAY_MS = 500;
@@ -25,13 +27,21 @@ const followsLink = (
 export interface ProjectNameProps {
   readonly row: ProjectRow;
   readonly href: string;
-  readonly actions?: RowActions;
+  readonly actions?: RowActions | undefined;
+  /** Where the row sits under its parents, when the board nests its rows. */
+  readonly place?: RowPlace | undefined;
 }
 
 export function ProjectName(props: ProjectNameProps): ReactElement {
-  const { row, href, actions } = props;
+  const { row, href, actions, place } = props;
+  const depth = place?.depth ?? 0;
   return (
-    <div className="cbd__name">
+    <div
+      className="cbd__name"
+      {...(depth === 0
+        ? {}
+        : { 'data-depth': depth, style: { '--depth': depth } as CSSProperties })}
+    >
       {actions?.onTick === undefined ? null : (
         <input
           className="cbd__tick"
@@ -45,6 +55,7 @@ export function ProjectName(props: ProjectNameProps): ReactElement {
         />
       )}
       <NameOrRename row={row} href={href} {...(actions === undefined ? {} : { actions })} />
+      {place === undefined || place.subtasks === 0 ? null : <Subtasks row={row} place={place} />}
       {actions?.timing === row.id ? <Running row={row} actions={actions} /> : null}
       {actions === undefined ? null : <Routes row={row} href={href} actions={actions} />}
     </div>

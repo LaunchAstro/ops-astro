@@ -7,6 +7,7 @@
 import type { GlyphName } from '../primitives/Icon.tsx';
 import type { ReactNode } from 'react';
 import type { ColumnSpec, ColumnWidths, Facet, Preset, RowMode } from '../board/types.ts';
+import type { Nesting, RowPlace } from '../board/nest.ts';
 
 export const STACK_TIP = ' · shift-click to add it to what is already on';
 
@@ -64,7 +65,13 @@ export interface BoardMachineProps<Row> {
     readonly onToggle?: (group: string) => void;
   };
   readonly rowKey: (row: Row) => string;
-  readonly cell: (row: Row, key: string) => ReactNode;
+  /** A cell's content; `place` is where the row sits in the tree when the board nests its rows. */
+  readonly cell: (row: Row, key: string, place?: RowPlace) => ReactNode;
+  /**
+   * With it, only top-level rows are the board's own: each subtask is drawn
+   * under its parent, folded until its arrow opens it (`nestRows`).
+   */
+  readonly nesting?: Nesting<Row>;
   readonly onActivate?: ((row: Row, beside: boolean) => void) | undefined;
   readonly rowDoor?: ((row: Row) => string | undefined) | undefined;
   /** What a free word is matched against. */
