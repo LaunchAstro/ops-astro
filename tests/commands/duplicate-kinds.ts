@@ -240,6 +240,7 @@ export const DECLARED: Readonly<
   'chat.rename_group': { carry: 'not carried', plant: 'a team group’s own name' },
   'chat.change_members': { carry: 'not carried', plant: 'a team group’s member rows' },
   'chat.leave': { carry: 'not carried', plant: 'the caller’s own member row' },
+  'chat.join': { carry: 'not carried', plant: 'the caller’s own member row of a channel, no task' },
   // C33: an automation of the business, carrying no task.
   'activation.change': { carry: 'not carried', plant: 'an automation, not task content' },
   'definition.release': { carry: 'not carried', plant: 'an automation, not task content' },
