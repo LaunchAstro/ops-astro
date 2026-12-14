@@ -210,6 +210,8 @@ const NAMING_THE_GATE = [
   // A client's invitation is sent only while the gate lets it: the send reads the verdict
   // (the mode and how many items are open), never an item.
   'packages/core-custody/src/invitation-rows.ts',
+  // Recovery uses the same client-readiness verdict without reading any gate item.
+  'packages/core-custody/src/password-reset-login.ts',
   // C55's alerts read only operator_business_id, to keep them to the operating business.
   'packages/core-records/src/operations/security-alerts.ts',
   'packages/core-wire/src/data-effects.ts',

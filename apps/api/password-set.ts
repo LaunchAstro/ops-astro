@@ -23,6 +23,7 @@
 // (`password-set-settings.ts`). The same route sets an invited login's first
 // password from its mailed link (`first_password_links`).
 
+import { mountPasswordRequest } from './password-request.ts';
 import type { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import {
@@ -70,6 +71,7 @@ export function mountPasswordSet(
   database: Database,
   options: PasswordSetOptions,
 ): void {
+  mountPasswordRequest(server, database, options.businesses);
   const tooLarge = bodyLimit({
     maxSize: SET_MAX_BYTES,
     onError: (context) => context.json({ code: 'RESET_TOO_LARGE' }, 413),

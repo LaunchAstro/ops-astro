@@ -128,18 +128,34 @@ const SETTINGS = [
   'SUPABASE_SERVICE_ROLE_KEY',
 ];
 
-it("G4: every route the API serves is a person's or an agent's command, or one of the named few", () => {
-  const { app } = composeApi({
-    database: connect(NOWHERE),
-    admin: connectAsAdmin(NOWHERE),
-    signIn: { issuer: ISSUER, keySetUrl: keySetUrlFor('', ISSUER) ?? '' },
-    keys: runtimeKeys(KEYRING),
-  });
-  const routes = [...new Set(app.routes.map((route) => `${route.method} ${route.path}`))];
-  expect(routes.filter((route) => COMMAND.test(route)).length).toBeGreaterThan(40);
-  expect(routes.filter((route) => !COMMAND.test(route)).toSorted()).toStrictEqual(OTHERS);
-  expect(workerShaped(routes)).toStrictEqual([]);
-});
+it.each([false, true])(
+  'G4: every route is a command or named entry, with password recovery mounted=%s',
+  (recovery) => {
+    const { app } = composeApi({
+      database: connect(NOWHERE),
+      admin: connectAsAdmin(NOWHERE),
+      signIn: { issuer: ISSUER, keySetUrl: keySetUrlFor('', ISSUER) ?? '' },
+      keys: runtimeKeys(KEYRING),
+      ...(recovery
+        ? {
+            passwordSet: {
+              businesses: async () => await Promise.resolve([]),
+              dispatchPassword: async () => await Promise.resolve('fault' as const),
+            },
+          }
+        : {}),
+    });
+    const routes = [...new Set(app.routes.map((route) => `${route.method} ${route.path}`))];
+    expect(routes.filter((route) => COMMAND.test(route)).length).toBeGreaterThan(40);
+    expect(routes.filter((route) => !COMMAND.test(route)).toSorted()).toStrictEqual(
+      [
+        ...OTHERS,
+        ...(recovery ? ['POST /api/password/request', 'POST /api/password/set'] : []),
+      ].toSorted(),
+    );
+    expect(workerShaped(routes)).toStrictEqual([]);
+  },
+);
 
 it('G4: of the routes named for a worker or a service, only the service.list command passes', () => {
   expect(

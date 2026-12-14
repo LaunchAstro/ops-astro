@@ -769,6 +769,12 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     created_at: '2099-01-01T00:00:00Z',
     expires_at: '2099-01-01T00:10:00Z',
   },
+  // #3207: nothing on the journey asks for a password-recovery link.
+  'public.password_reset_requests': {
+    login_id: randomUUID(),
+    address: 'recovery@example.test',
+    requested_at: '2099-01-01T00:00:00Z',
+  },
   // The cloud mail outbox: nothing on the journey queues a mail job. An owner-test job needs no
   // source or token; a delivered one holds no ciphertext (mail_job_payload_retention).
   'ops.mail_jobs': {
