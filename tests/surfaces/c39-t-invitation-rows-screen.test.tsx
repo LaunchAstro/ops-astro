@@ -18,7 +18,6 @@ import {
   MIA,
   SHARE_ONLY,
   access,
-  choose,
   heldAnswer,
   json,
   open,
@@ -26,6 +25,7 @@ import {
   server,
   unmountAll,
 } from './access-screen-world.tsx';
+import { openGrant, pickClient, tickLevel } from './access-grant-world.tsx';
 
 afterEach(unmountAll);
 
@@ -180,9 +180,9 @@ describe('C39-T invitations on Settings ▸ Access', () => {
     expect(api.lists).toEqual([]);
   });
 
-  it('C39-T invite a team member: an invitation act keeps the unsent Give access proposal', async () => {
-    // The resend's access.read refresh must not unmount
-    // the access list's forms.
+  it('C39-T invite a team member: an invitation act keeps the unsent grant choices', async () => {
+    // The resend's access.read refresh must not unmount the grant screen
+    // a person moved to while it was out, nor reset what they chose there.
     const resent = heldAnswer();
     const reread = heldAnswer();
     const api = server([json(access([ADA, MIA]))], () => resent.promise, MANAGE_AND_SHARE, LISTED);
@@ -196,9 +196,9 @@ describe('C39-T invitations on Settings ▸ Access', () => {
     }) as typeof globalThis.fetch;
     const view = await open(fetch);
     await view.click('[data-invitation-acts="i-pending"] [data-act="resend"] button');
-    await choose(view, 'holder', MIA.name);
-    await choose(view, 'key', 'Tasks: Read');
-    await choose(view, 'scope', ACME.name);
+    await openGrant(view, MIA.personId);
+    await pickClient(view, ACME.clientId);
+    await tickLevel(view, 'tasks', 'task:read');
     resent.resolve(json({ recordId: 'i-pending', revision: 2 }));
     await settle();
     await settle();
@@ -206,12 +206,10 @@ describe('C39-T invitations on Settings ▸ Access', () => {
     reread.resolve(json(access([ADA, MIA])));
     await settle();
     await settle();
-    const chosen = (field: string): string | undefined =>
-      view.find(`[data-field="${field}"] button.sel__btn`)?.textContent ?? undefined;
-    expect([chosen('holder'), chosen('key'), chosen('scope')]).toEqual([
-      MIA.name,
-      'Tasks: Read',
-      ACME.name,
-    ]);
+    const checked = (selector: string): string | null | undefined =>
+      view.find(`${selector} button[role="checkbox"]`)?.getAttribute('aria-checked');
+    expect(view.find('[data-access="grant"]')).not.toBeNull();
+    expect(checked(`[data-client-pick="${ACME.clientId}"]`)).toBe('true');
+    expect(checked('[data-level="task:read"]')).toBe('true');
   });
 });

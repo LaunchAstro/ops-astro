@@ -13,9 +13,14 @@ import { settle } from '../../records/use-command.ts';
 /**
  * One write, then the list read again; a refusal changes nothing but the
  * outcome line. Null when another act of its section was still out, so nothing
- * was sent.
+ * was sent. An act of several writes that stops at a refusal after some went
+ * in says so through `changed`, and the list is read again to show them.
  */
-export type Act = (send: () => Promise<SubmitResult>, done: string) => Promise<SubmitResult | null>;
+export type Act = (
+  send: () => Promise<SubmitResult>,
+  done: string,
+  changed?: () => boolean,
+) => Promise<SubmitResult | null>;
 
 /** The outcome line for an act held back while another is out. */
 const HELD = 'Not sent: another act is still being sent. Try again once it has answered.';
@@ -42,7 +47,7 @@ export function useAct(reload: () => void) {
   const [busy, setBusy] = useState(false);
   const [version, setVersion] = useState(0);
   const [outcome, setOutcome] = useState<{ text: string; refused: boolean } | null>(null);
-  const act: Act = async (send, done) => {
+  const act: Act = async (send, done, changed) => {
     if (out.current) {
       setOutcome({ text: HELD, refused: true });
       return null;
@@ -54,7 +59,7 @@ export function useAct(reload: () => void) {
     const failure = describeFailure(result);
     setBusy(false);
     setOutcome({ text: failure ?? done, refused: failure !== null });
-    if (failure === null) reload();
+    if (failure === null || changed?.() === true) reload();
     setVersion((was) => was + 1);
     return result;
   };

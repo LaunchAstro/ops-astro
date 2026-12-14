@@ -166,15 +166,15 @@ describe("Settings ▸ Access a person's page, its words", () => {
   });
 });
 
-describe("Settings ▸ Access a person's page, moving about", () => {
-  it("draws the invitation section and give forms with the members list, never on a person's page", async () => {
+describe("Settings ▸ Access a person's page, around it", () => {
+  it("draws the invitation section and client privacy with the members list, never on a person's page", async () => {
     const view = await open(server([json(access([ADA, MIA]))], undefined, MANAGE_AND_SHARE).fetch);
     expect(view.find('[data-access-section="invitations"]')).not.toBeNull();
-    expect(view.find('[data-access="give"]')).not.toBeNull();
+    expect(view.find('[data-access="client-privacy"]')).not.toBeNull();
     await openPerson(view, MIA.personId);
     expect(view.find('[data-access="person"]')).not.toBeNull();
     expect(view.find('[data-access-section="invitations"]')).toBeNull();
-    expect(view.find('[data-access="give"]')).toBeNull();
+    expect(view.find('[data-access="client-privacy"]')).toBeNull();
     await view.click('[data-act="members"] button');
     expect(view.find('[data-access-section="invitations"]')).not.toBeNull();
   });
