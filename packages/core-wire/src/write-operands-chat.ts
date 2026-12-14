@@ -9,9 +9,10 @@ export const CHAT_OPERANDS = {
   'chat.send_direct': { teammateId: 'id', body: 'any', mentions: 'any?' },
   'chat.mark_read': { conversationId: 'id', upTo: 'any' },
   // C71-G: a group's name and its people are checked by value by the handler.
-  'chat.start_group': { name: 'any', members: 'any' },
+  'chat.start_group': { name: 'any', members: 'any', open: 'any?' },
+  'chat.join': { conversationId: 'id' },
   'chat.send_group': { conversationId: 'id', body: 'any', mentions: 'any?' },
-  'chat.rename_group': { conversationId: 'id', name: 'any' },
+  'chat.rename_group': { conversationId: 'id', name: 'any?', about: 'any?' },
   'chat.change_members': { conversationId: 'id', add: 'any?', remove: 'any?' },
   'chat.leave': { conversationId: 'id' },
 } as const;

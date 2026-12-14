@@ -29,8 +29,6 @@ import type { CostPeriodOperands } from './agent-costs.ts';
 import type {
   AttributionResult,
   AccessReadResult,
-  ChatConversationsResult,
-  ChatMessagesResult,
   BreachNoticesResult,
   ClientListResult,
   ClientBoardResult,
@@ -213,10 +211,6 @@ export interface ReadOperands extends CorrectionReadOperands, SectionReadOperand
   readonly 'inbox.count': NoOperands;
   /** The business's items no path reaches, for `operations:read` (INB-1e). */
   readonly 'inbox.unattended': NoOperands;
-  /** The reader's team conversations, each with its unread (C71-D). */
-  readonly 'chat.conversations': NoOperands;
-  /** One conversation's messages, the reader's own member row the filter. */
-  readonly 'chat.messages': { readonly conversationId: string };
   /** The task whose runs' trace is read (AW-13 readers). */
   readonly 'trace.read': { readonly recordId: string };
   readonly 'invitation.list': NoOperands;
@@ -286,8 +280,6 @@ export type ReadResult =
   | InvitationListResult
   | MapReadResult
   | { readonly ok: true; readonly unattended: readonly UnattendedView[] }
-  | ChatConversationsResult
-  | ChatMessagesResult
   | {
       readonly ok: true;
       readonly trace: {

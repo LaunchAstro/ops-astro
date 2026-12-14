@@ -152,7 +152,7 @@ function conversationOf(
 ): InboxConversation {
   return {
     conversationId,
-    kind: subject.key === 'group' ? 'group' : 'direct',
+    kind: subject.key === 'channel' ? 'channel' : subject.key === 'group' ? 'group' : 'direct',
     name: subject.title,
   };
 }

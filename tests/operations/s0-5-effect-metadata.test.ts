@@ -91,6 +91,14 @@ async function bodyFor(declaration: CommandDeclaration): Promise<Prepared> {
       body: { recordId: shared.body['recordId'], expectedRevision: answer.body['revision'] },
     };
   }
+  if (declaration.name === 'chat.join') {
+    // The recipe's channel is the admin's own, so a join adds no row: leave it first.
+    const channel = await harness.positiveBody(declaration);
+    if ('exception' in channel) return channel;
+    const left = await harness.asPerson('chat.leave', channel.body);
+    if (left.code !== 'ok') throw new Error(`leave before join refused ${left.code}`);
+    return channel;
+  }
   return await harness.positiveBody(declaration);
 }
 

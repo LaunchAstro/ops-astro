@@ -255,15 +255,14 @@ export type CommandName =
   // own notification setting on one channel.
   | 'inbox.unattended'
   | 'notifications.set_channel'
-  // Team conversations (C71-D): a direct message on the one comment record,
-  // the reader's conversations and one conversation's messages, and the
-  // reader's own read marker.
+  // Team conversation discovery, membership and messages.
   | 'chat.send_direct'
   | 'chat.conversations'
+  | 'chat.channels'
+  | 'chat.join'
   | 'chat.messages'
   | 'chat.mark_read'
-  // Group conversations (C71-G): started, written to, renamed, their members
-  // changed, and left.
+  // Group and channel writes.
   | 'chat.start_group'
   | 'chat.send_group'
   | 'chat.rename_group'
