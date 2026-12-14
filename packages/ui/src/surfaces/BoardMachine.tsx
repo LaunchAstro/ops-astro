@@ -19,12 +19,13 @@
 // widths (MP-5-6) go through the history too, but not into the address: they
 // are the person's own, handed out through `onWidths` for the one store.
 
-import { useCallback, useLayoutEffect, useMemo, useRef, type ReactElement } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Empty } from '../primitives/Absence.tsx';
 import { rankFacets, type RankedFacet } from '../board/funnel.ts';
 import { narrowRows, readingLine } from '../board/filters.ts';
 import { sortRows } from '../board/sort.ts';
+import { nestRows, type Nested } from '../board/nest.ts';
 import type { BoardAction, BoardContext, BoardView, Facet } from '../board/types.ts';
 import type { BoardMachineProps } from './board-props.ts';
 import {
@@ -38,6 +39,9 @@ import {
 import { ChipRow } from './BoardChips.tsx';
 import { CommandBar } from './BoardCommandBar.tsx';
 import { Table } from './BoardTable.tsx';
+import type { Drawn } from './BoardRows.tsx';
+
+type Nest<Row> = NonNullable<Drawn<Row>['nest']>;
 
 export type { BoardMachineProps, BoardMode } from './board-props.ts';
 
@@ -133,7 +137,7 @@ export function BoardMachine<Row>(props: BoardMachineProps<Row>): ReactElement {
       {bar}
       <ChipRow
         chipRow={chipRow}
-        rows={props.rows}
+        rows={topLevel(props.rows, props.rowKey, props.nesting)}
         presets={props.presets ?? []}
         modes={props.modes ?? []}
         facets={held}
@@ -159,9 +163,11 @@ function BoardBody<Row>(
   const mode = (props.modes ?? []).find((one) => one.id === view.mode);
   const keep = mode?.narrow;
   const moded = keep === undefined ? narrowed : narrowed.filter((row) => keep(row));
-  const sorted = sortRows(moded, view.sort, props.columns);
+  const tree = useTree(props, moded, view, keep !== undefined);
+  const sorted = sortRows(tree?.roots ?? moded, view.sort, props.columns);
   const surface = mode?.render;
-  const line = readingLine(view, props.facets, moded.length, props.withheld);
+  const shown = tree === null ? moded.length : tree.filtering ? tree.matched : tree.roots.length;
+  const line = readingLine(view, props.facets, shown, props.withheld);
   const empty = mode?.empty ?? props.empty;
   return (
     <>
@@ -181,6 +187,7 @@ function BoardBody<Row>(
           groups={props.groups}
           rowKey={props.rowKey}
           cell={props.cell}
+          nest={tree?.nest}
           onActivate={props.onActivate}
           rowDoor={props.rowDoor}
           onSort={(key) => {
@@ -192,4 +199,50 @@ function BoardBody<Row>(
       {line === '' ? null : <p className="cbd__read">{line}</p>}
     </>
   );
+}
+
+/**
+ * The board's rows as a tree when it nests them, with which rows are open:
+ * folded by default, a parent a filter opened is open until it is folded, and
+ * a person's own fold or unfold wins either way. Null when the board does not nest.
+ */
+function useTree<Row>(
+  props: BoardMachineProps<Row>,
+  moded: readonly Row[],
+  view: BoardView,
+  narrowedByMode: boolean,
+): (Nested<Row> & { readonly filtering: boolean; readonly nest: Nest<Row> }) | null {
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const { nesting, rowKey } = props;
+  if (nesting === undefined) return null;
+  const filtering =
+    view.ids.length > 0 ||
+    view.text.length > 0 ||
+    narrowedByMode ||
+    props.rows.some((row) => nesting.context?.(row) === true);
+  const nested = nestRows(props.rows, moded, rowKey, nesting, filtering);
+  const open = (row: Row): boolean => chosen.get(rowKey(row)) ?? nested.opened.has(rowKey(row));
+  const nest: Nest<Row> = {
+    kids: (row) => sortRows(nested.kids.get(rowKey(row)) ?? [], view.sort, props.columns),
+    open,
+    onToggle: (row) => {
+      const next = !open(row);
+      setChosen((was) => new Map([...was, [rowKey(row), next]]));
+    },
+  };
+  return { ...nested, filtering, nest };
+}
+
+/** The rows a board nests drawn as its own: a preset counts tasks, not their subtasks. */
+function topLevel<Row>(
+  rows: readonly Row[],
+  rowKey: (row: Row) => string,
+  nesting: BoardMachineProps<Row>['nesting'],
+): readonly Row[] {
+  if (nesting === undefined) return rows;
+  const keys = new Set(rows.map((row) => rowKey(row)));
+  return rows.filter((row) => {
+    const parent = nesting.parentOf(row);
+    return parent === undefined || !keys.has(parent);
+  });
 }

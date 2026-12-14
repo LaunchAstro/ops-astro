@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "The Tasks list nests subtasks (#3292): task.board names each served subtask's parent, serves a parent as context when a filter matches only its subtask, never serves or names a parent the reader cannot read, and leaves the to-do scope unchanged"
+}

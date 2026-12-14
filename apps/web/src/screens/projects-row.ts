@@ -225,7 +225,14 @@ export function dueTone(iso: string | null, now: Date = new Date()): BoardRow['d
 }
 
 /** One task from the read as a Projects board row (MP-5-8). */
-export function rowOf(task: BoardTask): ProjectRow {
+/**
+ * A board row as `task.board` sends it with its place in the task tree: the
+ * parent it sits under when that parent is served too, and `context` on a
+ * parent served only for a matched subtask under it.
+ */
+export type TreeTask = BoardTask & { readonly parent?: string; readonly context?: true };
+
+export function rowOf(task: TreeTask): ProjectRow {
   // A read from a server that predates Assign to AI, the category or the
   // comment counts carries none of them: none.
   const read: Partial<Pick<BoardTask, 'agent' | 'myAgents' | 'category' | 'comments' | 'client'>> =
@@ -269,5 +276,8 @@ export function rowOf(task: BoardTask): ProjectRow {
     ...(isInProductLink(task.pageLink) ? { page: task.pageLink } : {}),
     // The reader's own waiting client signals and mentions (MP-5-8).
     comments: read.comments ?? { client: 0, mentions: 0, latest: null },
+    // The parent a subtask is drawn under, and a parent drawn only for a match below it.
+    ...(task.parent === undefined ? {} : { parent: task.parent }),
+    ...(task.context === true ? { context: true as const } : {}),
   };
 }
