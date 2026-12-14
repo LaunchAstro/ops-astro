@@ -2667,6 +2667,13 @@ never the stored hash or a slice of it. Its calls, reach and refusals are in
 AUTHORITY.md, "Agent credentials (API-2)"; past a limit it answers
 `AGENT_QUOTA_EXCEEDED` 429.
 
+A credential write that still fails after its permitted retry records one
+`failed` audit event in a fresh transaction, attributed to its agent actor,
+while the credential remains live in that business. The original fault is
+returned even if recording also fails. Reads and export-limit refusals do not
+add failed-write events. Neither the bearer nor payload values enter this
+failure record or its warning; sealed values use the existing keyed digest.
+
 An agent login confers nothing on its own. With no `X-Agent-Delegation` header
 it may read `task.queue` and call `task.pickup` (`BEFORE_PICKUP`,
 `commands/agent-envelope.ts`, read off the surface rows whose `agent` is
