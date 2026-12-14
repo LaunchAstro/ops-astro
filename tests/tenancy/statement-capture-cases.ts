@@ -240,6 +240,12 @@ export function expectedShape(
   const snapshots = ['task.read', 'session.portal', 'questionnaire.get'];
   const snapshot = snapshots.includes(declaration.name) && outcome !== 'unresolved' ? 3 : undefined;
   const transactions = snapshot ?? (outcome === 'applied' ? (applied[declaration.name] ?? 1) : 1);
+  // An applied client import runs its row's CRM command through the envelope inside its own
+  // work (`client-import-runner.ts`), so that command's savepoint nests in the import's.
+  const nested =
+    declaration.name === 'client.import' && outcome === 'applied'
+      ? [`savepoint ${savepoint}`, `release savepoint ${savepoint}`]
+      : [];
   return {
     transactions,
     outside: [],
@@ -252,6 +258,7 @@ export function expectedShape(
         ? []
         : [
             `savepoint ${savepoint}`,
+            ...nested,
             `${outcome === 'refused' ? 'rollback to' : 'release'} savepoint ${savepoint}`,
           ],
     schemaChanging: [],
@@ -267,34 +274,3 @@ export function expectedShape(
 
 /** A body the matrix could not give, built here from the agent's own journey. */
 export type AgentRecipe = (harness: Harness) => Promise<Omit<CapturedCall, 'name'>>;
-
-/** A reservation an agent may pick up, decided by the admin through the routes. */
-export async function reservation(harness: Harness): Promise<string> {
-  const { decided } = await harness.approvedReservation();
-  if (decided.code !== 'ok') throw new Error(`capture: decide refused ${decided.code}`);
-  return String((decided.body['detail'] as Record<string, unknown>)['reservationId']);
-}
-
-/**
- * The agent's live delegations, revoked through the route.
- *
- * The world has one agent and it holds one live delegation at a time: a second
- * pickup is refused `DELEGATION_ALREADY_LIVE`. The captured pickup leaves one
- * behind, so every recipe that needs a pickup of its own ends that one first,
- * through `delegation.revoke` on the world's application, as its setup.
- */
-export async function endLive(harness: Harness): Promise<void> {
-  const { world } = harness;
-  const live = await world.db.admin.execute<{ readonly id: string }>(
-    `select id from public.delegations
-      where business_id = $1 and agent_actor_id = $2
-        and revoked_at is null and settled_at is null and expires_at > now()`,
-    [world.alpha, world.agent.actorId],
-  );
-  for (const { id } of live) {
-    // eslint-disable-next-line no-await-in-loop
-    const revoked = await harness.asPerson('delegation.revoke', { delegationId: id });
-    if (revoked.code !== 'ok')
-      throw new Error(`capture: delegation.revoke refused ${revoked.code}`);
-  }
-}
