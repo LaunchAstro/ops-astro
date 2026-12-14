@@ -53,7 +53,7 @@ export interface Signal {
 
 /** Every topic the emitter may name: ids only, never a name (director, 7 Dec 09:47Z). */
 export const TOPIC_SHAPE: RegExp =
-  /^live:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(?:board|settings|(?:party|map|task|conversation|person):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/u;
+  /^live:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}:(?:board|settings|clients|services|docs|access|people|secrets|automation|connections|operations|finance|allowance|corrections|(?:party|map|task|conversation|person|client|questionnaire|client-login|review|agent-conversation|finance|connections|secrets|correction|account|agents|agent-history):[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/u;
 
 export const topicOf = (business: string, ...parts: string[]): string =>
   ['live', business, ...parts].join(':');

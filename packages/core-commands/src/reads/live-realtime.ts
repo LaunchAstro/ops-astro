@@ -44,16 +44,19 @@ import { admitRead } from './dispatch.ts';
 import { heard } from './live-chat.ts';
 import type { ReadRequest } from './requests.ts';
 import { isInternalReader } from './tasks.ts';
+import { domainAdmissions } from './live-domains.ts';
 
 /** What the page asks for: the board, and the tasks and conversations it names. */
 export interface LiveAsk {
   readonly board: boolean;
   readonly tasks: readonly string[];
   readonly conversations: readonly string[];
+  readonly domains?: readonly string[];
 }
 
 export interface LiveAdmitted {
   readonly personId: string;
+  readonly domains: ReadonlyMap<string, readonly string[]>;
   /** The board's topics, when the board was asked for. */
   readonly board?: readonly string[];
   /** The asked tasks and conversations admitted. */
@@ -88,7 +91,7 @@ async function mapsAmong(tx: TenantQuery, ids: readonly string[]): Promise<reado
 }
 
 /**
- * The earliest expiry of the person's task-read and chat grants live when the
+ * The earliest expiry of the person's grants live when the
  * transaction began (`now()`), however many have expired since; revoked ones
  * aside. A delegated grant never outlives its parent (`effective.ts`), so its
  * own expiry is the bound.
@@ -99,7 +102,6 @@ async function earliestExpiry(tx: TenantQuery, personId: string): Promise<number
        from public.grants g
       where g.business_id = $1 and g.revoked_at is null
         and g.expires_at is not null and g.expires_at > now()
-        and ((g.collection = 'task' and g.action = 'read') or g.collection = 'chat')
         and ((g.subject_kind = 'person' and g.subject_id = $2)
              or (g.subject_kind = 'actor' and g.subject_id in (
                    select a.id from public.actors a
@@ -154,9 +156,12 @@ export async function liveAdmissions(
   admit: TaskAdmission = admitRead,
 ): Promise<LiveAdmitted | CommandRefusal> {
   const outcome = await withSession(database, businessId, presented, async (tx, session) => {
+    // Outside parties stay refused until #3183's receiver role is on main (#3265):
+    // every live token is an `authenticated` session to the project key set.
     if (!isInternalReader(session.roleKey)) return refuseNotFound();
     if ((await readCapabilities(tx, session)).grants.length === 0) return refuseNotFound();
     const { personId } = session;
+    const domains = await domainAdmissions(tx, session, ask.domains ?? []);
     const tasks = await tasksAdmitted(tx, session, ask.tasks, admit);
     const conversations =
       ask.conversations.length === 0
@@ -167,7 +172,14 @@ export async function liveAdmissions(
     const still = await standingOf(tx, presented, 'required');
     if ('refused' in still) return still;
     if (still.personId !== personId) return refuseNotFound();
-    return { personId, expiresAt, tasks, conversations, ...(board === undefined ? {} : { board }) };
+    return {
+      personId,
+      expiresAt,
+      tasks,
+      conversations,
+      domains,
+      ...(board === undefined ? {} : { board }),
+    };
   });
   return isCommandRefusal(outcome) ? asCallerVisible(outcome) : outcome;
 }

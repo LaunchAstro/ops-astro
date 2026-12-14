@@ -7,12 +7,14 @@
 // so none reaches production.
 
 import { act } from 'react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { json, open } from './mp-2-1-support.tsx';
 import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { ClientBoardRow } from '../../packages/core-wire/src/views-client-board.ts';
+import type { FakeRealtime } from '../support/fake-realtime.ts';
+import { hostedStandIn, realtimeOn } from '../support/hosted-stand-in.ts';
 
 const RIVERBEND = { clientId: '11111111-1111-4111-8111-111111111111', name: 'Riverbend Bakery' };
 const CORAL = { clientId: '33333333-3333-4333-8333-333333333333', name: 'Coral Coast Yoga' };
@@ -39,13 +41,14 @@ interface Sent {
 
 /**
  * Alpha's server: its clients, and `client.create` answered by `create`
- * (applied, refused or never), adding the named client on success.
+ * (applied, refused or never), adding the named client on success. Its live
+ * routes answer as a hosted deployment's, over `realtime` (`hosted-stand-in.ts`).
  */
-function server(create: 'applied' | 'refused' | 'lost' = 'applied') {
+function server(create: 'applied' | 'refused' | 'lost' = 'applied', realtime?: FakeRealtime) {
   const sent: Sent[] = [];
   const clients = [RIVERBEND, CORAL];
   let lost = create === 'lost' ? 1 : 0;
-  const fetch = ((url: string | URL, init?: RequestInit) => {
+  const rest = ((url: string | URL, init?: RequestInit) => {
     const to = String(url).replace(/^.*\/api\/b\/alpha/u, '');
     const body = JSON.parse(typeof init?.body === 'string' ? init.body : '{}') as Sent['body'];
     sent.push({ to, body });
@@ -77,10 +80,17 @@ function server(create: 'applied' | 'refused' | 'lost' = 'applied') {
       return Promise.resolve(json({ recordId: MADE, revision: null, detail: { clientId: MADE } }));
     }
     return new Promise<Response>(() => {});
-  }) as unknown as typeof globalThis.fetch;
+  }) as (url: string | URL, init?: RequestInit) => Promise<Response>;
+  const hosted = hostedStandIn(rest, realtime);
+  const { fetch } = hosted;
   return {
     fetch,
     sent,
+    joined: hosted.joined,
+    remote: async () => {
+      clients.push({ clientId: MADE, name: 'Added elsewhere' });
+      await hosted.changed('clients');
+    },
     client: new OperationsClient({ origin: '', businessKey: 'alpha', signedIn: true, fetch }),
   };
 }
@@ -127,6 +137,25 @@ describe('the application draws the business’s own clients, never a made-up bo
     expect(text).not.toContain('Sample data');
     expect(view.find('[data-client-board] [data-provenance="mock"]')).toBeNull();
   });
+});
+
+it('a remote committed change refreshes the open book without replacing a lost-save draft or retry id', async () => {
+  const realtime = realtimeOn();
+  onTestFinished(realtime.stop);
+  const api = server('lost', realtime.fake);
+  const page = await screen(api);
+  await api.joined();
+  await add(page, 'Unsent local client');
+  const input = page.find('[data-client-add] input');
+  expect(names(page)).not.toContain('Added elsewhere');
+  await api.remote();
+  expect(names(page)).toContain('Added elsewhere');
+  expect(page.find('[data-client-add] input')).toBe(input);
+  expect((input as HTMLInputElement).value).toBe('Unsent local client');
+  await submit(page);
+  const creates = api.sent.filter((one) => one.to === '/client/create');
+  expect(creates).toHaveLength(2);
+  expect(creates[1]?.body['operationId']).toBe(creates[0]?.body['operationId']);
 });
 
 describe('Add client', () => {

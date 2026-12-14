@@ -26,6 +26,7 @@ import type {
   TodoView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { industriesOf, nextUp } from './card-facts.ts';
 
@@ -83,11 +84,12 @@ export function useIndustries(client: OperationsClient, grantKey: string): reado
 
 /** The team, for the owner field; a reader refused the list sees ids as "a former team member". */
 export function useTeam(client: OperationsClient, grantKey: string): readonly TeamMemberView[] {
-  const { state } = useRead<TeamListResult>({
+  const { state, refresh } = useRead<TeamListResult>({
     grantKey,
     run: async () => await client.read<TeamListResult>('team.list', {}),
     deps: [client],
   });
+  useLiveRefresh(client, grantKey, 'people', refresh);
   return state.outcome === 'ready' ? state.value.people : [];
 }
 

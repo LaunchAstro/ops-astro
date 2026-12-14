@@ -145,9 +145,11 @@ export interface FactEdit {
 /** The card's boxes for `record`, and Save: the changed lines as one `record.update`, or nothing. */
 export function useFactEdit(
   client: OperationsClient,
-  record: ClientRecordView,
+  initialRecord: ClientRecordView,
   onSaved: () => void,
 ): FactEdit {
+  // A background read must not replace this draft's comparison or save revision.
+  const [record] = useState(initialRecord);
   const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>(() =>
     Object.fromEntries(record.fields.map((field) => [field.key, draftOf(field.value)])),
   );

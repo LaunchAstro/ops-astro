@@ -78,7 +78,7 @@ function servedBy(
   watches: readonly Watch[],
   standing: LiveAdmitted,
 ): ReadonlyMap<string, readonly string[]> {
-  const served = new Map<string, readonly string[]>();
+  const served = new Map<string, readonly string[]>(standing.domains);
   for (const watch of watches) {
     if (watch.kind === 'conversation') {
       if (standing.conversations.has(watch.taskId)) {
@@ -108,6 +108,7 @@ export async function mintLiveToken(
   if (named === undefined) return invalid();
   const ask = {
     board: named.board,
+    domains: named.domains,
     tasks: named.watches.filter((watch) => watch.kind !== 'conversation').map((w) => w.taskId),
     conversations: named.watches
       .filter((watch) => watch.kind === 'conversation')

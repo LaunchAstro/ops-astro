@@ -15,6 +15,7 @@ import { ClientsScreen } from '../../apps/web/src/screens/Clients.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, settle, type Mounted } from '../surfaces/mount.tsx';
 import { json, open } from './mp-2-1-support.tsx';
+import { hostedStandIn } from '../support/hosted-stand-in.ts';
 
 const ZENITH = { clientId: 'c-zenith', name: 'Zenith Physio' };
 const SUMMIT = { clientId: 'c-summit', name: 'Summit Allied' };
@@ -127,12 +128,12 @@ function listing(clients: readonly unknown[]): { client: OperationsClient; calls
     origin: 'http://api.test',
     businessKey: 'alpha',
     signedIn: true,
-    fetch: (url) => {
+    fetch: hostedStandIn((url) => {
       const path = new URL(String(url)).pathname;
       calls.push(path);
       if (path.endsWith('/client/list')) return Promise.resolve(json({ ok: true, clients }));
       return Promise.resolve(new Response('{}', { status: 404 }));
-    },
+    }).fetch,
   });
   return { client, calls };
 }
