@@ -25,7 +25,7 @@ import { realSurfaces, scanUses } from '../../scripts/command-parity.mjs';
 import { edit, real } from './api-1-catalogue-support.ts';
 
 const WEB = join(import.meta.dirname, '..', '..', 'apps', 'web', 'src');
-/** `handlers.ts` and the team chat, wayfinder, live correction, review, docs, delete-request, client and tag blocks it spreads in. */
+/** `handlers.ts` and the team chat, wayfinder, live correction, review, docs, delete-request, client, tag, section and operations blocks it spreads in. */
 const HANDLER_FILES = [
   'handlers.ts',
   'chat-handlers.ts',
@@ -37,6 +37,7 @@ const HANDLER_FILES = [
   'handlers-clients.ts',
   'handlers-tags.ts',
   'handlers-sections.ts',
+  'handlers-operations.ts',
 ];
 const NAMESPACES = new Set(COMMAND_SURFACE.map((one) => one.name.split('.')[0] as string));
 
