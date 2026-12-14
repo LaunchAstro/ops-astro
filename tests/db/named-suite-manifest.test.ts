@@ -78,6 +78,8 @@ const NOT_NAMED: Readonly<Record<string, string>> = {
     'pure: the console capture only, counter 0',
   'tests/api/secret-log-capture-keeps-credential-in-format-and-buffer.test.ts':
     'pure: the console capture only, counter 0',
+  'tests/tenancy/migration-reach-supersedes.test.ts':
+    'pure: prefix-harness synthetic migrations and the on-disk ledger, counter 0',
 };
 
 const manifest = readNamedSuites(root);

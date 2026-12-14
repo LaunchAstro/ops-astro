@@ -8,7 +8,11 @@
 // every migration runs, as there, and every migration then runs.
 
 import { readFileSync } from 'node:fs';
-import { migrate } from '../../packages/core-records/src/tenancy/migrate.ts';
+import {
+  applyMigrations,
+  readMigrations,
+  type Migration,
+} from '../../packages/core-records/src/tenancy/migrate.ts';
 import { createEmptyDatabase, type EmptyDatabase } from '../support/fresh-database.ts';
 
 const SHIM = readFileSync(new URL('../support/realtime-shim.sql', import.meta.url), 'utf8');
@@ -36,8 +40,16 @@ alter default privileges in schema public grant all on sequences to anon, authen
 alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
 `;
 
-/** A fresh database with the hosted roles and defaults live, then every migration applied. */
-export async function createHostedShapedDatabase(part: string): Promise<EmptyDatabase> {
+/**
+ * A fresh database with the hosted roles and defaults live, then `migrations` applied:
+ * every migration on disk unless told otherwise, none (`[]`) for a fresh install.
+ */
+export async function createHostedShapedDatabase(
+  part: string,
+  {
+    migrations = readMigrations('migrations'),
+  }: { readonly migrations?: readonly Migration[] } = {},
+): Promise<EmptyDatabase> {
   const db = await createEmptyDatabase({ part });
   await db.admin.transaction(async (execute) => {
     await execute(SHIM);
@@ -51,6 +63,6 @@ export async function createHostedShapedDatabase(part: string): Promise<EmptyDat
     if (probe?.ok !== true) throw new Error('the hosted defaults are not in place');
     await execute('drop table public.hosted_default_probe');
   });
-  await migrate(db.admin, 'migrations');
+  if (migrations.length > 0) await applyMigrations(db.admin, migrations);
   return db;
 }

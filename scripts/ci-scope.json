@@ -35,6 +35,7 @@
     "tests/docs/test-files-by-behaviour.test.ts",
     "tests/docs/source-comments.test.ts",
     "tests/docs/source-comment-cases-kept.test.ts",
-    "tests/tenancy/column-grant-contract-names-every-migration-grant.test.ts"
+    "tests/tenancy/column-grant-contract-names-every-migration-grant.test.ts",
+    "tests/tenancy/migration-reach-supersedes.test.ts"
   ]
 }

@@ -121,6 +121,16 @@ for boundary in apps/api/auth/session.ts apps/api/auth/jwks.ts apps/api/auth/pro
 done
 run_case "a word inside a longer directory name is not the sign-in directory" 0 "$GOOD_BLOCK$NOT_SENSITIVE" "docs/authoring/README.md"
 
+# An API-role check is replayed before every commit, and a `-- supersedes:` line
+# in one switches an earlier check off (#3257): adding one needs the security
+# review. An ordinary migration does not.
+run_case "a new API-role check, which may supersede another, needs a security review" 1 "$GOOD_BLOCK$NOT_SENSITIVE" \
+  "migrations/20261213220133_api_roles_live_receiver_policies_check.sql"
+run_case "a new API-role check with a security review passes" 0 "$SEC_BLOCK" \
+  "migrations/20261213220133_api_roles_live_receiver_policies_check.sql"
+run_case "an ordinary migration needs no security review" 0 "$GOOD_BLOCK$NOT_SENSITIVE" \
+  "migrations/20261213220134_live_receiver_role.sql"
+
 # The real Git reader, with no CHANGED_FILES override: a path Git quotes, and a
 # workflow moved out of .github/workflows/, both still touch the surface.
 git_case() {
