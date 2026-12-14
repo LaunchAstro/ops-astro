@@ -64,7 +64,7 @@ it('a map grant expiring during the ticket lock wait fetches no later ticket con
             const rows = await tx.query<Row>(statement, parameters);
             received.push(JSON.stringify(rows));
             if (
-              statement.includes('select distinct e.scope_kind, e.scope_id') &&
+              statement.includes('select distinct reached.scope_kind, reached.scope_id') &&
               parameters?.[0] === 'task' &&
               parameters[1] === 'read'
             ) {

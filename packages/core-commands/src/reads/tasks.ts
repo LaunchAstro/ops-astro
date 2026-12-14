@@ -101,6 +101,20 @@ export interface TaskRowRead {
   readonly client_set: boolean;
 }
 
+/**
+ * Where a served board row sits in its task tree, sent beside each `BoardTask`:
+ * the parent it is drawn under, when that parent is served too, and `context`
+ * on a parent served only because a subtask under it matched. Both absent for
+ * a plain top-level row, so a reader that knows neither reads the row as before.
+ */
+interface BoardTreeFields {
+  readonly parent?: string;
+  readonly context?: true;
+}
+
+/** A board row: the task, its parent when the board serves its tree, and whether it is only context. */
+type BoardRowRead = TaskRowRead & { readonly parent_id: string | null; readonly context: boolean };
+
 // The task's state record, by the slot the trigger keeps (`uuid_1`). One copy
 // for the member's summary and the shared view, so the two cannot disagree
 // about which state a task is in.
@@ -470,10 +484,57 @@ export async function readBoard(
   return (await readBoardStamped(tx, taskTypeId, board, readers)).tasks;
 }
 
+/** A live task the readers may read, as alias `alias`: each tree step is judged in its own row. */
+const liveReadable = (alias: string): string =>
+  `${alias}.business_id = $1 and ${alias}.record_type_id = $2 and ${alias}.deleted_at is null
+          and ($4::text[] is null or ${readableTaskCondition(alias, 4)})`;
+
+/** The statement `readBoardRows` runs; its parameters are listed there. */
+const BOARD_ROWS = `with recursive reach as (
+   select $4::text[] is null or ${readsWholeBusiness('$1', 4)} as whole_business),
+ hit as (
+   select r.id, r.uuid_4 as parent from public.records r${STATE_JOIN}
+    where r.business_id = $1 and r.record_type_id = $2 and r.deleted_at is null
+      and ($6::boolean or (($3::uuid is null and r.uuid_5 is null) or r.uuid_5 = $3::uuid))
+      and ($4::text[] is null or ${readableTaskCondition('r', 4)})
+      and ($7::uuid is null or r.uuid_2 = $7::uuid)
+      and ($8::uuid is null or r.uuid_7 = $8::uuid)
+      and (not $6::boolean or (${OPEN_TODO_SQL}))),
+ up as (
+   select p.id, p.uuid_4 as parent from public.records p join hit h on p.id = h.parent
+    where not $6::boolean and ${liveReadable('p')}
+   union
+   select p.id, p.uuid_4 from public.records p join up u on p.id = u.parent
+    where ${liveReadable('p')}),
+ down as (
+   select c.id from public.records c join hit h on c.uuid_4 = h.id
+    where not $6::boolean and ${liveReadable('c')}
+   union
+   select c.id from public.records c join down d on c.uuid_4 = d.id
+    where ${liveReadable('c')}),
+ served as (
+   ${selectTasks(
+     `row_number() over (order by r.num_2 nulls last, r.created_at) as ord,
+     case when $6::boolean then null else r.uuid_4 end as parent_id,
+     (r.id not in (select id from hit) and r.id not in (select id from down)) as context, `,
+   )}
+    where ${liveReadable('r')}
+      and (r.id in (select id from hit) or r.id in (select id from up)
+           or r.id in (select id from down)))
+ select reach.whole_business, served.* from reach left join served on true
+  order by served.ord`;
+
 /**
  * The board's rows the readers may read, and whether they read the whole
  * business, both judged in one statement at one instant: a board says nothing
  * is withheld only when the grant that served its rows reached every task.
+ *
+ * A board read (not the aggregate to-do scope) serves the tree around what it
+ * matched, through the parent slot (`uuid_4`): every live, readable subtask
+ * under a matched row, so a parent opens to its subtasks wherever they sit,
+ * and every live, readable parent above one, marked as context, so a subtask
+ * a filter matches is shown under its parent and never lost. An unreadable
+ * step ends the chain there; nothing is served that the readers cannot read.
  */
 async function readBoardRows(
   tx: TenantQuery,
@@ -481,34 +542,20 @@ async function readBoardRows(
   board: string | null | TodoScope,
   readers: readonly Subject[] | null,
   identities: { readonly person?: string | undefined; readonly client?: string | undefined },
-): Promise<{ readonly rows: readonly TaskRowRead[]; readonly wholeBusiness: boolean }> {
+): Promise<{ readonly rows: readonly BoardRowRead[]; readonly wholeBusiness: boolean }> {
   const aggregate = typeof board === 'object' && board !== null;
   const narrowed = aggregate ? board : identities;
   const read = await tx.query<
-    TaskRowRead & { readonly whole_business: boolean; readonly ord: string | null }
-  >(
-    `with reach as (
-       select $4::text[] is null or ${readsWholeBusiness('$1', 4)} as whole_business),
-     served as (
-       ${selectTasks('row_number() over (order by r.num_2 nulls last, r.created_at) as ord, ')}
-        where r.business_id = $1 and r.record_type_id = $2 and r.deleted_at is null
-          and ($6::boolean or (($3::uuid is null and r.uuid_5 is null) or r.uuid_5 = $3::uuid))
-          and ($4::text[] is null or ${readableTaskCondition('r', 4)})
-          and ($7::uuid is null or r.uuid_2 = $7::uuid)
-          and ($8::uuid is null or r.uuid_7 = $8::uuid)
-          and (not $6::boolean or (${OPEN_TODO_SQL})))
-     select reach.whole_business, served.* from reach left join served on true
-      order by served.ord`,
-    [
-      tx.businessId,
-      taskTypeId,
-      aggregate ? null : board,
-      ...readableTaskParams(readers),
-      aggregate,
-      narrowed.person ?? null,
-      narrowed.client ?? null,
-    ],
-  );
+    BoardRowRead & { readonly whole_business: boolean; readonly ord: string | null }
+  >(BOARD_ROWS, [
+    tx.businessId,
+    taskTypeId,
+    aggregate ? null : board,
+    ...readableTaskParams(readers),
+    aggregate,
+    narrowed.person ?? null,
+    narrowed.client ?? null,
+  ]);
   return {
     rows: read.filter((row) => row.ord !== null),
     wholeBusiness: read[0]?.whole_business === true,
@@ -532,6 +579,16 @@ async function withTodoEvidence(
     },
   }));
 }
+
+/**
+ * Where a served row sits in its tree: its parent when that parent is served
+ * too (the id of a task the reader cannot read never leaves in a row), and
+ * whether it is only context for a matched subtask.
+ */
+const treeOf = (row: BoardRowRead, served: ReadonlySet<string>): BoardTreeFields => ({
+  ...(row.parent_id !== null && served.has(row.parent_id) ? { parent: row.parent_id } : {}),
+  ...(row.context ? { context: true as const } : {}),
+});
 
 /**
  * The board's tasks, each with what its cells draw (MP-5-8), and when the
@@ -571,6 +628,7 @@ export async function readBoardStamped(
   // reader's own agents; none for an agent), nor anything of a ticket that
   // left its granted map since its row was read.
   const served = rows.map((row) => row.id);
+  const nested = new Set(served);
   const gated = await awaitingApproval(tx, served, readers);
   const ranks = await readRanks(tx, taskTypeId, readers);
   const actuals = await readActualMinutes(tx, served, readers);
@@ -589,6 +647,7 @@ export async function readBoardStamped(
       awaitingDecision: decides.has(row.id),
       ...(agents.get(row.id) ?? NO_AGENTS),
       comments: comments.get(row.id) ?? NO_COMMENTS,
+      ...treeOf(row, nested),
     }),
   );
   const projected = spine === undefined ? tasks : await withTodoEvidence(tx, spine, tasks, readers);

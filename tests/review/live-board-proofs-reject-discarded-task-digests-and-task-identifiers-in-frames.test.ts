@@ -42,6 +42,8 @@ it.each(mutations)(
         'tests',
         'scripts',
         'migrations',
+        // The migration-cluster global setup reads it on loading (private-postgres.ts).
+        'deploy/staging/compose.json',
         'vitest.config.ts',
         'package.json',
       ],

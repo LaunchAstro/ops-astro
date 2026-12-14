@@ -188,6 +188,31 @@
   gap: 0.6rem;
   min-width: 0;
 }
+/* A subtask's row sits indented under its parent's, one step for each level. */
+.cbd__name[data-depth] {
+  padding-left: calc(var(--depth) * 1.5rem);
+}
+/* A parent's mark: the check-list glyph, then the arrow that opens its subtasks. */
+.cbd__subs {
+  display: inline-flex;
+  flex: none;
+  color: var(--text-muted);
+}
+.cbd__name .cbd__subs {
+  margin-left: -0.3rem;
+}
+.cbd__fold {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  margin-left: -0.4rem;
+  padding: 0;
+  justify-content: center;
+  color: var(--text-muted);
+}
+.cbd__fold[aria-expanded='true'] {
+  color: var(--text);
+}
 /* The row the reader's timer runs on: a pulsing accent dot and its own Stop, always in view. */
 .cbd__timing {
   flex: none;

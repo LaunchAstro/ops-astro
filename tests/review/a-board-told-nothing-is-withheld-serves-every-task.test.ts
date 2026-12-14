@@ -15,7 +15,7 @@ import { wayfinderWorld, type Decider, type WayfinderWorld } from '../wayfinder/
 const it = databaseUrlFromEnvironment() === undefined ? vitestIt.skip : vitestIt;
 // `readableScope` (core-records authority/readable-scope.ts). The board asks
 // it for read when it admits the reader, then for decide just before its rows.
-const SCOPE = 'select distinct e.scope_kind, e.scope_id';
+const SCOPE = 'select distinct reached.scope_kind, reached.scope_id';
 
 let w: WayfinderWorld;
 let owner: Decider;

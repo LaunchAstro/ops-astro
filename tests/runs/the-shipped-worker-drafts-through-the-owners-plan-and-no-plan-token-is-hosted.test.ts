@@ -153,9 +153,15 @@ it.skipIf(noDatabase)(
     expect(verbs.slice(first + 1, second), 'the read ran between the turns').toContain('task.read');
     expect(world.plan.sent).toHaveLength(sent + 2);
     const [asked, answered] = world.plan.sent.slice(sent).map((one) => JSON.parse(one.raw));
+    // The worker offers the catalogue's tools, the five Docs tools among them (#3170).
     expect(asked.tools.map((tool: { name: string }) => tool.name)).toStrictEqual([
       'task_read',
       'live_correction_request',
+      'docs_tree',
+      'docs_page',
+      'docs_create_folder',
+      'docs_create_page',
+      'docs_update_page',
     ]);
     expect(
       answered.input.filter((item: { type?: string }) => item.type !== undefined),

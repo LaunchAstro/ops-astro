@@ -54,6 +54,10 @@ export interface ProjectRow {
   readonly agents?: readonly AgentOption[];
   /** True when the reader's agent holds the task and its tick sends it to Needs review (P-30). */
   readonly toReview?: boolean;
+  /** The row this task is a subtask of: it is drawn under that row, not as its own. */
+  readonly parent?: string;
+  /** True on a parent drawn only so a subtask a filter matched has somewhere to sit. */
+  readonly context?: true;
 }
 
 /**
