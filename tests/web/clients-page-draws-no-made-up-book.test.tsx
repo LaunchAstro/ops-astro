@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // @vitest-environment jsdom
 //
-// The application's Clients page and dock panel draw no made-up client book:
-// no install, production included, shows sample clients as if they were the
-// business's. The book the page draws is `client.list`'s
+// The application's Clients page draws no made-up client book: no install,
+// production included, shows sample clients as if they were the business's.
+// The page at /clients/ is the Clients board, drawn from `client.board`
 // (clients-real-book.test.tsx); this holds the made-up names out.
 
 import { afterEach, describe, expect, it } from 'vitest';
@@ -34,10 +34,10 @@ describe('the application draws no made-up client book', () => {
   it('the Clients page names no sample client and carries no mock mark', async () => {
     const { view } = await open('/clients/');
     live.push(view);
-    const text = view.find('.clbook')?.textContent ?? '';
-    expect(view.find('.clbook')).not.toBeNull();
+    const text = view.find('[data-client-board]')?.textContent ?? '';
+    expect(view.find('[data-client-board]')).not.toBeNull();
     expect(text).not.toContain('Sample data');
     for (const made of MADE_UP_NAMES) expect(text).not.toContain(made);
-    expect(view.find('.clbook [data-provenance="mock"]')).toBeNull();
+    expect(view.find('[data-client-board] [data-provenance="mock"]')).toBeNull();
   });
 });
