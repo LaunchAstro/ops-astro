@@ -114,11 +114,11 @@
 .delconfirm__scrim {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 100;
   display: grid;
   place-items: center;
   padding: var(--s-4);
-  background: oklch(0 0 0 / 35%);
+  background: var(--scrim);
 }
 .delconfirm__scrim .delconfirm {
   width: min(24rem, 100%);

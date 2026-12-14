@@ -3,10 +3,11 @@
 // The one "Delete this task?" step (50bf, Nathan's mockup): the task ⋯ menu's
 // Delete task… and the board row's bin both ask it before `task.delete`.
 // Cancel takes the focus when it opens, so Enter alone never deletes; Escape
-// cancels. Drawn modal over the board, or in place inside the ⋯ menu.
+// cancels. Drawn modal over the board and the dock, or in place inside the ⋯ menu.
 
 import { useEffect, useId, useRef, type ReactElement } from 'react';
 import { Icon } from '@launchastro/ui';
+import { createPortal } from 'react-dom';
 
 interface DeleteConfirmProps {
   /** A delete is out: Delete task waits. */
@@ -51,7 +52,10 @@ export function DeleteConfirm(props: DeleteConfirmProps): ReactElement {
       <ConfirmActions {...props} />
     </div>
   );
-  return props.modal === true ? <div className="delconfirm__scrim">{card}</div> : card;
+  // Over the page and the dock alike: the scrim sits on the body, above every layer.
+  return props.modal === true
+    ? createPortal(<div className="delconfirm__scrim">{card}</div>, document.body)
+    : card;
 }
 
 function ConfirmActions(props: DeleteConfirmProps): ReactElement {

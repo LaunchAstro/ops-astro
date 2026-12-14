@@ -146,6 +146,14 @@ const settleAll = async (): Promise<void> => {
   }
 };
 
+/** The dialog sits on the body, over the page and the dock. */
+const press = async (selector: string): Promise<void> => {
+  // eslint-disable-next-line require-await -- act's async form flushes the click's effects
+  await act(async () => {
+    document.querySelector<HTMLElement>(selector)?.click();
+  });
+};
+
 const BIN = (id: string): string => `tbody tr[data-row="${id}"] [data-route="bin"]`;
 const DIALOG = '[role="alertdialog"][data-confirm="delete-task"]';
 const NAME = (id: string): string => `tbody tr[data-row="${id}"] a.cbd__nm`;
@@ -155,19 +163,19 @@ describe('50bf the row bin asks first, then sends task.delete', () => {
     const world: World = { sent: [] };
     const { board } = await screen(world);
     await board.click(BIN(ONE));
-    const dialog = board.host.querySelector<HTMLElement>(DIALOG);
+    const dialog = document.querySelector<HTMLElement>(DIALOG);
     expect(dialog?.textContent).toContain('Delete this task?');
     expect(dialog?.textContent).toContain(
       'It moves to the bin. An owner can restore it from there.',
     );
     // Cancel holds the focus, so Enter alone never deletes.
     expect(document.activeElement?.textContent).toBe('Cancel');
-    await board.click(`${DIALOG} [data-confirm-keep]`);
-    expect(board.host.querySelector(DIALOG)).toBeNull();
+    await press(`${DIALOG} [data-confirm-keep]`);
+    expect(document.querySelector(DIALOG)).toBeNull();
     expect(world.sent).toStrictEqual([]);
 
     await board.click(BIN(ONE));
-    await board.click(`${DIALOG} [data-confirm-delete]`);
+    await press(`${DIALOG} [data-confirm-delete]`);
     await settleAll();
     expect(world.sent).toStrictEqual([
       {
@@ -175,7 +183,7 @@ describe('50bf the row bin asks first, then sends task.delete', () => {
         body: { recordId: ONE, expectedRevision: 7, operationId: 'operation-1' },
       },
     ]);
-    expect(board.host.querySelector(DIALOG)).toBeNull();
+    expect(document.querySelector(DIALOG)).toBeNull();
     const receipt = board.host.querySelector<HTMLElement>('[data-row-bin-receipt]');
     expect(receipt?.textContent).toContain('1 task moved to the bin.');
     expect(receipt?.querySelector('[data-task-undo]')).not.toBeNull();
@@ -185,12 +193,12 @@ describe('50bf the row bin asks first, then sends task.delete', () => {
     const world: World = { sent: [], refuse: true };
     const { board } = await screen(world);
     await board.click(BIN(TWO));
-    await board.click(`${DIALOG} [data-confirm-delete]`);
+    await press(`${DIALOG} [data-confirm-delete]`);
     await settleAll();
     expect(world.sent.map((each) => each.body)).toStrictEqual([
       { recordId: TWO, expectedRevision: 3, operationId: 'operation-1' },
     ]);
-    const refused = board.host.querySelector<HTMLElement>(`${DIALOG} [data-task-delete-refused]`);
+    const refused = document.querySelector<HTMLElement>(`${DIALOG} [data-task-delete-refused]`);
     expect(refused?.textContent).toContain('linked to a client');
     expect(board.host.querySelector('[data-row-bin-receipt]')).toBeNull();
   });
