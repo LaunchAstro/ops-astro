@@ -23,6 +23,8 @@
 // attempts under a lock on their key (`email-class.ts`).
 
 import {
+  INBOX_REASONS,
+  readableNow,
   toldAtOnce,
   type BusinessId,
   type Database,
@@ -30,6 +32,7 @@ import {
   type TenantQuery,
 } from '../../core-records/src/index.ts';
 import type { Broker } from './broker-types.ts';
+import { clientWeekAvailable } from './email-week-available.ts';
 import {
   askOne,
   checkItem,
@@ -43,7 +46,7 @@ import {
   type MailSettings,
   type Room,
 } from './broker-email.ts';
-import { DAY_MS, WEEK_MS, windowSpent, type DeliverRefusal } from './email-class.ts';
+import { DAY_MS, WEEK_MS, NOTHING_SENT, windowSpent, type DeliverRefusal } from './email-class.ts';
 
 export type EmailChoice = 'instant' | 'daily_batch' | 'off';
 
@@ -111,6 +114,21 @@ export async function emailAtOnce(
   return emailResult(sent);
 }
 
+/** Resolve the finite reason choices before limiting a person's pending batch. */
+async function batchReasons(
+  tx: TenantQuery,
+  personId: string,
+  preferences: EmailPreferences,
+): Promise<InboxReason[]> {
+  const reasons: InboxReason[] = [];
+  for (const reason of INBOX_REASONS) {
+    if (toldAtOnce(reason)) continue;
+    // oxlint-disable-next-line no-await-in-loop -- preferences may use this transaction
+    if ((await preferences.choice(tx, personId, reason)) === 'daily_batch') reasons.push(reason);
+  }
+  return reasons;
+}
+
 /**
  * The person's items for today's email: open, owed, not told at once, chosen for the batch.
  * `checkItem` locks each in item id order, the order the provider's hook locks a batch's items
@@ -121,12 +139,32 @@ async function batchable(
   tx: TenantQuery,
   personId: string,
   preferences: EmailPreferences,
+  limit: number | null,
 ): Promise<CheckedItem[]> {
   const rows = await tx.query<{ readonly id: string; readonly reason: InboxReason }>(
-    `select id, reason from public.inbox_items
-      where business_id = $1 and recipient_person_id = $2 and work_state = 'open' and owed
-      order by id`,
-    [tx.businessId, personId],
+    `select i.id, i.reason from public.inbox_items i
+      where i.business_id = $1 and i.recipient_person_id = $2 and i.work_state = 'open' and i.owed
+        and ($3::integer is null or (
+          i.reason = any($4::text[])
+          and ${clientWeekAvailable('$5')}
+          and exists (select 1 from public.records r
+            where r.business_id = i.business_id and r.id = i.subject_record_id
+              and ${readableNow('i.recipient_person_id', 'i.raised_at')})
+          and not exists (select 1 from public.inbox_attention a
+            where a.business_id = i.business_id and a.item_id = i.id)
+          and coalesce((select a.state = 'failed' and a.evidence = any($5::text[])
+            from public.inbox_delivery_attempts a
+            where a.business_id = i.business_id and a.item_id = i.id and a.channel = 'email'
+            order by a.observed_seq desc limit 1), true)
+        ))
+      order by i.id limit $3`,
+    [
+      tx.businessId,
+      personId,
+      limit,
+      limit === null ? [] : await batchReasons(tx, personId, preferences),
+      [...NOTHING_SENT],
+    ],
   );
   const kept: CheckedItem[] = [];
   for (const row of rows) {
@@ -176,7 +214,10 @@ export async function emailDailyBatch(
     if (await windowSpent(tx, { person: personId }, timing.dayMs ?? DAY_MS)) {
       return 'BATCH_ALREADY_SENT';
     }
-    const prepared = await withinCap(tx, await batchable(tx, personId, timing.preferences));
+    const prepared = await withinCap(
+      tx,
+      await batchable(tx, personId, timing.preferences, timing.mail.maxBatchItems ?? null),
+    );
     if (prepared.length === 0) return 'NOTHING_WAITING';
     if (!(await room())) return 'EMAIL_AT_CEILING';
     const items = await stillReadable(tx, prepared);

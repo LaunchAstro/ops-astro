@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Cloud mail commits its encrypted retry with the authorised act, refuses API access and tenant crossover, preserves a retry's bytes, rechecks revocation, and grants only one owner test under concurrent ticks."
+}

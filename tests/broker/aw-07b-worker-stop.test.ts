@@ -6,6 +6,7 @@
 // the pool after `stop`, so a send in flight is never cut off by its own
 // shutdown and left unknown. No database: a stand-in pool holds the pass.
 
+import { performance } from 'node:perf_hooks';
 import { expect, it } from 'vitest';
 import { startMailWorker, type EmailTiming } from '../../packages/core-custody/src/index.ts';
 import type { Database } from '../../packages/core-records/src/index.ts';
@@ -22,8 +23,11 @@ const targets = async (): Promise<{ businessId: string; workerActorId: string }[
     { businessId: 'second', workerActorId: 'worker' },
   ]);
 
-/** No pass here reaches a send, so the timing it reads is empty. */
-const timing = async (): Promise<EmailTiming> => await Promise.resolve({} as EmailTiming);
+/** No send is reached, but every pass reads the sender freshness before its transaction. */
+const timing = async (): Promise<EmailTiming> =>
+  await Promise.resolve({
+    mail: { sender: { checkedAt: performance.now() } },
+  } as EmailTiming);
 
 /** A promise the test resolves by hand. */
 function barrier(): { readonly held: Promise<void>; readonly release: () => void } {
@@ -47,6 +51,7 @@ it('AW-07b delivery worker: stop waits for the pass already running and starts n
   const worker = startMailWorker(database, targets, timing, {
     atOnceMs: 10,
     dailyTickMs: 60_000,
+    invitationsMs: 60_000,
   });
   await expect.poll(() => entered, { timeout: 2_000 }).toEqual(['first']);
 
