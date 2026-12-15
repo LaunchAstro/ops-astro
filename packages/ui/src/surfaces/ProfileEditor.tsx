@@ -76,39 +76,37 @@ export function ProfileEditor(props: {
   );
 }
 
-function ProfileForm(props: {
-  readonly email: string;
-  readonly profile: StaffProfile;
-  readonly save: (fields: ProfileFields) => Promise<boolean>;
-  readonly onClose: () => void;
-}): ReactElement {
-  const { name, pronunciation, about, photo } = props.profile;
-  const [draft, setDraft] = useState({ name, pronunciation, about, photo });
+type Draft = ProfileFields;
+
+/** The editor's draft and its two slow steps: reading a chosen photo, and saving. */
+function useProfileDraft(
+  profile: StaffProfile,
+  saveTo: (fields: ProfileFields) => Promise<boolean>,
+  onSaved: () => void,
+) {
+  const { name, pronunciation, about, photo } = profile;
+  const [draft, setDraft] = useState<Draft>({ name, pronunciation, about, photo });
   const [busy, setBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const fileInput = useRef<HTMLInputElement>(null);
-  const save = async () => {
+  const save = async (): Promise<void> => {
     if (busy || saving || !draft.name.trim()) return;
     setError('');
     setSaving(true);
-    const saved = await props.save({
+    const saved = await saveTo({
       ...draft,
       name: draft.name.trim(),
       pronunciation: draft.pronunciation.trim(),
       about: draft.about.trim(),
     });
-    if (saved) props.onClose();
+    if (saved) onSaved();
     else {
       setSaving(false);
       setError('Could not save your profile. Please try again.');
     }
   };
-  const choosePhoto = async (file: File) => {
-    if (
-      !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) ||
-      file.size > 5 * 1024 * 1024
-    ) {
+  const choosePhoto = async (file: File): Promise<void> => {
+    if (!PHOTO_TYPES.includes(file.type) || file.size > 5 * 1024 * 1024) {
       setError('Choose a JPG, PNG or WebP up to 5 MB.');
       return;
     }
@@ -123,64 +121,104 @@ function ProfileForm(props: {
       setBusy(false);
     }
   };
+  return { draft, setDraft, busy, saving, error, setError, save, choosePhoto };
+}
+
+const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+
+/** A hidden file input behind the Choose or Change photo button. */
+function ChoosePhoto(props: { readonly form: ReturnType<typeof useProfileDraft> }): ReactElement {
+  const { draft, busy, saving, choosePhoto } = props.form;
+  const fileInput = useRef<HTMLInputElement>(null);
   return (
-    <form
-      className="stack"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void save();
-      }}
-    >
-      <div className="who-profile__photo">
-        <Avatar
-          kind="person-large"
-          name={props.profile.name}
-          personId={props.profile.personId}
-          draft={{ name: draft.name.trim(), photo: draft.photo }}
-          decorative
-        />
-        <div>
-          <input
-            hidden
-            ref={fileInput}
-            type="file"
-            accept="image/jpeg,image/png,image/webp"
-            onChange={(event) => {
-              const file = event.currentTarget.files?.[0];
-              event.currentTarget.value = '';
-              if (file) void choosePhoto(file);
-            }}
-          />
+    <>
+      <input
+        hidden
+        ref={fileInput}
+        type="file"
+        accept={PHOTO_TYPES.join(',')}
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = '';
+          if (file) void choosePhoto(file);
+        }}
+      />
+      <Button
+        disabled={saving}
+        icon="picture"
+        busy={busy ? 'Loading…' : undefined}
+        onClick={() => {
+          fileInput.current?.click();
+        }}
+      >
+        {draft.photo === null ? 'Choose photo' : 'Change photo'}
+      </Button>
+    </>
+  );
+}
+
+/** The photo preview with Choose or Change, and Remove once there is one. */
+function PhotoField(props: {
+  readonly profile: StaffProfile;
+  readonly form: ReturnType<typeof useProfileDraft>;
+}): ReactElement {
+  const { draft, setDraft, busy, saving, setError } = props.form;
+  return (
+    <div className="who-profile__photo">
+      <Avatar
+        kind="person-large"
+        name={props.profile.name}
+        personId={props.profile.personId}
+        draft={{ name: draft.name.trim(), photo: draft.photo }}
+        decorative
+      />
+      <div>
+        <ChoosePhoto form={props.form} />
+        {draft.photo === null ? null : (
           <Button
-            disabled={saving}
-            icon="picture"
-            busy={busy ? 'Loading…' : undefined}
+            variant="ghost"
+            disabled={busy || saving}
             onClick={() => {
-              fileInput.current?.click();
+              setError('');
+              setDraft({ ...draft, photo: null });
             }}
           >
-            {draft.photo === null ? 'Choose photo' : 'Change photo'}
+            Remove
           </Button>
-          {draft.photo === null ? null : (
-            <Button
-              variant="ghost"
-              disabled={busy || saving}
-              onClick={() => {
-                setError('');
-                setDraft({ ...draft, photo: null });
-              }}
-            >
-              Remove
-            </Button>
-          )}
-          <div className="field__hint">JPG, PNG or WebP up to 5 MB</div>
-        </div>
+        )}
+        <div className="field__hint">JPG, PNG or WebP up to 5 MB</div>
       </div>
-      {error && (
-        <div className="field__error" role="alert">
-          {error}
-        </div>
-      )}
+    </div>
+  );
+}
+
+/** What the person sees but does not edit here: their email, local time and time zone. */
+function ProfileFacts({ email }: { readonly email: string }): ReactElement {
+  return (
+    <>
+      <div className="who-profile__details field__hint">
+        <span>
+          <Icon name="envelope" size="sm" />
+          {email}
+        </span>
+        <LocalTime />
+        <span>
+          <Icon name="globe" size="sm" />
+          {Intl.DateTimeFormat().resolvedOptions().timeZone}
+        </span>
+      </div>
+      <div className="field__hint">
+        Your team can see your profile and local time. Only you see your email here.
+      </div>
+    </>
+  );
+}
+
+/** The three text fields, disabled while saving. */
+function TextFields(props: { readonly form: ReturnType<typeof useProfileDraft> }): ReactElement {
+  const { draft, setDraft, saving } = props.form;
+  return (
+    <>
       <TextField
         label="Display name"
         disabled={saving}
@@ -205,20 +243,33 @@ function ProfileForm(props: {
         value={draft.about}
         onChange={(value) => setDraft({ ...draft, about: value })}
       />
-      <div className="who-profile__details field__hint">
-        <span>
-          <Icon name="envelope" size="sm" />
-          {props.email}
-        </span>
-        <LocalTime />
-        <span>
-          <Icon name="globe" size="sm" />
-          {Intl.DateTimeFormat().resolvedOptions().timeZone}
-        </span>
-      </div>
-      <div className="field__hint">
-        Your team can see your profile and local time. Only you see your email here.
-      </div>
+    </>
+  );
+}
+
+function ProfileForm(props: {
+  readonly email: string;
+  readonly profile: StaffProfile;
+  readonly save: (fields: ProfileFields) => Promise<boolean>;
+  readonly onClose: () => void;
+}): ReactElement {
+  const form = useProfileDraft(props.profile, props.save, props.onClose);
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.save();
+      }}
+    >
+      <PhotoField profile={props.profile} form={form} />
+      {form.error && (
+        <div className="field__error" role="alert">
+          {form.error}
+        </div>
+      )}
+      <TextFields form={form} />
+      <ProfileFacts email={props.email} />
       <footer className="form__actions">
         <Button variant="ghost" onClick={props.onClose}>
           Cancel
@@ -226,8 +277,8 @@ function ProfileForm(props: {
         <Button
           variant="primary"
           type="submit"
-          busy={saving ? 'Saving…' : undefined}
-          disabled={busy || !draft.name.trim()}
+          busy={form.saving ? 'Saving…' : undefined}
+          disabled={form.busy || !form.draft.name.trim()}
         >
           Save
         </Button>

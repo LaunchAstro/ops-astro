@@ -748,7 +748,7 @@ export function createApi(options: ApiOptions): Hono {
           : { ...profile, presence: connected.get(profile.personId) ?? 'offline' };
       context.header('Cache-Control', 'private, no-store');
       if ('profile' in result) return context.json({ profile: withStatus(result.profile) }, 200);
-      (context as Context).set(HANDED_OUT, result.profiles.length);
+      // A tab's 30-second presence refresh, not an export: it hands out no items to the volume detector.
       return context.json(
         { personId: result.personId, profiles: result.profiles.map(withStatus) },
         200,

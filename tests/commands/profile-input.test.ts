@@ -13,6 +13,10 @@ const fields = {
 };
 
 it('accepts a square JPEG or clears it and trims text', () => {
+  expect(profileOf({ ...fields, about: 'Design\nPhotography' })).toEqual({
+    ...fields,
+    about: 'Design\nPhotography',
+  });
   expect(profileOf({ ...fields, name: ' Alex ' })).toEqual(fields);
   expect(profileOf({ ...fields, photo: null })).toEqual({ ...fields, photo: null });
 });
@@ -41,8 +45,8 @@ const encode = (image: Buffer): string => 'data:image/jpeg;base64,' + image.toSt
 it('drops the Exif, Photoshop and comment segments a WebKit canvas adds, and stores the rest', () => {
   const webkit = Buffer.concat([
     bytes.subarray(0, afterApp0),
-    segment(0xffe1, 'Exif\0\0MM\0*\0\0\0\x08\0\0'),
-    segment(0xffed, 'Photoshop 3.0\x008BIM'),
+    segment(0xffe1, 'Exif\0\0MM\0*\0\0\0\u0008\0\0'),
+    segment(0xffed, 'Photoshop 3.0\u00008BIM'),
     segment(0xfffe, 'a comment'),
     bytes.subarray(afterApp0),
   ]);
@@ -53,7 +57,7 @@ it('keeps restart markers and their interval in the scan', () => {
   const end = bytes.length - 2;
   const restarts = Buffer.concat([
     bytes.subarray(0, afterApp0),
-    segment(0xffdd, '\0\x04'),
+    segment(0xffdd, '\0\u0004'),
     bytes.subarray(afterApp0, end - 4),
     Buffer.from([0xff, 0xd0]),
     bytes.subarray(end - 4),
@@ -84,6 +88,7 @@ it.each([
   ['name', 'Alex\u202Egnp.exe'],
   ['name', 'Al\tex'],
   ['pronunciation', 'AL-\nex'],
+  ['about', 'Design\n\u202Eeman'],
 ])('refuses invalid %s', (key, value) => {
   expect(profileOf({ ...fields, [key]: value })).toMatchObject({
     refused: true,

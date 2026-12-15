@@ -10,16 +10,17 @@ export type ProfileInput = Pick<StaffProfile, 'name' | 'pronunciation' | 'about'
 const FIELDS = new Set(['name', 'pronunciation', 'about', 'photo', 'timeZone']);
 const JPEG = 'data:image/jpeg;base64,';
 
-// Accept the canvas thumbnail only, returned without its metadata. Walk the
-// segment lengths so metadata cannot impersonate a frame header. Browsers'
-// own segments (WebKit's Exif and Photoshop blocks, comments) are dropped, not
-// stored; anything after the image or an unknown segment refuses it.
-function thumbnail(value: unknown): string | undefined {
-  if (typeof value !== 'string' || value.length > 32768 || !value.startsWith(JPEG)) return;
+// Accept a 112 pixel baseline JPEG only. Walk the segment lengths so metadata
+// cannot impersonate a frame header. Exif (so any location), Photoshop and
+// other application blocks and comments, which WebKit's canvas writes, are
+// dropped, not stored; JFIF and ICC are kept. Bytes after the image or an
+// unknown segment refuse it. The page only ever draws the result in an img.
+function thumbnail(value: unknown): string | false {
+  if (typeof value !== 'string' || value.length > 32768 || !value.startsWith(JPEG)) return false;
   const encoded = value.slice(JPEG.length);
   const image = Buffer.from(encoded, 'base64');
   if (image.length < 4 || image.toString('base64') !== encoded || image.readUInt16BE() !== 0xffd8)
-    return;
+    return false;
   const kept: Buffer[] = [image.subarray(0, 2)];
   let framed = false;
   let quantised = false;
@@ -28,7 +29,7 @@ function thumbnail(value: unknown): string | undefined {
     const marker = image.readUInt16BE(at);
     const size = image.readUInt16BE(at + 2);
     const next = at + 2 + size;
-    if (size < 2 || next > image.length) return;
+    if (size < 2 || next > image.length) return false;
     const segment = image.subarray(at, next);
     if (marker === 0xffc0) {
       if (
@@ -38,27 +39,28 @@ function thumbnail(value: unknown): string | undefined {
         image.readUInt16BE(at + 5) !== 112 ||
         image.readUInt16BE(at + 7) !== 112
       )
-        return;
+        return false;
       framed = true;
     } else if (marker === 0xffdb) quantised = true;
     else if (marker === 0xffc4) huffman = true;
     else if (marker === 0xffda) {
-      if (!framed || !quantised || !huffman || size < 8 || next >= image.length - 2) return;
+      if (!framed || !quantised || !huffman || size < 8 || next >= image.length - 2) return false;
       // In a single scan, entropy-coded 0xff bytes are escaped as 0xff00 or are restart markers.
       for (let i = next; i < image.length - 2; i++) {
-        if (image[i] === 0xff && image[++i] !== 0 && ((image[i] ?? 0) & 0xf8) !== 0xd0) return;
+        if (image[i] === 0xff && image[++i] !== 0 && ((image[i] ?? 0) & 0xf8) !== 0xd0)
+          return false;
       }
-      if (image.readUInt16BE(image.length - 2) !== 0xffd9) return;
+      if (image.readUInt16BE(image.length - 2) !== 0xffd9) return false;
       kept.push(image.subarray(at));
       return JPEG + Buffer.concat(kept).toString('base64');
     } else if (marker === 0xffe1 || (marker >= 0xffe3 && marker <= 0xffef) || marker === 0xfffe) {
       at = next;
       continue;
-    } else if (marker !== 0xffe0 && marker !== 0xffe2 && marker !== 0xffdd) return;
+    } else if (marker !== 0xffe0 && marker !== 0xffe2 && marker !== 0xffdd) return false;
     kept.push(segment);
     at = next;
   }
-  return;
+  return false;
 }
 
 function validZone(zone: unknown): zone is string {
@@ -87,9 +89,10 @@ export function profileOf(body: Readonly<Record<string, unknown>>): ProfileInput
     return invalid('name', 'Use a display name of 1 to 80 characters.');
   if (!text(pronunciation, 100) || !readableText(pronunciation))
     return invalid('pronunciation', 'Use up to 100 characters for pronunciation.');
-  if (!text(about, 300)) return invalid('about', 'Use up to 300 characters for About me.');
+  if (!text(about, 300) || !about.split('\n').every((line) => readableText(line)))
+    return invalid('about', 'Use up to 300 characters for About me.');
   const stored = photo === null ? null : thumbnail(photo);
-  if (stored === undefined)
+  if (stored === false)
     return invalid('photo', 'Choose a photo to make a 112 pixel square JPEG thumbnail.');
   if (!validZone(timeZone))
     return invalid('timeZone', 'Use a time zone such as Australia/Brisbane.');

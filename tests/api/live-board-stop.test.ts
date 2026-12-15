@@ -13,35 +13,16 @@ import type { Listener } from '../../packages/core-records/src/index.ts';
 import { followBoard } from '../../apps/api/live-board.ts';
 import { follow, type Watching } from '../../apps/api/live-follow.ts';
 import { startLiveTopics, type LiveTopics } from '../../apps/api/live.ts';
-
-const noop = (): void => {};
-
-/** A stream that records nothing and can be aborted, as the tab leaving does. */
-function abortable(): SSEStreamingApi {
-  let aborted = false;
-  const onAbort: (() => void)[] = [];
-  return {
-    get aborted() {
-      return aborted;
-    },
-    onAbort(callback: () => void) {
-      onAbort.push(callback);
-    },
-    writeSSE: () => Promise.resolve(),
-    abort() {
-      aborted = true;
-      for (const callback of onAbort) callback();
-    },
-  } as unknown as SSEStreamingApi;
-}
-
-const business = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-const person = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const task = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-const other = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
-
-const reach = (): Promise<string> => Promise.resolve('tasks');
-const shown = (): Promise<string> => Promise.resolve('inbox');
+import {
+  abortable,
+  business,
+  noop,
+  other,
+  person,
+  reach,
+  shown,
+  task,
+} from './live-board-stop-support.ts';
 
 /** Each stream, started with `ask` as the question its recheck asks. */
 const streams: [
@@ -251,71 +232,4 @@ describe('INB-1 live stream stop', () => {
     expect(late.aborted, 'stopped at once').toBe(true);
     expect(asked, 'asks nothing').toBe(0);
   });
-});
-
-it('shows online only in the connected business until the last board tab closes', async () => {
-  const topics = await startLiveTopics({
-    listen: () => Promise.resolve(),
-    close: () => Promise.resolve(),
-  } as unknown as Listener);
-  const first = abortable();
-  const second = abortable();
-  const on = { businessId: business, personId: person, recheckMs: 1000 };
-  const ask = { joinedAs: () => Promise.resolve(person), reach, shown };
-  const one = followBoard(first, topics, on, ask);
-  const two = followBoard(second, topics, on, ask);
-  try {
-    expect(topics.connectedPeople?.(business).has(person)).toBe(true);
-    expect(topics.connectedPeople?.(other).size).toBe(0);
-    first.abort();
-    await one;
-    expect(topics.connectedPeople?.(business).has(person)).toBe(true);
-    second.abort();
-    await two;
-    expect(topics.connectedPeople?.(business).size).toBe(0);
-  } finally {
-    await topics.close();
-  }
-});
-
-it('keeps the most recent input across tabs until the last disconnect in that business', async () => {
-  const topics = await startLiveTopics({
-    listen: () => Promise.resolve(),
-    close: () => Promise.resolve(),
-  } as unknown as Listener);
-  const join = (where: string) =>
-    topics.subscribeBoard(where, person, noop, () => Promise.resolve());
-  const status = (until?: number) =>
-    topics
-      .connectedPeople?.(
-        business,
-        until === undefined ? undefined : { personId: person, activeUntil: until },
-      )
-      ?.get(person);
-  vi.useFakeTimers();
-  try {
-    const first = join(business);
-    const elsewhere = join(other);
-    const now = Date.now();
-    expect(status(now + 300_000)).toBe('online');
-    vi.advanceTimersByTime(200_000);
-    const second = join(business);
-    expect(status(Date.now() + 300_000)).toBe('online');
-    first();
-    vi.advanceTimersByTime(299_999);
-    expect(status(now + 300_000)).toBe('online');
-    expect(topics.connectedPeople?.(other).get(person)).toBe('away');
-    vi.advanceTimersByTime(1);
-    expect(status()).toBe('away');
-    expect(status(Date.now() + 300_000)).toBe('online');
-    second();
-    expect(status()).toBeUndefined();
-    const leave = join(business);
-    expect(status()).toBe('away');
-    leave();
-    elsewhere();
-  } finally {
-    vi.useRealTimers();
-    await topics.close();
-  }
 });

@@ -33,6 +33,41 @@ function directory(children: ReactNode, profiles: readonly StaffProfile[] = [rem
   };
   return <STAFF_PROFILES.Provider value={value}>{children}</STAFF_PROFILES.Provider>;
 }
+function stubDialog(): void {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+}
+
+/** The open dialog takes a refreshed profile in place, and Escape returns focus to its opener. */
+async function followsRefreshes(
+  page: Awaited<ReturnType<typeof mount>>,
+  panel: ReactNode,
+  dialog: Element | null,
+  opener: HTMLElement,
+): Promise<void> {
+  await page.render(directory(panel, [{ ...remy, presence: 'away' }]));
+  expect(dialog?.textContent).toContain('Away');
+  expect(dialog?.querySelector('[aria-label="Remy Hale, Away"]')).not.toBeNull();
+  expect(page.find('[data-person="p-remy"] .tmc__away')).toBeNull();
+  await page.render(
+    directory(panel, [
+      { ...remy, presence: 'online', photo: null, timeZone: null, about: '', pronunciation: '' },
+    ]),
+  );
+  expect(dialog?.textContent).toContain('Online');
+  expect(dialog?.textContent).toContain('RH');
+  expect(dialog?.textContent).not.toMatch(/About me|local time|REM-ee/u);
+  await act(() => {
+    dialog?.dispatchEvent(new Event('cancel', { cancelable: true }));
+  });
+  expect(page.find('dialog')).toBeNull();
+  expect(document.activeElement).toBe(opener);
+}
+
 afterEach(() => {
   vi.useRealTimers();
 });
@@ -65,12 +100,7 @@ it('uses staff IDs for photos and connection status, never a matching name or a 
 });
 
 it('withholds connection status where no live source reports it, never showing Offline', async () => {
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false;
-  };
+  stubDialog();
   const { presence: _withheld, ...unknown } = remy;
   const page = await mount(
     directory(
@@ -92,12 +122,7 @@ it('withholds connection status where no live source reports it, never showing O
 it('opens the teammate profile without reading messages or navigating and updates it in place', async () => {
   vi.useFakeTimers();
   vi.setSystemTime(new Date('2026-12-03T02:34:55Z'));
-  HTMLDialogElement.prototype.showModal = function () {
-    this.open = true;
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.open = false;
-  };
+  stubDialog();
   const team = props();
   const panel = <TeamPanel {...team} />;
   const page = await mount(directory(panel));
@@ -121,23 +146,7 @@ it('opens the teammate profile without reading messages or navigating and update
     vi.advanceTimersByTime(5000);
   });
   expect(dialog?.textContent).toContain('12:35');
-  await page.render(directory(panel, [{ ...remy, presence: 'away' }]));
-  expect(dialog?.textContent).toContain('Away');
-  expect(dialog?.querySelector('[aria-label="Remy Hale, Away"]')).not.toBeNull();
-  expect(page.find('[data-person="p-remy"] .tmc__away')).toBeNull();
-  await page.render(
-    directory(panel, [
-      { ...remy, presence: 'online', photo: null, timeZone: null, about: '', pronunciation: '' },
-    ]),
-  );
-  expect(dialog?.textContent).toContain('Online');
-  expect(dialog?.textContent).toContain('RH');
-  expect(dialog?.textContent).not.toMatch(/About me|local time|REM-ee/u);
-  await act(() => {
-    dialog?.dispatchEvent(new Event('cancel', { cancelable: true }));
-  });
-  expect(page.find('dialog')).toBeNull();
-  expect(document.activeElement).toBe(opener);
+  await followsRefreshes(page, panel, dialog, opener);
   await page.click(profileButton);
   await page.render(directory(panel, []));
   expect(page.find('dialog')).toBeNull();
