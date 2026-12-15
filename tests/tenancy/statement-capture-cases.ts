@@ -55,7 +55,7 @@ export interface CapturedCall {
   readonly body: Readonly<Record<string, unknown>>;
   /** `person` is the person prefix with a bearer; `agent` the agent prefix. */
   readonly prefix: 'person' | 'agent';
-  /** The bearer a person call presents. Absent means the admin, `ada`. */
+  /** The caller bearer. Absent means the admin (`person`) or world agent (`agent`). */
   readonly token?: string;
   /** The delegation credential an agent call presents, after a pickup. */
   readonly credential?: string;
@@ -98,7 +98,7 @@ export function observe(world: World, execute: typeof executeCommand = executeCo
       const headers =
         captured.prefix === 'agent'
           ? {
-              ...bearer(world.agent.token),
+              ...bearer(captured.token ?? world.agent.token),
               ...(captured.credential === undefined
                 ? {}
                 : { [DELEGATION_HEADER]: captured.credential }),

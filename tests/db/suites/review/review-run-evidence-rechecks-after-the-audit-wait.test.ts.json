@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Lease and review-grant expiry during a real second-connection audit wait roll back the verdict."
+}

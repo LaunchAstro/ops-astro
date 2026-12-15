@@ -28,6 +28,14 @@ export const REVIEW_OPERANDS = {
   'review.decide_change': { changeRequestId: 'any', decision: 'any' },
   'review.make_change_task': { leaseId: 'any', fence: 'any', changeRequestId: 'any' },
   'review.decide': { reviewId: 'any', digest: 'any', response: 'any' },
+  'review.record_run_review': {
+    leaseId: 'any',
+    fence: 'any',
+    revisionId: 'any',
+    digest: 'any',
+    verdict: 'any',
+    review: 'any',
+  },
   'review.record_astra_review': { reviewId: 'any', digest: 'any', verdict: 'any', review: 'any' },
   // #2018: a closed review of the capture pool, recorded by the operator (`pool-review-write.ts`).
   'operations.record_capture_pool_review': {
