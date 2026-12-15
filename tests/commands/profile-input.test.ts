@@ -157,3 +157,26 @@ it.each([
     names: ['photo'],
   });
 });
+
+/** The Brave canvas fixture with its frame body replaced. */
+function canvasWithFrame(body: Buffer): string {
+  const image = Buffer.from(canvasJpeg.split(',')[1] ?? '', 'base64');
+  let at = 2;
+  while (image.readUInt16BE(at) !== 0xffc0) at += 2 + image.readUInt16BE(at + 2);
+  const end = at + 2 + image.readUInt16BE(at + 2);
+  const head = Buffer.from([0xff, 0xc0, 0, body.length + 2]);
+  return encode(Buffer.concat([image.subarray(0, at), head, body, image.subarray(end)]));
+}
+
+const dcSixteen = Buffer.concat([Buffer.from([0, 1]), Buffer.alloc(15), Buffer.from([16])]);
+const oversampled = Buffer.from([8, 0, 112, 0, 112, 3, 1, 0x44, 0, 2, 0x44, 1, 3, 0x44, 1]);
+it.each([
+  ['a DC Huffman symbol above 15', withBody(0xffc4, dcSixteen)],
+  ['three components sampled past one scan’s limit', canvasWithFrame(oversampled)],
+])('Sol proof, criterion 2: refuses %s', (_case, photo) => {
+  expect(profileOf({ ...fields, photo })).toMatchObject({
+    refused: true,
+    code: 'FIELD_VALUE_INVALID',
+    names: ['photo'],
+  });
+});

@@ -50,12 +50,14 @@ function codesFit(counts: Buffer): boolean {
   return true;
 }
 
-// Huffman: class 0 (DC) or 1 (AC), table 0 to 3, 16 counts then 1 to 256 symbols.
+// Huffman: class 0 (DC) or 1 (AC), table 0 to 3, 16 counts then 1 to 256
+// symbols; a DC symbol is a size category, 15 at most.
 const huffman = (body: Buffer, defined: Defined): boolean =>
   tables(body, (at) => {
     const [kind, table] = [(body[at] ?? 0) >> 4, (body[at] ?? 0) & 15];
     const counts = body.subarray(at + 1, at + 17);
     const symbols = counts.length === 16 ? counts.reduce((sum, n) => sum + n, 0) : 0;
+    const values = body.subarray(at + 17, at + 17 + symbols);
     (kind === 0 ? defined.dc : defined.ac).add(table);
     return (
       kind <= 1 &&
@@ -63,26 +65,30 @@ const huffman = (body: Buffer, defined: Defined): boolean =>
       symbols > 0 &&
       symbols <= 256 &&
       codesFit(counts) &&
+      (kind === 1 || values.every((value) => value <= 15)) &&
       at + 17 + symbols
     );
   });
 
 // Baseline frame: 8-bit, 112 by 112, one or three distinct components, each
-// sampled 1 to 4 each way and naming quantisation table 0 to 3.
+// sampled 1 to 4 each way and naming quantisation table 0 to 3; three
+// components share one scan, so their blocks per unit total 10 at most.
 function frame(body: Buffer, defined: Defined): boolean {
   const count = body[5] ?? 0;
   if (defined.frame || body.length !== 6 + 3 * count || (count !== 1 && count !== 3)) return false;
   if (body[0] !== 8 || body.readUInt16BE(1) !== 112 || body.readUInt16BE(3) !== 112) return false;
   const components = new Map<number, number>();
+  let blocks = 0;
   for (let at = 6; at < body.length; at += 3) {
     const [id, sampling, table] = [body[at] ?? 0, body[at + 1] ?? 0, body[at + 2] ?? 0];
     const [across, down] = [sampling >> 4, sampling & 15];
     if (components.has(id) || across < 1 || across > 4 || down < 1 || down > 4 || table > 3)
       return false;
     components.set(id, table);
+    blocks += across * down;
   }
   defined.frame = components;
-  return true;
+  return count === 1 || blocks <= 10;
 }
 
 // The one scan: every frame component once, with defined tables, and the
