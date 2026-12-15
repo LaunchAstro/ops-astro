@@ -42,8 +42,8 @@ Run `/security-review` before a pull request touching auth, tenancy, tool
 execution, egress, custody, or the audit chain.
 
 Code Factory builds run the
-[production variant](https://github.com/LaunchAstro/code-factory/blob/main/docs/variants/production.md)
-(Nathan's pick, 28 Oct 2026).
+[automatic variant](https://github.com/LaunchAstro/code-factory/blob/main/docs/variants/automatic.md)
+(15 Dec 2026; sensitive-piece promotions).
 
 ## References
 
