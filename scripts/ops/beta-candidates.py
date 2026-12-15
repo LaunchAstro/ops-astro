@@ -68,7 +68,9 @@ def security_pass(cfg, pr):
         first = (item.get('body') or '').splitlines()
         match = re.fullmatch(r'Security read: (pass|findings) head=([0-9a-f]{40})', first[0] if first else '')
         if match and match[2] == head:
-            records.append((item.get('updated_at', ''), item.get('id', 0), match[1]))
+            complete = all(re.search(r'(?m)^' + name + r':[ \t]*\S[^\r\n]*$', item['body'])
+                           for name in ('Scope', 'Tests'))
+            records.append((item.get('created_at', ''), item.get('id', 0), match[1] if complete else 'findings'))
     return bool(records) and sorted(records)[-1][2] == 'pass'
 
 

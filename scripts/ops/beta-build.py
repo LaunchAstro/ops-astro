@@ -142,8 +142,9 @@ def event(cfg, kind, payload):
 
 def ready(cfg, base):
     active(cfg)
-    prerequisite(cfg, live_base(cfg))
-    if live_base(cfg) != base:
+    current = live_base(cfg)
+    prerequisite(cfg, current)
+    if current != base:
         refuse('live base changed; plan again')
     return seal(cfg)
 
@@ -163,7 +164,7 @@ def inspect(cfg, role, target):
         refuse('invalid deployment address')
     data = json.loads(vcs(cfg, role, 'inspect', target, '--format', 'json'))
     expected = settings(cfg)[role + '_project']
-    if (data.get('target') != 'production' or data.get('readyState') != 'READY'
+    if (not isinstance(data, dict) or data.get('target') != 'production' or data.get('readyState') != 'READY'
             or data.get('projectId') != expected or not re.fullmatch(r'[a-z0-9-]+\.vercel\.app', data.get('url', ''))):
         refuse('deployment identity not confirmed')
     return 'https://' + data['url']
@@ -199,9 +200,9 @@ def build(cfg, base):
             active(cfg)
             if item['status'] != 'IN':
                 continue
-            patch = subprocess.run(['git', 'diff', '--binary', '--no-renames', item['sha'] + '^1', item['sha']],
+            patch = subprocess.run(['git', '-c', 'core.fsmonitor=false', 'diff', '--binary', '--no-renames', item['sha'] + '^1', item['sha']],
                                    cwd=cfg['clone'], capture_output=True, check=True).stdout
-            applied = subprocess.run(['git', 'apply', '--3way', '--index'], cwd=wt, input=patch, capture_output=True)
+            applied = subprocess.run(['git', '-c', 'core.fsmonitor=false', 'apply', '--3way', '--index'], cwd=wt, input=patch, capture_output=True)
             if applied.returncode:
                 git(wt, 'reset', '--hard', 'HEAD')
                 receipt['skipped'].append(item['sha'])
@@ -304,7 +305,8 @@ def probe(cfg, target, stamp):
     build = json.loads(vcs(cfg, 'beta', 'curl', '/build.json', '--deployment', target, '--', '--fail', '--silent', '--max-time', '15'))
     health = json.loads(vcs(cfg, 'beta', 'curl', '/api/health', '--deployment', target, '--', '--fail', '--silent', '--max-time', '15'))
     status = vcs(cfg, 'beta', 'curl', '/', '--deployment', target, '--', '--silent', '--max-time', '15', '--output', '/dev/null', '--write-out', '%{http_code}')
-    if build.get('build') != stamp or health.get('ok') is not True or status != '200':
+    if (not isinstance(build, dict) or not isinstance(health, dict)
+            or build.get('build') != stamp or health.get('ok') is not True or status != '200'):
         refuse('beta deployment probes failed')
 
 
@@ -333,11 +335,14 @@ def publish(cfg, identifier):
         destination = Path(folder) / '.vercel/output'
         destination.parent.mkdir()
         shutil.copytree(out / 'output', destination, symlinks=False)
+        if output_hashes(destination) != receipt['output_sha256']:
+            refuse('output bytes changed before upload')
         env = {key: os.environ[key] for key in ('HOME', 'TMPDIR') if key in os.environ}
         env.update(PATH=data['command_path'], VERCEL_ORG_ID=data['org'], VERCEL_PROJECT_ID=data['beta_project'],
                    VERCEL_TELEMETRY_DISABLED='1')
-        target = command('vercel', 'deploy', '--prebuilt', '--prod', '--skip-domain', '--scope', data['scope'],
-                         cwd=folder, env=env, guard=lambda: active(cfg)).splitlines()[-1]
+        answer = command('vercel', 'deploy', '--prebuilt', '--prod', '--skip-domain', '--scope', data['scope'],
+                         cwd=folder, env=env, guard=lambda: active(cfg)).splitlines()
+        target = answer[-1] if answer else ''
     target = inspect(cfg, 'beta', target)
     stable_same(cfg, before)
     probe(cfg, target, receipt['stamp'])
@@ -358,7 +363,7 @@ def publish(cfg, identifier):
 
 def rollback(cfg, base):
     records = [json.loads(line) for line in (Path(cfg['state']) / 'beta-deployments.jsonl').read_text().splitlines()]
-    if len(records) < 2 or records[-2]['base'] != base:
+    if len(records) < 2 or records[-2]['base'] != base or records[-1].get('action') == 'rollback':
         refuse('no compatible previous beta release')
     previous = records[-2]
     _, receipt = build_receipt(cfg, previous['id'])
@@ -371,7 +376,7 @@ def rollback(cfg, base):
     except ValueError:
         stop(cfg, 'beta health unconfirmed after rollback')
     with (Path(cfg['state']) / 'beta-deployments.jsonl').open('a') as handle:
-        handle.write(json.dumps(previous) + '\n')
+        handle.write(json.dumps(dict(previous, action='rollback')) + '\n')
     event(cfg, 'BETA-ROLLBACK', 'id=' + previous['id'])
     print('BETA-ROLLBACK ' + previous['id'])
 

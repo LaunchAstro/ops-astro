@@ -40,6 +40,7 @@ Squash/rebase, direct commits and ambiguous associations are explicitly excluded
 Failed metadata reads refuse the plan. Path checks include deletion and rename
 sources. Server changes need the configured reader's latest canonical full-head
 `Security read: pass head=...` record. Legacy strings and per-PR pins grant nothing.
+The record needs `Scope:` and `Tests:`; creation order wins over later edits.
 
 ## Release gates
 
@@ -74,6 +75,7 @@ command exists here. Changed output or release approval refuses reuse.
 
 `rollback` selects the previous recorded beta deployment on the same live base and
 approval, probes it, and changes beta's alias only. There is no stable fallback.
+A second consecutive rollback refuses, so it cannot restore the rejected release.
 An unexpected stable change or unconfirmed post-write health latches `STOPPED`.
 The operator reconciles provider state; do not blindly retry a failed write.
 Private event records precede provider writes and retain build/main context.

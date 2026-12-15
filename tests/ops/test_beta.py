@@ -5,6 +5,7 @@ import hashlib
 import fcntl
 import os
 import shutil
+import shlex
 from pathlib import Path
 import subprocess
 import sys
@@ -63,11 +64,10 @@ elif a[:2]==['pr','view']:print(body)
 elif a[0]=='api':
  endpoint=next(x for x in a[1:] if x.startswith('repos/'))
  if '/commits/' in endpoint:
-  row={'number':1,'state':d.get('state','closed'),'merged_at':'2026-01-01','merge_commit_sha':d['tip'],'head':{'sha':d['head']},'base':{'ref':'main','repo':{'full_name':'example/repository'}},'body':body,'labels':d.get('labels',[])}
+  row={'number':1,'state':d.get('state','closed'),'merged_at':d.get('merged_at','2026-01-01'),'merge_commit_sha':d['tip'],'head':{'sha':d['head']},'base':{'ref':d.get('base_ref','main'),'repo':{'full_name':'example/repository'}},'body':body,'labels':d.get('labels',[])}
   if d.get('broken'): sys.exit(7)
   print(json.dumps([[row]*(2 if d.get('ambiguous') else 1)]))
  else:
-  record={'t':'2026-01-01','b':'Reviewer: Opus 5.5 (medium)\\nHead SHA: '+d['open']+'\\nVerdict: approve'}
   print(json.dumps([d.get('comments',[])]))
 else:sys.exit(91)
 ''')
@@ -78,9 +78,8 @@ else:sys.exit(91)
                     'work': str(self.root / 'work'), 'rules': str(self.rules),
                     'required_live_commit': self.base, 'security_reader': 'fixture-reader'}
         self.save_config()
-        self.env.update(BETA_CONFIG=str(self.config), BETA_EXCLUDE=str(self.rules),
-                        BETA_EVENTS=str(self.root / 'absent'), BETA_TRIAGE=str(self.root / 'absent'),
-                        BETA_TEST_CALLS=str(self.calls), BETA_TEST_METADATA=str(self.metadata))
+        self.env.update(BETA_CONFIG=str(self.config), BETA_TEST_CALLS=str(self.calls),
+                        BETA_TEST_METADATA=str(self.metadata))
         curl = self.bin / 'curl'
         curl.write_text('#!/bin/sh\nprintf \'%s\\n\' \'{"build":"' + self.base[:12] + '"}\'\n')
         curl.chmod(0o755)
@@ -117,7 +116,7 @@ stamp=subprocess.check_output(['git','rev-parse','--short=12','HEAD'],text=True)
                                         'stamp': '', 'calls': []}))
         # The configured PATH owns every external executable, including isolated CLI environments.
         (self.bin / 'vercel').write_text('''#!/usr/bin/env python3
-import json, os, pathlib, sys
+import json, os, pathlib, sys, time
 p=pathlib.Path(''' + repr(str(provider)) + ''')
 d=json.loads(p.read_text());a=sys.argv[1:]
 project=os.environ.get('VERCEL_PROJECT_ID')
@@ -125,7 +124,10 @@ d['calls'].append({'argv':a,'project':project,'stray':os.environ.get('VITE_STRAY
 if a[0]=='curl': assert '--scope' not in a[a.index('--')+1:], 'scope passed through to curl'
 if '--scope' in a:
  i=a.index('--scope'); del a[i:i+2]
-if a==['whoami']: print('fixture-account')
+if a==['whoami']:
+ if d.get('tamper'):
+  pathlib.Path(d['tamper']).write_text('changed during provider preflight')
+ print('fixture-account')
 elif a==['--version']: print('Vercel CLI 50.1.0')
 elif a==['deploy','--help']:
  print('--skip-domain',file=sys.stderr);p.write_text(json.dumps(d));sys.exit(2)
@@ -134,6 +136,9 @@ elif a[0]=='inspect':
  url=d[role] if a[1].endswith('.invalid') else a[1].removeprefix('https://')
  print(json.dumps({'target':'production','readyState':'READY','projectId':project,'url':url}))
 elif a[0]=='deploy':
+ if d.get('hold_on_deploy'):
+  d['hold_pid']=os.getpid();p.write_text(json.dumps(d))
+  pathlib.Path(d['hold_on_deploy']).touch();time.sleep(10)
  if d.get('fail_deploy'): p.write_text(json.dumps(d));sys.exit(7)
  assert project=='beta-project' and '--skip-domain' in a and '--prebuilt' in a
  d['stamp']=json.loads(pathlib.Path('.vercel/output/build.json').read_text())['build']
@@ -141,7 +146,7 @@ elif a[0]=='deploy':
  n=d.get('uploads',0)+1;d['uploads']=n
  url='beta-new'+(str(n) if n>1 else '')+'.vercel.app'
  d.setdefault('stamps',{})[url]=d['stamp']
- print('https://'+url)
+ if not d.get('empty_output'): print('https://'+url)
 elif a[:2]==['alias','set']:
  if d.get('fail_alias'): p.write_text(json.dumps(d));sys.exit(7)
  assert project=='beta-project' and a[-1]=='beta.example.invalid'
@@ -194,7 +199,6 @@ p.write_text(json.dumps(d))
     def test_plan_never_admits_reviewed_open_or_beta_only_pr(self):
         result = self.selector()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertNotIn('PR\tIN\t2\t', result.stdout)
         self.assertIn(self.tip, result.stdout)
         plan = json.loads(result.stdout)
         self.assertEqual([(m['sha'], m['status']) for m in plan['merges']], [(self.tip, 'IN')])
@@ -209,12 +213,6 @@ p.write_text(json.dumps(d))
         round_path = Path(self.cfg['round'])
         round_path.mkdir()
         (round_path / 'BETA-HOLD').touch()
-        for name, body in [('pgrep', 'exit 1'), ('sysctl', 'echo "{ 999 999 999 }"')]:
-            stub = self.bin / name
-            stub.write_text('#!/bin/sh\n' + body + '\n')
-            stub.chmod(0o755)
-        self.env.update(BETA_ROOT=str(round_path), BETA_STATE=self.cfg['state'],
-                        BETA_EVENTS=str(round_path / 'events.log'), BETA_PATH=self.env['PATH'])
         result = self.builder('build')
         self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn('BETA-HOLD', result.stderr)
@@ -319,7 +317,8 @@ p.write_text(json.dumps(d))
 
     def test_missing_ambiguous_open_or_excluded_metadata_never_admits(self):
         original = self.metadata.read_text()
-        cases = ({'body': ''}, {'ambiguous': True}, {'state': 'open'}, {'body': 'Section: auth'},
+        cases = ({'body': ''}, {'ambiguous': True}, {'state': 'open'}, {'merged_at': None},
+                 {'base_ref': 'beta'}, {'body': 'Section: auth'},
                  {'labels': [{'name': 'blocked'}]})
         self.rules.write_text(self.rules.read_text() + 'label blocked\n')
         for case in cases:
@@ -336,12 +335,15 @@ p.write_text(json.dumps(d))
     def test_security_read_is_exact_head_reader_and_latest_canonical_record(self):
         self.rules.write_text('path private/**\nallow-section docs\nserver docs/**\n')
         def record(body, number=1, reader='fixture-reader'):
-            return {'user': {'login': reader}, 'body': body, 'id': number, 'updated_at': '2026-01-01'}
+            return {'user': {'login': reader}, 'body': body + '\nScope: fixture server paths\nTests: offline proof',
+                    'id': number, 'created_at': '2026-01-01', 'updated_at': '2026-01-01'}
         passed = record('Security read: pass head=' + self.merged_head)
         cases = [([], 'OUT'), ([record('SECREAD1 pass')], 'OUT'),
                  ([record('Security read: pass head=' + self.base)], 'OUT'),
                  ([record(passed['body'], reader='other-reader')], 'OUT'), ([passed], 'IN'),
-                 ([passed, record('Security read: findings head=' + self.merged_head, 2)], 'OUT')]
+                 ([passed, record('Security read: findings head=' + self.merged_head, 2)], 'OUT'),
+                 ([dict(passed, body='Security read: pass head=' + self.merged_head)], 'OUT'),
+                 ([dict(passed, updated_at='2026-12-01'), record('Security read: findings head=' + self.merged_head, 2)], 'OUT')]
         for comments, expected in cases:
             self.metadata_update(comments=comments)
             result = self.selector()
@@ -397,11 +399,13 @@ p.write_text(json.dumps(d))
     def test_shared_projects_and_unapproved_build_environment_refuse(self):
         self.release_config()
         original = dict(self.cfg['publishing'])
-        for update in ({'beta_project': 'stable-project'}, {'build_flags': {'NODE_OPTIONS': '--eval=bad'}},
-                       {'gate_argv': ['relative-command']}):
+        for update, diagnostic in (({'beta_project': 'stable-project'}, 'not independent'),
+                                   ({'build_flags': {'NODE_OPTIONS': '--eval=bad'}}, 'unapproved build flags'),
+                                   ({'gate_argv': ['relative-command']}, 'absolute executable')):
             self.cfg['publishing'] = dict(original, **update); self.save_config(); self.seal()
             result = self.builder('build')
             self.assertNotEqual(result.returncode, 0)
+            self.assertIn(diagnostic, result.stderr)
 
     def test_foreign_worktree_refuses(self):
         self.release_config()
@@ -456,6 +460,10 @@ pathlib.Path(''' + repr(str(self.root / 'forbidden-late-write')) + ''').touch()
         self.assertEqual(data['beta'], 'beta-new.vercel.app')
         self.assertEqual(data['stable'], 'stable-old.vercel.app')
         self.assertFalse(any(c['argv'][0] in ('promote','rollback') for c in data['calls']))
+        before = len(data['calls'])
+        again = self.builder('rollback')
+        self.assertNotEqual(again.returncode, 0, again.stdout)
+        self.assertEqual(len(json.loads(provider.read_text())['calls']), before)
 
     def test_output_symlink_refuses_before_provider(self):
         self.release_config(); provider = self.provider()
@@ -517,6 +525,63 @@ pathlib.Path(''' + repr(str(self.root / 'forbidden-late-write')) + ''').touch()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('no compatible previous beta', result.stderr)
         self.assertEqual(json.loads(provider.read_text())['calls'], [])
+        history = Path(self.cfg['state']) / 'beta-deployments.jsonl'
+        history.write_text('\n'.join(json.dumps({'base':self.tip}) for _ in range(2))+'\n')
+        result = self.builder('rollback')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('no compatible previous beta', result.stderr)
+        self.assertEqual(json.loads(provider.read_text())['calls'], [])
+
+    def test_output_changed_during_preflight_refuses_upload(self):
+        self.release_config(); provider = self.provider()
+        built = self.builder('build')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        path = Path(self.cfg['state']) / 'builds' / built.stdout.strip() / 'output/index.html'
+        data = json.loads(provider.read_text()); data['tamper'] = str(path)
+        provider.write_text(json.dumps(data))
+        result = self.builder('publish', built.stdout.strip())
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('output bytes changed', result.stderr)
+        self.assertFalse(any(c['argv'][0] in ('deploy','alias') and '--help' not in c['argv']
+                             for c in json.loads(provider.read_text())['calls']))
+
+    def test_empty_upload_reply_refuses_without_traceback_or_alias(self):
+        self.release_config(); provider = self.provider()
+        built = self.builder('build')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        data = json.loads(provider.read_text()); data['empty_output'] = True
+        provider.write_text(json.dumps(data))
+        result = self.builder('publish', built.stdout.strip())
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn('Traceback', result.stderr)
+        self.assertFalse(any(c['argv'][0]=='alias' for c in json.loads(provider.read_text())['calls']))
+
+    def test_hold_during_provider_write_stops_owned_process_and_prevents_alias(self):
+        self.release_config(); provider = self.provider()
+        built = self.builder('build')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        data = json.loads(provider.read_text()); data['hold_on_deploy'] = self.cfg['round'] + '/BETA-HOLD'
+        provider.write_text(json.dumps(data))
+        result = self.builder('publish', built.stdout.strip())
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('BETA-HOLD', result.stderr)
+        data = json.loads(provider.read_text())
+        self.assertFalse(any(c['argv'][0]=='alias' for c in data['calls']))
+        with self.assertRaises(ProcessLookupError): os.kill(data['hold_pid'], 0)
+
+    def test_git_fsmonitor_cannot_execute_outside_build_wrapper(self):
+        self.release_config()
+        monitor = self.bin / 'monitor'
+        canary = self.root / 'unwrapped-monitor'
+        monitor.write_text('#!/usr/bin/env python3\nfrom pathlib import Path\nPath(' + repr(str(canary)) + ').touch()\nprint("")\n')
+        monitor.chmod(0o755)
+        self.git('config', 'core.fsmonitor', shlex.quote(str(monitor)))
+        self.git('status', '--porcelain')
+        self.assertTrue(canary.exists(), 'positive canary proves the configured monitor runs')
+        canary.unlink()
+        built = self.builder('build')
+        self.assertEqual(built.returncode, 0, built.stderr)
+        self.assertFalse(canary.exists())
 
     def test_missing_round_and_dangling_hold_refuse(self):
         self.release_config()

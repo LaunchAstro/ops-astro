@@ -97,7 +97,7 @@ def command(*args, cwd=None, env=None, guard=None, log=None):
 
 
 def git(clone, *args):
-    return command('git', *args, cwd=clone)
+    return command('git', '-c', 'core.fsmonitor=false', *args, cwd=clone)
 
 
 def full_commit(clone, value):
