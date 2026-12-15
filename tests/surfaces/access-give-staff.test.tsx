@@ -64,7 +64,7 @@ async function namesSixSendsOne(): Promise<void> {
   expect(view.find('[data-access-outcome="done"]')?.textContent).toContain(
     'Gave Mia Alpha staff access.',
   );
-  expect(rowOf(view, MIA.personId)).toContain('Staff');
+  expect(rowOf(view, MIA.personId)).toContain('Tasks: Edit');
   await openPerson(view, MIA.personId);
   const codes = view.all('[data-access="may-do"] [data-code]').map((code) => code.textContent);
   for (const key of STAFF) expect(codes).toContain(key);

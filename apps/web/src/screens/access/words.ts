@@ -50,7 +50,11 @@ const NAMED: readonly Area[] = [
     name: 'Clients',
     permissions: [
       p('record', 'Client records', 'Add to client records and their files, share and tidy them.'),
-      p('questionnaire', 'Brand questionnaire', "Read a client's brand voice answers."),
+      p(
+        'questionnaire',
+        'Brand questionnaire',
+        "Read a client's brand voice answers; Full access also moves them to a later questionnaire and imports them.",
+      ),
       p('privacy', 'Client privacy', "Set what a client's data may be used for."),
       p('meeting', 'Meetings', 'Book and record meetings.'),
       p('form', 'Forms', 'Build forms, publish them and approve changes to them.'),
@@ -212,6 +216,10 @@ export function accessWords(
     };
   });
 }
+
+/** Whether a key asks the money step-up: every billing key, offer:decide, mandate:manage, spend:decide. */
+export const asksStepUp = (key: string): boolean =>
+  key.startsWith('billing:') || ['offer:decide', 'mandate:manage', 'spend:decide'].includes(key);
 
 /** The money step-up as the person meets it: a team member's second factor, a client's sign-in. */
 export const STEP_UP_WORDS = {

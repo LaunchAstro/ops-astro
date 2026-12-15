@@ -139,6 +139,14 @@
 .card--flush .card__head {
   padding: var(--s-5) var(--s-5) 0;
 }
+/* Tools inside a flush card (a search) line up with its title, inside its border. */
+.card--flush .card__tools {
+  padding: 0 var(--s-5);
+}
+/* A flush card's own border closes its table: no second line under the last row. */
+.card--flush .table tbody tr:last-child td {
+  border-bottom: 0;
+}
 .card__title {
   margin: 0;
   font: var(--type-card-title);
