@@ -7,7 +7,7 @@
 // WebKit's canvas writes, are dropped; JFIF and ICC are kept. Bytes after the
 // image or an unknown segment refuse it. The entropy-coded data is checked
 // only for its escapes and ending, not decoded: a photo that still fails to
-// draw is the person's own avatar, which then shows their initials.
+// draw is hidden wherever it shows, so the uploader's initials show instead.
 
 const JPEG = 'data:image/jpeg;base64,';
 
@@ -78,6 +78,7 @@ function frame(body: Buffer, defined: Defined): boolean {
   if (defined.frame || body.length !== 6 + 3 * count || (count !== 1 && count !== 3)) return false;
   if (body[0] !== 8 || body.readUInt16BE(1) !== 112 || body.readUInt16BE(3) !== 112) return false;
   const components = new Map<number, number>();
+  const factors: [number, number][] = [];
   let blocks = 0;
   for (let at = 6; at < body.length; at += 3) {
     const [id, sampling, table] = [body[at] ?? 0, body[at + 1] ?? 0, body[at + 2] ?? 0];
@@ -85,10 +86,17 @@ function frame(body: Buffer, defined: Defined): boolean {
     if (components.has(id) || across < 1 || across > 4 || down < 1 || down > 4 || table > 3)
       return false;
     components.set(id, table);
+    factors.push([across, down]);
     blocks += across * down;
   }
   defined.frame = components;
-  return count === 1 || blocks <= 10;
+  // Every component's factors divide the largest: decoders draw no fractional sampling.
+  const [wide, tall] = [
+    Math.max(...factors.map(([h]) => h)),
+    Math.max(...factors.map(([, v]) => v)),
+  ];
+  const whole = factors.every(([h, v]) => wide % h === 0 && tall % v === 0);
+  return whole && (count === 1 || blocks <= 10);
 }
 
 // The one scan: every frame component once, with defined tables, and the

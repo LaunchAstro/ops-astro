@@ -170,9 +170,11 @@ function canvasWithFrame(body: Buffer): string {
 
 const dcSixteen = Buffer.concat([Buffer.from([0, 1]), Buffer.alloc(15), Buffer.from([16])]);
 const oversampled = Buffer.from([8, 0, 112, 0, 112, 3, 1, 0x44, 0, 2, 0x44, 1, 3, 0x44, 1]);
+const fractional = Buffer.from([8, 0, 112, 0, 112, 3, 1, 0x31, 0, 2, 0x21, 1, 3, 0x11, 1]);
 it.each([
   ['a DC Huffman symbol above 15', withBody(0xffc4, dcSixteen)],
   ['three components sampled past one scan’s limit', canvasWithFrame(oversampled)],
+  ['sampling one component cannot divide', canvasWithFrame(fractional)],
 ])('Sol proof, criterion 2: refuses %s', (_case, photo) => {
   expect(profileOf({ ...fields, photo })).toMatchObject({
     refused: true,
