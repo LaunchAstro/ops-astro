@@ -9,7 +9,7 @@ export const CLIENT_REFERENCE_GROUPS: readonly (readonly [string, string])[] = [
 export const CLIENT_REFERENCE_UPDATES = [
   {
     table: 'public.client_reference_copies',
-    from: '20261214231151',
+    from: '20261215002538',
     columns: ['reference_id', 'copied_at'],
   },
   {
