@@ -14,6 +14,11 @@ export interface StaffProfile {
   readonly about: string;
   readonly photo: string | null;
   readonly timeZone: string | null;
-  readonly online: boolean;
-  readonly idle?: true;
+  /**
+   * Absent where this API process has no live connection source (a hosted
+   * function): unknown is never shown as Offline (#1277).
+   */
+  readonly presence?: StaffPresence;
 }
+
+export type StaffPresence = 'online' | 'away' | 'offline';

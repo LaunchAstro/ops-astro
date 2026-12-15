@@ -101,6 +101,7 @@ function MenuPanel(
   const menu = useRef<HTMLDivElement | null>(null);
   const { onClose, trigger } = props;
   useFocusInClosedOutside(menu, trigger, onClose);
+  const status = props.profile ? connectionLabel(props.profile) : null;
 
   return (
     <div
@@ -122,9 +123,7 @@ function MenuPanel(
         <div className="who__identity">
           <span className="who__name">{props.shown}</span>
           <span className="who__details field__hint">
-            {props.profile ? (
-              <span className="who__status">{connectionLabel(props.profile)}</span>
-            ) : null}
+            {status === null ? null : <span className="who__status">{status}</span>}
             <LocalTime />
           </span>
           {props.shown === props.email ? null : <span className="who__email">{props.email}</span>}

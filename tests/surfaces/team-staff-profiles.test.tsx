@@ -22,7 +22,7 @@ const remy = {
   email: 'hidden@example.test',
   photo: 'data:image/jpeg;base64,AAAA',
   timeZone: 'Australia/Brisbane',
-  online: false,
+  presence: 'offline' as const,
 };
 function directory(children: ReactNode, profiles: readonly StaffProfile[] = [remy]) {
   const value = {
@@ -54,7 +54,7 @@ it('uses staff IDs for photos and connection status, never a matching name or a 
     remy.photo,
   ]);
   expect(page.all('[aria-label="Remy Hale, Offline"]')).toHaveLength(2);
-  await page.render(directory(avatars, [{ ...remy, online: true, photo: null }]));
+  await page.render(directory(avatars, [{ ...remy, presence: 'online', photo: null }]));
   expect(page.all('img')).toHaveLength(0);
   expect(page.all('[aria-label="Remy Hale, Online"]').map((one) => one.textContent)).toEqual([
     'RH',
@@ -62,6 +62,31 @@ it('uses staff IDs for photos and connection status, never a matching name or a 
   ]);
   await page.render(avatars);
   expect(page.all('[aria-label="Remy Hale, Online"]')).toHaveLength(0);
+});
+
+it('withholds connection status where no live source reports it, never showing Offline', async () => {
+  HTMLDialogElement.prototype.showModal = function () {
+    this.open = true;
+  };
+  HTMLDialogElement.prototype.close = function () {
+    this.open = false;
+  };
+  const { presence: _withheld, ...unknown } = remy;
+  const page = await mount(
+    directory(
+      <>
+        <Avatar name={remy.name} personId={remy.personId} />
+        <TeamPanel {...props()} />
+      </>,
+      [unknown],
+    ),
+  );
+  expect(page.all('[aria-label="Remy Hale"]').length).toBeGreaterThan(0);
+  expect(page.all('.av > .snode')).toHaveLength(0);
+  await page.click('[aria-label="View profile for Remy Hale"]');
+  const dialog = page.find('dialog[open]');
+  expect(dialog?.textContent).toContain(remy.about);
+  expect(dialog?.textContent).not.toMatch(/Offline|Online|Away/u);
 });
 
 it('opens the teammate profile without reading messages or navigating and updates it in place', async () => {
@@ -96,13 +121,13 @@ it('opens the teammate profile without reading messages or navigating and update
     vi.advanceTimersByTime(5000);
   });
   expect(dialog?.textContent).toContain('12:35');
-  await page.render(directory(panel, [{ ...remy, online: true, idle: true }]));
+  await page.render(directory(panel, [{ ...remy, presence: 'away' }]));
   expect(dialog?.textContent).toContain('Away');
   expect(dialog?.querySelector('[aria-label="Remy Hale, Away"]')).not.toBeNull();
   expect(page.find('[data-person="p-remy"] .tmc__away')).toBeNull();
   await page.render(
     directory(panel, [
-      { ...remy, online: true, photo: null, timeZone: null, about: '', pronunciation: '' },
+      { ...remy, presence: 'online', photo: null, timeZone: null, about: '', pronunciation: '' },
     ]),
   );
   expect(dialog?.textContent).toContain('Online');

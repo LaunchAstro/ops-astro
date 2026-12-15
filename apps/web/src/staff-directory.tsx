@@ -17,6 +17,7 @@ import { FLOOR_MS, hubOf } from './data/live.ts';
 import { tabRollupFloor } from './data/rollup-floor.ts';
 
 const INTERACTIONS = ['keydown', 'pointerdown', 'pointermove', 'wheel', 'touchstart'] as const;
+const PRESENCE = new Set<unknown>(['online', 'away', 'offline']);
 
 interface Directory {
   readonly personId: string;
@@ -58,8 +59,7 @@ export function StaffDirectory(props: {
           typeof profile.actorId === 'string' &&
           typeof profile.pronunciation === 'string' &&
           typeof profile.about === 'string' &&
-          typeof profile.online === 'boolean' &&
-          (profile.idle === undefined || (profile.online && profile.idle === true)) &&
+          (profile.presence === undefined || PRESENCE.has(profile.presence)) &&
           (profile.timeZone === null || typeof profile.timeZone === 'string') &&
           (profile.photo === null ||
             (typeof profile.photo === 'string' &&

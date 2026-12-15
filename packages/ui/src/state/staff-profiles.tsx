@@ -12,13 +12,14 @@ export interface StaffProfile extends ProfileFields {
   readonly actorId: string;
   readonly personId: string;
   readonly timeZone: string | null;
-  readonly online: boolean;
-  readonly idle?: true;
+  /** Absent where no live connection source exists: show nothing, never Offline. */
+  readonly presence?: 'online' | 'away' | 'offline';
 }
 
-export function connectionLabel(profile: StaffProfile): string {
-  if (!profile.online) return 'Offline';
-  return profile.idle ? 'Away' : 'Online';
+const LABELS = { online: 'Online', away: 'Away', offline: 'Offline' } as const;
+
+export function connectionLabel(profile: StaffProfile): string | null {
+  return profile.presence === undefined ? null : LABELS[profile.presence];
 }
 
 export interface StaffProfiles {

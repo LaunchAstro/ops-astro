@@ -135,8 +135,7 @@ describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s 
           about: '',
           photo: null,
           timeZone: null,
-          online: true,
-          ...(body.activeForMs ? {} : { idle: true }),
+          presence: body.activeForMs ? 'online' : 'away',
         };
         return Promise.resolve(json({ personId: 'mine', profiles: [mine] }));
       };
@@ -166,7 +165,7 @@ describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s 
         personId: 'other',
         actorId: 'a2',
         name: 'Other',
-        online: true,
+        presence: 'online',
         photo: null,
         timeZone: null,
         pronunciation: '',
@@ -176,7 +175,7 @@ describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s 
         personId: 'mine',
         actorId: 'a1',
         name: 'Mia James',
-        online: false,
+        presence: 'offline',
         photo: null,
         timeZone: null,
         pronunciation: '',

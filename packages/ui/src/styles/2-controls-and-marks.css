@@ -608,7 +608,7 @@
   letter-spacing: var(--type-badge-tracking);
   text-transform: var(--type-badge-case);
 }
-.av[data-online],
+.av[data-presence],
 .av:has(> img) {
   position: relative;
 }

@@ -741,11 +741,11 @@ export function createApi(options: ApiOptions): Hono {
           ? { personId: result.personId, activeUntil: received + result.activeForMs }
           : undefined,
       );
-      const withStatus = <T extends { personId: string }>(profile: T) => ({
-        ...profile,
-        online: connected?.has(profile.personId) ?? false,
-        ...(connected?.get(profile.personId) === 'away' ? { idle: true } : {}),
-      });
+      // No board streams reach this process (hosted): withhold presence, never Offline.
+      const withStatus = <T extends { personId: string }>(profile: T) =>
+        connected === undefined
+          ? profile
+          : { ...profile, presence: connected.get(profile.personId) ?? 'offline' };
       context.header('Cache-Control', 'private, no-store');
       if ('profile' in result) return context.json({ profile: withStatus(result.profile) }, 200);
       (context as Context).set(HANDED_OUT, result.profiles.length);

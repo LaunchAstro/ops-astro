@@ -19,6 +19,8 @@ export interface AvatarProps {
   readonly here?: boolean | undefined;
 }
 
+const TONES = { online: 'ok', away: 'warn', offline: 'idle' } as const;
+
 export const initials = (name: string): string =>
   name
     .split(/\s+/u)
@@ -36,7 +38,8 @@ export function Avatar(props: AvatarProps): ReactElement {
   }
   const identity = props.kind === 'client' ? undefined : (props.draft ?? profile);
   const name = identity?.name || props.name;
-  const label = profile ? `${name}, ${connectionLabel(profile)}` : name;
+  const status = profile ? connectionLabel(profile) : null;
+  const label = status === null ? name : `${name}, ${status}`;
   const classes = ['av', `av--${props.kind ?? 'person'}`];
   if (props.presence !== undefined) classes.push(`is-${props.presence}`);
   if (props.here === true) classes.push('is-here');
@@ -47,7 +50,7 @@ export function Avatar(props: AvatarProps): ReactElement {
       aria-hidden={props.decorative}
       aria-label={label}
       title={label}
-      data-online={profile?.online}
+      data-presence={profile?.presence}
     >
       {initials(name)}
       {identity?.photo ? (
@@ -60,9 +63,7 @@ export function Avatar(props: AvatarProps): ReactElement {
           }}
         />
       ) : null}
-      {profile ? (
-        <StatusLine node tone={profile.online ? (profile.idle ? 'warn' : 'ok') : 'idle'} />
-      ) : null}
+      {profile?.presence === undefined ? null : <StatusLine node tone={TONES[profile.presence]} />}
     </span>
   );
 }
