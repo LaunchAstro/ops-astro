@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { act } from 'react';
-import { COMMAND_SURFACE, pathOf, type BoardCrumb } from '../../packages/core-wire/src/index.ts';
+import {
+  ACCOUNT_PROFILES_PATH,
+  COMMAND_SURFACE,
+  pathOf,
+  type BoardCrumb,
+} from '../../packages/core-wire/src/index.ts';
 import { task, tick } from './task-page-stub.tsx';
 import { boardA, destinationTask } from './projects-board-destination-support.tsx';
 import { draftApp, draftReply, type Sent } from './projects-draft-app-support.tsx';
@@ -141,7 +146,11 @@ const READ_PATHS = new Set(
 export const commands = (sent: readonly Sent[]) =>
   sent.filter(
     (one) =>
-      !READ_PATHS.has(one.path) && !one.path.includes('/live?') && !one.path.endsWith('/live'),
+      !READ_PATHS.has(one.path) &&
+      // The staff directory's read (#3369) sits beside the surface, as account routes do.
+      one.path !== ACCOUNT_PROFILES_PATH &&
+      !one.path.includes('/live?') &&
+      !one.path.endsWith('/live'),
   );
 export async function modified(
   app: Awaited<ReturnType<typeof boardDoorApp>>,
