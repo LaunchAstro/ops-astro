@@ -41,23 +41,20 @@ const change = (from: string | null, to: string, by: string, at: string | undefi
 
 const sectionOf = (code: string): string => voiceQuestion(VOICE_V5, code)?.section ?? '';
 const promptOf = (code: string): string => voiceQuestion(VOICE_V5, code)?.prompt ?? '';
-
-function recordGet() {
-  return {
-    ok: true,
-    record: {
-      recordId: CLIENT.clientId,
-      name: CLIENT.name,
-      revision: 3,
-      archived: false,
-      externalIds: [],
-      fields: [{ key: 'abn', label: 'ABN', format: 'abn', value: null }],
-    },
-    contacts: [],
-    services: [],
-    brandVoiceRecordId: null,
-  };
-}
+const recordGet = () => ({
+  ok: true,
+  record: {
+    recordId: CLIENT.clientId,
+    name: CLIENT.name,
+    revision: 3,
+    archived: false,
+    externalIds: [],
+    fields: [{ key: 'abn', label: 'ABN', format: 'abn', value: null }],
+  },
+  contacts: [],
+  services: [],
+  brandVoiceRecordId: null,
+});
 
 /** The progress the server sends, by section, as `questionnaire.get` counts it. */
 function progressOf(answered: Readonly<Record<string, number>>) {
@@ -128,9 +125,11 @@ function standIn(voice: () => Response): Stand {
             ? json({ ok: true, people: [] })
             : path.endsWith('/service/list')
               ? json({ ok: true, services: [] })
-              : path.endsWith('/questionnaire/get')
-                ? voice()
-                : new Response('{}', { status: 404 });
+              : path.endsWith('/reference/list')
+                ? json({ clientId: CLIENT.clientId, references: [] })
+                : path.endsWith('/questionnaire/get')
+                  ? voice()
+                  : new Response('{}', { status: 404 });
       return Promise.resolve(answer);
     },
   });
@@ -278,6 +277,7 @@ describe("a client's brand voice on the client record", () => {
       '/team/list',
       '/service/list',
       '/questionnaire/get',
+      '/reference/list',
       '/client_login/get',
       '/live',
       '/live/realtime',
