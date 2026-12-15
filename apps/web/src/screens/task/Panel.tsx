@@ -30,7 +30,6 @@
 // **Escape closes the panel, never a control's Escape.** A key that started in
 // a field, a select or a text box is that control's (TR-A3-3).
 
-import { Icon } from '@launchastro/ui';
 import { TaskTimerBoundary, useTimerRead, useTimerState } from './task-timer-context.tsx';
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import type { OperationsClient } from '../../operations/client.ts';
@@ -267,16 +266,8 @@ function PanelFacts(props: SideProps): ReactElement {
       <TaskFactStrip
         task={task}
         handling={<HandlingTicks client={client} task={task} onChanged={props.onChanged} />}
+        priorityMarks={<ScoreFields scope="panel" task={task} onChanged={props.onChanged} />}
       />
-      <details className="field-callout dtp__scores">
-        <summary aria-label="Priority marks" title="Priority marks">
-          <Icon name="settings-sliders" size="xs" />
-        </summary>
-        <div className="field-callout__body">
-          <ScoreFields {...props} scope="panel" />
-          {task.rank.calc === '' ? null : <p className="tpr__calc">{task.rank.calc}</p>}
-        </div>
-      </details>
     </div>
   );
 }

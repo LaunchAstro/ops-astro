@@ -52,37 +52,44 @@ export function DescriptionField(props: TextFieldProps): ReactElement {
 }
 
 function OwnedDescriptionField(props: TextFieldProps): ReactElement {
-  const [editing, setEditing] = useState(false);
+  const [editorKey, setEditorKey] = useState(0);
   const [accepted, setAccepted] = useState({ value: props.value ?? '', revision: props.revision });
-  const [base, setBase] = useState(accepted);
+  const [base, setBase] = useState<typeof accepted>();
+  const editing = base !== undefined;
   if (!editing && props.revision > accepted.revision)
     setAccepted({ value: props.value ?? '', revision: props.revision });
   useHoldTaskRead(editing);
-  const save = useDescriptionSave({ ...props, revision: base.revision }, (value, revision) => {
-    setAccepted({ value, revision });
-    setEditing(false);
-  });
-  if (editing)
+  const save = useDescriptionSave(
+    { ...props, revision: (base ?? accepted).revision },
+    (value, revision) => {
+      setAccepted({ value, revision });
+      setBase(undefined);
+    },
+  );
+  const empty = accepted.value.trim() === '';
+  if (editing || empty)
     return (
       <RichTextEditorLazy
-        value={base.value}
+        key={editorKey}
+        value={base?.value ?? ''}
         surface="description"
         ariaLabel="Description"
         onSave={save}
-        onCancel={() => setEditing(false)}
+        onDraftChange={(_, { dirty }) => {
+          // An untouched empty box must follow newer task revisions without holding the page.
+          if (empty) setBase(dirty ? accepted : undefined);
+        }}
+        onCancel={() => {
+          setBase(undefined);
+          setEditorKey((key) => key + 1);
+        }}
       />
     );
   return (
     <div className="field" data-writing="description">
       <div className="sb__sh">
         <span className="tf__k">Description</span>
-        <Button
-          variant="text"
-          onClick={() => {
-            setBase(accepted);
-            setEditing(true);
-          }}
-        >
+        <Button variant="text" onClick={() => setBase(accepted)}>
           Edit description
         </Button>
       </div>

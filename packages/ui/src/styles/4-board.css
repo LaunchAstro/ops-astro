@@ -321,6 +321,9 @@ a.cbd__nm:hover {
   .cbd__tbl [data-hide-below='1280'] {
     display: none;
   }
+  .cbd__tbl [data-key='assignee'] .cbd__name {
+    justify-content: center;
+  }
   .cbd__tbl .av + .cbd__nm {
     position: absolute;
     width: 1px;
