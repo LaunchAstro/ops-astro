@@ -19,6 +19,7 @@ import { Shell } from '../../packages/ui/src/surfaces/Shell.tsx';
 import type { RailPreference } from '../../apps/web/src/shell/use-rail.ts';
 import { SECTIONS } from '../../apps/web/src/manifest.ts';
 import { RAIL_GLYPHS } from '../../apps/web/src/rail-glyphs.ts';
+import { open as openPage } from './mp-2-1-support.tsx';
 import { app, at, drawn, grip, key, pointer, railWidth, shell, unmountAll } from './rail-app.tsx';
 
 const SHEET = readFileSync('packages/ui/src/styles/3-shell.css', 'utf8');
@@ -26,6 +27,20 @@ const SHEET = readFileSync('packages/ui/src/styles/3-shell.css', 'utf8');
 afterEach(unmountAll);
 
 describe('MP-2-3 collapse and back', () => {
+  it.each([
+    '/enrol/',
+    '/password/',
+    '/forgot-password/',
+    '/legal/alpha/privacy-policy/',
+    '/legal/privacy-policy/',
+  ])('keeps the menu on %s without fold or resize controls when signed out', async (address) => {
+    const { view } = await openPage(address, { businessKey: null });
+    expect(view.all('.railfold, .railgrip')).toHaveLength(0);
+    await view.click('.navtoggle');
+    expect(view.find('.rail[role="dialog"] a[href]')).not.toBeNull();
+    await view.unmount();
+  });
+
   it('folds the rail to a 56px strip and opens it again at the width it had', async () => {
     const saved: RailPreference[] = [];
     const page = await at({ rail: { collapsed: false, width: 300 }, saved });

@@ -75,7 +75,7 @@ agency | My dashboard
 agency | Agency
   dashboard | Portfolio | dashboard/ | MP-14-1 | /agency/portfolio/
   ~portfolio | Portfolio | dashboard/portfolio/ | MP-14-1
-  executive | Executive | dashboard/executive/ | MP-14-3 | /agency/executive/
+  executive | Executive | @agency:executive | MP-14-3 | /agency/executive/
 agency | Tasks
   projects | Tasks | @agency:projects-board | MP-5-8 | /agency/projects/
   maps | Maps | @agency:maps | 1552
@@ -85,7 +85,7 @@ agency | Clients
   clients | Clients | @agency:clients | MP-8-5 | /agency/clients/
   forms | Forms | clients/forms/ | MP-12-6
 agency | Connections & signal
-  connections | Connections & signal | connections/ | MP-14-7 | /agency/connections-and-signal/
+  connections | Connections & signal | @agency:connections | MP-14-7 | /agency/connections-and-signal/
   site-health | Site health | connections/site-health/ | MP-14-11 | /agency/site-health/
 agency | Docs
   docs | Docs | @agency:docs | 2493
