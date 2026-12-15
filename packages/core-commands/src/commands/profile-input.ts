@@ -10,11 +10,63 @@ export type ProfileInput = Pick<StaffProfile, 'name' | 'pronunciation' | 'about'
 const FIELDS = new Set(['name', 'pronunciation', 'about', 'photo', 'timeZone']);
 const JPEG = 'data:image/jpeg;base64,';
 
-// Accept a 112 pixel baseline JPEG only. Walk the segment lengths so metadata
-// cannot impersonate a frame header. Exif (so any location), Photoshop and
-// other application blocks and comments, which WebKit's canvas writes, are
-// dropped, not stored; JFIF and ICC are kept. Bytes after the image or an
-// unknown segment refuse it. The page only ever draws the result in an img.
+/** Each table in a segment body, walked to its exact end: at least one, no bytes over. */
+function tables(body: Buffer, size: (at: number) => number | false): boolean {
+  let at = 0;
+  while (at < body.length) {
+    const next = size(at);
+    if (next === false || next <= at) return false;
+    at = next;
+  }
+  return body.length > 0 && at === body.length;
+}
+
+// Quantisation: precision 0 or 1 (64 or 128 bytes), table 0 to 3.
+const quantised = (body: Buffer): boolean =>
+  tables(body, (at) => {
+    const [precision, table] = [(body[at] ?? 0) >> 4, (body[at] ?? 0) & 15];
+    return precision <= 1 && table <= 3 && at + 1 + (precision === 1 ? 128 : 64);
+  });
+
+// Huffman: class 0 or 1, table 0 to 3, 16 counts then 1 to 256 symbols.
+const huffman = (body: Buffer): boolean =>
+  tables(body, (at) => {
+    const [kind, table] = [(body[at] ?? 0) >> 4, (body[at] ?? 0) & 15];
+    let symbols = 0;
+    for (let i = 1; i <= 16; i++) symbols += body[at + i] ?? 256;
+    return kind <= 1 && table <= 3 && symbols > 0 && symbols <= 256 && at + 17 + symbols;
+  });
+
+// Baseline frame: 8-bit, 112 by 112, one or three components of three bytes each.
+const frame = (body: Buffer): boolean =>
+  body.length >= 6 &&
+  body[0] === 8 &&
+  body.readUInt16BE(1) === 112 &&
+  body.readUInt16BE(3) === 112 &&
+  (body[5] === 1 || body[5] === 3) &&
+  body.length === 6 + 3 * (body[5] ?? 0);
+
+// Scan header: one to three components of two bytes, then three spectral bytes.
+const scanHead = (body: Buffer): boolean =>
+  (body[0] ?? 0) >= 1 && (body[0] ?? 0) <= 3 && body.length === 4 + 2 * (body[0] ?? 0);
+
+// Entropy-coded data ends with EOI; inside it 0xff is escaped as 0xff00 or is a restart marker.
+function entropy(image: Buffer, from: number): boolean {
+  for (let i = from; i < image.length - 2; i++) {
+    if (image[i] === 0xff && image[++i] !== 0 && ((image[i] ?? 0) & 0xf8) !== 0xd0) return false;
+  }
+  return image.length - from > 2 && image.readUInt16BE(image.length - 2) === 0xffd9;
+}
+
+const DROPPED = (marker: number): boolean =>
+  marker === 0xffe1 || (marker >= 0xffe3 && marker <= 0xffef) || marker === 0xfffe;
+
+// Accept a 112 pixel baseline JPEG only, each table and header checked for its
+// own shape. Walk the segment lengths so metadata cannot impersonate a frame
+// header. Exif (so any location), Photoshop and other application blocks and
+// comments, which WebKit's canvas writes, are dropped, not stored; JFIF and ICC
+// are kept. Bytes after the image or an unknown segment refuse it. The page
+// only ever draws the result in an img.
 function thumbnail(value: unknown): string | false {
   if (typeof value !== 'string' || value.length > 32768 || !value.startsWith(JPEG)) return false;
   const encoded = value.slice(JPEG.length);
@@ -22,42 +74,27 @@ function thumbnail(value: unknown): string | false {
   if (image.length < 4 || image.toString('base64') !== encoded || image.readUInt16BE() !== 0xffd8)
     return false;
   const kept: Buffer[] = [image.subarray(0, 2)];
-  let framed = false;
-  let quantised = false;
-  let huffman = false;
+  const seen = new Set<number>();
   for (let at = 2; at + 4 <= image.length;) {
     const marker = image.readUInt16BE(at);
-    const size = image.readUInt16BE(at + 2);
-    const next = at + 2 + size;
-    if (size < 2 || next > image.length) return false;
-    const segment = image.subarray(at, next);
-    if (marker === 0xffc0) {
-      if (
-        framed ||
-        size < 11 ||
-        image[at + 4] !== 8 ||
-        image.readUInt16BE(at + 5) !== 112 ||
-        image.readUInt16BE(at + 7) !== 112
-      )
-        return false;
-      framed = true;
-    } else if (marker === 0xffdb) quantised = true;
-    else if (marker === 0xffc4) huffman = true;
-    else if (marker === 0xffda) {
-      if (!framed || !quantised || !huffman || size < 8 || next >= image.length - 2) return false;
-      // In a single scan, entropy-coded 0xff bytes are escaped as 0xff00 or are restart markers.
-      for (let i = next; i < image.length - 2; i++) {
-        if (image[i] === 0xff && image[++i] !== 0 && ((image[i] ?? 0) & 0xf8) !== 0xd0)
-          return false;
-      }
-      if (image.readUInt16BE(image.length - 2) !== 0xffd9) return false;
-      kept.push(image.subarray(at));
-      return JPEG + Buffer.concat(kept).toString('base64');
-    } else if (marker === 0xffe1 || (marker >= 0xffe3 && marker <= 0xffef) || marker === 0xfffe) {
-      at = next;
-      continue;
-    } else if (marker !== 0xffe0 && marker !== 0xffe2 && marker !== 0xffdd) return false;
-    kept.push(segment);
+    const next = at + 2 + image.readUInt16BE(at + 2);
+    if (next < at + 4 || next > image.length) return false;
+    const body = image.subarray(at + 4, next);
+    if (marker === 0xffda) {
+      const ready = [0xffc0, 0xffdb, 0xffc4].every((one) => seen.has(one));
+      if (!ready || !scanHead(body) || !entropy(image, next)) return false;
+      return JPEG + Buffer.concat([...kept, image.subarray(at)]).toString('base64');
+    }
+    const shaped =
+      (marker === 0xffc0 && !seen.has(marker) && frame(body)) ||
+      (marker === 0xffdb && quantised(body)) ||
+      (marker === 0xffc4 && huffman(body)) ||
+      (marker === 0xffdd && body.length === 2) ||
+      marker === 0xffe0 ||
+      marker === 0xffe2;
+    if (!shaped && !DROPPED(marker)) return false;
+    if (shaped) kept.push(image.subarray(at, next));
+    seen.add(marker);
     at = next;
   }
   return false;
