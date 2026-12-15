@@ -55,23 +55,36 @@ export function layoutColumns<Row>(
   size: { readonly viewport: number; readonly available: number },
   widths: ColumnWidths | null = null,
 ): Layout {
-  const visible = visibleColumns(columns, size.viewport);
-  // A person's widths stand in for the shares only when they name every
-  // column drawn here; widths from another board's shape are the defaults.
+  const shown = visibleColumns(columns, size.viewport);
+  const isCompact = (column: ColumnSpec<Row>) =>
+    column.compactBelow !== undefined && size.viewport < column.compactBelow;
+  // Reserve icon-only cells before distributing shares. A saved wide share
+  // takes effect again when its column shows the name.
+  const fixed = shown.reduce((sum, column) => sum + (isCompact(column) ? column.min : 0), 0);
+  const flexible = shown.filter((column) => !isCompact(column));
   const own = widths ?? {};
-  const shown = visible.every((column) => Object.hasOwn(own, column.key))
-    ? visible.map((column) => ({ ...column, share: own[column.key] ?? column.share }))
-    : visible;
+  const weighted = flexible.every((column) => Object.hasOwn(own, column.key))
+    ? flexible.map((column) => ({ ...column, share: own[column.key] ?? column.share }))
+    : flexible;
   const floors = shown.reduce((sum, column) => sum + column.min, 0);
   const overflow = floors > size.available;
   const width = overflow ? floors : size.available;
-  const shares = resolveShares(shown, width);
+  const shares = resolveShares(weighted, width - fixed);
+  let next = 0;
   return {
-    columns: shown.map((column, index) => {
-      const pct = shares[index] ?? 0;
-      const px = (pct / 100) * width;
-      const tight = column.iconOnly === true || px < column.labelWidth;
-      return { key: column.key, pct, px, tight, align: tight ? 'center' : column.align };
+    columns: shown.map((column) => {
+      const compact = isCompact(column);
+      const px = compact ? column.min : ((shares[next++] ?? 0) / 100) * (width - fixed);
+      const pct = (px / width) * 100;
+      const tight = compact || column.iconOnly === true || px < column.labelWidth;
+      return {
+        key: column.key,
+        pct,
+        px,
+        tight,
+        compact,
+        align: tight ? 'center' : column.align,
+      };
     }),
     tableWidth: overflow ? floors : null,
   };

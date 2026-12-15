@@ -95,16 +95,6 @@
   display: flex;
   justify-content: flex-end;
 }
-/* The dock panel's live ticks sit in a strip of their own (MP-4-10). */
-.tpr__strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-4);
-}
-.tpr__fact {
-  display: grid;
-  gap: 0.15rem;
-}
 /* The rank's calculation, under the fact strip (MP-4-2). */
 .tpr__calc {
   /* type-exception R20261012: the reference rank calculation is 12/1.5. */
@@ -121,26 +111,9 @@
   flex-wrap: wrap;
   gap: var(--s-2);
 }
-/* Inert on the task page: the strip's ticks say what the record says and do
-   nothing, so the cursor is the default one, never the pointer (MP-4-2, D-08).
-   They are the kit's tick box otherwise (`.mstrip .check` below). */
-.tpr__mark {
+/* The read-only marks share the editable ticks' box and icon. */
+.mstrip .tpr__mark {
   cursor: default;
-}
-/* The live ticks (MP-4-10, DP-16, DP-17): the dock panel's, which do turn. */
-.tpr__tick {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 18px;
-  block-size: 18px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  color: var(--accent);
-  cursor: pointer;
-}
-.tpr__tick:hover,
-.tpr__tick[aria-checked='true'] {
-  border-color: var(--accent);
 }
 .tpr__tick:focus-visible {
   outline: 2px solid var(--accent);
@@ -210,7 +183,7 @@
   padding-top: var(--s-2);
 }
 
-/* DS-TASK-1, read-only: the fact strip above the field grid. */
+/* DS-TASK-1, the shared task fact strip. */
 .mstrip {
   display: flex;
   flex-wrap: wrap;
@@ -246,6 +219,14 @@
   letter-spacing: var(--type-small-strong-tracking);
   text-transform: var(--type-small-strong-case);
 }
+.mstrip > .field__error {
+  order: 1;
+  flex-basis: 100%;
+}
+.mstrip__priority {
+  display: flex;
+  gap: var(--s-1);
+}
 .mstrip__rank {
   font: var(--type-data);
   letter-spacing: var(--type-data-tracking);
@@ -256,21 +237,9 @@
   font-style: italic;
   color: var(--text-muted);
 }
-/* A tick on the page is a picture of a state: nothing to press (D-08). */
-.mstrip .check {
-  cursor: default;
-}
-/* Its state rides on data-on, since a picture takes no aria-checked. */
+/* A read-only picture takes no aria-checked. */
 .mstrip .check[data-on='yes'] {
   border-color: var(--accent);
-}
-/* "derived": the calculation-source word after a derived cell's label. */
-.mcalc__src {
-  color: var(--text-2);
-}
-.mcalc__src::before {
-  content: '\00b7';
-  margin: 0 0.35rem;
 }
 
 /* -- The sliding tab set (S3/S4 switch, and the panel's conversations) ---- */
@@ -866,6 +835,9 @@
 
   letter-spacing: var(--type-body-tracking);
   text-transform: var(--type-body-case);
+}
+[data-step-tick] {
+  background: var(--surface);
 }
 [data-step] .sb__step-title {
   flex: 1;

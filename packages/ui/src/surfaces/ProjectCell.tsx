@@ -84,7 +84,7 @@ function Assignee(props: { readonly row: ProjectRow }): ReactNode {
   return (
     <div className="cbd__name" title={who.name}>
       {who.agent ? (
-        <span className="cbd__av is-agent" aria-hidden="true">
+        <span className="av av--person cbd__av is-agent" aria-hidden="true">
           A
         </span>
       ) : (

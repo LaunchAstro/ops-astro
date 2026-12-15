@@ -138,7 +138,14 @@ describe('MP-4-8 same facts as the task page', () => {
     const pageAgent = page.find('#perspective-tab-agent .cbadge')?.textContent;
     await page.unmount();
     const view = await panel(client);
-    expect(pageRank).toContain('impact 7 × confidence 9 × ease 8 = 504');
+    expect(pageRank).toBe('impact 7 × confidence 9 × ease 8 = 504');
+    expect(view.find('[data-task-panel] [data-fact=rank]')?.getAttribute('title')).toBe(pageRank);
+    expect(view.all('.mstrip__k').map((label) => label.textContent)).toEqual([
+      'Whose move',
+      'Ad hoc',
+      'Client access',
+      'Rank',
+    ]);
     expect(facts(view.find('[data-task-panel] .mstrip'))).toStrictEqual(pageFacts);
     expect(view.find('[data-tick=adhoc]')?.getAttribute('aria-checked')).toBe('true');
     expect(view.find('#panel-perspective-tab-agent .cbadge')?.textContent).toBe(pageAgent);
