@@ -8,7 +8,7 @@
 // security is then the only barrier on a table, and TRUNCATE ignores it. The
 // contract: the API roles hold nothing on a `public` table or sequence, and no
 // `public` function names them, except the two Realtime receive checks, which
-// Realtime evaluates as `authenticated`. Objects made later start with nothing.
+// Carriage evaluates as `authenticated`; live receive has its own role. Objects made later start with nothing.
 // Reach that names no API role is `hosted-api-role-reach.test.ts`'s (#2678).
 //
 // The application reaches its tables through its own roles, never an API role;
@@ -25,7 +25,7 @@ import { classify, describeOutcome } from './restricted-calls-cases.ts';
 const API_ROLES = ['anon', 'authenticated', 'service_role'] as const;
 
 /** The only API-role grants the contract names: the Realtime receive checks. */
-const KEPT = ['ops_carry_may_join(text) authenticated', 'ops_live_may_receive(text) authenticated'];
+const KEPT = ['ops_carry_may_join(text) authenticated'];
 
 /** Every grant in `public` naming an API role, as `<object> <role>`: columns as `<table>.<column>`, routines by signature. */
 const API_ROLE_GRANTS = `
@@ -212,14 +212,15 @@ describe.skipIf(serverUrl === undefined)("the API roles' grants in public, hoste
     ).rejects.toThrow('the migration ran; anon holds it: false');
   });
 
-  it('keeps both Realtime receive checks running for authenticated', async () => {
+  it.each([
+    ['authenticated', 'ops_carry_may_join', 'carry:x'],
+    ['ops_astro_live_receiver', 'ops_live_may_receive', 'live:x'],
+  ])('keeps the receive check for %s running', async (role, helper, topic) => {
     const rows = await db.admin.transaction(async (execute) => {
-      await execute('set local role authenticated');
-      return await execute<{ carry: boolean; live: boolean }>(
-        `select public.ops_carry_may_join('carry:x') as carry, public.ops_live_may_receive('live:x') as live`,
-      );
+      await execute(`set local role ${role}`);
+      return await execute<{ may: boolean }>(`select public.${helper}($1::text) as may`, [topic]);
     });
-    expect(rows).toEqual([{ carry: false, live: false }]);
+    expect(rows).toEqual([{ may: false }]);
   });
 
   it("keeps the application's own writes and reads in its business", async () => {
