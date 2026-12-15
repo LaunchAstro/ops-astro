@@ -1,0 +1,105 @@
+/* SPDX-License-Identifier: AGPL-3.0-only
+   ============================================================================
+   Layer 3 of 4, continued: the signed-in person's menu and profile (C23,
+   #3369), moved from `3-shell.css` to keep that sheet under the line limit.
+   `packages/ui/src/index.ts` loads it straight after `3-shell.css`, and no
+   later shell rule names these classes, so the cascade is unchanged.
+   ============================================================================ */
+
+/* The signed-in person (C23): the strip's last element, its circle in the
+   strip's on-dark ink; the menu opens under it, flush right. */
+.who {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+}
+.who__trigger {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+.who__trigger .av {
+  background: color-mix(in oklch, var(--on-dark) 16%, transparent);
+  color: var(--on-dark);
+}
+.who__trigger .av > .snode {
+  border-color: var(--app-chrome);
+}
+.who__trigger:hover .av,
+.who__trigger[aria-expanded='true'] .av {
+  background: color-mix(in oklch, var(--on-dark) 28%, transparent);
+}
+.who__menu {
+  /* Clear the app strip and leave room to scroll on short screens. */
+  top: calc(100% + var(--s-2));
+  right: 0;
+  left: auto;
+  width: max-content;
+  min-width: min(14rem, 90vw);
+  max-width: min(22rem, 90vw);
+  max-height: calc(100dvh - var(--s-8));
+}
+.who__menu .menu__opt {
+  width: 100%;
+  box-sizing: border-box;
+  justify-content: flex-start;
+  border: 0;
+  background: none;
+  text-align: start;
+  text-decoration: none;
+}
+.who__menu .menu__opt:hover,
+.who__menu .menu__opt:focus-visible {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.who__head,
+.who-profile__photo {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  overflow-wrap: anywhere;
+}
+.who__head {
+  padding: var(--s-2) var(--s-3);
+}
+.who__identity {
+  display: grid;
+  min-width: 0;
+  gap: var(--s-0-5);
+}
+.who__name {
+  color: var(--text);
+  font: var(--type-small-strong);
+  letter-spacing: var(--type-small-strong-tracking);
+  text-transform: var(--type-small-strong-case);
+}
+.who__email {
+  color: var(--text-2);
+  font: var(--type-small);
+  letter-spacing: var(--type-small-tracking);
+  text-transform: var(--type-small-case);
+  overflow-wrap: anywhere;
+}
+.who__details,
+.who__time,
+.who-profile__details > span {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1-5);
+}
+.who__details {
+  gap: var(--s-1) var(--s-3);
+  flex-wrap: wrap;
+}
+.who-profile__details {
+  display: grid;
+  gap: var(--s-1);
+  overflow-wrap: anywhere;
+}

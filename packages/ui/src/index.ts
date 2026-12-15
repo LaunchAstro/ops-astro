@@ -38,6 +38,7 @@ import './styles/2-primitives.css';
 import './styles/2-empty.css';
 import './styles/2-forms.css';
 import './styles/3-shell.css';
+import './styles/3-person-menu.css';
 import './styles/3-agent-panel.css';
 import './styles/3-dock.css';
 import './styles/4-board.css';

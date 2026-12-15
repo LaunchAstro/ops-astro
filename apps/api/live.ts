@@ -22,6 +22,13 @@
 import { randomUUID } from 'node:crypto';
 import { isLiveDomain } from '../../packages/core-wire/src/live-topics.ts';
 import type { Listener } from '../../packages/core-records/src/index.ts';
+import {
+  connectedOn,
+  sharedActivity,
+  type ActiveUntil,
+  type Activity,
+  type Connected,
+} from './live-connected.ts';
 
 export const LIVE_CHANNEL = 'ops_astro_live';
 
@@ -98,7 +105,7 @@ export type BoardSignal =
   | { readonly kind: 'resync' };
 
 interface Board {
-  readonly activity: { until: number };
+  readonly activity: Activity;
   readonly personId: string;
   readonly send: (signal: BoardSignal) => void;
 }
@@ -117,10 +124,7 @@ export interface LiveTopics {
     stop: Stop,
   ): () => void;
   /** People with at least one open board stream in this business on this server. */
-  connectedPeople?(
-    businessId: string,
-    activity?: { personId: string; activeUntil: number },
-  ): ReadonlyMap<string, 'online' | 'away'>;
+  connectedPeople?(businessId: string, activity?: ActiveUntil): ReadonlyMap<string, Connected>;
   /** Whether LISTEN has been in force since the last (re)connect. */
   readonly listening: boolean;
   /**
@@ -137,6 +141,7 @@ export interface LiveTopics {
 export async function startLiveTopics(listener: Listener): Promise<LiveTopics> {
   // `business:task` to its subscribers.
   const subscribers = new Map<string, Set<Send>>();
+  // A business to its board streams.
   const boards = new Map<string, Set<Board>>();
   const held: Held = { stops: new Set<Stop>(), stopping: undefined };
   const prober = createProber();
@@ -163,25 +168,14 @@ export async function startLiveTopics(listener: Listener): Promise<LiveTopics> {
     },
     subscribeBoard(businessId, personId, send, stop) {
       const set = boards.get(businessId) ?? new Set<Board>();
-      // Tabs share one expiry. Closing the last stream drops the only references.
-      const activity = [...set].find((tab) => tab.personId === personId)?.activity ?? { until: 0 };
-      const board: Board = { personId, send, activity };
+      const board: Board = { personId, send, activity: sharedActivity(set, personId) };
       boards.set(businessId, set.add(board));
       return holding(held, stop, () => {
         set.delete(board);
         if (set.size === 0 && boards.get(businessId) === set) boards.delete(businessId);
       });
     },
-    connectedPeople(businessId, input) {
-      const people = new Map<string, 'online' | 'away'>();
-      const now = Date.now();
-      for (const { personId, activity } of boards.get(businessId) ?? []) {
-        if (input?.personId === personId)
-          activity.until = Math.max(activity.until, input.activeUntil);
-        people.set(personId, activity.until > now ? 'online' : 'away');
-      }
-      return people;
-    },
+    connectedPeople: (businessId, input) => connectedOn(boards.get(businessId), input),
     get listening() {
       return listening;
     },

@@ -1,4 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+//
+// The signed-in person menu (C23, CS-2.9, FA-SHELL-30, #3369): at the far
+// right of the app strip, who is signed in drawn as their avatar (DS-PRIM-16),
+// opening a menu (DS-PRIM-19) with their photo, name, presence, local time and
+// email, then Profile (their own editor), Your settings and Sign out. The look
+// is the kit's `Avatar`, `menu` and `menu__opt` rules and nothing of its own.
 
 import {
   useCallback,
@@ -27,19 +33,35 @@ export interface PersonMenuProps {
   readonly onSignOut: () => void;
 }
 
-export function PersonMenu(props: PersonMenuProps): ReactElement {
+/** Which panel is open, and its moves: one close for the menu's life. */
+function usePanels(trigger: RefObject<HTMLButtonElement | null>) {
   const [panel, setPanel] = useState<'menu' | 'profile' | null>(null);
-  const open = panel === 'menu';
+  // A parent's rerender must not rerun the menu's focus-on-open and move focus without a gesture.
+  const onClose = useCallback(
+    (refocus: boolean) => {
+      setPanel(null);
+      if (refocus) trigger.current?.focus();
+    },
+    [trigger],
+  );
+  const edit = (): void => {
+    trigger.current?.focus();
+    setPanel('profile');
+  };
+  const closeEditor = (): void => {
+    onClose(false);
+    requestAnimationFrame(() => trigger.current?.focus());
+  };
+  return { panel, setPanel, onClose, edit, closeEditor };
+}
+
+export function PersonMenu(props: PersonMenuProps): ReactElement {
   const directory = useStaffProfiles();
   const profile = directory.you ? directory.people.get(directory.you) : undefined;
   const trigger = useRef<HTMLButtonElement | null>(null);
+  const { panel, setPanel, onClose, edit, closeEditor } = usePanels(trigger);
+  const open = panel === 'menu';
   const shown = profile?.name || props.name || props.email;
-  // One close for the menu's life: a parent's rerender must not rerun its
-  // focus-on-open and move focus without a gesture.
-  const onClose = useCallback((refocus: boolean) => {
-    setPanel(null);
-    if (refocus) trigger.current?.focus();
-  }, []);
   return (
     <div className="who">
       <button
@@ -57,30 +79,37 @@ export function PersonMenu(props: PersonMenuProps): ReactElement {
       >
         <Avatar name={shown} personId={profile?.personId} decorative />
       </button>
-      {open ? (
-        <MenuPanel
-          {...props}
-          shown={shown}
-          trigger={trigger}
-          onClose={onClose}
-          profile={profile}
-          edit={() => {
-            trigger.current?.focus();
-            setPanel('profile');
-          }}
-        />
-      ) : null}
+      {open ? <MenuPanel {...props} {...{ shown, trigger, onClose, profile, edit }} /> : null}
       {panel === 'profile' ? (
-        <ProfileEditor
-          profile={profile}
-          name={shown}
-          email={props.email}
-          onClose={() => {
-            onClose(false);
-            requestAnimationFrame(() => trigger.current?.focus());
-          }}
-        />
+        <ProfileEditor profile={profile} name={shown} email={props.email} onClose={closeEditor} />
       ) : null}
+    </div>
+  );
+}
+
+/** The menu's head: the person's photo or initials, name, presence, local time and email. */
+function MenuHead(props: {
+  readonly shown: string;
+  readonly email: string;
+  readonly profile: StaffProfile | undefined;
+}): ReactElement {
+  const status = props.profile ? connectionLabel(props.profile) : null;
+  return (
+    <div className="who__head" role="presentation">
+      <Avatar
+        name={props.shown}
+        personId={props.profile?.personId}
+        kind="person-large"
+        decorative
+      />
+      <div className="who__identity">
+        <span className="who__name">{props.shown}</span>
+        <span className="who__details field__hint">
+          {status === null ? null : <span className="who__status">{status}</span>}
+          <LocalTime />
+        </span>
+        {props.shown === props.email ? null : <span className="who__email">{props.email}</span>}
+      </div>
     </div>
   );
 }
@@ -101,8 +130,6 @@ function MenuPanel(
   const menu = useRef<HTMLDivElement | null>(null);
   const { onClose, trigger } = props;
   useFocusInClosedOutside(menu, trigger, onClose);
-  const status = props.profile ? connectionLabel(props.profile) : null;
-
   return (
     <div
       ref={menu}
@@ -113,22 +140,7 @@ function MenuPanel(
         onMenuKey(event, menu.current, onClose);
       }}
     >
-      <div className="who__head" role="presentation">
-        <Avatar
-          name={props.shown}
-          personId={props.profile?.personId}
-          kind="person-large"
-          decorative
-        />
-        <div className="who__identity">
-          <span className="who__name">{props.shown}</span>
-          <span className="who__details field__hint">
-            {status === null ? null : <span className="who__status">{status}</span>}
-            <LocalTime />
-          </span>
-          {props.shown === props.email ? null : <span className="who__email">{props.email}</span>}
-        </div>
-      </div>
+      <MenuHead shown={props.shown} email={props.email} profile={props.profile} />
       <Divider />
       <button
         type="button"
@@ -152,19 +164,29 @@ function MenuPanel(
         Your settings
       </a>
       <Divider />
-      <button
-        className="menu__opt who__sign-out"
-        role="menuitem"
-        type="button"
-        onClick={() => {
-          onClose(false);
-          props.onSignOut();
-        }}
-      >
-        <Icon name="arrow-small-right" />
-        Sign out
-      </button>
+      <SignOut onClose={onClose} onSignOut={props.onSignOut} />
     </div>
+  );
+}
+
+/** Sign out, closing the menu first; no focus is put back, as the page is leaving. */
+function SignOut(props: {
+  readonly onClose: (refocus: boolean) => void;
+  readonly onSignOut: () => void;
+}): ReactElement {
+  return (
+    <button
+      className="menu__opt who__sign-out"
+      role="menuitem"
+      type="button"
+      onClick={() => {
+        props.onClose(false);
+        props.onSignOut();
+      }}
+    >
+      <Icon name="arrow-small-right" />
+      Sign out
+    </button>
   );
 }
 

@@ -8,81 +8,10 @@
 // the real database by `tests/commands/c23-session-end.test.ts` and
 // `C23 isolation`; here the stand-in is the transport.
 
-import { describe, expect, it, vi } from 'vitest';
-import { SESSION_HEADER } from '../../packages/core-wire/src/index.ts';
+import { describe, expect, it } from 'vitest';
 import { json, open, settle } from './mp-2-1-support.tsx';
 import { press } from './frame-support.tsx';
-import type { Mounted } from '../surfaces/mount.tsx';
-
-/** Held open: a call nobody answers. */
-const never = (): Promise<Response> =>
-  new Promise<Response>(() => {
-    /* never answers */
-  });
-
-const trigger = (view: Mounted): Element | null => view.find('.appbar .who__trigger');
-
-interface Asked {
-  readonly url: string;
-  readonly method: string;
-  readonly authorization: string | null;
-  /** The sign-in the call names (S0-6c): the API reads that session's cookie only. */
-  readonly session: string | null;
-  readonly body: Readonly<Record<string, unknown>>;
-}
-
-/** Signed in as `sid-alpha`, the id the API gave this tab's sign-in (S0-6c). */
-const SIGNED_IN = {
-  seed: {
-    'ops-astro.session': JSON.stringify({
-      portal: null,
-      businessKey: 'alpha',
-      email: 'mia@alpha.local',
-      sessionId: 'sid-alpha',
-    }),
-  },
-};
-
-/**
- * A transport answering the person's name, the sign-out and the API's clearing
- * of the session cookie, each by `answers`, and holding every other call.
- */
-function transport(
-  answers: {
-    readonly person?: () => Promise<Response>;
-    readonly end?: () => Promise<Response>;
-    readonly clear?: () => Promise<Response>;
-  } = {},
-) {
-  const asked: Asked[] = [];
-  const fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input);
-    const headers = new Headers(init?.headers);
-    const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
-    const answer = url.endsWith('/session/person')
-      ? (answers.person ?? (() => Promise.resolve(json({ person: { name: 'Mia Hart' } }))))
-      : url === '/api/session/end'
-        ? (answers.clear ?? (() => Promise.resolve(json({ ok: true }))))
-        : url.endsWith('/account/sessions/sign-out')
-          ? () => Promise.resolve(json({ ok: true }))
-          : url.endsWith('/session/end')
-            ? (answers.end ??
-              (() => Promise.resolve(json({ recordId: null, detail: { ended: 'sign-out' } }))))
-            : null;
-    if (answer === null) return await never();
-    asked.push({
-      url,
-      method: init?.method ?? 'GET',
-      authorization: headers.get('authorization'),
-      session: headers.get(SESSION_HEADER),
-      body,
-    });
-    return await answer();
-  }) as unknown as typeof globalThis.fetch;
-  return { fetch, asked };
-}
-
-const TRIGGER = '.appbar .who__trigger';
+import { SIGNED_IN, TRIGGER, transport, trigger, never } from './c23-person-menu-support.ts';
 
 // eslint-disable-next-line max-lines-per-function -- one case per part of the capability row
 describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s own preferences in /settings/ (You)', () => {
@@ -116,85 +45,6 @@ describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s 
     expect(items[1]?.getAttribute('href')).toBe('/settings');
     expect(document.activeElement).toBe(items[0]);
     await view.unmount();
-  });
-
-  it('counts down after entry despite refreshes and synthetic events, then shows Away', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    try {
-      const base = transport();
-      const reads: unknown[] = [];
-      const fetch: typeof globalThis.fetch = (url, init) => {
-        if (!String(url).endsWith('/account/profiles')) return base.fetch(url, init);
-        const body = JSON.parse(String(init?.body)) as { activeForMs?: number };
-        reads.push(body);
-        const mine = {
-          personId: 'mine',
-          actorId: 'a1',
-          name: 'Mia',
-          pronunciation: '',
-          about: '',
-          photo: null,
-          timeZone: null,
-          presence: body.activeForMs ? 'online' : 'away',
-        };
-        return Promise.resolve(json({ personId: 'mine', profiles: [mine] }));
-      };
-      const { view } = await open('/projects/', { fetch });
-      await settle();
-      expect(reads.at(-1)).toEqual({ activeForMs: 300_000 });
-      vi.setSystemTime(Date.now() + 299_999);
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q' }));
-      await view.click(TRIGGER);
-      await settle();
-      expect(reads.at(-1)).toEqual({ activeForMs: 1 });
-      expect(view.find('.who__status')?.textContent).toBe('Online');
-      vi.setSystemTime(Date.now() + 1);
-      await view.click(TRIGGER);
-      await view.click(TRIGGER);
-      await settle();
-      expect(reads.at(-1)).toEqual({});
-      expect(view.find('.who__status')?.textContent).toBe('Away');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('shows only the current staff member’s connection status and no status control', async () => {
-    const profiles = [
-      {
-        personId: 'other',
-        actorId: 'a2',
-        name: 'Other',
-        presence: 'online',
-        photo: null,
-        timeZone: null,
-        pronunciation: '',
-        about: '',
-      },
-      {
-        personId: 'mine',
-        actorId: 'a1',
-        name: 'Mia James',
-        presence: 'offline',
-        photo: null,
-        timeZone: null,
-        pronunciation: '',
-        about: '',
-      },
-    ];
-    const base = transport();
-    const fetch: typeof globalThis.fetch = (url, init) =>
-      String(url).endsWith('/account/profiles')
-        ? Promise.resolve(json({ personId: 'mine', profiles }))
-        : base.fetch(url, init);
-    const { view } = await open('/projects/', { fetch });
-    await settle();
-    await view.click(TRIGGER);
-    expect(view.find('.who__status')?.textContent).toBe('Offline');
-    expect(view.find('.who__name')?.textContent).toBe('Mia James');
-    expect(view.find('.who__time')?.textContent).toContain('local time');
-    expect(view.find('.who__menu')?.textContent).not.toContain('Other');
-    expect(view.find('.who__menu')?.textContent).not.toContain('away');
   });
 
   it('the settings link goes to /settings (You) and closes the menu', async () => {
