@@ -2,7 +2,7 @@
 import { expect, it } from 'vitest';
 import { profileOf } from '../../packages/core-commands/src/commands/profile-input.ts';
 
-import { jpeg } from '../support/profile-thumbnail.ts';
+import { canvasJpeg, jpeg } from '../support/profile-thumbnail.ts';
 
 const fields = {
   name: 'Alex',
@@ -121,6 +121,35 @@ it.each([
     'a scan header longer than its components',
     withBody(0xffda, Buffer.from([1, 1, 0, 0, 63, 0, 9])),
   ],
+])('Sol proof, criterion 2: refuses %s', (_case, photo) => {
+  expect(profileOf({ ...fields, photo })).toMatchObject({
+    refused: true,
+    code: 'FIELD_VALUE_INVALID',
+    names: ['photo'],
+  });
+});
+
+it('keeps a real browser canvas thumbnail as it was sent', () => {
+  expect(profileOf({ ...fields, photo: canvasJpeg })).toEqual({ ...fields, photo: canvasJpeg });
+});
+
+const huffmanCounts = Buffer.concat([
+  Buffer.from([0, 3]),
+  Buffer.alloc(15),
+  Buffer.from([0, 1, 2]),
+]);
+it.each([
+  ['a Huffman table with more codes than its lengths hold', withBody(0xffc4, huffmanCounts)],
+  [
+    'a component sampled zero times',
+    withBody(0xffc0, Buffer.from([8, 0, 112, 0, 112, 1, 1, 0, 0])),
+  ],
+  ['a scan naming a component the frame lacks', withBody(0xffda, Buffer.from([1, 2, 0, 0, 63, 0]))],
+  [
+    'a scan naming an undefined Huffman table',
+    withBody(0xffda, Buffer.from([1, 1, 0x33, 0, 63, 0])),
+  ],
+  ['a progressive scan spectrum', withBody(0xffda, Buffer.from([1, 1, 0, 0, 5, 0]))],
 ])('Sol proof, criterion 2: refuses %s', (_case, photo) => {
   expect(profileOf({ ...fields, photo })).toMatchObject({
     refused: true,
