@@ -45,6 +45,165 @@
 -- `pg_catalog, pg_temp`, and puts the caller's back. Plain Postgres, with no
 -- API role, passes it untouched.
 
+-- Hosted PUBLIC EXECUTE on realtime.send cannot be revoked by postgres.
+-- These catalogue conditions close SQL/API paths and deny Realtime's INSERT
+-- authorization. Real receiver-token websocket and PostgREST tests exercise
+-- both network refusals; SQL alone cannot observe a service's external config.
+do $$
+declare
+  caller_path pg_catalog.text := pg_catalog.current_setting('search_path');
+  receiver pg_catalog.oid := 'ops_astro_live_receiver'::regrole;
+  api pg_catalog.oid[];
+  exposed pg_catalog.text[] := array['public','graphql_public'];
+  declaration pg_catalog.text;
+  postgrest_names pg_catalog.bool;
+  token pg_catalog.text;
+  identifiers pg_catalog.text[];
+  quoted pg_catalog.bool;
+  i pg_catalog.int4;
+  ch pg_catalog.text;
+  schemas pg_catalog.text[] := array['public','ops','storage','realtime'];
+begin
+  set local search_path = pg_catalog, pg_temp;
+  if exists (select 1 from pg_roles where oid=receiver and
+      (rolcanlogin or rolinherit or rolsuper or rolbypassrls or rolcreatedb or rolcreaterole or rolreplication))
+     or exists (select 1 from pg_auth_members where member=receiver) then
+    raise exception 'Live receiver reachability check failed: receiver must be NOLOGIN without elevated attributes or memberships';
+  end if;
+  if exists (select 1 from pg_roles where
+      rolname in ('authenticator','supabase_storage_admin','anon','authenticated','service_role')
+      and (pg_has_role(oid,receiver,'MEMBER') or pg_has_role(oid,receiver,'SET'))) then
+    raise exception 'Live receiver reachability check failed: API or Storage identity can switch to receiver';
+  end if;
+  if to_regnamespace('realtime') is null then return; end if;
+  if has_table_privilege(receiver,'realtime.messages','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER,MAINTAIN')
+     or has_any_column_privilege(receiver,'realtime.messages','INSERT,UPDATE,REFERENCES')
+     or exists (select 1 from pg_policy where polrelid='realtime.messages'::regclass
+        and polpermissive and polcmd in ('a','*') and (0::oid=any(polroles) or receiver=any(polroles)))
+     or not exists (select 1 from pg_class where oid='realtime.messages'::regclass and relrowsecurity)
+     or exists (select 1 from pg_proc where oid=to_regprocedure('realtime.send(jsonb,text,text,boolean)') and prosecdef) then
+    raise exception 'Live receiver reachability check failed: receiver has a broadcast write path';
+  end if;
+
+  -- FABLE1422: the live catalogue has these 19 unavoidable PUBLIC routines.
+  -- Pin signatures AND the provider ownership/ACL rule. An unknown helper or
+  -- owner/definer/grant-option drift is refused, including an overload.
+  if exists (
+    select 1 from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+     where n.nspname = any(schemas) and has_function_privilege(receiver,p.oid,'EXECUTE')
+       and p.oid is distinct from to_regprocedure('public.ops_live_may_receive(text)')
+       and not (
+         n.nspname='realtime' and pg_get_userbyid(p.proowner)='supabase_realtime_admin'
+         and not p.prosecdef and p.prokind='f'
+         -- A plain PostgreSQL test owner is a superuser; hosted postgres is not.
+         and ((select rolsuper from pg_roles where rolname='postgres')
+              or not has_function_privilege('postgres',p.oid,'EXECUTE WITH GRANT OPTION'))
+         and exists (select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+                     where a.grantee=0 and a.privilege_type='EXECUTE' and not a.is_grantable)
+         and format('%s.%s(%s)',n.nspname,p.proname,replace(oidvectortypes(p.proargtypes),', ',',')) in (
+           select signature from (values
+        ('realtime.apply_rls(jsonb,integer)'),
+        ('realtime.authorize(text,text,text,text,text,text[],text[])'),
+        ('realtime.broadcast_changes(text,text,text,text,text,record,record,text)'),
+        ('realtime.build_prepared_statement_sql(text,regclass,realtime.wal_column[])'),
+        ('realtime.cast(text,regtype)'),
+        ('realtime.check_equality_op(realtime.equality_op,regtype,text,text)'),
+        ('realtime.check_equality_op(realtime.equality_op,regtype,text,text,boolean)'),
+        ('realtime.filters_hash(realtime.user_defined_filter[])'),
+        ('realtime.is_visible_through_filters(realtime.wal_column[],realtime.user_defined_filter[])'),
+        ('realtime.list_changes(name,name,integer,integer)'),
+        ('realtime.list_changes_sync(name,name,integer,integer)'),
+        ('realtime.quote_wal2json(regclass)'),
+        ('realtime.send(jsonb,text,text,boolean)'),
+        ('realtime.send_binary(bytea,text,text,boolean)'),
+        ('realtime.settled_changes(name,integer,text[])'),
+        ('realtime.subscription_check_filters()'),
+        ('realtime.to_regrole(text)'),
+        ('realtime.topic()'),
+        ('realtime.wal2json_escape_identifier(text)')
+           ) pinned(signature)))
+  ) then
+    raise exception 'ops_astro_live_receiver has routine access outside its receive-only profile';
+  end if;
+
+  if exists (select 1 from pg_proc p
+      where p.oid=to_regprocedure('public.ops_live_may_receive(text)') and (
+        p.proowner is distinct from (select nspowner from pg_namespace where nspname='ops')
+        or p.prorettype<>'boolean'::regtype or p.proconfig is distinct from array['search_path=pg_catalog']
+        or exists (select 1 from aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a
+          where a.privilege_type<>'EXECUTE' or a.is_grantable or a.grantor<>p.proowner
+            or a.grantee not in (p.proowner,receiver)))) then
+    raise exception 'ops_astro_live_receiver receive helper owner or ACL differs from its pinned profile';
+  end if;
+
+  select array_agg(oid) into api from pg_roles
+    where rolname in ('authenticator','anon','authenticated','service_role');
+    for declaration, postgrest_names in
+      select current_setting('pgrst.db_schemas',true),true
+      union select current_setting('pgrst.db_schema',true),true
+      union select current_setting('pgrst.db_extra_search_path',true),true
+      union select boot_val,false from pg_show_all_settings() where name='search_path'
+      union select substring(v from position('=' in v)+1),split_part(v,'=',1)<>'search_path'
+        from pg_db_role_setting s cross join lateral unnest(s.setconfig) v
+       where s.setdatabase in (0,(select oid from pg_database where datname=current_database()))
+         and (s.setrole=0 or exists(select 1 from pg_roles r where r.oid=s.setrole
+              and (r.rolname='authenticator' or r.oid=any(api)
+                   or exists(select 1 from unnest(api) x where pg_has_role(x,r.oid,'member')))))
+         and split_part(v,'=',1) in ('pgrst.db_schemas','pgrst.db_schema',
+                                     'pgrst.db_extra_search_path','search_path')
+    loop
+      if declaration is null or declaration='' then continue; end if;
+      -- PostgREST strips Unicode whitespace that the trims below would keep.
+      if declaration ~ '[^ -~]' then
+        raise exception 'Live receiver reachability check failed: malformed API schema declaration';
+      end if;
+      if postgrest_names then
+        -- PostgREST splits on commas and trims; case and quote marks are literal.
+        -- Keep these names in addition to the conservative SQL spellings below.
+        exposed := exposed || array(
+          select regexp_replace(name,'^[[:space:]]+|[[:space:]]+$','','g')
+            from unnest(string_to_array(declaration,',')) names(name));
+      end if;
+      -- Split only commas outside quoted identifiers. parse_ident validates
+      -- each complete token and resolves case and doubled quotes.
+      token := ''; quoted := false; i := 1;
+      while i <= length(declaration)+1 loop
+        ch := substring(declaration from i for 1);
+        if ch='"' then
+          token := token || ch;
+          if quoted and substring(declaration from i+1 for 1)='"' then
+            token := token || '"'; i := i+2; continue;
+          end if;
+          quoted := not quoted;
+        elsif (ch=',' and not quoted) or i=length(declaration)+1 then
+          begin
+            identifiers := parse_ident(token,true);
+            if quoted or cardinality(identifiers)<>1 then raise exception 'invalid schema list'; end if;
+          exception when others then
+            raise exception 'Live receiver reachability check failed: malformed API schema declaration';
+          end;
+          if identifiers[1]='$user' then
+            exposed := exposed || array(select rolname::text from pg_roles where oid=any(api));
+          elsif identifiers[1] not in ('pg_catalog','information_schema','pg_temp')
+                and identifiers[1] !~ '^pg_(temp|toast_temp)_[0-9]+$' then
+            exposed := array_append(exposed,identifiers[1]);
+          end if;
+          token := '';
+        else
+          token := token || ch;
+        end if;
+        i := i+1;
+      end loop;
+    end loop;
+
+
+  if 'realtime'=any(exposed) then
+    raise exception 'Live receiver reachability check failed: realtime is exposed to the API';
+  end if;
+  perform pg_catalog.set_config('search_path',caller_path,true);
+end;
+$$;
+
 do $$
 declare
   caller_path pg_catalog.text := pg_catalog.current_setting('search_path');

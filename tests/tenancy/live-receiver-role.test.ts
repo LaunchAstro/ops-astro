@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
 import { createRealtimeDatabase, type RealtimeDatabase } from '../support/realtime-database.ts';
 
+import { unexpectedPrivileges } from './receiver-privilege-cases.ts';
+
 const ROLE = 'ops_astro_live_receiver';
 const schemas = ['public', 'storage', 'ops', 'realtime'];
 const migration = readFileSync('migrations/20261214225702_live_receiver_role.sql', 'utf8');
@@ -36,8 +38,8 @@ const SEND = 'realtime.send(jsonb,text,text,boolean)';
 const EMITTERS = ['public.ops_live_emit(text,text)', 'public.ops_carry_ring(uuid,uuid,uuid,uuid)'];
 
 // The emitters run as their owner. Hosted, that owner need not own
-// realtime.send and may hold EXECUTE only through PUBLIC, which this migration
-// revokes; a task save would then fail in ops_live_emit.
+// realtime.send and may hold EXECUTE only through PUBLIC. Hosted postgres
+// cannot reshape that provider ACL; a task save must keep working.
 function keepsEmittersBroadcasting(getDb: () => RealtimeDatabase): void {
   // The database already holds this migration, so PUBLIC's EXECUTE is put back
   // to stand for a hosted project before it runs.
@@ -138,7 +140,7 @@ function provesTablePrivileges(getDb: () => RealtimeDatabase): void {
 }
 
 function provesFunctionPrivileges(getDb: () => RealtimeDatabase): void {
-  it('executes only the two receive helpers, including privileges inherited from PUBLIC', async () => {
+  it('executes the receive helpers and the hosted PUBLIC send exception', async () => {
     const db = getDb();
     const rows = await db.admin.execute<{ name: string }>(
       `select p.oid::regprocedure::text as name
@@ -146,7 +148,28 @@ function provesFunctionPrivileges(getDb: () => RealtimeDatabase): void {
       where n.nspname=any($2::text[]) and has_function_privilege($1,p.oid,'EXECUTE') order by 1`,
       [ROLE, schemas],
     );
-    expect(rows.map((row) => row.name)).toEqual(['ops_live_may_receive(text)', 'realtime.topic()']);
+    expect(rows.map((row) => row.name)).toEqual([
+      'ops_live_may_receive(text)',
+      'realtime.send(jsonb,text,text,boolean)',
+      'realtime.topic()',
+    ]);
+    expect(
+      await db.admin.execute(`select prorettype='boolean'::regtype as boolean_only,
+      proconfig, prosecdef, l.lanname, md5(pg_get_functiondef(p.oid)) as definition
+      from pg_proc p join pg_language l on l.oid=p.prolang
+      where p.oid='public.ops_live_may_receive(text)'::regprocedure`),
+    ).toEqual([
+      {
+        boolean_only: true,
+        proconfig: ['search_path=pg_catalog'],
+        prosecdef: true,
+        lanname: 'sql',
+        definition: 'f9e854980784b5cb105cd16657d8fa09',
+      },
+    ]);
+    // The exact pinned SQL body parses the argument and JWT claims only. It
+    // contains no dynamic SQL or application reads; the receive-domain cases
+    // exercise its boolean answers as the receiver, including foreign topics.
     const policies = await db.admin.execute(`select roles::text[] as roles,cmd from pg_policies
       where schemaname='realtime' and tablename='messages' and policyname='ops_live_receive'`);
     expect(policies).toEqual([{ roles: [ROLE], cmd: 'SELECT' }]);
@@ -197,25 +220,17 @@ function provesApiRoleSwitchRefused(getDb: () => RealtimeDatabase): void {
 }
 
 function provesInstallation(getDb: () => RealtimeDatabase): void {
-  it('grants installed Realtime identities explicit SET-only membership', async () => {
+  it('uses the connecting superuser native SET path without reserved-role membership', async () => {
     await expect(
       getDb().admin.transaction(async (execute) => {
-        await execute(
-          'create role supabase_realtime_admin nologin; create role supabase_admin nologin',
-        );
+        await execute('create role supabase_admin login superuser');
         await execute(migration);
-        const rows = await execute(`select r.rolname, m.inherit_option, m.set_option, m.admin_option
-        from pg_auth_members m join pg_roles r on r.oid=m.member
-        where m.roleid='ops_astro_live_receiver'::regrole order by 1`);
-        expect(rows).toEqual(
-          ['supabase_admin', 'supabase_realtime_admin'].map((rolname) => ({
-            rolname,
-            inherit_option: false,
-            set_option: true,
-            admin_option: false,
-          })),
-        );
-        await execute('set local session authorization supabase_realtime_admin');
+        expect(
+          await execute(`select 1 from pg_auth_members
+        where roleid='ops_astro_live_receiver'::regrole and member in
+          ('supabase_admin'::regrole,'supabase_realtime_admin'::regrole)`),
+        ).toEqual([]);
+        await execute('set local session authorization supabase_admin');
         await execute('set local role ops_astro_live_receiver');
         expect(await execute('select current_user as role')).toEqual([{ role: ROLE }]);
         expect(await execute('select count(*)::int as n from realtime.messages')).toEqual([
@@ -224,6 +239,14 @@ function provesInstallation(getDb: () => RealtimeDatabase): void {
         throw new Error('proof completed; roll back');
       }),
     ).rejects.toThrow('proof completed; roll back');
+  });
+  it('refuses a non-superuser Realtime connection without an existing SET path', async () => {
+    await expect(
+      getDb().admin.transaction(async (execute) => {
+        await execute('create role supabase_admin nologin nosuperuser');
+        await execute(migration);
+      }),
+    ).rejects.toThrow('cannot switch to the receive role');
   });
 }
 
@@ -249,43 +272,6 @@ function refusesUnexpectedRole(getDb: () => RealtimeDatabase): void {
     ).rejects.toThrow('application or storage privileges');
   });
 }
-
-const unexpectedPrivileges = [
-  [
-    'another Realtime table SELECT',
-    'create table realtime.receiver_probe (payload text); grant select on realtime.receiver_probe to ops_astro_live_receiver',
-  ],
-  [
-    'PUBLIC Realtime table SELECT',
-    'create table realtime.receiver_probe (payload text); grant select on realtime.receiver_probe to public',
-  ],
-  [
-    'Realtime table maintenance',
-    'create table realtime.receiver_probe (payload text); grant maintain on realtime.receiver_probe to ops_astro_live_receiver',
-  ],
-  [
-    'message column INSERT',
-    'grant insert (payload) on realtime.messages to ops_astro_live_receiver',
-  ],
-  ['PUBLIC message column INSERT', 'grant insert (payload) on realtime.messages to public'],
-  [
-    'another routine EXECUTE',
-    'create function realtime.receiver_probe() returns int language sql as $f$ select 1 $f$; revoke all on function realtime.receiver_probe() from public; grant execute on function realtime.receiver_probe() to ops_astro_live_receiver',
-  ],
-  [
-    'PUBLIC routine EXECUTE',
-    'create function realtime.receiver_probe() returns int language sql as $f$ select 1 $f$; revoke all on function realtime.receiver_probe() from ops_astro_live_receiver',
-  ],
-  [
-    'routine ownership after its own EXECUTE is revoked',
-    'create function realtime.receiver_probe() returns int language sql as $f$ select 1 $f$; revoke all on function realtime.receiver_probe() from public; alter function realtime.receiver_probe() owner to ops_astro_live_receiver; revoke all on function realtime.receiver_probe() from ops_astro_live_receiver',
-  ],
-  ['unneeded schema USAGE', 'grant usage on schema ops to ops_astro_live_receiver'],
-  [
-    'a public routine without Realtime installed',
-    'drop schema realtime cascade; create function public.receiver_probe() returns int language sql as $f$ select 1 $f$',
-  ],
-] as const;
 
 function refusesUnexpectedPrivileges(getDb: () => RealtimeDatabase): void {
   it.each(unexpectedPrivileges)('refuses %s', async (_name, planted) => {

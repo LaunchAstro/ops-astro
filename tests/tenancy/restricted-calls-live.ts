@@ -253,6 +253,33 @@ export function describeLiveDefiners(): void {
       itReadsTheReceivePolicies(state);
       itCallsEachAsEveryCaller(state);
       describeLiveReceive(state.world);
+      refusesReceiverWrites(state);
     },
   );
+}
+
+function refusesReceiverWrites(state: LiveState): void {
+  it('cannot insert or publish even while PUBLIC retains EXECUTE on send', async () => {
+    const { db, alpha, ada } = state.world();
+    const before = await fingerprint(db.admin, 'realtime.messages');
+    const send = await runAs(
+      db,
+      'ops_astro_live_receiver',
+      ada,
+      `select realtime.send('{}', 'changed', '${topicOf(alpha.id, 'board')}', true)`,
+    );
+    // The provider catches failed inserts as warnings. A void result is not
+    // proof of publication: compare the durable message store as well.
+    expect(describeOutcome(send.outcome)).toBe('rows 1');
+    expect(await fingerprint(db.admin, 'realtime.messages')).toBe(before);
+    const insert = await runAs(
+      db,
+      'ops_astro_live_receiver',
+      ada,
+      `insert into realtime.messages(topic,extension,event,payload,private)
+       values ('${topicOf(alpha.id, 'board')}', 'broadcast', 'changed', '{}', true)`,
+    );
+    expect(describeOutcome(insert.outcome)).toBe('denied');
+    expect(await fingerprint(db.admin, 'realtime.messages')).toBe(before);
+  });
 }
