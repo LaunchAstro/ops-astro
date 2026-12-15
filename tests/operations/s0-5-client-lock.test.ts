@@ -12,6 +12,9 @@
 // change that lands first is judged by the writer's authority for the new
 // client. Run through the real API and the CLI client on a throwaway database.
 // The app and agent-credential legs are held in `s0-5-client-lock-held.test.ts`.
+// The person-only reference import writes on the client, never a task: its
+// fixture reaches both reference tables and proves task rows and history stay
+// unchanged and an empty task on that client can still change client.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { connectAsAdmin } from '../../packages/core-records/src/tenancy/database.ts';
@@ -182,7 +185,7 @@ describe.skipIf(serverUrl === undefined)('S0-5 the task client lock', () => {
     await harness?.close();
   });
 
-  it('S0-5 content marker and lock order: every task-content command leaves a history event and a new revision on its task, or a row naming it where the marker is held', async () => {
+  it('S0-5 content marker and lock order: task content leaves a history event and revision or a row naming its task; client-only imports leave tasks empty', async () => {
     expect(CONTENT.length).toBeGreaterThan(0);
     expect(await allMarkerFaults()).toStrictEqual([]);
   }, 300_000);
