@@ -20,9 +20,13 @@ export const layoutKey = (businessKey: string): string => `ops-astro.layout.${bu
 export const voiceDraftKey = (businessKey: string): string =>
   `ops-astro.voice-drafts.${businessKey}`;
 
+/** Reference notes typed in this tab and not yet saved, per client, for one business. */
+export const referenceDraftKey = (businessKey: string): string =>
+  `ops-astro.reference-drafts.${businessKey}`;
+
 /** What the tab keeps for one business: its confirmed settings, dock, layout and answer drafts. */
 export function forgetBusiness(storage: StorageLike | null, businessKey: string): void {
-  for (const key of [settingsCacheKey, dockKey, layoutKey, voiceDraftKey]) {
+  for (const key of [settingsCacheKey, dockKey, layoutKey, voiceDraftKey, referenceDraftKey]) {
     jsonSlot(storage, key(businessKey), isRecord).remove();
   }
 }

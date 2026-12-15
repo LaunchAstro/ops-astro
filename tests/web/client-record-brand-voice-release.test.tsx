@@ -41,9 +41,17 @@ async function drawn(version: string, answers: Record<string, unknown>): Promise
     unmapped: [],
   });
   const permission = AI_PERMISSION_READS['client.ai_permission'];
+  const values: Record<string, unknown> = {
+    'questionnaire.get': answer,
+    'client.ai_permission': permission,
+  };
   const client = {
     read: (name: string) =>
-      Promise.resolve({ ok: true, value: name === 'client.ai_permission' ? permission : answer }),
+      Promise.resolve(
+        name in values
+          ? { ok: true, value: values[name] }
+          : { unavailable: true, because: 'This fixture only serves the questionnaire.' },
+      ),
   };
   const page = await mount(
     <BrandVoiceSection
