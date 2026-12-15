@@ -10,6 +10,8 @@
 
 import type { ReadState } from '../../data/authorised-read.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
+import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import type { AccessReadResult } from '../../../../../packages/core-wire/src/index.ts';
 
@@ -24,6 +26,8 @@ const standing = (state: ReadState<AccessReadResult>): AccessReadResult | null =
 /** The access list's read, and its latest answer for a sender. */
 export function useAccessRead(client: OperationsClient, grantKey: string) {
   const read = useRead<AccessReadResult>({
+    live: { hub: hubOf(client), floor: false, topic: () => 'access' },
+    rollup: tabRollupFloor(),
     grantKey,
     run: () => client.read<AccessReadResult>('access.read', {}),
     deps: [client],

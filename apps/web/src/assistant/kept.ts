@@ -20,25 +20,12 @@
 // conversation reopened from the history list is read the same way. Reading
 // writes nothing.
 
-import { useEffect, useRef, useState } from 'react';
-import type { AssistantHistory, AssistantMessage, AssistantPast } from '@launchastro/ui';
-import type {
-  ConversationListResult,
-  ConversationReadResult,
-} from '../../../../packages/core-wire/src/index.ts';
-import { isRefusal, isUnavailable, type OperationsClient } from '../operations/client.ts';
+import { useEffect } from 'react';
+import type { OperationsClient } from '../operations/client.ts';
 import { isUuid, jsonSlot, tabStorage, type JsonSlot } from '../session/storage-slot.ts';
-import {
-  initial,
-  READ_LINE,
-  reopened,
-  select,
-  transcript,
-  type AssistantState,
-  type Reopened,
-} from './chats.ts';
-import { replyLine } from './proposals.ts';
+import { initial, reopened, select, type AssistantState } from './chats.ts';
 import { useStore, type Store } from './store.ts';
+import { useKeptTranscripts } from './kept-live.ts';
 
 interface Kept {
   readonly selected: string | null;
@@ -99,97 +86,17 @@ function keptOf(state: AssistantState): Kept {
 /** A kept tab's title until its read lands. */
 const READING = 'Reading…';
 
-const PURGED = 'This conversation’s messages have been cleared; its wrap-up is at its address.';
-
-/** `conversation.read`'s transcript as the drawer's lines, or a note once the body has purged. */
-function linesOf(read: ConversationReadResult): AssistantMessage[] {
-  if (read.messages === null) return [{ id: 'purged', role: 'note', body: PURGED, cites: [] }];
-  const onTask = read.conversation.scope !== null;
-  return read.messages.map((one) => ({
-    id: `${READ_LINE}${one.id}`,
-    cites: [],
-    ...(one.role === 'person'
-      ? { role: 'user', body: one.body }
-      : { role: 'ai', ...replyLine(one.body, onTask, one.targets, read.sitePages) }),
-  }));
-}
-
-/** One conversation read for a tab, or the server's reason it cannot be. */
-async function readOne(
-  client: OperationsClient,
-  conversationId: string,
-): Promise<Reopened | string> {
-  const answer = await client.read<ConversationReadResult>('conversation.read', {
-    conversationId,
-  });
-  if (isUnavailable(answer)) return answer.because;
-  if (isRefusal(answer)) return answer.fixes[0] ?? answer.code;
-  const { conversation } = answer.value;
-  return {
-    conversationId,
-    title: conversation.title,
-    messages: linesOf(answer.value),
-    taskId: conversation.scope?.id ?? null,
-  };
-}
-
 /** The drawer's store, and each kept tab's read: a question asked there waits for it. */
 export type KeptStore = Store & { readonly settled: (key: string) => Promise<void> };
 
 /** The drawer's store from the session's kept tabs, read again on open, every change kept. */
-export function useKeptStore(client: OperationsClient, grantKey: string | undefined): KeptStore {
+export function useKeptStore(client: OperationsClient, grantKey?: string): KeptStore {
   const store = useStore(() => keptState(grantKey));
-  const reads = useRef(new Map<string, Promise<void>>());
-  useEffect(() => {
-    for (const chat of store.now().chats) {
-      const id = chat.conversationId;
-      if (id === null || chat.messages.length > 0) continue;
-      const landed = (async () => {
-        const read = await readOne(client, id);
-        const failed = { id: `kept-failed-${id}`, role: 'failed' as const, body: '', cites: [] };
-        const into = typeof read === 'string' ? { messages: [{ ...failed, body: read }] } : read;
-        store.update((current) => transcript(current, chat.key, into));
-      })();
-      reads.current.set(chat.key, landed);
-    }
-    // Once, as the drawer opens: later tabs are read as they are reopened.
-    // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const settled = useKeptTranscripts(client, grantKey, store, KEPT_LIMIT);
   useEffect(() => {
     if (grantKey !== undefined) slotFor(grantKey).write(keptOf(store.state));
   }, [grantKey, store.state]);
-  return { ...store, settled: async (key) => await reads.current.get(key) };
+  return { ...store, settled };
 }
 
-/** The history list: read when shown; a row reopens its conversation as a tab. */
-export function useHistoryList(client: OperationsClient, store: Store): AssistantHistory {
-  const [past, setPast] = useState<readonly AssistantPast[] | null>(null);
-  const [said, setSaid] = useState<string | null>(null);
-  const generation = useRef(0);
-  const onShow = (): void => {
-    const request = ++generation.current;
-    setPast(null);
-    setSaid(null);
-    void (async () => {
-      const answer = await client.read<ConversationListResult>('conversation.list', {});
-      if (request !== generation.current) return;
-      if (isUnavailable(answer)) setSaid(answer.because);
-      else if (isRefusal(answer)) setSaid(answer.fixes[0] ?? answer.code);
-      else setPast(answer.value.conversations);
-    })();
-  };
-  const onOpen = (id: string): void => {
-    setSaid(null);
-    const open = store.now().chats.find((chat) => chat.conversationId === id);
-    if (open !== undefined) {
-      store.update((current) => select(current, open.key));
-      return;
-    }
-    void (async () => {
-      const read = await readOne(client, id);
-      if (typeof read === 'string') setSaid(read);
-      else store.update((current) => reopened(current, [read]));
-    })();
-  };
-  return { past, said, onShow, onOpen };
-}
+export { useHistoryList } from './history.ts';

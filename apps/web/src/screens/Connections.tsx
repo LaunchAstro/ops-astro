@@ -23,8 +23,8 @@
 //
 // The screen is keyed on the grant in `screen-registry.tsx`, so a change of
 // business or person starts its view state and repair attempts over, and
-// `useRead` drops an answer that belongs to an earlier grant. No topic reaches
-// the fleet, so it re-reads on the rollup floor (LIVE-SYNC.md): every 30 s
+// `useRead` drops an answer that belongs to an earlier grant. The fleet follows
+// connections changes and retains its rollup floor: every 30 s
 // while the tab is visible, at once when shown again or back online; `keep`
 // holds the drawn fleet and its view through each re-read. The fleet reads
 // the clock on each draw and redraws every 30 s on its own, as the signal
@@ -37,8 +37,9 @@ import type {
   ConnectionView,
 } from '../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../operations/client.ts';
-import type { RollupFloor } from '../data/rollup-floor.ts';
+import { tabRollupFloor, type RollupFloor } from '../data/rollup-floor.ts';
 import { useRead } from '../data/use-read.ts';
+import { hubOf } from '../data/live.ts';
 import { useCommand } from '../records/use-command.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { FleetTable } from './connections/fleet-table.tsx';
@@ -229,12 +230,13 @@ export function ConnectionsScreen(props: {
 }): ReactElement {
   const { client, grantKey } = props;
   const clock = props.now ?? Date.now;
-  const rollup = props.rollup === undefined ? {} : { rollup: props.rollup };
+  const rollup = { rollup: props.rollup ?? tabRollupFloor() };
   const { state, reload } = useRead<ConnectionFleetResult>({
     grantKey,
     run: () => client.read<ConnectionFleetResult>('connection.fleet', {}),
     isEmpty: (value) => value.connections.length === 0,
     ...rollup,
+    live: { hub: hubOf(client), floor: false, topic: () => 'connections' },
     deps: [],
   });
   const repair = useRepair(client, reload);

@@ -58,11 +58,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 function holderOf(
   state: ReadState<CapabilitiesResult>,
 ): { readonly personId: string; readonly makes: boolean } | null {
-  if (state.outcome !== 'ready') return null;
+  const held =
+    state.outcome === 'loading' ? state.previous : state.outcome === 'ready' ? state.value : null;
+  if (held === null) return null;
   const holds = (collection: string, action: string): boolean =>
-    state.value.grants.some((grant) => grant.collection === collection && grant.action === action);
+    held.grants.some((grant) => grant.collection === collection && grant.action === action);
   const makes = holds('credential', 'write');
-  return makes || holds('access', 'manage') ? { personId: state.value.personId, makes } : null;
+  return makes || holds('access', 'manage') ? { personId: held.personId, makes } : null;
 }
 
 type Issue = {

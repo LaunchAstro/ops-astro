@@ -28,19 +28,36 @@ export function secretDigestCutoff(value: string | undefined, now: number = Date
   return value;
 }
 
-/** Fail before reading fingerprints if an unreviewed mechanism can copy or change them. */
-async function requireStorage(execute: Execute): Promise<void> {
+async function storageTableSafe(execute: Execute): Promise<boolean> {
   const [table] = await execute<{ readonly safe: boolean }>(`select
     c.relkind = 'r' and not c.relhasrules and not c.relispartition and not c.relhassubclass
     and not exists (select 1 from pg_inherits i where i.inhrelid = c.oid or i.inhparent = c.oid)
     and c.relowner = (select oid from pg_roles where rolname = current_user)
     and c.relrowsecurity and c.relforcerowsecurity as safe
     from pg_class c where c.oid = 'public.operations'::regclass`);
-  const [triggers] = await execute<{ readonly safe: boolean }>(`select count(*) = 1 and bool_and(
-    tgname = 'operations_append_only' and tgenabled = 'O' and tgtype = 27
-    and tgfoid = 'public.refuse_append_only()'::regprocedure
-    and tgqual is null and tgnargs = 0) as safe
-    from pg_trigger where tgrelid = 'public.operations'::regclass and not tgisinternal`);
+  return table?.safe === true;
+}
+
+/** Fail before reading fingerprints if an unreviewed mechanism can copy or change them. */
+async function requireStorage(execute: Execute, paused = false): Promise<boolean> {
+  const tableSafe = await storageTableSafe(execute);
+  const [triggers] = await execute<{ readonly safe: boolean; readonly publisher: boolean }>(
+    `select
+    count(*) in (1, 2) and count(*) filter (where tgname = 'operations_append_only') = 1
+    and bool_and(
+      (tgname = 'operations_append_only' and tgenabled = 'O' and tgtype = 27
+        and tgfoid = 'public.refuse_append_only()'::regprocedure
+        and tgqual is null and tgnargs = 0)
+      or (tgname = 'operations_live_screen' and tgenabled = $1 and tgtype = 29
+        and tgfoid = to_regprocedure('public.live_screen_changed()')
+        and tgqual is null and tgnargs = 1
+        and encode(tgargs, 'hex') = '636f7272656374696f6e2d6f7065726174696f6e00'
+        and tgconstraint = 0 and tgparentid = 0
+        and not tgdeferrable and not tginitdeferred and tgattr = ''::int2vector)) as safe,
+    count(*) filter (where tgname = 'operations_live_screen') = 1 as publisher
+    from pg_trigger where tgrelid = 'public.operations'::regclass and not tgisinternal`,
+    [paused ? 'D' : 'O'],
+  );
   const [copies] = await execute<{ readonly unsafe: boolean }>(`select
     exists (select 1 from pg_publication_tables where schemaname = 'public' and tablename = 'operations')
     or exists (
@@ -63,9 +80,10 @@ async function requireStorage(execute: Execute): Promise<void> {
           and p.proowner = e.evtowner
       )
     ) as unsafe`);
-  if (table?.safe !== true || triggers?.safe !== true || copies?.unsafe !== false) {
+  if (!tableSafe || triggers?.safe !== true || copies?.unsafe !== false) {
     throw new Error('SECRET_DIGEST_STORAGE_UNEXPECTED');
   }
+  return triggers.publisher;
 }
 
 const ELIGIBLE = `command = 'secret.set' and created_at <= $1::timestamptz
@@ -128,14 +146,24 @@ export async function migrateSecretDigests(
         await execute('set local log_parameter_max_length_on_error = 0');
         await execute("set local lock_timeout = '5s'");
         await execute('lock table public.operations in access exclusive mode');
-        await requireStorage(execute);
+        const publisher = await requireStorage(execute);
+        // The reviewed publisher is paused before fingerprints are read or rewritten.
+        // Transactional DDL restores it on rollback; every other trigger stays refused.
+        if (publisher) {
+          await execute('alter table public.operations disable trigger operations_live_screen');
+          await requireStorage(execute, true);
+        }
         await execute('alter table public.operations no force row level security');
         await execute('set local row_security = off');
         await execute('alter table public.operations disable trigger operations_append_only');
         const receipt = await rewrite(execute, cutoff, keys);
         await execute('alter table public.operations enable trigger operations_append_only');
         await execute('alter table public.operations force row level security');
-        await requireStorage(execute);
+        await requireStorage(execute, publisher);
+        if (publisher) {
+          await execute('alter table public.operations enable trigger operations_live_screen');
+          await requireStorage(execute);
+        }
         return receipt;
       },
       { oneCommandEach: true },

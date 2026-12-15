@@ -22,7 +22,13 @@ const pause = async () => {
   });
 };
 function client(businessKey: string, fetch: typeof globalThis.fetch) {
-  return new OperationsClient({ origin: '', businessKey, signedIn: true, fetch });
+  return new OperationsClient({
+    origin: '',
+    businessKey,
+    signedIn: true,
+    fetch: (input, init) =>
+      String(input).includes('/live?') ? new Promise<Response>(() => {}) : fetch(input, init),
+  });
 }
 
 // Sol OW-096.2 criterion 5, retitled by what it proves; its body is Sol's.

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
 // Connections & signal, the per-client region (MP-14-10a): the client scope
 // bar, 010 Graduation with its standing approvals, and the per-client halves
 // of 011 Channels and 012 Exceptions, made-up rows under the mock label until
 // MP-14-10b builds their reads (`client-mock.tsx`).
-//
 // One read, `connection.graduation`, brings every client the caller may see,
 // so the one select drives all three sections as view state and asks the
 // server nothing (CS-14.16). It is read as the signal sections are: through
@@ -30,8 +28,9 @@ import type {
   MandateView,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import type { RollupFloor } from '../../data/rollup-floor.ts';
+import { tabRollupFloor, type RollupFloor } from '../../data/rollup-floor.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
 import type { StepUpAsk } from '../../records/use-money-command.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { StepUpPrompt } from '../../views/step-up-prompt.tsx';
@@ -262,7 +261,8 @@ export function GraduationRegion(props: {
     grantKey: props.grantKey,
     run: () => client.read<ConnectionGraduationResult>('connection.graduation', {}),
     isEmpty: (value) => value.clients.length === 0,
-    ...(props.rollup === undefined ? {} : { rollup: props.rollup }),
+    rollup: props.rollup ?? tabRollupFloor(),
+    live: { hub: hubOf(client), floor: false, topic: () => 'connections' },
     deps: [],
   });
   const { command, send, drop } = useSend(client, reload);

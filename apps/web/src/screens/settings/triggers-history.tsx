@@ -6,13 +6,19 @@
 // The server sends codes; this page words them. Built from the shared kit's
 // table, chips and buttons. A refusal is shown as it came.
 
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { useLiveRefresh } from '../../data/live-refresh.ts';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Chip, Table, type MarkTone } from '@launchastro/ui';
 import type {
   AutomationHistoryEntry,
   AutomationHistoryResult,
 } from '../../../../../packages/core-wire/src/index.ts';
-import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
+import {
+  isRefusal,
+  isUnavailable,
+  type OperationsClient,
+  type CallResult,
+} from '../../operations/client.ts';
 
 /** Each occurrence outcome in words, and the tone of its chip. */
 const OUTCOMES: Readonly<Record<string, readonly [string, MarkTone]>> = {
@@ -103,49 +109,87 @@ type Shown =
     }
   | { readonly state: 'refused'; readonly because: string };
 
+interface HistoryOwner {
+  pages: number;
+  reading: boolean;
+  again: boolean;
+}
+interface HeldHistory {
+  readonly owner: HistoryOwner;
+  readonly shown: Shown;
+}
+
+async function readHistory(
+  client: OperationsClient,
+  activationId: string,
+  owner: HistoryOwner,
+  current: { current: HistoryOwner },
+  land: (held: HeldHistory) => void,
+): Promise<void> {
+  if (owner.reading) {
+    owner.again = true;
+    return;
+  }
+  owner.reading = true;
+  try {
+    do {
+      owner.again = false;
+      const entries: AutomationHistoryEntry[] = [];
+      let cursor: string | null = null;
+      for (let page = 0; page < owner.pages; page += 1) {
+        const body: { activationId: string; cursor?: string } =
+          cursor === null ? { activationId } : { activationId, cursor };
+        // Each page's cursor belongs to the preceding answer of this refresh.
+        const answer: CallResult<AutomationHistoryResult> =
+          // eslint-disable-next-line no-await-in-loop -- successive pages need the preceding cursor
+          await client.read<AutomationHistoryResult>('automation.history', body);
+        if (current.current !== owner) return;
+        if (isUnavailable(answer) || isRefusal(answer)) {
+          const because = isUnavailable(answer) ? answer.because : (answer.fixes[0] ?? answer.code);
+          land({ owner, shown: { state: 'refused', because } });
+          return;
+        }
+        entries.push(...answer.value.entries);
+        cursor = answer.value.next;
+        if (cursor === null) break;
+      }
+      land({ owner, shown: { state: 'shown', entries, next: cursor } });
+    } while (owner.again && current.current === owner);
+  } finally {
+    owner.reading = false;
+  }
+}
+
 /** The history's pages so far; `older` reads the next with the cursor the last gave. */
 function useHistory(
   client: OperationsClient,
   activationId: string,
 ): { readonly shown: Shown; readonly older: () => void } {
-  const [shown, setShown] = useState<Shown>({ state: 'loading' });
-  const live = useRef(true);
-  // One page read at a time: a second press while one is out sends nothing.
-  const reading = useRef(false);
+  const [held, setHeld] = useState<HeldHistory | null>(null);
+  const owner = useMemo(() => ({ pages: 1, reading: false, again: false }), [client, activationId]);
+  const current = useRef(owner);
+  current.current = owner;
+  const shown: Shown = held?.owner === owner ? held.shown : { state: 'loading' };
   const read = useCallback(
-    async (before: Shown): Promise<void> => {
-      if (reading.current) return;
-      reading.current = true;
-      const cursor = before.state === 'shown' ? before.next : null;
-      const body = cursor === null ? { activationId } : { activationId, cursor };
-      const answer = await client.read<AutomationHistoryResult>('automation.history', body);
-      reading.current = false;
-      if (!live.current) return;
-      if (isUnavailable(answer)) setShown({ state: 'refused', because: answer.because });
-      else if (isRefusal(answer)) {
-        setShown({ state: 'refused', because: answer.fixes[0] ?? answer.code });
-      } else {
-        const earlier = before.state === 'shown' ? before.entries : [];
-        setShown({
-          state: 'shown',
-          entries: [...earlier, ...answer.value.entries],
-          next: answer.value.next,
-        });
-      }
-    },
-    [client, activationId],
+    () => readHistory(client, activationId, owner, current, setHeld),
+    [client, activationId, owner],
   );
   useEffect(() => {
-    live.current = true;
-    void read({ state: 'loading' });
+    current.current = owner;
+    void read();
     return () => {
-      live.current = false;
+      if (current.current === owner) current.current = { pages: 0, reading: false, again: false };
     };
-  }, [read]);
+  }, [read, owner]);
+  useLiveRefresh(client, activationId, 'automation', () => {
+    void read();
+  });
   return {
     shown,
     older: () => {
-      void read(shown);
+      if (shown.state !== 'shown' || shown.next === null || owner.reading) return;
+      owner.pages += 1;
+      void read();
     },
   };
 }

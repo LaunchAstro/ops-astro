@@ -113,6 +113,11 @@ export function server(
   const fetch = (async (url: string | URL, init?: RequestInit) => {
     const at = String(url);
     sent.push(`${at} ${String(init?.body ?? '')}`);
+    if (at === '/api/b/alpha/live?topic=automation') {
+      return new Response(new ReadableStream(), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    }
     if (at.endsWith('/automation/registry')) {
       return options.refuse === 'registry'
         ? json({ refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: ['ask'] }, 403)

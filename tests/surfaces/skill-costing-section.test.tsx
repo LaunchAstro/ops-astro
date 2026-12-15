@@ -99,6 +99,11 @@ async function open(
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
     sent.push(`${at} ${String(init?.body ?? '')}`);
+    if (at === '/api/b/alpha/live?topic=connections&topic=finance') {
+      return Promise.resolve(
+        new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } }),
+      );
+    }
     if (at.endsWith('/finance/skill_costs')) {
       return Promise.resolve(
         costs === 'refused'
@@ -155,7 +160,11 @@ describe('Connections & signal: skill costing', () => {
       expect(link?.getAttribute('title')).toBe(REASON);
     }
     // Doors and view state only: the page reads and sends nothing else.
-    expect(sent.every((call) => /\/(connection|finance)\//u.test(call))).toBe(true);
+    const live = '/api/b/alpha/live?topic=connections&topic=finance ';
+    expect(sent.filter((call) => call === live)).toHaveLength(1);
+    expect(sent.every((call) => /\/(connection|finance)\//u.test(call) || call === live)).toBe(
+      true,
+    );
   });
 
   it('the section is absent when nothing has run', async () => {

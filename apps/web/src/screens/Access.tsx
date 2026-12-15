@@ -49,13 +49,10 @@
 // loading, so the section goes and its secret and what it made go with it.
 
 import { useEffect, useState, type ReactElement } from 'react';
-import { useRead } from '../data/use-read.ts';
+import { useCapabilities } from '../data/use-capabilities.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
-import type {
-  AccessReadResult,
-  CapabilitiesResult,
-} from '../../../../packages/core-wire/src/index.ts';
+import type { AccessReadResult } from '../../../../packages/core-wire/src/index.ts';
 import { giveWith } from './access/grant-review.tsx';
 import { useAccessRead } from './access/latest-read.ts';
 import { GrantScreen } from './access/grant.tsx';
@@ -216,11 +213,7 @@ export function AccessScreen(props: AccessScreenProps): ReactElement {
   const { state, reload, latest } = useAccessRead(client, grantKey);
   // Held by the screen, so a lost answer keeps its operation id through a failed read.
   const send = useHeldSend(client);
-  const capabilities = useRead<CapabilitiesResult>({
-    grantKey,
-    run: () => client.read<CapabilitiesResult>('session.capabilities', {}),
-    deps: [client],
-  });
+  const capabilities = useCapabilities(client, grantKey);
   const lists = useAct(reload);
   const invites = useAct(reload);
   const [showing, setShowing] = useShowing(client.businessKey);

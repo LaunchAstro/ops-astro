@@ -46,11 +46,13 @@ import { useEffect, useRef, useState } from 'react';
 import type { CommandOutcome, MutationOptions, OperationsClient } from '../../operations/client.ts';
 import { LEFT_BEHIND, ownerOf, useDesk, type Tag } from '../../data/owned.ts';
 import type { StorageLike } from '../../session/token.ts';
+import { useCapabilities } from '../../data/use-capabilities.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
+import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import type { Settlement } from '../../records/use-command.ts';
 import { useMoneyCommand } from '../../records/use-money-command.ts';
 import type {
-  CapabilitiesResult,
   SettingsReadResult,
   SettingView,
 } from '../../../../../packages/core-wire/src/index.ts';
@@ -60,7 +62,6 @@ import {
   COMMAND,
   GRANT,
   KEY,
-  SESSION_CAPABILITIES,
   SETTINGS_READ,
   holds,
   plainly,
@@ -80,6 +81,8 @@ export function useSettings(
   const businessKey = client.businessKey;
 
   const settings = useRead<SettingsReadResult>({
+    live: { hub: hubOf(client), floor: false, topic: () => 'settings' },
+    rollup: tabRollupFloor(),
     grantKey,
     run: () => client.read<SettingsReadResult>(SETTINGS_READ, {}),
     // An authorised read that carries no rows is empty, not ready and not a
@@ -87,11 +90,7 @@ export function useSettings(
     isEmpty: (value) => value.settings.length === 0,
     deps: [],
   });
-  const capabilities = useRead<CapabilitiesResult>({
-    grantKey,
-    run: () => client.read<CapabilitiesResult>(SESSION_CAPABILITIES, {}),
-    deps: [],
-  });
+  const capabilities = useCapabilities(client, grantKey);
 
   // Keyed by the grant: a new session in a still-mounted screen reads afresh
   // rather than keeping what the previous session had confirmed. The refusal's

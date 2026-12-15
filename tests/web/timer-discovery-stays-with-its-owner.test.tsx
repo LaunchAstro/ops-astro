@@ -38,7 +38,7 @@ it('StrictMode checks an empty timer once and a signed-out frame asks nothing', 
   await settle();
   expect(sent.filter((path) => path.endsWith('/time/running'))).toHaveLength(1);
   await view.render(<StrictMode>{frame(transport, 'owner')}</StrictMode>);
-  expect(sent).toHaveLength(1);
+  expect(sent).toEqual(['/api/b/alpha/time/running', '/api/b/alpha/live?topic=account']);
 });
 
 it('StrictMode mounting an active frame makes one discovery request', async () => {

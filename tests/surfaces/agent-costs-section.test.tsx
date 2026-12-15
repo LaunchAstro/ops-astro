@@ -99,6 +99,11 @@ async function open(
   const fetch = ((url: string | URL, init?: RequestInit) => {
     const at = String(url);
     sent.push(`${at} ${String(init?.body ?? '')}`);
+    if (at === '/api/b/alpha/live?topic=finance') {
+      return Promise.resolve(
+        new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } }),
+      );
+    }
     if (at.endsWith('/finance/agent_costs')) {
       return Promise.resolve(
         costs === 'refused'
@@ -140,8 +145,9 @@ const logRow = (page: Mounted, runId: string): Element | null =>
 describe('Executive: what our agents cost us', () => {
   it('spend per agent and per client shows for the period', async () => {
     const { page, sent } = await open(COSTS);
-    // One read, for the last thirty days to now.
-    expect(sent).toHaveLength(1);
+    // One period read and its live finance subscription.
+    expect(sent).toHaveLength(2);
+    expect(sent[1]).toBe('/api/b/alpha/live?topic=finance ');
     expect(sent[0]).toContain('/finance/agent_costs');
     expect(sent[0]).toContain('"from":"2026-08-31T12:00:00.000Z"');
     expect(sent[0]).toContain('"to":"2026-09-30T12:00:00.000Z"');

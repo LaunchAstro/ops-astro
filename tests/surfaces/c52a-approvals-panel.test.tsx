@@ -38,6 +38,9 @@ describe('C52-A standing approvals on the Workflow triggers panel', () => {
     const page = await mount(<TriggersPanel client={client} />);
     await tick();
     expect(page.find(`${ROW}`)?.getAttribute('data-enabled')).toBe('true');
+    expect(stub.sent.filter((call) => call === '/api/b/alpha/live?topic=automation ')).toHaveLength(
+      1,
+    );
     await page.click(`${ROW} [data-control="turn-off"]`);
     await tick();
     expect(bodiesOf(stub, '/activation/turn_off')).toMatchObject([
