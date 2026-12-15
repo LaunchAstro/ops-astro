@@ -4,8 +4,6 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { nonPrivateRealtimeSends } from '../support/private-realtime-sends.ts';
 import { reviewed, storeReadsReviewed } from '../support/realtime-store-reads.ts';
-import { reviewedSignatureReferences } from '../support/realtime-signature-references.ts';
-import { receiverSignatureCases } from './receiver-signature-cases.ts';
 
 const migrations = new URL('../../migrations/', import.meta.url);
 const call = (argument: string) => `realtime.send('{}', 'event', 'topic'${argument})`;
@@ -17,15 +15,12 @@ describe('private Realtime sends', () => {
       .filter((name) => name.endsWith('.sql'))
       .flatMap((name) => {
         const sql = readFileSync(new URL(name, migrations), 'utf8');
-        const expressions = nonPrivateRealtimeSends(sql, reviewed(name, sql));
-        return (reviewedSignatureReferences(name, sql, expressions) ? [] : expressions).map(
+        return nonPrivateRealtimeSends(sql, reviewed(name, sql)).map(
           (expression) => `${name}: ${expression}`,
         );
       });
     expect(failures).toStrictEqual([]);
   });
-
-  receiverSignatureCases(migrations);
 
   it('lifts only the setting-store refusal for a reviewed file', () => {
     const read = 'select setconfig from pg_db_role_setting;';
