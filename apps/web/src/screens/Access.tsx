@@ -55,16 +55,16 @@ import { RecordState } from '../views/record-state.tsx';
 import type {
   AccessReadResult,
   CapabilitiesResult,
-  PersonView,
 } from '../../../../packages/core-wire/src/index.ts';
-import { GiveAccess, GiveStaffAccess, giveStaffWith } from './access/acts.tsx';
+import { giveWith } from './access/grant-review.tsx';
+import { useAccessRead } from './access/latest-read.ts';
+import { GrantScreen } from './access/grant.tsx';
 import { AgentCredential } from './access/credential.tsx';
 import { InviteSection } from './access/invite-section.tsx';
 import { holdsAccess } from './access/invite.tsx';
 import { ClientPrivacy } from './access/privacy.tsx';
 import { Members, type Open } from './access/members.tsx';
 import { AgentPage, PersonPage } from './access/person.tsx';
-import { keyWords } from './access/words.ts';
 import { usePending } from './access/pending.tsx';
 import { useAct, useHeldSend, type Act, type Send } from './access/use-act.tsx';
 
@@ -73,19 +73,10 @@ export interface AccessScreenProps {
   readonly grantKey: string;
 }
 
-const giveWith =
-  (send: Send, act: Act) =>
-  (holder: PersonView, key: string, clientId: string | null): void => {
-    const [collection, action] = key.split(':');
-    const body = { holderId: holder.personId, collection, action, clientId };
-    const words = keyWords(collection ?? '', action ?? '');
-    void act(() => send('access.grant', body), `Gave ${holder.name} ${words}.`);
-  };
-
 /** Which view the lists show: the members list, or one person's or agent's page, in one business. */
 interface Showing {
   readonly business: string;
-  readonly kind: 'members' | 'person' | 'agent';
+  readonly kind: 'members' | 'person' | 'agent' | 'grant';
   readonly id: string;
 }
 
@@ -94,7 +85,10 @@ function openPage(props: {
   readonly showing: Showing;
   readonly result: AccessReadResult;
   readonly onBack: () => void;
+  readonly onOpen: Open;
   readonly pending: ReturnType<typeof usePending>;
+  readonly give: ReturnType<typeof giveWith>;
+  readonly busy: boolean;
 }): ReactElement | null {
   const { showing, result, pending } = props;
   if (showing.kind === 'agent') {
@@ -109,6 +103,17 @@ function openPage(props: {
     );
   }
   const member = result.team.find((each) => each.personId === showing.id);
+  // access.grant needs an active membership, so only a team member has a grant page.
+  if (showing.kind === 'grant')
+    return member === undefined ? null : (
+      <GrantScreen
+        person={member}
+        result={result}
+        busy={props.busy}
+        onSend={(plan, steps) => props.give(member, plan, steps)}
+        onClose={() => props.onOpen({ kind: 'person', id: member.personId })}
+      />
+    );
   const person = member ?? result.clients.find((each) => each.personId === showing.id);
   return showing.kind !== 'person' || person === undefined ? null : (
     <PersonPage
@@ -118,6 +123,7 @@ function openPage(props: {
       onBack={props.onBack}
       onRevokeGrant={pending.onRevokeGrant}
       onEnd={pending.onEnd}
+      onGive={(each) => props.onOpen({ kind: 'grant', id: each.personId })}
     />
   );
 }
@@ -130,16 +136,27 @@ function AccessLists(props: {
   readonly outcome: ReactElement | null;
   readonly showing: Showing;
   readonly onShow: (showing: Showing) => void;
+  readonly latest: () => AccessReadResult | null;
+  readonly send: Send;
 }): ReactElement {
-  const { client, result, act, showing, onShow } = props;
-  const send = useHeldSend(client);
+  const { client, result, act, showing, onShow, latest, send } = props;
   const pending = usePending(send, act);
   const business = client.businessKey;
   const onOpen: Open = (to) => onShow({ business, ...to });
   const onBack = (): void => onShow({ business, kind: 'members', id: '' });
   // A page from another business, or of someone a reread no longer lists, is the members list.
   const page =
-    showing.business === business ? openPage({ showing, result, onBack, pending }) : null;
+    showing.business === business
+      ? openPage({
+          showing,
+          result,
+          onBack,
+          onOpen,
+          pending,
+          give: giveWith(send, act, latest),
+          busy: props.busy,
+        })
+      : null;
   const gone = page === null && showing.kind !== 'members';
   useEffect(() => {
     if (gone) onShow({ business, kind: 'members', id: '' });
@@ -173,10 +190,6 @@ function MembersForms(props: {
   return (
     <>
       <section className="sec">
-        <GiveStaffAccess result={result} busy={props.busy} onGive={giveStaffWith(send, act)} />
-        <GiveAccess result={result} busy={props.busy} onGive={giveWith(send, act)} />
-      </section>
-      <section className="sec">
         <ClientPrivacy
           result={result}
           busy={props.busy}
@@ -200,11 +213,9 @@ function useShowing(business: string) {
 
 export function AccessScreen(props: AccessScreenProps): ReactElement {
   const { client, grantKey } = props;
-  const { state, reload } = useRead<AccessReadResult>({
-    grantKey,
-    run: () => client.read<AccessReadResult>('access.read', {}),
-    deps: [client],
-  });
+  const { state, reload, latest } = useAccessRead(client, grantKey);
+  // Held by the screen, so a lost answer keeps its operation id through a failed read.
+  const send = useHeldSend(client);
   const capabilities = useRead<CapabilitiesResult>({
     grantKey,
     run: () => client.read<CapabilitiesResult>('session.capabilities', {}),
@@ -232,6 +243,8 @@ export function AccessScreen(props: AccessScreenProps): ReactElement {
               outcome={lists.outcome}
               showing={showing}
               onShow={setShowing}
+              latest={latest}
+              send={send}
             />
           </div>
         )}

@@ -4,8 +4,8 @@
 // An archived client on Settings ▸ Access (#2209). `access.read` keeps every
 // client of the business in `clientRecords`, an archived one marked
 // `archived: true`, so a grant or privacy row over it still names it. The
-// screen offers it in neither picker: not in "Over" when giving access, and
-// not in the client privacy form, since nothing new is meant for it.
+// screen offers it in neither picker: not among the clients a grant may be
+// over, and not in the client privacy form, since nothing new is meant for it.
 
 import { afterEach, describe, expect, it } from 'vitest';
 import {
@@ -20,6 +20,7 @@ import {
   server,
   unmountAll,
 } from './access-screen-world.tsx';
+import { openGrant, pickClient } from './access-grant-world.tsx';
 import type { Mounted } from './mount.tsx';
 
 afterEach(unmountAll);
@@ -43,11 +44,12 @@ async function offered(view: Mounted, field: string): Promise<readonly string[]>
 }
 
 describe('an archived client on Settings ▸ Access', () => {
-  it('is not offered under "Over" when giving access, while a live client is', async () => {
+  it('is not offered among the clients when giving access, while a live client is', async () => {
     const view = await open(server([json(withBoltArchived())]).fetch);
-    const over = await offered(view, 'scope');
-    expect(over).toContain(ACME.name);
-    expect(over).not.toContain(BOLT.name);
+    await openGrant(view, MIA.personId);
+    await pickClient(view, ACME.clientId);
+    expect(view.find(`[data-client-pick="${ACME.clientId}"]`)).not.toBeNull();
+    expect(view.find(`[data-client-pick="${BOLT.clientId}"]`)).toBeNull();
   });
 
   it('is not offered in the client privacy form', async () => {

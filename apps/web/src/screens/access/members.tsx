@@ -59,7 +59,10 @@ const COLUMNS = [
 ];
 
 /** Where the members list sends a click: a person's page or an agent's. */
-export type Open = (to: { readonly kind: 'person' | 'agent'; readonly id: string }) => void;
+export type Open = (to: {
+  readonly kind: 'person' | 'agent' | 'grant';
+  readonly id: string;
+}) => void;
 
 function personRow(person: Person, type: string, clients: readonly ClientView[], open: Open) {
   const held = heldBy(person);

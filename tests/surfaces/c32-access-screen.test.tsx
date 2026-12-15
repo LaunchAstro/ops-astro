@@ -24,11 +24,11 @@ import {
   MIA,
   MIA_ON_ACME,
   access,
-  choose,
   heldAnswer,
   json,
   open,
   openAgent,
+  openPerson,
   pageOf,
   pageText,
   pressRevokeDelegation,
@@ -37,6 +37,7 @@ import {
   server,
   unmountAll,
 } from './access-screen-world.tsx';
+import { openGrant, pickClient, reviewAndGive, tickLevel } from './access-grant-world.tsx';
 
 afterEach(unmountAll);
 
@@ -62,15 +63,13 @@ describe('C32 Settings ▸ Access', () => {
     expect(api.calls.map((call) => call.url)).toEqual(['/api/b/alpha/access/read']);
   });
 
-  it('C32 owner check: give a teammate one client, and their preview shows that client only', async () => {
+  it('C32 owner check: give a teammate one client, and their page shows that client only', async () => {
     const api = server([json(access([ADA, MIA])), json(access([ADA, MIA_ON_ACME]))]);
     const view = await open(api.fetch);
-    await choose(view, 'holder', MIA.name);
-    await choose(view, 'key', 'Tasks: Read');
-    await choose(view, 'scope', ACME.name);
-    await view.click('[data-access="give"] button[type="submit"]');
-    await settle();
-    await settle();
+    await openGrant(view, MIA.personId);
+    await pickClient(view, ACME.clientId);
+    await tickLevel(view, 'tasks', 'task:read');
+    await reviewAndGive(view);
     expect(api.commands()).toEqual([
       {
         url: '/api/b/alpha/access/grant',
@@ -82,9 +81,9 @@ describe('C32 Settings ▸ Access', () => {
         }) as unknown,
       },
     ]);
-    // The preview is the server's, reread after the grant.
-    expect(rowOf(view, MIA.personId)).toContain(ACME.name);
-    const page = await pageOf(view, MIA.personId);
+    // What she may do is the server's, reread after the grant.
+    await view.click('[data-access="grant"] [data-act="cancel"] button');
+    const page = pageText(view);
     expect(page).toContain(ACME.name);
     expect(page).not.toContain(BOLT.name);
     expect(page).not.toContain('Whole business');
@@ -92,17 +91,16 @@ describe('C32 Settings ▸ Access', () => {
 });
 
 describe('C32 give access holders on Settings ▸ Access', () => {
-  it('C32 give access: a client holds no membership to grant on, so is never a holder choice', async () => {
+  it('C32 give access: a client holds no membership to grant on, so has no grant screen', async () => {
     // access.grant refuses anyone without an active membership (NOT_FOUND), and
-    // a client stands on shares only, so choosing one could only ever be refused.
-    const api = server([json(access([ADA, MIA]))]);
-    const view = await open(api.fetch);
-    await view.click('[data-field="holder"] button.sel__btn');
-    const holders = view
-      .all('[data-field="holder"] [role="option"]')
-      .map((each) => each.textContent);
-    expect(holders).toContain(MIA.name);
-    expect(holders).not.toContain(CLEO.name);
+    // a client stands on shares only, so a grant to one could only ever be refused.
+    const view = await open(server([json(access([ADA, MIA]))]).fetch);
+    await openPerson(view, CLEO.personId);
+    expect(view.find('[data-access="person"]')).not.toBeNull();
+    expect(view.find('[data-access="person"] [data-act="give"]')).toBeNull();
+    await view.click('[data-act="members"] button');
+    await openPerson(view, MIA.personId);
+    expect(view.find('[data-access="person"] [data-act="give"]')).not.toBeNull();
   });
 });
 
@@ -127,10 +125,9 @@ describe('C32 grants and revocations on Settings ▸ Access', () => {
   it('C32 whole business: a grant with no client sends a null client', async () => {
     const api = server([json(access([ADA, MIA]))]);
     const view = await open(api.fetch);
-    await choose(view, 'holder', MIA.name);
-    await choose(view, 'key', 'Tasks: Comment');
-    await view.click('[data-access="give"] button[type="submit"]');
-    await settle();
+    await openGrant(view, MIA.personId);
+    await tickLevel(view, 'tasks', 'task:comment');
+    await reviewAndGive(view);
     expect(api.commands()[0]?.body).toEqual(
       expect.objectContaining({
         holderId: MIA.personId,
@@ -141,27 +138,26 @@ describe('C32 grants and revocations on Settings ▸ Access', () => {
     );
   });
 
-  it('C32 refusal shown: a refused grant keeps the server code, and the preview is not changed', async () => {
+  it('C32 refusal shown: a refused grant keeps the server code, and what she may do is not changed', async () => {
     // A second read would answer Mia on Acme, so a reread after the refusal
-    // would show in her preview as well as in the calls.
+    // would show on her page as well as in the calls.
     const api = server([json(access([ADA, MIA])), json(access([ADA, MIA_ON_ACME]))], () =>
       refusal('SCOPE_NOT_GRANTED', 403),
     );
     const view = await open(api.fetch);
-    await choose(view, 'holder', MIA.name);
-    await choose(view, 'key', 'Tasks: Read');
-    await choose(view, 'scope', ACME.name);
-    await view.click('[data-access="give"] button[type="submit"]');
-    await settle();
-    await settle();
+    await openGrant(view, MIA.personId);
+    await pickClient(view, ACME.clientId);
+    await tickLevel(view, 'tasks', 'task:read');
+    await reviewAndGive(view);
     expect(view.find('[data-access-outcome]')?.textContent).toContain('SCOPE_NOT_GRANTED');
     // The one read the screen opened on, the refused grant, and no read after it.
     expect(api.calls.map((call) => call.url)).toEqual([
       '/api/b/alpha/access/read',
       '/api/b/alpha/access/grant',
     ]);
-    expect(rowOf(view, MIA.personId)).toContain('No access');
-    expect(await pageOf(view, MIA.personId)).not.toContain(ACME.name);
+    await view.click('[data-access="grant"] [data-act="cancel"] button');
+    expect(pageText(view)).toContain('Nothing yet');
+    expect(pageText(view)).not.toContain(ACME.name);
   });
 });
 

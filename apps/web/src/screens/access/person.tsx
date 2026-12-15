@@ -202,6 +202,30 @@ const Back = (props: { readonly onBack: () => void }): ReactElement => (
   </span>
 );
 
+/** End access, for a team member: their login, every session and every grant, in one act. */
+function EndAccess(props: {
+  readonly person: Person;
+  readonly onEnd: (person: Person) => void;
+}): ReactElement {
+  const { person } = props;
+  return (
+    <Card title="End access" sub="Ends their login, every session and every grant, in one act.">
+      <span data-end={person.personId}>
+        <Button onClick={() => props.onEnd(person)}>End access</Button>
+      </span>
+    </Card>
+  );
+}
+
+/** Give access, for a team member only: access.grant needs an active membership, which a client never holds. */
+const GiveButton = (props: { readonly onGive: () => void }): ReactElement => (
+  <span data-act="give">
+    <Button variant="primary" onClick={props.onGive}>
+      Give access
+    </Button>
+  </span>
+);
+
 export function PersonPage(props: {
   readonly person: Person;
   readonly team: boolean;
@@ -209,13 +233,18 @@ export function PersonPage(props: {
   readonly onBack: () => void;
   readonly onRevokeGrant: (person: Person, grant: AccessGrant) => void;
   readonly onEnd: (person: Person) => void;
+  readonly onGive: (person: Person) => void;
 }): ReactElement {
   const { person, result } = props;
   const clients = result.clientRecords;
   return (
     <div className="stack" data-access="person" data-person-page={person.personId}>
       <Back onBack={props.onBack} />
-      <Card title={person.name} sub={props.team ? 'Team member' : 'Client login'}>
+      <Card
+        title={person.name}
+        sub={props.team ? 'Team member' : 'Client login'}
+        actions={props.team ? <GiveButton onGive={() => props.onGive(person)} /> : null}
+      >
         <Policies
           person={person}
           clients={clients}
@@ -233,13 +262,7 @@ export function PersonPage(props: {
         />
       </Card>
       {/* access.end needs an active membership, which a client never holds. */}
-      {props.team ? (
-        <Card title="End access" sub="Ends their login, every session and every grant, in one act.">
-          <span data-end={person.personId}>
-            <Button onClick={() => props.onEnd(person)}>End access</Button>
-          </span>
-        </Card>
-      ) : null}
+      {props.team ? <EndAccess person={person} onEnd={props.onEnd} /> : null}
     </div>
   );
 }

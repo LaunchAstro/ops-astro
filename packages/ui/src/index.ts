@@ -58,6 +58,7 @@ import './styles/9-ledger.css';
 import './styles/10-team.css';
 import './styles/10-chat.css';
 import './styles/11-clients.css';
+import './styles/12-access.css';
 
 export * from './state/corpus.ts';
 export * from './state/project.ts';

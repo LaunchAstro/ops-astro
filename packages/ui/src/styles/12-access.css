@@ -1,0 +1,133 @@
+/* SPDX-License-Identifier: AGPL-3.0-only */
+/* Settings > Access's grant grid: one row per permission, its level ticks in
+   one right-hand column under the headers View, Edit and Full access, every
+   row's cells lined up, a blank where a row offers no such level. An area
+   heading's count sits in the same column. Each tick box and its label share
+   one centre line. Kit tokens only; radius 0, as everywhere. */
+
+.tick {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+}
+.tick .check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+.tick .check .icon {
+  width: 11px;
+  height: 11px;
+}
+/* The label box is set a little shorter than its line, so its letters, not its line box, centre on the tick. */
+.tick__label {
+  display: block;
+  height: 20px;
+}
+
+.permgrid__tools {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s-3);
+}
+/* Bulk select sits at the search's right, the same height, its menu opening leftwards. */
+.permgrid__tools > .search {
+  flex: 1;
+}
+.permgrid__tools > [data-bulk] {
+  flex: none;
+  display: flex;
+}
+.permgrid__tools > [data-bulk] .sel,
+.permgrid__tools > [data-bulk] .sel > .btn {
+  height: 100%;
+}
+.permgrid__tools > [data-bulk] .menu {
+  right: 0;
+  left: auto;
+}
+
+.permgrid {
+  display: grid;
+  border: 1px solid var(--border);
+}
+.permgrid__head,
+.permgrid__heading,
+.permgrid__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--s-4);
+  padding: var(--s-3) var(--s-4);
+}
+.permgrid__head {
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font: var(--type-eyebrow);
+  letter-spacing: var(--type-eyebrow-tracking);
+  text-transform: var(--type-eyebrow-case);
+}
+.permgrid__area + .permgrid__area {
+  border-top: 1px solid var(--border);
+}
+.permgrid__row {
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.permgrid__what {
+  display: grid;
+  gap: var(--s-1);
+  min-width: 0;
+}
+.permgrid__ticks {
+  display: grid;
+  grid-template-columns: repeat(3, 8rem);
+  gap: var(--s-2);
+}
+.permgrid__head .permgrid__ticks,
+.permgrid__count {
+  justify-self: end;
+}
+.permgrid__cell {
+  display: flex;
+  align-items: center;
+}
+.permgrid__head .permgrid__cell {
+  padding: 0 var(--s-3);
+}
+.permgrid__row .permgrid__cell:not(:empty) {
+  padding: var(--s-1) var(--s-3);
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.permgrid__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: var(--type-body);
+  letter-spacing: var(--type-body-tracking);
+  text-transform: var(--type-body-case);
+  cursor: pointer;
+}
+.permgrid__count {
+  padding: var(--s-1) var(--s-2);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.permgrid__details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  padding-top: var(--s-2);
+}
+.permgrid__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
