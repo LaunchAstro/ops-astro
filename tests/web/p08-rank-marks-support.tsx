@@ -10,6 +10,8 @@ const SIDE_READS = new Set([
   '/inbox/count',
   '/chat/conversations',
   '/session/person',
+  // The staff directory's shell read (#3369); unanswered, so no profile or presence shows.
+  '/account/profiles',
   '/task/execution',
   // The frame's held keys (#2579); unanswered, so nothing is hidden.
   '/session/capabilities',
