@@ -1,71 +1,34 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useEffect, useRef, useState, type FormEvent, type ReactElement } from 'react';
-import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
-import { useCommand } from '../../records/use-command.ts';
+import { createContext, useContext, useState, type FormEvent, type ReactElement } from 'react';
+import { Button } from '@launchastro/ui';
+import type { OperationsClient } from '../../operations/client.ts';
+import { useCreateClient } from './add-client.tsx';
 
-function useNewLead(props: {
-  readonly client: OperationsClient;
-  readonly onCreated: (clientId: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-  const held = useRef(new Map<string, string>());
-  const alive = useRef(true);
-  useEffect(() => {
-    alive.current = true;
-    return () => {
-      alive.current = false;
-    };
-  }, []);
-  const { busy, locked, because, run } = useCommand();
-  const submit = (event: FormEvent<HTMLFormElement>): void => {
-    event.preventDefault();
-    const wanted = name.trim();
-    if (wanted === '' || locked) return;
-    const operationId = held.current.get(wanted) ?? props.client.newOperationId();
-    held.current.set(wanted, operationId);
-    run(
-      async () => {
-        const answer = await props.client.mutate(
-          'client.create',
-          { name: wanted, lifecycle: 'Lead' },
-          { operationId },
-        );
-        if (!isUnavailable(answer)) held.current.delete(wanted);
-        return answer;
-      },
-      (settlement) => {
-        if (!alive.current || settlement.kind !== 'ok') return;
-        setName('');
-        setOpen(false);
-        props.onCreated(settlement.value.recordId);
-      },
-    );
-  };
-  return { open, setOpen, name, setName, busy, locked, because, submit };
-}
+export const ReloadLeads = createContext<(() => void) | null>(null);
 
 export function NewLead(props: {
   readonly client: OperationsClient;
   readonly onCreated: (clientId: string) => void;
 }): ReactElement {
-  const form = useNewLead(props);
-  if (form.open) return <LeadForm form={form} />;
-  return (
-    <button
-      className="btn btn--secondary btn--sm"
-      type="button"
-      onClick={() => {
-        form.setOpen(true);
-      }}
-    >
-      New lead
-    </button>
-  );
-}
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const reload = useContext(ReloadLeads);
+  const { busy, locked, because, create } = useCreateClient(props.client);
+  if (!open) return <Button onClick={() => setOpen(true)}>New lead</Button>;
 
-function LeadForm({ form }: { readonly form: ReturnType<typeof useNewLead> }): ReactElement {
-  const { name, setName, busy, locked, because, submit, setOpen } = form;
+  const wanted = name.trim();
+  const submit = (event: FormEvent<HTMLFormElement>): void => {
+    event.preventDefault();
+    if (!wanted || locked) return;
+    const form = event.currentTarget;
+    create({ name: wanted, lifecycle: 'Lead' }, ({ recordId }) => {
+      reload?.();
+      setName('');
+      if (!form.isConnected) return;
+      setOpen(false);
+      if (!form.closest('[hidden]')) props.onCreated(recordId);
+    });
+  };
   return (
     <form className="leads__new" onSubmit={submit}>
       <input
@@ -76,27 +39,14 @@ function LeadForm({ form }: { readonly form: ReturnType<typeof useNewLead> }): R
         maxLength={200}
         disabled={busy}
         value={name}
-        onChange={(event) => {
-          setName(event.target.value);
-        }}
+        onChange={(event) => setName(event.target.value)}
       />
-      <button
-        className="btn btn--secondary btn--sm"
-        type="submit"
-        disabled={locked || name.trim() === ''}
-      >
+      <Button type="submit" disabled={locked || !wanted}>
         {busy ? 'Creating…' : 'Create lead'}
-      </button>
-      <button
-        className="btn btn--text btn--sm"
-        type="button"
-        disabled={busy}
-        onClick={() => {
-          setOpen(false);
-        }}
-      >
+      </Button>
+      <Button variant="text" disabled={busy} onClick={() => setOpen(false)}>
         Cancel
-      </button>
+      </Button>
       {because === null ? null : (
         <p className="field__error" role="alert">
           {because}

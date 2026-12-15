@@ -2,8 +2,8 @@
 //
 // The board's search field and its typeahead (MP-5-5, B-01, B-03). From two
 // characters it suggests filters and row names; arrows move, Enter takes the
-// marked suggestion or commits what was typed, Escape and a press outside
-// close it, and Backspace in an empty field drops the last filter. Group
+// marked suggestion or commits what was typed. Escape, blur and an outside
+// press close it. Backspace in an empty field drops the last filter. Group
 // headings and the "+n more" line are presentation, so the keyboard only ever
 // lands on an option. Focus stays in the field (the WAI-ARIA combobox pattern):
 // it points `aria-activedescendant` at the marked option, so a screen reader
@@ -74,9 +74,8 @@ export function BoardSearch<Row>(props: BoardSearchProps<Row>): ReactElement {
           setOpen(true);
           setActive(0);
         }}
-        onKeyDown={(event) => {
-          onKeyDown(event, { take, done, setOpen, setActive });
-        }}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => onKeyDown(event, { take, done, setOpen, setActive })}
       />
       {groups.length === 0 ? null : (
         <Suggestions id={listId} groups={groups} active={active} onTake={take} />
@@ -171,20 +170,21 @@ function Suggestions(props: {
   return (
     <ul className="cbdta" role="listbox" id={props.id}>
       {groups.map((group, index) => (
-        <Fragment key={group.label}>
+        // On the Clients board the client filters and the row names are both labelled Clients.
+        <Fragment key={group.items[0]?.text === undefined ? group.label : 'names'}>
           <li className="cbdta__gh" role="presentation">
             {group.label}
           </li>
           {group.items.map((item, at) => (
             <li
-              key={`${item.kind}:${item.label}`}
+              key={item.facetId ?? item.label}
               id={optionId(props.id, (offsets[index] ?? 0) + at)}
               className="sel__opt cbdta__opt"
               role="option"
               aria-selected={(offsets[index] ?? 0) + at === props.active}
-              onMouseDown={(event) => {
-                event.preventDefault();
-                props.onTake(item);
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={(event) => {
+                if (event.button === 0) props.onTake(item);
               }}
             >
               {item.label}

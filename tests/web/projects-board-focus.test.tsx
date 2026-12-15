@@ -4,8 +4,77 @@ import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import { encodeBoardAddress } from '../../apps/web/src/screens/projects/scoped-board.ts';
 import { mount } from '../surfaces/mount.tsx';
+import { press } from './frame-support.tsx';
 import { tick } from './work-log-stand-in.tsx';
 import { scopedPerson, panel, destinationServer } from './projects-board-destination-support.tsx';
+
+async function searchTasks() {
+  const api = destinationServer();
+  const address = encodeBoardAddress({ kind: 'aggregate', own: true, filters: [], focus: null });
+  const view = await mount(panel(api.client, address));
+  await tick();
+  const field = view.host.querySelector<HTMLInputElement>('[data-board-search]')!;
+  field.focus();
+  await view.type('[data-board-search]', 'Scoped');
+  return { view, field, option: view.host.querySelector<HTMLElement>('[role="option"]')! };
+}
+
+it.each([
+  [0, 'mouseup'],
+  [1, 'auxclick'],
+  [2, 'contextmenu'],
+  [1, 'click'],
+] as const)('button %i followed by %s leaves the task search unchanged', async (button, end) => {
+  const { view, field, option } = await searchTasks();
+  const down = new MouseEvent('mousedown', { button, bubbles: true, cancelable: true });
+  await act(() => {
+    option.dispatchEvent(down);
+    const target = button === 0 ? document.body : option;
+    target.dispatchEvent(new MouseEvent(end, { button, bubbles: true }));
+  });
+  expect(field.value).toBe('Scoped');
+  expect(field.getAttribute('aria-expanded')).toBe('true');
+  expect(down.defaultPrevented).toBe(true);
+  expect(view.all('[data-row]')).toHaveLength(3);
+});
+
+it('Escape keeps the task query and ArrowUp wraps to the last suggestion for Enter', async () => {
+  const { view, field } = await searchTasks();
+  await press(field, 'Escape');
+  expect(field.value).toBe('Scoped');
+  expect(view.find('[role="listbox"]')).toBeNull();
+  await view.type('[data-board-search]', 'Scoped w');
+  await press(field, 'ArrowUp');
+  await press(field, 'Enter');
+  expect(view.all('a.cbd__nm').map((link) => link.textContent)).toEqual(['Scoped work 3']);
+  expect(document.activeElement).toBe(field);
+});
+
+it('a click alone takes the suggested task and keeps focus in search', async () => {
+  const { view, field } = await searchTasks();
+  await view.click('[role="option"]');
+  expect(field.value).toBe('');
+  expect(field.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(field);
+  expect(view.all('[data-row]')).toHaveLength(1);
+  await view.click('[data-undo]');
+  expect(view.all('[data-row]')).toHaveLength(3);
+});
+
+it('moving focus to Filters dismisses suggestions and leaves the task search uncommitted', async () => {
+  const { view, field } = await searchTasks();
+  const next = view.host.querySelector<HTMLButtonElement>('[data-funnel]')!;
+  await act(() => {
+    next.focus();
+  });
+  expect(document.activeElement).toBe(next);
+  expect(field.value).toBe('Scoped');
+  expect(field.getAttribute('aria-expanded')).toBe('false');
+  expect(field.hasAttribute('aria-activedescendant')).toBe(false);
+  expect(view.find('[role="listbox"]')).toBeNull();
+  expect(view.all('[data-row]')).toHaveLength(3);
+});
+
 it('an unknown focused comment key is never named by the admitted board reading', async () => {
   const api = destinationServer();
   const address = encodeBoardAddress({

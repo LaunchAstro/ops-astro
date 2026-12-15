@@ -13,18 +13,10 @@ import { Icon, clientFacetId } from '@launchastro/ui';
 import type { ClientListResult } from '../../../../../packages/core-wire/src/index.ts';
 import { clientDocsAt } from '../../client-address.ts';
 import { pathTo } from '../../routes.ts';
+import { initials } from './card-facts.ts';
 
 /** One client of the book, with the facts the read gave a team member. */
 export type BookClient = ClientListResult['clients'][number];
-
-const initials = (name: string): string =>
-  name
-    .replaceAll('&', ' ')
-    .split(/\s+/u)
-    .filter((word) => word !== '')
-    .slice(0, 2)
-    .map((word) => word.slice(0, 1).toUpperCase())
-    .join('');
 
 /** The industry a client's record holds, or null where the read gave none. */
 const industryOf = (client: BookClient): string | null =>
