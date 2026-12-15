@@ -10,6 +10,7 @@
 // composer, and they stay kept until the words in the box are sent.
 
 import { useEffect, useRef, type ReactElement } from 'react';
+import { Avatar } from '../kit/marks.tsx';
 export type { Waiting } from './chat-outbox.tsx';
 import { UnsentList, useBox, type Waiting } from './chat-outbox.tsx';
 import type { TeamConversation, TeamMessage, Unsent } from '../state/team.ts';
@@ -25,13 +26,16 @@ function Message(props: { readonly message: TeamMessage; readonly me: string }):
   const { message } = props;
   return (
     <div className="msg" data-message={message.id}>
-      <div className="msg__meta">
-        <b>{message.authorId === props.me ? 'You' : message.author}</b>{' '}
-        <time className="msg__at" dateTime={message.at}>
-          {stamp.format(new Date(message.at))}
-        </time>
+      <Avatar name={message.author} personId={message.authorId} decorative />
+      <div className="msg__body">
+        <div className="msg__meta">
+          <b>{message.authorId === props.me ? 'You' : message.author}</b>{' '}
+          <time className="msg__at" dateTime={message.at}>
+            {stamp.format(new Date(message.at))}
+          </time>
+        </div>
+        <p className="msg__text">{message.body}</p>
       </div>
-      <p className="msg__text">{message.body}</p>
     </div>
   );
 }

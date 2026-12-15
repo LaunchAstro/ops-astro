@@ -46,6 +46,8 @@ export interface TextFieldProps extends FieldFrame {
   readonly value: string;
   readonly onChange: (value: string) => void;
   readonly placeholder?: string | undefined;
+  readonly maxLength?: number;
+  readonly required?: boolean;
   readonly multiline?: boolean | undefined;
   /** The rename-in-place look, for a title edited where it stands. */
   readonly inline?: boolean | undefined;
@@ -58,6 +60,8 @@ export function TextField(props: TextFieldProps): ReactElement {
     id,
     className: `${props.multiline === true ? 'ta' : 'tf'}${props.inline === true ? ' tf--inline' : ''}`,
     value: props.value,
+    maxLength: props.maxLength,
+    required: props.required,
     placeholder: props.placeholder,
     disabled: props.disabled,
     'aria-invalid': props.error === undefined ? undefined : true,

@@ -88,7 +88,7 @@ function Assignee(props: { readonly row: ProjectRow }): ReactNode {
           A
         </span>
       ) : (
-        <Avatar name={who.name} />
+        <Avatar name={who.name} personId={who.id} />
       )}
       <span className="cbd__nm">{who.agent ? `AI: ${who.name}` : short}</span>
     </div>

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState, type ReactElement } from 'react';
-import { Avatar } from '@launchastro/ui';
+import { Avatar, useStaffProfiles } from '@launchastro/ui';
 import {
   HISTORY_OPERATIONS,
   type InternalTaskDetail as Task,
@@ -14,11 +14,13 @@ interface Row {
   readonly id: string;
   readonly at: string;
   readonly who: string;
+  readonly personId?: string | null;
+  readonly actorId?: string | undefined;
   readonly what: string;
   readonly comment?: string;
 }
 
-function rowsOf(task: Task, person: string | null): readonly Row[] {
+function rowsOf(task: Task, person: string | null, you: string | null): readonly Row[] {
   return [
     ...task.history
       .filter((entry) => Object.hasOwn(HISTORY_OPERATIONS, entry.operation))
@@ -26,18 +28,21 @@ function rowsOf(task: Task, person: string | null): readonly Row[] {
         id: `history:${entry.eventId ?? index}`,
         at: entry.at,
         who: whoOf(entry),
+        personId: entry.personId,
         what: whatOf(entry),
       })),
     ...(task.time?.entries ?? []).map((entry) => ({
       id: `time:${entry.id}`,
       at: entry.startedAt,
       who: person ?? 'You',
+      personId: you,
       what: entry.minutes === null ? 'Started a timer' : `Logged ${minutesText(entry.minutes)}`,
     })),
     ...task.comments.map((comment) => ({
       id: `comment:${comment.id}`,
       at: comment.posted_at,
       who: comment.authorName ?? 'Someone',
+      actorId: comment.authorName ? comment.author : undefined,
       what: comment.audience === 'client' ? 'Sent a client message' : 'Added an internal note',
       comment: comment.id,
     })),
@@ -67,7 +72,7 @@ export function ActivityLog(props: {
 }): ReactElement {
   const [work, setWork] = useState(false);
   const [earlier, setEarlier] = useState(false);
-  const rows = rowsOf(props.task, useSignedInName()).filter(
+  const rows = rowsOf(props.task, useSignedInName(), useStaffProfiles().you).filter(
     (row) => !work || row.comment === undefined,
   );
   const grouped = groupDays(rows);
@@ -150,7 +155,7 @@ function ActivityRow(props: {
   const { row } = props;
   return (
     <div className="dact__row" data-kind={row.comment === undefined ? 'work' : 'chat'}>
-      <Avatar name={row.who} />
+      <Avatar name={row.who} personId={row.personId} actorId={row.actorId} />
       <span className="sb__state">
         <b>{row.who}</b> {row.what}
         {row.comment === undefined ? null : (

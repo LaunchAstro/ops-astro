@@ -680,6 +680,12 @@ const UNREACHED: Readonly<Record<string, Readonly<Record<string, unknown>>>> = {
     session_id: randomUUID(),
     reason: 'sign_out',
   },
+  'public.staff_profiles': {
+    person_id: randomUUID(),
+    pronunciation: '',
+    about: '',
+    time_zone: 'Australia/Brisbane',
+  },
   'public.person_availability': {
     person_id: randomUUID(),
     state: 'away',

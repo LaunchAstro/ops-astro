@@ -112,10 +112,90 @@ describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s 
     expect(view.find('.who__menu .who__name')?.textContent).toBe('Mia Hart');
     expect(view.find('.who__menu .who__email')?.textContent).toBe('mia@alpha.local');
     const items = view.all('.who__menu [role="menuitem"]');
-    expect(items.map((item) => item.textContent)).toEqual(['Your settings', 'Sign out']);
-    expect(items[0]?.getAttribute('href')).toBe('/settings');
+    expect(items.map((item) => item.textContent)).toEqual(['Profile', 'Your settings', 'Sign out']);
+    expect(items[1]?.getAttribute('href')).toBe('/settings');
     expect(document.activeElement).toBe(items[0]);
     await view.unmount();
+  });
+
+  it('counts down after entry despite refreshes and synthetic events, then shows Away', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      const base = transport();
+      const reads: unknown[] = [];
+      const fetch: typeof globalThis.fetch = (url, init) => {
+        if (!String(url).endsWith('/account/profiles')) return base.fetch(url, init);
+        const body = JSON.parse(String(init?.body)) as { activeForMs?: number };
+        reads.push(body);
+        const mine = {
+          personId: 'mine',
+          actorId: 'a1',
+          name: 'Mia',
+          pronunciation: '',
+          about: '',
+          photo: null,
+          timeZone: null,
+          online: true,
+          ...(body.activeForMs ? {} : { idle: true }),
+        };
+        return Promise.resolve(json({ personId: 'mine', profiles: [mine] }));
+      };
+      const { view } = await open('/projects/', { fetch });
+      await settle();
+      expect(reads.at(-1)).toEqual({ activeForMs: 300_000 });
+      vi.setSystemTime(Date.now() + 299_999);
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'q' }));
+      await view.click(TRIGGER);
+      await settle();
+      expect(reads.at(-1)).toEqual({ activeForMs: 1 });
+      expect(view.find('.who__status')?.textContent).toBe('Online');
+      vi.setSystemTime(Date.now() + 1);
+      await view.click(TRIGGER);
+      await view.click(TRIGGER);
+      await settle();
+      expect(reads.at(-1)).toEqual({});
+      expect(view.find('.who__status')?.textContent).toBe('Away');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows only the current staff member’s connection status and no status control', async () => {
+    const profiles = [
+      {
+        personId: 'other',
+        actorId: 'a2',
+        name: 'Other',
+        online: true,
+        photo: null,
+        timeZone: null,
+        pronunciation: '',
+        about: '',
+      },
+      {
+        personId: 'mine',
+        actorId: 'a1',
+        name: 'Mia James',
+        online: false,
+        photo: null,
+        timeZone: null,
+        pronunciation: '',
+        about: '',
+      },
+    ];
+    const base = transport();
+    const fetch: typeof globalThis.fetch = (url, init) =>
+      String(url).endsWith('/account/profiles')
+        ? Promise.resolve(json({ personId: 'mine', profiles }))
+        : base.fetch(url, init);
+    const { view } = await open('/projects/', { fetch });
+    await settle();
+    await view.click(TRIGGER);
+    expect(view.find('.who__status')?.textContent).toBe('Offline');
+    expect(view.find('.who__name')?.textContent).toBe('Mia James');
+    expect(view.find('.who__time')?.textContent).toContain('local time');
+    expect(view.find('.who__menu')?.textContent).not.toContain('Other');
+    expect(view.find('.who__menu')?.textContent).not.toContain('away');
   });
 
   it('the settings link goes to /settings (You) and closes the menu', async () => {
@@ -134,7 +214,7 @@ describe('C23 CS-2.9: show who is signed in, sign out, and reach the person’s 
     const { view, seen, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expect(sessions.session).toBeNull();
     expect(seen.at(-1)).toBe('/sign-in');
@@ -199,7 +279,7 @@ describe('C23 it draws no mockup surface: the kit’s avatar and menu, in the st
     await settle();
     await view.click(TRIGGER);
     expect(view.find('.who__menu')?.classList.contains('menu')).toBe(true);
-    expect(view.all('.who__menu .menu__opt')).toHaveLength(2);
+    expect(view.all('.who__menu .menu__opt')).toHaveLength(3);
     // The old words in the page header are gone: one place says who is signed in.
     expect(view.find('.topbar__who')).toBeNull();
     await view.unmount();
@@ -221,7 +301,7 @@ describe('C23 sign-out: check first, then act; it ends only its own session', ()
     const { view, seen, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expect(sessions.session).toBeNull();
     expect(seen.at(-1)).toBe('/sign-in');
@@ -236,7 +316,7 @@ describe('C23 sign-out: check first, then act; it ends only its own session', ()
     const { view, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expect(sessions.session).toBeNull();
     expect(document.body.textContent).not.toContain('offline');
@@ -254,7 +334,7 @@ describe('C23 sign-out: check first, then act; it ends only its own session', ()
     const { view, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expect(sessions.session).toBeNull();
     const urls = (): string[] => asked.map((each) => each.url);
@@ -276,7 +356,7 @@ describe('C23 sign-out: check first, then act; it ends only its own session', ()
     const { view, sessions } = await open('/projects/', { fetch, ...SIGNED_IN });
     await settle();
     await view.click(TRIGGER);
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     const next = {
       portal: null,

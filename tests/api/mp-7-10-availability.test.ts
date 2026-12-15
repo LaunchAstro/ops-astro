@@ -13,6 +13,7 @@ import { PREFIX } from '../../packages/core-wire/src/index.ts';
 import { composeApi } from '../../apps/api/server.ts';
 import { runtimeKeys } from '../../packages/core-runtime/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
+import { fields, ownProfile, profiles } from './staff-profile-cases.ts';
 import { ISSUER, authorised, post, tokenFor, type Answer } from './fixture.ts';
 import { testSignIn } from '../support/sign-in.ts';
 import { delegatedRead } from './c4-live-support.ts';
@@ -179,6 +180,11 @@ async function otherBusiness(me: Member, world: Cq8World): Promise<void> {
   await s.db.app.withBusiness(other.id, async (tx) => {
     await grantTo(tx, other.member, 'read', undefined, false, 'person');
   });
+  expect((await profiles(api, key, other.member)).status).toBe(403);
+  expect((await profiles(api, key, other.member, fields)).status).toBe(403);
+  const outside = await profiles(api, otherKey, other.member);
+  expect(outside.status).toBe(200);
+  expect(JSON.stringify(outside.body)).not.toContain(me.personId);
   const theirs = await teamList(other.member, otherKey);
   expect(theirs.status).toBe(200);
   expect(JSON.stringify(theirs.body)).not.toContain(me.personId);
@@ -197,6 +203,9 @@ async function notStaff(me: Member, world: Cq8World, taskId: string): Promise<vo
   await s.db.app.withBusiness(s.business, async (tx) => await grantTo(tx, s.decider, 'share'));
   const clientCrossing = async (name: string): Promise<void> => {
     const client = await world.client(s.business, s.decider, name, taskId);
+    expect((await profiles(api, key, client)).status).toBe(404);
+    expect((await profiles(api, key, client, fields)).status).toBe(404);
+    expect(JSON.stringify((await profiles(api, key, me)).body)).not.toContain(client.personId);
     const staff = await teamList(me);
     expect(listed(staff).map((person) => person.personId)).not.toContain(client.personId);
     const answers = [await teamList(client), await setAvailability(client, { state: 'away' })];
@@ -212,6 +221,9 @@ async function notStaff(me: Member, world: Cq8World, taskId: string): Promise<vo
     "update public.memberships set role_key = 'guest' where business_id = $1 and person_id = $2",
     [s.business, guest.personId],
   );
+  expect((await profiles(api, key, guest)).status).toBe(404);
+  expect((await profiles(api, key, guest, fields)).status).toBe(404);
+  expect(JSON.stringify((await profiles(api, key, me)).body)).not.toContain(guest.personId);
   expect((await teamList(guest)).status).toBe(404);
   expect((await setAvailability(guest, { state: 'away' })).status).toBe(404);
   expect((await written()).events.at(-1)).toMatchObject({
@@ -262,6 +274,12 @@ describe.skipIf(serverUrl === undefined)('MP-7-10 availability and the team list
     await s?.db.drop();
   });
 
+  it('staff save only their own profile and the Team read sees the new name', async () => {
+    const me = await teammate();
+    const mate = await teammate();
+    await ownProfile(s, api, key, me, mate);
+    expect(entryOf(await teamList(mate), me)?.name).toBe('Alex');
+  });
   it('MP-7-10 CS-7.27: the person sets their own availability with a reason', setsOwn);
   it(
     'MP-7-10 people strip with away state as a word: a teammate lists the person as away, with the reason',

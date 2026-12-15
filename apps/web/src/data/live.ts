@@ -38,7 +38,8 @@ const EVENT =
 /** `inbox`: the caller's own inbox changed (the `board` topic only). */
 export type LiveChange = 'changed' | 'closed' | 'inbox';
 
-type OnChange = (change: LiveChange) => void;
+/** The first resync for a topic confirms the stream subscribed on the server. */
+type OnChange = (change: LiveChange, joined?: boolean) => void;
 type OnSeat = (seat: string | null) => void;
 
 export interface HubOptions {
@@ -101,6 +102,7 @@ async function readEvents(
 class TabStream implements LiveHub {
   readonly #followers = new Map<string, Map<OnChange, boolean>>();
   readonly #closed = new Set<string>();
+  readonly #synced = new Set<string>();
   readonly #seated = new Map<string, Set<OnSeat>>();
   readonly #watchers = new Set<() => void>();
   #seat: string | null = null;
@@ -168,9 +170,10 @@ class TabStream implements LiveHub {
     for (const each of this.#seated.values()) for (const onSeat of each) onSeat(seat);
   }
 
-  #tell(topic: string, change: LiveChange, fromFloor = false): void {
+  #tell(topic: string, change: LiveChange, fromFloor = false, joined = false): void {
     for (const [onChange, floor] of this.#followers.get(topic) ?? []) {
-      if (!fromFloor || floor) onChange(change);
+      if (joined) onChange(change, true);
+      else if (!fromFloor || floor) onChange(change);
     }
   }
 
@@ -194,7 +197,9 @@ class TabStream implements LiveHub {
       return;
     }
     if (name !== 'closed') {
-      if (this.#visible()) this.#tell(topic, name === 'inbox' ? 'inbox' : 'changed');
+      const joined = name === 'resync' && !this.#synced.has(topic);
+      if (joined) this.#synced.add(topic);
+      if (this.#visible()) this.#tell(topic, name === 'inbox' ? 'inbox' : 'changed', false, joined);
       return;
     }
     this.#closed.add(topic);
@@ -256,6 +261,7 @@ class TabStream implements LiveHub {
     else {
       this.#up();
       this.#quiet = false;
+      this.#synced.clear();
       await readEvents(body, this.#onEvent, abort.signal).catch(() => {});
       if (abort.signal.aborted) return;
       this.#reseat(null);

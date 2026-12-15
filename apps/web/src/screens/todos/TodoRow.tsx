@@ -60,7 +60,7 @@ export function TodoRow(props: TodoRowProps): ReactElement {
         </span>
       </button>
       <span className="tl__av">
-        {todo.assignee === null ? null : <Avatar name={todo.assignee.name} />}
+        {todo.assignee === null ? null : <Avatar {...todo.assignee} />}
       </span>
       <TodoName {...props} name={name} />
       <Waiting {...props} />

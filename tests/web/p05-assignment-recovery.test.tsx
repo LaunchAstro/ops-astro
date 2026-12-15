@@ -186,7 +186,7 @@ it('sign-out retires the owner and a delayed assignment cannot restore private c
   const original = world.writes[0];
   expectHeldCopy(app.storage, original!);
   await app.view.click('.appbar .who__trigger');
-  await app.view.click('.who__menu button[role="menuitem"]');
+  await app.view.click('.who__menu .who__sign-out');
   expect(app.view.find('#signin-email')).not.toBeNull();
   expect(
     recoveryCopies(app.storage).some((raw) => raw?.includes(String(original?.body['operationId']))),

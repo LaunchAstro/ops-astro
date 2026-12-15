@@ -262,9 +262,34 @@ it('C1 harness leg: Ctrl+K opens the search palette, focused and inside the view
   });
 }, 600_000);
 
-it("C23 harness leg: the person circle round and 22 across at the strip's far right; its menu under the strip, inside the viewport, with the name, Your settings and Sign out", async () => {
+it('C23 harness leg: the person circle opens its menu over the Tasks tabs and toolbar', async () => {
   await each(async (width, theme, at) => {
-    const page = await open('/dashboard/', width, theme);
+    const page = await open('/tasks/', width, theme);
+    let profile = {
+      personId: 'mine',
+      actorId: 'a1',
+      name: 'Mia Hart',
+      online: true,
+      photo: null,
+      timeZone: null,
+      pronunciation: '',
+      about: '',
+    };
+    await page.route('**/account/profiles', (route) =>
+      route.fulfill({ json: { personId: 'mine', profiles: [profile] } }),
+    );
+    await page.route('**/account/profile', (route) => {
+      const fields = route.request().postDataJSON() as Record<string, string | null>;
+      expect(Object.keys(fields).toSorted()).toEqual([
+        'about',
+        'name',
+        'photo',
+        'pronunciation',
+        'timeZone',
+      ]);
+      profile = { ...profile, ...fields };
+      return route.fulfill({ json: { profile } });
+    });
     await page.waitForSelector('.who__trigger[aria-label="Mia Hart, signed in"]');
     const [circle, strip] = [await box(page, '.who__trigger .av'), await box(page, '.appbar')];
     expect([circle.width, circle.height], `circle at ${at}`).toEqual([22, 22]);
@@ -277,8 +302,30 @@ it("C23 harness leg: the person circle round and 22 across at the strip's far ri
     expect(menu.left >= 0 && menu.right <= width, `menu inside at ${at}`).toBe(true);
     expect(menu.top, `menu under the strip at ${at}`).toBeGreaterThanOrEqual(strip.bottom - 1);
     expect(await page.locator('.who__name').textContent()).toBe('Mia Hart');
+    await page.getByText('Online', { exact: true }).waitFor({ timeout: 5000 });
     const items = await page.locator('.who__menu [role="menuitem"]').allTextContents();
-    expect(items).toEqual(['Your settings', 'Sign out']);
+    expect(items).toEqual(['Profile', 'Your settings', 'Sign out']);
+    await page.waitForSelector('.tabbar');
+    for (const selector of ['.who__name', '.who__email', '.who__menu a', '.who__sign-out']) {
+      await page.locator(selector).click({ trial: true, timeout: 2000 });
+    }
+    await page.getByRole('menuitem', { name: 'Profile' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Profile' });
+    await dialog.getByLabel('Display name').fill('Mia Jones');
+    await page.keyboard.press('Escape');
+    await page.waitForSelector('.who__trigger:focus', { timeout: 3000 });
+    expect(
+      await page.locator('.who__trigger').evaluate((el) => el === document.activeElement),
+    ).toBe(true);
+    expect(await page.locator('.who__trigger .av').textContent()).toBe('MH');
+    await page.click('.who__trigger');
+    await page.getByRole('menuitem', { name: 'Profile' }).click();
+    await dialog.getByLabel('Display name').fill('Mia Jones');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await page.waitForSelector('.who__trigger[aria-label="Mia Jones, signed in"]', {
+      timeout: 5000,
+    });
+    expect(await page.locator('.who__trigger .av').textContent()).toBe('MJ');
     await page.close();
   });
 }, 600_000);
