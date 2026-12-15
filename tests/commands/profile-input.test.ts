@@ -28,6 +28,42 @@ it.each(['personId', 'actorId', 'businessId', 'email', 'online', 'away'])(
   },
 );
 
+const bytes = Buffer.from(jpeg.split(',')[1] ?? '', 'base64');
+const segment = (marker: number, body: string): Buffer => {
+  const head = Buffer.alloc(4);
+  head.writeUInt16BE(marker);
+  head.writeUInt16BE(body.length + 2, 2);
+  return Buffer.concat([head, Buffer.from(body, 'latin1')]);
+};
+const afterApp0 = 2 + 2 + bytes.readUInt16BE(4);
+const encode = (image: Buffer): string => 'data:image/jpeg;base64,' + image.toString('base64');
+
+it('drops the Exif, Photoshop and comment segments a WebKit canvas adds, and stores the rest', () => {
+  const webkit = Buffer.concat([
+    bytes.subarray(0, afterApp0),
+    segment(0xffe1, 'Exif\0\0MM\0*\0\0\0\x08\0\0'),
+    segment(0xffed, 'Photoshop 3.0\x008BIM'),
+    segment(0xfffe, 'a comment'),
+    bytes.subarray(afterApp0),
+  ]);
+  expect(profileOf({ ...fields, photo: encode(webkit) })).toEqual(fields);
+});
+
+it('keeps restart markers and their interval in the scan', () => {
+  const end = bytes.length - 2;
+  const restarts = Buffer.concat([
+    bytes.subarray(0, afterApp0),
+    segment(0xffdd, '\0\x04'),
+    bytes.subarray(afterApp0, end - 4),
+    Buffer.from([0xff, 0xd0]),
+    bytes.subarray(end - 4),
+  ]);
+  expect(profileOf({ ...fields, photo: encode(restarts) })).toEqual({
+    ...fields,
+    photo: encode(restarts),
+  });
+});
+
 const small = Buffer.from(jpeg.split(',')[1] ?? '', 'base64');
 small.writeUInt16BE(111, small.indexOf(Buffer.from([255, 192])) + 5);
 it.each([
@@ -45,6 +81,9 @@ it.each([
   ['about', 'a'.repeat(301)],
   ['about', '\u0000'],
   ['name', '\uD800'],
+  ['name', 'Alex\u202Egnp.exe'],
+  ['name', 'Al\tex'],
+  ['pronunciation', 'AL-\nex'],
 ])('refuses invalid %s', (key, value) => {
   expect(profileOf({ ...fields, [key]: value })).toMatchObject({
     refused: true,

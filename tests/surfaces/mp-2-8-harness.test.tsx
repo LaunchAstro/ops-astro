@@ -269,7 +269,7 @@ it('C23 harness leg: the person circle opens its menu over the Tasks tabs and to
       personId: 'mine',
       actorId: 'a1',
       name: 'Mia Hart',
-      online: true,
+      presence: 'online',
       photo: null,
       timeZone: null,
       pronunciation: '',

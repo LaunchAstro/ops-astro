@@ -9,6 +9,7 @@ import { LocalTime } from './ProfileEditor.tsx';
 export function TeamProfile({ profile }: { readonly profile: StaffProfile }): ReactElement {
   const [open, setOpen] = useState(false);
   const close = (): void => setOpen(false);
+  const status = connectionLabel(profile);
   return (
     <>
       <Button
@@ -34,7 +35,7 @@ export function TeamProfile({ profile }: { readonly profile: StaffProfile }): Re
                 <div className="setrow__note">{profile.pronunciation}</div>
               ) : null}
               <div className="who__details field__hint">
-                <span>{connectionLabel(profile)}</span>
+                {status === null ? null : <span>{status}</span>}
                 {profile.timeZone ? <LocalTime timeZone={profile.timeZone} /> : null}
               </div>
             </div>

@@ -20,7 +20,7 @@ import { writeAuditEvent } from './audit.ts';
 import { profileOf, type ProfileInput } from './profile-input.ts';
 import { asCallerVisible, refuseCommand, refuseNotFound, type CommandRefusal } from './refusal.ts';
 
-type Profile = Omit<StaffProfile, 'online' | 'idle'>;
+type Profile = Omit<StaffProfile, 'presence'>;
 type Directory = { readonly personId: string; readonly profiles: readonly Profile[] };
 
 async function directory(tx: TenantQuery, session: Session): Promise<Directory | CommandRefusal> {

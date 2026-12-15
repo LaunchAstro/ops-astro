@@ -13,7 +13,9 @@ import { PREFIX } from '../../packages/core-wire/src/index.ts';
 import { composeApi } from '../../apps/api/server.ts';
 import { runtimeKeys } from '../../packages/core-runtime/src/index.ts';
 import { databaseUrlFromEnvironment } from '../support/fresh-database.ts';
-import { fields, ownProfile, profiles } from './staff-profile-cases.ts';
+import { fields, ownProfile, presenceWithStreams, profiles } from './staff-profile-cases.ts';
+import { startLiveTopics } from '../../apps/api/live.ts';
+import type { Listener } from '../../packages/core-records/src/index.ts';
 import { ISSUER, authorised, post, tokenFor, type Answer } from './fixture.ts';
 import { testSignIn } from '../support/sign-in.ts';
 import { delegatedRead } from './c4-live-support.ts';
@@ -279,6 +281,24 @@ describe.skipIf(serverUrl === undefined)('MP-7-10 availability and the team list
     const mate = await teammate();
     await ownProfile(s, api, key, me, mate);
     expect(entryOf(await teamList(mate), me)?.name).toBe('Alex');
+  });
+  it('shows presence only where board streams reach this process', async () => {
+    const topics = await startLiveTopics({
+      listen: () => Promise.resolve(),
+      close: () => Promise.resolve(),
+    } as unknown as Listener);
+    try {
+      const live = composeApi({
+        database: s.db.app,
+        admin: s.db.admin,
+        signIn: testSignIn(ISSUER),
+        keys: runtimeKeys({ ...process.env }),
+        live: { topics },
+      }).app;
+      await presenceWithStreams(live, topics, s.business, key, await teammate(), await teammate());
+    } finally {
+      await topics.close();
+    }
   });
   it('MP-7-10 CS-7.27: the person sets their own availability with a reason', setsOwn);
   it(
