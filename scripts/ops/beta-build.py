@@ -159,6 +159,8 @@ def vcs(cfg, role, *args):
 
 
 def inspect(cfg, role, target):
+    if target != settings(cfg)[role + '_host'] and not re.fullmatch(r'https://[a-z0-9-]{1,100}\.vercel\.app', target):
+        refuse('invalid deployment address')
     data = json.loads(vcs(cfg, role, 'inspect', target, '--format', 'json'))
     expected = settings(cfg)[role + '_project']
     if (data.get('target') != 'production' or data.get('readyState') != 'READY'
@@ -240,6 +242,8 @@ def build(cfg, base):
 
 
 def output_hashes(root):
+    if root.is_symlink() or not root.is_dir():
+        refuse('unsafe output root')
     result = {}
     for path in sorted(root.rglob('*')):
         if path.is_symlink() or not (path.is_file() or path.is_dir()):

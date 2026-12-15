@@ -466,6 +466,13 @@ pathlib.Path(''' + repr(str(self.root / 'forbidden-late-write')) + ''').touch()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('unsafe output', result.stderr)
         self.assertEqual(json.loads(provider.read_text())['calls'], [])
+        (output / 'external').unlink()
+        moved = output.with_name('outside-output'); output.rename(moved)
+        output.symlink_to(moved, target_is_directory=True)
+        result = self.builder('publish', built.stdout.strip())
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('unsafe output', result.stderr)
+        self.assertEqual(json.loads(provider.read_text())['calls'], [])
 
     def test_failed_alias_latches_stop_without_retry(self):
         self.release_config(); provider = self.provider()
