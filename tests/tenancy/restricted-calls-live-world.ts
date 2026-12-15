@@ -34,6 +34,8 @@ exception
 end;
 $$;
 grant usage on schema public to anon, authenticated;
+-- Keep the provider PUBLIC send ACL: receiver writes must still be refused.
+grant execute on function realtime.send(jsonb,text,text,boolean) to public;
 alter default privileges in schema public grant execute on functions to anon, authenticated;
 `;
 

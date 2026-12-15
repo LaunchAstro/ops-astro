@@ -78,3 +78,14 @@ $$;
 grant usage on schema realtime to authenticated;
 grant select, insert on realtime.messages to authenticated;
 grant execute on function realtime.topic() to authenticated;
+
+-- Provider-only fixture ownership; product migrations never acquire this role.
+do $$ begin
+  if not exists (select 1 from pg_roles where rolname='supabase_realtime_admin') then
+    create role supabase_realtime_admin nologin noinherit nosuperuser nobypassrls;
+  end if;
+exception when duplicate_object or unique_violation then null;
+end $$;
+grant usage, create on schema realtime to supabase_realtime_admin;
+alter function realtime.topic() owner to supabase_realtime_admin;
+alter function realtime.send(jsonb,text,text,boolean) owner to supabase_realtime_admin;

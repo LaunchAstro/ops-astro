@@ -2,17 +2,18 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { nonPrivateRealtimeSends } from '../support/private-realtime-sends.ts';
+import { reviewed } from '../support/realtime-store-reads.ts';
 import { reviewedSignatureReferences } from '../support/realtime-signature-references.ts';
 
 const call = (argument: string) => `realtime.send('{}', 'event', 'topic'${argument})`;
 
 /** Prove the reviewed signature exception cannot admit changed SQL or real calls. */
 export function receiverSignatureCases(migrations: URL): void {
-  it('accepts only the seven reviewed receiver privilege signatures', () => {
+  it('accepts only the three reviewed receiver privilege signatures', () => {
     const name = '20261214225702_live_receiver_role.sql';
     const sql = readFileSync(new URL(name, migrations), 'utf8');
-    const expressions = nonPrivateRealtimeSends(sql);
-    expect(expressions).toHaveLength(7);
+    const expressions = nonPrivateRealtimeSends(sql, reviewed(name, sql));
+    expect(expressions).toHaveLength(3);
     expect(reviewedSignatureReferences(name, sql, expressions)).toBe(true);
     expect(reviewedSignatureReferences(`unreviewed-${name}`, sql, expressions)).toBe(false);
     expect(reviewedSignatureReferences(name, sql, expressions.slice(1))).toBe(false);
@@ -29,7 +30,9 @@ export function receiverSignatureCases(migrations: URL): void {
     const name = '20261214225702_live_receiver_role.sql';
     const original = readFileSync(new URL(name, migrations), 'utf8');
     const sql = original + suffix;
-    const expressions = nonPrivateRealtimeSends(sql);
+    // Changed bytes lose the setting-read exception before signatures are considered.
+    expect(() => nonPrivateRealtimeSends(sql, reviewed(name, sql))).toThrow(/setting storage/u);
+    const expressions = nonPrivateRealtimeSends(sql, true);
     expect(expressions.length).toBeGreaterThan(0);
     expect(reviewedSignatureReferences(name, sql, expressions)).toBe(false);
   });
