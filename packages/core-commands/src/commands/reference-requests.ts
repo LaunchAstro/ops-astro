@@ -4,6 +4,14 @@ import type { Envelope } from './request-envelope.ts';
 export type ReferenceRequest = Envelope &
   (
     | {
+        readonly command: 'reference.import';
+        readonly clientId: unknown;
+        readonly phase?: unknown;
+        readonly files?: unknown;
+        readonly voiceReferenceIds?: unknown;
+        readonly apply?: unknown;
+      }
+    | {
         readonly command: 'reference.upload_start';
         readonly clientId: unknown;
         readonly originalName: unknown;

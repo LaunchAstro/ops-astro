@@ -13,15 +13,10 @@ import type { Harness } from '../acceptance/role-case-harness.ts';
 import { both, refusedAlike } from '../cli/cli-parity.ts';
 import { MARKER_HELD, ON_A_REVIEW } from './s0-5-marker-held.ts';
 import { CONTENT } from './s0-5-client-lock-content.ts';
+import { clientImportKinds } from './s0-5-client-lock-reference.ts';
+import { changed, fingerprint as effectFingerprint } from './s0-5-effect-diff.ts';
 
 export { CONTENT } from './s0-5-client-lock-content.ts';
-
-/** Bookkeeping every call writes; never content of its own. */
-const BOOKKEEPING: ReadonlySet<string> = new Set([
-  'audit_events',
-  'operations',
-  'authentication_attempts',
-]);
 
 let harness: Harness;
 
@@ -31,6 +26,8 @@ export function useHarness(made: Harness): void {
 }
 /** The task each content command's fixture touched, from its marker. */
 export const touched: Map<CommandName, string> = new Map<CommandName, string>();
+/** Client-only writes reached by their actual table changes, never counted as task content. */
+const clientOnlyReached = new Set<string>();
 
 const admin = async <T>(sql: string, parameters: unknown[] = []): Promise<T[]> =>
   (await harness.world.db.admin.execute<T & Record<string, unknown>>(sql, parameters)) as T[];
@@ -51,30 +48,9 @@ async function lastSeq(): Promise<string> {
   return row!.seq;
 }
 
-/** Each public table's rows as one digest, read past row security. */
-async function fingerprint(): Promise<ReadonlyMap<string, string>> {
-  const tables = await admin<{ name: string }>(
-    `select c.relname as name from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind in ('r', 'p') order by 1`,
-  );
-  const union = tables
-    .map(
-      ({ name }) =>
-        `select '${name}' as name, md5(coalesce(string_agg(t::text, '|' order by t::text), '')) as digest from public.${name} t`,
-    )
-    .join(' union all ');
-  const rows = await admin<{ name: string; digest: string }>(union);
-  return new Map(rows.map((row) => [row.name, row.digest]));
-}
-
-function changed(
-  before: ReadonlyMap<string, string>,
-  after: ReadonlyMap<string, string>,
-): string[] {
-  return [...after.keys()].filter(
-    (table) => !BOOKKEEPING.has(table) && after.get(table) !== before.get(table),
-  );
-}
+/** Reuse the effect proof's full public and ops table fingerprints. */
+const fingerprint = async (): Promise<ReadonlyMap<string, string>> =>
+  await effectFingerprint(harness.world.db.admin);
 
 async function bodyFor(declaration: CommandDeclaration): Promise<Record<string, unknown>> {
   if (declaration.name === 'delegation.revoke') {
@@ -184,10 +160,14 @@ async function taskNamedBy(body: Record<string, unknown>): Promise<string | unde
   return row?.task;
 }
 
-/** Runs one content command's fixture; what is wrong with its marker, if anything. */
+/** Runs one client-scoped command's fixture; task content requires its marker and lock. */
 export async function markerFaults(declaration: CommandDeclaration): Promise<string[]> {
   const { name } = declaration;
   const body = await bodyFor(declaration);
+  if (name === 'reference.import') {
+    for (const kind of await clientImportKinds(harness, body)) clientOnlyReached.add(kind);
+    return [];
+  }
   const [revisions, named, seq] = [await taskRevisions(), await rowsNaming(), await lastSeq()];
   const named0 = await taskNamedBy(body);
   const rowsBefore = await fingerprint();
@@ -293,8 +273,9 @@ export function kindsUnreached(): string[] {
       COMMAND_EFFECTS[name].writes.filter((k) => k.scope === 'client'),
     ).map((k) => k.kind),
   );
-  const reached = new Set(
-    [...touched.keys()].flatMap((name) => COMMAND_EFFECTS[name].writes.map((k) => k.kind)),
-  );
+  const reached = new Set([
+    ...[...touched.keys()].flatMap((name) => COMMAND_EFFECTS[name].writes.map((k) => k.kind)),
+    ...clientOnlyReached,
+  ]);
   return [...kinds].filter((kind) => !reached.has(kind));
 }

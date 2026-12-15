@@ -58,6 +58,8 @@ const NETWORK_SITES: Readonly<Record<string, string>> = {
   // Main's core after the slice's base (rebase onto 8eba5e6):
   'apps/cli/client.ts':
     "the CLI's and the worker's one transport to the product's own API (T2b), and sign-in fetch",
+  'apps/cli/reference-import.ts':
+    'PUTs reference file parts only to the object-store multipart URLs signed by the API, with redirects refused and a bounded timeout; no model call',
   'apps/api/identity.ts':
     'runs the local git once at process start to read its own checkout (T4); no network',
   'apps/web/src/operations/client.ts': "the browser calls the product's own API, same origin",

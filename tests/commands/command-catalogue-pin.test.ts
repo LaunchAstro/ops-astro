@@ -118,6 +118,9 @@
 // no agent reaches, to `importQuestionnaire` with its request.
 // The twenty-ninth is a client's own Docs folder: `docs.create_folder` names the client in
 // `clientId` beside `parentId`, one identifier added to its row; nothing else moved.
+// The thirtieth is the copy of the voice app's References files: `reference.import`, an
+// untargeted write under `questionnaire:manage` naming the client in `clientId`, which no agent
+// reaches, to `importReferences` with its request.
 //
 // This suite moves the database counter by zero, so it is a unit suite and
 // must not be named in `tests/db/named-suites.json`.
@@ -452,6 +455,10 @@ vi.mock('../../packages/core-commands/src/commands/reference-remove.ts', async (
   ...(await original<object>()),
   removeClientReference: recorder('removeClientReference'),
 }));
+vi.mock('../../packages/core-commands/src/commands/reference-import.ts', async (original) => ({
+  ...(await original<object>()),
+  importReferences: recorder('importReferences'),
+}));
 vi.mock('../../packages/core-commands/src/commands/reference-upload.ts', async (original) => ({
   ...(await original<object>()),
   startReference: recorder('startReference'),
@@ -678,6 +685,7 @@ const PINNED_UNTARGETED_IDENTIFIERS = {
   'reference.upload_complete': ['referenceId'],
   'reference.annotate': ['referenceId'],
   'reference.remove': ['referenceId'],
+  'reference.import': ['clientId'],
   'activation.change': ['activationId', 'versionId'],
   'definition.release': ['definitionId'],
   'activation.adopt': ['activationId', 'versionId'],
@@ -976,6 +984,7 @@ const PINNED_NEEDS_NO_EXPECTED_REVISION = [
   'record.unlink',
   'record.update',
   'reference.annotate',
+  'reference.import',
   'reference.list',
   'reference.remove',
   'reference.sign_read',
@@ -1123,6 +1132,14 @@ const PINNED_BEFORE_PICKUP = ['task.pickup', 'task.queue', 'task.take_launch'];
 /** One request per write, each operand a distinct value so a dropped or swapped one shows. */
 const REQUESTS: readonly CommandRequest[] = [
   { command: 'reference.remove', operationId: 'op', referenceId: 'ref' },
+  {
+    command: 'reference.import',
+    operationId: 'op',
+    phase: 'complete',
+    clientId: 'c',
+    voiceReferenceIds: ['v'],
+    apply: true,
+  },
   {
     command: 'reference.upload_start',
     operationId: 'op',
@@ -1647,6 +1664,7 @@ const REQUESTS: readonly CommandRequest[] = [
 /** Where each request went: `[handler, ...what it was handed after tx and context]`. */
 const PINNED_HANDLERS: Readonly<Record<string, readonly unknown[]>> = {
   'reference.remove': ['removeClientReference', 'request'],
+  'reference.import': ['importReferences', 'request'],
   'reference.upload_start': ['startReference', 'request'],
   'reference.upload_parts': ['referenceParts', 'request'],
   'reference.upload_complete': ['completeReference', 'request'],

@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "Runs the CLI preview, apply and repeat over five source files through the real authenticated API and database, checking unchanged source and private output."
+}

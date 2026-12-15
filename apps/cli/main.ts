@@ -38,6 +38,8 @@ import {
 } from './client.ts';
 import { handoffOf } from '../../packages/core-wire/src/index.ts';
 import { DEFAULT_WEB, handOff, handoffHelp } from './handoff.ts';
+import { importReferenceExport } from './reference-import.ts';
+import { ReferenceExportError } from './reference-export.ts';
 import { importVoiceExport, VoiceExportUnreadable } from './voice-import.ts';
 import { importClientCsv } from './client-import.ts';
 import { ClientCsvUnreadable } from './client-csv.ts';
@@ -96,6 +98,7 @@ const VALUED = new Set([
   'web',
   'env',
   'file',
+  'directory',
 ]);
 const SWITCHES = new Set(['help', 'agent', 'second-factor', 'apply']);
 
@@ -115,6 +118,8 @@ function parse(argv: readonly string[]): Parsed {
       continue;
     }
     const [name = '', inline] = argument.slice(2).split(/=(.*)/su);
+    if (name === 'apply' && inline !== undefined)
+      throw new UsageError('--apply takes no value; omit it for a dry run');
     if (SWITCHES.has(name)) flags[name] = true;
     else if (VALUED.has(name)) {
       const value = inline ?? argv[(at += 1)];
@@ -528,6 +533,33 @@ async function importFile(
   }
 }
 
+async function importReferencesDirectory(
+  parsed: Parsed,
+  env: Environment,
+  io: Shown,
+  directory: string,
+): Promise<number> {
+  const agent = parsed.flags['agent'] === true || env['OPS_ASTRO_AGENT'] === '1';
+  const connection = connectionOf(parsed.flags, env);
+  const businessKey = businessOf(parsed.flags, env);
+  const { credential, delegation } = credentialsOf(connection, env, agent, io);
+  const cli = createCli({
+    businessKey: encodeURIComponent(businessKey),
+    credential,
+    entry: agent ? 'agent' : 'person',
+    ...(delegation === undefined ? {} : { delegation }),
+    transport: httpTransport(connection.api),
+  });
+  try {
+    const result = await importReferenceExport(cli.run, directory, parsed.flags['apply'] === true);
+    io.out(JSON.stringify(result.receipt));
+    return result.exit;
+  } catch (error) {
+    if (!(error instanceof ReferenceExportError)) throw error;
+    throw new UsageError(error.code);
+  }
+}
+
 // eslint-disable-next-line max-lines-per-function, max-statements -- one entry, read top to bottom
 export async function main(argv: readonly string[], env: Environment, given: Io): Promise<number> {
   const io = scrubbed(given);
@@ -584,6 +616,20 @@ export async function main(argv: readonly string[], env: Environment, given: Io)
       io.out(handed.line);
       return handed.exit;
     }
+    const referenceDirectory = text(parsed.flags, 'directory');
+    if (verb === 'reference.import') {
+      if (referenceDirectory === undefined)
+        throw new UsageError('reference.import needs --directory');
+      if (
+        text(parsed.flags, 'file') !== undefined ||
+        text(parsed.flags, 'json') !== undefined ||
+        text(parsed.flags, 'body-file') !== undefined
+      )
+        throw new UsageError('reference.import reads only --directory');
+      return await importReferencesDirectory(parsed, env, io, referenceDirectory);
+    }
+    if (referenceDirectory !== undefined)
+      throw new UsageError('--directory belongs to reference.import');
     const exportPath = text(parsed.flags, 'file');
     if (
       (exportPath !== undefined || parsed.flags['apply'] === true) &&

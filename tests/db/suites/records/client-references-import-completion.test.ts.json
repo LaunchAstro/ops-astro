@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "A staged import completed through the ordinary upload command remains copied after removal, preventing retry failures and file resurrection."
+}

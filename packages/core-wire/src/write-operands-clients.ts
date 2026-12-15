@@ -7,6 +7,13 @@ export const CLIENT_OPERANDS = {
   'client.import': { row: 'map', apply: 'flag?' },
   'client_tag.rename': { tagRecordId: 'id', name: 'any', expectedRevision: 'any' },
   'client_tag.delete': { tagRecordId: 'id', expectedRevision: 'any' },
+  'reference.import': {
+    clientId: 'id',
+    phase: 'any',
+    files: 'any',
+    voiceReferenceIds: 'any',
+    apply: 'any',
+  },
   'reference.upload_start': {
     clientId: 'id',
     originalName: 'any',

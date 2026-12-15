@@ -19,6 +19,11 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     ),
     ...business('record_types', 'field_defs'),
   ]),
+  'reference.import': {
+    ...writing(client('client_references', 'client_reference_copies')),
+    intake: ['upload'],
+    outside: [{ provider: 'media-store', forClient: true }],
+  },
   'reference.upload_start': {
     ...writing(client('client_references')),
     intake: ['upload'],
@@ -30,14 +35,14 @@ export const CLIENT_EFFECTS: { readonly [Name in ClientCommandName]: DataEffects
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.upload_complete': {
-    ...writing(client('client_references')),
+    ...writing(client('client_references', 'client_reference_copies')),
     intake: ['upload'],
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.list': READ,
   'reference.sign_read': READ,
   'reference.remove': {
-    ...writing(client('client_references')),
+    ...writing(client('client_references', 'client_reference_copies')),
     outside: [{ provider: 'media-store', forClient: true }],
   },
   'reference.annotate': writing(client('client_references')),

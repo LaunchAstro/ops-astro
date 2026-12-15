@@ -151,6 +151,7 @@ export const PINNED_OPERATIONS = {
   'record.unlink': 'identifier',
   'record.update': 'identifier',
   'reference.annotate': 'identifier',
+  'reference.import': 'identifier',
   'reference.list': 'identifier',
   'reference.remove': 'identifier',
   'reference.sign_read': 'identifier',

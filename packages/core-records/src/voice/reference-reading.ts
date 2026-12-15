@@ -76,8 +76,18 @@ export async function listReferences(
   clientId: string,
   reader: ReferenceReader,
 ): Promise<readonly ReferenceSummary[]> {
-  const rows = await tx.query<ReferenceSummary>(
-    `select id as "referenceId", client_id as "clientId", original_name as "originalName",
+  const rows = await tx.query<
+    ReferenceSummary & {
+      readonly copiedFromVoice: NonNullable<ReferenceSummary['copiedFromVoice']> | null;
+    }
+  >(
+    `select (select jsonb_build_object('voiceReferenceId', c.voice_source_id,
+        'uploadedAt', to_char(c.source_uploaded_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+        'copiedAt', to_char(c.copied_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+        from public.client_reference_copies c
+        where c.business_id = client_references.business_id and c.reference_id = client_references.id
+          and c.copied_at is not null) as "copiedFromVoice",
+      id as "referenceId", client_id as "clientId", original_name as "originalName",
       declared_type as type, declared_bytes::int as "byteCount", declared_digest as digest,
       status, uploaded_by_person_id as "uploadedBy", kind, direction, current_fit as "currentFit",
       likes, dislikes, desired_changes as "desiredChanges",
@@ -87,7 +97,9 @@ export async function listReferences(
        and (status = 'ready' or uploaded_by_person_id = $5) order by created_at, id`,
     [...values(tx, reader), clientId],
   );
-  return rows;
+  return rows.map(({ copiedFromVoice, ...row }) =>
+    copiedFromVoice === null ? row : Object.assign(row, { copiedFromVoice }),
+  );
 }
 
 export async function countReferences(

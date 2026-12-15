@@ -13,6 +13,7 @@ import type { ClientLoginCommandName } from './surface-client-login.ts';
 import type { QuestionnaireCommandName } from './surface-questionnaire.ts';
 
 export type ClientCommandName =
+  | 'reference.import'
   | 'reference.upload_start'
   | 'reference.upload_parts'
   | 'reference.upload_complete'
