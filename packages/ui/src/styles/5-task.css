@@ -219,6 +219,10 @@
   letter-spacing: var(--type-small-strong-tracking);
   text-transform: var(--type-small-strong-case);
 }
+.mstrip > .field__error {
+  order: 1;
+  flex-basis: 100%;
+}
 .mstrip__priority {
   display: flex;
   gap: var(--s-1);
@@ -831,6 +835,9 @@
 
   letter-spacing: var(--type-body-tracking);
   text-transform: var(--type-body-case);
+}
+[data-step-tick] {
+  background: var(--surface);
 }
 [data-step] .sb__step-title {
   flex: 1;
