@@ -26,6 +26,7 @@ import type {
 } from '../../../../packages/core-wire/src/index.ts';
 import type { ReadState } from '../data/authorised-read.ts';
 import { useRead } from '../data/use-read.ts';
+import { hubOf } from '../data/live.ts';
 import type { RollupFloor } from '../data/rollup-floor.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
@@ -74,6 +75,7 @@ function useDocsScreen(props: DocsProps) {
     run: () => client.read<DocsTreeResult>('docs.tree', {}),
     deps: [client],
     rollup: props.rollup,
+    live: { hub: hubOf(client), floor: false, topic: () => 'docs' },
     isEmpty: (value) => value.folders.length === 0,
   });
   const writing: Writing | null = holdsDocsWrite(capabilities.state)
@@ -199,6 +201,7 @@ function DocsFor(props: DocsProps): ReactElement {
       <RecordState
         state={state}
         subject="docs"
+        keep
         onRetry={reload}
         empty={
           <Empty
