@@ -15,6 +15,8 @@ import {
   rankCell,
   type ProjectRow,
 } from '../../packages/ui/src/board/projects.ts';
+import { layoutColumns } from '../../packages/ui/src/board/columns.ts';
+import { widthsAfterDrag } from '../../packages/ui/src/board/widths.ts';
 import { nextSort, sortRows } from '../../packages/ui/src/board/sort.ts';
 
 const NOW = new Date(2026, 8, 30, 10, 0);
@@ -265,5 +267,31 @@ describe('CS-5.10 waiting to the top', () => {
     expect(order(rows, 'comments')).toStrictEqual(['three', 'one', 'quiet']);
     expect(order(rows, 'comments', 2)).toStrictEqual(['one', 'three', 'quiet']);
     expect(order(rows, 'comments', 3)).toStrictEqual(['quiet', 'one', 'three']);
+  });
+});
+
+describe('avatar-only assignees', () => {
+  const defaults = Object.fromEntries(columns.map((column) => [column.key, column.min]));
+  const saved = { ...defaults, name: 500, client: 160, assignee: 200 };
+  const portrait = { viewport: 1279, available: 1002 };
+  it('uses the floor and shares out the remaining space, then restores wide widths', () => {
+    const layout = layoutColumns(columns, portrait, saved);
+    const cell = (key: string) => layout.columns.find((column) => column.key === key);
+    expect(cell('assignee')).toMatchObject({ tight: true, align: 'center' });
+    expect(cell('assignee')?.px).toBeCloseTo(52);
+    expect(cell('name')?.px).toBeCloseTo(500);
+    const wide = layoutColumns(columns, { viewport: 1280, available: 1302 }, saved);
+    expect(wide.columns.find((column) => column.key === 'assignee')?.px).toBeCloseTo(200);
+  });
+
+  it('resizes across a compact column without replacing its saved width', () => {
+    const layout = layoutColumns(columns, portrait, saved);
+    const after = widthsAfterDrag(columns, layout, saved, 'client', -16);
+    expect(after?.['assignee']).toBe(200);
+    const resized = layoutColumns(columns, portrait, after);
+    const px = (key: string) => resized.columns.find((column) => column.key === key)!.px;
+    expect(px('assignee')).toBeCloseTo(52);
+    expect(px('client')).toBeCloseTo(144);
+    expect(px('due')).toBeCloseTo(134);
   });
 });

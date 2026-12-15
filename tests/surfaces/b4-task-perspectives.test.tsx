@@ -218,12 +218,7 @@ describe('B4 the facts, the record’s and outside the mock label', () => {
     ]);
     const strip = marked(facts, '.mstrip .mstrip__k');
     expect(strip.mock).toStrictEqual([]);
-    expect(strip.real.map((key) => key.replace('derived', '').trim())).toStrictEqual([
-      'Whose move',
-      'Rank',
-      'Ad hoc',
-      'Client access',
-    ]);
+    expect(strip.real).toStrictEqual(['Whose move', 'Ad hoc', 'Client access', 'Rank']);
     // A field the read carries leaves the samples, and its mock label with it.
     expect(facts?.querySelectorAll('[data-provenance="mock"]').length).toBe(0);
     await page.unmount();

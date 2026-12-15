@@ -98,12 +98,14 @@ describe('MP-4-10 ticks toggle: pointer', () => {
       }) as unknown,
     });
     expect(checked(view, 'adhoc')).toBe('true');
+    expect(node?.querySelector('svg.lucide-check')).not.toBeNull();
     // In place: the same control, still on this page.
     expect(view.find('[data-tick="adhoc"]')).toBe(node);
     server.adHoc = false;
     await view.click('[data-tick="adhoc"]');
     await tick();
     expect(sent[1]?.body['fields']).toStrictEqual({ ad_hoc: false });
+    expect(node?.querySelector('svg')).toBeNull();
     await view.unmount();
   });
 });
@@ -117,6 +119,7 @@ describe('MP-4-10 ticks toggle: keyboard', () => {
     await tick();
     expect(sent.map((one) => one.command)).toStrictEqual(['task.share_with_client']);
     expect(checked(view, 'client-access')).toBe('true');
+    expect(view.find('[data-tick="client-access"] svg.lucide-check')).not.toBeNull();
     server.clientAccess = false;
     await key(view, '[data-tick="client-access"]', 'Enter');
     await tick();

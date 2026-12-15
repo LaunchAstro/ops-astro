@@ -96,7 +96,7 @@ function HeadCell<Row>(props: {
           props.onSort(column.key);
         }}
       />
-      {props.last ? null : (
+      {props.last || column.compact ? null : (
         <GripHandle column={column} label={label} min={spec?.min ?? 0} grip={props.grip} />
       )}
     </th>

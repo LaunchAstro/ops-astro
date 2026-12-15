@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { use, useEffect, useRef, useSyncExternalStore, type ReactElement } from 'react';
-import { Select } from '@launchastro/ui';
+import {
+  use,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
+import { Icon, Select } from '@launchastro/ui';
 import type {
   InternalTaskDetail,
   TaskScores,
@@ -142,7 +150,7 @@ function ScoreEditor(
     if (disabled || !isScoreValue(value) || value === props.scores[mark]) return;
     props.custody.choose(props.task.id, props.task.revision, mark, value);
   };
-  return (
+  const fields = (
     <>
       {MARKS.map(({ key, label }) => (
         <div key={key} id={`${props.scope}-score-${key}`}>
@@ -163,11 +171,77 @@ function ScoreEditor(
       ) : null}
     </>
   );
+  return props.scope === 'panel' ? <ScorePopover>{fields}</ScorePopover> : fields;
 }
 /** Only an admitted internal read provides marks. Page and panel share its frame owner. */
 export function ScoreFields(props: Props): ReactElement | null {
   const custody = use(HeldScores);
   return custody === null || props.task.scores === undefined || !('client' in props.task) ? null : (
     <ScoreEditor key={props.task.id} {...props} scores={props.task.scores} custody={custody} />
+  );
+}
+
+// Select scrolls to its active option. In a bottom sheet the list itself
+// can extend past the dock, so bring it into view when the list opens.
+function fitScoreMenu(body: HTMLDivElement | null) {
+  const panel = body?.closest('.dpanel__body');
+  if (!body || !panel) return;
+  const observer = new MutationObserver(() => {
+    const menu = body.querySelector<HTMLElement>('[role="listbox"]');
+    if (!menu) return;
+    const available = Math.floor(panel.clientHeight / 2);
+    if (menu.offsetHeight > available) {
+      menu.style.maxHeight = `${available}px`;
+      const active = menu.querySelector('.is-active');
+      if (active) {
+        const below = active.getBoundingClientRect().bottom - menu.getBoundingClientRect().bottom;
+        if (below > 0) menu.scrollTop += Math.ceil(below);
+      }
+    }
+    const overflow = menu.getBoundingClientRect().bottom - panel.getBoundingClientRect().bottom;
+    if (overflow > 0) panel.scrollTop += Math.ceil(overflow);
+  });
+  observer.observe(body, { subtree: true, attributeFilter: ['aria-expanded'] });
+  return () => observer.disconnect();
+}
+
+function closeMarks(event: KeyboardEvent<HTMLDetailsElement>): void {
+  if (event.key !== 'Escape' || event.defaultPrevented || !event.currentTarget.open) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.currentTarget.open = false;
+  event.currentTarget.querySelector('summary')?.focus();
+}
+
+function ScorePopover(props: { readonly children: ReactElement }): ReactElement {
+  const details = useRef<HTMLDetailsElement>(null);
+  const [reset, setReset] = useState(0);
+  useEffect(() => {
+    const dismiss = (event: Event): void => {
+      const box = details.current;
+      if (!box?.open || !(event.target instanceof Node)) return;
+      const outside = !box.contains(event.target);
+      if (!outside && !box.querySelector('summary')?.contains(event.target)) return;
+      if (outside) box.open = false;
+      // A click without pointerdown can leave Select open. Reset just its
+      // controls so the score editor keeps reporting any pending write.
+      if (box.querySelector('[role="listbox"]')) setReset((previous) => previous + 1);
+    };
+    document.addEventListener('pointerdown', dismiss, true);
+    document.addEventListener('click', dismiss, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss, true);
+      document.removeEventListener('click', dismiss, true);
+    };
+  }, []);
+  return (
+    <details ref={details} className="field-callout dtp__scores" onKeyDown={closeMarks}>
+      <summary aria-label="Priority marks" title="Priority marks">
+        <Icon name="settings-sliders" size="xs" />
+      </summary>
+      <div key={reset} className="field-callout__body" ref={fitScoreMenu}>
+        {props.children}
+      </div>
+    </details>
   );
 }

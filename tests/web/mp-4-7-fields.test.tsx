@@ -9,13 +9,46 @@
 
 import { afterEach, describe, expect, it } from 'vitest';
 import { BriefField, DescriptionField } from '../../apps/web/src/screens/task/Writing.tsx';
-import { TASK_ID } from './task-page-stub.tsx';
+import { TASK_ID, tick } from './task-page-stub.tsx';
 import { mount, press, typeInto, unmountAll } from './perspective-support.tsx';
 import { DESCRIPTION_BOX, editDescription, saveDescription } from './rich-description-support.tsx';
 import { BRIEF, blur, field, pressWith, settleWrites } from './writing-support.tsx';
 
 afterEach(async () => {
   await unmountAll();
+});
+
+it('offers an empty description immediately and freezes the revision only once typing starts', async () => {
+  const { sent, client, onSaved } = field();
+  const show = (revision: number) => (
+    <DescriptionField
+      client={client}
+      recordId={TASK_ID}
+      revision={revision}
+      value={null}
+      onSaved={onSaved}
+    />
+  );
+  const view = await mount(show(2));
+  for (let attempt = 0; attempt < 50 && !view.host.querySelector(DESCRIPTION_BOX); attempt++) {
+    // eslint-disable-next-line no-await-in-loop -- flush the real lazy import
+    await tick();
+  }
+  expect(view.host.querySelector(DESCRIPTION_BOX)).not.toBeNull();
+  expect(view.text()).not.toContain('Edit description');
+  expect(document.activeElement).not.toBe(view.host.querySelector(DESCRIPTION_BOX));
+  await editDescription(view, 'Discard this');
+  await press(view, DESCRIPTION_BOX, 'Escape');
+  expect(view.host.querySelector(DESCRIPTION_BOX)?.textContent).toBe('');
+  await view.render(show(3));
+  expect(sent).toStrictEqual([]);
+  await editDescription(view, 'Publish this');
+  await view.render(show(4));
+  await blur(view, DESCRIPTION_BOX);
+  await settleWrites();
+  expect(sent).toMatchObject([{ expectedRevision: 3, fields: { description: 'Publish this' } }]);
+  expect(view.text()).toContain('Edit description');
+  expect(view.text()).toContain('Publish this');
 });
 
 describe('MP-4-7 CS-4.24 write the rich description', () => {

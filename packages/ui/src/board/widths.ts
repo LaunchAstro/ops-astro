@@ -99,7 +99,8 @@ export function widthsAfterDrag<Row>(
   key: string,
   dx: number,
 ): ColumnWidths | null {
-  const laid = layout.columns;
+  // A compact column neither takes nor gives width. Keep its wide preference.
+  const laid = layout.columns.filter((column) => !column.compact);
   const index = laid.findIndex((column) => column.key === key);
   const floors = laid.map((one) => ({
     min: columns.find((column) => column.key === one.key)?.min ?? 0,
