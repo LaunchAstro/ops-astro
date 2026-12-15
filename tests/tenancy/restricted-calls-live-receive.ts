@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// #2656: `ops_live_may_receive(text)`, called as authenticated on the hosted
+// #2656: `ops_live_may_receive(text)`, called as ops_astro_live_receiver on the hosted
 // world `restricted-calls-live.ts` builds, for every scope Ada must not hear.
 // Ada is a member of alpha only and holds alpha's live token for the board,
 // client 1's topic and her own person topic, as the API mints one for what she
@@ -28,7 +28,7 @@ export interface HostedLive {
 /** `text` run as `role`, with `claims` as the request's (a string as given), committed; its rows or its refusal. */
 export async function runAs(
   db: EmptyDatabase,
-  role: 'anon' | 'authenticated',
+  role: 'anon' | 'authenticated' | 'ops_astro_live_receiver',
   claims: Record<string, unknown> | string | undefined,
   text: string,
   parameters: readonly unknown[] = [],
@@ -48,7 +48,7 @@ export async function runAs(
   }
 }
 
-/** What the check answers `topic` for `claims` as authenticated, with the outcome, and whether anything was written. */
+/** What the check answers `topic` for `claims` as ops_astro_live_receiver, with the outcome, and whether anything was written. */
 async function receive(
   world: HostedLive,
   topic: string | null,
@@ -57,7 +57,7 @@ async function receive(
   const before = await fingerprint(world.db.admin, 'realtime.messages');
   const { outcome, rows } = await runAs(
     world.db,
-    'authenticated',
+    'ops_astro_live_receiver',
     claims,
     'select public.ops_live_may_receive($1::text) as may',
     [topic],
@@ -72,7 +72,7 @@ const admitted = { outcome: 'rows 1', may: true, wrote: false };
 // eslint-disable-next-line max-lines-per-function -- one check's cases
 export function describeLiveReceive(world: () => HostedLive): void {
   // eslint-disable-next-line max-lines-per-function -- one check's cases
-  describe('ops_live_may_receive(text) as authenticated', () => {
+  describe('ops_live_may_receive(text) as ops_astro_live_receiver', () => {
     it("admits Ada's own listed topics, the control that the refusals below are the check's", async () => {
       const { alpha, ada } = world();
       for (const topic of [

@@ -45,8 +45,8 @@ const B64URL = /^[A-Za-z0-9_-]+$/u;
  * A `wss://<host>/realtime/v1` address as the URL parser reads it back: no
  * credentials, query or fragment, not even an empty `?` or `#`.
  */
-function isRealtimeUrl(raw: string): boolean {
-  if (raw.includes('?') || raw.includes('#')) return false;
+export function isRealtimeUrl(raw: string): boolean {
+  if (/[\s;?#]/u.test(raw)) return false;
   let url: URL;
   try {
     url = new URL(raw);
@@ -57,6 +57,7 @@ function isRealtimeUrl(raw: string): boolean {
     url.href === raw &&
     url.protocol === 'wss:' &&
     url.hostname !== '' &&
+    !url.hostname.includes('*') &&
     url.username === '' &&
     url.password === '' &&
     url.pathname === '/realtime/v1' &&
