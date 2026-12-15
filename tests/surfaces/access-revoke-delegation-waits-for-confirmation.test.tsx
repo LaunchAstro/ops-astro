@@ -12,12 +12,19 @@ import { mount, settle } from './mount.tsx';
 
 it('Revoke delegation waits for confirmation before sending', async () => {
   const sent: string[] = [];
+  const live: string[] = [];
   const client = new OperationsClient({
     origin: '',
     businessKey: 'alpha',
     signedIn: true,
     fetch: (input) => {
       const path = String(input);
+      if (path === '/api/b/alpha/live?topic=access&topic=account') {
+        live.push(path);
+        return Promise.resolve(
+          new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } }),
+        );
+      }
       if (path.endsWith('/access/read')) return Promise.resolve(json(access([ADA, MIA])));
       if (path.endsWith('/session/capabilities')) return Promise.resolve(json({ grants: [] }));
       sent.push(path);
@@ -29,5 +36,6 @@ it('Revoke delegation waits for confirmation before sending', async () => {
   await settle();
   await pressRevokeDelegation(view, 'd-1');
   await settle();
+  expect(live).toEqual(['/api/b/alpha/live?topic=access&topic=account']);
   expect(sent, 'the first press must ask for confirmation without revoking').toEqual([]);
 });

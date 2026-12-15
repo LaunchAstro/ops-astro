@@ -13,21 +13,21 @@
 // nothing: the reactor's own conversation is read again on its answer, and each followed one
 // every 30 seconds, so other people's reactions arrive within that.
 //
-// Every conversation held is followed (the panel keeps which is open to itself), the most
-// recently active first, up to `FOLLOWED` of the tab's 32 topics; one past the cap still moves
+// The open conversation is followed first, then the most recently active, up to
+// `FOLLOWED` of the tab's 32 topics; one past the cap still moves
 // through the list. `closed` on a topic (the reader left, or was removed) re-reads the list,
 // which shows a group left read-only; a change re-reads a group it shows departed as such.
 
 import { useEffect, useRef, useState } from 'react';
-import type { DirectThread, GroupThread } from '@launchastro/ui';
+import type { DirectThread, GroupThread, TeamConversations } from '@launchastro/ui';
 import type {
   ChatConversationView,
   ChatConversationsResult,
   ChatMessagesResult,
 } from '../../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
-import { BOARD } from '../../data/board-live.ts';
 import { hubOf } from '../../data/live.ts';
+import { followList, useActiveConversation } from './chat-live.ts';
 import { commandOf } from './commands.ts';
 import { useChatCommands, type ChatRun } from './chat-commands.ts';
 import type { Talk } from './outbox.ts';
@@ -49,6 +49,7 @@ type Held = Readonly<Record<string, Kept | null>>;
 export interface ChatModel {
   readonly list: Listed;
   readonly held: Held;
+  readonly select: NonNullable<TeamConversations['onSelect']>;
   /** The first list and each of its conversations' messages have answered; unavailable is not. */
   readonly settled: boolean;
   readonly run: ChatRun;
@@ -73,12 +74,16 @@ function stale(view: ChatConversationView, held: ChatMessagesResult | null | und
   );
 }
 
-/** The topics followed: the most recently active conversations, up to `FOLLOWED`. */
-function topicsOf(list: Listed): string {
+/** The active conversation, then the most recently active, up to `FOLLOWED`. */
+function topicsOf(list: Listed, active: string | null): string {
   if (list === null || list === 'none') return '';
   const recent = (view: ChatConversationView): number => timeOf(view.lastMessageAt) ?? 0;
   return list
-    .toSorted((a, b) => recent(b) - recent(a))
+    .toSorted(
+      (a, b) =>
+        Number(b.conversationId === active) - Number(a.conversationId === active) ||
+        recent(b) - recent(a),
+    )
     .slice(0, FOLLOWED)
     .map((view) => view.conversationId)
     .join(' ');
@@ -140,7 +145,10 @@ function useReads(
     };
     setReads({ list, messages });
     if (sharedReload === undefined) list();
-    const stop = sharedReload === undefined ? hubOf(client).follow(BOARD, list) : () => {};
+    const stop =
+      sharedReload === undefined
+        ? followList(client, list, () => current)
+        : hubOf(client).follow('account', list, { floor: false });
     return () => {
       current = false;
       stop();
@@ -153,10 +161,15 @@ function useReads(
 }
 
 /** Each followed conversation's topic: `closed` re-reads the list, a change its messages. */
-function useTopics(client: OperationsClient, reads: Reads | null, list: Listed): void {
+function useTopics(
+  client: OperationsClient,
+  reads: Reads | null,
+  list: Listed,
+  active: string | null,
+): void {
   const listRef = useRef(list);
   listRef.current = list;
-  const topics = topicsOf(list);
+  const topics = topicsOf(list, active);
   useEffect(() => {
     if (reads === null || topics === '') return;
     const hub = hubOf(client);
@@ -200,9 +213,10 @@ export function useChat(
   const [ownList, setList] = useState<Listed>(null);
   const list: Listed = shared === null ? ownList : shared.listed;
   const [held, setHeld] = useState<Held>({});
+  const { active, select } = useActiveConversation(list);
   const reads = useReads(client, grantKey, setList, setHeld, shared?.reload);
   useMessageReads(reads, list, held);
-  useTopics(client, reads, list);
+  useTopics(client, reads, list, active);
 
   const settledRef = useRef(false);
   if (list === null) settledRef.current = false;
@@ -218,7 +232,7 @@ export function useChat(
     reads?.messages(conversationId, leftIn(list, conversationId));
   };
 
-  return { list, held, settled: settledRef.current, run, reread };
+  return { list, held, settled: settledRef.current, run, reread, select };
 }
 
 /**
@@ -256,6 +270,7 @@ export function talkOf(chat: ChatModel, me: string): Talk | null {
   return {
     threads,
     groups,
+    onSelect: chat.select,
     onMarkRead: (person, upTo) => {
       const conversationId = directWith(person);
       if (conversationId !== undefined) void chat.run('chat.mark_read', { conversationId, upTo });

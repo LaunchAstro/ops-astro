@@ -74,7 +74,7 @@ it('recovers cold compact Todos on online without a pre-admission privileged str
   const view = await mount(screen(server, 'todos'));
   await tick();
   expect(view.text()).toContain('unavailable');
-  expect(server.streams()).toHaveLength(0);
+  expect(server.streams()).toEqual([['account', 'clients', 'people']]);
   const before = server.requests('/task/todos').length;
   server.fail(null);
   server.change();
@@ -96,7 +96,7 @@ it('recovers cold default compact Todos on online with its exact initial scope b
   const view = await mount(<TodosScreen client={server.client} grantKey="alpha:ada" now={now} />);
   await tick();
   expect(view.text()).toContain('unavailable');
-  expect(server.streams()).toHaveLength(0);
+  expect(server.streams()).toEqual([['account', 'clients', 'people']]);
   const before = server.requests('/task/todos').length;
   const body = server.requests('/task/todos').at(-1)?.body;
   server.fail(null);

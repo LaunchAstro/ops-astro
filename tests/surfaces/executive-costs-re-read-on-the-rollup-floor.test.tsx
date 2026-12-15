@@ -59,9 +59,16 @@ const opened: Mounted[] = [];
 /** Executive as the application draws it, answering each read with `answer()` at the time. */
 async function open(
   answer: () => AgentCostsResult,
-): Promise<{ readonly page: Mounted; readonly sent: string[] }> {
+): Promise<{ readonly page: Mounted; readonly sent: string[]; readonly live: string[] }> {
   const sent: string[] = [];
+  const live: string[] = [];
   const fetch = ((url: string | URL, init?: RequestInit) => {
+    if (String(url) === '/api/b/alpha/live?topic=finance') {
+      live.push(String(url));
+      return Promise.resolve(
+        new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } }),
+      );
+    }
     sent.push(`${String(url)} ${String(init?.body ?? '')}`);
     return Promise.resolve(json(answer()));
   }) as typeof globalThis.fetch;
@@ -77,7 +84,7 @@ async function open(
     }),
   );
   opened.push(page);
-  return { page, sent };
+  return { page, sent, live };
 }
 
 afterEach(async () => {
@@ -116,6 +123,11 @@ describe('Executive: what our agents cost us, kept fresh', () => {
       throw new Error('refresh did not leave');
     };
     const fetch: typeof globalThis.fetch = async (url) => {
+      if (String(url) === '/api/b/alpha/live?topic=finance') {
+        return new Response(new ReadableStream(), {
+          headers: { 'content-type': 'text/event-stream' },
+        });
+      }
       if (!String(url).endsWith('/finance/agent_costs')) return json({ ok: true });
       reads += 1;
       if (reads === 1) return json(result);
@@ -166,7 +178,7 @@ describe('Executive: what our agents cost us, kept fresh', () => {
       });
     };
     let cost: string | null = null;
-    const { page, sent } = await open(() => costs(cost));
+    const { page, sent, live } = await open(() => costs(cost));
     await pass(1);
     expect(runRow(page)).toContain('no price yet');
     // The run settles while the page stays open: within 30 s it shows its cost.
@@ -187,6 +199,7 @@ describe('Executive: what our agents cost us, kept fresh', () => {
     await pass(1);
     expect(sent).toHaveLength(4);
     // Every re-read asks for the period fixed when the page opened.
+    expect(live).toEqual(['/api/b/alpha/live?topic=finance']);
     expect(new Set(sent).size).toBe(1);
     expect(sent[0]).toContain('"to":"2026-09-30T12:00:00.000Z"');
   });

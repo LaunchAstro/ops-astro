@@ -15,6 +15,7 @@
 // client (another business) starts the panel empty, dropping whatever the last
 // one still had in flight, its answers to changes included.
 
+import { useLiveRefresh } from '../../data/live-refresh.ts';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { Empty } from '@launchastro/ui';
 import type {
@@ -72,6 +73,9 @@ function useListing(client: OperationsClient): {
     };
   }, [load]);
 
+  useLiveRefresh(client, undefined, 'automation', () => {
+    void load();
+  });
   return { listing, load, current };
 }
 

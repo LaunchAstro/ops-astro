@@ -4,7 +4,7 @@
 // above the per-client region. One read, `finance.skill_costs`, draws the
 // lede, a row per skill and the attribution foot per currency. It is read as
 // the signal sections are: through `useRead`, keyed on the grant and re-read
-// on the rollup floor.
+// on finance changes and the retained rollup floor.
 //
 // The section is not drawn when nothing the caller may see has run, nor for a
 // caller the read refuses. A skill's figure has three branches, by how many of
@@ -23,8 +23,9 @@ import type {
   SkillCostsResult,
 } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import type { RollupFloor } from '../../data/rollup-floor.ts';
+import { tabRollupFloor, type RollupFloor } from '../../data/rollup-floor.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
 import { RecordState } from '../../views/record-state.tsx';
 import { money } from '../../views/proposal-record.tsx';
 import { plural } from './signal-view.ts';
@@ -229,7 +230,8 @@ export function SkillCostingSection(props: {
     grantKey: props.grantKey,
     run: () => client.read<SkillCostsResult>('finance.skill_costs', {}),
     isEmpty: (value) => costingOf(value) === null,
-    ...(props.rollup === undefined ? {} : { rollup: props.rollup }),
+    rollup: props.rollup ?? tabRollupFloor(),
+    live: { hub: hubOf(client), floor: false, topic: () => 'finance' },
     deps: [],
   });
   // Nothing has run, or the caller may not see costs: the section is absent.

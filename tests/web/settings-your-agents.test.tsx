@@ -34,6 +34,11 @@ function server(refuse?: { readonly code: string; readonly fixes: readonly strin
     const at = String(url);
     const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
     sent.push({ at, body });
+    if (at === '/api/b/alpha/live?topic=agents') {
+      return Promise.resolve(
+        new Response(new ReadableStream(), { headers: { 'content-type': 'text/event-stream' } }),
+      );
+    }
     if (at.endsWith('/agent/mine')) return Promise.resolve(json({ ok: true, agents }));
     if (refuse !== undefined) {
       return Promise.resolve(json({ refused: true, names: ['name'], ...refuse }, 422));
@@ -52,7 +57,9 @@ const group = (fetch: typeof globalThis.fetch) => (
 );
 
 const writes = (api: ReturnType<typeof server>) =>
-  api.sent.filter((call) => !call.at.endsWith('/agent/mine'));
+  api.sent.filter(
+    (call) => !call.at.endsWith('/agent/mine') && call.at !== '/api/b/alpha/live?topic=agents',
+  );
 
 let mounted: Mounted | null = null;
 afterEach(async () => {
@@ -72,6 +79,7 @@ it('lists my agents by name, and Make my agent sends the name typed and reads th
     writes(api).map((call) => [call.at.split('/').slice(-2).join('/'), call.body['name']]),
   ).toEqual([['agent/create', 'Reply drafter']]);
   expect(api.sent.filter((call) => call.at.endsWith('/agent/mine'))).toHaveLength(2);
+  expect(api.sent.filter((call) => call.at === '/api/b/alpha/live?topic=agents')).toHaveLength(1);
   expect(mounted.find('[data-agents-outcome="done"]')?.textContent).toBe(
     'Made your agent Reply drafter.',
   );

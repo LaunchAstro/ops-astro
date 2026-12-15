@@ -65,7 +65,17 @@ describe.skipIf(databaseUrlFromEnvironment() === undefined)(
           [world.id, world.clients[0], world.ada.actor],
         );
       });
-      expect((await topics()).toSorted()).toEqual(clientTopics(world.clients[0]).toSorted());
+      expect((await topics()).toSorted()).toEqual(
+        [
+          ...clientTopics(world.clients[0]),
+          ...[
+            'connections',
+            `connections:${world.clients[0]}`,
+            'finance',
+            `finance:${world.clients[0]}`,
+          ].map((part) => topicOf(world.id, part)),
+        ].toSorted(),
+      );
       for (const signal of await signals(db.admin)) {
         expect(signal.event).toBe('changed');
         expect(Object.keys(signal.payload).toSorted()).toEqual(['id', 'r']);

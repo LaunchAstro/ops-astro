@@ -114,3 +114,61 @@ test('applies the real format migration as a non-superuser table owner', async (
   });
   expect((await migrateSecretDigests(owner, keys, CUTOFF)).rewritten).toBe(4);
 });
+
+test('pauses the live publisher during maintenance and restores its enabled state', async () => {
+  const { db, owner } = await setup();
+  const initialGuards = await guards(db);
+  // If maintenance fires the publisher, it fails before this receipt can be returned.
+  await db.admin.execute(`create or replace function public.live_screen_changed()
+    returns trigger language plpgsql as $$ begin
+      raise exception 'publisher must not run during digest maintenance';
+    end $$`);
+  expect((await migrateSecretDigests(owner, keys, CUTOFF)).rewritten).toBe(4);
+  expect(await guards(db)).toEqual(initialGuards);
+});
+
+test.each([
+  'alter table public.operations enable always trigger operations_live_screen',
+  `drop trigger operations_live_screen on public.operations;
+   create trigger operations_live_screen after insert or update or delete on public.operations
+   for each row execute function public.live_screen_changed('domain:operations')`,
+  `create trigger unreviewed_publisher after update on public.operations
+   for each row execute function public.live_screen_changed('correction-operation')`,
+])('refuses an altered or additional publisher before changing digests: %s', async (sql) => {
+  const { db, owner } = await setup();
+  const before = await snapshot(db);
+  await db.admin.execute(sql);
+  const initialGuards = await guards(db);
+  await expect(migrateSecretDigests(owner, keys, CUTOFF)).rejects.toThrow(
+    'SECRET_DIGEST_MIGRATION_REFUSED',
+  );
+  expect(await snapshot(db)).toEqual(before);
+  expect(await guards(db)).toEqual(initialGuards);
+});
+
+test('a rewrite failure rolls back digests, the paused publisher and both storage guards', async () => {
+  const { db, owner } = await setup();
+  const before = await snapshot(db);
+  const initialGuards = await guards(db);
+  const failing: typeof owner = {
+    ...owner,
+    transaction: (run, options) =>
+      owner.transaction((execute) => {
+        const intercepted: typeof execute = async <Row>(
+          sql: string,
+          values?: readonly unknown[],
+        ) => {
+          const result = await execute<Row>(sql, values);
+          if (sql.startsWith('update public.operations'))
+            throw new Error('maintenance interrupted');
+          return result;
+        };
+        return run(intercepted);
+      }, options),
+  };
+  await expect(migrateSecretDigests(failing, keys, CUTOFF)).rejects.toThrow(
+    'SECRET_DIGEST_MIGRATION_REFUSED',
+  );
+  expect(await snapshot(db)).toEqual(before);
+  expect(await guards(db)).toEqual(initialGuards);
+});

@@ -25,7 +25,9 @@ import type {
   DocsTreeResult,
 } from '../../../../packages/core-wire/src/index.ts';
 import type { ReadState } from '../data/authorised-read.ts';
+import { useCapabilities } from '../data/use-capabilities.ts';
 import { useRead } from '../data/use-read.ts';
+import { hubOf } from '../data/live.ts';
 import type { RollupFloor } from '../data/rollup-floor.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
@@ -38,9 +40,13 @@ import { useDocsWrite } from './docs/docs-write.ts';
 import { docsAt, pageNamedIn } from './docs/docs-address.ts';
 
 /** Whether the session holds `docs:write`, as `session.capabilities` answers it. */
-const holdsDocsWrite = (state: ReadState<CapabilitiesResult>): boolean =>
-  state.outcome === 'ready' &&
-  state.value.grants.some((grant) => grant.collection === 'docs' && grant.action === 'write');
+const holdsDocsWrite = (state: ReadState<CapabilitiesResult>): boolean => {
+  const value =
+    state.outcome === 'ready' ? state.value : state.outcome === 'loading' ? state.previous : null;
+  return (
+    value?.grants.some((grant) => grant.collection === 'docs' && grant.action === 'write') === true
+  );
+};
 
 /** `holdsDocsWrite`, or null while `session.capabilities` has not answered. */
 const mayWriteDocs = (state: ReadState<CapabilitiesResult>): boolean | null =>
@@ -64,16 +70,13 @@ function useDocsScreen(props: DocsProps) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [changes, setChanges] = useState(0);
   const send = useDocsWrite(client, grantKey);
-  const capabilities = useRead<CapabilitiesResult>({
-    grantKey,
-    run: () => client.read<CapabilitiesResult>('session.capabilities', {}),
-    deps: [client],
-  });
+  const capabilities = useCapabilities(client, grantKey, props.rollup);
   const tree = useRead<DocsTreeResult>({
     grantKey,
     run: () => client.read<DocsTreeResult>('docs.tree', {}),
     deps: [client],
     rollup: props.rollup,
+    live: { hub: hubOf(client), floor: false, topic: () => 'docs' },
     isEmpty: (value) => value.folders.length === 0,
   });
   const writing: Writing | null = holdsDocsWrite(capabilities.state)
@@ -199,6 +202,7 @@ function DocsFor(props: DocsProps): ReactElement {
       <RecordState
         state={state}
         subject="docs"
+        keep
         onRetry={reload}
         empty={
           <Empty

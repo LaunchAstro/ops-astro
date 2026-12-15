@@ -18,6 +18,8 @@ import { useState, type ReactElement } from 'react';
 import { Button, Card, Table } from '@launchastro/ui';
 import { ownerOf, useDesk, type Tag } from '../../data/owned.ts';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
+import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { describeFailure } from '../../records/submit.ts';
 import { RecordState } from '../../views/record-state.tsx';
@@ -125,6 +127,8 @@ export function OwnSessions(props: {
 }): ReactElement {
   const { client, grantKey } = props;
   const { state, reload } = useRead<SessionsList>({
+    live: { hub: hubOf(client), floor: false, topic: () => 'account' },
+    rollup: tabRollupFloor(),
     grantKey,
     run: () => client.account<SessionsList>('sessions/list'),
     deps: [client],
@@ -137,7 +141,7 @@ export function OwnSessions(props: {
   return (
     <section className="sb__sect" data-sessions="panel">
       <Card title="Your sessions" sub="Where you are signed in now, newest first.">
-        <RecordState state={state} subject="sessions" onRetry={reload}>
+        <RecordState state={state} subject="sessions" onRetry={reload} keep>
           {(list) => (
             <div className="stack">
               {outcome === null ? null : (

@@ -16,6 +16,8 @@ import type { ReactElement, ReactNode } from 'react';
 import { Card, Empty, StatusMark, Table } from '@launchastro/ui';
 import { initialState } from '../data/authorised-read.ts';
 import { useRead } from '../data/use-read.ts';
+import { hubOf } from '../data/live.ts';
+import { tabRollupFloor } from '../data/rollup-floor.ts';
 import type { OperationsClient } from '../operations/client.ts';
 import { RecordState } from '../views/record-state.tsx';
 import { Health } from './Telemetry.tsx';
@@ -169,6 +171,8 @@ export function OperationsScreen(props: OperationsScreenProps): ReactElement {
   const pin = runbookPinOf(props.address);
   const { state, reload, own } = useRead<OperationsReadResult>({
     grantKey,
+    live: { hub: hubOf(client), floor: false, topic: () => 'operations' },
+    rollup: tabRollupFloor(),
     run: () => client.read<OperationsReadResult>('operations.read', pin ?? {}),
     deps: [client, pin?.['runbookVersion'], pin?.['runbookDigest']],
   });
@@ -183,6 +187,7 @@ export function OperationsScreen(props: OperationsScreenProps): ReactElement {
       <RecordState
         state={own ? state : initialState<OperationsReadResult>(grantKey)}
         subject="the operations view"
+        keep
         onRetry={reload}
       >
         {(result) => (

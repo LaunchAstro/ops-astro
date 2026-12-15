@@ -29,6 +29,9 @@ function server(answer: () => Response) {
   const asked: { url: string; headers: Headers }[] = [];
   const fetch = ((url: string | URL, init?: RequestInit) => {
     asked.push({ url: String(url), headers: new Headers(init?.headers) });
+    if (String(url) === '/api/public/b/alpha/legal/privacy-policy/live/realtime') {
+      return Promise.resolve(json({}, 404));
+    }
     return Promise.resolve(answer());
   }) as unknown as typeof globalThis.fetch;
   return { fetch, asked };
@@ -91,8 +94,11 @@ describe('C81 public legal page, published', () => {
       'Claude and ChatGPT receive none.',
       'Part B. Collection notices.',
     ]);
-    // The one public read, of this business and document, with no bearer.
-    expect(api.asked.map((each) => each.url)).toEqual(['/api/public/b/alpha/legal/privacy-policy']);
+    // The public read and its document-specific subscription both omit a bearer.
+    expect(api.asked.map((each) => each.url)).toEqual([
+      '/api/public/b/alpha/legal/privacy-policy',
+      '/api/public/b/alpha/legal/privacy-policy/live/realtime',
+    ]);
     for (const each of api.asked) expect(each.headers.get('authorization')).toBeNull();
     // The business's other public documents, and the way back to sign-in.
     expect(hrefs(view)).toEqual(

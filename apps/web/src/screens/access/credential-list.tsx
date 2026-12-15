@@ -12,6 +12,8 @@
 import type { ReactElement } from 'react';
 import { Button, Chip } from '@launchastro/ui';
 import { useRead } from '../../data/use-read.ts';
+import { hubOf } from '../../data/live.ts';
+import { tabRollupFloor } from '../../data/rollup-floor.ts';
 import type { ReadState } from '../../data/authorised-read.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
@@ -23,6 +25,8 @@ import type {
 /** The list read, again on `reload` after each act that changed it. */
 export const useCredentialList = (client: OperationsClient, grantKey: string) =>
   useRead<CredentialListResult>({
+    live: { hub: hubOf(client), floor: false, topic: () => 'access' },
+    rollup: tabRollupFloor(),
     grantKey,
     run: () => client.read<CredentialListResult>('credential.list', {}),
     isEmpty: (value) => value.credentials.length === 0,

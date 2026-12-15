@@ -102,6 +102,37 @@ it('promotes the same artefact with runtime origins, omitting Realtime while uns
   expect(answer.body).toBe(html);
 });
 
+const mediaSettings = {
+  MEDIA_STORE: 'readback',
+  MEDIA_STORE_CREDENTIAL: 'media_store',
+  MEDIA_STORE_CREDENTIALS_FILE: '/synthetic/credentials.json',
+  MEDIA_STORE_DESTINATIONS: JSON.stringify([
+    { key: 'media_store', origin: 'https://objects.example.test', post: false },
+  ]),
+};
+
+it('allows signed reference uploads only to the configured custody destination', () => {
+  const answer = page('/', 'GET', { ...settings, ...mediaSettings });
+  expect(answer.headers['content-security-policy']).toBe(
+    "script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; connect-src 'self' https://signin.example.test wss://live.example.test https://objects.example.test",
+  );
+});
+
+it.each([
+  'https://*.example.test',
+  'https://objects.example.test;connect-src',
+  'http://objects.example.test',
+  'https://objects.example.test/path',
+])('refuses an unsafe media destination %s without reflecting it', (origin) => {
+  const answer = page('/', 'GET', {
+    ...settings,
+    ...mediaSettings,
+    MEDIA_STORE_DESTINATIONS: JSON.stringify([{ key: 'media_store', origin }]),
+  });
+  expect(answer.error).toContain('MEDIA_STORE_DESTINATIONS');
+  expect(answer.error).not.toContain(origin);
+});
+
 it.each([
   ['GOTRUE_URL', 'https://signin.example.test/; connect-src *'],
   ['GOTRUE_URL', 'https://user:private-marker@example.test/auth/v1'],

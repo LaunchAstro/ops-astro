@@ -1,0 +1,5 @@
+{
+  "kind": "invariant",
+  "isolation": false,
+  "why": "screen invalidations remain content-free, transactional and scoped to the affected business, person and client"
+}

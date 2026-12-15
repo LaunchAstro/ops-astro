@@ -11,6 +11,7 @@
 // and the broker's own check under the cap is what refuses a reply, in its
 // own words in the tab.
 
+import { useLiveRefresh } from '../data/live-refresh.ts';
 import { useEffect, useState, type ReactElement } from 'react';
 import type {
   AllowanceResult,
@@ -55,6 +56,11 @@ export function AllowanceLine(props: AllowanceLineProps): ReactElement | null {
   // The figures are the conversation's they were read for: another tab's, still
   // held while this one's read is out, are never called "This conversation".
   const [held, setHeld] = useState<Held | null>(null);
+  const [liveVersion, setLiveVersion] = useState(0);
+  useLiveRefresh(client, tab, 'allowance', () => {
+    setLiveVersion((n) => n + 1);
+  });
+
   useEffect(() => {
     let current = true;
     const body = conversationId === null ? {} : { conversationId };
@@ -70,7 +76,7 @@ export function AllowanceLine(props: AllowanceLineProps): ReactElement | null {
     };
     // `settled` is read by no line here: it is the reload's trigger.
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [client, tab, conversationId, settled]);
+  }, [client, tab, conversationId, settled, liveVersion]);
   const own = held?.client === client && held.tab === tab && held.conversationId === conversationId;
   const allowance = own ? held.allowance : null;
   const line = allowance === null ? null : words(allowance);

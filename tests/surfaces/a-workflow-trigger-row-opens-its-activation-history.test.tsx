@@ -118,8 +118,15 @@ const OLDER = {
 
 function server(options: { readonly refuse?: boolean } = {}) {
   const asked: Record<string, unknown>[] = [];
+  const live: string[] = [];
   const fetch = (async (url: string | URL, init?: RequestInit) => {
     const at = String(url);
+    if (at === '/api/b/alpha/live?topic=automation') {
+      live.push(at);
+      return new Response(new ReadableStream(), {
+        headers: { 'content-type': 'text/event-stream' },
+      });
+    }
     if (at.endsWith('/automation/registry')) return await Promise.resolve(json(REGISTRY));
     if (at.endsWith('/automation/history')) {
       const body = JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>;
@@ -134,7 +141,7 @@ function server(options: { readonly refuse?: boolean } = {}) {
     }
     return json({ refused: true, code: 'NOT_FOUND', names: [], fixes: [] }, 404);
   }) as typeof globalThis.fetch;
-  return { fetch, asked };
+  return { fetch, asked, live };
 }
 
 const clientOf = (fetch: typeof globalThis.fetch): OperationsClient =>
@@ -181,7 +188,13 @@ describe('an activation history on Workflow triggers', () => {
     await tick();
     await page.click(`${HISTORY} [data-control="history-older"]`);
     await tick();
-    expect(stub.asked.map(({ cursor }) => cursor)).toStrictEqual([undefined, 'cursor-2']);
+    expect(stub.live).toEqual(['/api/b/alpha/live?topic=automation']);
+    // Loading another page refreshes the prefix before following its current cursor.
+    expect(stub.asked.map(({ cursor }) => cursor)).toStrictEqual([
+      undefined,
+      undefined,
+      'cursor-2',
+    ]);
     expect(entries(page)).toStrictEqual(['e-3', 'o-2', 'o-1', 'e-1']);
     expect(page.find(`${HISTORY} [data-entry="e-1"]`)?.closest('tr')?.textContent).toContain(
       'Adopted a version',

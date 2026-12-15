@@ -16,8 +16,10 @@
 // says nothing about which it was.
 // The body is drawn as text paragraphs, split on blank lines, never as markup.
 
-import { useEffect, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Card, Empty } from '@launchastro/ui';
+import { useLiveRefresh } from '../data/live-refresh.ts';
+import { publicLegalLive } from '../data/public-legal-live.ts';
 import { pathTo } from '../routes.ts';
 import {
   INSTALLATION_LEGAL_PREFIX,
@@ -49,7 +51,7 @@ export interface LegalScreenProps {
   readonly query: string;
   readonly apiOrigin: string;
   /** Reads a public address: the open route's fetch, handed in by the registry. */
-  readonly read: (address: string) => Promise<Response>;
+  readonly read: (address: string, init?: RequestInit) => Promise<Response>;
 }
 
 /** The pin of an evidence link's query, as the public read takes it, or nothing. */
@@ -101,23 +103,49 @@ export function legalPage(
   );
 }
 
-export function LegalScreen(props: LegalScreenProps): ReactElement {
-  const [answer, setAnswer] = useState<Answer>('reading');
-  const title = PUBLIC_DOCUMENTS.find(([name]) => name === props.document)?.[1];
+function usePublication(props: LegalScreenProps): Answer {
+  const [held, setHeld] = useState<{ readonly of: string; readonly answer: Answer } | null>(null);
+  const [liveVersion, setLiveVersion] = useState(0);
+  const pinned = pinOf(props.query) !== '';
+
   const { from, document, query, apiOrigin, read } = props;
   // One string for the effect's dependency: the source object is made anew on every draw.
   const source = from === 'installation' ? '' : from.business;
+  const owner = JSON.stringify([apiOrigin, source, document, query]);
+  const subscription = useMemo(() => {
+    const prefix =
+      source === ''
+        ? INSTALLATION_LEGAL_PREFIX
+        : `${PUBLIC_PREFIX}${encodeURIComponent(source)}/legal/`;
+    return publicLegalLive(`${apiOrigin}${prefix}${encodeURIComponent(document)}`, read);
+  }, [apiOrigin, source, document, read]);
+  useLiveRefresh(
+    subscription,
+    source,
+    'legal',
+    () => {
+      setLiveVersion((n) => n + 1);
+    },
+    !pinned,
+  );
   useEffect(() => {
     let current = true;
     const whose: LegalSource = source === '' ? 'installation' : { business: source };
     void (async () => {
       const next = await readPublished({ from: whose, document, query, apiOrigin, read });
-      if (current) setAnswer(next);
+      if (current) setHeld({ of: owner, answer: next });
     })();
     return () => {
       current = false;
     };
-  }, [source, document, query, apiOrigin, read]);
+  }, [source, document, query, apiOrigin, read, liveVersion, owner]);
+
+  return held?.of === owner ? held.answer : 'reading';
+}
+
+export function LegalScreen(props: LegalScreenProps): ReactElement {
+  const answer = usePublication(props);
+  const title = PUBLIC_DOCUMENTS.find(([name]) => name === props.document)?.[1];
 
   return (
     <div data-screen="legal">
@@ -137,7 +165,7 @@ export function LegalScreen(props: LegalScreenProps): ReactElement {
           ))}
         </Card>
       )}
-      <OtherDocuments from={from} document={document} />
+      <OtherDocuments from={props.from} document={props.document} />
     </div>
   );
 }

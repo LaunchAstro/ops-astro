@@ -150,7 +150,7 @@ export function App(props: AppProps): ReactElement {
   });
   const { idleWarning } = renewing;
 
-  const personName = usePersonName(client, team, props.storage);
+  const personName = usePersonName(client, team, props.storage, agency);
   const onSwitch = (businessKey: string, address: string): void => {
     if (session === null) return;
     const moved = { ...session, businessKey };

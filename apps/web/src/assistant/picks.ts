@@ -8,10 +8,11 @@
 // page, before anything is read. The person's moves (a pick, another page) go
 // through `moved`, so a choice is only ever a row the card shows.
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { AssistantPick, AssistantPickMove, AssistantPickRow } from '@launchastro/ui';
 import type { TaskReadResult } from '../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../operations/client.ts';
+import { useLiveRefresh } from '../data/live-refresh.ts';
 import { settle } from '../records/use-command.ts';
 import { keyIn, type AssistantState } from './chats.ts';
 import { sourceOf } from './proposals.ts';
@@ -66,39 +67,85 @@ export interface PickView {
   readonly grantKey?: string | undefined;
 }
 
+function usePickOwner(view: PickView) {
+  const owner = useMemo(
+    () => ({ active: true, fresh: true, out: new Map<string, { readonly pick: AssistantPick }>() }),
+    [view.client, view.grantKey],
+  );
+  const latest = useRef(owner);
+  latest.current = owner;
+  useEffect(() => {
+    owner.active = true;
+    return () => {
+      owner.active = false;
+    };
+  }, [owner]);
+  return { owner, latest };
+}
+
+function readPicks(
+  view: PickView,
+  store: Store,
+  live: ReturnType<typeof usePickOwner>,
+  refresh: boolean,
+): void {
+  const { owner, latest } = live;
+  for (const chat of store.now().chats) {
+    for (const { id, proposal } of chat.messages) {
+      const pick = proposal?.pick;
+      const source = sourceOf(id);
+      const asked = `${chat.key} ${id}`;
+      const pending = owner.out.get(asked)?.pick;
+      if (pick === undefined || source === null) continue;
+      if (
+        !refresh &&
+        (pick.rows !== null || (pending?.page === pick.page && pending.targets === pick.targets))
+      )
+        continue;
+      const back = pick.rows === null ? restored(view.grantKey, source, pick) : pick;
+      if (back !== pick) {
+        store.update((current) => movePick(current, chat.key, id, () => back));
+        continue;
+      }
+      const request = { pick };
+      owner.out.set(asked, request);
+      void (async () => {
+        const rows = await readRows(view.client, pick).catch(() => []);
+        if (!owner.active || latest.current !== owner || owner.out.get(asked) !== request) return;
+        owner.out.delete(asked);
+        store.update((current) =>
+          movePick(current, chat.key, id, (now) =>
+            now.page === pick.page && now.targets === pick.targets ? { ...now, rows } : now,
+          ),
+        );
+      })();
+    }
+  }
+}
+
 /** Reads each card's page as it is drawn; answers the person's moves on a pick. */
 export function usePicks(
   view: PickView,
   store: Store,
 ): (key: string, id: string, move: AssistantPickMove) => void {
-  const out = useRef(new Set<string>());
+  const live = usePickOwner(view);
+  const { owner } = live;
+  const read = (refresh: boolean): void => readPicks(view, store, live, refresh);
   useEffect(() => {
-    for (const chat of store.state.chats) {
-      for (const { id, proposal } of chat.messages) {
-        const pick = proposal?.pick;
-        const source = sourceOf(id);
-        const asked = `${chat.key} ${id} ${String(pick?.page)}`;
-        if (pick === undefined || pick.rows !== null || source === null || out.current.has(asked)) {
-          continue;
-        }
-        const back = restored(view.grantKey, source, pick);
-        if (back !== pick) {
-          store.update((current) => movePick(current, chat.key, id, () => back));
-          continue;
-        }
-        out.current.add(asked);
-        void (async () => {
-          const rows = await readRows(view.client, pick);
-          out.current.delete(asked);
-          store.update((current) =>
-            movePick(current, chat.key, id, (now) =>
-              now.page === pick.page && now.rows === null ? { ...now, rows } : now,
-            ),
-          );
-        })();
-      }
-    }
+    read(owner.fresh);
+    owner.fresh = false;
   });
+  useLiveRefresh(
+    view.client,
+    view.grantKey,
+    'board',
+    () => {
+      read(true);
+    },
+    store.state.chats.some((chat) =>
+      chat.messages.some(({ proposal }) => proposal?.pick !== undefined),
+    ),
+  );
   return (key, id, move) => {
     store.update((current) => movePick(current, key, id, (pick) => moved(pick, move)));
   };

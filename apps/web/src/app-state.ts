@@ -3,6 +3,7 @@
 // State the application's frame keeps that no screen owns: the address as
 // corrected, whether the browser is connected, and the signed-in person's name.
 
+import { useLiveRefresh } from './data/live-refresh.ts';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { canonicalOf } from './legacy.ts';
 import type { OperationsClient } from './operations/client.ts';
@@ -78,10 +79,21 @@ export function usePersonName(
   client: OperationsClient,
   session: Session | null,
   storage: StorageLike | null,
+  agency = true,
 ): string | null {
   useStoredAppearance(client, session === null ? null : grantKeyOf(session), storage);
   const [person, setPerson] = useState<{ readonly of: Session; readonly name: string } | null>(
     null,
+  );
+  const [liveVersion, setLiveVersion] = useState(0);
+  useLiveRefresh(
+    client,
+    session === null ? undefined : grantKeyOf(session),
+    'account',
+    () => {
+      setLiveVersion((n) => n + 1);
+    },
+    session !== null && agency,
   );
   useEffect(() => {
     if (session === null) return;
@@ -90,13 +102,13 @@ export function usePersonName(
       // Read as the server's answer, not as the type it should have: a body
       // without a name leaves the email standing in, and never throws.
       const name = 'value' in answer ? nameIn(answer.value) : null;
-      if (current && name !== null) setPerson({ of: session, name });
+      if (current) setPerson(name === null ? null : { of: session, name });
       return answer;
     });
     return () => {
       current = false;
     };
-  }, [client, session]);
+  }, [client, session, liveVersion]);
   return person !== null && person.of === session ? person.name : null;
 }
 
