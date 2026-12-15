@@ -172,7 +172,7 @@ function ReviewLead({
           A
         </span>
       ) : (
-        <Avatar name={row.assignee?.name ?? 'Unassigned'} />
+        <Avatar name={row.assignee?.name ?? 'Unassigned'} personId={row.assignee?.id} />
       )}
       {task?.client ? (
         <a className="chip chip--outline" href={clientsAt(task.client)}>

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { Icon, IconButton, CountBadge } from '@launchastro/ui';
+import { Avatar, Icon, IconButton, CountBadge } from '@launchastro/ui';
 import type {
   ChatConversationView,
   ChatConversationsResult,
@@ -46,13 +46,14 @@ const isDirect = (one: ChatConversationView): boolean =>
 
 function RailRow({
   one,
-  name,
+  person,
   selected,
 }: {
   readonly one: ChatConversationView;
-  readonly name: string;
+  readonly person: TeamListResult['people'][number] | undefined;
   readonly selected: string | null;
 }) {
+  const name = one.kind === 'direct' ? (person?.name ?? 'Teammate') : (one.name ?? 'Channel');
   return (
     <a
       className={`rail__item${one.unread > 0 ? ' is-unread' : ''}${selected === one.conversationId ? ' is-here' : ''}`}
@@ -61,6 +62,8 @@ function RailRow({
     >
       {one.kind === 'channel' ? (
         <span aria-hidden="true">#</span>
+      ) : person ? (
+        <Avatar name={name} personId={person.personId} decorative />
       ) : (
         <Icon name={one.kind === 'group' ? 'lock' : 'user'} size="sm" />
       )}
@@ -82,7 +85,7 @@ function RailRows({
   readonly navigate: (path: string) => void;
 }) {
   const selected = new URL(here, 'https://ops.example').searchParams.get('conversation');
-  const names = new Map((members?.people ?? []).map((one) => [one.personId, one.name]));
+  const team = new Map((members?.people ?? []).map((one) => [one.personId, one]));
   const recent = value.conversations
     .filter((one) => one.members.length > 0)
     .toSorted(
@@ -97,10 +100,16 @@ function RailRows({
           {recent
             .filter((one) => (kind === 'group' ? one.kind !== 'direct' : one.kind === 'direct'))
             .map((one) => {
-              const other = one.members.find((id) => id !== members?.you);
-              const name =
-                kind === 'group' ? (one.name ?? 'Channel') : (names.get(other ?? '') ?? 'Teammate');
-              return <RailRow key={one.conversationId} one={one} name={name} selected={selected} />;
+              const other =
+                kind === 'direct' ? one.members.find((id) => id !== members?.you) : undefined;
+              return (
+                <RailRow
+                  key={one.conversationId}
+                  one={one}
+                  selected={selected}
+                  person={other ? team.get(other) : undefined}
+                />
+              );
             })}
           {kind === 'group' ? (
             <a className="rail__item" href={`${pathTo('agency:chat')}?browse=channels`}>

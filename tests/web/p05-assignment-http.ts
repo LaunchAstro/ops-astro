@@ -26,6 +26,7 @@ export const READS = [
   '/inbox/count',
   '/chat/conversations',
   '/session/person',
+  '/account/profiles',
   '/inbox/read',
 ];
 export interface RequestCopy {
@@ -40,6 +41,7 @@ const SHELL_READS = new Map<string, () => Response>([
   ['/inbox/count', unavailable],
   ['/chat/conversations', unavailable],
   ['/session/person', unavailable],
+  ['/account/profiles', unavailable],
   ['/session/capabilities', unavailable],
   ['/preference/read', () => json({ ok: true, preferences: {} })],
   ['/client/list', () => json({ ok: true, clients: [] })],

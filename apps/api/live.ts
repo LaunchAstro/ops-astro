@@ -98,6 +98,7 @@ export type BoardSignal =
   | { readonly kind: 'resync' };
 
 interface Board {
+  readonly activity: { until: number };
   readonly personId: string;
   readonly send: (signal: BoardSignal) => void;
 }
@@ -115,6 +116,11 @@ export interface LiveTopics {
     send: (signal: BoardSignal) => void,
     stop: Stop,
   ): () => void;
+  /** People with at least one open board stream in this business on this server. */
+  connectedPeople?(
+    businessId: string,
+    activity?: { personId: string; activeUntil: number },
+  ): ReadonlyMap<string, 'online' | 'away'>;
   /** Whether LISTEN has been in force since the last (re)connect. */
   readonly listening: boolean;
   /**
@@ -131,7 +137,6 @@ export interface LiveTopics {
 export async function startLiveTopics(listener: Listener): Promise<LiveTopics> {
   // `business:task` to its subscribers.
   const subscribers = new Map<string, Set<Send>>();
-  // A business to its board streams.
   const boards = new Map<string, Set<Board>>();
   const held: Held = { stops: new Set<Stop>(), stopping: undefined };
   const prober = createProber();
@@ -157,13 +162,25 @@ export async function startLiveTopics(listener: Listener): Promise<LiveTopics> {
       });
     },
     subscribeBoard(businessId, personId, send, stop) {
-      const board: Board = { personId, send };
       const set = boards.get(businessId) ?? new Set<Board>();
+      // Tabs share one expiry. Closing the last stream drops the only references.
+      const activity = [...set].find((tab) => tab.personId === personId)?.activity ?? { until: 0 };
+      const board: Board = { personId, send, activity };
       boards.set(businessId, set.add(board));
       return holding(held, stop, () => {
         set.delete(board);
         if (set.size === 0 && boards.get(businessId) === set) boards.delete(businessId);
       });
+    },
+    connectedPeople(businessId, input) {
+      const people = new Map<string, 'online' | 'away'>();
+      const now = Date.now();
+      for (const { personId, activity } of boards.get(businessId) ?? []) {
+        if (input?.personId === personId)
+          activity.until = Math.max(activity.until, input.activeUntil);
+        people.set(personId, activity.until > now ? 'online' : 'away');
+      }
+      return people;
     },
     get listening() {
       return listening;

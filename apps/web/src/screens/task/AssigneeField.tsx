@@ -34,10 +34,10 @@ export function AssigneeField(props: {
         {(value) => (
           <StyledSelect
             id="panel-field-assignee"
-            leading={task.assignee === null ? undefined : <Avatar name={task.assignee.name} />}
+            leading={task.assignee === null ? undefined : <Avatar {...task.assignee} />}
             optionLeading={(id) => {
               const person = value.persons.find((candidate) => candidate.personId === id);
-              return person === undefined ? null : <Avatar name={person.name} />;
+              return person === undefined ? null : <Avatar {...person} />;
             }}
             className="input"
             disabled={props.busy || props.assignment.locked}

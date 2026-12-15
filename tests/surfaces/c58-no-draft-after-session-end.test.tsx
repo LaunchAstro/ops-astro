@@ -255,7 +255,7 @@ describe('C58 no draft after session end', () => {
     const { view, store, sessions } = await openMidEdit();
     // Sign-out is the person menu's since C23.
     await view.click('.appbar .who__trigger');
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await expectSignedOutWithNoDraft(view, store, sessions);
     // The same card draws both endings in the kit's banner (DS-PRIM-30), as status.
     expect(

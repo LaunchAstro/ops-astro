@@ -13,7 +13,7 @@ import { pathTo } from './routes.ts';
 import { ClientFrame, clientHomeOf, frameOf } from './client-frame.tsx';
 import { drawContent, frameCustody } from './app-content.tsx';
 import { useCanonicalAddress, useOfflineSince, usePersonName } from './app-state.ts';
-import { SignedInName } from './app-state.ts';
+import { StaffDirectory } from './staff-directory.tsx';
 import { FrameStrip } from './strip.tsx';
 import { HeldAddressNotice } from './held-address.tsx';
 import { shellDock, useDockShell } from './dock/dock-props.tsx';
@@ -239,7 +239,11 @@ export function App(props: AppProps): ReactElement {
     <StepUpProviders on={session !== null} stepUp={stepUp} signInAgain={signInAgain}>
       {idleWarning}
       <TaskPinsProvider client={client} grantKey={grantKey} active={session !== null && agency}>
-        <SignedInName value={personName}>
+        <StaffDirectory
+          client={team !== null && agency ? client : null}
+          grantKey={grantKey}
+          name={personName}
+        >
           <PageFreshnessProvider>
             <PagePresenceProvider owner={grantKey}>
               <Shell
@@ -282,7 +286,7 @@ export function App(props: AppProps): ReactElement {
               ) : null}
             </PagePresenceProvider>
           </PageFreshnessProvider>
-        </SignedInName>
+        </StaffDirectory>
       </TaskPinsProvider>
     </StepUpProviders>
   );

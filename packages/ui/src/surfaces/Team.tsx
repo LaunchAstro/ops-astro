@@ -4,9 +4,9 @@
 // person's own availability, the group list, and the conversation selected,
 // direct or group.
 //
-// Each teammate is two controls (`TeamStrip.tsx`): the face opens the
-// conversation here, the name is the door to their work. Away is only ever
-// what the person set, so nothing here watches time or input.
+// A teammate's face opens their conversation, the name leads to their work
+// and View profile opens their details. Connection and idle status are separate
+// from the availability the person sets.
 //
 // Unread is derived from the reader's own read marker and nothing else. The
 // panel opens on the first conversation with anything unread (direct first,

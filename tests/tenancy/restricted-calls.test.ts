@@ -724,6 +724,10 @@ const UNREACHED: Readonly<Record<string, string>> = {
        (business_id, person_id, key, value)
      select business_id, id, 'appearance', '"dark"'::jsonb from public.people
       where business_id = $1 order by id limit 1 returning 1`,
+  'public.staff_profiles': `insert into public.staff_profiles
+       (business_id, person_id, pronunciation, about, time_zone)
+     select business_id, id, '', '', 'Australia/Brisbane'
+       from public.people where business_id = $1 order by id limit 1 returning 1`,
   // 0043: set by a person in the Team panel (MP-7-10), which the journey never opens.
   'public.person_availability': `insert into public.person_availability
        (business_id, person_id, state, reason)

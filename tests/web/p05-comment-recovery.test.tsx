@@ -125,7 +125,7 @@ it('actual App sign-out removes the held reply and a delayed answer cannot write
     Array.from({ length: storage.length }, (_, i) => storage.getItem(storage.key(i) ?? ''));
   expect(copies().some((raw) => raw?.includes(BODY))).toBe(true);
   await app.view.click('.appbar .who__trigger');
-  await app.view.click('.who__menu button[role="menuitem"]');
+  await app.view.click('.who__menu .who__sign-out');
   expect(app.view.find('#signin-email')).not.toBeNull();
   expect(copies().some((raw) => raw?.includes(BODY))).toBe(false);
   if (release === undefined) throw new Error('No delayed comment request');

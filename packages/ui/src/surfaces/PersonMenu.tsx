@@ -1,14 +1,4 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-//
-// The signed-in person menu (C23, CS-2.9, FA-SHELL-30): at the far right of the
-// app strip, who is signed in drawn as a presence circle (DS-PRIM-16), opening a
-// menu (DS-PRIM-19) with their name, a link to their own settings (You) and
-// Sign out. Not drawn in the mockup, so the look is those two kit parts and
-// nothing of its own.
-//
-// The circle is the kit's `Avatar` (MP-1-3) and the menu its `menu` and
-// `menu__opt` rules; the button carries the name, so the circle is hidden from
-// it.
 
 import {
   useCallback,
@@ -20,7 +10,11 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
-import { Avatar } from '../kit/marks.tsx';
+import { Icon } from '../primitives/Icon.tsx';
+import { Avatar, Divider } from '../kit/marks.tsx';
+import { ProfileEditor, LocalTime } from './ProfileEditor.tsx';
+
+import { connectionLabel, useStaffProfiles, type StaffProfile } from '../state/staff-profiles.tsx';
 
 export interface PersonMenuProps {
   /** The person's own name, or null while it is unknown; the email stands in. */
@@ -34,13 +28,16 @@ export interface PersonMenuProps {
 }
 
 export function PersonMenu(props: PersonMenuProps): ReactElement {
-  const [open, setOpen] = useState(false);
+  const [panel, setPanel] = useState<'menu' | 'profile' | null>(null);
+  const open = panel === 'menu';
+  const directory = useStaffProfiles();
+  const profile = directory.you ? directory.people.get(directory.you) : undefined;
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const shown = props.name ?? props.email;
+  const shown = profile?.name || props.name || props.email;
   // One close for the menu's life: a parent's rerender must not rerun its
   // focus-on-open and move focus without a gesture.
   const onClose = useCallback((refocus: boolean) => {
-    setOpen(false);
+    setPanel(null);
     if (refocus) trigger.current?.focus();
   }, []);
   return (
@@ -54,14 +51,36 @@ export function PersonMenu(props: PersonMenuProps): ReactElement {
         aria-label={`${shown}, signed in`}
         title={shown}
         onClick={() => {
-          setOpen((was) => !was);
+          if (!open) directory.refresh();
+          setPanel(open ? null : 'menu');
         }}
       >
-        <span className="who__av" aria-hidden="true">
-          <Avatar name={shown} />
-        </span>
+        <Avatar name={shown} personId={profile?.personId} decorative />
       </button>
-      {open ? <MenuPanel {...props} shown={shown} trigger={trigger} onClose={onClose} /> : null}
+      {open ? (
+        <MenuPanel
+          {...props}
+          shown={shown}
+          trigger={trigger}
+          onClose={onClose}
+          profile={profile}
+          edit={() => {
+            trigger.current?.focus();
+            setPanel('profile');
+          }}
+        />
+      ) : null}
+      {panel === 'profile' ? (
+        <ProfileEditor
+          profile={profile}
+          name={shown}
+          email={props.email}
+          onClose={() => {
+            onClose(false);
+            requestAnimationFrame(() => trigger.current?.focus());
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -73,6 +92,8 @@ export function PersonMenu(props: PersonMenuProps): ReactElement {
 function MenuPanel(
   props: PersonMenuProps & {
     readonly shown: string;
+    readonly profile: StaffProfile | undefined;
+    readonly edit: () => void;
     readonly trigger: RefObject<HTMLButtonElement | null>;
     readonly onClose: (refocus: boolean) => void;
   },
@@ -92,9 +113,34 @@ function MenuPanel(
       }}
     >
       <div className="who__head" role="presentation">
-        <span className="who__name">{props.shown}</span>
-        {props.name === null ? null : <span className="who__email">{props.email}</span>}
+        <Avatar
+          name={props.shown}
+          personId={props.profile?.personId}
+          kind="person-large"
+          decorative
+        />
+        <div className="who__identity">
+          <span className="who__name">{props.shown}</span>
+          <span className="who__details field__hint">
+            {props.profile ? (
+              <span className="who__status">{connectionLabel(props.profile)}</span>
+            ) : null}
+            <LocalTime />
+          </span>
+          {props.shown === props.email ? null : <span className="who__email">{props.email}</span>}
+        </div>
       </div>
+      <Divider />
+      <button
+        type="button"
+        className="menu__opt"
+        role="menuitem"
+        aria-haspopup="dialog"
+        onClick={props.edit}
+      >
+        <Icon name="user" />
+        Profile
+      </button>
       <a
         className="menu__opt"
         role="menuitem"
@@ -103,10 +149,12 @@ function MenuPanel(
           followSettings(event, onClose, props.onSettings);
         }}
       >
+        <Icon name="settings-sliders" />
         Your settings
       </a>
+      <Divider />
       <button
-        className="menu__opt"
+        className="menu__opt who__sign-out"
         role="menuitem"
         type="button"
         onClick={() => {
@@ -114,6 +162,7 @@ function MenuPanel(
           props.onSignOut();
         }}
       >
+        <Icon name="arrow-small-right" />
         Sign out
       </button>
     </div>

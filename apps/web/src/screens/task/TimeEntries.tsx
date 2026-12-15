@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useState, type KeyboardEvent, type ReactElement } from 'react';
-import { Avatar } from '@launchastro/ui';
+import { Avatar, useStaffProfiles } from '@launchastro/ui';
 import type { TimeEntryView } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
 import { useSignedInName } from '../../app-state.ts';
@@ -110,6 +110,7 @@ function EntryRow(props: {
 }): ReactElement {
   const { entry } = props;
   const who = useSignedInName();
+  const { you } = useStaffProfiles();
   const remove = (): void => {
     props.run(
       () => props.client.mutate('time.delete', { entryId: entry.id }),
@@ -120,7 +121,7 @@ function EntryRow(props: {
   };
   return (
     <li className="sb__step" data-time-entry={entry.id}>
-      {who === null ? <span aria-hidden="true" /> : <Avatar name={who} />}
+      {who === null ? <span aria-hidden="true" /> : <Avatar name={who} personId={you} />}
       <span className="sb__step-title">{loggedOn(entry.startedAt)}</span>
       <EntryNote {...props} />
       <span className="ttime__duration">

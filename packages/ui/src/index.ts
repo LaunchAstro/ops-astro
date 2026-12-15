@@ -87,6 +87,7 @@ export * from './surfaces/Dock.tsx';
 export * from './surfaces/Frame.tsx';
 export * from './surfaces/TabRow.tsx';
 export * from './surfaces/PersonMenu.tsx';
+export * from './state/staff-profiles.tsx';
 export * from './surfaces/Board.tsx';
 export * from './surfaces/BoardMachine.tsx';
 export * from './surfaces/ProjectsBoard.tsx';
