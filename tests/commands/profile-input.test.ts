@@ -96,3 +96,35 @@ it.each([
     names: [key],
   });
 });
+
+/** The fixture with the first segment of `marker` given a new body. */
+function withBody(marker: number, body: Buffer): string {
+  let at = 2;
+  while (bytes.readUInt16BE(at) !== marker) at += 2 + bytes.readUInt16BE(at + 2);
+  const end = at + 2 + bytes.readUInt16BE(at + 2);
+  const head = Buffer.alloc(4);
+  head.writeUInt16BE(marker);
+  head.writeUInt16BE(body.length + 2, 2);
+  return encode(Buffer.concat([bytes.subarray(0, at), head, body, bytes.subarray(end)]));
+}
+
+it.each([
+  ['an empty quantisation table', withBody(0xffdb, Buffer.alloc(0))],
+  ['a short quantisation table', withBody(0xffdb, Buffer.alloc(40))],
+  ['an empty Huffman table', withBody(0xffc4, Buffer.alloc(0))],
+  ['a Huffman table with no symbols', withBody(0xffc4, Buffer.alloc(17))],
+  [
+    'a frame naming two components',
+    withBody(0xffc0, Buffer.from([8, 0, 112, 0, 112, 2, 1, 17, 0])),
+  ],
+  [
+    'a scan header longer than its components',
+    withBody(0xffda, Buffer.from([1, 1, 0, 0, 63, 0, 9])),
+  ],
+])('Sol proof, criterion 2: refuses %s', (_case, photo) => {
+  expect(profileOf({ ...fields, photo })).toMatchObject({
+    refused: true,
+    code: 'FIELD_VALUE_INVALID',
+    names: ['photo'],
+  });
+});
