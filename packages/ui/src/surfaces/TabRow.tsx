@@ -7,6 +7,7 @@
 import {
   useCallback,
   useLayoutEffect,
+  useRef,
   useState,
   type CSSProperties,
   type ReactElement,
@@ -31,13 +32,13 @@ export function TabRow(props: {
   readonly label: string;
   readonly tabs: readonly TabEntry[];
 }): ReactElement {
-  const current = props.tabs.find((tab) => tab.current)?.id ?? null;
-  const measure = useCallback(
-    (item: HTMLElement) => ({ x: item.offsetLeft, w: item.offsetWidth }),
-    [],
-  );
-  const mark = useMark(current, measure, '[aria-current="page"]');
-  const { more, survey, nudge } = useOverflow(mark.holder, current);
+  const { mark, more, survey } = useTabLayout(props.tabs);
+  const nudge = (edge: Edge): void => {
+    const scroller = mark.holder.current;
+    if (scroller === null) return;
+    const step = Math.max(scroller.clientWidth * 0.8, 80);
+    scroller.scrollBy({ left: edge === 'start' ? -step : step, behavior: 'smooth' });
+  };
   const markStyle = {
     '--tabmark-x': `${mark.box?.x ?? 0}px`,
     '--tabmark-w': `${mark.box?.w ?? 0}px`,
@@ -67,6 +68,8 @@ export function TabRow(props: {
           aria-hidden="true"
           hidden={mark.box === null}
           style={markStyle}
+          onTransitionEnd={survey}
+          onTransitionCancel={survey}
           {...(mark.placing ? { 'data-placing': '' } : {})}
         />
       </div>
@@ -75,50 +78,56 @@ export function TabRow(props: {
   );
 }
 
-/**
- * Which edges of the row have tabs past them, surveyed on load, on a change of
- * tab, on scroll and on resize; the current tab is scrolled into view first.
- */
-function useOverflow(
-  holder: React.RefObject<HTMLDivElement | null>,
-  current: string | null,
-): {
-  readonly more: readonly Edge[];
-  readonly survey: () => void;
-  readonly nudge: (edge: Edge) => void;
-} {
-  const [more, setMore] = useState<readonly Edge[]>([]);
-  const survey = useCallback(() => {
-    const scroller = holder.current;
-    if (scroller === null) return;
-    const next: Edge[] = [];
-    if (scroller.scrollLeft > 1) next.push('start');
-    if (scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1) next.push('end');
-    setMore((was) => (was.join() === next.join() ? was : next));
-  }, [holder]);
+const CURRENT_TAB = '[aria-current="page"]';
+const WITHIN_ROW = { block: 'nearest', inline: 'nearest', container: 'nearest' } as const;
+const tabBox = (item: HTMLElement) => ({ x: item.offsetLeft, w: item.offsetWidth });
 
+function useTabLayout(tabs: readonly TabEntry[]) {
+  const current = tabs.find((tab) => tab.current)?.id ?? null;
+  const tabIds = JSON.stringify(tabs.map((tab) => tab.id));
+  const markKey = current === null ? null : `${tabIds}:${current}`;
+  const mark = useMark(markKey, tabBox, CURRENT_TAB);
+  const { holder, remeasure } = mark;
+  const revealedLeft = useRef(0);
+  const [more, setMore] = useState<readonly Edge[]>([]);
+  const update = useCallback(
+    (reason: 'selection' | 'resize' | 'edges') => {
+      const scroller = holder.current;
+      if (scroller === null) return;
+      const end = scroller.scrollWidth - scroller.clientWidth;
+      // The browser clamps the offset when the row shrinks. Respect a scroll elsewhere.
+      revealedLeft.current = Math.min(revealedLeft.current, end);
+      const moved = Math.abs(scroller.scrollLeft - revealedLeft.current) > 1;
+      if (reason === 'selection' || (reason === 'resize' && !moved)) {
+        scroller.querySelector(CURRENT_TAB)?.scrollIntoView?.(WITHIN_ROW);
+        revealedLeft.current = scroller.scrollLeft;
+      }
+      const next: Edge[] = [];
+      if (scroller.scrollLeft > 1) next.push('start');
+      if (scroller.scrollLeft < end - 1) next.push('end');
+      setMore((was) => (was.join() === next.join() ? was : next));
+    },
+    [holder],
+  );
+
+  useLayoutEffect(() => update('selection'), [update, current]);
+  // The old underline can still extend the scroll width until the new box is drawn.
+  useLayoutEffect(() => update('edges'), [update, tabIds, mark.box?.x, mark.box?.w]);
+
+  // A font change can resize the links without resizing the scroller.
   useLayoutEffect(() => {
     const scroller = holder.current;
-    if (scroller === null) return;
-    scroller
-      .querySelector('[aria-current="page"]')
-      ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
-    survey();
-    if (typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(survey);
+    if (scroller === null || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() => {
+      remeasure();
+      update('resize');
+    });
     watch.observe(scroller);
-    return () => {
-      watch.disconnect();
-    };
-  }, [holder, survey, current]);
+    for (const tab of scroller.querySelectorAll('.tabbar__t')) watch.observe(tab);
+    return () => watch.disconnect();
+  }, [holder, remeasure, update, tabIds]);
 
-  const nudge = (edge: Edge): void => {
-    const scroller = holder.current;
-    if (scroller === null) return;
-    const step = Math.max(scroller.clientWidth * 0.8, 80);
-    scroller.scrollBy({ left: edge === 'start' ? -step : step, behavior: 'smooth' });
-  };
-  return { more, survey, nudge };
+  return { mark, more, survey: () => update('edges') };
 }
 
 function EdgeArrow(props: {

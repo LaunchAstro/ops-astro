@@ -4,7 +4,7 @@
 // and the tab row's underline (MP-2-6). Internal to the package: `index.ts`
 // does not export it.
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * A mark that follows the current item: snapped into place on load, sliding
@@ -19,6 +19,7 @@ export function useMark<Box>(
   readonly holder: React.RefObject<HTMLDivElement | null>;
   readonly box: Box | null;
   readonly placing: boolean;
+  readonly remeasure: () => void;
 } {
   const holder = useRef<HTMLDivElement | null>(null);
   const [box, setBox] = useState<Box | null>(null);
@@ -27,9 +28,10 @@ export function useMark<Box>(
   const moved = useRef(false);
   if (first.current === null && key !== null) first.current = key;
   if (key !== null && first.current !== null && key !== first.current) moved.current = true;
-  useLayoutEffect(() => {
+  const remeasure = useCallback(() => {
     const item = holder.current?.querySelector<HTMLElement>(select) ?? null;
     setBox(item === null ? null : measure(item));
-  }, [key, measure, select]);
-  return { holder, box, placing: !moved.current };
+  }, [measure, select]);
+  useLayoutEffect(remeasure, [key, remeasure]);
+  return { holder, box, placing: !moved.current, remeasure };
 }

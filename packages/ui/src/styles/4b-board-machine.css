@@ -700,6 +700,11 @@ tr:focus-within .cbd__routes--pop {
 }
 
 @media (max-width: 900px) {
+  .cbd__wrap {
+    /* Allow for the wider task name at the start and the due date at the end. */
+    scroll-padding-inline: min(60%, 12rem) min(36%, 8rem);
+  }
+
   .cbd__routes--pop {
     display: inline-flex;
   }

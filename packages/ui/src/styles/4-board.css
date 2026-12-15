@@ -87,10 +87,6 @@
   outline: none;
   box-shadow: none;
 }
-.cbd__wrap {
-  overflow-x: auto;
-  max-width: 100%;
-}
 .cbd__tbl {
   /* type-exception R20261012: the reference table uses 14px at 1.55. */
   width: 100%;

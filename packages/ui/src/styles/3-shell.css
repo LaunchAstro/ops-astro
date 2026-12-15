@@ -3,35 +3,23 @@
    Layer 3 of 4: the shell (S6). The Agent panel (S5) is `3-agent-panel.css`,
    loaded straight after this sheet.
 
-   Ported from the pinned mockup's `assets/app.css` at 7066bad. Geometry is
-   reproduced exactly; the class names are the mockup's so a visual comparison
-   against the pinned reference has something to compare.
-
-   THE COMPLEMENT FORM IS DELIBERATE AND LOAD-BEARING. Every desktop query is
-   written `@media not all and (max-width: N)` rather than `min-width: N`,
-   because at exactly N both forms match and the two layouts land on top of one
-   another. The pinned sheet states this rule three times and banks a bug that
-   blanked the estate for two rounds against it [app.css:4412]. It is carried
-   here as written.
-
-   THE CANONICAL BREAKPOINTS ARE 640 / 900 / 1279. 1440 is NOT a fifth
-   breakpoint: no grid, type or spacing rule changes there. It is one condition
-   governing whether one optional column appears, and the number is arithmetic
-   rather than taste — 224 rail + 836 measured content floor + 380 panel.
+   Ported from the pinned mockup's `assets/app.css` at 7066bad. Desktop queries
+   use `not all and (max-width: N)` so the layouts never overlap at exactly N
+   (app.css:4412).
    ============================================================================ */
 
+/* Leave room for the focus ring above either bottom rail when the dock is closed. */
+html:has(.dock[data-open='0']:is([data-mode='phone'], [data-mode='sheet'])) {
+  scroll-padding-bottom: var(--s-7);
+}
 .shell {
-  /* The app strip's height, measured as the mockup's (45px): the chrome
-     reserves it and the dock starts below it. */
+  /* On desktop the chrome reserves the fixed strip's height above the dock. */
   --app-strip: 45px;
   display: grid;
   grid-template-columns: var(--rail-w) 1fr;
   min-height: 100vh;
 }
-/* The third track is the dock, and the shell is the only thing that writes
-   --dock-w, so there is no second opinion about how wide the edge is. At rest
-   the track is empty: the dock's rail floats over the page's right gutter, as
-   the mockup's does, and the content runs to the window's edge. */
+/* The shell reserves --dock-w for seated panels. At rest the rail floats over the gutter. */
 @media not all and (max-width: 900px) {
   .shell[data-face='agency'] {
     --dock-w: 0px;
@@ -381,8 +369,7 @@
   flex-direction: column;
   min-width: 0;
 }
-/* The chrome: the app strip, the tab row and the page header, one block,
-   sticky above 900 and scrolling away at 900 and below (MP-2-7). */
+/* Above 900px the sticky header is about 104px tall, or 148px with tabs (MP-2-7). */
 .chrome {
   display: flex;
   flex-direction: column;
@@ -396,10 +383,15 @@
     z-index: 30;
     padding-top: var(--app-strip);
   }
-  /* The strip is about the window, not the content column (#1230, the
-     mockup's "the top bar is fixed"): fixed from the rail's edge to the
-     window's, it stays full width and dark while a seated panel narrows the
-     column, and the panel opens below it. */
+  /* Clear the header and leave room below for a tall field's first line and focus ring. */
+  html:has(.shell .chrome) {
+    scroll-padding-top: calc(var(--s-8) + var(--s-7));
+    scroll-padding-bottom: var(--s-7);
+  }
+  html:has(.shell .chrome .tabbar) {
+    scroll-padding-top: calc(var(--s-9) + var(--s-8));
+  }
+  /* Span from rail to window edge even when a dock panel narrows the column (#1230). */
   .appbar {
     position: fixed;
     top: 0;
@@ -650,6 +642,22 @@
     padding-inline: 0.45rem;
   }
 }
+@media (width <= 480px) {
+  .appbar:has(> .clienthdr + .appbar__preview) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: var(--s-1) var(--s-2);
+  }
+  .clienthdr + .appbar__preview {
+    grid-area: 2 / 1;
+    white-space: normal;
+    text-align: left;
+    text-wrap: balance;
+  }
+  .appbar__preview ~ :is(.facesw, .who) {
+    grid-row: 1 / 3;
+  }
+}
 .clienthdr {
   display: flex;
   align-items: center;
@@ -710,23 +718,24 @@
   min-width: 0;
   padding: 0 var(--s-6);
   overflow-x: auto;
+  scroll-padding-inline: var(--s-7);
   scrollbar-width: none;
 }
 .tabbar__scroll::-webkit-scrollbar {
   display: none;
 }
 .tabbar[data-more='start'] .tabbar__scroll {
-  mask-image: linear-gradient(to right, transparent, #000 3rem);
+  mask-image: linear-gradient(to right, transparent, #000 var(--s-7));
 }
 .tabbar[data-more='end'] .tabbar__scroll {
-  mask-image: linear-gradient(to left, transparent, #000 3rem);
+  mask-image: linear-gradient(to left, transparent, #000 var(--s-7));
 }
 .tabbar[data-more='start end'] .tabbar__scroll {
   mask-image: linear-gradient(
     to right,
     transparent,
-    #000 3rem,
-    #000 calc(100% - 3rem),
+    #000 var(--s-7),
+    #000 calc(100% - var(--s-7)),
     transparent
   );
 }
@@ -776,7 +785,7 @@
   z-index: 1;
   display: grid;
   place-items: center;
-  width: 2rem;
+  width: var(--s-6);
   padding: 0;
   border: 0;
   background: var(--bg);
