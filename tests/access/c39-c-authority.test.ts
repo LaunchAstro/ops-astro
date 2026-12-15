@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import { saveVoiceAnswer } from '../../packages/core-records/src/voice/answers-store.ts';
 import { VOICE_V5 } from '../../packages/core-records/src/voice/index.ts';
 import { COMMAND_SURFACE, EXTERNAL_WRITES } from '../../packages/core-wire/src/index.ts';
+import { readAccess } from '../../packages/core-commands/src/reads/people.ts';
 import {
   asLogin,
   codeOf,
@@ -103,16 +104,13 @@ describe.skipIf(noDatabase)('a client login seated by its invitation', () => {
     }
   });
 
-  it('is refused every write but its own answer and submit, as an external party, and nothing moves', async () => {
+  it('is refused every write outside the external allowlist, including self writes, and nothing moves', async () => {
     const at = await placed();
     const { invitationId, token } = await invitedLogin(at);
     expect((await enrol(token)).status).toBe(200);
     const login = await signedIn(invitationId, at.business);
     const writes = COMMAND_SURFACE.filter(
-      (declaration) =>
-        declaration.kind !== 'read' &&
-        declaration.authorisedOn !== 'self' &&
-        !EXTERNAL_WRITES.includes(declaration.name),
+      (declaration) => declaration.kind !== 'read' && !EXTERNAL_WRITES.includes(declaration.name),
     );
     const applied: string[] = [];
     const notAuthority: string[] = [];
@@ -136,5 +134,38 @@ describe.skipIf(noDatabase)('a client login seated by its invitation', () => {
       [login.actorId],
     );
     expect(moved[0]?.n).toBe(0);
+  });
+
+  it('capabilities and the administrator preview retain only the two own-client questionnaire grants', async () => {
+    const at = await placed();
+    const { invitationId, token } = await invitedLogin(at);
+    expect((await enrol(token)).status).toBe(200);
+    const login = await signedIn(invitationId, at.business);
+    const capabilities = await readAs(login, at.business, 'session.capabilities', {});
+    expect(capabilities).toMatchObject({
+      grants: [
+        { collection: 'questionnaire', action: 'read' },
+        { collection: 'questionnaire', action: 'write' },
+      ],
+    });
+    const preview = await w.db.app.withBusiness(at.business, readAccess);
+    expect(preview.clients.find((client) => client.personId === at.personId)?.permissions).toEqual([
+      {
+        collection: 'questionnaire',
+        action: 'read',
+        scope: { kind: 'party', id: at.clientId },
+        stepUp: false,
+      },
+      {
+        collection: 'questionnaire',
+        action: 'write',
+        scope: { kind: 'party', id: at.clientId },
+        stepUp: false,
+      },
+    ]);
+    expect(await grantsOf(at.personId)).toEqual([
+      `questionnaire:read@party:${at.clientId}`,
+      `questionnaire:write@party:${at.clientId}`,
+    ]);
   });
 });
