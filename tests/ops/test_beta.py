@@ -92,6 +92,7 @@ else:sys.exit(91)
         self.config.write_text(json.dumps(self.cfg))
 
     def release_config(self):
+        Path(self.cfg['round']).mkdir(exist_ok=True)
         self.cfg['event_argv'] = ['/usr/bin/true']
         self.cfg['publishing'] = {
             'stable_host': 'stable.example.invalid', 'beta_host': 'beta.example.invalid',
@@ -516,6 +517,18 @@ pathlib.Path(''' + repr(str(self.root / 'forbidden-late-write')) + ''').touch()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('no compatible previous beta', result.stderr)
         self.assertEqual(json.loads(provider.read_text())['calls'], [])
+
+    def test_missing_round_and_dangling_hold_refuse(self):
+        self.release_config()
+        Path(self.cfg['round']).rmdir()
+        result = self.builder('build')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('round is unavailable', result.stderr)
+        Path(self.cfg['round']).mkdir()
+        (Path(self.cfg['round']) / 'BETA-HOLD').symlink_to(self.root / 'absent')
+        result = self.builder('build')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('BETA-HOLD', result.stderr)
 
 
 if __name__ == '__main__':

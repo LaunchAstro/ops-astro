@@ -28,7 +28,7 @@ spec.loader.exec_module(selector)
 def holds(cfg):
     return [name for path, name in ((Path(cfg['round']) / 'PIPELINE-STOP', 'PIPELINE-STOP'),
                                    (Path(cfg['round']) / 'BETA-HOLD', 'BETA-HOLD'),
-                                   (Path(cfg['state']) / 'STOPPED', 'STOPPED')) if path.exists()]
+                                   (Path(cfg['state']) / 'STOPPED', 'STOPPED')) if os.path.lexists(path)]
 
 
 def active(cfg):
@@ -396,6 +396,8 @@ def main():
     base = live_base(cfg)
     prerequisite(cfg, base)
     seal(cfg)
+    if not Path(cfg['round']).is_dir():
+        refuse('configured round is unavailable')
     if args.base:
         refuse('--base is for read-only planning only')
     state = Path(cfg['state'])
