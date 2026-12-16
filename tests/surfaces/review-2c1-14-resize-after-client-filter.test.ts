@@ -13,13 +13,17 @@ import {
   layoutColumns,
   reduceBoard,
   widthsAfterDrag,
+  widthsFromPreference,
+  widthsToPreference,
   type BoardContext,
   type ColumnWidths,
+  type Layout,
 } from '../../packages/ui/src/board/index.ts';
 import { projectColumns, type ProjectRow } from '../../packages/ui/src/board/projects.ts';
 
 const STAGES = ['Brief', 'Build', 'Launch'];
 const SIZE = { viewport: 1480, available: 1200 };
+const px = (layout: Layout, key: string) => layout.columns.find((column) => column.key === key)!.px;
 
 describe('REVIEW-2C1-14 column resize after a client filter', () => {
   it('REVIEW-2C1-14: with widths saved while Client was drawn, a drag after one client filter drops Client records one step', () => {
@@ -52,4 +56,23 @@ describe('REVIEW-2C1-14 column resize after a client filter', () => {
     expect(dragged.history.past, 'the drag records one step').toHaveLength(1);
     expect(dragged.history.past[0]?.label).toBe('resize Task name');
   });
+});
+
+it('keeps a first narrow Name resize after clearing the client filter, widening and reloading', () => {
+  const filtered = projectColumns({ stages: STAGES, clientFilters: 1 });
+  const narrow = { viewport: 1080, available: 766 };
+  const saved = widthsAfterDrag(filtered, layoutColumns(filtered, narrow), null, 'name', 63);
+  const dragged = layoutColumns(filtered, narrow, saved);
+  const stored = JSON.stringify(widthsToPreference('projects', {}, saved));
+
+  const all = projectColumns({ stages: STAGES });
+  const defaults = layoutColumns(all, SIZE);
+  const wide = layoutColumns(all, SIZE, saved);
+  const restored = widthsFromPreference('projects', all, JSON.parse(stored));
+  expect(px(wide, 'name')).toBeGreaterThan(px(defaults, 'name'));
+  expect(px(wide, 'name') / px(wide, 'due')).toBeCloseTo(px(dragged, 'name') / px(dragged, 'due'));
+  for (const key of ['client', 'assignee', 'estimate', 'actual']) {
+    expect(px(wide, key)).toBeCloseTo(px(defaults, key));
+  }
+  expect(layoutColumns(all, SIZE, restored)).toEqual(wide);
 });

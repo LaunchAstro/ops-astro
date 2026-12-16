@@ -20,6 +20,8 @@ export interface ColumnSpec<Row> {
   readonly hideBelow?: number;
   /** Below this viewport width only the icon remains, fixed at the pixel floor. */
   readonly compactBelow?: number;
+  /** A view can omit this column even at full width. */
+  readonly conditional?: boolean;
   /** Icon-headed by design at every width, never measured. */
   readonly iconOnly?: boolean;
   /** The glyph a tight head centres; the label stays its accessible name. */
