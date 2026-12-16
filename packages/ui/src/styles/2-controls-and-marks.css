@@ -95,6 +95,7 @@
   color: var(--accent);
 }
 .btn--text {
+  height: auto;
   padding: 0;
   border-color: transparent;
   color: var(--text-2);

@@ -176,7 +176,6 @@ button.clbook__door {
    the name it replaces, from the row's start and cut short as it is. */
 .btn.clbook__name {
   display: block;
-  height: auto;
   text-align: start;
 }
 /* A client's brand voice, read only, below its services: the progress and
