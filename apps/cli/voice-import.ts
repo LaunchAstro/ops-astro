@@ -18,7 +18,7 @@
 // parse error quotes the text it stopped at).
 
 import { readFileSync } from 'node:fs';
-import type { Run, SkippedSpace } from './voice-import-types.ts';
+import type { Run } from './client.ts';
 import {
   SectionsTally,
   count,
@@ -30,9 +30,8 @@ import {
   sendSections,
   type BrandVoiceOutcome,
   type SectionsReceipt,
+  type SkippedSpace,
 } from './voice-import-sections.ts';
-
-export type { Run, SkippedSpace } from './voice-import-types.ts';
 
 export const VOICE_EXPORT_FORMAT = 'ops-astro-voice-export-1';
 

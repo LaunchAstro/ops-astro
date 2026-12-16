@@ -10,7 +10,8 @@ import { importReferences } from './reference-import.ts';
 import { startReference, completeReference, referenceParts } from './reference-upload.ts';
 import { removeClientReference } from './reference-remove.ts';
 import { annotateClientReference } from './reference-annotate.ts';
-import type { Handler } from './handler-types.ts';
+import type { Handlers } from './handler-types.ts';
+import type { ReferenceRequest } from './reference-requests.ts';
 import { setClientArchived } from './client-archive.ts';
 import { setClientPrivacy } from './client-privacy-write.ts';
 import { setClientAiPermission } from './client-ai-permission-write.ts';
@@ -26,37 +27,29 @@ import { clientLoginAct } from './client-login.ts';
 import { importQuestionnaire } from './questionnaire-import.ts';
 import { importClient } from './client-import.ts';
 
-export const CLIENT_HANDLERS: {
-  readonly [
-    K in
-      | 'reference.import'
-      | 'reference.upload_start'
-      | 'reference.upload_parts'
-      | 'reference.upload_complete'
-      | 'reference.annotate'
-      | 'reference.remove'
-      | 'client.set_privacy'
-      | 'client.import'
-      | 'client.set_ai_permission'
-      | 'client.bind_site'
-      | 'client_tag.rename'
-      | 'client_tag.delete'
-      | 'client.archive'
-      | 'client.unarchive'
-      | 'record.update'
-      | 'record.link'
-      | 'record.unlink'
-      | 'record.set_main_contact'
-      | 'record.set_external_id'
-      | 'questionnaire.answer'
-      | 'questionnaire.submit'
-      | 'questionnaire.upgrade'
-      | 'client_login.invite'
-      | 'client_login.resend'
-      | 'client_login.revoke'
-      | 'questionnaire.import'
-  ]: Handler<K>;
-} = {
+export const CLIENT_HANDLERS: Handlers<
+  | ReferenceRequest['command']
+  | 'client.set_privacy'
+  | 'client.import'
+  | 'client.set_ai_permission'
+  | 'client.bind_site'
+  | 'client_tag.rename'
+  | 'client_tag.delete'
+  | 'client.archive'
+  | 'client.unarchive'
+  | 'record.update'
+  | 'record.link'
+  | 'record.unlink'
+  | 'record.set_main_contact'
+  | 'record.set_external_id'
+  | 'questionnaire.answer'
+  | 'questionnaire.submit'
+  | 'questionnaire.upgrade'
+  | 'client_login.invite'
+  | 'client_login.resend'
+  | 'client_login.revoke'
+  | 'questionnaire.import'
+> = {
   'client.import': importClient,
   'reference.import': importReferences,
   'reference.upload_start': startReference,

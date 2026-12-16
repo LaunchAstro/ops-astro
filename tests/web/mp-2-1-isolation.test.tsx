@@ -24,7 +24,8 @@
 // Sequential on purpose: each case is one fresh load, one mounted app at a time.
 // oxlint-disable no-await-in-loop
 
-import { describe, expect, it } from 'vitest';
+import { act } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { NO_CLIENT_GRANTS, PAGES } from '../../apps/web/src/manifest.ts';
 import { ROUTES, matchRoute } from '../../apps/web/src/routes.ts';
 import { filled, open, settle } from './mp-2-1-support.tsx';
@@ -144,6 +145,7 @@ async function asClientLogin(address: string, login: (typeof LOGINS)[number]) {
       return new Promise<Response>(() => {});
     },
   });
+  await act(vi.dynamicImportSettled);
   await settle();
   return { ...opened, sent };
 }

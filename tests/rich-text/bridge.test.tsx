@@ -20,9 +20,9 @@ it('keeps a heading in its list item through formatting, save and reopen', async
     />,
   );
   try {
+    const editor = editorOf(mounted);
     await mounted.click('button[aria-label="Text style"]');
     await mounted.click('[role="option"]:nth-child(3)');
-    const editor = editorOf(mounted);
     const saved = serialiseEditorMarkdown(editor.state.doc, 'description');
     expect(saved).toEqual({ ok: true, markdown: '- ## Item' });
     expect(mounted.all('[contenteditable] li h3')).toHaveLength(1);

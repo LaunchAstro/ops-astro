@@ -13,7 +13,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import type { Browser, BrowserContext, BrowserContextOptions, Page, Route } from 'playwright';
-import { boot, settled } from './boot.ts';
+import { boot, screenReady, settled } from './boot.ts';
 import { routeRules, sourceOf } from './mockup-routes.ts';
 import { fontCache, readAssets, type Packet, type Theme } from './packet.ts';
 
@@ -257,13 +257,13 @@ export async function load(
     throw new Error(`visual: ${url} drew in ${String(drawn)}, not ${side.theme}`);
   }
   // A tab is measured once it is the chosen one, not while the click lands.
-  // oxlint-disable-next-line no-await-in-loop -- opened as a person would, each control in turn
   for (const control of [prep.open ?? []].flat()) await openOne(page.locator(control).first());
   await settled(page);
   return page;
 }
 
 const openOne = async (target: ReturnType<Page['locator']>): Promise<void> => {
+  await target.page().waitForFunction(screenReady);
   await target.click();
   if ((await target.getAttribute('role')) === 'tab')
     await target.and(target.page().locator('[aria-selected="true"]')).waitFor({ timeout: 5000 });
