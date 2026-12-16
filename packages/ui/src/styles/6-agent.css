@@ -67,16 +67,11 @@
 .gate__word {
   /* type-exception R20261012: the reference gate label uses regular mono at 12px. */
   font: var(--type-data);
-  letter-spacing: var(--type-data-tracking);
-  text-transform: var(--type-data-case);
   text-transform: uppercase;
   letter-spacing: 0.02em;
   color: var(--text);
 }
 .gate__say {
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
   margin: 0.3rem 0 0;
   color: var(--text-2);
   max-width: 74ch;
@@ -92,9 +87,6 @@
   gap: var(--s-3);
 }
 .sout__where {
-  font: var(--type-data);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
   color: var(--ink-faint);
   font: var(--type-caption);
   letter-spacing: var(--type-caption-tracking);
@@ -105,38 +97,24 @@
   gap: 0.3rem;
 }
 .sout__v {
-  font: var(--type-data);
-  letter-spacing: var(--type-data-tracking);
-  text-transform: var(--type-data-case);
   color: var(--text-2);
   font: var(--type-data);
   letter-spacing: var(--type-data-tracking);
   text-transform: var(--type-data-case);
 }
 .sout__t {
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
   color: var(--text);
   font: var(--type-small);
   letter-spacing: var(--type-small-tracking);
   text-transform: var(--type-small-case);
 }
 .sout__meta {
-  font: var(--type-data);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
   color: var(--ink-faint);
   font: var(--type-caption);
   letter-spacing: var(--type-caption-tracking);
   text-transform: var(--type-caption-case);
 }
 .sout__say {
-  color: var(--text-muted);
-  margin: 0;
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
   font: var(--type-small);
   letter-spacing: var(--type-small-tracking);
   text-transform: var(--type-small-case);
@@ -184,9 +162,6 @@
   gap: var(--s-1);
 }
 .sout__adname {
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
   color: var(--text);
   font: var(--type-small);
   letter-spacing: var(--type-small-tracking);
@@ -194,11 +169,6 @@
 }
 .sout__band {
   color: var(--text-muted);
-}
-.sout__acts {
-  display: grid;
-  gap: 0.4rem;
-  justify-items: start;
 }
 
 .trs {
@@ -314,9 +284,6 @@
   padding-bottom: 0;
 }
 .trs__v {
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
   color: var(--text);
   overflow-wrap: anywhere;
   font: var(--type-small);
@@ -422,22 +389,10 @@
   min-width: 0;
 }
 .wf__t {
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
   color: var(--text);
   font: var(--type-small);
   letter-spacing: var(--type-small-tracking);
   text-transform: var(--type-small-case);
-}
-.wf__fail {
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
-  color: var(--danger);
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
 }
 .wf__state {
   flex: none;
@@ -448,9 +403,6 @@
   margin: var(--s-1) 0;
 }
 .wf__parlab {
-  font: var(--type-eyebrow);
-  letter-spacing: var(--type-eyebrow-tracking);
-  text-transform: var(--type-eyebrow-case);
   display: block;
   padding-top: var(--s-1);
   font: var(--type-eyebrow);
@@ -486,9 +438,6 @@
   padding: var(--s-3) 0 0;
 }
 .mstamp__v {
-  font: var(--type-data);
-  letter-spacing: var(--type-data-tracking);
-  text-transform: var(--type-data-case);
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -515,9 +464,6 @@
   color: var(--accent);
 }
 .mstamp__say {
-  font: var(--type-data);
-  letter-spacing: var(--type-data-tracking);
-  text-transform: var(--type-data-case);
   color: var(--ink-faint);
   font: var(--type-data);
   letter-spacing: var(--type-data-tracking);
@@ -526,9 +472,6 @@
 
 /* C36: a conversation at its own address, and the drawer's link to it. */
 .aip__address {
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
   padding: var(--s-2) var(--s-5) 0;
   font: var(--type-caption);
   letter-spacing: var(--type-caption-tracking);
@@ -591,9 +534,6 @@
   gap: 0.3rem var(--s-3);
 }
 .tokpanel__by {
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
   color: var(--text-muted);
   font: var(--type-caption);
   letter-spacing: var(--type-caption-tracking);
@@ -619,9 +559,6 @@
 }
 .tokest__n,
 .tokrun__n {
-  font: var(--type-data);
-  letter-spacing: var(--type-data-tracking);
-  text-transform: var(--type-data-case);
   font-variant-numeric: tabular-nums;
   color: var(--text);
   font: var(--type-data);
@@ -641,9 +578,6 @@
   background: var(--danger);
 }
 .brn__over {
-  font: var(--type-data);
-  letter-spacing: var(--type-data-tracking);
-  text-transform: var(--type-data-case);
   flex: none;
   color: var(--danger);
   white-space: nowrap;
@@ -685,9 +619,6 @@
 }
 /* The run id keeps its case: mono family, never `.u-mono`, never truncated. */
 .tokrun__model {
-  font: var(--type-data);
-  letter-spacing: var(--type-data-tracking);
-  text-transform: var(--type-data-case);
   color: var(--text-2);
   word-break: break-word;
   font: var(--type-data);
@@ -703,10 +634,6 @@
 .tokrun__k,
 .tokrun__when,
 .tokpanel__reason {
-  color: var(--text-muted);
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
   font: var(--type-caption);
   letter-spacing: var(--type-caption-tracking);
   text-transform: var(--type-caption-case);

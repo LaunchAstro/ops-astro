@@ -15,33 +15,13 @@ import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx'
 import type { ProjectRow } from '../../packages/ui/src/board/projects.ts';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { row } from './project-row-fixture.ts';
 
 const NOW = new Date(2026, 8, 30, 10, 0);
 const ME = '11111111-1111-4111-8111-111111111111';
 const ADA = '22222222-2222-4222-8222-222222222222';
-
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `TSK-${id}`,
-  name: `Task ${id}`,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: null,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 2000,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
 
 const mine = { id: ME, name: 'Sam Reed', agent: false };
 const ada = { id: ADA, name: 'Ada Park', agent: false };
@@ -200,12 +180,6 @@ describe('MP-5-12 Review mode drops assignee filters', () => {
     expect(board.text()).toContain('Nothing is waiting for your decision.');
   });
 });
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const task = (id: string, key: string, assignee: string | null, awaitingDecision: boolean) => ({
   id,

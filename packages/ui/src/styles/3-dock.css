@@ -66,12 +66,6 @@
     color var(--dur-fast) var(--ease),
     background-color var(--dur-fast) var(--ease);
 }
-/* The panel's count rides the tab's corner: the kit's `cbadge`, placed. */
-.dock__count {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-}
 .dock__tab:hover {
   color: var(--text);
   background: var(--surface);

@@ -10,6 +10,7 @@ import { act } from 'react';
 import { describe, expect, it } from 'vitest';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { json } from './json-response.ts';
 import { mount } from './mount.tsx';
 
 const TASK_ID = '55555555-5555-4555-8555-555555555555';
@@ -24,12 +25,6 @@ const tick = async (): Promise<void> => {
     }
   });
 };
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const reservation = (id: string, attemptState: string, extra: Record<string, unknown>) => ({
   id,

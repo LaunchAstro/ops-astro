@@ -1,32 +1,11 @@
 /* SPDX-License-Identifier: AGPL-3.0-only */
 /* The Clients panel (DOCK.md section 2): the pinned mockup's `cl__` rules
-   (app.css:6462-6627, 9387-9406, 11583-11592) under `clbook__`. The field is the
-   kit's `tf`, the waiting count its corner `cbadge`, the sample mark its
-   `MockRegion`, all placed, never restyled. Radius is 0 and status has no fill.
-   R37 (D-10): a row's doors show at rest below 900 and on any device that
-   cannot hover; above 900 with a hovering pointer they show on hover or focus.
-   A row's three doors are the mockup's: Portal and Docs disabled until their
-   features come (R56), Tasks live. */
+   (app.css:6462-6627, 9387-9406, 11583-11592) under `clbook__`.
+   Under R37 (D-10), row actions stay visible at 900px or less and on devices
+   without hover. Wider screens with a hovering pointer show them on hover or focus. */
 
 .clbook {
   position: relative;
-}
-.clbook__note {
-  position: absolute;
-  top: 58px;
-  right: 0;
-  margin: 0;
-  color: var(--text-muted);
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
-}
-.clbook__note > summary {
-  width: auto;
-  height: auto;
-  font: var(--type-caption);
-  letter-spacing: var(--type-caption-tracking);
-  text-transform: var(--type-caption-case);
 }
 /* Add client: the kit's `tf` and a small button on one line, the server's
    refusal under them. */
@@ -61,8 +40,6 @@
   padding: 0;
   list-style: none;
 }
-/* One row to a reader: the rule spans the door and the count, and hovering
-   either half lights the whole row. */
 .clbook__item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -161,18 +138,6 @@ button.clbook__door {
 .clbook__door:disabled {
   cursor: not-allowed;
 }
-/* `position: relative` anchors the corner count to the glyph, not the panel. */
-.clbook__waiting {
-  position: relative;
-  display: inline-grid;
-  place-items: center;
-  margin-right: 0.1rem;
-  padding: 0.35rem var(--s-2) 0.35rem 0.35rem;
-  color: var(--text-muted);
-  font: var(--type-badge);
-  letter-spacing: var(--type-badge-tracking);
-  text-transform: var(--type-badge-case);
-}
 .clbook__empty {
   margin: var(--s-3) 0 0;
   color: var(--text-muted);
@@ -211,6 +176,7 @@ button.clbook__door {
    the name it replaces, from the row's start and cut short as it is. */
 .btn.clbook__name {
   display: block;
+  height: auto;
   text-align: start;
 }
 /* A client's brand voice, read only, below its services: the progress and
@@ -228,12 +194,7 @@ button.clbook__door {
   gap: var(--s-3);
   margin: var(--s-2) 0 var(--s-4);
 }
-.clbook__question {
-  color: var(--text-muted);
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
-}
+.clbook__question,
 .clbook__voice [data-answer-history] {
   color: var(--text-muted);
   font: var(--type-small);

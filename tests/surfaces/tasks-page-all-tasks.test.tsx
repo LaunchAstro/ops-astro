@@ -18,32 +18,15 @@ import { ROUTES, matchRoute } from '../../apps/web/src/routes.ts';
 import { canonicalOf } from '../../apps/web/src/legacy.ts';
 import { SECTIONS } from '../../apps/web/src/manifest.ts';
 import { PANELS } from '../../apps/web/src/panels.ts';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { row as projectRow } from './project-row-fixture.ts';
 
 const NOW = new Date(2026, 9, 29, 10, 0);
 const ME = '11111111-1111-4111-8111-111111111111';
 
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `T-${id}`,
-  name: `Task ${id}`,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: null,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 2000,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
+const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow =>
+  projectRow(id, { key: `T-${id}`, ...over });
 
 const ROWS: readonly ProjectRow[] = [
   row('5', {
@@ -183,12 +166,6 @@ describe('All tasks also turns search words and Review off', () => {
     },
   );
 });
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 describe('a task on no board with no assignee shows on the Tasks page', () => {
   it('is read with the tasks on no board and drawn on first load', async () => {

@@ -22,6 +22,7 @@ import { describe, expect, it } from 'vitest';
 import { DraftPanel } from '../../apps/web/src/screens/task/DraftPanel.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { store } from '../web/draft-support.tsx';
+import { json } from './json-response.ts';
 import { mount, settle } from './mount.tsx';
 
 interface AppliedEntry {
@@ -104,12 +105,6 @@ function server(options: { readonly drop?: boolean } = {}) {
     },
   };
 }
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 function client(fetch: typeof globalThis.fetch): OperationsClient {
   let minted = 0;

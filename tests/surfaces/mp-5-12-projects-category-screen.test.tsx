@@ -13,6 +13,7 @@ import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { READ_NAMES } from '../../apps/web/src/operations/read-names.ts';
 import { pathOf } from '../../packages/core-wire/src/index.ts';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
 let mounted: Mounted | undefined;
@@ -20,12 +21,6 @@ afterEach(async () => {
   await mounted?.unmount();
   mounted = undefined;
 });
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const task = (id: string, key: string, category: string | null) => ({
   id,
