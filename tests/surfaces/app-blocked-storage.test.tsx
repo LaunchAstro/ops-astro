@@ -12,21 +12,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore, tabStorage, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount } from './mount.tsx';
+import { memoryStorage } from './memory-storage.ts';
 
 const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 
-function memory(): StorageLike {
-  const held = new Map([['ops-astro.session', JSON.stringify(SESSION)]]);
-  return {
-    getItem: (key) => held.get(key) ?? null,
-    setItem: (key, value) => {
-      held.set(key, value);
-    },
-    removeItem: (key) => {
-      held.delete(key);
-    },
-  };
-}
+const memory = (): StorageLike => memoryStorage({ 'ops-astro.session': JSON.stringify(SESSION) });
 
 const original = Object.getOwnPropertyDescriptor(globalThis, 'sessionStorage');
 

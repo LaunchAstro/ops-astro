@@ -24,19 +24,7 @@ import { mount } from './mount.tsx';
 import type { CommandContext } from '../../packages/core-commands/src/commands/context.ts';
 import { setBusinessSetting } from '../../packages/core-commands/src/commands/settings-write.ts';
 import type { TenantQuery } from '../../packages/core-records/src/tenancy/transaction.ts';
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+import { tick } from '../support/react-tick.ts';
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

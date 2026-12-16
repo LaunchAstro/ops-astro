@@ -12,19 +12,9 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore, tabStorage, type StorageLike } from '../../apps/web/src/session/token.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
+import { memoryStorage } from './memory-storage.ts';
 
-function storage(seed: Record<string, string> = {}): StorageLike {
-  const held = new Map(Object.entries(seed));
-  return {
-    getItem: (key) => held.get(key) ?? null,
-    setItem: (key, value) => {
-      held.set(key, value);
-    },
-    removeItem: (key) => {
-      held.delete(key);
-    },
-  };
-}
+const storage = (seed: Record<string, string> = {}): StorageLike => memoryStorage(seed);
 
 const SESSION = { portal: null, token: 'tok', businessKey: 'alpha', email: 'mia@alpha.local' };
 

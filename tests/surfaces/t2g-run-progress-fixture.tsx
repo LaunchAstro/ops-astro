@@ -3,23 +3,12 @@
 // T2g's shared fixture: the task page on one made-up task, its run read
 // from `task.execution` and each attempt's receipt from `task.receipt`.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from './mount.tsx';
 
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-export const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+export { tick };
 
 export const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

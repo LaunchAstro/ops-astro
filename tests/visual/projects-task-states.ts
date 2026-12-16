@@ -8,10 +8,17 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { launchChromium } from '../support/chromium.ts';
 import { serveApp } from './app-pages.ts';
 import { captureAgentDetails, captureInvalidTitle } from './task-deep-states.ts';
-import { taskControlSurfaces } from './task-control-surfaces.ts';
+import {
+  PANEL_FIELDS,
+  PANEL_PRIORITY,
+  PRIORITY_MARKS,
+  dockSurfaces,
+  taskControlSurfaces,
+  taskRead,
+  type TaskVariant,
+} from './task-control-surfaces.ts';
 import { sweepControls } from './control-sweep.ts';
-import { DETAIL, STATE } from './made-up-rows.ts';
-import { answerMadeUp } from './made-up-api.ts';
+import { answerMadeUp, MOCKUP_TASK_KEY } from './made-up-api.ts';
 const args = process.argv.slice(2);
 const out = args[args.indexOf('--out') + 1] ?? '.local/visual-parity/states';
 const focusAt = args.indexOf('--surface');
@@ -59,29 +66,12 @@ await answerMadeUp(context);
 await context.route('**/api/sign-in', (route) =>
   route.fulfill({ json: { issuer: 'http://127.0.0.1:9/auth/v1' } }),
 );
-let taskVariant: 'normal' | 'empty' | 'assignable' = 'normal';
-await context.route('**/api/b/*/task/read', async (route) => {
-  if (taskVariant === 'normal') {
-    await route.fallback();
-    return;
-  }
-  await route.fulfill({
-    json: {
-      ok: true,
-      task: {
-        ...DETAIL,
-        ...(taskVariant === 'empty'
-          ? { hasContent: false }
-          : {
-              myAgents: [
-                { agentId: '00000000-0000-4000-8000-000000000081', name: 'Copy executor' },
-                { agentId: '00000000-0000-4000-8000-000000000082', name: 'Page reviewer' },
-              ],
-            }),
-      },
-      states: Object.values(STATE),
-    },
-  });
+let taskVariant: TaskVariant = 'normal';
+await context.route('**/api/b/*/task/read', (route) => {
+  const request = route.request();
+  if (request.method() !== 'POST' || request.postDataJSON()?.recordId === MOCKUP_TASK_KEY)
+    return route.fallback();
+  return route.fulfill({ json: taskRead(taskVariant) });
 });
 const page = await context.newPage();
 const errors: string[] = [];
@@ -131,16 +121,20 @@ async function capture(name: string) {
 async function click(selector: string) {
   await page.locator(selector).first().click();
 }
-async function openDrawer(variant: typeof taskVariant = 'normal') {
+async function openBoard(variant: TaskVariant = 'normal') {
   taskVariant = variant;
-  await page.goto(new URL('/projects/', served.app).href);
+  await page.goto(new URL('/tasks/', served.app).href);
+  await page.locator('tr[data-row]').first().waitFor();
+}
+async function openDrawer(variant?: TaskVariant) {
+  await openBoard(variant);
   await page.locator('tr[data-row]').first().locator('td').first().click();
   await page.locator('[data-task-panel] .sb__name').waitFor();
 }
+const task = { page, openBoard, openDrawer };
 try {
   if (focus === undefined) {
-    await page.goto(new URL('/projects/', served.app).href);
-    await page.locator('tr[data-row]').first().waitFor();
+    await openBoard();
     await capture('board');
     await click('[data-funnel]');
     await capture('board-filters');
@@ -150,14 +144,15 @@ try {
     await page.keyboard.press('Escape');
     await openDrawer();
     await capture('task-team');
-    for (const name of ['assignee', 'estimate', 'board', 'category', 'stage', 'status']) {
-      const trigger = page.locator(`[id="panel-field-${name}-control"]`);
+    for (const name of PANEL_FIELDS) {
+      const trigger = page.locator(`#panel-field-${name}-control`);
       if ((await trigger.count()) === 0) throw new Error(`Missing ${name} dropdown`);
       if (await trigger.isDisabled()) {
         states.push({ name: `task-${name}`, disabled: true });
         continue;
       }
       await trigger.click();
+      await page.locator(`#panel-field-${name}-control-menu [role=option]`).first().waitFor();
       await capture(`task-${name}-menu`);
       await page.keyboard.press('Escape');
     }
@@ -168,9 +163,12 @@ try {
     await tag.focus();
     await capture('task-tags');
     await page.keyboard.press('Escape');
-    await click('.dtp__scores summary');
+    const marks = page.locator(PANEL_PRIORITY);
+    await marks.locator('summary').click();
+    for (const name of PRIORITY_MARKS)
+      await marks.getByRole('button', { name, exact: true }).waitFor();
     await capture('task-priority');
-    await click('.dtp__scores summary');
+    await marks.locator('summary').click();
     const lock = page.locator('.dtp__client .field-callout summary');
     await lock.hover();
     await capture('task-client-lock');
@@ -213,36 +211,23 @@ try {
     await page.locator('#perspective-tab-agent').click();
     await capture('task-page-agent');
     await captureAgentDetails(page, '.content', capture, 'task-page-agent');
-    for (const id of ['notifs', 'ai', 'clients', 'todos']) {
-      await page.goto(new URL('/projects/', served.app).href);
-      await click(`.dock__tab[data-panel=${id}]`);
+    for (const [id, prepare] of dockSurfaces(task)) {
+      await prepare();
       await capture(`sidebar-${id}`);
     }
-    await page.goto(new URL('/projects/', served.app).href);
+    await openBoard();
     await click('[data-projects-new-task]');
     await capture('task-draft');
   }
-  const surfaces = taskControlSurfaces({
-    page,
-    app: served.app,
-    openDrawer,
-    reset: () => {
-      taskVariant = 'normal';
-    },
-  });
-  await sweepControls({
-    page,
-    out,
-    capture,
-    surfaces: focus === undefined ? surfaces : surfaces.filter(([name]) => focus.includes(name)),
-  });
+  const surfaces = taskControlSurfaces(task, focus);
+  await sweepControls({ page, out, capture, surfaces });
   if (focus === undefined) {
     for (const width of [1440, 1024, 900, 390]) {
       await page.setViewportSize({ width, height: 1038 });
-      await page.goto(new URL('/projects/', served.app).href);
+      await openBoard();
       await click('[data-projects-new-task]');
       await capture(`task-draft-${width}`);
-      await page.goto(new URL('/projects/', served.app).href);
+      await openBoard();
       await capture(`board-${width}`);
       await click('[data-funnel]');
       await capture(`board-funnel-${width}`);

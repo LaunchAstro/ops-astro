@@ -6,21 +6,12 @@
 // may read (a ticket's state or blocking) reads the map again. Fed the harness's made-up answers through a
 // client whose live stream the test writes to.
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { MapScreen } from '../../apps/web/src/screens/Map.tsx';
 import type { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 import { until } from './screen-until.tsx';
 import { WAYFINDER_READS } from '../visual/made-up-wayfinder.ts';
-
-const open: Mounted[] = [];
-
-afterEach(async () => {
-  for (const page of open.splice(0)) {
-    // oxlint-disable-next-line no-await-in-loop
-    await page.unmount();
-  }
-});
 
 /** A client answering reads from the made-up set, with a live stream the test writes frames to. */
 function liveClient() {
@@ -54,7 +45,6 @@ function liveClient() {
 
 async function openMap(client: OperationsClient): Promise<Mounted> {
   const page = await mount(<MapScreen client={client} grantKey="harness" mapKey="T-40" />);
-  open.push(page);
   await until(page, () => page.find('[data-map-section="destination"]') !== null, 'the map');
   return page;
 }

@@ -11,26 +11,19 @@ import type {
   ReferencesApi,
   ReferenceSummary,
 } from '../../apps/web/src/screens/brand-voice/references/api.ts';
+import { WRITING_EXAMPLE } from './made-up-client-record.ts';
 
 const edge = new URLSearchParams(location.search).get('edge') === '1';
 const base: ReferenceSummary = {
-  referenceId: 'example-a',
+  ...WRITING_EXAMPLE,
   clientId: 'made-up-client',
-  originalName: edge ? `${'r'.repeat(245)}.docx` : 'Writing examples.pdf',
-  type: edge
-    ? 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-    : 'application/pdf',
-  byteCount: 2048,
-  status: 'ready',
-  uploadedBy: 'made-up-person',
-  createdAt: '2026-12-01T00:00:00Z',
-  updatedAt: '2026-12-01T00:00:00Z',
-  kind: 'writing',
-  direction: 'keep',
-  currentFit: 'current',
-  likes: edge ? `https://example.test/${'a'.repeat(240)}` : 'Direct language and a welcoming tone.',
-  dislikes: 'Long introductions.',
-  desiredChanges: 'Use shorter headings.',
+  ...(edge
+    ? {
+        originalName: `${'r'.repeat(245)}.docx`,
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        likes: `https://example.test/${'a'.repeat(240)}`,
+      }
+    : {}),
 };
 const references: readonly ReferenceSummary[] = [
   base,

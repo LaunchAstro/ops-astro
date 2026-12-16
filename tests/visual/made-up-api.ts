@@ -1,13 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-// Made-up answers for the width-and-theme harness (UI-POLISH).
-// The harness serves the app with its API at a dead port, so every data screen used to be
-// photographed on its "could not be read" state: no sideways scroll proven on an error, nothing
-// about the look. These answers let each screen draw rows. They are typed against the wire
-// contract's own read shapes, so a changed read fails the typecheck here rather than drawing a
-// screen from a shape the API no longer sends. Test side only: the page asks the same addresses it
-// asks the real API; nothing here is a back end.
-//
-// The rows (made-up-rows.ts) follow the pinned mockup's Projects board; every name is made up.
+// The visual harness points the API at a closed port. These typed answers
+// let the screens draw made-up records at their usual addresses.
 import type {
   AgentMineResult,
   AllowanceResult,
@@ -26,20 +19,21 @@ import type {
   TaskTodosResult,
   TeamListResult,
 } from '../../packages/core-wire/src/index.ts';
-import type { BrowserContext } from 'playwright';
+import type { BrowserContext, Route } from 'playwright';
 import type { ReadName } from '../../apps/web/src/operations/read-names.ts';
 import { ACCESS_READS, HARBOUR, MERIDIAN, MIA, NATHAN, OPERATIONS } from './made-up-access.ts';
 import { AI_PERMISSION_READS } from './made-up-ai-permission.ts';
 import { AGENT_READS } from './made-up-agent.ts';
 import { BIN_READS } from './made-up-bin.ts';
 import { CLIENT_BOARD } from './made-up-client-board.ts';
-import { CLIENT_READS } from './made-up-client-record.ts';
+import { CLIENT_READS, HARBOUR_WEBSITE } from './made-up-client-record.ts';
 import { DOCS_READS } from './made-up-docs.ts';
 import { AUTOMATION_HISTORY, AUTOMATION_REGISTRY } from './made-up-automations.ts';
 import { CHAT_READS, messagesOf } from './made-up-chat.ts';
 import { CONNECTION_READS } from './made-up-connections.ts';
 import { COST_READS } from './made-up-costs.ts';
 import { EXECUTION, RECEIPT } from './made-up-data.ts';
+import { publishedLegal, SESSIONS } from './made-up-page-reads.ts';
 import { DETAIL, LEDGER, STATE, TAGS, TASKS, TODOS } from './made-up-rows.ts';
 import { REVIEW_READS, pictureOf } from './made-up-review.ts';
 import { SECRET_LIST } from './made-up-secrets.ts';
@@ -206,8 +200,6 @@ const READS = {
 /** The reads the harness answers; a read missing here draws its "could not be read" state. */
 export const MADE_UP_READS: readonly string[] = Object.keys(READS);
 
-// The collections a variant can answer with no rows: the screens whose empty
-// state a person meets (the board and the inbox).
 const EMPTY: { readonly 'task.board': TaskBoardResult; readonly 'inbox.read': InboxReadResult } = {
   'task.board': { ok: true, tasks: [], changedAt: null, viewer: NATHAN.personId, owed: 0 },
   'inbox.read': { ok: true, inbox: [] },
@@ -216,11 +208,7 @@ const EMPTY: { readonly 'task.board': TaskBoardResult; readonly 'inbox.read': In
 // The server's one refusal shape, under the status the register carries it at.
 const REFUSAL: CommandRefusal = { refused: true, code: 'SCOPE_NOT_GRANTED', names: [], fixes: [] };
 
-/**
- * The made-up answers with some reads in another state (UI-STATES), so the
- * harness can photograph a read's other renderings. A read not named keeps its
- * default answer; with no variant, every answer is the default.
- */
+/** Request another state for named reads. Other reads keep their usual answers. */
 export interface MadeUpVariant {
   /** Answered with no rows: the screen's empty state. */
   readonly empty?: readonly (keyof typeof EMPTY)[];
@@ -234,11 +222,6 @@ export interface MadeUpVariant {
 
 export type MadeUpAnswer = { status: number; json?: unknown } | { pending: true };
 
-/**
- * The made-up answer for one request path, or nothing for a path it does not
- * know. `/api/b/<business>/<collection>/<verb>` is a read's path (`pathOf`);
- * the tab's live stream is answered as down, so nothing streams in a capture.
- */
 // The mockup's task page (states.json, look/task.ts) draws its task with no rank
 // yet; the dock panel's mockup draws the same task ranked. task.read answers by
 // the key asked for, so each screen reads the task its mockup draws.
@@ -248,21 +231,35 @@ const UNRANKED_READ = {
   task: { ...DETAIL, rank: { number: null, score: null, calc: 'not ranked: missing ease' } },
 } satisfies InternalTaskRead;
 
+/** Command reads default to POST. The public legal pages use GET. Unknown requests fall through. */
 export function madeUpAnswer(
-  pathname: string,
+  path: string,
   variant: MadeUpVariant = {},
-  body: Readonly<Partial<Record<'recordId' | 'conversationId' | 'pictureId', unknown>>> = {},
+  body: Readonly<
+    Partial<Record<'recordId' | 'conversationId' | 'pictureId' | 'form' | 'clientId', unknown>>
+  > = {},
+  method = 'POST',
 ): MadeUpAnswer | undefined {
-  const match = /^\/api\/b\/[^/]+\/(.+)$/u.exec(pathname);
-  if (match === null) return undefined;
+  const match = /^\/api\/b\/[^/]+\/(.+)$/u.exec(path);
+  if (match === null) return method === 'GET' ? publishedLegal(path) : undefined;
   const rest = match[1] ?? '';
   if (rest === 'live' || rest.startsWith('live/')) return { status: 503 };
+  if (method !== 'POST' || !rest.includes('/')) return undefined;
+  if (rest === 'account/sessions/list') return { status: 200, json: { sessions: SESSIONS } };
   const name = rest.replace('/', '.');
   const named = (list: readonly string[] | undefined): boolean => list?.includes(name) ?? false;
   if (named(variant.pending)) return { pending: true };
   if (named(variant.unavailable)) return { status: 503 };
   if (named(variant.refused)) return { status: 403, json: REFUSAL };
   if (named(variant.empty)) return { status: 200, json: EMPTY[name as keyof typeof EMPTY] };
+  const harbour = body.clientId === HARBOUR.clientId;
+  if (name === 'reference.list' && !harbour) return undefined;
+  if (name === 'questionnaire.get') {
+    if (body.form === 'website_onboarding')
+      return harbour ? { status: 200, json: HARBOUR_WEBSITE } : undefined;
+    if (body.form !== undefined && body.form !== 'brand_voice') return undefined;
+    if (body.clientId !== undefined && !harbour) return undefined;
+  }
   if (name === 'task.read' && body.recordId === MOCKUP_TASK_KEY) {
     return { status: 200, json: UNRANKED_READ };
   }
@@ -278,21 +275,26 @@ export function madeUpAnswer(
 }
 
 /**
- * Answers a context's reads from the made-up set, in the variant's states.
- * Registered after the side's own routes, so it runs first (Playwright runs
- * the last match first); a path it does not know falls through to them. A
- * pending read is never answered: closing the context ends it.
+ * Public pages can load legal documents without access to the signed-in reads.
+ * Playwright tries later overrides first. Unknown paths fall through and closing
+ * the context ends pending reads.
  */
 export async function answerMadeUp(
   context: BrowserContext,
-  variant: MadeUpVariant = {},
+  variant: MadeUpVariant | 'public' = {},
 ): Promise<void> {
-  await context.route('**/api/b/**', async (route) => {
+  const respond = async (route: Route) => {
     const request = route.request();
-    const posted: unknown = request.method() === 'POST' ? request.postDataJSON() : {};
+    const { pathname, search } = new URL(request.url());
+    const method = request.method();
+    const publicPath = pathname.startsWith('/api/public/');
+    const posted: unknown = !publicPath && method === 'POST' ? request.postDataJSON() : {};
     const body = typeof posted === 'object' && posted !== null ? posted : {};
-    const answer = madeUpAnswer(new URL(request.url()).pathname, variant, body);
+    const path = publicPath ? pathname + search : pathname;
+    const answer = madeUpAnswer(path, variant === 'public' ? {} : variant, body, method);
     if (answer !== undefined && 'pending' in answer) return;
     await (answer === undefined ? route.fallback() : route.fulfill(answer));
-  });
+  };
+  await context.route('**/api/public/**', respond);
+  if (variant !== 'public') await context.route('**/api/b/**', respond);
 }

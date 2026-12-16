@@ -20,6 +20,7 @@ import { lightOnly as lightOnlyIn } from './light-only-colours.ts';
 import { captureBuiltPages, withSignedInApp } from '../visual/app-pages.ts';
 import { comparePng } from '../visual/compare.ts';
 import { readPacket, themesOf } from '../visual/packet.ts';
+import { checkPageActions, waitForPageContent } from '../visual/page-actions.ts';
 import { builtPages, report } from '../visual/report.ts';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
@@ -265,7 +266,14 @@ describe('MP-1-1 on the width-and-theme harness (MP-1-7)', () => {
     const out = join(scratch, 'captures');
     await withSignedInApp(async (at) => {
       const themes = themesOf(at.packet);
-      const shots = await captureBuiltPages({ ...at, widths, themes, out });
+      const shots = await captureBuiltPages({
+        ...at,
+        widths,
+        themes,
+        out,
+        beforeCapture: waitForPageContent,
+        afterCapture: checkPageActions,
+      });
       // The report reads each picture file the browser wrote: a PNG as wide as its width.
       const all = report({ ...at.packet, widths }, builtPages(), shots);
       expect(all.failed, all.lines.join('\n')).toBe(0);

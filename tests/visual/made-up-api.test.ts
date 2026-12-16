@@ -8,33 +8,24 @@ import {
   type ChatConversationsResult,
   type ChatMessagesResult,
 } from '../../packages/core-wire/src/index.ts';
+import { HARBOUR, MERIDIAN } from './made-up-access.ts';
 import { MADE_UP_READS, madeUpAnswer, MOCKUP_TASK_KEY, TASKS } from './made-up-api.ts';
 
-// Reads no screen draws at the harness's addresses: the preset plan is the
-// command line's, the unattended list is the operations view's. No screen asks
-// the breach notice drafts (the command line's drill), nor an instruction
-// file's attribution yet (the command line and pre-review do), and the drawer
-// reads no correction's decision while it keeps the made-up desk (C80). Each
-// is drawn "could not be read" if asked. The task page's run has a receipt, so
-// `task.receipt` is drawn here, and the task's client field asks the client list.
+// Reads without a general fixture answer. Keep them explicit so a new read
+// needs a decision even when a page shows its title without any data.
 const NOT_DRAWN = new Set([
   'questionnaire.handoff',
   'preset.plan',
   'inbox.unattended',
   'definition.attribution',
-  // AW-13 readers: no screen draws a trace yet.
   'trace.read',
   'privacy.draft_breach_notices',
   'live_correction.read',
-  // #1694: the card's list and receipts, drawn once the live app's card reads them.
   'live_correction.list',
   'live_correction.receipts',
-  // #2157: the list for the Reviews page; no screen draws it until that page reads it.
   'review.list',
-  // The client card draws a client login once the card reads it.
   'client_login.get',
-  // #2736: client references and their signed downloads; no screen reads them yet.
-  'reference.list',
+  // A download needs a separate signed read after the list has loaded.
   'reference.sign_read',
 ]);
 
@@ -88,6 +79,74 @@ describe('the made-up reads the width-and-theme harness draws from', () => {
     expect(madeUpAnswer(at('chat.messages'), {}, { conversationId: 'cv-none' })).toBeUndefined();
   });
 });
+
+it('only answers the exact published GETs and signed-in POSTs', () => {
+  const policy = '/api/public/b/alpha/legal/privacy-policy';
+  const sessions = '/api/b/alpha/account/sessions/list';
+  for (const path of [sessions, at('reference.list'), at('questionnaire.get')]) {
+    expect(madeUpAnswer(path, {}, { clientId: HARBOUR.clientId }, 'GET'), path).toBeUndefined();
+  }
+  expect(madeUpAnswer(policy, {}, {}, 'POST')).toBeUndefined();
+  for (const path of [
+    '/api/public/legal/breach-runbook',
+    '/api/public/b/unknown/legal/privacy-policy',
+    `${policy}/live/realtime`,
+    `${policy}?version=1.0`,
+    `${policy}?version=2&digest=unknown`,
+  ])
+    expect(madeUpAnswer(path, {}, {}, 'GET'), path).toBeUndefined();
+  expect(madeUpAnswer('/api/b/alpha/other/sessions/list')).toBeUndefined();
+  expect(madeUpAnswer('/api/b/alpha/reference.list')).toBeUndefined();
+  expect(madeUpAnswer('/api/b/alpha/account/sessions/end-others')).toBeUndefined();
+  expect(madeUpAnswer(at('reference.sign_read'))).toBeUndefined();
+});
+
+it('keeps brand voice as the default and leaves unknown forms and clients unanswered', () => {
+  const path = at('questionnaire.get');
+  expect(madeUpAnswer(path)).toMatchObject({
+    json: { questionnaire: { recordId: 'r-harbour-voice' } },
+  });
+  expect(madeUpAnswer(path, {}, { form: 'brand_voice' })).toEqual(madeUpAnswer(path));
+  expect(madeUpAnswer(path, {}, { clientId: MERIDIAN.clientId })).toBeUndefined();
+  expect(madeUpAnswer(path, {}, { form: 'unknown' })).toBeUndefined();
+  expect(madeUpAnswer(path, {}, { form: 'unknown', clientId: HARBOUR.clientId })).toBeUndefined();
+});
+
+it.each([
+  [
+    'questionnaire.get',
+    { form: 'website_onboarding' },
+    { questionnaire: { form: 'website_onboarding', clientId: HARBOUR.clientId } },
+  ],
+  [
+    'reference.list',
+    {},
+    { clientId: HARBOUR.clientId, references: [{ originalName: 'Writing examples.pdf' }] },
+  ],
+] as const)('only answers %s with the Harbour client ID', (name, body, json) => {
+  expect(madeUpAnswer(at(name), {}, { ...body, clientId: HARBOUR.clientId })).toMatchObject({
+    status: 200,
+    json,
+  });
+  expect(madeUpAnswer(at(name), {}, { ...body, clientId: MERIDIAN.clientId })).toBeUndefined();
+  expect(madeUpAnswer(at(name), {}, body)).toBeUndefined();
+});
+
+it.each(['questionnaire.get', 'reference.list'] as const)(
+  'honours failure variants for %s',
+  (name) => {
+    const clientId = HARBOUR.clientId;
+    const body =
+      name === 'questionnaire.get' ? { clientId, form: 'website_onboarding' } : { clientId };
+    expect(madeUpAnswer(at(name), {}, body)).toMatchObject({ status: 200 });
+    expect(madeUpAnswer(at(name), { pending: [name] }, body)).toEqual({ pending: true });
+    expect(madeUpAnswer(at(name), { unavailable: [name] }, body)).toEqual({ status: 503 });
+    expect(madeUpAnswer(at(name), { refused: [name] }, body)).toMatchObject({
+      status: 403,
+      json: { refused: true, code: 'SCOPE_NOT_GRANTED' },
+    });
+  },
+);
 
 // The read states (UI-STATES): a variant answers the named reads in another
 // state, so the harness can photograph a board with no rows, a task that could

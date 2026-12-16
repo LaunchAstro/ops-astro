@@ -4,25 +4,14 @@
 // answers whatever is queued for the key it is asked about, in the shape the
 // API sends it (`packages/core-wire/src/views.ts`).
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount, type Mounted } from '../surfaces/mount.tsx';
 
 export const TASK_ID = '33333333-3333-4333-8333-333333333333';
 
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-export const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+export { tick };
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

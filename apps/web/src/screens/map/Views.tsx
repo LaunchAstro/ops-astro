@@ -57,7 +57,7 @@ export function MapViews(props: MapViewsProps): ReactElement {
   );
   return (
     <div className="stack" data-map={map.id} data-revision={map.revision}>
-      <h1 className="task__title">{map.title ?? map.key ?? 'Map'}</h1>
+      <h1 className="record-title">{map.title ?? map.key ?? 'Map'}</h1>
       <TabStrip
         name="map"
         label="Map views"

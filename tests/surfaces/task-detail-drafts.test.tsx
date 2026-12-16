@@ -26,6 +26,7 @@ import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import type { HistoryEntry } from '../../packages/core-wire/src/index.ts';
 import { mount } from './mount.tsx';
+import { pause, tick } from '../support/react-tick.ts';
 
 const TASK = {
   id: '11111111-1111-4111-8111-111111111111',
@@ -57,21 +58,6 @@ const PEOPLE = [
   { personId: 'p1', name: 'Mia Alpha' },
   { personId: 'p2', name: 'Noah Alpha' },
 ];
-
-/** One macrotask, so a read is a round trip rather than an immediate answer. */
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-/** Let the deferred reads land, React included. */
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
 
 /**
  * Flush until the page says something, or give up loudly.

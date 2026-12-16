@@ -48,7 +48,7 @@ export function SelectDemo(props: {
   readonly disabled?: boolean;
 }): ReactElement {
   const [value, setValue] = useState<string>('lead');
-  return (
+  const select = (
     <Select
       label="Assignee"
       options={PEOPLE}
@@ -58,6 +58,7 @@ export function SelectDemo(props: {
       disabled={props.disabled}
     />
   );
+  return props.open === true ? <div className="gallery__open-select">{select}</div> : select;
 }
 
 export function SearchDemo(): ReactElement {

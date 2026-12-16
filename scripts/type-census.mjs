@@ -21,19 +21,17 @@
 //
 //   node scripts/type-census.mjs [--json] [--tokens <file>] [--css <file>]... [--tsx <file>]...
 
-import { readdirSync, readFileSync, realpathSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import generate from 'css-tree/generator';
 import parse from 'css-tree/parser';
 import { ident } from 'css-tree/utils';
 import walk from 'css-tree/walker';
+import { styleSources } from './style-sources.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
-const STYLES = `${root}packages/ui/src/styles`;
-const DEFAULT_TOKENS = `${STYLES}/1-tokens.css`;
-const DEFAULT_CSS = [STYLES, `${root}apps/web/src/styles`];
-const DEFAULT_TSX = [`${root}packages/ui/src`, `${root}apps/web/src`];
+const DEFAULT_TOKENS = `${root}packages/ui/src/styles/1-tokens.css`;
 
 const TEXT = new Set([
   'font',
@@ -255,13 +253,6 @@ export function census({ tokens, css, tsx }) {
   return { declared, used, unused, aboveTwenty, exceptions, violations };
 }
 
-/** Every file under `dir` (recursively) whose name ends in one of `endings`. */
-const files = (dir, endings) =>
-  readdirSync(dir, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile() && endings.some((ending) => entry.name.endsWith(ending)))
-    .map((entry) => join(entry.parentPath, entry.name))
-    .toSorted();
-
 // The entry point by real path, so a checkout under a space or reached through a link still runs.
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(import.meta.filename)) {
   const args = process.argv.slice(2);
@@ -272,8 +263,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(import.met
   const named = css.length > 0 || tsx.length > 0;
   const result = census({
     tokens: all('--tokens')[0] ?? DEFAULT_TOKENS,
-    css: named ? css : DEFAULT_CSS.flatMap((dir) => files(dir, ['.css'])),
-    tsx: named ? tsx : DEFAULT_TSX.flatMap((dir) => files(dir, ['.ts', '.tsx'])),
+    ...(named ? { css, tsx } : styleSources(root)),
   });
   for (const line of result.violations) console.error(`type census: ${line}`);
   if (args.includes('--json')) process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);

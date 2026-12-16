@@ -11,25 +11,12 @@
 // is the stored mark, not the one A last saw: a remount in the session with an
 // unavailable read must draw nothing.
 
-import { act } from 'react';
+import { tick } from '../support/react-tick.ts';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { SettingsScreen } from '../../apps/web/src/screens/Settings.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { SessionStore, grantKeyOf, type Session } from '../../apps/web/src/session/token.ts';
 import { mount, type Mounted } from './mount.tsx';
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
