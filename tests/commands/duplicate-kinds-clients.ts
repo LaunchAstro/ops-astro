@@ -13,6 +13,7 @@ export const CLIENT_KINDS: Readonly<
   'reference.upload_complete': { carry: 'not carried', plant: 'a private client reference' },
   'reference.annotate': { carry: 'not carried', plant: 'a private client reference' },
   'reference.remove': { carry: 'not carried', plant: 'a private client reference' },
+  'reference.import': { carry: 'not carried', plant: 'client references from the voice app' },
 
   'client.set_privacy': { carry: 'not carried', plant: "a client's settings, not task content" },
   'client.bind_site': { carry: 'not carried', plant: "a client's site, not task content" },
