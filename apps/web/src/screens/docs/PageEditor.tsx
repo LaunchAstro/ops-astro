@@ -11,10 +11,10 @@ export function SendRow(props: {
   readonly words: string | null;
   readonly busy: boolean;
   readonly label: string;
-  readonly act: 'save' | 'send';
-  readonly onSend: () => void;
+  readonly onSave?: () => void;
   readonly onCancel: () => void;
 }): ReactElement {
+  const submit = props.onSave === undefined;
   return (
     <>
       {props.words === null ? null : (
@@ -25,10 +25,10 @@ export function SendRow(props: {
       <div className="row">
         <button
           className="btn btn--primary"
-          type="button"
-          data-docs-act={props.act}
+          type={submit ? 'submit' : 'button'}
+          data-docs-act={submit ? 'send' : 'save'}
           disabled={props.busy}
-          onClick={props.onSend}
+          onClick={props.onSave}
         >
           {props.busy ? 'Sending…' : props.label}
         </button>
@@ -134,8 +134,7 @@ export function PageEditor(props: PageEditorProps): ReactElement {
         words={draft.words}
         busy={busy}
         label="Save"
-        act="save"
-        onSend={() => void save()}
+        onSave={() => void save()}
         onCancel={() => set(null)}
       />
     </div>

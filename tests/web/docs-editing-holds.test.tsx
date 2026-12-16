@@ -17,9 +17,7 @@ import { mount } from '../surfaces/mount.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { useDocsWrite, type DocsAnswer } from '../../apps/web/src/screens/docs/docs-write.ts';
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+afterEach(() => vi.restoreAllMocks());
 
 const TREE = {
   ok: true,
@@ -51,7 +49,12 @@ class Held<T> {
     this.release = resolve;
   });
 }
-const held = (): Held<Response> => new Held<Response>();
+
+function held(detail = {}) {
+  const first = new Held<Response>();
+  const done = () => Promise.resolve(json({ ok: true, detail }));
+  return { release: first.release, write: vi.fn(done).mockReturnValueOnce(first.answer) };
+}
 
 /** Reads answered at once; each write by `writes`, else applied. */
 function docsFetch(
@@ -110,11 +113,9 @@ async function refresh(): Promise<void> {
   await settle();
 }
 
-/** The server's answer to a save against a version the page has moved past. */
-const stale = () =>
-  Promise.resolve(
-    json({ refused: true, code: 'VERSION_STALE', names: ['expectedVersion'], fixes: [] }, 409),
-  );
+const refused = (code: string, field: string) =>
+  json({ refused: true, code, names: [field], fixes: [] }, 409);
+const stale = () => Promise.resolve(refused('VERSION_STALE', 'expectedVersion'));
 
 it('a routine re-read keeps the draft, a refused one included', async () => {
   const sent: Sent[] = [];
@@ -138,13 +139,8 @@ it('a routine re-read keeps the draft, a refused one included', async () => {
 
 it('words typed while a save was in flight stay, and the next save starts from its version', async () => {
   const sent: Sent[] = [];
-  const first = held();
-  let saves = 0;
-  const save = () => {
-    saves += 1;
-    return saves === 1 ? first.answer : Promise.resolve(json({ ok: true, detail: { version: 4 } }));
-  };
-  const page = await editing(sent, { 'docs.update_page': save });
+  const first = held({ version: 4 });
+  const page = await editing(sent, { 'docs.update_page': first.write });
   await typeDocs(page.view, 'first draft');
   await page.view.click('[data-docs-act="save"]');
   await typeDocs(page.view, 'first draft and later words');
@@ -161,13 +157,8 @@ it('words typed while a save was in flight stay, and the next save starts from i
 
 it('a late save answer closes nothing reopened since, even with the same words', async () => {
   const sent: Sent[] = [];
-  const first = held();
-  let saves = 0;
-  const save = () => {
-    saves += 1;
-    return saves === 1 ? first.answer : Promise.resolve(json({ ok: true, detail: { version: 4 } }));
-  };
-  const page = await editing(sent, { 'docs.update_page': save });
+  const first = held({ version: 4 });
+  const page = await editing(sent, { 'docs.update_page': first.write });
   await typeDocs(page.view, 'restore these words');
   await page.view.click('[data-docs-act="save"]');
   await page.view.click('[data-docs-act="cancel"]');
@@ -183,30 +174,74 @@ it('a late save answer closes nothing reopened since, even with the same words',
   expect(writesOf(sent, 'docs.update_page').map((s) => s.body['expectedVersion'])).toEqual([2, 2]);
 });
 
-it('a cancelled form’s late success closes nothing opened since', async () => {
+async function openAct(action: string, field: string, command: string, text = 'Recipes') {
   const sent: Sent[] = [];
   const first = held();
-  let made = 0;
-  const create = () => {
-    made += 1;
-    return made === 1 ? first.answer : Promise.resolve(json({ ok: true, detail: {} }));
-  };
-  const page = await open('/docs/', { fetch: docsFetch(sent, { 'docs.create_folder': create }) });
+  const fetch = docsFetch(sent, { [command]: first.write });
+  const { view } = await open('/docs/', { fetch });
   await settle();
-  await page.view.click('[data-docs-act="new-folder"]');
-  await page.view.type('[data-docs-field="name"]', 'Old idea');
+  await view.click(`[data-docs-act="${action}"]`);
+  const selector = `input[data-docs-field="${field}"]`;
+  await view.type(selector, text);
+  const input = view.host.querySelector<HTMLInputElement>(selector);
+  input?.focus();
+  return { view, first, sent, selector, input };
+}
+
+it.each([
+  ['new-folder', 'name', 'docs.create_folder', { name: 'Recipes' }],
+  ['new-page', 'title', 'docs.create_page', { folderId: 'f-top', title: 'Recipes', body: '' }],
+  ['rename-folder', 'name', 'docs.rename_folder', { folderId: 'f-top', name: 'Recipes' }],
+] as const)(
+  'submitting %s twice from the %s field sends once while busy',
+  async (action, field, command, body) => {
+    const { view, first, sent, selector, input } = await openAct(action, field, command);
+    // jsdom does not submit a form on a synthetic Enter key.
+    await act(() => {
+      input?.form?.requestSubmit();
+      input?.form?.requestSubmit();
+    });
+    expect(writesOf(sent, command)).toMatchObject([{ body }]);
+    expect(document.activeElement).toBe(input);
+    expect(input).toMatchObject({ readOnly: true, disabled: false, value: 'Recipes' });
+    expect(view.find('[data-docs-act="send"]:disabled')).not.toBeNull();
+    first.release(json({ ok: true, detail: {} }));
+    await settle();
+    expect(view.host.querySelector(selector)).toBeNull();
+  },
+);
+
+it('a refused document keeps focus and allows corrections', async () => {
+  const command = 'docs.create_page';
+  const { view, first, sent, input, selector } = await openAct('new-page', 'title', command);
+  await act(() => input?.form?.requestSubmit());
+  const folder = view.find('select[data-docs-field="folder"]');
+  expect(folder).toMatchObject({ disabled: true, value: 'f-top' });
+  first.release(refused('UNIQUE_VALUE_TAKEN', 'title'));
+  await settle();
+  expect(view.find('[data-docs-refusal]')).not.toBeNull();
+  expect(document.activeElement).toBe(input);
+  expect(input).toMatchObject({ readOnly: false, disabled: false, value: 'Recipes' });
+  expect(folder).toMatchObject({ disabled: false, value: 'f-top' });
+  await view.type(selector, 'Cookbook');
+  await view.click('[data-docs-act="send"]');
+  expect(writesOf(sent, command)[1]?.body).toMatchObject({ title: 'Cookbook' });
+});
+
+it('a cancelled form’s late success closes nothing opened since', async () => {
+  const page = await openAct('new-folder', 'name', 'docs.create_folder', 'Old idea');
   await page.view.click('[data-docs-act="send"]');
   await page.view.click('[data-docs-act="cancel"]');
   await page.view.click('[data-docs-act="new-folder"]');
   await page.view.type('[data-docs-field="name"]', 'replacement folder draft');
-  first.release(json({ ok: true, detail: { folderId: 'f-old' } }));
+  page.first.release(json({ ok: true, detail: { folderId: 'f-old' } }));
   await settle();
   await settle();
   expect((page.view.find('[data-docs-field="name"]') as HTMLInputElement | null)?.value).toBe(
     'replacement folder draft',
   );
   // The tree was still read again for the folder that was filed.
-  expect(writesOf(sent, 'docs.tree').length).toBeGreaterThan(1);
+  expect(writesOf(page.sent, 'docs.tree').length).toBeGreaterThan(1);
 });
 
 /** The write hook alone, sent once, drawing what its answer came to. */
@@ -231,10 +266,7 @@ function Sender(props: {
 
 it('an answer for an owner the screen has left draws nothing', async () => {
   const pending = held();
-  const fetch = (async (input: unknown) => {
-    const path = String(input instanceof Request ? input.url : input);
-    return path.endsWith('/create_folder') ? await pending.answer : json({ ok: true });
-  }) as unknown as typeof globalThis.fetch;
+  const fetch = docsFetch([], { 'docs.create_folder': pending.write });
   const client = (businessKey: string) =>
     new OperationsClient({ origin: '', businessKey, signedIn: true, fetch });
   const view = await mount(<Sender client={client('alpha')} grantKey="alpha:mia" />);

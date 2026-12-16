@@ -79,11 +79,25 @@ it('the button beside it opens New folder, and its folder is made', async () => 
   await settle();
   await page.view.click('[data-docs-act="new-page"]');
   await page.view.click('[data-docs-act="folder-first"]');
-  expect(page.view.find('section[aria-label="New folder"]')).not.toBeNull();
+  expect(page.view.find('form[aria-label="New folder"]')).not.toBeNull();
   await page.view.type('input[data-docs-field="name"]', 'Handbook');
   await page.view.click('[data-docs-act="send"]');
   await settle();
   expect(named(sent, 'docs.create_folder')[0]?.body).toMatchObject({ name: 'Handbook' });
+});
+
+it.each([
+  ['new-folder', EMPTY],
+  ['new-page', TREE],
+] as const)('cancelling %s sends no create command', async (action, tree) => {
+  const sent: Sent[] = [];
+  const { view } = await open('/docs/', { fetch: docsFetch(sent, tree) });
+  await settle();
+  await view.click(`[data-docs-act="${action}"]`);
+  await view.type('input[data-docs-field]', 'Discard me');
+  await view.click('[data-docs-act="cancel"]');
+  expect(view.find('input[data-docs-field]')).toBeNull();
+  expect(sent.some(({ name }) => name.startsWith('docs.create_'))).toBe(false);
 });
 
 it('with a folder, New document still offers the folder choice', async () => {
