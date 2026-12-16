@@ -28,12 +28,12 @@ export function referencesClient(token: string): OperationsClient {
   });
 }
 
-export const storeFetch: typeof fetch = async (input, init) => {
-  if (init?.method !== 'PUT' || !(init.body instanceof Blob))
-    throw new Error('Expected a signed reference part');
-  const bytes = new Uint8Array(await init.body.arrayBuffer());
+export const storeFetch: typeof fetch = (input, init) => {
+  if (init?.method !== 'PUT' || !(init.body instanceof ArrayBuffer))
+    return Promise.reject(new Error('Expected a signed reference part'));
+  const bytes = new Uint8Array(init.body);
   const sent = MEDIA_STORE.send('PUT', String(input), bytes);
-  return new Response(null, { status: sent.status });
+  return Promise.resolve(new Response(null, { status: sent.status }));
 };
 
 export async function chooseReference(page: Mounted, name: string): Promise<void> {
