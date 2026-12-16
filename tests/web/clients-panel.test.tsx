@@ -91,6 +91,14 @@ describe('Clients panel book', () => {
     expect(names(page)).toEqual(['Acme Dental', 'Zeta Yoga']);
     expect(page.find('.clbook__row .clbook__tile')?.textContent).toBe('AD');
   });
+
+  it('treats an ampersand as a separator in client initials', async () => {
+    const page = await book([
+      { clientId: 'a', name: 'A & B' },
+      { clientId: 'c', name: 'c&d' },
+    ]);
+    expect(page.all('.clbook__tile').map((tile) => tile.textContent)).toEqual(['AB', 'CD']);
+  });
 });
 
 describe('Clients panel count counts the book', () => {

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useMemo, useState, type ReactElement } from 'react';
-import { BoardMachine } from '@launchastro/ui';
+import { BoardMachine, Button } from '@launchastro/ui';
 import type {
   ClientBoardResult,
   ClientBoardRow,
@@ -25,6 +25,7 @@ export function ClientsBoard(props: ClientsBoardProps): ReactElement {
 
 function BoardOf(props: ClientsBoardProps): ReactElement {
   const [adding, setAdding] = useState(false);
+  const [bar, setBar] = useState<HTMLDivElement | null>(null);
   const { state, reload } = useRead<ClientBoardResult>({
     grantKey: props.grantKey,
     run: async () => await props.client.read<ClientBoardResult>('client.board', {}),
@@ -33,17 +34,18 @@ function BoardOf(props: ClientsBoardProps): ReactElement {
   });
   return (
     <section className="clientboard" data-client-board="">
-      <div className="clientboard__tabs">
-        <button
-          className="btn btn--secondary btn--sm"
-          type="button"
-          onClick={() => {
-            setAdding((open) => !open);
-          }}
-          aria-expanded={adding}
-        >
-          New client
-        </button>
+      <div className="clientboard__toolbar">
+        <div ref={setBar} className="clientboard__commands" />
+        <div className="clientboard__tabs">
+          <Button
+            onClick={() => {
+              setAdding((open) => !open);
+            }}
+            aria-expanded={adding}
+          >
+            New client
+          </Button>
+        </div>
       </div>
       {adding ? (
         <AddClient
@@ -57,13 +59,14 @@ function BoardOf(props: ClientsBoardProps): ReactElement {
         />
       ) : null}
       <RecordState state={state} subject="clients" onRetry={reload} keep>
-        {(answer) => <ClientTable rows={answer.clients} openClient={props.openClient} />}
+        {(answer) => <ClientTable bar={bar} rows={answer.clients} openClient={props.openClient} />}
       </RecordState>
     </section>
   );
 }
 
 function ClientTable(props: {
+  readonly bar: HTMLElement | null;
   readonly rows: readonly ClientBoardRow[];
   readonly openClient: ClientsBoardProps['openClient'];
 }): ReactElement {
@@ -71,6 +74,7 @@ function ClientTable(props: {
   const facets = useMemo(() => clientFacets(rows), [rows]);
   return (
     <BoardMachine
+      bar={props.bar}
       rows={rows}
       withheld={0}
       columns={CLIENT_COLUMNS}

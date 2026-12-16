@@ -2,6 +2,7 @@
 // Contact chips and one open card, with the existing contact commands.
 // An unanswered write keeps its operation id through useContactWrite.
 import { useState, type ReactElement } from 'react';
+import { Button } from '@launchastro/ui';
 import '../../styles/client-contacts.css';
 import { ContactBoxes, filledLines, type Draft } from './contact-boxes.tsx';
 import { PersonCard } from './PersonCard.tsx';
@@ -77,9 +78,9 @@ function AddContact(props: {
         >
           Save contact
         </button>
-        <button className="btn btn--text btn--sm" type="button" onClick={props.onClose}>
+        <Button variant="text" onClick={props.onClose}>
           Cancel
-        </button>
+        </Button>
       </div>
     </div>
   );
