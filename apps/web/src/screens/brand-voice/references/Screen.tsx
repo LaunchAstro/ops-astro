@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { Banner, DoorCard } from '@launchastro/ui';
 import { useHeldKeys } from '../../../data/held-keys.ts';
-import { useRead } from '../../../data/use-read.ts';
+import { useRead, type UseReadResult } from '../../../data/use-read.ts';
 import type { OperationsClient } from '../../../operations/client.ts';
 import { pathTo } from '../../../routes.ts';
 import { referenceDraftKey } from '../../../session/token.ts';
 import { RecordState } from '../../../views/record-state.tsx';
-import {
-  referencesApi,
-  type ReferenceListResult,
-  type ReferencesApi,
-  type ReferenceSummary,
-} from './api.ts';
+import { referencesApi, type ReferenceListResult, type ReferencesApi } from './api.ts';
 import { ReferencesList } from './References.tsx';
 import { UploadPanel } from './UploadPanel.tsx';
+import { nextUploadAttempt, type UploadAttempt, type UploadStatus } from './upload.ts';
 
 export interface ReferencesScreenProps {
   readonly client: OperationsClient;
@@ -34,38 +30,121 @@ export function ReferencesDoor(props: { readonly clientId: string }): ReactEleme
   );
 }
 
-function Files(
-  props: ReferencesScreenProps & {
+type FilesProps = ReferencesScreenProps &
+  UseReadResult<ReferenceListResult> & {
     readonly api: ReferencesApi;
-    readonly value: ReferenceListResult;
     readonly editable: boolean;
-    readonly reload: () => void;
-  },
-): ReactElement {
-  const [resume, setResume] = useState<ReferenceSummary | null>(null);
+  };
+
+function useActiveOwner() {
+  const active = useRef(true);
+  useLayoutEffect(() => {
+    active.current = true;
+    return () => {
+      active.current = false;
+    };
+  }, []);
+  return active;
+}
+
+function usePendingUploads({ state, client, reload }: FilesProps) {
+  const newOperationId = () => client.newOperationId();
+  const attempts = useRef(new Map<string, UploadAttempt>());
+  const unlisted = useRef<UploadAttempt | null>(null);
+  const keepAttempt = (attempt: UploadAttempt) => {
+    unlisted.current = attempt;
+    if (attempt.handle) attempts.current.set(attempt.handle.referenceId, attempt);
+  };
+  const onChanged = () => {
+    // A read already in flight when the upload stopped can predate its creation.
+    unlisted.current = null;
+    reload();
+  };
+  const attemptFor = (id: string, initial?: UploadAttempt) => {
+    const attempt = nextUploadAttempt(newOperationId, attempts.current.get(id) ?? initial);
+    if (initial?.handle) attempt.handle ??= initial.handle;
+    attempts.current.set(id, attempt);
+    return attempt;
+  };
+  const [uploadStatus, setStatus] = useState<ReadonlyMap<string, UploadStatus>>(() => new Map());
+  const onStatus = (id: string, status: UploadStatus | null) =>
+    setStatus((current) => {
+      const previous = current.get(id);
+      if (previous && previous !== 'busy' && previous !== 'denied') return current;
+      const next = new Map(current);
+      if (status === null) next.delete(id);
+      else next.set(id, status);
+      return next;
+    });
+  useEffect(() => {
+    if (state.outcome === 'loading' || state.outcome === 'unavailable') return;
+    if (state.outcome === 'denied') unlisted.current = null;
+    const pending = new Set(
+      state.value?.references
+        .filter((row) => row.status === 'pending')
+        .map((row) => row.referenceId),
+    );
+    for (const [id, attempt] of attempts.current)
+      if (!pending.has(id) && attempt !== unlisted.current) attempts.current.delete(id);
+    setStatus((current) =>
+      current.size > 0 ? new Map([...current].filter(([id]) => pending.has(id))) : current,
+    );
+  }, [state]);
+  const onAbandon = (id?: string | null) => {
+    const refreshing = state.outcome === 'loading' && state.previous !== null;
+    if (state.outcome !== 'ready' && !refreshing) return;
+    if (unlisted.current || (id && attempts.current.get(id)?.completion === 'sent')) onChanged();
+  };
+  return { onAbandon, attemptFor, keepAttempt, uploadStatus, onStatus, onChanged, newOperationId };
+}
+
+function Files(props: FilesProps): ReactElement {
+  const active = useActiveOwner();
+  const { onAbandon, keepAttempt, ...pending } = usePendingUploads(props);
+  const [panelId, setPanelId] = useState<string | null>(null);
+  const [otherFiles, setOtherFiles] = useState<ReadonlySet<string> | null>(null);
+  const uploads = {
+    api: props.api,
+    refreshing: props.state.outcome === 'loading',
+    ...pending,
+  };
+  const { state } = props;
+  const references = (state.outcome === 'loading' ? state.previous : state.value)?.references;
+  const resume = references?.find((row) => row.referenceId === panelId && row.status === 'pending');
   return (
     <div className="stack">
-      {props.editable ? (
+      {props.editable && state.outcome !== 'denied' ? (
         <UploadPanel
-          key={resume?.referenceId ?? 'new'}
-          api={props.api}
-          resume={resume}
-          newOperationId={() => props.client.newOperationId()}
-          onChanged={props.reload}
-          onDone={() => setResume(null)}
+          key={panelId ?? 'new'}
+          {...uploads}
+          references={references ?? null}
+          resume={resume ?? null}
+          onUploading={setOtherFiles}
+          keepAttempt={keepAttempt}
+          onAbandon={onAbandon}
+          onDone={() => setPanelId(null)}
         />
       ) : null}
-      <ReferencesList
-        references={props.value.references}
-        api={props.api}
-        editable={props.editable}
-        storage={props.storage}
-        storageKey={referenceDraftKey(props.client.businessKey)}
-        ownerKey={`${props.grantKey}:${props.clientId}`}
-        newOperationId={() => props.client.newOperationId()}
-        onChanged={props.reload}
-        onResume={setResume}
-      />
+      <RecordState state={state} subject="reference files" onRetry={pending.onChanged} keep>
+        {(value) => (
+          <ReferencesList
+            {...uploads}
+            onChanged={() => active.current && pending.onChanged()}
+            onStatus={(id, status) => active.current && pending.onStatus(id, status)}
+            references={value.references}
+            availableDuringUpload={otherFiles}
+            editable={props.editable}
+            storage={props.storage}
+            storageKey={referenceDraftKey(props.client.businessKey)}
+            ownerKey={`${props.grantKey}:${props.clientId}`}
+            onResume={(row) => {
+              onAbandon(panelId);
+              setPanelId(row.referenceId);
+            }}
+            resumeId={resume?.referenceId ?? null}
+          />
+        )}
+      </RecordState>
     </div>
   );
 }
@@ -91,18 +170,14 @@ export function ReferencesScreen(props: ReferencesScreenProps): ReactElement {
           The client uploads files and adds notes. You can read and download their ready files.
         </Banner>
       ) : null}
-      <RecordState state={state} subject="reference files" onRetry={reload} keep>
-        {(value) => (
-          <Files
-            key={`${props.grantKey}:${props.clientId}:${String(editable)}`}
-            {...props}
-            api={api}
-            value={value}
-            editable={editable}
-            reload={reload}
-          />
-        )}
-      </RecordState>
+      <Files
+        key={`${props.grantKey}:${props.clientId}:${String(editable)}`}
+        {...props}
+        api={api}
+        state={state}
+        editable={editable}
+        reload={reload}
+      />
     </section>
   );
 }

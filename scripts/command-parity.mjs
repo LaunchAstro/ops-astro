@@ -55,7 +55,11 @@ const TRANSPORTS = new Map([
   ['screens/brand-voice/references/UploadPanel.tsx', ['fetch: globalThis.fetch,']],
   [
     'screens/brand-voice/references/upload.ts',
-    ['readonly fetch: typeof globalThis.fetch;', 'options.fetch(url.href, {'],
+    [
+      'readonly fetch: typeof globalThis.fetch;',
+      'const { file, api, attempt, fetch, signal, onProgress } = options;',
+      'const response = await fetch(url.href, {',
+    ],
   ],
   // accepts an invitation, signed out, on its one-time link: the token is the authority, no command
   [
