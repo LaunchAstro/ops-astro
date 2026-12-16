@@ -15,19 +15,7 @@ import { TaskDetailScreen } from '../../apps/web/src/screens/TaskDetail.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { mount } from './mount.tsx';
 import { EXECUTION, RECEIPT } from './b4-task-perspectives-fixture.ts';
-
-const pause = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 0);
-  });
-
-const tick = async (): Promise<void> => {
-  await act(async () => {
-    await pause();
-    await pause();
-    await pause();
-  });
-};
+import { pause, tick } from '../support/react-tick.ts';
 
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });

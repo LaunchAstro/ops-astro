@@ -6,8 +6,6 @@ import { expect, it } from 'vitest';
 import { WEBSITE_V1 } from '../../packages/core-records/src/voice/website-definition.ts';
 import { eachBuiltPage } from '../visual/app-pages.ts';
 import { withSignedInApp } from '../visual/signed-in-app.ts';
-import { answerMadeUp } from '../visual/made-up-api.ts';
-import { HARBOUR } from '../visual/made-up-access.ts';
 
 const styles = ['bold-energetic', 'earthy-natural', 'premium-refined'];
 const styleQuestion = WEBSITE_V1.questions.find(
@@ -25,26 +23,6 @@ it('shows approved pictures and failed-image text on the website route at every 
         widths: [1480, 900, 390],
         themes: ['light', 'dark'],
         pages: ['portal:website'],
-        route: async ({ signedIn }) => {
-          await answerMadeUp(signedIn.context);
-          await signedIn.context.route('**/api/b/**/questionnaire/get', (route) =>
-            route.fulfill({
-              status: 200,
-              json: {
-                ok: true,
-                questionnaire: {
-                  clientId: HARBOUR.clientId,
-                  form: 'website_onboarding',
-                  version: WEBSITE_V1.version,
-                  archived: false,
-                  answers: {},
-                  offers: {},
-                  submissions: [],
-                },
-              },
-            }),
-          );
-        },
       },
       async ({ page, width, theme }) => {
         const capture = process.env['WEBSITE_CAPTURE_DIR'];

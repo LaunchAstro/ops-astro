@@ -12,7 +12,7 @@
 // application hands the shell (`useDockShell`, `shellDock`).
 
 import { act, type ReactElement } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import { shellDock, useDockShell } from '../../apps/web/src/dock/dock-props.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
 import { layoutKey, type Session, type StorageLike } from '../../apps/web/src/session/token.ts';
@@ -29,11 +29,6 @@ const MIA: Session = {
 const BRAVO: Session = { ...MIA, businessKey: 'bravo' };
 // Noah has no rail kept in Alpha, so his is drawn at the default, 224.
 const NOAH: Session = { ...MIA, email: 'noah@alpha.local', sessionId: 'noah-session' };
-
-const pages: Mounted[] = [];
-afterEach(async () => {
-  await Promise.all(pages.splice(0).map((page) => page.unmount()));
-});
 
 function memory(): StorageLike {
   const values = new Map<string, string>();
@@ -130,7 +125,6 @@ it.each([
 ])('$boundary ends a held rail drag with nothing saved', async ({ next, theirs }) => {
   const { saves, draw } = world();
   const page = await mount(draw(MIA));
-  pages.push(page);
   expect(width(page)).toBe('224');
   await pointer(page, 'pointerdown', 224);
   await pointer(page, 'pointermove', 377);
@@ -146,7 +140,6 @@ it.each([
 it('a drag ended by a business switch stays ended when the tab switches back', async () => {
   const { saves, draw } = world();
   const page = await mount(draw(MIA));
-  pages.push(page);
   await pointer(page, 'pointerdown', 224);
   await pointer(page, 'pointermove', 377);
   await page.render(draw(BRAVO));
@@ -159,7 +152,6 @@ it('a drag ended by a business switch stays ended when the tab switches back', a
 it('a keyboard step under the next owner, after a switch ended a drag, is kept', async () => {
   const { saves, draw } = world();
   const page = await mount(draw(MIA));
-  pages.push(page);
   await pointer(page, 'pointerdown', 224);
   await pointer(page, 'pointermove', 377);
   await page.render(draw(BRAVO));
@@ -171,7 +163,6 @@ it('a keyboard step under the next owner, after a switch ended a drag, is kept',
 it('a drag released under the owner it started with keeps its width', async () => {
   const { saves, draw } = world();
   const page = await mount(draw(MIA));
-  pages.push(page);
   await pointer(page, 'pointerdown', 224);
   await pointer(page, 'pointermove', 377);
   await pointer(page, 'pointerup', 377);

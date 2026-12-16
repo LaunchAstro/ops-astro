@@ -6,12 +6,9 @@
 // Every page the app registers, drawn in a real browser at each width in each
 // theme: a picture file and its sideways scroll, for the width-and-theme
 // report (MP-1-7) that MP-1-1's harness-captures test reads, with the regions
-// the catalogue masks (`states.json`). A public page (sign-in) is drawn signed
-// out; a working page is drawn signed in with the made-up session
-// (`made-up-session.json`), with no API behind the app, so a page that reads
-// records draws its own frame in its could-not-be-read state (the records wait
-// on T4b1's fixture). Each picture counts only when the page drew its own
-// screen, never the sign-in form or a gate.
+// the catalogue masks (`states.json`). Public pages draw signed out. Working
+// pages use the made-up session and reads. The screen check compares the
+// frame and route title. The page tests exercise the loaded content.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -42,8 +39,7 @@ const { ROUTES } = (await import(registry)) as {
 export { serveApp, madeUpSession, withSignedInApp, type SignedInApp } from './signed-in-app.ts';
 
 /**
- * The parameters a page's address is filled with: a made-up task, business,
- * document and conversation (the made-up reads' own records).
+ * Route parameters for the records served by the visual fixtures.
  */
 export const MADE_UP_PARAMS: Readonly<Record<string, string>> = {
   key: 'T-1',
@@ -84,9 +80,8 @@ async function loadNamed(
 }
 
 /**
- * The app's own entry with every client open (`client-grant-entry.tsx`), served in place of
- * `main.tsx` for a page at a client's portal address: the real entry opens no client yet, so
- * the page would draw the refusal instead of itself.
+ * The portal preview needs a client grant. Its test entry grants access to
+ * the made-up clients for these captures.
  */
 const CLIENT_ENTRY = fileURLToPath(new URL('client-grant-entry.tsx', import.meta.url));
 
@@ -102,8 +97,8 @@ async function openClients(side: Side): Promise<void> {
 /**
  * Every built page (or only `pages`) at each width in each theme, each on the
  * side its route asks for (a public page signed out, a working page signed
- * in), handed to `visit`, then closed. `route` sets each width and theme's
- * routes before its first page loads.
+ * in), handed to `visit`, then closed. A custom `route` supplies the signed-in
+ * handlers and can override the public documents before the first page loads.
  */
 export async function eachBuiltPage<T>(
   options: {
@@ -123,7 +118,9 @@ export async function eachBuiltPage<T>(
   for (const width of options.widths) {
     for (const theme of options.themes) {
       await withSides(options, width, theme, async (sides) => {
-        await options.route?.(sides);
+        await answerMadeUp(sides.signedOut.context, 'public');
+        if (options.route === undefined) await answerMadeUp(sides.signedIn.context);
+        else await options.route(sides);
         await openClients(sides.signedIn);
         for (const id of options.pages ?? builtPages()) {
           const side = needsSession(id) ? sides.signedIn : sides.signedOut;
@@ -179,6 +176,10 @@ export function captureBuiltPages(options: {
   pages?: readonly string[];
   /** Made-up answers to the app's reads, by the end of the read's address (`operations/read`). */
   answers?: Readonly<Record<string, unknown>>;
+  /** Wait for the content this capture expects before taking the picture and measuring overflow. */
+  beforeCapture?: (built: BuiltPage) => Promise<void>;
+  /** Exercise controls after saving the original picture and measuring its overflow. */
+  afterCapture?: (built: BuiltPage) => Promise<void>;
 }): Promise<PageShot[]> {
   const { mask } = JSON.parse(
     readFileSync(new URL('states.json', import.meta.url), 'utf8'),
@@ -189,7 +190,9 @@ export function captureBuiltPages(options: {
     await answerMadeUp(sides.signedIn.context);
     for (const side of [sides.signedOut, sides.signedIn]) await answer(side, options.answers ?? {});
   };
-  return eachBuiltPage({ ...options, route }, async ({ id, name, width, theme, page }) => {
+  return eachBuiltPage({ ...options, route }, async (built) => {
+    const { id, name, width, theme, page } = built;
+    await options.beforeCapture?.(built);
     // The intended screen is checked before the picture counts.
     const drew = await page.evaluate(screenOf);
     const wrongScreen = wrongScreenOf(id, drew, await page.evaluate(topBarTitle));
@@ -197,6 +200,7 @@ export function captureBuiltPages(options: {
     const overflow = overflowOf(await page.evaluate(scrollMetrics));
     const picture = shot === undefined ? null : join(options.out, `${name}.page.png`);
     if (shot !== undefined && picture !== null) writeFileSync(picture, shot.png);
+    await options.afterCapture?.(built);
     const wrong = wrongScreen === undefined ? {} : { wrongScreen };
     return { page: id, width, theme, picture, overflow, ...wrong };
   });

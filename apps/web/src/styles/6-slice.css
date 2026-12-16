@@ -246,6 +246,10 @@
   overflow-wrap: anywhere;
 }
 
+[data-website-file] {
+  overflow-wrap: anywhere;
+}
+
 /* Centre the hit area on each small task control without resizing its focus ring. */
 .tpr__crumb button[data-copy='address'],
 .cbd__name > input.cbd__tick,

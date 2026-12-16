@@ -324,11 +324,20 @@ the web server first. The N6 revocation cases (a grant revoked underneath a live
 session, and an older in-flight response that cannot restore it) are part of
 that command. `tests/browser/slice-acceptance.mjs` runs them through
 `cases-n6-n7.mjs`, which hands on the fence in `n6-fenced-revocation.mjs` over
-the cases in `n6-revocation.mjs`. One further harness runs
-on its own, outside that command: `node tests/browser/keyboard-and-widths.mjs`
-(keyboard paths, and the width captures the gaps below are recorded from).
+the cases in `n6-revocation.mjs`. Run `node tests/browser/keyboard-and-widths.mjs`
+separately to check keyboard paths and capture pages at different widths.
 Running `node tests/browser/n6-revocation.mjs` alone revokes a grant that the
 caller normally restores; run `corepack pnpm db:seed` afterwards.
+
+Under Appearance in Settings, choose Light, Dark or System. System follows
+`prefers-color-scheme`. The visual checks capture pages in light and dark.
+A matching page title alone cannot show whether the data loaded. The following
+test opens the website sections, brand voice, references, legal documents and
+session settings with the same made-up answers, without a server.
+
+```
+corepack pnpm exec vitest run --maxWorkers=1 tests/web/visual-page-reads.test.tsx
+```
 
 ```
 corepack pnpm build
@@ -593,16 +602,9 @@ the start sequence runs are outside it.
 
 - **Not deployed, not released.** No installer, no image, no published package,
   no hosted service. The L1 to L6 sequence is not complete.
-- **There is no dark theme.** The application does not answer
-  `prefers-color-scheme`, so a person who has chosen dark gets the light build.
-  This is the largest visual gap and the one a person would call a defect.
-- **Three smaller width gaps.** They are recorded, not closed, in [WEB.md,
-  "Known gaps against the pinned
-  mockup"](WEB.md#known-gaps-against-the-pinned-mockup). That section also
-  lists the board columns, facets, agent surfaces and subtasks that this build
-  does not store or draw. Comments are stored and drawn. What is missing there
-  is the mockup's tabbed Internal / Client / All activity conversation, which
-  this build draws as one list with each row's audience on it.
+- **Width captures are specific to a build.** [WEB.md](WEB.md#known-gaps-against-the-pinned-mockup)
+  records the widths checked on 23 September 2026. Check the current Tasks
+  board at phone and desktop widths in both themes.
 - **An external party cannot be invited from the app.** The product reads a
   real external party's shared record ([AUTHORITY.md, "The external
   party"](AUTHORITY.md#the-external-party-r4)), but no route issues a share.
@@ -618,10 +620,11 @@ the start sequence runs are outside it.
 ## Compact lists and board destinations
 
 The compact list's Board door carries its admitted person/client intersection,
-route, filters and focused comments into an aggregate Projects view. Aggregate
-includes open tasks across boards and unboarded work; a selected board and
-the unboarded destination remain narrower pools. Reading labels and waiting
-counts describe the admitted rows, while ranks remain the reader's canonical
+route, filters and focused comments into the Tasks view at `/tasks/`. Old
+`/projects/` links still open Tasks. The aggregate view includes open tasks
+across boards and unboarded work. Choosing a board or the unboarded
+destination narrows the list. Reading labels and waiting counts describe the
+admitted rows, while ranks remain the reader's canonical
 ranks. A task target can drop ordinary board search, presets and Review mode
 to reveal its row, while retaining the destination's identity and compact
 filters. Unknown or out-of-scope targets do not widen the view.

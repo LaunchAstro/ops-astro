@@ -106,7 +106,7 @@ it('the task page shows the request its read carries, and nothing without one', 
   const asked = await taskPage('Proj-Verity-Pacing', found({ deleteRequest: REQUEST }));
   expect(asked.text()).toContain('Hermes asks to delete this task');
   expect(asked.find(`[data-delete-request="${REQUEST.id}"] [data-act="keep"]`)).not.toBeNull();
-  unmountAll();
+  await unmountAll();
   const plain = await taskPage('Proj-Verity-Pacing', found({ deleteRequest: null }));
   expect(plain.find('[data-delete-request]')).toBeNull();
 });
