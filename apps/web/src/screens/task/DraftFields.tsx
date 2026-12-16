@@ -13,8 +13,7 @@ import { Icon, StyledSelect } from '@launchastro/ui';
 import { useState, type KeyboardEvent, type ReactElement, type RefObject } from 'react';
 import { TASK_CATEGORIES } from '../../../../../packages/core-wire/src/index.ts';
 import type { OperationsClient } from '../../operations/client.ts';
-import { DraftDescription } from './DraftDescription.tsx';
-import type { RichTextDraftStatus } from '@launchastro/ui';
+import { DraftDescription, type DraftDescriptionProps } from './DraftDescription.tsx';
 import { DraftClient, DraftStage } from './DraftDetails.tsx';
 import { DraftField } from './DraftField.tsx';
 import { DraftOwner } from './DraftOwner.tsx';
@@ -22,16 +21,11 @@ import { Select, type Choice } from './DraftSelect.tsx';
 import { ESTIMATE_CHOICES, estimateWords } from './estimates.ts';
 import type { TaskDraft } from './task-draft.ts';
 
-export interface DraftFieldsProps {
+export interface DraftFieldsProps extends DraftDescriptionProps {
   /** Reads the assignee and client choices; nothing here writes. */
   readonly client: OperationsClient;
-  readonly draft: TaskDraft;
-  readonly put: (next: Partial<TaskDraft>) => void;
   /** The name field, focused on open and on an empty-name refusal. */
   readonly name: RefObject<HTMLInputElement | null>;
-  /** Create is out: nothing is edited until it answers. */
-  readonly locked: boolean;
-  readonly onDescriptionStatus?: (status: RichTextDraftStatus) => void;
   /** A fresh draft, not one kept from before: only it is given the creator as assignee. */
   readonly fresh?: boolean;
   /** Shows a guess on the fresh draft without keeping it (the creator as assignee). */
