@@ -30,6 +30,7 @@
 // a frame (`framing-headers.ts`), as the hosted build output does.
 
 import { readFileSync, realpathSync } from 'node:fs';
+import { basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
@@ -200,5 +201,15 @@ export default defineConfig({
     // Readable rather than minified: the module-graph manifest is the artefact
     // a person checks, and a build nobody can read is a build nobody audits.
     minify: false,
+    modulePreload: {
+      // WebKit reuses a failed modulepreload across tabs. Let the client import
+      // fetch its own script so the recovery link can retry.
+      resolveDependencies(file, dependencies, { hostType }) {
+        if (hostType === 'js' && basename(file).startsWith('client-screens-')) {
+          return dependencies.filter((dependency) => dependency !== file);
+        }
+        return dependencies;
+      },
+    },
   },
 });

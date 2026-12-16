@@ -7,7 +7,7 @@
 // finds nothing says so (D-6), and a row's door obeys the dock's gesture law
 // (MP-3-4, the pattern of dock-gesture-law.test.tsx).
 
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { App } from '../../apps/web/src/App.tsx';
@@ -61,6 +61,7 @@ describe('Clients panel registers and draws its tab in rank', () => {
     await press(view.find('.dock__tab[data-panel="clients"]'));
     const panel = view.find('[data-panel-id="clients"]');
     expect(panel?.querySelector('[data-act="door"]')?.getAttribute('href')).toBe('/clients/');
+    await act(vi.dynamicImportSettled);
     expect(panel?.querySelector('.clbook [data-client-add]')).not.toBeNull();
     expect(panel?.textContent).not.toContain('Sample data');
   });
@@ -71,6 +72,7 @@ describe('Clients panel reached from the rail and Back to Clients', () => {
     const { view } = await open('/tasks/');
     live.push(view);
     await follow(view, '.rail__item[href="/clients/"]');
+    await act(vi.dynamicImportSettled);
     expect(view.find('.content [data-client-board]')).not.toBeNull();
     expect(view.find('.content .clbook')).toBeNull();
     expect(view.find('[data-outcome="placeholder"]')).toBeNull();
@@ -80,6 +82,7 @@ describe('Clients panel reached from the rail and Back to Clients', () => {
     const { view } = await open('/clients/acme-dental/');
     live.push(view);
     await follow(view, '.rail .rail__back');
+    await act(vi.dynamicImportSettled);
     expect(view.find('.content [data-client-board]')).not.toBeNull();
     expect(view.find('.content .clbook')).toBeNull();
   });

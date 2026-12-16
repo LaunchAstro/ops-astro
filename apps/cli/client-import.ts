@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { randomUUID } from 'node:crypto';
 import { closeSync, ftruncateSync, fsyncSync, openSync, writeSync } from 'node:fs';
-import { isRefusal, type CliAnswer } from './client.ts';
+import { isRefusal, type CliAnswer, type Run } from './client.ts';
 import { ClientCsvUnreadable, readClientCsv } from './client-csv.ts';
 
 interface RowReceipt {
@@ -26,8 +26,6 @@ export interface ClientImportReceipt {
     readonly rowsRefused: number;
   };
 }
-
-type Run = (verb: string, payload: Readonly<Record<string, unknown>>) => Promise<CliAnswer>;
 
 type Detail =
   | { readonly status: 'create'; readonly clientId: null; readonly contactsCreated: 0 }

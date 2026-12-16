@@ -91,6 +91,7 @@ async function board() {
       },
     });
   const page = await mount(screen());
+  await act(vi.dynamicImportSettled);
   await settle();
   const finish = () => act(() => create.release(createdClient));
   return { page, calls, opened, finish, screen };
@@ -281,6 +282,7 @@ function cardNavigation(): void {
   it('opens a direct card link on the page with its explicit view', async () => {
     const id = clients[0]?.clientId;
     const { view } = await open(`/clients/?client=${id}&view=card`);
+    await act(vi.dynamicImportSettled);
     expect(
       view.host.querySelector<HTMLElement>('.content [data-client-record]')?.dataset[
         'clientRecord'

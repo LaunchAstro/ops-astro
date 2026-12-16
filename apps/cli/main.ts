@@ -500,15 +500,12 @@ async function verbLine(argv: readonly string[], env: Environment, io: Shown): P
   return answer.exit;
 }
 
-/**
- * The selected file adapter sends each CSV row or voice-export space through the CLI.
- * The receipt goes to stdout; the file's own text never does.
- */
-async function importFile(
+async function runImport(
   parsed: Parsed,
   env: Environment,
   io: Shown,
-  file: string,
+  path: string,
+  importer: typeof importClientCsv | typeof importVoiceExport | typeof importReferenceExport,
 ): Promise<number> {
   const agent = parsed.flags['agent'] === true || env['OPS_ASTRO_AGENT'] === '1';
   const connection = connectionOf(parsed.flags, env);
@@ -522,41 +519,16 @@ async function importFile(
     transport: httpTransport(connection.api),
   });
   try {
-    const importer = parsed.positional[0] === 'client.import' ? importClientCsv : importVoiceExport;
-    const { exit, receipt } = await importer(cli.run, file, parsed.flags['apply'] === true);
+    const { exit, receipt } = await importer(cli.run, path, parsed.flags['apply'] === true);
     io.out(JSON.stringify(receipt));
     return exit;
   } catch (cause) {
-    if (!(cause instanceof VoiceExportUnreadable || cause instanceof ClientCsvUnreadable))
-      throw cause;
-    throw new UsageError(cause.message);
-  }
-}
-
-async function importReferencesDirectory(
-  parsed: Parsed,
-  env: Environment,
-  io: Shown,
-  directory: string,
-): Promise<number> {
-  const agent = parsed.flags['agent'] === true || env['OPS_ASTRO_AGENT'] === '1';
-  const connection = connectionOf(parsed.flags, env);
-  const businessKey = businessOf(parsed.flags, env);
-  const { credential, delegation } = credentialsOf(connection, env, agent, io);
-  const cli = createCli({
-    businessKey: encodeURIComponent(businessKey),
-    credential,
-    entry: agent ? 'agent' : 'person',
-    ...(delegation === undefined ? {} : { delegation }),
-    transport: httpTransport(connection.api),
-  });
-  try {
-    const result = await importReferenceExport(cli.run, directory, parsed.flags['apply'] === true);
-    io.out(JSON.stringify(result.receipt));
-    return result.exit;
-  } catch (error) {
-    if (!(error instanceof ReferenceExportError)) throw error;
-    throw new UsageError(error.code);
+    if (importer === importReferenceExport) {
+      if (cause instanceof ReferenceExportError) throw new UsageError(cause.code);
+    } else if (cause instanceof VoiceExportUnreadable || cause instanceof ClientCsvUnreadable) {
+      throw new UsageError(cause.message);
+    }
+    throw cause;
   }
 }
 
@@ -626,7 +598,7 @@ export async function main(argv: readonly string[], env: Environment, given: Io)
         text(parsed.flags, 'body-file') !== undefined
       )
         throw new UsageError('reference.import reads only --directory');
-      return await importReferencesDirectory(parsed, env, io, referenceDirectory);
+      return await runImport(parsed, env, io, referenceDirectory, importReferenceExport);
     }
     if (referenceDirectory !== undefined)
       throw new UsageError('--directory belongs to reference.import');
@@ -645,7 +617,8 @@ export async function main(argv: readonly string[], env: Environment, given: Io)
       ) {
         throw new UsageError('--file cannot be combined with --json or --body-file');
       }
-      return await importFile(parsed, env, io, exportPath);
+      const importer = verb === 'client.import' ? importClientCsv : importVoiceExport;
+      return await runImport(parsed, env, io, exportPath, importer);
     }
     if (
       (verb === 'questionnaire.import' || verb === 'client.import') &&
