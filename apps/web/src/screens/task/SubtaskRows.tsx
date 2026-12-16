@@ -21,7 +21,7 @@ function GateStepRow(props: {
     <li className="sb__step" data-step={step.id} data-done={step.done} data-gate>
       <Icon name="eye" size="sm" />
       <StepTitle step={step} onOpenTask={props.onOpenTask} />
-      {step.assignee === null ? null : <Avatar name={step.assignee.name} />}
+      {step.assignee === null ? null : <Avatar {...step.assignee} />}
       <span className="sb__gate-note" data-step-gate>
         Waiting on a gate
       </span>
@@ -66,7 +66,7 @@ export function StepRow(props: {
         </span>
       ) : null}
       <StepTitle step={step} onOpenTask={props.onOpenTask} />
-      {step.assignee === null ? null : <Avatar name={step.assignee.name} />}
+      {step.assignee === null ? null : <Avatar {...step.assignee} />}
       <StepRemove step={step} busy={props.busy} onRemove={props.onRemove} />
       {step.archived === null ? null : (
         <span className="card__sub" data-step-archived>

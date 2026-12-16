@@ -1,14 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 //
-// The signed-in person menu (C23, CS-2.9, FA-SHELL-30): at the far right of the
-// app strip, who is signed in drawn as a presence circle (DS-PRIM-16), opening a
-// menu (DS-PRIM-19) with their name, a link to their own settings (You) and
-// Sign out. Not drawn in the mockup, so the look is those two kit parts and
-// nothing of its own.
-//
-// The circle is the kit's `Avatar` (MP-1-3) and the menu its `menu` and
-// `menu__opt` rules; the button carries the name, so the circle is hidden from
-// it.
+// The signed-in person menu (C23, CS-2.9, FA-SHELL-30, #3369): at the far
+// right of the app strip, who is signed in drawn as their avatar (DS-PRIM-16),
+// opening a menu (DS-PRIM-19) with their photo, name, presence, local time and
+// email, then Profile (their own editor), Your settings and Sign out. The look
+// is the kit's `Avatar`, `menu` and `menu__opt` rules and nothing of its own.
 
 import {
   useCallback,
@@ -20,7 +16,11 @@ import {
   type ReactElement,
   type RefObject,
 } from 'react';
-import { Avatar } from '../kit/marks.tsx';
+import { Icon } from '../primitives/Icon.tsx';
+import { Avatar, Divider } from '../kit/marks.tsx';
+import { ProfileEditor, LocalTime } from './ProfileEditor.tsx';
+
+import { connectionLabel, useStaffProfiles, type StaffProfile } from '../state/staff-profiles.tsx';
 
 export interface PersonMenuProps {
   /** The person's own name, or null while it is unknown; the email stands in. */
@@ -33,16 +33,35 @@ export interface PersonMenuProps {
   readonly onSignOut: () => void;
 }
 
+/** Which panel is open, and its moves: one close for the menu's life. */
+function usePanels(trigger: RefObject<HTMLButtonElement | null>) {
+  const [panel, setPanel] = useState<'menu' | 'profile' | null>(null);
+  // A parent's rerender must not rerun the menu's focus-on-open and move focus without a gesture.
+  const onClose = useCallback(
+    (refocus: boolean) => {
+      setPanel(null);
+      if (refocus) trigger.current?.focus();
+    },
+    [trigger],
+  );
+  const edit = (): void => {
+    trigger.current?.focus();
+    setPanel('profile');
+  };
+  const closeEditor = (): void => {
+    onClose(false);
+    requestAnimationFrame(() => trigger.current?.focus());
+  };
+  return { panel, setPanel, onClose, edit, closeEditor };
+}
+
 export function PersonMenu(props: PersonMenuProps): ReactElement {
-  const [open, setOpen] = useState(false);
+  const directory = useStaffProfiles();
+  const profile = directory.you ? directory.people.get(directory.you) : undefined;
   const trigger = useRef<HTMLButtonElement | null>(null);
-  const shown = props.name ?? props.email;
-  // One close for the menu's life: a parent's rerender must not rerun its
-  // focus-on-open and move focus without a gesture.
-  const onClose = useCallback((refocus: boolean) => {
-    setOpen(false);
-    if (refocus) trigger.current?.focus();
-  }, []);
+  const { panel, setPanel, onClose, edit, closeEditor } = usePanels(trigger);
+  const open = panel === 'menu';
+  const shown = profile?.name || props.name || props.email;
   return (
     <div className="who">
       <button
@@ -54,14 +73,43 @@ export function PersonMenu(props: PersonMenuProps): ReactElement {
         aria-label={`${shown}, signed in`}
         title={shown}
         onClick={() => {
-          setOpen((was) => !was);
+          if (!open) directory.refresh();
+          setPanel(open ? null : 'menu');
         }}
       >
-        <span className="who__av" aria-hidden="true">
-          <Avatar name={shown} />
-        </span>
+        <Avatar name={shown} personId={profile?.personId} decorative />
       </button>
-      {open ? <MenuPanel {...props} shown={shown} trigger={trigger} onClose={onClose} /> : null}
+      {open ? <MenuPanel {...props} {...{ shown, trigger, onClose, profile, edit }} /> : null}
+      {panel === 'profile' ? (
+        <ProfileEditor profile={profile} name={shown} email={props.email} onClose={closeEditor} />
+      ) : null}
+    </div>
+  );
+}
+
+/** The menu's head: the person's photo or initials, name, presence, local time and email. */
+function MenuHead(props: {
+  readonly shown: string;
+  readonly email: string;
+  readonly profile: StaffProfile | undefined;
+}): ReactElement {
+  const status = props.profile ? connectionLabel(props.profile) : null;
+  return (
+    <div className="who__head" role="presentation">
+      <Avatar
+        name={props.shown}
+        personId={props.profile?.personId}
+        kind="person-large"
+        decorative
+      />
+      <div className="who__identity">
+        <span className="who__name">{props.shown}</span>
+        <span className="who__details field__hint">
+          {status === null ? null : <span className="who__status">{status}</span>}
+          <LocalTime />
+        </span>
+        {props.shown === props.email ? null : <span className="who__email">{props.email}</span>}
+      </div>
     </div>
   );
 }
@@ -73,6 +121,8 @@ export function PersonMenu(props: PersonMenuProps): ReactElement {
 function MenuPanel(
   props: PersonMenuProps & {
     readonly shown: string;
+    readonly profile: StaffProfile | undefined;
+    readonly edit: () => void;
     readonly trigger: RefObject<HTMLButtonElement | null>;
     readonly onClose: (refocus: boolean) => void;
   },
@@ -80,7 +130,6 @@ function MenuPanel(
   const menu = useRef<HTMLDivElement | null>(null);
   const { onClose, trigger } = props;
   useFocusInClosedOutside(menu, trigger, onClose);
-
   return (
     <div
       ref={menu}
@@ -91,10 +140,18 @@ function MenuPanel(
         onMenuKey(event, menu.current, onClose);
       }}
     >
-      <div className="who__head" role="presentation">
-        <span className="who__name">{props.shown}</span>
-        {props.name === null ? null : <span className="who__email">{props.email}</span>}
-      </div>
+      <MenuHead shown={props.shown} email={props.email} profile={props.profile} />
+      <Divider />
+      <button
+        type="button"
+        className="menu__opt"
+        role="menuitem"
+        aria-haspopup="dialog"
+        onClick={props.edit}
+      >
+        <Icon name="user" />
+        Profile
+      </button>
       <a
         className="menu__opt"
         role="menuitem"
@@ -103,20 +160,33 @@ function MenuPanel(
           followSettings(event, onClose, props.onSettings);
         }}
       >
+        <Icon name="settings-sliders" />
         Your settings
       </a>
-      <button
-        className="menu__opt"
-        role="menuitem"
-        type="button"
-        onClick={() => {
-          onClose(false);
-          props.onSignOut();
-        }}
-      >
-        Sign out
-      </button>
+      <Divider />
+      <SignOut onClose={onClose} onSignOut={props.onSignOut} />
     </div>
+  );
+}
+
+/** Sign out, closing the menu first; no focus is put back, as the page is leaving. */
+function SignOut(props: {
+  readonly onClose: (refocus: boolean) => void;
+  readonly onSignOut: () => void;
+}): ReactElement {
+  return (
+    <button
+      className="menu__opt who__sign-out"
+      role="menuitem"
+      type="button"
+      onClick={() => {
+        props.onClose(false);
+        props.onSignOut();
+      }}
+    >
+      <Icon name="arrow-small-right" />
+      Sign out
+    </button>
   );
 }
 

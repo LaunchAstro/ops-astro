@@ -6,9 +6,12 @@
 
 import { useId, type ReactElement, type ReactNode } from 'react';
 import { Icon, type GlyphName } from '../primitives/Icon.tsx';
+import { StatusLine, type MarkTone } from './status-line.tsx';
 import { ChipRemove } from './chip-remove.tsx';
 
-export type MarkTone = 'ok' | 'warn' | 'bad' | 'info' | 'idle';
+export { Avatar, AvatarStack, initials, type AvatarProps } from './avatar.tsx';
+
+export { StatusLine, type StatusLineProps, type MarkTone } from './status-line.tsx';
 
 /** DS-PRIM-11. Chips are pills everywhere (DR-29). */
 export type ChipProps =
@@ -101,21 +104,6 @@ export function Count(props: CountProps): ReactElement | null {
   );
 }
 
-/** DS-PRIM-14: a 2 by 11 rule before a label, or a timeline node. */
-export interface StatusLineProps {
-  readonly tone: MarkTone;
-  readonly node?: boolean | undefined;
-}
-
-export function StatusLine(props: StatusLineProps): ReactElement {
-  return (
-    <span
-      className={`${props.node === true ? 'snode' : 'sline'} is-${props.tone}`}
-      aria-hidden="true"
-    />
-  );
-}
-
 /** DS-PRIM-15: the state in words, in the tone. The word is always there. */
 export interface StatusMarkProps {
   readonly tone: MarkTone;
@@ -130,45 +118,6 @@ export function StatusMark(props: StatusMarkProps): ReactElement {
     <span className={`smark is-${props.tone}`}>
       {look === 'line' ? <StatusLine tone={props.tone} /> : null}
       {props.children}
-    </span>
-  );
-}
-
-/** DS-PRIM-16. People are round, clients square (DR-34). */
-export interface AvatarProps {
-  readonly name: string;
-  readonly kind?: 'person' | 'person-large' | 'client' | undefined;
-  /** The large person card's presence: on is an accent ring, away is dashed. */
-  readonly presence?: 'on' | 'away' | undefined;
-  /** In a stack, the person looking at this now. */
-  readonly here?: boolean | undefined;
-}
-
-export const initials = (name: string): string =>
-  name
-    .split(/\s+/u)
-    .filter((part) => part !== '')
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? '')
-    .join('');
-
-export function Avatar(props: AvatarProps): ReactElement {
-  const classes = ['av', `av--${props.kind ?? 'person'}`];
-  if (props.presence !== undefined) classes.push(`is-${props.presence}`);
-  if (props.here === true) classes.push('is-here');
-  return (
-    <span className={classes.join(' ')} role="img" aria-label={props.name} title={props.name}>
-      {initials(props.name)}
-    </span>
-  );
-}
-
-export function AvatarStack(props: { readonly people: readonly AvatarProps[] }): ReactElement {
-  return (
-    <span className="avstack">
-      {props.people.map((person) => (
-        <Avatar key={person.name} {...person} />
-      ))}
     </span>
   );
 }

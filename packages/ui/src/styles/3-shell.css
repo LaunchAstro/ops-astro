@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: AGPL-3.0-only
    ============================================================================
-   Layer 3 of 4: the shell (S6). The Agent panel (S5) is `3-agent-panel.css`,
-   loaded straight after this sheet.
+   Layer 3 of 4: the shell (S6). The signed-in person's menu is
+   `3-person-menu.css` and the Agent panel (S5) `3-agent-panel.css`, loaded
+   in that order straight after this sheet.
 
    Ported from the pinned mockup's `assets/app.css` at 7066bad. Desktop queries
    use `not all and (max-width: N)` so the layouts never overlap at exactly N
@@ -394,6 +395,8 @@ html:has(.dock[data-open='0']:is([data-mode='phone'], [data-mode='sheet'])) {
   /* Span from rail to window edge even when a dock panel narrows the column (#1230). */
   .appbar {
     position: fixed;
+    /* Keep the account menu above the tab row and its scroll arrows (1). */
+    z-index: 2;
     top: 0;
     left: var(--rail-w);
     right: 0;
@@ -490,73 +493,6 @@ html:has(.dock[data-open='0']:is([data-mode='phone'], [data-mode='sheet'])) {
   text-align: right;
   white-space: nowrap;
 }
-/* The signed-in person (C23): the strip's last element, its circle in the
-   strip's on-dark ink; the menu opens under it, flush right. */
-.who {
-  position: relative;
-  flex: none;
-  margin-left: auto;
-}
-.who__trigger {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: none;
-  cursor: pointer;
-}
-.who__trigger .av {
-  background: color-mix(in oklch, var(--on-dark) 16%, transparent);
-  color: var(--on-dark);
-}
-.who__trigger:hover .av,
-.who__trigger[aria-expanded='true'] .av {
-  background: color-mix(in oklch, var(--on-dark) 28%, transparent);
-}
-.who__menu {
-  /* Clear of the strip: the circle sits 7.5px above the strip's bottom edge. */
-  top: calc(100% + 8px);
-  right: 0;
-  left: auto;
-  min-width: 14rem;
-}
-.who__menu .menu__opt {
-  width: 100%;
-  box-sizing: border-box;
-  border: 0;
-  background: none;
-  text-align: start;
-  text-decoration: none;
-}
-.who__menu .menu__opt:hover,
-.who__menu .menu__opt:focus-visible {
-  background: var(--surface-2);
-  color: var(--text);
-}
-.who__head {
-  display: grid;
-  gap: 2px;
-  padding: 6px 12px var(--s-2);
-  border-bottom: 1px solid var(--border);
-  margin-bottom: var(--s-1);
-}
-.who__name {
-  color: var(--text);
-  font: var(--type-small-strong);
-  letter-spacing: var(--type-small-strong-tracking);
-  text-transform: var(--type-small-strong-case);
-}
-.who__email {
-  color: var(--text-muted);
-  font: var(--type-small);
-  letter-spacing: var(--type-small-tracking);
-  text-transform: var(--type-small-case);
-  overflow-wrap: anywhere;
-}
-
 /* The face switch: the strip's dress of the segmented control. */
 .facesw {
   display: inline-flex;

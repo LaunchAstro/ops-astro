@@ -230,7 +230,7 @@ async function ownerLateAnswer() {
   await drained();
   expect(releases.length).toBeGreaterThanOrEqual(1);
   await view.click('.appbar .who__trigger');
-  await view.click('.who__menu button[role="menuitem"]');
+  await view.click('.who__menu .who__sign-out');
   await drained();
   expect(view.find('#signin-email')).not.toBeNull();
   expect(view.find('main [data-task]')).toBeNull();

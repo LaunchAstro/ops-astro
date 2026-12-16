@@ -206,3 +206,8 @@ a.tmc__n:hover {
   flex-basis: 100%;
   margin: 0;
 }
+
+.tmc__about {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

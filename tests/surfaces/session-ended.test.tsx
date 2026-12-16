@@ -93,12 +93,14 @@ function storage(seed: Record<string, string> = {}): {
 const json = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 
-/** The frame's reads on every screen: C23's name, MP-2-11's appearance (none stored) and the keys held (#2579). */
+/** The frame's reads on every screen: C23's name, MP-2-11's appearance (none stored), the keys held (#2579) and the staff directory. */
 const FRAME: Readonly<Record<string, unknown>> = {
   '/time/running': { ok: true, running: null },
   '/session/person': { ok: true, person: { name: 'Mia Hart' } },
   '/session/capabilities': { ok: true, grants: [] },
   '/preference/read': { ok: true, preferences: {} },
+  // The staff directory (#3369): no profiles, so none shows.
+  '/account/profiles': { personId: 'none', profiles: [] },
 };
 const frame = (at: string): Promise<Response> | undefined => {
   // FRAME represents no held grants, on either cookie in the bearer cases.

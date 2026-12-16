@@ -12,8 +12,13 @@
 // they first answer, so it opens on the first unread (R36). A teammate's name
 // as the door to their work waits on a view of a person's work: plain for now.
 
-import { useCallback, useState, type ReactElement } from 'react';
-import { TeamPanel, type AvailabilityChange, type Teammate } from '@launchastro/ui';
+import { useCallback, useEffect, useState, type ReactElement } from 'react';
+import {
+  TeamPanel,
+  useStaffProfiles,
+  type AvailabilityChange,
+  type Teammate,
+} from '@launchastro/ui';
 import type { TeamListResult, TeamMemberView } from '../../../../packages/core-wire/src/index.ts';
 import { isRefusal, isUnavailable, type OperationsClient } from '../operations/client.ts';
 import { useRead } from '../data/use-read.ts';
@@ -87,6 +92,8 @@ export function TeamScreen(props: {
   readonly storage?: StorageLike | null;
 }): ReactElement {
   const { client } = props;
+  const { refresh } = useStaffProfiles();
+  useEffect(refresh, [refresh]);
   const { state, reload } = useRead<TeamListResult>({
     grantKey: props.grantKey,
     run: () => client.read<TeamListResult>('team.list', {}),

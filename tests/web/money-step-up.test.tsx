@@ -347,7 +347,7 @@ describe('money step-up prompt', () => {
     const { view, server } = await capRefused({ verify });
     await enter(view, '123456');
     await view.click('.appbar .who__trigger');
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     answer(json({ accessToken: AAL2, refreshToken: REFRESH, expiresIn: 3600 }));
     await settle();

@@ -65,7 +65,7 @@ export function StripPresence(): ReactElement | null {
     <span className="presence-strip" data-presence="page" aria-label="Also on this page">
       {/* The kit's stack (DS-PRIM-16): each face names its person, and the
           reader is never in it, so no face is marked as here. */}
-      <AvatarStack people={seen.map((person) => ({ name: person.name }))} />
+      <AvatarStack people={seen} />
     </span>
   );
 }

@@ -150,6 +150,7 @@ const GRANT_GROUPS: readonly (readonly [string, string])[] = [
   ['siud', 'live_changes'],
   // 0066: a person's own availability, set by them alone (MP-7-10).
   ['siu', 'person_availability'],
+  ['siu', 'staff_profiles'],
   // 0067: a second save of a key replaces its value; nothing deletes one (MP-2-11a).
   ['siu', 'person_preferences'],
   // 0078: a time entry is deleted by a mark; the trash purge detaches a

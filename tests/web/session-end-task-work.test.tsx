@@ -35,7 +35,7 @@ describe('session end drops the task draft and the open panel', () => {
     const { view } = await open('/task/TSK-1', signedInAsMia);
     await workInProgress(view);
     await view.click('.appbar .who__trigger');
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expectNothingKept(view);
     await signIn(view, MIA.email);

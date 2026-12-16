@@ -32,8 +32,10 @@ it('a parent refresh preserves the focused Sign out action', async () => {
   view = await mount(<PersonMenu {...menuProps} />);
   await view.click('.who__trigger');
   const settings = view.find('a[role="menuitem"]');
-  const signOut = view.find('button[role="menuitem"]');
+  const signOut = view.find('.who__sign-out');
   if (settings === null || signOut === null) throw new Error('Menu did not open');
+  await key(document.activeElement ?? document.body, 'ArrowDown');
+  expect(document.activeElement).toBe(settings);
   await key(settings, 'ArrowDown');
   expect(document.activeElement).toBe(signOut);
   // The shell can rerender when its asynchronous count or person read arrives.

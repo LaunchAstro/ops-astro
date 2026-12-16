@@ -47,6 +47,9 @@
 
 import {
   ACCOUNT_AVAILABILITY_PATH,
+  ACCOUNT_PROFILES_PATH,
+  ACCOUNT_PROFILE_PATH,
+  type StaffProfile,
   CSRF_HEADER,
   PREFIX,
   SESSION_HEADER,
@@ -165,6 +168,19 @@ export class OperationsClient {
   /** The authenticator app removed (C59) with its current code; the person's other sessions end. */
   async removeFactor(code: string): Promise<CallResult<FactorRemoved>> {
     return await this.#post<FactorRemoved>('/account/factor/remove', { code });
+  }
+
+  staffProfiles(
+    activeForMs: number,
+  ): Promise<CallResult<{ personId: string; profiles: readonly StaffProfile[] }>> {
+    return this.#post(ACCOUNT_PROFILES_PATH, activeForMs > 0 ? { activeForMs } : {});
+  }
+
+  saveProfile(
+    body: Pick<StaffProfile, 'name' | 'pronunciation' | 'about' | 'photo'> & { timeZone: string },
+  ): Promise<CallResult<{ profile: StaffProfile }>> {
+    const { name, pronunciation, about, photo, timeZone } = body;
+    return this.#post(ACCOUNT_PROFILE_PATH, { name, pronunciation, about, photo, timeZone });
   }
 
   /** The person's own availability (MP-7-10), on the path the surface names. */

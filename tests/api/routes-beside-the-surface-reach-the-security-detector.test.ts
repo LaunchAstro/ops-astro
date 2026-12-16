@@ -31,6 +31,8 @@ const ROUTES = [
   ['POST', '/api/b/alpha/account/factor/enrol'],
   ['POST', '/api/b/alpha/account/sessions/list'],
   ['POST', '/api/b/alpha/account/availability'],
+  ['POST', '/api/b/alpha/account/profiles'],
+  ['POST', '/api/b/alpha/account/profile'],
   ['POST', '/api/b/alpha/task/queue'],
 ] as const;
 

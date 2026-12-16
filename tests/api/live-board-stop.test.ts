@@ -13,35 +13,16 @@ import type { Listener } from '../../packages/core-records/src/index.ts';
 import { followBoard } from '../../apps/api/live-board.ts';
 import { follow, type Watching } from '../../apps/api/live-follow.ts';
 import { startLiveTopics, type LiveTopics } from '../../apps/api/live.ts';
-
-const noop = (): void => {};
-
-/** A stream that records nothing and can be aborted, as the tab leaving does. */
-function abortable(): SSEStreamingApi {
-  let aborted = false;
-  const onAbort: (() => void)[] = [];
-  return {
-    get aborted() {
-      return aborted;
-    },
-    onAbort(callback: () => void) {
-      onAbort.push(callback);
-    },
-    writeSSE: () => Promise.resolve(),
-    abort() {
-      aborted = true;
-      for (const callback of onAbort) callback();
-    },
-  } as unknown as SSEStreamingApi;
-}
-
-const business = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
-const person = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const task = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-const other = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
-
-const reach = (): Promise<string> => Promise.resolve('tasks');
-const shown = (): Promise<string> => Promise.resolve('inbox');
+import {
+  abortable,
+  business,
+  noop,
+  other,
+  person,
+  reach,
+  shown,
+  task,
+} from './live-board-stop-support.ts';
 
 /** Each stream, started with `ask` as the question its recheck asks. */
 const streams: [

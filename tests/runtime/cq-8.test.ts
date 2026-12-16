@@ -151,6 +151,10 @@ const ADVISORY_LOCK_CALLERS: readonly string[] = [
   'packages/core-commands/src/commands/mandate-authority.ts',
   'packages/core-commands/src/commands/occurrence-run.ts',
   'packages/core-commands/src/commands/prepare.ts',
+  // #3369: a profile save takes the audit chain's key before its session and
+  // standing are asked again, as availability's does, so a sign-out still to
+  // commit waits for the write and one committed since refuses it.
+  'packages/core-commands/src/commands/profiles.ts',
   // C35-X (#2165): a review capture's claim, land and pin carry judge their lease again
   // after the audit chain's key, so the lease is checked after the envelope's last wait.
   'packages/core-commands/src/commands/review-captures.ts',

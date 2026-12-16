@@ -91,7 +91,7 @@ describe('an idle end’s draft is no other business’s, and a sign-out drops i
     const { view } = await open('/task/TSK-1', renewingMia, api);
     await workInProgress(view);
     await view.click('.appbar .who__trigger');
-    await view.click('.who__menu button[role="menuitem"]');
+    await view.click('.who__menu .who__sign-out');
     await settle();
     expectNothingKept(view);
     // The sign-out waits up to 2 seconds for `session.end`, which this stand-in never answers.

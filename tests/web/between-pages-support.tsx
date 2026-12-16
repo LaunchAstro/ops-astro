@@ -213,7 +213,7 @@ export function watch(view: Mounted): () => string {
 /** Sign out from the person menu, then in as Mia, in the same tab. */
 export async function signOutThenInAsMia(view: Mounted): Promise<void> {
   await view.click('.appbar .who__trigger');
-  await view.click('.who__menu button[role="menuitem"]');
+  await view.click('.who__menu .who__sign-out');
   await lands();
   expect(view.find('#signin-email')).not.toBeNull();
   await view.type('#signin-email', 'mia@alpha.local');

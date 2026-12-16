@@ -22,6 +22,13 @@
 import { randomUUID } from 'node:crypto';
 import { isLiveDomain } from '../../packages/core-wire/src/live-topics.ts';
 import type { Listener } from '../../packages/core-records/src/index.ts';
+import {
+  connectedOn,
+  sharedActivity,
+  type ActiveUntil,
+  type Activity,
+  type Connected,
+} from './live-connected.ts';
 
 export const LIVE_CHANNEL = 'ops_astro_live';
 
@@ -98,6 +105,7 @@ export type BoardSignal =
   | { readonly kind: 'resync' };
 
 interface Board {
+  readonly activity: Activity;
   readonly personId: string;
   readonly send: (signal: BoardSignal) => void;
 }
@@ -115,6 +123,8 @@ export interface LiveTopics {
     send: (signal: BoardSignal) => void,
     stop: Stop,
   ): () => void;
+  /** People with at least one open board stream in this business on this server. */
+  connectedPeople?(businessId: string, activity?: ActiveUntil): ReadonlyMap<string, Connected>;
   /** Whether LISTEN has been in force since the last (re)connect. */
   readonly listening: boolean;
   /**
@@ -157,14 +167,15 @@ export async function startLiveTopics(listener: Listener): Promise<LiveTopics> {
       });
     },
     subscribeBoard(businessId, personId, send, stop) {
-      const board: Board = { personId, send };
       const set = boards.get(businessId) ?? new Set<Board>();
+      const board: Board = { personId, send, activity: sharedActivity(set, personId) };
       boards.set(businessId, set.add(board));
       return holding(held, stop, () => {
         set.delete(board);
         if (set.size === 0 && boards.get(businessId) === set) boards.delete(businessId);
       });
     },
+    connectedPeople: (businessId, input) => connectedOn(boards.get(businessId), input),
     get listening() {
       return listening;
     },

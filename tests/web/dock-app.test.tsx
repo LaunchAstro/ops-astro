@@ -147,7 +147,7 @@ describe('MP-3-1 open set survives navigation', () => {
     await press(page, 'settings');
     expect(storage.held.has(dockKey('alpha'))).toBe(true);
     await page.click('.appbar .who__trigger');
-    await page.click('.who__menu button[role="menuitem"]');
+    await page.click('.who__menu .who__sign-out');
     expect(storage.held.has(dockKey('alpha'))).toBe(false);
   });
 });

@@ -88,6 +88,8 @@ function scripted(replies: readonly (() => Promise<Response>)[]): {
     // And the keys the frame holds (#2579), read once to decide what it offers.
     if (String(url).endsWith('/session/capabilities'))
       return Response.json({ ok: true, grants: [] });
+    // And the staff directory's profiles (#3369): unanswered, so no profile or presence shows.
+    if (String(url).endsWith('/account/profiles')) return new Response(null, { status: 503 });
     // The inbox above the board (INB-1g) reads on its own; it is answered
     // empty outside the queue, so each case's replies stay the board's.
     const inbox = inboxReply(String(url));

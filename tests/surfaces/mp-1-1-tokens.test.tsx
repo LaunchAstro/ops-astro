@@ -99,6 +99,7 @@ const KIT_SHEETS = ['2-controls-and-marks', '2-primitives', '2-empty', '2-forms'
 const SHEETS = [
   ...[
     ...KIT_SHEETS,
+    '3-person-menu',
     '3-agent-panel',
     '3-dock',
     '4-board',
