@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { useMemo, useRef, useState, type RefObject, type ReactElement } from 'react';
-import { Icon, usePageTitle } from '@launchastro/ui';
+import { HistoryButton, Icon, usePageTitle } from '@launchastro/ui';
 import { createPortal } from 'react-dom';
 import type { LoadedProps } from './loaded-props.ts';
 import type { LayoutStore } from '../../shell/layout-store.ts';
@@ -25,7 +25,6 @@ import type { DeletedTaskReceipt } from './BinReceipt.tsx';
 import { realClientFacts, type ClientFactsSource } from './client-seam.ts';
 import { pathTo } from '../../routes.ts';
 import type { DockModel } from '../../dock/use-dock.ts';
-import { HistoryButton } from '../../../../../packages/ui/src/surfaces/DockPanel.tsx';
 
 export interface SplitPageOptions {
   readonly dockHistory?:

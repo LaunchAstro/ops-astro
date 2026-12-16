@@ -7,29 +7,8 @@
 // heading. Synthetic rows only.
 
 import { describe, expect, it } from 'vitest';
-import { groupReason, statusOrder, type ProjectRow } from '../../packages/ui/src/board/projects.ts';
-
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `TSK-${id}`,
-  name: `Task ${id}`,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: null,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 2000,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
+import { groupReason, statusOrder } from '../../packages/ui/src/board/projects.ts';
+import { row } from './project-row-fixture.ts';
 
 describe("MP-5-11 groups in the status vocabulary's order (not first-seen)", () => {
   it('orders the statuses by the workflow’s positions, whatever order the rows arrive in', () => {

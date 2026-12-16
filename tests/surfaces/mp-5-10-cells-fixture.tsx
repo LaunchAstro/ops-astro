@@ -10,6 +10,7 @@ import { act } from 'react';
 import { ProjectsBoard } from '../../packages/ui/src/surfaces/ProjectsBoard.tsx';
 import type { ProjectRow, RowActions } from '../../packages/ui/src/board/projects.ts';
 import { mount, type Mounted } from './mount.tsx';
+import { row } from './project-row-fixture.ts';
 
 export const NOW = new Date(2026, 8, 30, 10, 0);
 
@@ -17,28 +18,6 @@ export const SHEET = readFileSync(
   join(process.cwd(), 'packages/ui/src/styles/4b-board-machine.css'),
   'utf8',
 );
-
-export const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `TSK-${id}`,
-  name: `Task ${id}`,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: null,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 2000,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
 
 export const ROWS: readonly ProjectRow[] = [
   row('menu', {

@@ -17,33 +17,12 @@ import {
 } from '../../packages/ui/src/board/project-presets.ts';
 import type { ProjectRow } from '../../packages/ui/src/board/projects.ts';
 import type { BoardContext } from '../../packages/ui/src/board/types.ts';
+import { row } from './project-row-fixture.ts';
 
 const NOW = new Date(2026, 8, 30, 10, 0);
 const ME = '11111111-1111-4111-8111-111111111111';
 const ADA = '22222222-2222-4222-8222-222222222222';
 const ADA_TWO = '33333333-3333-4333-8333-333333333333';
-
-const row = (id: string, over: Partial<ProjectRow> = {}): ProjectRow => ({
-  id,
-  key: `TSK-${id}`,
-  name: `Task ${id}`,
-  rank: { number: null, calc: 'not ranked: missing ease' },
-  starred: false,
-  client: null,
-  assignee: null,
-  due: null,
-  completed: false,
-  stage: null,
-  status: 'Active',
-  statusPosition: 2000,
-  waitReason: null,
-  category: null,
-  awaitingDecision: false,
-  estimate: null,
-  actual: null,
-  comments: { client: 0, mentions: 0, latest: null },
-  ...over,
-});
 
 const ROWS: readonly ProjectRow[] = [
   row('mine', { assignee: { id: ME, name: 'Sam Reed', agent: false }, category: 'SEO' }),

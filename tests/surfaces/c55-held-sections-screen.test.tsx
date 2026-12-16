@@ -11,6 +11,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../../apps/web/src/App.tsx';
 import { SessionStore } from '../../apps/web/src/session/token.ts';
+import { json } from './json-response.ts';
 import { mount, settle, type Mounted } from './mount.tsx';
 
 const SESSION = {
@@ -33,12 +34,6 @@ const ALERT = {
   secret: CANARY,
   record: `record content ${CANARY}`,
 };
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 // One view at a time: a case opens several, and unmounting them together
 // overlaps `act` calls, which leaves the next case's first render unflushed.

@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { Projects } from '../../apps/web/src/screens/Projects.tsx';
 import { OperationsClient } from '../../apps/web/src/operations/client.ts';
+import { json } from './json-response.ts';
 import { mount, settle } from './mount.tsx';
 
 // A free word in the address survives a board with no rows, so a board kept
@@ -20,12 +21,6 @@ beforeEach(() => {
 afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
-
-const json = (body: unknown): Response =>
-  new Response(JSON.stringify(body), {
-    status: 200,
-    headers: { 'content-type': 'application/json' },
-  });
 
 const task = (id: string) => ({
   id,
