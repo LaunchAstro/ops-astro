@@ -54,13 +54,22 @@ describe('MP-4-11 CS-4.19 type to find a tag', () => {
     await view.unmount();
   });
 
-  it('suggestions are the tags in use, loaded once the field is focused', async () => {
-    const server = serving(ON_TASK, VOCABULARY);
+  it('loads the vocabulary on first focus and reuses it on refocus', async () => {
+    const vocabulary = [...VOCABULARY];
+    const server = serving(ON_TASK, vocabulary);
     const view = await panel(server.client);
     expect(view.find('#panel-tag-menu')).toBeNull();
-    inputOf(view).focus();
+    const input = inputOf(view);
+    vocabulary.push({ id: 'g-print', name: 'Print' });
+    input.focus();
     await tick();
-    expect(rowsOf(view)).toStrictEqual(['Launch', 'Legal']);
+    expect(rowsOf(view)).toStrictEqual(['Launch', 'Legal', 'Print']);
+    input.blur();
+    await tick();
+    vocabulary.pop();
+    input.focus();
+    await tick();
+    expect(rowsOf(view)).toStrictEqual(['Launch', 'Legal', 'Print']);
     await view.unmount();
   });
 
@@ -77,7 +86,13 @@ describe('MP-4-11 CS-4.19 type to find a tag', () => {
 describe('MP-4-11 CS-4.20 add an existing tag, or create a new one', () => {
   it('choosing an existing tag adds it through task.add_tag, and the panel reads again', async () => {
     const { view, sent, changes } = await opened();
-    await view.click('#panel-tag-menu [data-tag-row="g-legal"]');
+    const option = '#panel-tag-menu [data-tag-row="g-legal"]';
+    const down = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+    view.host.querySelector(option)?.dispatchEvent(down);
+    expect(down.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(inputOf(view));
+    expect(sent).toStrictEqual([]);
+    await view.click(option);
     await tick();
     expect(sent.map((one) => [one.to, one.body['recordId'], one.body['tagId']])).toStrictEqual([
       ['/task/add_tag', TASK_ID, 'g-legal'],
