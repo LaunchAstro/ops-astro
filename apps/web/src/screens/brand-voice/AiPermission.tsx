@@ -4,8 +4,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button, Switch } from '@launchastro/ui';
 import type { ClientAiPermissionResult } from '../../../../../packages/core-wire/src/index.ts';
 import { useRead } from '../../data/use-read.ts';
-import { isUnavailable, type OperationsClient } from '../../operations/client.ts';
-import { describeFailure } from '../../records/submit.ts';
+import { isRefusal, isUnavailable, type OperationsClient } from '../../operations/client.ts';
 import { RecordState } from '../../views/record-state.tsx';
 
 interface Props {
@@ -59,11 +58,14 @@ function useChoice(
     if (!live.current || owner.current !== client) return;
     inFlight.current = false;
     setBusy(false);
-    props.notice(describeFailure(result) ?? 'Your choice is saved.');
-    if (!isUnavailable(result)) {
-      setPending(null);
-      props.reload();
+    if (isUnavailable(result)) {
+      props.notice(result.because);
+      return;
     }
+    const message = isRefusal(result) ? result.fixes?.join(' ') : 'Your choice is saved.';
+    props.notice(message?.trim() ? message : 'We could not apply your choice.');
+    setPending(null);
+    props.reload();
   };
   return { pending, busy, send };
 }
