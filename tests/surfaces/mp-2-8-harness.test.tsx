@@ -296,3 +296,5 @@ it('MP-2-10 harness leg: a reserved address (/docs/snippets/) draws the one shar
     await page.close();
   });
 }, 600_000);
+
+person.describeProfileEditing(() => open('/tasks/', 900, 'light'));
